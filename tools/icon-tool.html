@@ -22,7 +22,8 @@ h1,h2{margin:0}
 .brand h1{font-size:calc(24px*var(--fs));font-weight:700;line-height:1.2}
 .mut{font-size:calc(13px*var(--fs));color:var(--mut)}
 .fsbox{position:relative}
-.fsbtn{height:52px;min-width:60px;padding:0 12px;border:1px solid var(--bd);border-radius:12px;background:#fff;color:var(--ink);display:flex;align-items:baseline;justify-content:center;gap:1px;line-height:52px}
+.fsbtn{height:52px;min-width:60px;padding:0 12px;border:1px solid var(--bd);border-radius:12px;background:#fff;color:var(--ink);display:flex;align-items:center;justify-content:center;line-height:1}
+.fsbtn .cap{display:flex;align-items:baseline;gap:1px;transform:translateY(0.75px)}
 .fsbtn span{font-weight:700;line-height:1}
 .fsbtn .a1{font-size:15px}.fsbtn .a2{font-size:24px}
 .fsbtn[aria-expanded="true"]{border-color:var(--acc);box-shadow:0 0 0 2px #BBD3FA}
@@ -114,7 +115,7 @@ h1,h2{margin:0}
     </div>
     <div style="display:flex;align-items:center;gap:10px">
     <div class="fsbox">
-      <button type="button" class="fsbtn" id="fsBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="fsPop" data-i18n-aria="fsAria"><span class="a1">a</span><span class="a2">A</span></button>
+      <button type="button" class="fsbtn" id="fsBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="fsPop" data-i18n-aria="fsAria"><span class="cap"><span class="a1">a</span><span class="a2">A</span></span></button>
       <div class="fspop" id="fsPop" role="dialog" data-i18n-aria="fsAria" hidden>
         <div class="fstitle" data-i18n="fsTitle"></div>
         <div class="fsopts">
