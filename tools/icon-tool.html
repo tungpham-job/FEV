@@ -319,6 +319,7 @@ h1,h2{margin:0}
               <button type="button" class="btn" data-v="remove" aria-pressed="true" data-i18n="opRemove"></button>
               <button type="button" class="btn" data-v="bright" aria-pressed="false" data-i18n="opBright"></button>
               <button type="button" class="btn" data-v="erase" aria-pressed="false" data-i18n="opErase"></button>
+              <button type="button" class="btn" data-v="move" aria-pressed="false" data-i18n="opMove"></button>
             </div>
             <div class="inner" id="colorBox"><b data-i18n="c1"></b>
               <div class="cswrap">
@@ -328,6 +329,9 @@ h1,h2{margin:0}
               <label class="sl mut"><span class="n" data-i18n="tolLbl"></span><input type="range" id="cTol" min="1" max="100" step="1"><strong id="cTolO"></strong></label>
               <label class="chk"><input type="checkbox" id="cMask" checked> <span data-i18n="maskLbl"></span></label>
               <label class="sl mut" id="cAmtRow" hidden><span class="n" data-i18n="amtLbl"></span><input type="range" id="cAmt" min="-100" max="100" step="5"><strong id="cAmtO" style="width:calc(52px*var(--fs))"></strong></label>
+            </div>
+            <div class="inner" id="moveBox" hidden><b data-i18n="moveTitle"></b>
+              <div class="mut" style="font-size:calc(13px*var(--fs))" data-i18n="moveGuide"></div>
             </div>
             <div class="inner" id="eraseBox" hidden><b data-i18n="eraTitle"></b>
               <label class="sl mut"><span class="n" data-i18n="eraSz"></span><input type="range" id="eraRange" min="6" max="120" step="2"><strong id="eraO" style="width:calc(56px*var(--fs))"></strong></label>
@@ -374,7 +378,7 @@ h1,h2{margin:0}
       c1: 'Chọn màu cần xử lý', pipBtn: 'Pipette', noColor: 'Chưa chọn', pickHint: 'Bấm vào ảnh để lấy màu', gotColor: 'Đã lấy màu. Chỉnh độ rộng dải màu rồi bấm Áp dụng.',
       pickHelp: 'Bấm vào ảnh để chọn màu cần xử lý.', pickHelp2: 'Bấm Pipette rồi bấm vào ảnh để chọn màu.',
       tolLbl: 'Độ rộng dải màu', maskLbl: 'Tô hồng vùng bị ảnh hưởng', s1: '1. Chọn thao tác xử lý', s2: '2. Lịch sử thao tác', histEmpty: 'Chưa có thao tác nào.',
-      opRemove: 'Xóa mảng màu', opBright: 'Tăng giảm sáng tối', opErase: 'Dùng tẩy', eraTitle: 'Tẩy', amtLbl: 'Sáng / tối', apply: 'Áp dụng', undo: 'Hoàn tác', resetImg: 'Đặt lại ảnh gốc',
+      opRemove: 'Xóa mảng màu', opBright: 'Tăng giảm sáng tối', opErase: 'Dùng tẩy', eraTitle: 'Tẩy', opMove: 'Kéo ảnh', moveTitle: 'Kéo ảnh', moveGuide: 'Hướng dẫn: kéo chuột trên ảnh để di chuyển ảnh trong khung crop, cuộn chuột để thu phóng. Vị trí này dùng chung với tab Cắt ảnh.', moveHelp: 'Kéo ảnh để di chuyển, cuộn chuột để thu phóng.', amtLbl: 'Sáng / tối', apply: 'Áp dụng', undo: 'Hoàn tác', resetImg: 'Đặt lại ảnh gốc',
       stepRemove: 'Xóa mảng màu', stepBright: 'Sáng/tối', stepBand: 'dải', stepDel: 'Bỏ bước này',
       eraSz: 'Kích thước\ntẩy', eraGuide: 'Hướng dẫn: vòng tròn xám trên ảnh là phạm vi sẽ tẩy. Kéo chuột trên ảnh để tẩy nét thừa còn sót; mỗi nét tẩy là một bước trong lịch sử và có thể Hoàn tác.', eraHelp: 'Kéo chuột trên ảnh để tẩy. Vòng xám là phạm vi tẩy.', stepErase: 'Tẩy', stepPts: 'điểm',
       zoomImg: 'Thu phóng\nảnh', zoomCrop: 'Thu phóng\nvùng crop', fitTitle: 'Chế độ đưa vào ô nhập',
@@ -400,7 +404,7 @@ h1,h2{margin:0}
       c1: '処理する色を選択', pipBtn: 'スポイト', noColor: '未選択', pickHint: '画像をクリックして色を取得', gotColor: '色を取得しました。範囲を調整して「適用」を押してください。',
       pickHelp: '画像をクリックして処理する色を選びます。', pickHelp2: 'スポイトを押してから画像をクリックしてください。',
       tolLbl: '色の範囲の広さ', maskLbl: '影響する範囲をピンクで表示', s1: '1. 処理の選択', s2: '2. 操作履歴', histEmpty: '操作はまだありません。',
-      opRemove: '色の領域を削除', opBright: '明るさを調整', opErase: '消しゴムを使う', eraTitle: '消しゴム', amtLbl: '明るさ', apply: '適用', undo: '元に戻す', resetImg: '元の画像に戻す',
+      opRemove: '色の領域を削除', opBright: '明るさを調整', opErase: '消しゴムを使う', eraTitle: '消しゴム', opMove: '画像を移動', moveTitle: '画像を移動', moveGuide: 'ガイド: 画像上をドラッグして切り抜き枠内で画像を移動し、マウスホイールで拡大縮小します。位置はトリミングタブと共通です。', moveHelp: 'ドラッグで画像を移動、ホイールで拡大縮小します。', amtLbl: '明るさ', apply: '適用', undo: '元に戻す', resetImg: '元の画像に戻す',
       stepRemove: '色の領域を削除', stepBright: '明るさ', stepBand: '範囲', stepDel: 'この手順を削除',
       eraSz: '消しゴムの\nサイズ', eraGuide: 'ガイド: 画像上の灰色の円が消去される範囲です。ドラッグで消し残しを消去します。1回の操作が履歴の1手順になり、元に戻せます。', eraHelp: '画像上をドラッグして消去します。灰色の円が消去範囲です。', stepErase: '消しゴム', stepPts: '点',
       cropHelp: 'ドラッグで画像を移動し、マウスホイールまたはスライダーで拡大縮小します。白い枠の内側が切り抜かれる範囲です。',
@@ -715,7 +719,7 @@ h1,h2{margin:0}
   function paintDisplay() {
     var p = pend, cx = $('cropImg').getContext('2d');
     if (p.cur) { var e2 = new Uint8ClampedArray(p.wdata.data); applyErase(e2, p.cur, p.iw, p.ih); cx.putImageData(new ImageData(e2, p.iw, p.ih), 0, 0); return; }
-    if (p.tab !== 'color' || !p.color || p.erase) { cx.putImageData(p.wdata, 0, 0); return; }
+    if (p.tab !== 'color' || !p.color || p.erase || p.move) { cx.putImageData(p.wdata, 0, 0); return; }
     var src = p.wdata.data, d = new Uint8ClampedArray(src), td = p.tol / 100 * MAXD, i, hit = null;
     if (p.mask) {
       hit = new Uint8Array(d.length / 4);
@@ -729,7 +733,7 @@ h1,h2{margin:0}
   function renderCrop() {
     if (!pend) return;
     var p = pend, t = T(), sc = p.s0 * p.z, vp = $('vp'), im = $('cropImg'), fr = $('frame');
-    p.erase = p.opm === 'erase'; p.pick = !p.erase;
+    p.erase = p.opm === 'erase'; p.move = p.opm === 'move'; p.pick = !p.erase && !p.move;
     vp.style.width = vp.style.height = p.vp + 'px';
     vp.style.background = $('onBg').checked ? st.bg : '';
     $('cropHelp').style.width = p.vp + 'px';
@@ -740,14 +744,14 @@ h1,h2{margin:0}
     $('zoom').value = Math.round(p.z * 100); $('zoomc').value = Math.round(p.fz * 100);
     $('fitCover').setAttribute('aria-pressed', p.mode === 'cover'); $('fitContain').setAttribute('aria-pressed', p.mode === 'contain');
     $('cTolO').textContent = p.tol; $('cAmtO').textContent = (p.amt > 0 ? '+' : '') + p.amt;
-    $('cAmtRow').hidden = p.opm !== 'bright'; $('colorBox').hidden = p.erase; $('eraseBox').hidden = !p.erase;
+    $('cAmtRow').hidden = p.opm !== 'bright'; $('colorBox').hidden = p.erase || p.move; $('eraseBox').hidden = !p.erase; $('moveBox').hidden = !p.move;
     Array.prototype.forEach.call($('cModes').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === p.opm); });
     $('eraO').textContent = p.eraSz + ' px';
     $('cSwatch').style.background = p.color ? 'rgb(' + p.color.join(',') + ')' : 'transparent';
     $('cHex').textContent = p.color ? hex(p.color) : t.noColor;
     $('cHexSub').textContent = p.color ? t.gotColor : t.pickHint;
-    $('cApply').disabled = !p.color || p.erase; $('cUndo').disabled = !p.ops.length; $('cReset').disabled = !p.ops.length;
-    $('cropHelp').textContent = p.tab === 'color' ? (p.erase ? t.eraHelp : (p.pick ? t.pickHelp : t.pickHelp2)) : t.cropHelp;
+    $('cApply').disabled = !p.color || p.erase || p.move; $('cUndo').disabled = !p.ops.length; $('cReset').disabled = !p.ops.length;
+    $('cropHelp').textContent = p.tab === 'color' ? (p.erase ? t.eraHelp : (p.move ? t.moveHelp : (p.pick ? t.pickHelp : t.pickHelp2))) : t.cropHelp;
     vp.style.cursor = p.tab === 'color' && p.erase ? 'none' : (p.tab === 'color' && p.pick ? 'crosshair' : '');
     if (!(p.tab === 'color' && p.erase)) $('cur').style.display = 'none';
     var box = $('cSteps'); box.innerHTML = '';
@@ -844,7 +848,7 @@ h1,h2{margin:0}
   });
   $('cApply').addEventListener('click', function () {
     if (!pend || !pend.color) return;
-    if (pend.opm === 'erase') return;
+    if (pend.opm === 'erase' || pend.opm === 'move') return;
     pend.ops.push({ type: pend.opm, color: pend.color.slice(), tol: pend.tol, amt: pend.amt });
     rebuildWork(); renderCrop();
   });
