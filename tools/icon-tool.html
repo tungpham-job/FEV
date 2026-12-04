@@ -704,7 +704,7 @@ h1,h2{margin:0}
       iw: iw, ih: ih, vp: vp, frame: frame, s0: frame / Math.max(iw, ih),
       z: ed.z || 1, fz: ed.fz || 1, ox: Math.round((ed.oxf || 0) * vp), oy: Math.round((ed.oyf || 0) * vp), mode: ed.mode || im.mode,
       ops: (ed.ops || []).map(function (o) { return o.type === 'erase' ? { type: 'erase', pts: o.pts.map(function (q) { return { x: q.x, y: q.y, r: q.r }; }) } : { type: o.type, color: o.color.slice(), tol: o.tol, amt: o.amt }; }),
-      tab: 'crop', pick: true, erase: false, eraSz: 36, cur: null, color: null, tol: 22, amt: 40, opm: 'remove', mask: true
+      tab: 'crop', pick: true, erase: false, eraSz: 36, cur: null, color: null, tol: 22, amt: 40, opm: 'move', mask: true
     };
     $('editFor').textContent = T().cellN + (st.sel + 1);
     $('eraRange').value = pend.eraSz; $('cTol').value = pend.tol; $('cAmt').value = pend.amt; $('cMask').checked = true; $('onBg').checked = false;
@@ -856,7 +856,7 @@ h1,h2{margin:0}
   $('fitCover').addEventListener('click', function () { if (pend) { pend.mode = 'cover'; renderCrop(); } });
   $('fitContain').addEventListener('click', function () { if (pend) { pend.mode = 'contain'; renderCrop(); } });
   $('tabCrop').addEventListener('click', function () { if (pend) setEditTab('crop'); });
-  $('tabColor').addEventListener('click', function () { if (pend) setEditTab('color'); });
+  $('tabColor').addEventListener('click', function () { if (pend) { pend.opm = 'move'; setEditTab('color'); } });
   $('eraRange').addEventListener('input', function (e) { if (pend) { pend.eraSz = Number(e.target.value); renderCrop(); } });
   $('cTol').addEventListener('input', function (e) { if (pend) { pend.tol = Number(e.target.value); renderCrop(); } });
   $('cAmt').addEventListener('input', function (e) { if (pend) { pend.amt = Number(e.target.value); renderCrop(); } });
