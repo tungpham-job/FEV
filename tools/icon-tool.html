@@ -138,6 +138,7 @@ h1,h2{margin:0}
 .steps div{display:flex;align-items:center;gap:8px;font-size:calc(13px*var(--fs));background:#F4F6F9;border-radius:8px;padding:4px 8px}
 .steps .d{width:16px;height:16px;border-radius:4px;border:1px solid var(--bd);flex:none}
 .steps button{margin-left:auto;border:0;background:none;color:#B42318;font-size:18px;line-height:1;padding:2px 6px}
+.cur{position:absolute;border-radius:50%;pointer-events:none;background:rgba(110,110,110,.38);border:1.5px solid rgba(60,60,60,.85);box-shadow:0 0 0 1px rgba(255,255,255,.7);transform:translate(-50%,-50%);display:none;z-index:3}
 .dfoot{display:flex;justify-content:flex-end;gap:10px;border-top:1px solid #E6E9EE;padding-top:12px}
 </style>
 </head>
@@ -288,7 +289,7 @@ h1,h2{margin:0}
     <div class="between"><h2 data-i18n="cropTitle"></h2><div class="mut"><span data-i18n="editingFor"></span> <strong style="color:var(--ink)" id="editFor"></strong></div></div>
     <div class="cropwrap">
       <div style="flex:none;display:flex;flex-direction:column;gap:8px">
-        <div id="vp"><canvas id="cropImg"></canvas><div id="frame"></div></div>
+        <div id="vp"><canvas id="cropImg"></canvas><div id="frame"></div><div class="cur" id="cur"></div></div>
         <div class="mut" id="cropHelp"></div>
         <label class="chk"><input type="checkbox" id="onBg"> <span data-i18n="onBg"></span></label>
       </div>
@@ -333,6 +334,11 @@ h1,h2{margin:0}
             </div>
             <div class="steps" id="cSteps"></div>
           </div>
+          <div class="sec"><b data-i18n="c4"></b>
+            <div class="segrow"><button type="button" class="btn pipb" id="eraBtn" aria-pressed="false" data-i18n="eraBtn"></button></div>
+            <label class="sl mut"><span class="n" data-i18n="eraSz"></span><input type="range" id="eraRange" min="6" max="120" step="2"><strong id="eraO" style="width:calc(56px*var(--fs))"></strong></label>
+            <div class="mut" style="font-size:calc(13px*var(--fs))" data-i18n="eraHint"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -367,6 +373,7 @@ h1,h2{margin:0}
       c2: '2. Dải màu', tolLbl: 'Độ rộng dải màu', maskLbl: 'Tô hồng vùng sẽ bị ảnh hưởng', c3: '3. Thao tác với mảng màu',
       opRemove: 'Xóa mảng màu', opBright: 'Tăng/giảm sáng tối', amtLbl: 'Sáng / tối', apply: 'Áp dụng', undo: 'Hoàn tác', resetImg: 'Đặt lại ảnh gốc',
       stepRemove: 'Xóa mảng màu', stepBright: 'Sáng/tối', stepBand: 'dải', stepDel: 'Bỏ bước này',
+      c4: '4. Tẩy (tẩy nét thừa còn sót)', eraBtn: 'Dùng tẩy', eraSz: 'Kích thước\ntẩy', eraHint: 'Vòng tròn xám trên ảnh là phạm vi sẽ tẩy. Kéo chuột để tẩy; mỗi nét tẩy là một bước, có thể Hoàn tác.', eraHelp: 'Kéo chuột trên ảnh để tẩy. Vòng xám là phạm vi tẩy.', stepErase: 'Tẩy', stepPts: 'điểm',
       zoomImg: 'Thu phóng\nảnh', zoomCrop: 'Thu phóng\nvùng crop', fitTitle: 'Chế độ đưa vào ô nhập',
       cover: 'Tràn khung hình', coverDesc: 'Ảnh phủ kín ô, phần thừa bị cắt bỏ.',
       contain: 'Giữ tỉ lệ khung hình', containDesc: 'Hiện trọn ảnh, giữ nguyên tỉ lệ, có thể chừa viền.',
@@ -392,6 +399,7 @@ h1,h2{margin:0}
       c2: '2. 色の範囲', tolLbl: '色の範囲の広さ', maskLbl: '影響する範囲をピンクで表示', c3: '3. 色の領域への操作',
       opRemove: '色の領域を削除', opBright: '明るさを調整', amtLbl: '明るさ', apply: '適用', undo: '元に戻す', resetImg: '元の画像に戻す',
       stepRemove: '色の領域を削除', stepBright: '明るさ', stepBand: '範囲', stepDel: 'この手順を削除',
+      c4: '4. 消しゴム(消し残しの除去)', eraBtn: '消しゴムを使う', eraSz: '消しゴムの\nサイズ', eraHint: '画像上の灰色の円が消去される範囲です。ドラッグで消去し、1回の操作が1つの手順になります(元に戻せます)。', eraHelp: '画像上をドラッグして消去します。灰色の円が消去範囲です。', stepErase: '消しゴム', stepPts: '点',
       cropHelp: 'ドラッグで画像を移動し、マウスホイールまたはスライダーで拡大縮小します。白い枠の内側が切り抜かれる範囲です。',
       zoomImg: '画像の\n拡大率', zoomCrop: '切り抜き枠の\n拡大率', posX: '横位置', posY: '縦位置', fitTitle: '入力枠への配置方法',
       cover: '枠いっぱいに表示', coverDesc: '枠全体を覆い、はみ出した部分は切り取られます。',
@@ -419,6 +427,7 @@ h1,h2{margin:0}
 
   function $(id) { return document.getElementById(id); }
   function T() { return L[st.lang]; }
+  function syncMode() { if (st.images[st.sel]) st.mode = 'image'; else if (st.texts[st.sel]) st.mode = 'keyboard'; }
   function nCells() { return st.rows * st.cols; }
   var hasPip = typeof window.EyeDropper === 'function';
 
@@ -552,7 +561,7 @@ h1,h2{margin:0}
       var lab = p[0] + suffix('rows') + ' × ' + p[1] + suffix('cols');
       bt.setAttribute('aria-label', lab); bt.title = lab;
       bt.innerHTML = '<div style="grid-template-columns:repeat(' + p[1] + ',1fr);grid-template-rows:repeat(' + p[0] + ',1fr)">' + cells + '</div>';
-      bt.addEventListener('click', function () { st.rows = p[0]; st.cols = p[1]; st.sel = 0; update(); });
+      bt.addEventListener('click', function () { st.rows = p[0]; st.cols = p[1]; st.sel = 0; syncMode(); update(); });
       lb.appendChild(bt);
     });
     var ICO = ['<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>',
@@ -607,14 +616,14 @@ h1,h2{margin:0}
     var r = $('boardCv').getBoundingClientRect();
     var col = Math.min(st.cols - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * st.cols)));
     var row = Math.min(st.rows - 1, Math.max(0, Math.floor((e.clientY - r.top) / r.height * st.rows)));
-    st.sel = row * st.cols + col; update();
+    st.sel = row * st.cols + col; syncMode(); update();
   });
   $('boardCv').addEventListener('keydown', function (e) {
     var d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: st.cols, ArrowUp: -st.cols }[e.key];
     if (d === undefined) return;
     e.preventDefault();
     var nx = st.sel + d;
-    if (nx >= 0 && nx < nCells()) { st.sel = nx; update(); }
+    if (nx >= 0 && nx < nCells()) { st.sel = nx; syncMode(); update(); }
   });
   $('langVi').addEventListener('click', function () { st.lang = 'vi'; applyI18n(); update(); });
   $('langJa').addEventListener('click', function () { st.lang = 'ja'; applyI18n(); update(); });
@@ -640,7 +649,17 @@ h1,h2{margin:0}
   /* ---------- popup sửa ảnh (cắt + chỉnh màu) ---------- */
   var MAXD = 441.67, MAXSRC = 800;
   function distC(d, i, c) { var a = d[i] - c[0], b = d[i + 1] - c[1], e = d[i + 2] - c[2]; return Math.sqrt(a * a + b * b + e * e); }
-  function applyOp(d, op) {
+  function applyErase(d, op, w, h) {
+    op.pts.forEach(function (q) {
+      var r = q.r, x0 = Math.max(0, Math.floor(q.x - r)), x1 = Math.min(w - 1, Math.ceil(q.x + r)), y0 = Math.max(0, Math.floor(q.y - r)), y1 = Math.min(h - 1, Math.ceil(q.y + r)), x, y;
+      for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
+        var dx = x - q.x, dy = y - q.y, dd = Math.sqrt(dx * dx + dy * dy);
+        if (dd <= r) { var i = (y * w + x) * 4; d[i + 3] = dd > r - 1 ? Math.min(d[i + 3], Math.round((dd - (r - 1)) * 255)) : 0; }
+      }
+    });
+  }
+  function applyOp(d, op, w, h) {
+    if (op.type === 'erase') { applyErase(d, op, w, h); return; }
     var td = op.tol / 100 * MAXD, c = op.color, i, k, t, w, f, v;
     for (i = 0; i < d.length; i += 4) {
       if (!d[i + 3]) continue;
@@ -675,11 +694,11 @@ h1,h2{margin:0}
       base: base, orig: base.getContext('2d').getImageData(0, 0, iw, ih), work: work, wdata: null,
       iw: iw, ih: ih, vp: vp, frame: frame, s0: frame / Math.max(iw, ih),
       z: ed.z || 1, fz: ed.fz || 1, ox: Math.round((ed.oxf || 0) * vp), oy: Math.round((ed.oyf || 0) * vp), mode: ed.mode || im.mode,
-      ops: (ed.ops || []).map(function (o) { return { type: o.type, color: o.color.slice(), tol: o.tol, amt: o.amt }; }),
-      tab: 'crop', pick: true, color: null, tol: 22, amt: 40, opm: 'remove', mask: true
+      ops: (ed.ops || []).map(function (o) { return o.type === 'erase' ? { type: 'erase', pts: o.pts.map(function (q) { return { x: q.x, y: q.y, r: q.r }; }) } : { type: o.type, color: o.color.slice(), tol: o.tol, amt: o.amt }; }),
+      tab: 'crop', pick: true, erase: false, eraSz: 36, cur: null, color: null, tol: 22, amt: 40, opm: 'remove', mask: true
     };
     $('editFor').textContent = T().cellN + (st.sel + 1);
-    $('cTol').value = pend.tol; $('cAmt').value = pend.amt; $('cMask').checked = true; $('onBg').checked = false;
+    $('eraRange').value = pend.eraSz; $('cTol').value = pend.tol; $('cAmt').value = pend.amt; $('cMask').checked = true; $('onBg').checked = false;
     rebuildWork();
     setEditTab('crop');
     $('modal').hidden = false;
@@ -687,18 +706,19 @@ h1,h2{margin:0}
   }
   function rebuildWork() {
     var p = pend, im = new ImageData(new Uint8ClampedArray(p.orig.data), p.iw, p.ih);
-    p.ops.forEach(function (o) { applyOp(im.data, o); });
+    p.ops.forEach(function (o) { applyOp(im.data, o, p.iw, p.ih); });
     p.wdata = im; p.work.getContext('2d').putImageData(im, 0, 0);
   }
   function paintDisplay() {
     var p = pend, cx = $('cropImg').getContext('2d');
-    if (p.tab !== 'color' || !p.color) { cx.putImageData(p.wdata, 0, 0); return; }
+    if (p.cur) { var e2 = new Uint8ClampedArray(p.wdata.data); applyErase(e2, p.cur, p.iw, p.ih); cx.putImageData(new ImageData(e2, p.iw, p.ih), 0, 0); return; }
+    if (p.tab !== 'color' || !p.color || p.erase) { cx.putImageData(p.wdata, 0, 0); return; }
     var src = p.wdata.data, d = new Uint8ClampedArray(src), td = p.tol / 100 * MAXD, i, hit = null;
     if (p.mask) {
       hit = new Uint8Array(d.length / 4);
       for (i = 0; i < d.length; i += 4) { if (d[i + 3] && distC(d, i, p.color) <= td) hit[i / 4] = 1; }
     }
-    applyOp(d, { type: p.opm, color: p.color, tol: p.tol, amt: p.amt });
+    applyOp(d, { type: p.opm, color: p.color, tol: p.tol, amt: p.amt }, p.iw, p.ih);
     if (hit) for (i = 0; i < d.length; i += 4) { if (hit[i / 4] && d[i + 3]) { d[i] = (d[i] + 255) >> 1; d[i + 1] = d[i + 1] >> 1; d[i + 2] = (d[i + 2] + 160) >> 1; } }
     cx.putImageData(new ImageData(d, p.iw, p.ih), 0, 0);
   }
@@ -718,18 +738,19 @@ h1,h2{margin:0}
     $('cTolO').textContent = p.tol; $('cAmtO').textContent = (p.amt > 0 ? '+' : '') + p.amt;
     $('cAmtRow').hidden = p.opm !== 'bright';
     Array.prototype.forEach.call($('cModes').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === p.opm); });
-    $('cPip').setAttribute('aria-pressed', p.pick);
+    $('cPip').setAttribute('aria-pressed', p.pick && !p.erase); $('eraBtn').setAttribute('aria-pressed', p.erase); $('eraO').textContent = p.eraSz + ' px';
     $('cSwatch').style.background = p.color ? 'rgb(' + p.color.join(',') + ')' : 'transparent';
     $('cHex').textContent = p.color ? hex(p.color) : t.noColor;
     $('cHexSub').textContent = p.color ? t.gotColor : t.pickHint;
     $('cApply').disabled = !p.color; $('cUndo').disabled = !p.ops.length; $('cReset').disabled = !p.ops.length;
-    $('cropHelp').textContent = p.tab === 'color' ? (p.pick ? t.pickHelp : t.pickHelp2) : t.cropHelp;
-    vp.style.cursor = p.tab === 'color' && p.pick ? 'crosshair' : '';
+    $('cropHelp').textContent = p.tab === 'color' ? (p.erase ? t.eraHelp : (p.pick ? t.pickHelp : t.pickHelp2)) : t.cropHelp;
+    vp.style.cursor = p.tab === 'color' && p.erase ? 'none' : (p.tab === 'color' && p.pick ? 'crosshair' : '');
+    if (!(p.tab === 'color' && p.erase)) $('cur').style.display = 'none';
     var box = $('cSteps'); box.innerHTML = '';
     p.ops.forEach(function (o, i) {
       var row = document.createElement('div');
-      row.innerHTML = '<span class="d" style="background:rgb(' + o.color.join(',') + ')"></span><span></span><button type="button"></button>';
-      row.children[1].textContent = (i + 1) + '. ' + (o.type === 'remove' ? t.stepRemove : t.stepBright + ' ' + (o.amt > 0 ? '+' : '') + o.amt) + ' · ' + t.stepBand + ' ' + o.tol;
+      row.innerHTML = '<span class="d" style="background:' + (o.type === 'erase' ? '#9AA0AA' : 'rgb(' + o.color.join(',') + ')') + '"></span><span></span><button type="button"></button>';
+      row.children[1].textContent = (i + 1) + '. ' + (o.type === 'erase' ? t.stepErase + ' · ' + o.pts.length + ' ' + t.stepPts : (o.type === 'remove' ? t.stepRemove : t.stepBright + ' ' + (o.amt > 0 ? '+' : '') + o.amt) + ' · ' + t.stepBand + ' ' + o.tol);
       row.children[2].textContent = '×'; row.children[2].title = t.stepDel; row.children[2].setAttribute('aria-label', t.stepDel);
       row.children[2].addEventListener('click', function () { p.ops.splice(i, 1); rebuildWork(); renderCrop(); });
       box.appendChild(row);
@@ -745,8 +766,33 @@ h1,h2{margin:0}
   function clampOff(v) { var h = Math.round(pend.vp / 2); return Math.max(-h, Math.min(h, v)); }
   function closeCrop() { pend = null; drag = null; $('modal').hidden = true; }
   var drag = null;
+  function eraPos(e) {
+    var r = $('vp').getBoundingClientRect(), sc = pend.s0 * pend.z;
+    return { x: ((e.clientX - r.left) - (pend.vp / 2 + pend.ox - pend.iw * sc / 2)) / sc, y: ((e.clientY - r.top) - (pend.vp / 2 + pend.oy - pend.ih * sc / 2)) / sc, rad: (pend.eraSz / 2) / sc };
+  }
+  function eraAdd(e) {
+    var q = eraPos(e), pts = pend.cur.pts, l = pts[pts.length - 1], i;
+    if (l) {
+      var dx = q.x - l.x, dy = q.y - l.y, d = Math.sqrt(dx * dx + dy * dy), n = Math.floor(d / (q.rad / 3));
+      for (i = 1; i <= n; i++) pts.push({ x: l.x + dx * i / (n + 1), y: l.y + dy * i / (n + 1), r: q.rad });
+    }
+    pts.push({ x: q.x, y: q.y, r: q.rad });
+  }
+  function moveCur(e) {
+    var c = $('cur');
+    if (!pend || pend.tab !== 'color' || !pend.erase) { c.style.display = 'none'; return; }
+    var r = $('vp').getBoundingClientRect();
+    c.style.display = 'block'; c.style.width = c.style.height = pend.eraSz + 'px';
+    c.style.left = (e.clientX - r.left) + 'px'; c.style.top = (e.clientY - r.top) + 'px';
+  }
+  $('vp').addEventListener('pointerenter', moveCur);
+  $('vp').addEventListener('pointerleave', function () { $('cur').style.display = 'none'; });
   $('vp').addEventListener('pointerdown', function (e) {
     if (!pend) return;
+    if (pend.tab === 'color' && pend.erase) {
+      try { $('vp').setPointerCapture(e.pointerId); } catch (err) {}
+      pend.cur = { type: 'erase', pts: [] }; eraAdd(e); paintDisplay(); e.preventDefault(); return;
+    }
     if (pend.tab === 'color' && pend.pick) {
       var r = $('vp').getBoundingClientRect(), sc = pend.s0 * pend.z;
       var ix = Math.floor(((e.clientX - r.left) - (pend.vp / 2 + pend.ox - pend.iw * sc / 2)) / sc);
@@ -763,10 +809,15 @@ h1,h2{margin:0}
     e.preventDefault();
   });
   $('vp').addEventListener('pointermove', function (e) {
+    if (pend) moveCur(e);
+    if (pend && pend.cur) { eraAdd(e); paintDisplay(); return; }
     if (!drag || !pend) return;
     pend.ox = clampOff(drag.ox + e.clientX - drag.x); pend.oy = clampOff(drag.oy + e.clientY - drag.y); renderCrop();
   });
-  function endDrag() { drag = null; $('vp').classList.remove('drag'); }
+  function endDrag() {
+    if (pend && pend.cur) { if (pend.cur.pts.length) pend.ops.push(pend.cur); pend.cur = null; rebuildWork(); renderCrop(); }
+    drag = null; $('vp').classList.remove('drag');
+  }
   $('vp').addEventListener('pointerup', endDrag); $('vp').addEventListener('pointercancel', endDrag);
   $('vp').addEventListener('wheel', function (e) {
     if (!pend) return; e.preventDefault();
@@ -778,7 +829,9 @@ h1,h2{margin:0}
   $('fitContain').addEventListener('click', function () { if (pend) { pend.mode = 'contain'; renderCrop(); } });
   $('tabCrop').addEventListener('click', function () { if (pend) setEditTab('crop'); });
   $('tabColor').addEventListener('click', function () { if (pend) setEditTab('color'); });
-  $('cPip').addEventListener('click', function () { if (pend) { pend.pick = !pend.pick; renderCrop(); } });
+  $('cPip').addEventListener('click', function () { if (pend) { pend.pick = true; pend.erase = false; renderCrop(); } });
+  $('eraBtn').addEventListener('click', function () { if (pend) { pend.erase = !pend.erase; if (pend.erase) pend.pick = false; renderCrop(); } });
+  $('eraRange').addEventListener('input', function (e) { if (pend) { pend.eraSz = Number(e.target.value); renderCrop(); } });
   $('cTol').addEventListener('input', function (e) { if (pend) { pend.tol = Number(e.target.value); renderCrop(); } });
   $('cAmt').addEventListener('input', function (e) { if (pend) { pend.amt = Number(e.target.value); renderCrop(); } });
   $('cMask').addEventListener('change', function (e) { if (pend) { pend.mask = e.target.checked; renderCrop(); } });
