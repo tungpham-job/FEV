@@ -696,12 +696,13 @@ h1,h2{margin:0}
     if (!im || !im.base) return;
     var base = im.base, iw = base.width, ih = base.height, ed = im.ed || {};
     var vp = Math.max(300, Math.min(500, window.innerHeight - 300));
-    var frame = Math.round(vp * 0.82);
+    var F0 = Math.round(vp * 0.82), ar = st.rows / st.cols;
+    var fw = ar >= 1 ? F0 : Math.round(F0 * ar), fh = ar >= 1 ? Math.round(F0 / ar) : F0;
     var cv = $('cropImg'); cv.width = iw; cv.height = ih;
     var work = document.createElement('canvas'); work.width = iw; work.height = ih;
     pend = {
       base: base, orig: base.getContext('2d').getImageData(0, 0, iw, ih), work: work, wdata: null,
-      iw: iw, ih: ih, vp: vp, frame: frame, s0: frame / Math.max(iw, ih),
+      iw: iw, ih: ih, vp: vp, fw: fw, fh: fh, ar: ar, s0: Math.min(fw / iw, fh / ih),
       z: ed.z || 1, fz: ed.fz || 1, ox: Math.round((ed.oxf || 0) * vp), oy: Math.round((ed.oyf || 0) * vp), mode: ed.mode || im.mode,
       ops: (ed.ops || []).map(function (o) { return o.type === 'erase' ? { type: 'erase', pts: o.pts.map(function (q) { return { x: q.x, y: q.y, r: q.r }; }) } : { type: o.type, color: o.color.slice(), tol: o.tol, amt: o.amt }; }),
       tab: 'crop', pick: true, erase: false, eraSz: 36, cur: null, color: null, tol: 22, amt: 40, opm: 'move', mask: true
@@ -739,8 +740,8 @@ h1,h2{margin:0}
     vp.style.width = vp.style.height = p.vp + 'px';
     vp.style.background = $('onBg').checked ? st.bg : '';
     $('cropHelp').style.width = p.vp + 'px';
-    var fsz = Math.round(p.frame * p.fz), off = Math.round((p.vp - fsz) / 2);
-    fr.style.left = off + 'px'; fr.style.top = off + 'px'; fr.style.width = fr.style.height = fsz + 'px';
+    var fszw = Math.round(p.fw * p.fz), fszh = Math.round(p.fh * p.fz);
+    fr.style.left = Math.round((p.vp - fszw) / 2) + 'px'; fr.style.top = Math.round((p.vp - fszh) / 2) + 'px'; fr.style.width = fszw + 'px'; fr.style.height = fszh + 'px';
     im.style.left = (p.vp / 2 + p.ox - p.iw * sc / 2) + 'px'; im.style.top = (p.vp / 2 + p.oy - p.ih * sc / 2) + 'px';
     im.style.width = (p.iw * sc) + 'px'; im.style.height = (p.ih * sc) + 'px';
     $('zoom').value = Math.round(p.z * 100); $('zoomc').value = Math.round(p.fz * 100);
@@ -877,11 +878,12 @@ h1,h2{margin:0}
   $('cropCancel').addEventListener('click', closeCrop);
   $('cropOk').addEventListener('click', function () {
     if (!pend) return;
-    var p = pend, OUT = 512, k = OUT / (p.frame * p.fz), sc = p.s0 * p.z;
-    var c = document.createElement('canvas'); c.width = OUT; c.height = OUT;
+    var p = pend, OUT = 512, k = OUT / (Math.max(p.fw, p.fh) * p.fz), sc = p.s0 * p.z;
+    var OW = Math.round(p.fw * p.fz * k), OH = Math.round(p.fh * p.fz * k);
+    var c = document.createElement('canvas'); c.width = OW; c.height = OH;
     var cx = c.getContext('2d');
     cx.imageSmoothingQuality = 'high';
-    cx.drawImage(p.work, OUT / 2 + p.ox * k - p.iw * sc * k / 2, OUT / 2 + p.oy * k - p.ih * sc * k / 2, p.iw * sc * k, p.ih * sc * k);
+    cx.drawImage(p.work, OW / 2 + p.ox * k - p.iw * sc * k / 2, OH / 2 + p.oy * k - p.ih * sc * k / 2, p.iw * sc * k, p.ih * sc * k);
     st.images[st.sel] = { img: c, base: p.base, mode: p.mode,
       ed: { ops: p.ops, z: p.z, fz: p.fz, oxf: p.ox / p.vp, oyf: p.oy / p.vp, mode: p.mode } };
     st.texts[st.sel] = '';
