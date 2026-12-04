@@ -56,6 +56,21 @@ h1,h2{margin:0}
 .seg{height:44px;padding:0 18px;border-radius:8px;font-size:calc(14px*var(--fs));font-weight:500;border:1px solid var(--bd);background:#fff;color:var(--ink)}
 .seg[aria-pressed="true"]{border-color:var(--acc);background:var(--acc);color:#fff}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
+.lrow{display:flex;flex-wrap:wrap;gap:16px 16px;align-items:stretch}
+.lcol{flex:none;display:flex;flex-direction:column;gap:8px}
+.vl{width:1px;background:#E6E9EE;flex:none}
+.mcol{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.inrow{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;min-height:44px}
+.kin{width:calc(96px*var(--fs));height:44px;border:1px solid var(--bd);border-radius:8px;padding:0 12px;font-size:calc(17px*var(--fs));font-weight:600;background:#fff;color:var(--ink);min-width:0}
+.small{font-size:calc(12px*var(--fs))}
+.lay{width:48px;height:48px;padding:0;border-radius:10px;border:2px solid var(--bd);background:#fff;color:var(--mut);display:flex;align-items:center;justify-content:center}
+.lay[aria-pressed="true"]{border-color:var(--acc);background:#E8F0FE;color:var(--acc)}
+.lay div{width:26px;height:26px;display:grid;gap:2px}
+.lay i{background:currentColor;border-radius:2px}
+.modeb{display:flex;align-items:center;gap:8px}
+.inrow .filebtn{padding:0 12px}
+.inrow .btn{padding:0 12px}
+.inrow .del{padding:0 14px}
 .field{display:flex;flex-direction:column;gap:4px;font-size:calc(13px*var(--fs));color:var(--mut)}
 .field input[type=text],select{height:44px;border:1px solid var(--bd);border-radius:8px;padding:0 12px;font-size:calc(15px*var(--fs));background:#fff;color:var(--ink);min-width:0}
 .btn{height:44px;padding:0 16px;border:1px solid var(--bd);border-radius:8px;background:#fff;font-size:calc(14px*var(--fs));color:var(--ink)}
@@ -156,37 +171,38 @@ h1,h2{margin:0}
     <section class="right">
 
       <div class="card">
-        <h2 data-i18n="sec1"></h2>
-        <div class="row">
-          <div class="inl"><span class="mut" data-i18n="rowsLbl"></span><div class="btns" id="rowBtns"></div></div>
-          <div class="inl"><span class="mut" data-i18n="colsLbl"></span><div class="btns" id="colBtns"></div></div>
-        </div>
-      </div>
-
-      <div class="card">
         <div class="between">
-          <h2 data-i18n="sec2"></h2>
+          <h2 data-i18n="sec1"></h2>
           <div class="mut"><span data-i18n="typingInto"></span> <strong style="color:var(--ink)" id="selLabel"></strong></div>
         </div>
-        <div class="btns" id="modeBtns"></div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
-          <label class="field" id="keyBox" style="flex:1 1 200px;min-width:0"><span data-i18n="keyLbl"></span>
-            <input type="text" id="keyInput" autocomplete="off" autocapitalize="off" spellcheck="false">
-          </label>
-          <div id="imgBox" hidden style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:1 1 200px">
-            <label class="filebtn">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg>
-              <span data-i18n="pickImg"></span>
-              <input type="file" id="fileInput" accept="image/png">
-            </label>
-            <button type="button" class="btn" id="sampleBtn" data-i18n="useSample"></button>
+        <div class="lrow">
+          <div class="lcol">
+            <span class="mut" data-i18n="layLbl"></span>
+            <div class="btns" id="layBtns"></div>
+            <span class="mut small" data-i18n="layHint"></span>
           </div>
-          <button type="button" class="del" id="delBtn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B42318" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>
-            <span data-i18n="del"></span>
-          </button>
+          <div class="vl"></div>
+          <div class="mcol">
+            <div class="btns" id="modeBtns"></div>
+            <div class="inrow">
+              <input type="text" class="kin" id="keyInput" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <div id="imgBox" hidden style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+                <label class="filebtn">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg>
+                  <span data-i18n="pickImg"></span>
+                  <input type="file" id="fileInput" accept="image/png">
+                </label>
+                <button type="button" class="btn" id="sampleBtn" data-i18n="useSample"></button>
+              </div>
+              <button type="button" class="del" id="delBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B42318" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>
+                <span data-i18n="del"></span>
+              </button>
+            </div>
+            <div class="mut" id="keyLbl" data-i18n="keyLbl"></div>
+            <div class="mut" id="imgHint" hidden data-i18n="imgHint"></div>
+          </div>
         </div>
-        <div class="mut" id="imgHint" hidden data-i18n="imgHint"></div>
       </div>
 
       <div class="card">
@@ -288,19 +304,19 @@ h1,h2{margin:0}
     vi: {
       title: 'Công cụ vẽ Icon', fsAria: 'Cỡ chữ', fsTitle: 'Cỡ chữ', fsL0: 'Vừa', fsL1: 'Lớn', fsL2: 'Rất lớn', subtitle: 'Tạo icon, xuất ra PNG/ICO/BMP', langGroup: 'Ngôn ngữ giao diện',
       board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm.', previewTitle: 'Xem thử kích thước thật',
-      sec1: '1. Bố cục ô nhập', rowsLbl: 'Số hàng', colsLbl: 'Số cột', row: 'hàng', col: 'cột',
-      sec2: '2. Kiểu nhập', modes: ['Nhập từ bàn phím', 'Chọn ảnh PNG'], typingInto: 'Đang nhập vào:', cellN: 'Ô số ', cellLabel: 'Ô nhập ',
-      keyLbl: 'Gõ chữ từ bàn phím (tối đa 4 ký tự)', pickImg: 'Chọn ảnh PNG…', useSample: 'Dùng ảnh mẫu', del: 'Xóa',
+      sec1: '1. Bố cục và kiểu nhập', layLbl: 'Bố cục lưới (hàng × cột)', layHint: '1×1 · 1 hàng 2 cột · 2 hàng 1 cột · 2×2', row: 'hàng', col: 'cột',
+      modes: ['Nhập chữ', 'Chọn ảnh PNG'], typingInto: 'Đang nhập vào:', cellN: 'Ô số ', cellLabel: 'Ô nhập ',
+      keyLbl: 'Gõ chữ (tối đa 4 ký tự)', pickImg: 'Chọn ảnh PNG…', useSample: 'Dùng ảnh mẫu', del: 'Xóa',
       imgHint: 'PNG chi tiết, nền trong suốt sẽ được đặt lên trên màu nền của ô nền.',
       cropTitle: 'Cắt ảnh và thêm vào ô nhập', cropHelp: 'Kéo ảnh để di chuyển, cuộn chuột hoặc dùng thanh trượt để thu phóng. Vùng sáng trong khung trắng là phần được lấy.',
       zoomImg: 'Thu phóng\nảnh', zoomCrop: 'Thu phóng\nvùng crop', posX: 'Vị trí ngang', posY: 'Vị trí dọc', fitTitle: 'Chế độ đưa vào ô nhập',
       cover: 'Tràn khung hình', coverDesc: 'Ảnh phủ kín ô, phần thừa bị cắt bỏ.',
       contain: 'Giữ tỉ lệ khung hình', containDesc: 'Hiện trọn ảnh, giữ nguyên tỉ lệ, có thể chừa viền.',
       cancel: 'Hủy', confirm: 'Xác nhận',
-      sec3: '3. Màu sắc và kích thước', bgLbl: 'Màu nền', fgLbl: 'Màu chữ', custom: 'Tuỳ chọn',
+      sec3: '2. Màu sắc và kích thước', bgLbl: 'Màu nền', fgLbl: 'Màu chữ', custom: 'Tuỳ chọn',
       bgAria: 'Chọn màu nền tuỳ ý', fgAria: 'Chọn màu chữ tuỳ ý', pipBg: 'Chọn màu nền từ màn hình', pipFg: 'Chọn màu chữ từ màn hình',
       sizeLbl: 'Kích thước đối tượng trong ô nhập', allLbl: 'Thu phóng tất cả ô nhập', gsReset: 'Đặt lại 100%', wLbl: 'Ngang', hLbl: 'Dọc', linkLbl: 'Khóa tỉ lệ ngang/dọc', fgLocked: '(Không áp dụng cho ảnh)',
-      sec4: '4. Xuất file', fmtLbl: 'Loại file', resLbl: 'Độ phân giải', export: 'Xuất file', done: 'Đã xuất file ', fail: 'Không xuất được file. Vui lòng thử lại.',
+      sec4: '3. Xuất file', fmtLbl: 'Loại file', resLbl: 'Độ phân giải', export: 'Xuất file', done: 'Đã xuất file ', fail: 'Không xuất được file. Vui lòng thử lại.',
       grid: function (r, c, n) { return r + ' hàng × ' + c + ' cột = ' + n + ' ô nhập'; },
       bgNames: ['Vàng', 'Xanh Blue', 'Xanh ngọc', 'Xanh lá sáng', 'Đen', 'Trắng', 'Hồng', 'Nâu vàng', 'Xám nhạt', 'Xám đậm'],
       fgNames: ['Đen', 'Trắng', 'Xanh lá', 'Xanh Blue', 'Đỏ', 'Vàng']
@@ -308,19 +324,19 @@ h1,h2{margin:0}
     ja: {
       title: 'アイコン作成ツール', fsAria: '文字サイズ', fsTitle: '文字サイズ', fsL0: '標準', fsL1: '大', fsL2: '特大', subtitle: 'アイコンを作成し、PNG/ICO/BMP で出力', langGroup: '表示言語',
       board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。', previewTitle: '実寸プレビュー',
-      sec1: '1. 入力枠のレイアウト', rowsLbl: '行数', colsLbl: '列数', row: '行', col: '列',
-      sec2: '2. 入力方法', modes: ['キーボード入力', 'PNG画像を選択'], typingInto: '入力先:', cellN: '枠 ', cellLabel: '入力枠 ',
-      keyLbl: 'キーボードで入力(最大4文字)', pickImg: 'PNG画像を選択…', useSample: 'サンプル画像を使う', del: '削除',
+      sec1: '1. レイアウトと入力方法', layLbl: 'グリッド(行 × 列)', layHint: '1×1 · 1行2列 · 2行1列 · 2×2', row: '行', col: '列',
+      modes: ['文字入力', 'PNG画像を選択'], typingInto: '入力先:', cellN: '枠 ', cellLabel: '入力枠 ',
+      keyLbl: '文字を入力(最大4文字)', pickImg: 'PNG画像を選択…', useSample: 'サンプル画像を使う', del: '削除',
       imgHint: '背景が透明な精細なPNGは、ベース枠の背景色の上に重ねて配置されます。',
       cropTitle: '画像をトリミングして入力枠に追加', cropHelp: 'ドラッグで画像を移動し、マウスホイールまたはスライダーで拡大縮小します。白い枠の内側が切り抜かれる範囲です。',
       zoomImg: '画像の\n拡大率', zoomCrop: '切り抜き枠の\n拡大率', posX: '横位置', posY: '縦位置', fitTitle: '入力枠への配置方法',
       cover: '枠いっぱいに表示', coverDesc: '枠全体を覆い、はみ出した部分は切り取られます。',
       contain: '縦横比を維持', containDesc: '画像全体を縦横比のまま表示します。余白ができる場合があります。',
       cancel: 'キャンセル', confirm: '確定',
-      sec3: '3. 色とサイズ', bgLbl: '背景色', fgLbl: '文字色', custom: 'カスタム',
+      sec3: '2. 色とサイズ', bgLbl: '背景色', fgLbl: '文字色', custom: 'カスタム',
       bgAria: '背景色を自由に選択', fgAria: '文字色を自由に選択', pipBg: '画面から背景色を取得', pipFg: '画面から文字色を取得',
       sizeLbl: '入力枠内のオブジェクトのサイズ', allLbl: 'すべての入力枠を拡大縮小', gsReset: '100%に戻す', wLbl: '横', hLbl: '縦', linkLbl: '縦横比を固定', fgLocked: '(画像には適用されません)',
-      sec4: '4. ファイル出力', fmtLbl: 'ファイル形式', resLbl: '解像度', export: 'ファイル出力', done: 'ファイルを出力しました: ', fail: 'ファイルを出力できませんでした。もう一度お試しください。',
+      sec4: '3. ファイル出力', fmtLbl: 'ファイル形式', resLbl: '解像度', export: 'ファイル出力', done: 'ファイルを出力しました: ', fail: 'ファイルを出力できませんでした。もう一度お試しください。',
       grid: function (r, c, n) { return r + '行 × ' + c + '列 = ' + n + '枠'; },
       bgNames: ['黄', '青', 'ターコイズ', '明るい緑', '黒', '白', 'ピンク', '黄土色', '薄いグレー', '濃いグレー'],
       fgNames: ['黒', '白', '緑', '青', '赤', '黄']
@@ -462,16 +478,27 @@ h1,h2{margin:0}
     $('boardCv').setAttribute('aria-label', t.board + ' – ' + t.cellLabel + (st.sel + 1));
 
     var suffix = function (k) { return (st.lang === 'ja' ? '' : ' ') + (k === 'rows' ? t.row : t.col); };
-    var rb = $('rowBtns'), cb = $('colBtns'), mb = $('modeBtns');
-    rb.innerHTML = ''; cb.innerHTML = ''; mb.innerHTML = '';
-    [1, 2].forEach(function (v) {
-      rb.appendChild(mkBtn('seg', v + suffix('rows'), st.rows === v, function () { st.rows = v; st.sel = 0; update(); }));
-      cb.appendChild(mkBtn('seg', v + suffix('cols'), st.cols === v, function () { st.cols = v; st.sel = 0; update(); }));
+    var lb = $('layBtns'), mb = $('modeBtns');
+    lb.innerHTML = ''; mb.innerHTML = '';
+    [[1, 1], [1, 2], [2, 1], [2, 2]].forEach(function (p) {
+      var on = st.rows === p[0] && st.cols === p[1];
+      var cells = ''; for (var i = 0; i < p[0] * p[1]; i++) cells += '<i></i>';
+      var bt = document.createElement('button');
+      bt.type = 'button'; bt.className = 'lay'; bt.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var lab = p[0] + suffix('rows') + ' × ' + p[1] + suffix('cols');
+      bt.setAttribute('aria-label', lab); bt.title = lab;
+      bt.innerHTML = '<div style="grid-template-columns:repeat(' + p[1] + ',1fr);grid-template-rows:repeat(' + p[0] + ',1fr)">' + cells + '</div>';
+      bt.addEventListener('click', function () { st.rows = p[0]; st.cols = p[1]; st.sel = 0; update(); });
+      lb.appendChild(bt);
     });
+    var ICO = ['<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>',
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg>'];
     ['keyboard', 'image'].forEach(function (v, i) {
-      mb.appendChild(mkBtn('seg', t.modes[i], st.mode === v, function () { st.mode = v; update(); }));
+      var mbtn = mkBtn('seg modeb', t.modes[i], st.mode === v, function () { st.mode = v; update(); });
+      mbtn.insertAdjacentHTML('afterbegin', ICO[i]);
+      mb.appendChild(mbtn);
     });
-    $('keyBox').hidden = isImg; $('imgBox').hidden = !isImg; $('imgHint').hidden = !isImg;
+    $('keyInput').hidden = isImg; $('keyLbl').hidden = isImg; $('imgBox').hidden = !isImg; $('imgHint').hidden = !isImg;
     $('imgBox').style.display = isImg ? 'flex' : 'none';
     if (!composing && $('keyInput').value !== (st.texts[st.sel] || '')) $('keyInput').value = st.texts[st.sel] || '';
 
