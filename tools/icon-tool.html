@@ -181,8 +181,8 @@ h1,h2{margin:0}
         <div class="sizerow">
           <span class="lbl" data-i18n="sizeLbl"></span>
           <div class="sliders">
-            <label class="sl"><span class="n" data-i18n="wLbl"></span><input type="range" id="sx" min="20" max="100" step="5"><strong id="sxv"></strong></label>
-            <label class="sl"><span class="n" data-i18n="hLbl"></span><input type="range" id="sy" min="20" max="100" step="5"><strong id="syv"></strong></label>
+            <label class="sl"><span class="n" data-i18n="wLbl"></span><input type="range" id="sx" min="20" max="200" step="5"><strong id="sxv"></strong></label>
+            <label class="sl"><span class="n" data-i18n="hLbl"></span><input type="range" id="sy" min="20" max="200" step="5"><strong id="syv"></strong></label>
           </div>
           <button type="button" class="link" id="linkBtn" aria-pressed="true" data-i18n-aria="linkLbl">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
@@ -190,7 +190,7 @@ h1,h2{margin:0}
         </div>
         <div class="sizerow">
           <span class="lbl" data-i18n="allLbl"></span>
-          <div class="sliders"><label class="sl"><input type="range" id="gs" min="20" max="150" step="5"><strong id="gsv"></strong></label></div>
+          <div class="sliders"><label class="sl"><input type="range" id="gs" min="20" max="200" step="5"><strong id="gsv"></strong></label></div>
           <button type="button" class="link" id="gsReset" data-i18n-aria="gsReset" style="border-color:var(--bd)">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
           </button>
@@ -463,7 +463,7 @@ h1,h2{margin:0}
     var cur = st.sizes[st.sel], other = axis === 'x' ? 'y' : 'x';
     var nx = { x: cur.x, y: cur.y };
     nx[axis] = v;
-    if (st.link && cur[axis] > 0) nx[other] = Math.max(20, Math.min(100, Math.round(cur[other] * v / cur[axis] / 5) * 5));
+    if (st.link && cur[axis] > 0) nx[other] = Math.max(20, Math.min(200, Math.round(cur[other] * v / cur[axis] / 5) * 5));
     st.sizes[st.sel] = nx;
     update();
   }
