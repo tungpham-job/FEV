@@ -153,7 +153,7 @@ h1,h2{margin:0}
     <!-- Ô nền -->
     <section class="card left">
       <div class="between" style="align-items:baseline;flex-wrap:nowrap">
-        <h2 data-i18n="board"></h2><span class="mut" id="gridInfo"></span>
+        <h2 data-i18n="board"></h2>
       </div>
       <div class="stage"><div id="board"><canvas id="boardCv" tabindex="0" role="group" data-i18n-aria="board"></canvas></div></div>
       <div class="mut" data-i18n="hint"></div>
@@ -179,7 +179,7 @@ h1,h2{margin:0}
           <div class="lcol">
             <span class="mut" data-i18n="layLbl"></span>
             <div class="btns" id="layBtns"></div>
-            <span class="mut small" data-i18n="layHint"></span>
+            <span class="mut small" id="layInfo"></span>
           </div>
           <div class="vl"></div>
           <div class="mcol">
@@ -304,7 +304,7 @@ h1,h2{margin:0}
     vi: {
       title: 'Công cụ vẽ Icon', fsAria: 'Cỡ chữ', fsTitle: 'Cỡ chữ', fsL0: 'Vừa', fsL1: 'Lớn', fsL2: 'Rất lớn', subtitle: 'Tạo icon, xuất ra PNG/ICO/BMP', langGroup: 'Ngôn ngữ giao diện',
       board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm.', previewTitle: 'Xem thử kích thước thật',
-      sec1: '1. Bố cục và kiểu nhập', layLbl: 'Bố cục lưới (hàng × cột)', layHint: '1×1 · 1 hàng 2 cột · 2 hàng 1 cột · 2×2', row: 'hàng', col: 'cột',
+      sec1: '1. Bố cục và kiểu nhập', layLbl: 'Bố cục lưới (hàng × cột)', row: 'hàng', col: 'cột',
       modes: ['Nhập chữ', 'Chọn ảnh PNG'], typingInto: 'Đang nhập vào:', cellN: 'Ô số ', cellLabel: 'Ô nhập ',
       keyLbl: 'Gõ chữ (tối đa 4 ký tự)', pickImg: 'Chọn ảnh PNG…', useSample: 'Dùng ảnh mẫu', del: 'Xóa',
       imgHint: 'PNG chi tiết, nền trong suốt sẽ được đặt lên trên màu nền của ô nền.',
@@ -324,7 +324,7 @@ h1,h2{margin:0}
     ja: {
       title: 'アイコン作成ツール', fsAria: '文字サイズ', fsTitle: '文字サイズ', fsL0: '標準', fsL1: '大', fsL2: '特大', subtitle: 'アイコンを作成し、PNG/ICO/BMP で出力', langGroup: '表示言語',
       board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。', previewTitle: '実寸プレビュー',
-      sec1: '1. レイアウトと入力方法', layLbl: 'グリッド(行 × 列)', layHint: '1×1 · 1行2列 · 2行1列 · 2×2', row: '行', col: '列',
+      sec1: '1. レイアウトと入力方法', layLbl: 'グリッド(行 × 列)', row: '行', col: '列',
       modes: ['文字入力', 'PNG画像を選択'], typingInto: '入力先:', cellN: '枠 ', cellLabel: '入力枠 ',
       keyLbl: '文字を入力(最大4文字)', pickImg: 'PNG画像を選択…', useSample: 'サンプル画像を使う', del: '削除',
       imgHint: '背景が透明な精細なPNGは、ベース枠の背景色の上に重ねて配置されます。',
@@ -473,7 +473,7 @@ h1,h2{margin:0}
 
   function update() {
     var t = T(), n = nCells(), isImg = st.mode === 'image', sz = st.sizes[st.sel];
-    $('gridInfo').textContent = t.grid(st.rows, st.cols, n);
+    $('layInfo').textContent = t.grid(st.rows, st.cols, n);
     $('selLabel').textContent = t.cellN + (st.sel + 1);
     $('boardCv').setAttribute('aria-label', t.board + ' – ' + t.cellLabel + (st.sel + 1));
 
