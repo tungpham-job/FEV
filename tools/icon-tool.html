@@ -184,6 +184,16 @@ h1,h2{margin:0}
       </div>
       <div class="stage"><div id="board"><canvas id="boardCv" tabindex="0" role="group" data-i18n-aria="board"></canvas></div></div>
       <div class="mut" data-i18n="hint"></div>
+      <div class="divider" id="posBox">
+        <div class="between" style="flex-wrap:nowrap;align-items:center">
+          <div style="font-size:calc(14px*var(--fs));font-weight:600" data-i18n="posTitle"></div>
+          <button type="button" class="link" id="posReset" data-i18n-aria="posReset" style="border-color:var(--bd);width:38px;height:38px">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-6.7 3L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+        </div>
+        <label class="sl mut"><span class="n" style="width:calc(96px*var(--fs));white-space:nowrap" data-i18n="objX"></span><input type="range" id="objX" min="-50" max="50" step="1"><strong id="objXv"></strong></label>
+        <label class="sl mut"><span class="n" style="width:calc(96px*var(--fs));white-space:nowrap" data-i18n="objY"></span><input type="range" id="objY" min="-50" max="50" step="1"><strong id="objYv"></strong></label>
+      </div>
       <div class="divider">
         <div style="font-size:calc(13px*var(--fs));font-weight:600" data-i18n="previewTitle"></div>
         <div class="tiles">
@@ -369,7 +379,7 @@ h1,h2{margin:0}
   var L = {
     vi: {
       title: 'Công cụ vẽ Icon', fsAria: 'Cỡ chữ', fsTitle: 'Cỡ chữ', fsL0: 'Vừa', fsL1: 'Lớn', fsL2: 'Rất lớn', subtitle: 'Tạo icon, xuất ra PNG/ICO/BMP', langGroup: 'Ngôn ngữ giao diện',
-      board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm.', previewTitle: 'Xem thử kích thước thật',
+      board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm. Kéo chữ hoặc ảnh để dời vị trí.', posTitle: 'Vị trí đối tượng trong ô nhập', objX: 'Trái ⇄ Phải', objY: 'Trên ⇅ Dưới', posReset: 'Đặt lại về giữa ô', previewTitle: 'Xem thử kích thước thật',
       sec1: '1. Bố cục và kiểu nhập', layLbl: 'Bố cục lưới (hàng × cột)', row: 'hàng', col: 'cột',
       modes: ['Nhập chữ', 'Ảnh PNG'], typingInto: 'Đang nhập vào:', cellN: 'Ô số ', cellLabel: 'Ô nhập ',
       keyLbl: 'Gõ chữ (tối đa 4 ký tự)', pickImg: 'Chọn file…', del: 'Xóa',
@@ -396,7 +406,7 @@ h1,h2{margin:0}
     },
     ja: {
       title: 'アイコン作成ツール', fsAria: '文字サイズ', fsTitle: '文字サイズ', fsL0: '標準', fsL1: '大', fsL2: '特大', subtitle: 'アイコンを作成し、PNG/ICO/BMP で出力', langGroup: '表示言語',
-      board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。', previewTitle: '実寸プレビュー',
+      board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。文字や画像をドラッグして位置を動かせます。', posTitle: '入力枠内のオブジェクトの位置', objX: '左 ⇄ 右', objY: '上 ⇅ 下', posReset: '中央に戻す', previewTitle: '実寸プレビュー',
       sec1: '1. レイアウトと入力方法', layLbl: 'グリッド(行 × 列)', row: '行', col: '列',
       modes: ['文字入力', 'PNG画像'], typingInto: '入力先:', cellN: '枠 ', cellLabel: '入力枠 ',
       keyLbl: '文字を入力(最大4文字)', pickImg: 'ファイルを選択…', del: '削除',
@@ -427,6 +437,7 @@ h1,h2{margin:0}
     lang: 'vi', rows: 2, cols: 2, mode: 'keyboard', bg: '#1F6FEB', fg: '#FFFFFF', sel: 0,
     texts: ['F', 'E', 'V', '!'], images: [null, null, null, null],
     sizes: [{ x: 70, y: 70 }, { x: 70, y: 70 }, { x: 70, y: 70 }, { x: 70, y: 70 }],
+    pos: [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }],
     link: true, gs: 100, fmt: 'png', res: 32
   };
   var composing = false;
@@ -450,10 +461,11 @@ h1,h2{margin:0}
     ctx.imageSmoothingQuality = 'high';
     for (i = 0; i < n; i++) {
       var x0 = (i % st.cols) * cw, y0 = Math.floor(i / st.cols) * ch;
+      var ps = st.pos[i], dx = ps.x / 100 * cw, dy = ps.y / 100 * ch;
       var base = st.sizes[i], sz = { x: base.x * st.gs / 100, y: base.y * st.gs / 100 }, im = st.images[i], tx = st.texts[i] || '';
       if (im) {
         var bw = cw * sz.x / 100, bh = ch * sz.y / 100;
-        var bx = x0 + (cw - bw) / 2, by = y0 + (ch - bh) / 2;
+        var bx = x0 + (cw - bw) / 2 + dx, by = y0 + (ch - bh) / 2 + dy;
         var iw = im.img.naturalWidth || im.img.width, ih = im.img.naturalHeight || im.img.height;
         var sc = im.mode === 'contain' ? Math.min(bw / iw, bh / ih) : Math.max(bw / iw, bh / ih);
         var dw = iw * sc, dh = ih * sc;
@@ -477,7 +489,7 @@ h1,h2{margin:0}
           m = ctx.measureText(tx);
         }
         var asc = m.actualBoundingBoxAscent || fs * 0.72, desc = m.actualBoundingBoxDescent || 0;
-        ctx.translate(x0 + cw / 2, y0 + ch / 2);
+        ctx.translate(x0 + cw / 2 + dx, y0 + ch / 2 + dy);
         ctx.scale(sz.x / sz.y, 1);
         ctx.fillStyle = st.fg;
         ctx.fillText(tx, 0, (asc - desc) / 2);
@@ -593,6 +605,9 @@ h1,h2{margin:0}
     $('gs').value = st.gs; $('gsv').textContent = st.gs + '%';
     $('sx').value = sz.x; $('sy').value = sz.y;
     $('sxv').textContent = sz.x + '%'; $('syv').textContent = sz.y + '%';
+    var ps = st.pos[st.sel];
+    $('objX').value = ps.x; $('objY').value = ps.y;
+    $('objXv').textContent = (ps.x > 0 ? '+' : '') + ps.x + '%'; $('objYv').textContent = (ps.y > 0 ? '+' : '') + ps.y + '%';
     $('linkBtn').setAttribute('aria-pressed', st.link ? 'true' : 'false');
     $('fmtSel').value = st.fmt; $('resSel').value = String(st.res);
     redrawAll();
@@ -618,7 +633,7 @@ h1,h2{margin:0}
   $('keyInput').addEventListener('compositionend', function (e) { composing = false; commitText(e.target, true); });
   $('keyInput').addEventListener('input', function (e) { commitText(e.target, !(composing || e.isComposing)); });
   $('delBtn').addEventListener('click', function () {
-    st.texts[st.sel] = ''; st.images[st.sel] = null; $('keyInput').value = ''; update();
+    st.texts[st.sel] = ''; st.images[st.sel] = null; st.pos[st.sel] = { x: 0, y: 0 }; $('keyInput').value = ''; update();
   });
   $('boardCv').addEventListener('pointerdown', function (e) {
     var r = $('boardCv').getBoundingClientRect();
@@ -626,6 +641,27 @@ h1,h2{margin:0}
     var row = Math.min(st.rows - 1, Math.max(0, Math.floor((e.clientY - r.top) / r.height * st.rows)));
     st.sel = row * st.cols + col; syncMode(); update();
   });
+  var bdrag = null;
+  $('boardCv').addEventListener('pointerdown', function (e) {
+    var r = $('boardCv').getBoundingClientRect(), p = st.pos[st.sel];
+    bdrag = { x: e.clientX, y: e.clientY, ox: p.x, oy: p.y, cw: r.width / st.cols, ch: r.height / st.rows, on: false };
+    try { $('boardCv').setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  $('boardCv').addEventListener('pointermove', function (e) {
+    if (!bdrag) return;
+    var dx = e.clientX - bdrag.x, dy = e.clientY - bdrag.y;
+    if (!bdrag.on && Math.abs(dx) + Math.abs(dy) < 4) return;
+    bdrag.on = true;
+    st.pos[st.sel] = { x: Math.max(-50, Math.min(50, Math.round(bdrag.ox + dx / bdrag.cw * 100))), y: Math.max(-50, Math.min(50, Math.round(bdrag.oy + dy / bdrag.ch * 100))) };
+    update();
+  });
+  function endBdrag() { bdrag = null; }
+  $('boardCv').addEventListener('pointerup', endBdrag); $('boardCv').addEventListener('pointercancel', endBdrag);
+  $('objX').addEventListener('input', function (e) { st.pos[st.sel].x = Number(e.target.value); update(); });
+  $('objY').addEventListener('input', function (e) { st.pos[st.sel].y = Number(e.target.value); update(); });
+  $('objX').addEventListener('dblclick', function () { st.pos[st.sel].x = 0; update(); });
+  $('objY').addEventListener('dblclick', function () { st.pos[st.sel].y = 0; update(); });
+  $('posReset').addEventListener('click', function () { st.pos[st.sel] = { x: 0, y: 0 }; update(); });
   $('boardCv').addEventListener('keydown', function (e) {
     var d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: st.cols, ArrowUp: -st.cols }[e.key];
     if (d === undefined) return;
@@ -685,7 +721,7 @@ h1,h2{margin:0}
       var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(iw * k)); c.height = Math.max(1, Math.round(ih * k));
       var x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
       st.images[st.sel] = { img: c, base: c, mode: 'contain', ed: null };
-      st.texts[st.sel] = ''; st.sizes[st.sel] = { x: 100, y: 100 };
+      st.texts[st.sel] = ''; st.sizes[st.sel] = { x: 100, y: 100 }; st.pos[st.sel] = { x: 0, y: 0 };
       update();
     };
     img.src = src;
@@ -992,7 +1028,7 @@ h1,h2{margin:0}
 
   /* ---------- cảnh báo khi rời trang để không mất nội dung đang sửa ---------- */
   function stateSig() {
-    return JSON.stringify([st.rows, st.cols, st.bg, st.fg, st.texts, st.images.map(function (x) { return x ? [x.img.width, x.img.height, JSON.stringify(x.ed)] : null; }), st.sizes, st.gs]);
+    return JSON.stringify([st.rows, st.cols, st.bg, st.fg, st.texts, st.images.map(function (x) { return x ? [x.img.width, x.img.height, JSON.stringify(x.ed)] : null; }), st.sizes, st.gs, st.pos]);
   }
   var initSig = stateSig();
   window.addEventListener('beforeunload', function (e) {
