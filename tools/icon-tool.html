@@ -260,7 +260,7 @@ h1,h2{margin:0}
       board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm.', previewTitle: 'Xem thử kích thước thật',
       sec1: '1. Bố cục ô nhập', rowsLbl: 'Số hàng', colsLbl: 'Số cột', row: 'hàng', col: 'cột',
       sec2: '2. Kiểu nhập', modes: ['Nhập từ bàn phím', 'Chọn ảnh PNG'], typingInto: 'Đang nhập vào:', cellN: 'Ô số ', cellLabel: 'Ô nhập ',
-      keyLbl: 'Gõ chữ từ bàn phím (tối đa 3 ký tự)', pickImg: 'Chọn ảnh PNG…', useSample: 'Dùng ảnh mẫu', del: 'Xóa',
+      keyLbl: 'Gõ chữ từ bàn phím (tối đa 4 ký tự)', pickImg: 'Chọn ảnh PNG…', useSample: 'Dùng ảnh mẫu', del: 'Xóa',
       imgHint: 'PNG chi tiết, nền trong suốt sẽ được đặt lên trên màu nền của ô nền.',
       cropTitle: 'Cắt ảnh và thêm vào ô nhập', cropHelp: 'Kéo ảnh để di chuyển, cuộn chuột hoặc dùng thanh trượt để thu phóng. Vùng sáng trong khung trắng là phần được lấy.',
       zoom: 'Thu phóng', posX: 'Vị trí ngang', posY: 'Vị trí dọc', fitTitle: 'Chế độ đưa vào ô nhập',
@@ -280,7 +280,7 @@ h1,h2{margin:0}
       board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。', previewTitle: '実寸プレビュー',
       sec1: '1. 入力枠のレイアウト', rowsLbl: '行数', colsLbl: '列数', row: '行', col: '列',
       sec2: '2. 入力方法', modes: ['キーボード入力', 'PNG画像を選択'], typingInto: '入力先:', cellN: '枠 ', cellLabel: '入力枠 ',
-      keyLbl: 'キーボードで入力(最大3文字)', pickImg: 'PNG画像を選択…', useSample: 'サンプル画像を使う', del: '削除',
+      keyLbl: 'キーボードで入力(最大4文字)', pickImg: 'PNG画像を選択…', useSample: 'サンプル画像を使う', del: '削除',
       imgHint: '背景が透明な精細なPNGは、ベース枠の背景色の上に重ねて配置されます。',
       cropTitle: '画像をトリミングして入力枠に追加', cropHelp: 'ドラッグで画像を移動し、マウスホイールまたはスライダーで拡大縮小します。白い枠の内側が切り抜かれる範囲です。',
       zoom: '拡大率', posX: '横位置', posY: '縦位置', fitTitle: '入力枠への配置方法',
@@ -469,9 +469,9 @@ h1,h2{margin:0}
   }
 
   /* ---------- nhập liệu ---------- */
-  function limit3(v) { return Array.from(v).slice(0, 3).join(''); }
+  function limit4(v) { return Array.from(v).slice(0, 4).join(''); }
   function commitText(el, final) {
-    var v = limit3(el.value);
+    var v = limit4(el.value);
     if (final && el.value !== v) el.value = v;
     st.texts[st.sel] = v; st.images[st.sel] = null; redrawAll();
   }
