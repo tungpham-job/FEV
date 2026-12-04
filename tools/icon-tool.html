@@ -105,7 +105,7 @@ h1,h2{margin:0}
 .exrow .field.res{flex:0 1 190px}
 #toast{flex:1 1 200px;background:#E7F4EA;border:1px solid #9BD0A8;border-radius:8px;padding:10px 14px;font-size:calc(14px*var(--fs));color:#14532D}
 .overlay{position:fixed;inset:0;z-index:20;background:rgba(15,20,30,.55);display:flex;align-items:center;justify-content:center;padding:16px}
-.dialog{background:#fff;border-radius:14px;max-width:1000px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.dialog{background:#fff;border-radius:14px;max-width:1300px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .dialog h2{font-size:calc(17px*var(--fs));font-weight:700}
 .cropwrap{display:flex;flex-wrap:wrap;gap:20px}
 #vp{position:relative;overflow:hidden;border-radius:8px;border:1px solid var(--bd);cursor:grab;user-select:none;touch-action:none;background:repeating-conic-gradient(#E3E6EC 0% 25%,#F7F8FA 0% 50%) 0 0/16px 16px}
@@ -694,7 +694,7 @@ h1,h2{margin:0}
     var im = st.images[st.sel];
     if (!im || !im.base) return;
     var base = im.base, iw = base.width, ih = base.height, ed = im.ed || {};
-    var vp = Math.max(300, Math.min(500, window.innerHeight - 300));
+    var vp = Math.max(300, Math.min(780, window.innerHeight - 250, window.innerWidth - 32 - 40 - 20 - 400));
     var F0 = Math.round(vp * 0.82), ar = st.rows / st.cols;
     var fw = ar >= 1 ? F0 : Math.round(F0 * ar), fh = ar >= 1 ? Math.round(F0 / ar) : F0;
     var cv = $('cropImg'); cv.width = iw; cv.height = ih;
@@ -989,6 +989,15 @@ h1,h2{margin:0}
   applyI18n();
   applyFs();
   update();
+
+  /* ---------- cảnh báo khi rời trang để không mất nội dung đang sửa ---------- */
+  function stateSig() {
+    return JSON.stringify([st.rows, st.cols, st.bg, st.fg, st.texts, st.images.map(function (x) { return x ? [x.img.width, x.img.height, JSON.stringify(x.ed)] : null; }), st.sizes, st.gs]);
+  }
+  var initSig = stateSig();
+  window.addEventListener('beforeunload', function (e) {
+    if (pend || stateSig() !== initSig) { e.preventDefault(); e.returnValue = ''; return ''; }
+  });
 })();
 </script>
 </body>
