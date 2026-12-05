@@ -572,7 +572,7 @@ h1,h2{margin:0}
 
   function update() {
     var t = T(), n = nCells(), isImg = st.mode === 'image', sz = st.sizes[st.sel];
-    $('layInfo').textContent = '(' + t.grid(st.rows, st.cols, n) + ')';
+    $('layInfo').innerHTML = '(<strong style="color:var(--ink)">' + t.grid(st.rows, st.cols, n) + '</strong>)';
     $('selLabel').textContent = t.cellN + (st.sel + 1);
     $('boardCv').setAttribute('aria-label', t.board + ' – ' + t.cellLabel + (st.sel + 1));
 
