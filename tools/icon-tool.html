@@ -778,6 +778,7 @@ h1,h2{margin:0}
     cx.putImageData(new ImageData(d, p.iw, p.ih), 0, 0);
   }
   function hex(c) { return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('').toUpperCase(); }
+  function applySig(p) { return [p.opm, p.color ? p.color.join(',') : '', p.tol, p.amt, p.ops.length].join('|'); }
   function renderCrop() {
     if (!pend) return;
     var p = pend, t = T(), sc = p.s0 * p.z, vp = $('vp'), im = $('cropImg'), fr = $('frame');
@@ -801,7 +802,7 @@ h1,h2{margin:0}
     $('cSwatch').style.background = p.color ? 'rgb(' + p.color.join(',') + ')' : 'transparent';
     $('cHex').textContent = p.color ? hex(p.color) : t.noColor;
     $('cHexSub').textContent = p.color ? t.gotColor : t.pickHint;
-    $('cApply').disabled = !p.color || p.erase || p.move; $('cClear').disabled = !p.color;
+    $('cApply').disabled = !p.color || p.erase || p.move || applySig(p) === p.appliedSig; $('cClear').disabled = !p.color;
     if (!(p.tab === 'color' && p.pick)) $('loupe').style.display = 'none'; $('cUndo').disabled = !p.ops.length; $('cReset').disabled = !p.ops.length;
     $('cropHelp').textContent = p.tab === 'color' ? (p.erase ? t.eraHelp : (p.move ? t.moveHelp : (p.pick ? t.pickHelp : t.pickHelp2))) : t.cropHelp;
     vp.style.cursor = p.tab === 'color' && (p.erase || p.pick) ? 'none' : '';
@@ -926,6 +927,7 @@ h1,h2{margin:0}
     if (!pend || !pend.color) return;
     if (pend.opm === 'erase' || pend.opm === 'move') return;
     pend.ops.push({ type: pend.opm, color: pend.color.slice(), tol: pend.tol, amt: pend.amt });
+    pend.appliedSig = applySig(pend);
     rebuildWork(); renderCrop();
   });
   $('cClear').addEventListener('click', function () { if (pend) { pend.color = null; renderCrop(); } });
