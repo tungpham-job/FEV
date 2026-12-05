@@ -41,8 +41,9 @@ h1,h2{margin:0}
 .langs button[aria-pressed="true"]{border-color:var(--acc);background:#E8F0FE}
 .main{flex:1 1 0;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;align-content:flex-start}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
-.left{flex:1 1 340px;min-width:0;padding:16px;gap:12px}
-.right{flex:1.7 1 480px;min-width:0;display:flex;flex-direction:column;gap:12px;align-self:flex-start}
+.leftcol{flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.left{flex:1 1 auto;min-width:0;padding:16px;gap:12px}
+.right{flex:1.7 1 480px;min-width:0;display:flex;flex-direction:column;gap:12px;align-self:stretch}
 .card h2,.ttl{font-size:calc(17px*var(--fs));font-weight:700}
 .row{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center}
 .inl{display:flex;align-items:center;gap:10px}
@@ -53,7 +54,6 @@ h1,h2{margin:0}
 .tiles{display:flex;align-items:flex-end;gap:20px}
 .tile{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:calc(12px*var(--fs));color:var(--mut)}
 .tile canvas{display:block}
-.left .divider{margin-top:auto}
 .divider{border-top:1px solid #E6E9EE;padding-top:10px;display:flex;flex-direction:column;gap:8px}
 .seg{height:44px;padding:0 18px;border-radius:8px;font-size:calc(14px*var(--fs));font-weight:500;border:1px solid var(--bd);background:#fff;color:var(--ink)}
 .seg[aria-pressed="true"]{border-color:var(--acc);background:var(--acc);color:#fff}
@@ -212,13 +212,16 @@ h1,h2{margin:0}
 
   <div class="main">
     <!-- Ô nền -->
-    <section class="card left">
+    <section class="leftcol">
+    <div class="card left">
       <div class="between" style="align-items:baseline;flex-wrap:nowrap">
         <h2 data-i18n="board"></h2>
       </div>
       <div class="stage"><div id="board"><canvas id="boardCv" tabindex="0" role="group" data-i18n-aria="board"></canvas></div></div>
       <div class="mut" data-i18n="hint"></div>
-      <div class="divider">
+    </div>
+    <div class="card" id="prevCard">
+      <div class="divider" style="border-top:0;padding-top:0">
         <div class="ttl" data-i18n="previewTitle"></div>
         <div class="tiles">
           <div class="tile"><canvas data-px="16"></canvas><span>16×16</span></div>
@@ -226,6 +229,7 @@ h1,h2{margin:0}
           <div class="tile"><canvas data-px="48"></canvas><span>48×48</span></div>
         </div>
       </div>
+    </div>
     </section>
 
     <!-- Bảng điều khiển -->
@@ -266,7 +270,7 @@ h1,h2{margin:0}
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="colorCard" style="flex:1 1 auto;justify-content:space-between">
         <h2 data-i18n="sec3"></h2>
         <div class="colorrow">
           <span class="mut" data-i18n="bgLbl"></span>
