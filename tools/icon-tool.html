@@ -321,28 +321,23 @@ h1,h2{margin:0}
         <label class="chk"><input type="checkbox" id="onBg"> <span data-i18n="onBg"></span></label>
       </div>
       <div class="ctl" id="ctl">
-        <div class="tabs" role="tablist">
-          <button type="button" role="tab" id="tabCrop" aria-selected="true" data-i18n="tabCrop"></button>
-          <button type="button" role="tab" id="tabColor" aria-selected="false" data-i18n="tabColor"></button>
-        </div>
-        <div class="panel" id="pCrop">
-          <div class="sec">
-            <label class="sl mut"><span class="n" data-i18n="zoomImg"></span><input type="range" id="zoom" min="100" max="400" step="5"></label>
-            <label class="sl mut"><span class="n" data-i18n="zoomCrop"></span><input type="range" id="zoomc" min="20" max="120" step="5"></label>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:8px">
-            <span style="font-size:calc(13px*var(--fs));font-weight:600" data-i18n="fitTitle"></span>
-            <button type="button" class="fit" id="fitCover" aria-pressed="true"><b data-i18n="cover"></b><i data-i18n="coverDesc"></i></button>
-            <button type="button" class="fit" id="fitContain" aria-pressed="false"><b data-i18n="contain"></b><i data-i18n="containDesc"></i></button>
-          </div>
-        </div>
-        <div class="panel" id="pColor" hidden>
+        <div class="panel" id="pColor">
           <div class="sec"><b data-i18n="s1"></b>
             <div class="segrow" id="cModes">
-              <button type="button" class="btn" data-v="remove" aria-pressed="true" data-i18n="opRemove"></button>
+              <button type="button" class="btn" data-v="crop" aria-pressed="true" data-i18n="opCrop"></button>
+              <button type="button" class="btn" data-v="remove" aria-pressed="false" data-i18n="opRemove"></button>
               <button type="button" class="btn" data-v="bright" aria-pressed="false" data-i18n="opBright"></button>
               <button type="button" class="btn" data-v="erase" aria-pressed="false" data-i18n="opErase"></button>
               <button type="button" class="btn" data-v="move" aria-pressed="false" data-i18n="opMove"></button>
+            </div>
+            <div class="inner" id="cropBox"><b data-i18n="opCrop"></b>
+              <label class="sl mut"><span class="n" data-i18n="zoomImg"></span><input type="range" id="zoom" min="100" max="400" step="5"></label>
+              <label class="sl mut"><span class="n" data-i18n="zoomCrop"></span><input type="range" id="zoomc" min="20" max="120" step="5"></label>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <span style="font-size:calc(13px*var(--fs));font-weight:600" data-i18n="fitTitle"></span>
+              <button type="button" class="fit" id="fitCover" aria-pressed="true"><b data-i18n="cover"></b><i data-i18n="coverDesc"></i></button>
+              <button type="button" class="fit" id="fitContain" aria-pressed="false"><b data-i18n="contain"></b><i data-i18n="containDesc"></i></button>
+            </div>
             </div>
             <div class="inner" id="colorBox"><b data-i18n="c1"></b>
               <div class="cswrap">
@@ -399,7 +394,7 @@ h1,h2{margin:0}
       keyLbl: 'Gõ chữ (tối đa 4 ký tự)', pickImg: 'Chọn file…', del: 'Xóa',
       imgHint: 'PNG nền trong suốt sẽ đặt lên màu nền ô.',
       cropTitle: 'Sửa ảnh', cropHelp: 'Kéo ảnh để di chuyển, cuộn chuột hoặc dùng thanh trượt để thu phóng. Vùng sáng trong khung trắng là phần được lấy.',
-      editImg: 'Sửa ảnh', editingFor: 'Đang sửa ảnh của:', onBg: 'Xem trên màu nền ô', tabCrop: 'Cắt ảnh (Crop)', tabColor: 'Chỉnh màu',
+      editImg: 'Sửa ảnh', editingFor: 'Đang sửa ảnh của:', onBg: 'Xem trên màu nền ô', tabCrop: 'Cắt ảnh (Crop)', opCrop: 'Cắt ảnh', tabColor: 'Chỉnh màu',
       c1: 'Chọn màu cần xử lý', pipBtn: 'Pipette', noColor: 'Chưa chọn', pickHint: 'Bấm vào ảnh để lấy màu', gotColor: 'Đã lấy màu. Chỉnh độ rộng dải màu rồi bấm Áp dụng.',
       pickHelp: 'Bấm vào ảnh để chọn màu cần xử lý.', pickHelp2: 'Bấm Pipette rồi bấm vào ảnh để chọn màu.',
       tolLbl: 'Độ rộng dải màu', clearColor: 'Bỏ chọn màu', maskLbl: 'Tô hồng vùng bị ảnh hưởng', s1: 'Chọn thao tác xử lý', s2: 'Lịch sử thao tác', histEmpty: 'Chưa có thao tác nào.', resetTol: 'Đặt lại độ rộng dải màu (22)', resetAmt: 'Đặt lại sáng tối (+40)', histCount: function (n) { return 'Đã thực hiện: ' + n + ' sửa đổi'; },
@@ -425,7 +420,7 @@ h1,h2{margin:0}
       modes: ['文字入力', 'PNG画像'], typingInto: '入力先:', cellN: '枠 ', cellLabel: '入力枠 ',
       keyLbl: '文字を入力(最大4文字)', pickImg: 'ファイルを選択…', del: '削除',
       imgHint: '背景が透明なPNGは枠の背景色の上に重ねて表示されます。',
-      cropTitle: '画像を編集', editImg: '画像を編集', editingFor: '編集中:', onBg: '枠の背景色で表示', tabCrop: 'トリミング', tabColor: '色の調整',
+      cropTitle: '画像を編集', editImg: '画像を編集', editingFor: '編集中:', onBg: '枠の背景色で表示', tabCrop: 'トリミング', opCrop: 'トリミング', tabColor: '色の調整',
       c1: '処理する色を選択', pipBtn: 'スポイト', noColor: '未選択', pickHint: '画像をクリックして色を取得', gotColor: '色を取得しました。範囲を調整して「適用」を押してください。',
       pickHelp: '画像をクリックして処理する色を選びます。', pickHelp2: 'スポイトを押してから画像をクリックしてください。',
       tolLbl: '色の範囲の広さ', clearColor: '色の選択を解除', maskLbl: '影響する範囲をピンクで表示', s1: '処理の選択', s2: '操作履歴', histEmpty: '操作はまだありません。', resetTol: '色の範囲の広さを元に戻す(22)', resetAmt: '明るさを元に戻す(+40)', histCount: function (n) { return '実施済み: ' + n + '件'; },
@@ -754,13 +749,14 @@ h1,h2{margin:0}
       iw: iw, ih: ih, vp: vp, fw: fw, fh: fh, ar: ar, s0: Math.min(fw / iw, fh / ih),
       z: ed.z || 1, fz: ed.fz || 1, ox: Math.round((ed.oxf || 0) * vp), oy: Math.round((ed.oyf || 0) * vp), mode: ed.mode || im.mode,
       ops: (ed.ops || []).map(function (o) { return o.type === 'erase' ? { type: 'erase', pts: o.pts.map(function (q) { return { x: q.x, y: q.y, r: q.r }; }) } : { type: o.type, color: o.color.slice(), tol: o.tol, amt: o.amt }; }),
-      tab: 'crop', pick: true, erase: false, eraSz: 36, cur: null, color: null, tol: 22, amt: 40, opm: 'move', mask: true
+      tab: 'crop', pick: false, erase: false, eraSz: 36, cur: null, color: null, tol: 22, amt: 40, opm: 'crop', mask: true
     };
     $('editFor').textContent = T().cellN + (st.sel + 1);
     $('eraRange').value = pend.eraSz; $('cTol').value = pend.tol; $('cAmt').value = pend.amt; $('cMask').checked = true; $('onBg').checked = false;
     rebuildWork();
     setEditTab('crop');
     $('modal').hidden = false;
+    syncCtlH();
     $('dialog').focus();
   }
   function rebuildWork() {
@@ -785,7 +781,8 @@ h1,h2{margin:0}
   function renderCrop() {
     if (!pend) return;
     var p = pend, t = T(), sc = p.s0 * p.z, vp = $('vp'), im = $('cropImg'), fr = $('frame');
-    p.erase = p.opm === 'erase'; p.move = p.opm === 'move'; p.pick = !p.erase && !p.move;
+    p.tab = p.opm === 'crop' ? 'crop' : 'color';
+    p.erase = p.opm === 'erase'; p.move = p.opm === 'move'; p.pick = p.opm === 'remove' || p.opm === 'bright';
     vp.style.width = vp.style.height = p.vp + 'px';
     vp.style.background = $('onBg').checked ? st.bg : '';
     $('cropHelp').style.width = p.vp + 'px';
@@ -798,7 +795,7 @@ h1,h2{margin:0}
     $('cTolRst').disabled = p.tol === 22; $('cAmtRst').disabled = p.amt === 40;
     $('cTolRst').title = t.resetTol; $('cTolRst').setAttribute('aria-label', t.resetTol); $('cAmtRst').title = t.resetAmt; $('cAmtRst').setAttribute('aria-label', t.resetAmt);
     $('cTolO').textContent = p.tol; $('cAmtO').textContent = (p.amt > 0 ? '+' : '') + p.amt;
-    $('cAmtRow').hidden = p.opm !== 'bright'; $('colorBox').hidden = p.erase || p.move; $('eraseBox').hidden = !p.erase; $('moveBox').hidden = !p.move;
+    $('cAmtRow').hidden = p.opm !== 'bright'; $('colorBox').hidden = !p.pick; $('cropBox').hidden = p.opm !== 'crop'; $('eraseBox').hidden = !p.erase; $('moveBox').hidden = !p.move;
     Array.prototype.forEach.call($('cModes').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === p.opm); });
     $('eraO').textContent = p.eraSz + ' px';
     $('cSwatch').style.background = p.color ? 'rgb(' + p.color.join(',') + ')' : 'transparent';
@@ -833,8 +830,6 @@ h1,h2{margin:0}
   window.addEventListener('resize', syncCtlH);
   function setEditTab(tab) {
     pend.tab = tab;
-    $('tabCrop').setAttribute('aria-selected', tab === 'crop'); $('tabColor').setAttribute('aria-selected', tab === 'color');
-    $('pCrop').hidden = tab !== 'crop'; $('pColor').hidden = tab !== 'color';
     renderCrop();
   }
   function clampOff(v) { var h = Math.round(pend.vp / 2); return Math.max(-h, Math.min(h, v)); }
@@ -917,8 +912,6 @@ h1,h2{margin:0}
   $('zoomc').addEventListener('input', function (e) { if (pend) { pend.fz = Number(e.target.value) / 100; renderCrop(); } });
   $('fitCover').addEventListener('click', function () { if (pend) { pend.mode = 'cover'; renderCrop(); } });
   $('fitContain').addEventListener('click', function () { if (pend) { pend.mode = 'contain'; renderCrop(); } });
-  $('tabCrop').addEventListener('click', function () { if (pend) setEditTab('crop'); });
-  $('tabColor').addEventListener('click', function () { if (pend) { pend.opm = 'move'; setEditTab('color'); } });
   $('eraRange').addEventListener('input', function (e) { if (pend) { pend.eraSz = Number(e.target.value); renderCrop(); } });
   $('cTol').addEventListener('input', function (e) { if (pend) { pend.tol = Number(e.target.value); renderCrop(); } });
   $('cTolRst').addEventListener('click', function () { if (pend) { pend.tol = 22; $('cTol').value = 22; renderCrop(); } });
