@@ -112,7 +112,7 @@ h1,h2{margin:0}
 #vp.drag{cursor:grabbing}
 #cropImg{position:absolute;max-width:none;pointer-events:none;user-select:none;image-rendering:auto}
 #frame{position:absolute;border:2px solid #fff;box-shadow:0 0 0 800px rgba(15,20,30,.5);pointer-events:none}
-.ctl{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.ctl{flex:1 1 260px;min-width:0;align-self:flex-start;display:flex;flex-direction:column;gap:14px}
 .ctl .sl span.n{width:calc(84px*var(--fs));white-space:pre-line;line-height:1.25}
 .fit{text-align:left;display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:8px;border:2px solid var(--bd);background:#fff;color:var(--ink)}
 .fit[aria-pressed="true"]{border-color:var(--acc);background:#E8F0FE}
@@ -135,6 +135,9 @@ h1,h2{margin:0}
 .segrow{display:flex;gap:8px;flex-wrap:wrap}
 .segrow button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:#fff}
 .steps{display:flex;flex-direction:column;gap:6px;max-height:110px;overflow:auto}
+#pColor:not([hidden]){flex:1 1 auto}
+#histSec{flex:1 1 auto;min-height:0}
+#histSec .steps{flex:1 1 110px;max-height:none;min-height:110px}
 .steps div{display:flex;align-items:center;gap:8px;font-size:calc(13px*var(--fs));background:#F4F6F9;border-radius:8px;padding:4px 8px}
 .steps .d{width:16px;height:16px;border-radius:4px;border:1px solid var(--bd);flex:none}
 .steps button{margin-left:auto;border:0;background:none;color:#B42318;font-size:18px;line-height:1;padding:2px 6px}
@@ -313,7 +316,7 @@ h1,h2{margin:0}
         <div class="mut" id="cropHelp"></div>
         <label class="chk"><input type="checkbox" id="onBg"> <span data-i18n="onBg"></span></label>
       </div>
-      <div class="ctl">
+      <div class="ctl" id="ctl">
         <div class="tabs" role="tablist">
           <button type="button" role="tab" id="tabCrop" aria-selected="true" data-i18n="tabCrop"></button>
           <button type="button" role="tab" id="tabColor" aria-selected="false" data-i18n="tabColor"></button>
@@ -355,7 +358,8 @@ h1,h2{margin:0}
               <div class="mut" style="font-size:calc(13px*var(--fs))" data-i18n="eraGuide"></div>
             </div>
           </div>
-          <div class="sec"><b data-i18n="s2"></b>
+          <div class="sec" id="histSec"><b data-i18n="s2"></b>
+            <div class="mut" id="histCount"></div>
             <div class="steps" id="cSteps"></div>
             <div class="segrow">
               <button type="button" class="primary" id="cApply" style="padding:0 20px;border-radius:8px;font-size:calc(14px*var(--fs))" data-i18n="apply"></button>
@@ -394,7 +398,7 @@ h1,h2{margin:0}
       editImg: 'Sửa ảnh', editingFor: 'Đang sửa ảnh của:', onBg: 'Xem trên màu nền ô', tabCrop: 'Cắt ảnh (Crop)', tabColor: 'Chỉnh màu',
       c1: 'Chọn màu cần xử lý', pipBtn: 'Pipette', noColor: 'Chưa chọn', pickHint: 'Bấm vào ảnh để lấy màu', gotColor: 'Đã lấy màu. Chỉnh độ rộng dải màu rồi bấm Áp dụng.',
       pickHelp: 'Bấm vào ảnh để chọn màu cần xử lý.', pickHelp2: 'Bấm Pipette rồi bấm vào ảnh để chọn màu.',
-      tolLbl: 'Độ rộng dải màu', clearColor: 'Bỏ chọn màu', maskLbl: 'Tô hồng vùng bị ảnh hưởng', s1: '1. Chọn thao tác xử lý', s2: '2. Lịch sử thao tác', histEmpty: 'Chưa có thao tác nào.',
+      tolLbl: 'Độ rộng dải màu', clearColor: 'Bỏ chọn màu', maskLbl: 'Tô hồng vùng bị ảnh hưởng', s1: '1. Chọn thao tác xử lý', s2: '2. Lịch sử thao tác', histEmpty: 'Chưa có thao tác nào.', histCount: function (n) { return 'Đã thực hiện: ' + n + ' sửa đổi'; },
       opRemove: 'Xóa mảng màu', opBright: 'Tăng giảm sáng tối', opErase: 'Dùng tẩy', eraTitle: 'Tẩy', opMove: 'Kéo ảnh', moveTitle: 'Kéo ảnh', moveGuide: 'Hướng dẫn: kéo chuột trên ảnh để di chuyển ảnh trong khung crop, cuộn chuột để thu phóng. Vị trí này dùng chung với tab Cắt ảnh.', moveHelp: 'Kéo ảnh để di chuyển, cuộn chuột để thu phóng.', amtLbl: 'Sáng / tối', apply: 'Áp dụng', undo: 'Hoàn tác', resetImg: 'Đặt lại ảnh gốc',
       stepRemove: 'Xóa mảng màu', stepBright: 'Sáng/tối', stepBand: 'dải', stepDel: 'Bỏ bước này',
       eraSz: 'Kích thước\ntẩy', eraGuide: 'Hướng dẫn: vòng tròn xám trên ảnh là phạm vi sẽ tẩy. Kéo chuột trên ảnh để tẩy nét thừa còn sót; mỗi nét tẩy là một bước trong lịch sử và có thể Hoàn tác.', eraHelp: 'Kéo chuột trên ảnh để tẩy. Vòng xám là phạm vi tẩy.', stepErase: 'Tẩy', stepPts: 'điểm',
@@ -420,7 +424,7 @@ h1,h2{margin:0}
       cropTitle: '画像を編集', editImg: '画像を編集', editingFor: '編集中:', onBg: '枠の背景色で表示', tabCrop: 'トリミング', tabColor: '色の調整',
       c1: '処理する色を選択', pipBtn: 'スポイト', noColor: '未選択', pickHint: '画像をクリックして色を取得', gotColor: '色を取得しました。範囲を調整して「適用」を押してください。',
       pickHelp: '画像をクリックして処理する色を選びます。', pickHelp2: 'スポイトを押してから画像をクリックしてください。',
-      tolLbl: '色の範囲の広さ', clearColor: '色の選択を解除', maskLbl: '影響する範囲をピンクで表示', s1: '1. 処理の選択', s2: '2. 操作履歴', histEmpty: '操作はまだありません。',
+      tolLbl: '色の範囲の広さ', clearColor: '色の選択を解除', maskLbl: '影響する範囲をピンクで表示', s1: '1. 処理の選択', s2: '2. 操作履歴', histEmpty: '操作はまだありません。', histCount: function (n) { return '実施済み: ' + n + '件'; },
       opRemove: '色の領域を削除', opBright: '明るさを調整', opErase: '消しゴムを使う', eraTitle: '消しゴム', opMove: '画像を移動', moveTitle: '画像を移動', moveGuide: 'ガイド: 画像上をドラッグして切り抜き枠内で画像を移動し、マウスホイールで拡大縮小します。位置はトリミングタブと共通です。', moveHelp: 'ドラッグで画像を移動、ホイールで拡大縮小します。', amtLbl: '明るさ', apply: '適用', undo: '元に戻す', resetImg: '元の画像に戻す',
       stepRemove: '色の領域を削除', stepBright: '明るさ', stepBand: '範囲', stepDel: 'この手順を削除',
       eraSz: '消しゴムの\nサイズ', eraGuide: 'ガイド: 画像上の灰色の円が消去される範囲です。ドラッグで消し残しを消去します。1回の操作が履歴の1手順になり、元に戻せます。', eraHelp: '画像上をドラッグして消去します。灰色の円が消去範囲です。', stepErase: '消しゴム', stepPts: '点',
@@ -799,6 +803,7 @@ h1,h2{margin:0}
     $('cropHelp').textContent = p.tab === 'color' ? (p.erase ? t.eraHelp : (p.move ? t.moveHelp : (p.pick ? t.pickHelp : t.pickHelp2))) : t.cropHelp;
     vp.style.cursor = p.tab === 'color' && (p.erase || p.pick) ? 'none' : '';
     if (!(p.tab === 'color' && p.erase)) $('cur').style.display = 'none';
+    $('histCount').textContent = t.histCount(p.ops.length);
     var box = $('cSteps'); box.innerHTML = '';
     if (!p.ops.length) { var em = document.createElement('em'); em.textContent = t.histEmpty; box.appendChild(em); }
     p.ops.forEach(function (o, i) {
@@ -810,7 +815,15 @@ h1,h2{margin:0}
       box.appendChild(row);
     });
     paintDisplay();
+    syncCtlH();
   }
+  function syncCtlH() {
+    var vp = $('vp'), c = $('ctl'); c.style.minHeight = '';
+    if (!pend || $('modal').hidden) return;
+    var a = vp.getBoundingClientRect(), b = c.getBoundingClientRect();
+    if (b.left >= a.right - 1) c.style.minHeight = Math.round(a.bottom - b.top) + 'px';
+  }
+  window.addEventListener('resize', syncCtlH);
   function setEditTab(tab) {
     pend.tab = tab;
     $('tabCrop').setAttribute('aria-selected', tab === 'crop'); $('tabColor').setAttribute('aria-selected', tab === 'color');
