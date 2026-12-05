@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Công cụ vẽ Icon</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231F6FEB'/%3E%3Cg transform='translate(10 10) scale(1.83)' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20l4-1 11-11a2.1 2.1 0 0 0-3-3L5 16l-1 4z'/%3E%3Cpath d='M14 7l3 3'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root{--fs:1;--line:#DDE1E8;--mut:#505867;--ink:#1B1F27;--acc:#1F6FEB;--bd:#C5CBD5}
 *{box-sizing:border-box}
@@ -161,6 +162,17 @@ h1,h2{margin:0}
 .grid3 .seg{padding:0 6px;gap:6px;justify-content:center;white-space:nowrap}
 .grid3 .del,.grid3 .btn,.grid3 .filebtn{width:100%;justify-content:center;padding:0 6px;white-space:nowrap}
 .grid3 .kin{width:100%}
+.tabrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:6px;align-items:end;position:relative;z-index:1}
+.tabrow>*{min-width:0}
+.tabrow .seg{height:44px;padding:0 6px;gap:6px;justify-content:center;white-space:nowrap;font-weight:600;border-radius:8px 8px 0 0;border:1px solid var(--bd);border-bottom:0;background:#F4F6F9;color:var(--mut)}
+.tabrow .seg[aria-pressed="true"]{background:#fff;color:var(--acc);border-color:var(--acc);border-bottom:1px solid #fff;margin-bottom:-1px;position:relative;z-index:2}
+.tabrow .del{width:100%;justify-content:center;padding:0 6px;white-space:nowrap}
+.tabpanel{border:1px solid var(--acc);border-radius:0 8px 8px 8px;background:#fff;padding:12px;display:flex;flex-direction:column;gap:8px}
+.tabpanel.img{border-radius:8px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid2>*{min-width:0}
+.grid2 .kin{width:100%}
+.grid2 .btn,.grid2 .filebtn{width:100%;justify-content:center;padding:0 6px;white-space:nowrap}
 .inner{border:1px dashed var(--bd);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#FAFBFC}
 .inner[hidden]{display:none}
 .inner>b{font-size:calc(14px*var(--fs))}
@@ -229,14 +241,15 @@ h1,h2{margin:0}
           <div class="vl"></div>
           <div class="mcol">
             <div class="mut lbl"><span data-i18n="typingInto"></span> <strong style="color:var(--ink)" id="selLabel"></strong></div>
-            <div class="grid3">
+            <div class="tabrow">
               <div id="modeBtns" style="display:contents"></div>
               <button type="button" class="del" id="delBtn">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B42318" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>
                 <span data-i18n="del"></span>
               </button>
             </div>
-            <div class="grid3">
+            <div class="tabpanel" id="tabPanel">
+            <div class="grid2">
               <input type="text" class="kin" id="keyInput" autocomplete="off" autocapitalize="off" spellcheck="false">
               <div id="imgBox" hidden style="display:contents">
                 <label class="filebtn">
@@ -248,6 +261,7 @@ h1,h2{margin:0}
             </div>
             <div class="mut" id="keyLbl" data-i18n="keyLbl"></div>
             <div class="mut" id="imgHint" hidden data-i18n="imgHint"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -608,7 +622,7 @@ h1,h2{margin:0}
     });
     $('editBtn').disabled = !st.images[st.sel];
     $('keyInput').hidden = isImg; $('keyLbl').hidden = isImg; $('imgBox').hidden = !isImg; $('imgHint').hidden = !isImg;
-    $('imgBox').style.display = isImg ? 'contents' : 'none';
+    $('imgBox').style.display = isImg ? 'contents' : 'none'; $('tabPanel').classList.toggle('img', isImg);
     if (!composing && $('keyInput').value !== (st.texts[st.sel] || '')) $('keyInput').value = st.texts[st.sel] || '';
 
     renderSwatches($('bgSw'), BG, t.bgNames, 'bg', false);
