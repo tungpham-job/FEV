@@ -844,7 +844,7 @@ h1,h2{margin:0}
     pend.tab = tab;
     renderCrop();
   }
-  function clampOff(v) { var h = Math.round(pend.vp / 2); return Math.max(-h, Math.min(h, v)); }
+  function clampOff(v, ax) { var sc = pend.s0 * pend.z, h = Math.round(Math.max(pend.vp / 2, (ax === 'y' ? pend.ih : pend.iw) * sc / 2)); return Math.max(-h, Math.min(h, v)); }
   function closeCrop() { pend = null; drag = null; $('modal').hidden = true; }
   var drag = null;
   function eraPos(e) {
@@ -909,7 +909,7 @@ h1,h2{margin:0}
     if (pend) moveCur(e);
     if (pend && pend.cur) { eraAdd(e); paintDisplay(); return; }
     if (!drag || !pend) return;
-    pend.ox = clampOff(drag.ox + e.clientX - drag.x); pend.oy = clampOff(drag.oy + e.clientY - drag.y); renderCrop();
+    pend.ox = clampOff(drag.ox + e.clientX - drag.x, 'x'); pend.oy = clampOff(drag.oy + e.clientY - drag.y, 'y'); renderCrop();
   });
   function endDrag() {
     if (pend && pend.cur) { if (pend.cur.pts.length) pend.ops.push(pend.cur); pend.cur = null; rebuildWork(); renderCrop(); }
