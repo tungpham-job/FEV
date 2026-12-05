@@ -1153,6 +1153,16 @@ h1,h2{margin:0}
   /* ---------- khởi tạo ---------- */
   if (typeof ResizeObserver === 'function') new ResizeObserver(renderBoard).observe($('board'));
   window.addEventListener('resize', renderBoard);
+  function syncPrevH() {
+    var pc = $('prevCard'), ex = document.querySelector('.export'); pc.style.minHeight = ''; ex.style.minHeight = '';
+    if (ex.getBoundingClientRect().left >= pc.getBoundingClientRect().right - 1) {
+      var h = Math.max(pc.offsetHeight, ex.offsetHeight) + 'px';
+      pc.style.minHeight = h; ex.style.minHeight = h;
+    }
+  }
+  if (typeof ResizeObserver === 'function') new ResizeObserver(syncPrevH).observe(document.querySelector('.export'));
+  window.addEventListener('resize', syncPrevH);
+  syncPrevH();
   applyI18n();
   applyFs();
   update();
