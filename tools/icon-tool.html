@@ -139,6 +139,11 @@ h1,h2{margin:0}
 .steps .d{width:16px;height:16px;border-radius:4px;border:1px solid var(--bd);flex:none}
 .steps button{margin-left:auto;border:0;background:none;color:#B42318;font-size:18px;line-height:1;padding:2px 6px}
 .cur{position:absolute;border-radius:50%;pointer-events:none;background:rgba(110,110,110,.38);border:1.5px solid rgba(60,60,60,.85);box-shadow:0 0 0 1px rgba(255,255,255,.7);transform:translate(-50%,-50%);display:none;z-index:3}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid3>*{min-width:0}
+.grid3 .seg{padding:0 6px;gap:6px;justify-content:center;white-space:nowrap}
+.grid3 .del,.grid3 .btn,.grid3 .filebtn{width:100%;justify-content:center;padding:0 6px;white-space:nowrap}
+.grid3 .kin{width:100%}
 .inner{border:1px dashed var(--bd);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#FAFBFC}
 .inner[hidden]{display:none}
 .inner>b{font-size:calc(14px*var(--fs))}
@@ -208,20 +213,22 @@ h1,h2{margin:0}
           <div class="vl"></div>
           <div class="mcol">
             <div class="mut lbl"><span data-i18n="typingInto"></span> <strong style="color:var(--ink)" id="selLabel"></strong></div>
-            <div class="btns" id="modeBtns"></div>
-            <div class="inrow">
+            <div class="grid3">
+              <div id="modeBtns" style="display:contents"></div>
+              <button type="button" class="del" id="delBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B42318" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>
+                <span data-i18n="del"></span>
+              </button>
+            </div>
+            <div class="grid3">
               <input type="text" class="kin" id="keyInput" autocomplete="off" autocapitalize="off" spellcheck="false">
-              <div id="imgBox" hidden style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+              <div id="imgBox" hidden style="display:contents">
                 <label class="filebtn">
                   <span data-i18n="pickImg"></span>
                   <input type="file" id="fileInput" accept="image/png">
                 </label>
                 <button type="button" class="btn" id="editBtn" data-i18n="editImg"></button>
               </div>
-              <button type="button" class="del" id="delBtn">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B42318" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>
-                <span data-i18n="del"></span>
-              </button>
             </div>
             <div class="mut" id="keyLbl" data-i18n="keyLbl"></div>
             <div class="mut" id="imgHint" hidden data-i18n="imgHint"></div>
@@ -383,7 +390,7 @@ h1,h2{margin:0}
       sec1: '1. Bố cục và kiểu nhập', layLbl: 'Bố cục lưới (hàng × cột)', row: 'hàng', col: 'cột',
       modes: ['Nhập chữ', 'Ảnh PNG'], typingInto: 'Đang nhập vào:', cellN: 'Ô số ', cellLabel: 'Ô nhập ',
       keyLbl: 'Gõ chữ (tối đa 4 ký tự)', pickImg: 'Chọn file…', del: 'Xóa',
-      imgHint: 'PNG chi tiết, nền trong suốt sẽ được đặt lên trên màu nền của ô nền.',
+      imgHint: 'PNG nền trong suốt sẽ đặt lên màu nền ô.',
       cropTitle: 'Sửa ảnh', cropHelp: 'Kéo ảnh để di chuyển, cuộn chuột hoặc dùng thanh trượt để thu phóng. Vùng sáng trong khung trắng là phần được lấy.',
       editImg: 'Sửa ảnh', editingFor: 'Đang sửa ảnh của:', onBg: 'Xem trên màu nền ô', tabCrop: 'Cắt ảnh (Crop)', tabColor: 'Chỉnh màu',
       c1: 'Chọn màu cần xử lý', pipBtn: 'Pipette', noColor: 'Chưa chọn', pickHint: 'Bấm vào ảnh để lấy màu', gotColor: 'Đã lấy màu. Chỉnh độ rộng dải màu rồi bấm Áp dụng.',
@@ -410,7 +417,7 @@ h1,h2{margin:0}
       sec1: '1. レイアウトと入力方法', layLbl: 'グリッド(行 × 列)', row: '行', col: '列',
       modes: ['文字入力', 'PNG画像'], typingInto: '入力先:', cellN: '枠 ', cellLabel: '入力枠 ',
       keyLbl: '文字を入力(最大4文字)', pickImg: 'ファイルを選択…', del: '削除',
-      imgHint: '背景が透明な精細なPNGは、ベース枠の背景色の上に重ねて配置されます。',
+      imgHint: '背景が透明なPNGは枠の背景色の上に重ねて表示されます。',
       cropTitle: '画像を編集', editImg: '画像を編集', editingFor: '編集中:', onBg: '枠の背景色で表示', tabCrop: 'トリミング', tabColor: '色の調整',
       c1: '処理する色を選択', pipBtn: 'スポイト', noColor: '未選択', pickHint: '画像をクリックして色を取得', gotColor: '色を取得しました。範囲を調整して「適用」を押してください。',
       pickHelp: '画像をクリックして処理する色を選びます。', pickHelp2: 'スポイトを押してから画像をクリックしてください。',
@@ -593,7 +600,7 @@ h1,h2{margin:0}
     });
     $('editBtn').disabled = !st.images[st.sel];
     $('keyInput').hidden = isImg; $('keyLbl').hidden = isImg; $('imgBox').hidden = !isImg; $('imgHint').hidden = !isImg;
-    $('imgBox').style.display = isImg ? 'flex' : 'none';
+    $('imgBox').style.display = isImg ? 'contents' : 'none';
     if (!composing && $('keyInput').value !== (st.texts[st.sel] || '')) $('keyInput').value = st.texts[st.sel] || '';
 
     renderSwatches($('bgSw'), BG, t.bgNames, 'bg', false);
