@@ -109,7 +109,7 @@ h1,h2{margin:0}
 .corner button{position:absolute;width:22px;height:22px;border:1px solid var(--bd);border-radius:5px;background:#F4F6F9;padding:0}
 .corner button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc)}
 .corner .tl{top:4px;left:4px}.corner .tr{top:4px;right:4px}.corner .bl{bottom:4px;left:4px}.corner .br{bottom:4px;right:4px}
-.mkslide{display:flex;align-items:center;gap:8px;font-size:calc(13px*var(--fs));color:var(--mut)}
+.mkslide{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:calc(13px*var(--fs));color:var(--mut)}
 .mkslide .sl{flex:1 1 auto;min-width:0}
 .mkslide .sl span{width:calc(76px*var(--fs));flex:none;white-space:nowrap}
 .mkslide .link{width:36px;height:36px}
@@ -332,7 +332,7 @@ h1,h2{margin:0}
                 </div>
               </div>
               <div class="mkslide">
-                <label class="sl"><span data-i18n="mkSize"></span><input type="range" id="mks" min="5" max="40" step="1"><strong id="mksv"></strong></label>
+                <label class="sl"><span data-i18n="mkSize"></span><input type="range" id="mks" min="5" max="50" step="1"><strong id="mksv"></strong></label>
                 <button type="button" class="link" id="mksReset" data-i18n-aria="mkReset" style="border-color:var(--bd)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
               </div>
             </div>
@@ -479,7 +479,7 @@ h1,h2{margin:0}
       cover: 'Tràn khung hình', coverDesc: 'Ảnh phủ kín ô, phần thừa bị cắt bỏ.',
       contain: 'Giữ tỉ lệ khung hình', containDesc: 'Hiện trọn ảnh, giữ nguyên tỉ lệ, có thể chừa viền.',
       cancel: 'Hủy', confirm: 'Xác nhận',
-      sec3: '2. Màu sắc và kích thước', bgLbl: 'Màu nền', fgLbl: 'Màu chữ', custom: 'Tuỳ chọn', mkOn: 'Hiện ký hiệu hình vuông ở góc', mkPos: 'Góc', mkCol: 'Màu ký hiệu', mkSize: 'Kích thước', mkAria: 'Chọn màu ký hiệu tuỳ ý', mkReset: 'Đặt lại 20%', mk_tl: 'Góc trên trái', mk_tr: 'Góc trên phải', mk_bl: 'Góc dưới trái', mk_br: 'Góc dưới phải',
+      sec3: '2. Màu sắc và kích thước', bgLbl: 'Màu nền', fgLbl: 'Màu chữ', custom: 'Tuỳ chọn', mkOn: 'Hiện ký hiệu hình vuông ở góc', mkPos: 'Góc', mkCol: 'Màu ký hiệu', mkSize: 'Kích thước', mkAria: 'Chọn màu ký hiệu tuỳ ý', mkReset: 'Đặt lại 25%', mk_tl: 'Góc trên trái', mk_tr: 'Góc trên phải', mk_bl: 'Góc dưới trái', mk_br: 'Góc dưới phải',
       selFmt: function (n) { return 'Đang chọn ô số <b>' + n + '</b>'; },
       bgAria: 'Chọn màu nền tuỳ ý', fgAria: 'Chọn màu chữ tuỳ ý', pipBg: 'Chọn màu nền từ màn hình', pipFg: 'Chọn màu chữ từ màn hình',
       sizeLbl: 'Kích thước trong ô đang chọn', allLbl: 'Thu phóng tất cả ô nhập', gsReset: 'Đặt lại 100%', wLbl: 'Ngang', hLbl: 'Dọc', linkLbl: 'Khóa tỉ lệ ngang/dọc', fgLocked: '(Không áp dụng cho ảnh)',
@@ -507,7 +507,7 @@ h1,h2{margin:0}
       cover: '枠いっぱいに表示', coverDesc: '枠全体を覆い、はみ出した部分は切り取られます。',
       contain: '縦横比を維持', containDesc: '画像全体を縦横比のまま表示します。余白ができる場合があります。',
       cancel: 'キャンセル', confirm: '確定',
-      sec3: '2. 色とサイズ', bgLbl: '背景色', fgLbl: '文字色', custom: 'カスタム', mkOn: '角に四角いマークを表示', mkPos: '角', mkCol: 'マークの色', mkSize: 'サイズ', mkAria: 'マークの色を自由に選択', mkReset: '20%に戻す', mk_tl: '左上の角', mk_tr: '右上の角', mk_bl: '左下の角', mk_br: '右下の角',
+      sec3: '2. 色とサイズ', bgLbl: '背景色', fgLbl: '文字色', custom: 'カスタム', mkOn: '角に四角いマークを表示', mkPos: '角', mkCol: 'マークの色', mkSize: 'サイズ', mkAria: 'マークの色を自由に選択', mkReset: '25%に戻す', mk_tl: '左上の角', mk_tr: '右上の角', mk_bl: '左下の角', mk_br: '右下の角',
       selFmt: function (n) { return '選択中：枠 <b>' + n + '</b>'; },
       bgAria: '背景色を自由に選択', fgAria: '文字色を自由に選択', pipBg: '画面から背景色を取得', pipFg: '画面から文字色を取得',
       sizeLbl: '選択中の枠内のサイズ', allLbl: 'すべての入力枠を拡大縮小', gsReset: '100%に戻す', wLbl: '横', hLbl: '縦', linkLbl: '縦横比を固定', fgLocked: '（画像には適用されません）',
@@ -524,7 +524,7 @@ h1,h2{margin:0}
     sizes: [{ x: 70, y: 70 }, { x: 70, y: 70 }, { x: 70, y: 70 }, { x: 70, y: 70 }],
     pos: [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }],
     link: true, gs: 100, fmt: 'png', res: 16,
-    mk: false, mkp: 'br', mkc: '#DC2626', mks: 20
+    mk: false, mkp: 'br', mkc: '#DC2626', mks: 25
   };
   var composing = false;
   var pend = null;
@@ -786,8 +786,8 @@ h1,h2{margin:0}
   $('mkOn').addEventListener('change', function (e) { st.mk = e.target.checked; update(); });
   $('mkColor').addEventListener('input', function (e) { st.mkc = e.target.value; update(); });
   $('mks').addEventListener('input', function (e) { st.mks = Number(e.target.value); update(); });
-  $('mks').addEventListener('dblclick', function () { st.mks = 20; update(); });
-  $('mksReset').addEventListener('click', function () { st.mks = 20; update(); });
+  $('mks').addEventListener('dblclick', function () { st.mks = 25; update(); });
+  $('mksReset').addEventListener('click', function () { st.mks = 25; update(); });
   Array.prototype.forEach.call($('mkCorner').children, function (b) {
     b.addEventListener('click', function () { st.mkp = b.getAttribute('data-p'); update(); });
   });
