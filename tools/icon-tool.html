@@ -128,6 +128,8 @@ h1,h2{margin:0}
 .panel{display:flex;flex-direction:column;gap:12px}
 .panel[hidden]{display:none}
 .chk{display:flex;align-items:center;gap:8px;font-size:calc(14px*var(--fs));color:var(--mut)}
+.chk.big{font-size:calc(16px*var(--fs))}
+.chk.big input{width:18px;height:18px}
 .cswrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .cswatch{width:40px;height:40px;border-radius:8px;border:1px solid var(--bd);flex:none;background:repeating-conic-gradient(#E9ECF1 0% 25%,#fff 0% 50%) 0 0/10px 10px}
 .cswatch i{display:block;width:100%;height:100%;border-radius:7px}
@@ -318,7 +320,7 @@ h1,h2{margin:0}
       <div style="flex:none;display:flex;flex-direction:column;gap:8px">
         <div id="vp"><canvas id="cropImg"></canvas><div id="frame"></div><div class="cur" id="cur"></div><canvas class="loupe" id="loupe" width="180" height="180"></canvas></div>
         <div class="mut" id="cropHelp"></div>
-        <label class="chk"><input type="checkbox" id="onBg"> <span data-i18n="onBg"></span></label>
+        <label class="chk big"><input type="checkbox" id="onBg"> <span data-i18n="onBg"></span></label>
       </div>
       <div class="ctl" id="ctl">
         <div class="panel" id="pColor">
