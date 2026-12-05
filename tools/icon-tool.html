@@ -42,7 +42,7 @@ h1,h2{margin:0}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .left{flex:1 1 340px;min-width:0;padding:16px;gap:12px}
 .right{flex:1.7 1 480px;min-width:0;display:flex;flex-direction:column;gap:12px}
-.card h2{font-size:calc(15px*var(--fs));font-weight:600}
+.card h2,.ttl{font-size:calc(17px*var(--fs));font-weight:700}
 .row{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center}
 .inl{display:flex;align-items:center;gap:10px}
 .between{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
@@ -190,7 +190,7 @@ h1,h2{margin:0}
       <div class="stage"><div id="board"><canvas id="boardCv" tabindex="0" role="group" data-i18n-aria="board"></canvas></div></div>
       <div class="mut" data-i18n="hint"></div>
       <div class="divider">
-        <div style="font-size:calc(13px*var(--fs));font-weight:600" data-i18n="previewTitle"></div>
+        <div class="ttl" data-i18n="previewTitle"></div>
         <div class="tiles">
           <div class="tile"><canvas data-px="16"></canvas><span>16×16</span></div>
           <div class="tile"><canvas data-px="32"></canvas><span>32×32</span></div>
