@@ -67,9 +67,11 @@ h1,h2{margin:0}
 .kin{width:calc(96px*var(--fs));height:44px;border:1px solid var(--bd);border-radius:8px;padding:0 12px;font-size:calc(17px*var(--fs));font-weight:600;background:#fff;color:var(--ink);min-width:0}
 .small{font-size:calc(12px*var(--fs))}
 .lay{width:76px;height:76px;padding:0;border-radius:10px;border:2px solid var(--bd);background:#fff;color:var(--mut);display:flex;align-items:center;justify-content:center}
-.lay[aria-pressed="true"]{border-color:var(--acc);background:#E8F0FE;color:var(--acc)}
-.lay div{width:42px;height:42px;display:grid;gap:3px}
-.lay i{background:currentColor;border-radius:2px}
+.lay{--c:var(--mut)}
+.lay[aria-pressed="true"]{border-color:var(--acc);background:#E8F0FE;color:var(--acc);--c:var(--acc)}
+.lay div{width:50px;height:50px;display:grid;gap:3px}
+.lay i{background:var(--c);border-radius:3px;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-weight:700;font-size:15px;line-height:1}
+.lay[aria-pressed="true"] i.s{background:#0B3D91;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #0B3D91}
 .modeb{display:flex;align-items:center;gap:8px}
 .inrow .filebtn{padding:0 12px}
 .inrow .btn{padding:0 12px}
@@ -84,14 +86,33 @@ h1,h2{margin:0}
 .del{height:44px;padding:0 20px;border-radius:8px;border:1px solid var(--acc);background:#DBEAFE;color:#B42318;font-size:calc(14px*var(--fs));font-weight:700;display:flex;align-items:center;gap:8px}
 .colorrow{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .sws{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.sw{width:40px;height:40px;border-radius:10px;padding:0;border:1px solid var(--bd)}
+.sw{width:30px;height:30px;border-radius:8px;padding:0;border:1px solid var(--bd)}
 .sw[aria-pressed="true"]{border:3px solid var(--ink)}
 .sw:disabled{opacity:.35}
-.pip{width:40px;height:40px;border-radius:8px;border:1px solid var(--bd);background:#fff;color:var(--ink);display:flex;align-items:center;justify-content:center;padding:0}
+.pip{width:30px;height:30px;border-radius:8px;border:1px solid var(--bd);background:#fff;color:var(--ink);display:flex;align-items:center;justify-content:center;padding:0}
 .pip:disabled{opacity:.4}
 .cust{display:flex;align-items:center;gap:6px;font-size:calc(13px*var(--fs));color:var(--mut)}
-.cust input{width:40px;height:40px;border:1px solid var(--bd);border-radius:8px;padding:2px;background:#fff}
+.cust input{width:30px;height:30px;border:1px solid var(--bd);border-radius:8px;padding:2px;background:#fff}
 .cust input:disabled{opacity:.4}
+.cursel{margin-top:auto;width:fit-content;font-size:calc(16px*var(--fs));font-weight:700;color:var(--ink);background:#E8F0FE;border:1px solid var(--acc);border-radius:8px;padding:5px 12px}
+.cursel b{color:var(--acc)}
+.ctop{display:flex;flex-wrap:wrap;gap:12px 16px}
+.cleft{flex:1 1 300px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.cmark{flex:1 1 280px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.cgrp{display:flex;align-items:center;gap:8px}
+.chk.mk{font-size:calc(15px*var(--fs));font-weight:600;color:var(--ink)}
+.mkbody{display:flex;flex-direction:column;gap:8px}
+.mkbody.off{opacity:.45;pointer-events:none}
+.mkrow{display:flex;gap:14px;align-items:flex-start}
+.mkctl{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.corner{position:relative;width:64px;height:64px;border:2px solid var(--bd);border-radius:9px;background:#fff;flex:none}
+.corner button{position:absolute;width:22px;height:22px;border:1px solid var(--bd);border-radius:5px;background:#F4F6F9;padding:0}
+.corner button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc)}
+.corner .tl{top:4px;left:4px}.corner .tr{top:4px;right:4px}.corner .bl{bottom:4px;left:4px}.corner .br{bottom:4px;right:4px}
+.mkslide{display:flex;align-items:center;gap:8px;font-size:calc(13px*var(--fs));color:var(--mut)}
+.mkslide .sl{flex:1 1 auto;min-width:0}
+.mkslide .sl span{width:calc(76px*var(--fs));flex:none;white-space:nowrap}
+.mkslide .link{width:36px;height:36px}
 .sizerow{display:flex;align-items:center;gap:12px;font-size:calc(13px*var(--fs));color:var(--mut)}
 .sizerow .lbl{width:calc(230px*var(--fs));flex:none;white-space:nowrap}
 .sliders{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -242,10 +263,11 @@ h1,h2{margin:0}
           <div class="lcol">
             <div class="mut lbl"><span data-i18n="layLbl"></span> <span id="layInfo"></span></div>
             <div class="btns" id="layBtns"></div>
+            <div class="cursel" id="selLabel"></div>
           </div>
           <div class="vl"></div>
           <div class="mcol">
-            <div class="mut lbl"><span data-i18n="typingInto"></span> <strong style="color:var(--ink)" id="selLabel"></strong></div>
+            <div class="mut lbl" aria-hidden="true">&nbsp;</div>
             <div class="tabrow">
               <div id="modeBtns" style="display:contents"></div>
               <button type="button" class="del" id="delBtn">
@@ -273,20 +295,47 @@ h1,h2{margin:0}
 
       <div class="card" id="colorCard" style="flex:1 1 auto;justify-content:space-between">
         <h2 data-i18n="sec3"></h2>
-        <div class="colorrow">
-          <span class="mut" data-i18n="bgLbl"></span>
-          <div class="sws">
-            <span class="sws" id="bgSw"></span>
-            <button type="button" class="pip" id="bgPip"></button>
-            <label class="cust"><span data-i18n="custom"></span><input type="color" id="bgColor" data-i18n-aria="bgAria"></label>
+        <div class="ctop">
+          <div class="cleft">
+            <div class="colorrow">
+              <span class="mut" data-i18n="bgLbl"></span>
+              <div class="cgrp">
+                <button type="button" class="pip" id="bgPip"></button>
+                <label class="cust"><span data-i18n="custom"></span><input type="color" id="bgColor" data-i18n-aria="bgAria"></label>
+              </div>
+              <span class="sws" id="bgSw"></span>
+            </div>
+            <div class="colorrow">
+              <span class="mut"><span data-i18n="fgLbl"></span><span id="fgNote" hidden style="margin-left:8px"></span></span>
+              <div class="cgrp">
+                <button type="button" class="pip" id="fgPip"></button>
+                <label class="cust"><span data-i18n="custom"></span><input type="color" id="fgColor" data-i18n-aria="fgAria"></label>
+              </div>
+              <span class="sws" id="fgSw"></span>
+            </div>
           </div>
-        </div>
-        <div class="colorrow">
-          <span class="mut"><span data-i18n="fgLbl"></span><span id="fgNote" hidden style="margin-left:8px"></span></span>
-          <div class="sws">
-            <span class="sws" id="fgSw"></span>
-            <button type="button" class="pip" id="fgPip"></button>
-            <label class="cust"><span data-i18n="custom"></span><input type="color" id="fgColor" data-i18n-aria="fgAria"></label>
+          <div class="vl"></div>
+          <div class="cmark">
+            <label class="chk mk"><input type="checkbox" id="mkOn"><span data-i18n="mkOn"></span></label>
+            <div class="mkbody" id="mkBody">
+              <div class="mkrow">
+                <div>
+                  <div class="mut" style="margin-bottom:4px" data-i18n="mkPos"></div>
+                  <div class="corner" id="mkCorner" role="group" data-i18n-aria="mkPos">
+                    <button type="button" class="tl" data-p="tl"></button><button type="button" class="tr" data-p="tr"></button>
+                    <button type="button" class="bl" data-p="bl"></button><button type="button" class="br" data-p="br"></button>
+                  </div>
+                </div>
+                <div class="mkctl">
+                  <span class="mut" data-i18n="mkCol"></span>
+                  <div class="sws"><span class="sws" id="mkSw"></span><label class="cust"><input type="color" id="mkColor" data-i18n-aria="mkAria"></label></div>
+                </div>
+              </div>
+              <div class="mkslide">
+                <label class="sl"><span data-i18n="mkSize"></span><input type="range" id="mks" min="5" max="40" step="1"><strong id="mksv"></strong></label>
+                <button type="button" class="link" id="mksReset" data-i18n-aria="mkReset" style="border-color:var(--bd)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="sizerow">
@@ -430,7 +479,8 @@ h1,h2{margin:0}
       cover: 'Tràn khung hình', coverDesc: 'Ảnh phủ kín ô, phần thừa bị cắt bỏ.',
       contain: 'Giữ tỉ lệ khung hình', containDesc: 'Hiện trọn ảnh, giữ nguyên tỉ lệ, có thể chừa viền.',
       cancel: 'Hủy', confirm: 'Xác nhận',
-      sec3: '2. Màu sắc và kích thước', bgLbl: 'Màu nền', fgLbl: 'Màu chữ', custom: 'Tuỳ chọn',
+      sec3: '2. Màu sắc và kích thước', bgLbl: 'Màu nền', fgLbl: 'Màu chữ', custom: 'Tuỳ chọn', mkOn: 'Hiện ký hiệu hình vuông ở góc', mkPos: 'Góc', mkCol: 'Màu ký hiệu', mkSize: 'Kích thước', mkAria: 'Chọn màu ký hiệu tuỳ ý', mkReset: 'Đặt lại 20%', mk_tl: 'Góc trên trái', mk_tr: 'Góc trên phải', mk_bl: 'Góc dưới trái', mk_br: 'Góc dưới phải',
+      selFmt: function (n) { return 'Đang chọn ô số <b>' + n + '</b>'; },
       bgAria: 'Chọn màu nền tuỳ ý', fgAria: 'Chọn màu chữ tuỳ ý', pipBg: 'Chọn màu nền từ màn hình', pipFg: 'Chọn màu chữ từ màn hình',
       sizeLbl: 'Kích thước trong ô đang chọn', allLbl: 'Thu phóng tất cả ô nhập', gsReset: 'Đặt lại 100%', wLbl: 'Ngang', hLbl: 'Dọc', linkLbl: 'Khóa tỉ lệ ngang/dọc', fgLocked: '(Không áp dụng cho ảnh)',
       sec4: '3. Xuất file', fmtLbl: 'Loại file', resLbl: 'Độ phân giải', export: 'Xuất file', done: 'Đã xuất file ', fail: 'Không xuất được file. Vui lòng thử lại.',
@@ -457,7 +507,8 @@ h1,h2{margin:0}
       cover: '枠いっぱいに表示', coverDesc: '枠全体を覆い、はみ出した部分は切り取られます。',
       contain: '縦横比を維持', containDesc: '画像全体を縦横比のまま表示します。余白ができる場合があります。',
       cancel: 'キャンセル', confirm: '確定',
-      sec3: '2. 色とサイズ', bgLbl: '背景色', fgLbl: '文字色', custom: 'カスタム',
+      sec3: '2. 色とサイズ', bgLbl: '背景色', fgLbl: '文字色', custom: 'カスタム', mkOn: '角に四角いマークを表示', mkPos: '角', mkCol: 'マークの色', mkSize: 'サイズ', mkAria: 'マークの色を自由に選択', mkReset: '20%に戻す', mk_tl: '左上の角', mk_tr: '右上の角', mk_bl: '左下の角', mk_br: '右下の角',
+      selFmt: function (n) { return '選択中：枠 <b>' + n + '</b>'; },
       bgAria: '背景色を自由に選択', fgAria: '文字色を自由に選択', pipBg: '画面から背景色を取得', pipFg: '画面から文字色を取得',
       sizeLbl: '選択中の枠内のサイズ', allLbl: 'すべての入力枠を拡大縮小', gsReset: '100%に戻す', wLbl: '横', hLbl: '縦', linkLbl: '縦横比を固定', fgLocked: '（画像には適用されません）',
       sec4: '3. ファイル出力', fmtLbl: 'ファイル形式', resLbl: '解像度', export: 'ファイル出力', done: 'ファイルを出力しました：', fail: 'ファイルを出力できませんでした。もう一度お試しください。',
@@ -472,7 +523,8 @@ h1,h2{margin:0}
     texts: ['F', 'E', 'V', '!'], images: [null, null, null, null],
     sizes: [{ x: 70, y: 70 }, { x: 70, y: 70 }, { x: 70, y: 70 }, { x: 70, y: 70 }],
     pos: [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }],
-    link: true, gs: 100, fmt: 'png', res: 16
+    link: true, gs: 100, fmt: 'png', res: 16,
+    mk: false, mkp: 'br', mkc: '#DC2626', mks: 20
   };
   var composing = false;
   var pend = null;
@@ -529,6 +581,11 @@ h1,h2{margin:0}
         ctx.fillText(tx, 0, (asc - desc) / 2);
         ctx.restore();
       }
+    }
+    if (st.mk) {
+      var ms = Math.max(1, Math.round(S * st.mks / 100));
+      ctx.fillStyle = st.mkc;
+      ctx.fillRect(st.mkp.charAt(1) === 'r' ? S - ms : 0, st.mkp.charAt(0) === 'b' ? S - ms : 0, ms, ms);
     }
     if (dpr) {
       var k;
@@ -601,7 +658,7 @@ h1,h2{margin:0}
   function update() {
     var t = T(), n = nCells(), isImg = st.mode === 'image', sz = st.sizes[st.sel];
     var jp = st.lang === 'ja'; $('layInfo').innerHTML = (jp ? '（' : '(') + '<strong style="color:var(--ink)">' + t.grid(st.rows, st.cols, n) + '</strong>' + (jp ? '）' : ')');
-    $('selLabel').textContent = t.cellN + (st.sel + 1);
+    $('selLabel').innerHTML = t.selFmt(st.sel + 1);
     $('boardCv').setAttribute('aria-label', t.board + ' – ' + t.cellLabel + (st.sel + 1));
 
     var suffix = function (k) { return (st.lang === 'ja' ? '' : ' ') + (k === 'rows' ? t.row : t.col); };
@@ -609,7 +666,7 @@ h1,h2{margin:0}
     lb.innerHTML = ''; mb.innerHTML = '';
     [[1, 1], [1, 2], [2, 1], [2, 2]].forEach(function (p) {
       var on = st.rows === p[0] && st.cols === p[1];
-      var cells = ''; for (var i = 0; i < p[0] * p[1]; i++) cells += '<i></i>';
+      var cells = ''; for (var i = 0; i < p[0] * p[1]; i++) cells += '<i' + (on && i === st.sel ? ' class="s"' : '') + '>' + (i + 1) + '</i>';
       var bt = document.createElement('button');
       bt.type = 'button'; bt.className = 'lay'; bt.setAttribute('aria-pressed', on ? 'true' : 'false');
       var lab = p[0] + suffix('rows') + ' × ' + p[1] + suffix('cols');
@@ -635,6 +692,15 @@ h1,h2{margin:0}
     $('bgColor').value = st.bg.toLowerCase(); $('fgColor').value = st.fg.toLowerCase();
     $('fgColor').disabled = isImg; $('fgPip').disabled = isImg || !hasPip; $('bgPip').disabled = !hasPip;
     $('fgNote').hidden = !isImg;
+    $('mkOn').checked = st.mk; $('mkBody').classList.toggle('off', !st.mk);
+    renderSwatches($('mkSw'), FG, t.fgNames, 'mkc', !st.mk);
+    $('mkColor').value = st.mkc.toLowerCase(); $('mkColor').disabled = !st.mk;
+    $('mks').value = st.mks; $('mksv').textContent = st.mks + '%'; $('mks').disabled = !st.mk; $('mksReset').disabled = !st.mk;
+    Array.prototype.forEach.call($('mkCorner').children, function (b) {
+      var q = b.getAttribute('data-p');
+      b.setAttribute('aria-pressed', st.mkp === q ? 'true' : 'false'); b.disabled = !st.mk;
+      b.title = t['mk_' + q]; b.setAttribute('aria-label', t['mk_' + q]);
+    });
 
     $('gs').value = st.gs; $('gsv').textContent = st.gs + '%';
     $('sx').value = sz.x; $('sy').value = sz.y;
@@ -717,6 +783,14 @@ h1,h2{margin:0}
   $('sy').addEventListener('input', function (e) { setSize('y', Number(e.target.value)); });
   $('gs').addEventListener('input', function (e) { st.gs = Number(e.target.value); update(); });
   $('gsReset').addEventListener('click', function () { st.gs = 100; update(); });
+  $('mkOn').addEventListener('change', function (e) { st.mk = e.target.checked; update(); });
+  $('mkColor').addEventListener('input', function (e) { st.mkc = e.target.value; update(); });
+  $('mks').addEventListener('input', function (e) { st.mks = Number(e.target.value); update(); });
+  $('mks').addEventListener('dblclick', function () { st.mks = 20; update(); });
+  $('mksReset').addEventListener('click', function () { st.mks = 20; update(); });
+  Array.prototype.forEach.call($('mkCorner').children, function (b) {
+    b.addEventListener('click', function () { st.mkp = b.getAttribute('data-p'); update(); });
+  });
   $('linkBtn').addEventListener('click', function () { st.link = !st.link; update(); });
   $('fmtSel').addEventListener('change', function (e) { st.fmt = e.target.value; });
   $('resSel').addEventListener('change', function (e) { st.res = Number(e.target.value); });
@@ -1085,7 +1159,7 @@ h1,h2{margin:0}
 
   /* ---------- cảnh báo khi rời trang để không mất nội dung đang sửa ---------- */
   function stateSig() {
-    return JSON.stringify([st.rows, st.cols, st.bg, st.fg, st.texts, st.images.map(function (x) { return x ? [x.img.width, x.img.height, JSON.stringify(x.ed)] : null; }), st.sizes, st.gs, st.pos]);
+    return JSON.stringify([st.rows, st.cols, st.bg, st.fg, st.texts, st.images.map(function (x) { return x ? [x.img.width, x.img.height, JSON.stringify(x.ed)] : null; }), st.sizes, st.gs, st.pos, st.mk, st.mkp, st.mkc, st.mks]);
   }
   var initSig = stateSig();
   window.addEventListener('beforeunload', function (e) {
