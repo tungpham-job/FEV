@@ -340,7 +340,7 @@ h1,h2{margin:0}
               <button type="button" class="btn" data-v="move" aria-pressed="false" data-i18n="opMove"></button>
             </div>
             <div class="inner" id="cropBox"><b data-i18n="opCrop"></b>
-              <label class="sl mut"><span class="n" data-i18n="zoomImg"></span><input type="range" id="zoom" min="100" max="400" step="5"></label>
+              <label class="sl mut"><span class="n" data-i18n="zoomImg"></span><input type="range" id="zoom" min="100" max="800" step="5"></label>
               <label class="sl mut"><span class="n" data-i18n="zoomCrop"></span><input type="range" id="zoomc" min="20" max="120" step="5"></label>
             <div style="display:flex;flex-direction:column;gap:8px">
               <span style="font-size:calc(13px*var(--fs));font-weight:600" data-i18n="fitTitle"></span>
@@ -918,7 +918,7 @@ h1,h2{margin:0}
   $('vp').addEventListener('pointerup', endDrag); $('vp').addEventListener('pointercancel', endDrag);
   $('vp').addEventListener('wheel', function (e) {
     if (!pend) return; e.preventDefault();
-    pend.z = Math.max(1, Math.min(4, Math.round((pend.z - Math.sign(e.deltaY) * 0.1) * 20) / 20)); renderCrop();
+    pend.z = Math.max(1, Math.min(8, Math.round((pend.z - Math.sign(e.deltaY) * 0.1 * Math.max(1, pend.z / 2)) * 20) / 20)); renderCrop();
   }, { passive: false });
   $('zoom').addEventListener('input', function (e) { if (pend) { pend.z = Number(e.target.value) / 100; renderCrop(); } });
   $('zoomc').addEventListener('input', function (e) { if (pend) { pend.fz = Number(e.target.value) / 100; renderCrop(); } });
