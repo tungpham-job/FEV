@@ -38,10 +38,10 @@ h1,h2{margin:0}
 .langs{display:flex;gap:4px;padding:4px;background:#fff;border:1px solid var(--bd);border-radius:12px}
 .langs button{min-width:56px;height:44px;padding:0 10px;border-radius:8px;display:flex;align-items:center;justify-content:center;border:2px solid transparent;background:#fff}
 .langs button[aria-pressed="true"]{border-color:var(--acc);background:#E8F0FE}
-.main{flex:1 1 0;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;align-content:flex-start}
+.main{flex:1 1 0;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;align-content:flex-start}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .left{flex:1 1 340px;min-width:0;padding:16px;gap:12px}
-.right{flex:1.7 1 480px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.right{flex:1.7 1 480px;min-width:0;display:flex;flex-direction:column;gap:12px;align-self:flex-start}
 .card h2,.ttl{font-size:calc(17px*var(--fs));font-weight:700}
 .row{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center}
 .inl{display:flex;align-items:center;gap:10px}
@@ -52,6 +52,7 @@ h1,h2{margin:0}
 .tiles{display:flex;align-items:flex-end;gap:20px}
 .tile{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:calc(12px*var(--fs));color:var(--mut)}
 .tile canvas{display:block}
+.left .divider{margin-top:auto}
 .divider{border-top:1px solid #E6E9EE;padding-top:10px;display:flex;flex-direction:column;gap:8px}
 .seg{height:44px;padding:0 18px;border-radius:8px;font-size:calc(14px*var(--fs));font-weight:500;border:1px solid var(--bd);background:#fff;color:var(--ink)}
 .seg[aria-pressed="true"]{border-color:var(--acc);background:var(--acc);color:#fff}
@@ -352,12 +353,11 @@ h1,h2{margin:0}
               <div class="cswrap">
                 <div class="cswatch"><i id="cSwatch"></i></div>
                 <div><div id="cHex" style="font-weight:700"></div><div class="mut" id="cHexSub" style="font-size:calc(13px*var(--fs))"></div></div>
-                <button type="button" class="btn" id="cClear" data-i18n="clearColor"></button>
               </div>
               <div class="slr"><label class="sl mut"><span class="n" data-i18n="tolLbl"></span><input type="range" id="cTol" min="1" max="100" step="1"><strong id="cTolO"></strong></label><button type="button" class="rst" id="cTolRst"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button></div>
               <label class="chk"><input type="checkbox" id="cMask" checked> <span data-i18n="maskLbl"></span></label>
               <div class="slr" id="cAmtRow" hidden><label class="sl mut"><span class="n" data-i18n="amtLbl"></span><input type="range" id="cAmt" min="-100" max="100" step="5"><strong id="cAmtO" style="width:calc(52px*var(--fs))"></strong></label><button type="button" class="rst" id="cAmtRst"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button></div>
-              <div class="segrow"><button type="button" class="primary" id="cApply" style="padding:0 20px;border-radius:8px;font-size:calc(14px*var(--fs))" data-i18n="apply"></button></div>
+              <div class="segrow"><button type="button" class="primary" id="cApply" style="padding:0 20px;border-radius:8px;font-size:calc(14px*var(--fs))" data-i18n="apply"></button><button type="button" class="btn" id="cClear" data-i18n="clearColor"></button></div>
             </div>
             <div class="inner" id="moveBox" hidden><b data-i18n="moveTitle"></b>
               <div class="mut" style="font-size:calc(13px*var(--fs))" data-i18n="moveGuide"></div>
@@ -403,7 +403,7 @@ h1,h2{margin:0}
       editImg: 'Sửa ảnh', editingFor: 'Đang sửa ảnh của:', onBg: 'Xem trên màu nền ô', tabCrop: 'Cắt ảnh (Crop)', opCrop: 'Cắt ảnh', tabColor: 'Chỉnh màu',
       c1: 'Chọn màu cần xử lý', pipBtn: 'Pipette', noColor: 'Chưa chọn', pickHint: 'Bấm vào ảnh để lấy màu', gotColor: 'Đã lấy màu. Chỉnh độ rộng dải màu rồi bấm Áp dụng.',
       pickHelp: 'Bấm vào ảnh để chọn màu cần xử lý.', pickHelp2: 'Bấm Pipette rồi bấm vào ảnh để chọn màu.',
-      tolLbl: 'Độ rộng dải màu', clearColor: 'Bỏ chọn màu', maskLbl: 'Tô hồng vùng bị ảnh hưởng', s1: 'Chọn thao tác xử lý', s2: 'Lịch sử thao tác', histEmpty: 'Chưa có thao tác nào.', resetTol: 'Đặt lại độ rộng dải màu (22)', resetAmt: 'Đặt lại sáng tối (0)', histCount: function (n, on) { return 'Đã thực hiện: ' + n + ' sửa đổi' + (on < n ? ' (đang bật ' + on + ')' : ''); }, histNone: 'Bỏ chọn tất cả', histAll: 'Chọn tất cả', stepOn: 'Bật/tắt thao tác này',
+      tolLbl: 'Độ rộng dải màu', clearColor: 'Hủy', maskLbl: 'Tô hồng vùng bị ảnh hưởng', s1: 'Chọn thao tác xử lý', s2: 'Lịch sử thao tác', histEmpty: 'Chưa có thao tác nào.', resetTol: 'Đặt lại độ rộng dải màu (22)', resetAmt: 'Đặt lại sáng tối (0)', histCount: function (n, on) { return 'Đã thực hiện: ' + n + ' sửa đổi' + (on < n ? ' (đang bật ' + on + ')' : ''); }, histNone: 'Bỏ chọn tất cả', histAll: 'Chọn tất cả', stepOn: 'Bật/tắt thao tác này',
       opRemove: 'Xóa mảng màu', opBright: 'Tăng giảm sáng tối', opErase: 'Dùng tẩy', eraTitle: 'Tẩy', opMove: 'Kéo ảnh', moveTitle: 'Kéo ảnh', moveGuide: 'Hướng dẫn: kéo chuột trên ảnh để di chuyển ảnh trong khung crop, cuộn chuột để thu phóng. Vị trí này dùng chung với tab Cắt ảnh.', moveHelp: 'Kéo ảnh để di chuyển, cuộn chuột để thu phóng.', amtLbl: 'Sáng / tối', apply: 'Áp dụng', undo: 'Hoàn tác', resetImg: 'Đặt lại ảnh gốc',
       stepRemove: 'Xóa mảng màu', stepBright: 'Sáng/tối', stepBand: 'dải', stepDel: 'Bỏ bước này',
       eraSz: 'Kích thước\ntẩy', eraGuide: 'Hướng dẫn: vòng tròn xám trên ảnh là phạm vi sẽ tẩy. Kéo chuột trên ảnh để tẩy nét thừa còn sót; mỗi nét tẩy là một bước trong lịch sử và có thể Hoàn tác.', eraHelp: 'Kéo chuột trên ảnh để tẩy. Vòng xám là phạm vi tẩy.', stepErase: 'Tẩy', stepPts: 'điểm',
@@ -429,7 +429,7 @@ h1,h2{margin:0}
       cropTitle: '画像を編集', editImg: '画像を編集', editingFor: '編集中:', onBg: '枠の背景色で表示', tabCrop: 'トリミング', opCrop: 'トリミング', tabColor: '色の調整',
       c1: '処理する色を選択', pipBtn: 'スポイト', noColor: '未選択', pickHint: '画像をクリックして色を取得', gotColor: '色を取得しました。範囲を調整して「適用」を押してください。',
       pickHelp: '画像をクリックして処理する色を選びます。', pickHelp2: 'スポイトを押してから画像をクリックしてください。',
-      tolLbl: '色の範囲の広さ', clearColor: '色の選択を解除', maskLbl: '影響する範囲をピンクで表示', s1: '処理の選択', s2: '操作履歴', histEmpty: '操作はまだありません。', resetTol: '色の範囲の広さを元に戻す(22)', resetAmt: '明るさを元に戻す(0)', histCount: function (n, on) { return '実施済み: ' + n + '件' + (on < n ? '(有効 ' + on + ')' : ''); }, histNone: 'すべて解除', histAll: 'すべて選択', stepOn: 'この操作の有効/無効',
+      tolLbl: '色の範囲の広さ', clearColor: 'キャンセル', maskLbl: '影響する範囲をピンクで表示', s1: '処理の選択', s2: '操作履歴', histEmpty: '操作はまだありません。', resetTol: '色の範囲の広さを元に戻す(22)', resetAmt: '明るさを元に戻す(0)', histCount: function (n, on) { return '実施済み: ' + n + '件' + (on < n ? '(有効 ' + on + ')' : ''); }, histNone: 'すべて解除', histAll: 'すべて選択', stepOn: 'この操作の有効/無効',
       opRemove: '色の領域を削除', opBright: '明るさを調整', opErase: '消しゴムを使う', eraTitle: '消しゴム', opMove: '画像を移動', moveTitle: '画像を移動', moveGuide: 'ガイド: 画像上をドラッグして切り抜き枠内で画像を移動し、マウスホイールで拡大縮小します。位置はトリミングタブと共通です。', moveHelp: 'ドラッグで画像を移動、ホイールで拡大縮小します。', amtLbl: '明るさ', apply: '適用', undo: '元に戻す', resetImg: '元の画像に戻す',
       stepRemove: '色の領域を削除', stepBright: '明るさ', stepBand: '範囲', stepDel: 'この手順を削除',
       eraSz: '消しゴムの\nサイズ', eraGuide: 'ガイド: 画像上の灰色の円が消去される範囲です。ドラッグで消し残しを消去します。1回の操作が履歴の1手順になり、元に戻せます。', eraHelp: '画像上をドラッグして消去します。灰色の円が消去範囲です。', stepErase: '消しゴム', stepPts: '点',
