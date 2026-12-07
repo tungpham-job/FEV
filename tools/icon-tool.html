@@ -498,8 +498,8 @@ h1,h2{margin:0}
 (function () {
   'use strict';
 
-  var BG = ['#FACC15', '#1F6FEB', '#14B8A6', '#4ADE80', '#111111', '#FFFFFF', '#F472B6', '#A16207', '#D1D5DB', '#4B5563'];
-  var FG = ['#111111', '#FFFFFF', '#16A34A', '#1F6FEB', '#DC2626', '#FACC15'];
+  var BG = ['#000000', '#FFFFFF', '#FFF200', '#67FF1C', '#0C28FF', '#74FFFF', '#FF0000', '#F1981C', '#FFCEDD', '#FF0DFF', '#C2C2C2', '#21396F', '#6BC6FF', '#FFCA18', '#9D95FF'];
+  var FG = ['#000000', '#FFFFFF', '#FFF200', '#67FF1C', '#0C28FF', '#FF0000', '#FFCA18', '#3F48CC', '#FF7F27'];
   var RES = [16, 24, 32, 48, 64, 128, 256];
   var FONT = "'Segoe UI','Yu Gothic UI','Meiryo','Hiragino Sans','Noto Sans JP',Arial,sans-serif";
 
@@ -529,8 +529,8 @@ h1,h2{margin:0}
       sizeLbl: 'Kích thước trong ô đang chọn', fullW: 'Full ngang', szReset: 'Đặt lại kích thước 70%', fullH: 'Full dọc', qCustom: 'Tùy chỉnh', posHint: 'Bấm điểm để canh trái, phải, trên, dưới, góc hoặc giữa ô.', an: ['Góc trên trái', 'Trên', 'Góc trên phải', 'Trái', 'Giữa', 'Phải', 'Góc dưới trái', 'Dưới', 'Góc dưới phải'], allLbl: 'Thu phóng tất cả ô nhập', gsReset: 'Đặt lại 100%', wLbl: 'Ngang', hLbl: 'Dọc', linkLbl: 'Khóa tỉ lệ ngang/dọc', fgLocked: '(Không áp dụng cho ảnh)',
       sec4: '3. Xuất file', fmtLbl: 'Loại file', resLbl: 'Độ phân giải', export: 'Xuất file', done: 'Đã xuất file ', fail: 'Không xuất được file. Vui lòng thử lại.',
       grid: function (r, c, n) { return r + ' hàng × ' + c + ' cột = ' + n + ' ô nhập'; },
-      bgNames: ['Vàng', 'Xanh Blue', 'Xanh ngọc', 'Xanh lá sáng', 'Đen', 'Trắng', 'Hồng', 'Nâu vàng', 'Xám nhạt', 'Xám đậm'],
-      fgNames: ['Đen', 'Trắng', 'Xanh lá', 'Xanh Blue', 'Đỏ', 'Vàng']
+      bgNames: ['Đen', 'Trắng', 'Vàng', 'Xanh lá', 'Xanh Blue', 'Xanh lơ', 'Đỏ', 'Cam', 'Hồng nhạt', 'Hồng tím', 'Xám', 'Xanh navy', 'Xanh da trời', 'Vàng cam', 'Tím nhạt'],
+      fgNames: ['Đen', 'Trắng', 'Vàng', 'Xanh lá', 'Xanh Blue', 'Đỏ', 'Vàng cam', 'Xanh chàm', 'Cam']
     },
     ja: {
       title: 'アイコン作成ツール', fsAria: '文字サイズ', fsTitle: '文字サイズ', fsL0: '小', fsL1: '標準', fsL2: '大', subtitle: 'アイコンを作成し、PNG/ICO/BMP で出力', langGroup: '表示言語',
@@ -557,19 +557,19 @@ h1,h2{margin:0}
       sizeLbl: '選択中の枠内のサイズ', fullW: '横いっぱい', szReset: 'サイズを70%に戻す', fullH: '縦いっぱい', qCustom: 'カスタム', posHint: 'ポイントをクリックして、左・右・上・下・角・中央に配置します。', an: ['左上', '上', '右上', '左', '中央', '右', '左下', '下', '右下'], allLbl: 'すべての入力枠を拡大縮小', gsReset: '100%に戻す', wLbl: '横', hLbl: '縦', linkLbl: '縦横比を固定', fgLocked: '（画像には適用されません）',
       sec4: '3. ファイル出力', fmtLbl: 'ファイル形式', resLbl: '解像度', export: 'ファイル出力', done: 'ファイルを出力しました：', fail: 'ファイルを出力できませんでした。もう一度お試しください。',
       grid: function (r, c, n) { return r + '行 × ' + c + '列 = ' + n + '枠'; },
-      bgNames: ['黄色', '青', 'ターコイズ', '明るい緑', '黒', '白', 'ピンク', '茶色', '薄いグレー', '濃いグレー'],
-      fgNames: ['黒', '白', '緑', '青', '赤', '黄色']
+      bgNames: ['黒', '白', '黄色', '緑', '青', '水色', '赤', 'オレンジ', '薄いピンク', 'マゼンタ', 'グレー', '紺', '空色', '山吹色', '薄紫'],
+      fgNames: ['黒', '白', '黄色', '緑', '青', '赤', '山吹色', '藍色', 'オレンジ']
     }
   };
 
   var st = {
-    lang: 'ja', rows: 2, cols: 2, mode: 'keyboard', bg: '#1F6FEB', fg: '#FFFFFF', sel: 0,
+    lang: 'ja', rows: 2, cols: 2, mode: 'keyboard', bg: '#0C28FF', fg: '#FFFFFF', sel: 0,
     texts: ['F', 'E', 'V', '!'], images: [null, null, null, null],
     sizes: [{ x: 70, y: 70 }, { x: 70, y: 70 }, { x: 70, y: 70 }, { x: 70, y: 70 }],
     pos: [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }],
     q: [null, null, null, null], szOpen: false, posOpen: false,
     link: true, gs: 100, fmt: 'png', res: 16,
-    mk: false, mkp: 'br', mkc: '#DC2626', mks: 25
+    mk: false, mkp: 'br', mkc: '#FF0000', mks: 25
   };
   try { var sl = localStorage.getItem('iconToolLang'); if (sl === 'vi' || sl === 'ja') st.lang = sl; } catch (err) {}
   var composing = false;
