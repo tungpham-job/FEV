@@ -1062,11 +1062,11 @@ h1,h2{margin:0}
       var row = document.createElement('div');
       row.innerHTML = '<span class="d" style="background:' + (o.type === 'erase' ? '#9AA0AA' : o.type === 'crop' ? '#7AA7F0' : 'rgb(' + o.color.join(',') + ')') + '"></span><span></span><button type="button"></button>';
       var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !o.off; cb.title = t.stepOn; cb.setAttribute('aria-label', t.stepOn);
-      cb.addEventListener('change', function () { var pv = cropSig(effCrop(p)); o.off = !cb.checked; if (cropSig(effCrop(p)) !== pv) syncDraft(p); p.keepScroll = true; rebuildWork(); renderCrop(); });
+      cb.addEventListener('change', function () { var pv = cropSig(effCrop(p)); p.color = null; o.off = !cb.checked; if (cropSig(effCrop(p)) !== pv) syncDraft(p); p.keepScroll = true; rebuildWork(); renderCrop(); });
       row.insertBefore(cb, row.firstChild); if (o.off) row.className = 'off';
       row.children[2].textContent = (i + 1) + '. ' + (o.type === 'crop' ? t.stepCropFmt(Math.round(o.z * 100), Math.round(o.fz * 100), o.mode === 'cover') : o.type === 'erase' ? t.stepErase + ' · ' + o.pts.length + ' ' + t.stepPts : (o.type === 'remove' ? t.stepRemove : t.stepBright + ' ' + (o.amt > 0 ? '+' : '') + o.amt) + ' · ' + t.stepBand + ' ' + o.tol);
       row.children[3].textContent = '×'; row.children[3].title = t.stepDel; row.children[3].setAttribute('aria-label', t.stepDel);
-      row.children[3].addEventListener('click', function () { var pv = cropSig(effCrop(p)); p.ops.splice(i, 1); if (cropSig(effCrop(p)) !== pv) syncDraft(p); p.keepScroll = true; rebuildWork(); renderCrop(); });
+      row.children[3].addEventListener('click', function () { var pv = cropSig(effCrop(p)); p.color = null; p.ops.splice(i, 1); if (cropSig(effCrop(p)) !== pv) syncDraft(p); p.keepScroll = true; rebuildWork(); renderCrop(); });
       box.appendChild(row);
     });
     paintDisplay();
@@ -1185,10 +1185,10 @@ h1,h2{margin:0}
   $('histTog').addEventListener('click', function () {
     if (!pend || !pend.ops.length) return;
     var allOn = pend.ops.every(function (o) { return !o.off; });
-    var pv = cropSig(effCrop(pend));
+    var pv = cropSig(effCrop(pend)); pend.color = null;
     pend.ops.forEach(function (o) { o.off = allOn; }); if (cropSig(effCrop(pend)) !== pv) syncDraft(pend); pend.keepScroll = true; rebuildWork(); renderCrop();
   });
-  $('cReset').addEventListener('click', function () { if (pend) { pend.ops = []; syncDraft(pend); rebuildWork(); renderCrop(); } });
+  $('cReset').addEventListener('click', function () { if (pend) { pend.color = null; pend.ops = []; syncDraft(pend); rebuildWork(); renderCrop(); } });
   $('cropApply').addEventListener('click', function () {
     if (!pend) return;
     pend.ops.push({ type: 'crop', z: pend.z, fz: pend.fz, oxf: pend.ox / pend.vp, oyf: pend.oy / pend.vp, mode: pend.mode });
