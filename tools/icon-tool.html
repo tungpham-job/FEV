@@ -16,7 +16,7 @@ button:disabled,input:disabled{cursor:not-allowed}
 select,input{font-family:inherit}
 button:focus-visible,select:focus-visible,input:focus-visible,label.filebtn:focus-within,canvas:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 h1,h2{margin:0}
-.app{height:100vh;min-height:560px;padding:20px 28px;display:flex;flex-direction:column;gap:14px}
+.app{height:var(--vh,100vh);min-height:560px;padding:20px 28px;display:flex;flex-direction:column;gap:14px}
 .top{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .brand{display:flex;align-items:center;gap:12px}
 .logo{width:40px;height:40px;border-radius:10px;background:var(--acc);display:flex;align-items:center;justify-content:center}
@@ -49,7 +49,7 @@ h1,h2{margin:0}
 .inl{display:flex;align-items:center;gap:10px}
 .between{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
 .stage{display:flex;justify-content:center;padding:14px;border-radius:10px;background:repeating-conic-gradient(#E9ECF1 0% 25%,#F7F8FA 0% 50%) 0 0/16px 16px}
-#board{width:min(100%,calc(100vh - 400px));min-width:150px;max-width:460px;aspect-ratio:1/1;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+#board{width:min(100%,calc(var(--vh,100vh) - 400px));min-width:150px;max-width:460px;aspect-ratio:1/1;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 #board canvas{display:block;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
 .tiles{display:flex;align-items:flex-end;gap:20px}
 .tile{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:calc(11px*var(--fs));color:var(--mut)}
@@ -143,7 +143,7 @@ h1,h2{margin:0}
 .exrow .field.res{flex:0 1 190px}
 #toast{flex:1 1 200px;background:#E7F4EA;border:1px solid #9BD0A8;border-radius:8px;padding:10px 14px;font-size:calc(13px*var(--fs));color:#14532D}
 .overlay{position:fixed;inset:0;z-index:20;background:rgba(15,20,30,.55);display:flex;align-items:center;justify-content:center;padding:16px}
-.dialog{background:#fff;border-radius:14px;max-width:1300px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.dialog{background:#fff;border-radius:14px;max-width:1300px;width:100%;max-height:calc(var(--vh,100vh) - 32px);overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .dialog h2{font-size:calc(16px*var(--fs));font-weight:700}
 .cropwrap{display:flex;flex-wrap:wrap;gap:20px}
 #vp{position:relative;overflow:hidden;border-radius:8px;border:1px solid var(--bd);cursor:grab;user-select:none;touch-action:none;background:repeating-conic-gradient(#E3E6EC 0% 25%,#F7F8FA 0% 50%) 0 0/16px 16px}
@@ -549,6 +549,7 @@ h1,h2{margin:0}
   try { var sl = localStorage.getItem('iconToolLang'); if (sl === 'vi' || sl === 'ja') st.lang = sl; } catch (err) {}
   var composing = false;
   var pend = null;
+  var UZ = 1;
   var toastTimer = null;
 
   function $(id) { return document.getElementById(id); }
@@ -626,7 +627,7 @@ h1,h2{margin:0}
   }
 
   function renderBoard() {
-    var cv = $('boardCv'), dpr = window.devicePixelRatio || 1;
+    var cv = $('boardCv'), dpr = (window.devicePixelRatio || 1) * UZ;
     var w = Math.max(1, Math.round($('board').clientWidth * dpr));
     if (cv.width !== w || cv.height !== w) { cv.width = w; cv.height = w; }
     drawIcon(cv.getContext('2d'), w, dpr);
@@ -791,8 +792,8 @@ h1,h2{margin:0}
     if (nx >= 0 && nx < nCells()) { st.sel = nx; syncMode(); update(); }
   });
   function saveLang() { try { localStorage.setItem('iconToolLang', st.lang); } catch (err) {} }
-  $('langVi').addEventListener('click', function () { st.lang = 'vi'; saveLang(); applyI18n(); update(); });
-  $('langJa').addEventListener('click', function () { st.lang = 'ja'; saveLang(); applyI18n(); update(); });
+  $('langVi').addEventListener('click', function () { st.lang = 'vi'; saveLang(); applyI18n(); update(); fitUI(); });
+  $('langJa').addEventListener('click', function () { st.lang = 'ja'; saveLang(); applyI18n(); update(); fitUI(); });
   $('bgColor').addEventListener('input', function (e) { st.bg = e.target.value; update(); });
   $('fgColor').addEventListener('input', function (e) { st.fg = e.target.value; update(); });
   function pick(key) {
@@ -860,7 +861,7 @@ h1,h2{margin:0}
     var im = st.images[st.sel];
     if (!im || !im.base) return;
     var base = im.base, iw = base.width, ih = base.height, ed = im.ed || {};
-    var vp = Math.max(300, Math.min(780, window.innerHeight - 250, window.innerWidth - 32 - 40 - 20 - 400));
+    var vp = Math.max(300, Math.min(780, window.innerHeight / UZ - 250, window.innerWidth / UZ - 32 - 40 - 20 - 400));
     var F0 = Math.round(vp * 0.82), ar = st.rows / st.cols;
     var fw = ar >= 1 ? F0 : Math.round(F0 * ar), fh = ar >= 1 ? Math.round(F0 / ar) : F0;
     var cv = $('cropImg'); cv.width = iw; cv.height = ih;
@@ -963,7 +964,7 @@ h1,h2{margin:0}
     var vp = $('vp'), c = $('ctl'); c.style.minHeight = '';
     if (!pend || $('modal').hidden) return;
     var a = vp.getBoundingClientRect(), b = c.getBoundingClientRect();
-    if (b.left >= a.right - 1) c.style.minHeight = Math.round(a.bottom - b.top) + 'px';
+    if (b.left >= a.right - 1) c.style.minHeight = Math.round((a.bottom - b.top) / UZ) + 'px';
   }
   window.addEventListener('resize', syncCtlH);
   function setEditTab(tab) {
@@ -975,7 +976,7 @@ h1,h2{margin:0}
   var drag = null;
   function eraPos(e) {
     var r = $('vp').getBoundingClientRect(), sc = pend.s0 * pend.z;
-    return { x: ((e.clientX - r.left) - (pend.vp / 2 + pend.ox - pend.iw * sc / 2)) / sc, y: ((e.clientY - r.top) - (pend.vp / 2 + pend.oy - pend.ih * sc / 2)) / sc, rad: (pend.eraSz / 2) / sc };
+    return { x: ((e.clientX - r.left) / UZ - (pend.vp / 2 + pend.ox - pend.iw * sc / 2)) / sc, y: ((e.clientY - r.top) / UZ - (pend.vp / 2 + pend.oy - pend.ih * sc / 2)) / sc, rad: (pend.eraSz / 2) / sc };
   }
   function eraAdd(e) {
     var q = eraPos(e), pts = pend.cur.pts, l = pts[pts.length - 1], i;
@@ -988,7 +989,7 @@ h1,h2{margin:0}
   function moveLoupe(e) {
     var c = $('loupe');
     if (!pend || pend.tab !== 'color' || !pend.pick) { c.style.display = 'none'; return; }
-    var r = $('vp').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, sc = pend.s0 * pend.z;
+    var r = $('vp').getBoundingClientRect(), x = (e.clientX - r.left) / UZ, y = (e.clientY - r.top) / UZ, sc = pend.s0 * pend.z;
     var ix = (x - (pend.vp / 2 + pend.ox - pend.iw * sc / 2)) / sc, iy = (y - (pend.vp / 2 + pend.oy - pend.ih * sc / 2)) / sc;
     c.style.display = 'block'; c.style.left = x + 'px'; c.style.top = y + 'px';
     var g = c.getContext('2d'), n = 11.25 / sc, i;
@@ -1006,7 +1007,7 @@ h1,h2{margin:0}
     if (!pend || pend.tab !== 'color' || !pend.erase) { c.style.display = 'none'; return; }
     var r = $('vp').getBoundingClientRect();
     c.style.display = 'block'; c.style.width = c.style.height = pend.eraSz + 'px';
-    c.style.left = (e.clientX - r.left) + 'px'; c.style.top = (e.clientY - r.top) + 'px';
+    c.style.left = ((e.clientX - r.left) / UZ) + 'px'; c.style.top = ((e.clientY - r.top) / UZ) + 'px';
   }
   $('vp').addEventListener('pointerenter', moveCur);
   $('vp').addEventListener('pointerleave', function () { $('cur').style.display = 'none'; $('loupe').style.display = 'none'; });
@@ -1018,8 +1019,8 @@ h1,h2{margin:0}
     }
     if (pend.tab === 'color' && pend.pick) {
       var r = $('vp').getBoundingClientRect(), sc = pend.s0 * pend.z;
-      var ix = Math.floor(((e.clientX - r.left) - (pend.vp / 2 + pend.ox - pend.iw * sc / 2)) / sc);
-      var iy = Math.floor(((e.clientY - r.top) - (pend.vp / 2 + pend.oy - pend.ih * sc / 2)) / sc);
+      var ix = Math.floor(((e.clientX - r.left) / UZ - (pend.vp / 2 + pend.ox - pend.iw * sc / 2)) / sc);
+      var iy = Math.floor(((e.clientY - r.top) / UZ - (pend.vp / 2 + pend.oy - pend.ih * sc / 2)) / sc);
       if (ix >= 0 && iy >= 0 && ix < pend.iw && iy < pend.ih) {
         var k = (iy * pend.iw + ix) * 4, d = pend.wdata.data;
         if (d[k + 3]) { pend.color = [d[k], d[k + 1], d[k + 2]]; renderCrop(); moveLoupe(e); }
@@ -1035,7 +1036,7 @@ h1,h2{margin:0}
     if (pend) moveCur(e);
     if (pend && pend.cur) { eraAdd(e); paintDisplay(); return; }
     if (!drag || !pend) return;
-    pend.ox = clampOff(drag.ox + e.clientX - drag.x, 'x'); pend.oy = clampOff(drag.oy + e.clientY - drag.y, 'y'); renderCrop();
+    pend.ox = clampOff(drag.ox + (e.clientX - drag.x) / UZ, 'x'); pend.oy = clampOff(drag.oy + (e.clientY - drag.y) / UZ, 'y'); renderCrop();
   });
   function endDrag() {
     if (pend && pend.cur) { if (pend.cur.pts.length) pend.ops.push(pend.cur); pend.cur = null; rebuildWork(); renderCrop(); }
@@ -1170,13 +1171,30 @@ h1,h2{margin:0}
     } catch (err) { showToast(T().fail, true); }
   });
 
+  /* ---------- tự thu nhỏ vừa cửa sổ khi trình duyệt zoom > 100% ---------- */
+  function fitUI() {
+    var de = document.documentElement, m = document.querySelector('.main'), vh = window.innerHeight, s = 1, i;
+    function setZ(v) { UZ = v; document.body.style.zoom = v === 1 ? '' : String(v); de.style.setProperty('--vh', (vh / v) + 'px'); }
+    setZ(1);
+    if (window.innerWidth >= 900) {
+      for (i = 0; i < 8; i++) {
+        if (m.scrollHeight - m.clientHeight <= 1) break;
+        var ns = Math.max(0.6, vh / (m.scrollHeight + (vh / s - m.clientHeight)));
+        if (Math.abs(ns - s) < 0.004) break;
+        s = ns; setZ(s);
+      }
+    }
+    renderBoard(); syncPrevH(); if (pend) syncCtlH();
+  }
+  window.addEventListener('resize', fitUI);
+
   /* ---------- cỡ chữ giao diện ---------- */
   var FS = [0.85, 1, 1.2], fsLevel = 1;
   function applyFs() {
     document.documentElement.style.setProperty('--fs', FS[fsLevel]);
     Array.prototype.forEach.call(document.querySelectorAll('.fsopt'), function (b) { b.setAttribute('aria-pressed', Number(b.getAttribute('data-fs')) === fsLevel ? 'true' : 'false'); });
     $('fsRange').value = String(fsLevel);
-    renderBoard();
+    fitUI();
   }
   function setPop(open) { $('fsPop').hidden = !open; $('fsBtn').setAttribute('aria-expanded', open ? 'true' : 'false'); }
   $('fsBtn').addEventListener('click', function () { setPop($('fsPop').hidden); });
