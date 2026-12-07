@@ -430,6 +430,7 @@ h1,h2{margin:0}
               <button type="button" class="fit" id="fitCover" aria-pressed="true"><b data-i18n="cover"></b><i data-i18n="coverDesc"></i></button>
               <button type="button" class="fit" id="fitContain" aria-pressed="false"><b data-i18n="contain"></b><i data-i18n="containDesc"></i></button>
             </div>
+            <div class="segrow"><button type="button" class="primary" id="cropApply" style="padding:0 20px;border-radius:8px;font-size:calc(13px*var(--fs))" data-i18n="apply"></button></div>
             </div>
             <div class="inner" id="colorBox"><b data-i18n="c1"></b>
               <div class="cswrap">
@@ -485,7 +486,7 @@ h1,h2{margin:0}
       editImg: 'Sửa ảnh', editingFor: 'Đang sửa ảnh của:', onBg: 'Xem trên màu nền ô', tabCrop: 'Cắt ảnh (Crop)', opCrop: 'Cắt ảnh', tabColor: 'Chỉnh màu',
       c1: 'Chọn màu cần xử lý', pipBtn: 'Pipette', noColor: 'Chưa chọn', pickHint: 'Bấm vào ảnh để lấy màu', gotColor: 'Đã lấy màu. Chỉnh độ rộng dải màu rồi bấm Áp dụng.',
       pickHelp: 'Bấm vào ảnh để chọn màu cần xử lý.', pickHelp2: 'Bấm Pipette rồi bấm vào ảnh để chọn màu.',
-      tolLbl: 'Độ rộng dải màu', clearColor: 'Hủy', maskLbl: 'Tô hồng vùng bị ảnh hưởng', s1: 'Chọn thao tác xử lý', s2: 'Lịch sử thao tác', histEmpty: 'Chưa có thao tác nào.', resetTol: 'Đặt lại độ rộng dải màu (22)', resetAmt: 'Đặt lại sáng tối (0)', histCount: function (n, on) { return 'Đã thực hiện: ' + n + ' sửa đổi' + (on < n ? ' (đang bật ' + on + ')' : ''); }, histNone: 'Bỏ chọn tất cả', histAll: 'Chọn tất cả', stepOn: 'Bật/tắt thao tác này',
+      tolLbl: 'Độ rộng dải màu', clearColor: 'Hủy', maskLbl: 'Tô hồng vùng bị ảnh hưởng', s1: 'Chọn thao tác xử lý', s2: 'Lịch sử thao tác', stepCropFmt: function (z, fz, cover) { return 'Cắt ảnh · ảnh ' + z + '% · khung ' + fz + '% · ' + (cover ? 'Tràn khung' : 'Giữ tỉ lệ'); }, histEmpty: 'Chưa có thao tác nào.', resetTol: 'Đặt lại độ rộng dải màu (22)', resetAmt: 'Đặt lại sáng tối (0)', histCount: function (n, on) { return 'Đã thực hiện: ' + n + ' sửa đổi' + (on < n ? ' (đang bật ' + on + ')' : ''); }, histNone: 'Bỏ chọn tất cả', histAll: 'Chọn tất cả', stepOn: 'Bật/tắt thao tác này',
       opRemove: 'Xóa mảng màu', opBright: 'Tăng giảm sáng tối', opErase: 'Dùng tẩy', eraTitle: 'Tẩy', opMove: 'Kéo ảnh', moveTitle: 'Kéo ảnh', moveGuide: 'Hướng dẫn: kéo chuột trên ảnh để di chuyển ảnh trong khung crop, cuộn chuột để thu phóng. Vị trí này dùng chung với thao tác Cắt ảnh.', moveHelp: 'Kéo ảnh để di chuyển, cuộn chuột để thu phóng.', amtLbl: 'Sáng / tối', apply: 'Áp dụng', undo: 'Hoàn tác', resetImg: 'Đặt lại ảnh gốc',
       stepRemove: 'Xóa mảng màu', stepBright: 'Sáng/tối', stepBand: 'dải', stepDel: 'Bỏ bước này',
       eraSz: 'Kích thước\ntẩy', eraGuide: 'Hướng dẫn: vòng tròn xám trên ảnh là phạm vi sẽ tẩy. Kéo chuột trên ảnh để tẩy nét thừa còn sót; mỗi nét tẩy là một bước trong lịch sử và có thể xóa bằng nút ×.', eraHelp: 'Kéo chuột trên ảnh để tẩy. Vòng xám là phạm vi tẩy.', stepErase: 'Tẩy', stepPts: 'điểm',
@@ -512,7 +513,7 @@ h1,h2{margin:0}
       cropTitle: '画像を編集', editImg: '画像を編集', editingFor: '編集中：', onBg: '枠の背景色で表示', tabCrop: 'トリミング', opCrop: 'トリミング', tabColor: '色の調整',
       c1: '処理する色を選択', pipBtn: 'スポイト', noColor: '未選択', pickHint: '画像をクリックして色を取得', gotColor: '色を取得しました。範囲を調整して「適用」を押してください。',
       pickHelp: '画像をクリックして処理する色を選びます。', pickHelp2: 'スポイトを押してから画像をクリックしてください。',
-      tolLbl: '色の範囲の広さ', clearColor: 'キャンセル', maskLbl: '影響する範囲をピンクで表示', s1: '処理の選択', s2: '操作履歴', histEmpty: '操作はまだありません。', resetTol: '色の範囲の広さを元に戻す（22）', resetAmt: '明るさを元に戻す（0）', histCount: function (n, on) { return '実施済み：' + n + '件' + (on < n ? '（有効 ' + on + '）' : ''); }, histNone: 'すべて解除', histAll: 'すべて選択', stepOn: 'この操作の有効/無効',
+      tolLbl: '色の範囲の広さ', clearColor: 'キャンセル', maskLbl: '影響する範囲をピンクで表示', s1: '処理の選択', s2: '操作履歴', stepCropFmt: function (z, fz, cover) { return 'トリミング · 画像 ' + z + '% · 枠 ' + fz + '% · ' + (cover ? '枠いっぱい' : '縦横比維持'); }, histEmpty: '操作はまだありません。', resetTol: '色の範囲の広さを元に戻す（22）', resetAmt: '明るさを元に戻す（0）', histCount: function (n, on) { return '実施済み：' + n + '件' + (on < n ? '（有効 ' + on + '）' : ''); }, histNone: 'すべて解除', histAll: 'すべて選択', stepOn: 'この操作の有効/無効',
       opRemove: '色の領域を削除', opBright: '明るさを調整', opErase: '消しゴムを使う', eraTitle: '消しゴム', opMove: '画像を移動', moveTitle: '画像を移動', moveGuide: 'ガイド：画像上をドラッグして切り抜き枠内で画像を移動し、マウスホイールで拡大縮小します。位置は「トリミング」と共通です。', moveHelp: 'ドラッグで画像を移動、ホイールで拡大縮小します。', amtLbl: '明るさ', apply: '適用', undo: '元に戻す', resetImg: '元の画像に戻す',
       stepRemove: '色の領域を削除', stepBright: '明るさ', stepBand: '範囲', stepDel: 'この手順を削除',
       eraSz: '消しゴムの\nサイズ', eraGuide: 'ガイド：画像上の灰色の円が消去される範囲です。ドラッグで消し残しを消去します。1回の操作が履歴の1手順になり、「×」で削除できます。', eraHelp: '画像上をドラッグして消去します。灰色の円が消去範囲です。', stepErase: '消しゴム', stepPts: '点',
@@ -860,21 +861,31 @@ h1,h2{margin:0}
     pend = {
       base: base, orig: base.getContext('2d').getImageData(0, 0, iw, ih), work: work, wdata: null,
       iw: iw, ih: ih, vp: vp, fw: fw, fh: fh, ar: ar, s0: Math.min(fw / iw, fh / ih),
-      z: ed.z || 1, fz: ed.fz || 1, ox: Math.round((ed.oxf || 0) * vp), oy: Math.round((ed.oyf || 0) * vp), mode: ed.mode || im.mode,
-      ops: (ed.ops || []).map(function (o) { return o.type === 'erase' ? { type: 'erase', pts: o.pts.map(function (q) { return { x: q.x, y: q.y, r: q.r }; }), off: !!o.off } : { type: o.type, color: o.color.slice(), tol: o.tol, amt: o.amt, off: !!o.off }; }),
+      z: 1, fz: 1, ox: 0, oy: 0, mode: ed.mode0 || im.mode, mode0: ed.mode0 || im.mode,
+      ops: (ed.ops || []).map(function (o) { return o.type === 'crop' ? { type: 'crop', z: o.z, fz: o.fz, oxf: o.oxf, oyf: o.oyf, mode: o.mode, off: !!o.off } : o.type === 'erase' ? { type: 'erase', pts: o.pts.map(function (q) { return { x: q.x, y: q.y, r: q.r }; }), off: !!o.off } : { type: o.type, color: o.color.slice(), tol: o.tol, amt: o.amt, off: !!o.off }; }),
       tab: 'crop', pick: false, erase: false, eraSz: 36, cur: null, color: null, tol: 22, amt: 0, opm: 'crop', mask: true
     };
     $('editFor').textContent = T().cellN + (st.sel + 1);
     $('eraRange').value = pend.eraSz; $('cTol').value = pend.tol; $('cAmt').value = pend.amt; $('cMask').checked = true; $('onBg').checked = false;
+    syncDraft(pend);
     rebuildWork();
     setEditTab('crop');
     $('modal').hidden = false;
     syncCtlH();
     $('dialog').focus();
   }
+  function effCrop(p) {
+    for (var i = p.ops.length - 1; i >= 0; i--) {
+      var o = p.ops[i];
+      if (o.type === 'crop' && !o.off) return { z: o.z, fz: o.fz, ox: Math.round(o.oxf * p.vp), oy: Math.round(o.oyf * p.vp), mode: o.mode };
+    }
+    return { z: 1, fz: 1, ox: 0, oy: 0, mode: p.mode0 };
+  }
+  function cropSig(c) { return [c.z, c.fz, c.ox, c.oy, c.mode].join('|'); }
+  function syncDraft(p) { var e = effCrop(p); p.z = e.z; p.fz = e.fz; p.ox = e.ox; p.oy = e.oy; p.mode = e.mode; }
   function rebuildWork() {
     var p = pend, im = new ImageData(new Uint8ClampedArray(p.orig.data), p.iw, p.ih);
-    p.ops.forEach(function (o) { if (!o.off) applyOp(im.data, o, p.iw, p.ih); });
+    p.ops.forEach(function (o) { if (!o.off && o.type !== 'crop') applyOp(im.data, o, p.iw, p.ih); });
     p.wdata = im; p.work.getContext('2d').putImageData(im, 0, 0);
   }
   function paintDisplay() {
@@ -891,7 +902,7 @@ h1,h2{margin:0}
     cx.putImageData(new ImageData(d, p.iw, p.ih), 0, 0);
   }
   function hex(c) { return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('').toUpperCase(); }
-  function applySig(p) { return [p.opm, p.color ? p.color.join(',') : '', p.tol, p.amt, p.ops.length, p.ops.filter(function (o) { return o.off; }).length].join('|'); }
+  function applySig(p) { return [p.opm, p.color ? p.color.join(',') : '', p.tol, p.amt, p.ops.filter(function (o) { return o.type !== 'crop'; }).length, p.ops.filter(function (o) { return o.off && o.type !== 'crop'; }).length].join('|'); }
   function renderCrop() {
     if (!pend) return;
     var p = pend, t = T(), sc = p.s0 * p.z, vp = $('vp'), im = $('cropImg'), fr = $('frame');
@@ -915,6 +926,7 @@ h1,h2{margin:0}
     $('cSwatch').style.background = p.color ? 'rgb(' + p.color.join(',') + ')' : 'transparent';
     $('cHex').textContent = p.color ? hex(p.color) : t.noColor;
     $('cHexSub').textContent = p.color ? t.gotColor : t.pickHint;
+    $('cropApply').disabled = cropSig({ z: p.z, fz: p.fz, ox: p.ox, oy: p.oy, mode: p.mode }) === cropSig(effCrop(p));
     $('cApply').disabled = !p.color || p.erase || p.move || (p.opm === 'bright' && p.amt === 0) || applySig(p) === p.appliedSig; $('cClear').disabled = !p.color;
     if (!(p.tab === 'color' && p.pick)) $('loupe').style.display = 'none'; $('cReset').disabled = !p.ops.length;
     $('cropHelp').textContent = p.tab === 'color' ? (p.erase ? t.eraHelp : (p.move ? t.moveHelp : (p.pick ? t.pickHelp : t.pickHelp2))) : t.cropHelp;
@@ -927,13 +939,13 @@ h1,h2{margin:0}
     if (!p.ops.length) { var em = document.createElement('em'); em.textContent = t.histEmpty; box.appendChild(em); }
     p.ops.forEach(function (o, i) {
       var row = document.createElement('div');
-      row.innerHTML = '<span class="d" style="background:' + (o.type === 'erase' ? '#9AA0AA' : 'rgb(' + o.color.join(',') + ')') + '"></span><span></span><button type="button"></button>';
+      row.innerHTML = '<span class="d" style="background:' + (o.type === 'erase' ? '#9AA0AA' : o.type === 'crop' ? '#7AA7F0' : 'rgb(' + o.color.join(',') + ')') + '"></span><span></span><button type="button"></button>';
       var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !o.off; cb.title = t.stepOn; cb.setAttribute('aria-label', t.stepOn);
-      cb.addEventListener('change', function () { o.off = !cb.checked; p.keepScroll = true; rebuildWork(); renderCrop(); });
+      cb.addEventListener('change', function () { var pv = cropSig(effCrop(p)); o.off = !cb.checked; if (cropSig(effCrop(p)) !== pv) syncDraft(p); p.keepScroll = true; rebuildWork(); renderCrop(); });
       row.insertBefore(cb, row.firstChild); if (o.off) row.className = 'off';
-      row.children[2].textContent = (i + 1) + '. ' + (o.type === 'erase' ? t.stepErase + ' · ' + o.pts.length + ' ' + t.stepPts : (o.type === 'remove' ? t.stepRemove : t.stepBright + ' ' + (o.amt > 0 ? '+' : '') + o.amt) + ' · ' + t.stepBand + ' ' + o.tol);
+      row.children[2].textContent = (i + 1) + '. ' + (o.type === 'crop' ? t.stepCropFmt(Math.round(o.z * 100), Math.round(o.fz * 100), o.mode === 'cover') : o.type === 'erase' ? t.stepErase + ' · ' + o.pts.length + ' ' + t.stepPts : (o.type === 'remove' ? t.stepRemove : t.stepBright + ' ' + (o.amt > 0 ? '+' : '') + o.amt) + ' · ' + t.stepBand + ' ' + o.tol);
       row.children[3].textContent = '×'; row.children[3].title = t.stepDel; row.children[3].setAttribute('aria-label', t.stepDel);
-      row.children[3].addEventListener('click', function () { p.ops.splice(i, 1); p.keepScroll = true; rebuildWork(); renderCrop(); });
+      row.children[3].addEventListener('click', function () { var pv = cropSig(effCrop(p)); p.ops.splice(i, 1); if (cropSig(effCrop(p)) !== pv) syncDraft(p); p.keepScroll = true; rebuildWork(); renderCrop(); });
       box.appendChild(row);
     });
     paintDisplay();
@@ -1052,20 +1064,26 @@ h1,h2{margin:0}
   $('histTog').addEventListener('click', function () {
     if (!pend || !pend.ops.length) return;
     var allOn = pend.ops.every(function (o) { return !o.off; });
-    pend.ops.forEach(function (o) { o.off = allOn; }); pend.keepScroll = true; rebuildWork(); renderCrop();
+    var pv = cropSig(effCrop(pend));
+    pend.ops.forEach(function (o) { o.off = allOn; }); if (cropSig(effCrop(pend)) !== pv) syncDraft(pend); pend.keepScroll = true; rebuildWork(); renderCrop();
   });
-  $('cReset').addEventListener('click', function () { if (pend) { pend.ops = []; rebuildWork(); renderCrop(); } });
+  $('cReset').addEventListener('click', function () { if (pend) { pend.ops = []; syncDraft(pend); rebuildWork(); renderCrop(); } });
+  $('cropApply').addEventListener('click', function () {
+    if (!pend) return;
+    pend.ops.push({ type: 'crop', z: pend.z, fz: pend.fz, oxf: pend.ox / pend.vp, oyf: pend.oy / pend.vp, mode: pend.mode });
+    rebuildWork(); renderCrop();
+  });
   $('cropCancel').addEventListener('click', closeCrop);
   $('cropOk').addEventListener('click', function () {
     if (!pend) return;
-    var p = pend, OUT = 512, k = OUT / (Math.max(p.fw, p.fh) * p.fz), sc = p.s0 * p.z;
-    var OW = Math.round(p.fw * p.fz * k), OH = Math.round(p.fh * p.fz * k);
+    var p = pend, e = effCrop(p), OUT = 512, k = OUT / (Math.max(p.fw, p.fh) * e.fz), sc = p.s0 * e.z;
+    var OW = Math.round(p.fw * e.fz * k), OH = Math.round(p.fh * e.fz * k);
     var c = document.createElement('canvas'); c.width = OW; c.height = OH;
     var cx = c.getContext('2d');
     cx.imageSmoothingQuality = 'high';
-    cx.drawImage(p.work, OW / 2 + p.ox * k - p.iw * sc * k / 2, OH / 2 + p.oy * k - p.ih * sc * k / 2, p.iw * sc * k, p.ih * sc * k);
-    st.images[st.sel] = { img: c, base: p.base, mode: p.mode,
-      ed: { ops: p.ops, z: p.z, fz: p.fz, oxf: p.ox / p.vp, oyf: p.oy / p.vp, mode: p.mode } };
+    cx.drawImage(p.work, OW / 2 + e.ox * k - p.iw * sc * k / 2, OH / 2 + e.oy * k - p.ih * sc * k / 2, p.iw * sc * k, p.ih * sc * k);
+    st.images[st.sel] = { img: c, base: p.base, mode: e.mode,
+      ed: { ops: p.ops, mode0: p.mode0 } };
     st.texts[st.sel] = '';
     closeCrop(); update();
   });
