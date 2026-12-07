@@ -130,7 +130,7 @@ h1,h2{margin:0}
 .szbox .sl span.n{width:calc(40px*var(--fs))}
 .qttl{font-size:calc(13px*var(--fs));font-weight:700;color:var(--ink)}
 .qbig{display:flex;gap:8px}
-.qbb{flex:1;min-width:0;height:44px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:var(--ink);font-weight:600;font-size:calc(13px*var(--fs));display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.qbb{flex:1;min-width:0;height:36px;border:1px solid var(--bd);border-radius:8px;background:#fff;color:var(--ink);font-weight:600;font-size:calc(13px*var(--fs));display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
 .qbb[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:#fff}
 .qdisc{border:0;background:none;color:var(--acc);font-weight:600;font-size:calc(12px*var(--fs));padding:0;align-self:flex-start;cursor:pointer}
 .qposrow{display:flex;gap:14px;align-items:center}
@@ -376,8 +376,9 @@ h1,h2{margin:0}
         </div>
         <span class="qttl" data-i18n="sizeLbl"></span>
         <div class="qbig">
-          <button type="button" class="qbb" id="fullW" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="2" y="6" width="14" height="6" rx="1" fill="currentColor"/></svg><span data-i18n="fullW"></span></button>
-          <button type="button" class="qbb" id="fullH" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="6" y="2" width="6" height="14" rx="1" fill="currentColor"/></svg><span data-i18n="fullH"></span></button>
+          <button type="button" class="qbb" id="fullW" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="2" y="6" width="14" height="6" rx="1" fill="currentColor"/></svg><span data-i18n="fullW"></span></button>
+          <button type="button" class="qbb" id="fullH" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="6" y="2" width="6" height="14" rx="1" fill="currentColor"/></svg><span data-i18n="fullH"></span></button>
+          <button type="button" class="link" id="szReset" data-i18n-aria="szReset" style="border-color:var(--bd)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
         </div>
         <button type="button" class="qdisc" id="szTog" aria-expanded="false"></button>
         <div class="sizerow" id="szRow" hidden>
@@ -525,7 +526,7 @@ h1,h2{margin:0}
       sec3: '2. Màu sắc và kích thước', bgLbl: 'Màu nền', fgLbl: 'Màu chữ', custom: 'Tuỳ chọn', mkOn: 'Hiện ký hiệu hình vuông ở góc', mkPos: 'Góc', mkCol: 'Màu ký hiệu', mkSize: 'Kích thước', mkAria: 'Chọn màu ký hiệu tuỳ ý', mkReset: 'Đặt lại 25%', mk_tl: 'Góc trên trái', mk_tr: 'Góc trên phải', mk_bl: 'Góc dưới trái', mk_br: 'Góc dưới phải',
       selFmt: function (n) { return 'Đang chọn ô số <b>' + n + '</b>'; },
       bgAria: 'Chọn màu nền tuỳ ý', fgAria: 'Chọn màu chữ tuỳ ý', pipBg: 'Chọn màu nền từ màn hình', pipFg: 'Chọn màu chữ từ màn hình',
-      sizeLbl: 'Kích thước trong ô đang chọn', fullW: 'Full ngang', fullH: 'Full dọc', qCustom: 'Tùy chỉnh', posHint: 'Bấm điểm để canh trái, phải, trên, dưới, góc hoặc giữa ô.', an: ['Góc trên trái', 'Trên', 'Góc trên phải', 'Trái', 'Giữa', 'Phải', 'Góc dưới trái', 'Dưới', 'Góc dưới phải'], allLbl: 'Thu phóng tất cả ô nhập', gsReset: 'Đặt lại 100%', wLbl: 'Ngang', hLbl: 'Dọc', linkLbl: 'Khóa tỉ lệ ngang/dọc', fgLocked: '(Không áp dụng cho ảnh)',
+      sizeLbl: 'Kích thước trong ô đang chọn', fullW: 'Full ngang', szReset: 'Đặt lại kích thước 70%', fullH: 'Full dọc', qCustom: 'Tùy chỉnh', posHint: 'Bấm điểm để canh trái, phải, trên, dưới, góc hoặc giữa ô.', an: ['Góc trên trái', 'Trên', 'Góc trên phải', 'Trái', 'Giữa', 'Phải', 'Góc dưới trái', 'Dưới', 'Góc dưới phải'], allLbl: 'Thu phóng tất cả ô nhập', gsReset: 'Đặt lại 100%', wLbl: 'Ngang', hLbl: 'Dọc', linkLbl: 'Khóa tỉ lệ ngang/dọc', fgLocked: '(Không áp dụng cho ảnh)',
       sec4: '3. Xuất file', fmtLbl: 'Loại file', resLbl: 'Độ phân giải', export: 'Xuất file', done: 'Đã xuất file ', fail: 'Không xuất được file. Vui lòng thử lại.',
       grid: function (r, c, n) { return r + ' hàng × ' + c + ' cột = ' + n + ' ô nhập'; },
       bgNames: ['Vàng', 'Xanh Blue', 'Xanh ngọc', 'Xanh lá sáng', 'Đen', 'Trắng', 'Hồng', 'Nâu vàng', 'Xám nhạt', 'Xám đậm'],
@@ -553,7 +554,7 @@ h1,h2{margin:0}
       sec3: '2. 色とサイズ', bgLbl: '背景色', fgLbl: '文字色', custom: 'カスタム', mkOn: '角に四角いマークを表示', mkPos: '角', mkCol: 'マークの色', mkSize: 'サイズ', mkAria: 'マークの色を自由に選択', mkReset: '25%に戻す', mk_tl: '左上の角', mk_tr: '右上の角', mk_bl: '左下の角', mk_br: '右下の角',
       selFmt: function (n) { return '選択中：枠 <b>' + n + '</b>'; },
       bgAria: '背景色を自由に選択', fgAria: '文字色を自由に選択', pipBg: '画面から背景色を取得', pipFg: '画面から文字色を取得',
-      sizeLbl: '選択中の枠内のサイズ', fullW: '横いっぱい', fullH: '縦いっぱい', qCustom: 'カスタム', posHint: 'ポイントをクリックして、左・右・上・下・角・中央に配置します。', an: ['左上', '上', '右上', '左', '中央', '右', '左下', '下', '右下'], allLbl: 'すべての入力枠を拡大縮小', gsReset: '100%に戻す', wLbl: '横', hLbl: '縦', linkLbl: '縦横比を固定', fgLocked: '（画像には適用されません）',
+      sizeLbl: '選択中の枠内のサイズ', fullW: '横いっぱい', szReset: 'サイズを70%に戻す', fullH: '縦いっぱい', qCustom: 'カスタム', posHint: 'ポイントをクリックして、左・右・上・下・角・中央に配置します。', an: ['左上', '上', '右上', '左', '中央', '右', '左下', '下', '右下'], allLbl: 'すべての入力枠を拡大縮小', gsReset: '100%に戻す', wLbl: '横', hLbl: '縦', linkLbl: '縦横比を固定', fgLocked: '（画像には適用されません）',
       sec4: '3. ファイル出力', fmtLbl: 'ファイル形式', resLbl: '解像度', export: 'ファイル出力', done: 'ファイルを出力しました：', fail: 'ファイルを出力できませんでした。もう一度お試しください。',
       grid: function (r, c, n) { return r + '行 × ' + c + '列 = ' + n + '枠'; },
       bgNames: ['黄色', '青', 'ターコイズ', '明るい緑', '黒', '白', 'ピンク', '茶色', '薄いグレー', '濃いグレー'],
@@ -914,6 +915,10 @@ h1,h2{margin:0}
   $('mksReset').addEventListener('click', function () { st.mks = 25; update(); });
   Array.prototype.forEach.call($('mkCorner').children, function (b) {
     b.addEventListener('click', function () { st.mkp = b.getAttribute('data-p'); update(); });
+  });
+  $('szReset').addEventListener('click', function () {
+    var q = st.q[st.sel]; if (q) { q.fw = false; q.fh = false; }
+    st.sizes[st.sel] = { x: 70, y: 70 }; applyQuick(st.sel); update();
   });
   $('fullW').addEventListener('click', function () { qFull('x'); });
   $('fullH').addEventListener('click', function () { qFull('y'); });
