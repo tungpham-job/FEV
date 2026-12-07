@@ -607,6 +607,12 @@ h1,h2{margin:0}
   var composing = false;
   var pend = null;
   var UZ = 1;
+  var VPW = 1360, vpMeta = document.querySelector('meta[name="viewport"]');
+  function vpK() {
+    var c = vpMeta && vpMeta.getAttribute('content') || '';
+    if (c.indexOf('width=' + VPW) !== 0) return 1;
+    return Math.min(1, Math.max(screen.width, screen.height) / window.innerWidth);
+  }
   var toastTimer = null;
 
   function $(id) { return document.getElementById(id); }
@@ -763,7 +769,7 @@ h1,h2{margin:0}
   }
   function sizeTiles() {
     Array.prototype.forEach.call(document.querySelectorAll('.tile canvas'), function (c) {
-      var px = Number(c.getAttribute('data-px')); c.style.width = c.style.height = (px / UZ) + 'px';
+      var px = Number(c.getAttribute('data-px')); c.style.width = c.style.height = (px / (UZ * vpK())) + 'px';
     });
   }
   function redrawAll() { renderBoard(); renderTiles(); }
@@ -1347,6 +1353,17 @@ h1,h2{margin:0}
     renderBoard(); syncPrevH(); if (pend) syncCtlH();
   }
   window.addEventListener('resize', fitUI);
+
+  /* ---------- điện thoại xoay ngang: dùng bố cục như laptop ---------- */
+  function setVP() {
+    if (!vpMeta || !window.matchMedia) return;
+    var land = window.matchMedia('(pointer: coarse)').matches && window.matchMedia('(orientation: landscape)').matches;
+    var c = land ? 'width=' + VPW : 'width=device-width, initial-scale=1';
+    if (vpMeta.getAttribute('content') !== c) { vpMeta.setAttribute('content', c); setTimeout(fitUI, 250); }
+  }
+  window.addEventListener('resize', setVP);
+  window.addEventListener('orientationchange', function () { setTimeout(setVP, 120); });
+  setVP();
 
   /* ---------- cỡ chữ giao diện ---------- */
   var FS = [0.85, 1, 1.2], fsLevel = 1;
