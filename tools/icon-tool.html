@@ -739,6 +739,11 @@ h1,h2{margin:0}
       drawIcon(c.getContext('2d'), px, 0);
     });
   }
+  function sizeTiles() {
+    Array.prototype.forEach.call(document.querySelectorAll('.tile canvas'), function (c) {
+      var px = Number(c.getAttribute('data-px')); c.style.width = c.style.height = (px / UZ) + 'px';
+    });
+  }
   function redrawAll() { renderBoard(); renderTiles(); }
 
   /* ---------- giao diện ---------- */
@@ -1299,7 +1304,7 @@ h1,h2{margin:0}
   /* ---------- tự thu nhỏ vừa cửa sổ khi trình duyệt zoom > 100% ---------- */
   function fitUI() {
     var de = document.documentElement, m = document.querySelector('.main'), vh = window.innerHeight, s = 1, i;
-    function setZ(v) { UZ = v; document.body.style.zoom = v === 1 ? '' : String(v); de.style.setProperty('--vh', (vh / v) + 'px'); }
+    function setZ(v) { UZ = v; document.body.style.zoom = v === 1 ? '' : String(v); de.style.setProperty('--vh', (vh / v) + 'px'); sizeTiles(); }
     setZ(1);
     if (window.innerWidth >= 900) {
       for (i = 0; i < 8; i++) {
