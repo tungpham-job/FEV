@@ -541,6 +541,7 @@ h1,h2{margin:0}
     link: true, gs: 100, fmt: 'png', res: 16,
     mk: false, mkp: 'br', mkc: '#DC2626', mks: 25
   };
+  try { var sl = localStorage.getItem('iconToolLang'); if (sl === 'vi' || sl === 'ja') st.lang = sl; } catch (err) {}
   var composing = false;
   var pend = null;
   var toastTimer = null;
@@ -784,8 +785,9 @@ h1,h2{margin:0}
     var nx = st.sel + d;
     if (nx >= 0 && nx < nCells()) { st.sel = nx; syncMode(); update(); }
   });
-  $('langVi').addEventListener('click', function () { st.lang = 'vi'; applyI18n(); update(); });
-  $('langJa').addEventListener('click', function () { st.lang = 'ja'; applyI18n(); update(); });
+  function saveLang() { try { localStorage.setItem('iconToolLang', st.lang); } catch (err) {} }
+  $('langVi').addEventListener('click', function () { st.lang = 'vi'; saveLang(); applyI18n(); update(); });
+  $('langJa').addEventListener('click', function () { st.lang = 'ja'; saveLang(); applyI18n(); update(); });
   $('bgColor').addEventListener('input', function (e) { st.bg = e.target.value; update(); });
   $('fgColor').addEventListener('input', function (e) { st.fg = e.target.value; update(); });
   function pick(key) {
