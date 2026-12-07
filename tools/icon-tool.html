@@ -226,11 +226,11 @@ h1,h2{margin:0}
       <div class="fspop" id="fsPop" role="dialog" data-i18n-aria="fsAria" hidden>
         <div class="fstitle" data-i18n="fsTitle"></div>
         <div class="fsopts">
-          <button type="button" class="fsopt" data-fs="0" aria-pressed="true"><span class="fsA" style="font-size:18px">A</span><span data-i18n="fsL0"></span></button>
-          <button type="button" class="fsopt" data-fs="1" aria-pressed="false"><span class="fsA" style="font-size:23px">A</span><span data-i18n="fsL1"></span></button>
+          <button type="button" class="fsopt" data-fs="0" aria-pressed="false"><span class="fsA" style="font-size:18px">A</span><span data-i18n="fsL0"></span></button>
+          <button type="button" class="fsopt" data-fs="1" aria-pressed="true"><span class="fsA" style="font-size:23px">A</span><span data-i18n="fsL1"></span></button>
           <button type="button" class="fsopt" data-fs="2" aria-pressed="false"><span class="fsA" style="font-size:28px">A</span><span data-i18n="fsL2"></span></button>
         </div>
-        <input type="range" id="fsRange" min="0" max="2" step="1" value="0" list="fsTicks" data-i18n-aria="fsAria">
+        <input type="range" id="fsRange" min="0" max="2" step="1" value="1" list="fsTicks" data-i18n-aria="fsAria">
         <datalist id="fsTicks"><option value="0"></option><option value="1"></option><option value="2"></option></datalist>
       </div>
     </div>
@@ -475,7 +475,7 @@ h1,h2{margin:0}
 
   var L = {
     vi: {
-      title: 'Công cụ vẽ Icon', fsAria: 'Cỡ chữ', fsTitle: 'Cỡ chữ', fsL0: 'Vừa', fsL1: 'Lớn', fsL2: 'Rất lớn', subtitle: 'Tạo icon, xuất ra PNG/ICO/BMP', langGroup: 'Ngôn ngữ giao diện',
+      title: 'Công cụ vẽ Icon', fsAria: 'Cỡ chữ', fsTitle: 'Cỡ chữ', fsL0: 'Nhỏ', fsL1: 'Vừa', fsL2: 'Lớn', subtitle: 'Tạo icon, xuất ra PNG/ICO/BMP', langGroup: 'Ngôn ngữ giao diện',
       board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm. Kéo chữ hoặc ảnh để dời vị trí.', posTitle: 'Vị trí trong ô đang chọn', objX: 'Trái ⇄ Phải', objY: 'Trên ⇅ Dưới', posReset: 'Đặt lại về giữa ô', previewTitle: 'Xem thử kích thước thật',
       sec1: '1. Bố cục và kiểu nhập', layLbl: 'Bố cục lưới', row: 'hàng', col: 'cột',
       modes: ['Nhập chữ', 'Ảnh PNG'], typingInto: 'Đang nhập vào:', cellN: 'Ô số ', cellLabel: 'Ô nhập ',
@@ -503,7 +503,7 @@ h1,h2{margin:0}
       fgNames: ['Đen', 'Trắng', 'Xanh lá', 'Xanh Blue', 'Đỏ', 'Vàng']
     },
     ja: {
-      title: 'アイコン作成ツール', fsAria: '文字サイズ', fsTitle: '文字サイズ', fsL0: '標準', fsL1: '大', fsL2: '特大', subtitle: 'アイコンを作成し、PNG/ICO/BMP で出力', langGroup: '表示言語',
+      title: 'アイコン作成ツール', fsAria: '文字サイズ', fsTitle: '文字サイズ', fsL0: '小', fsL1: '標準', fsL2: '大', subtitle: 'アイコンを作成し、PNG/ICO/BMP で出力', langGroup: '表示言語',
       board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。文字や画像をドラッグして位置を動かせます。', posTitle: '選択中の枠内の位置', objX: '左 ⇄ 右', objY: '上 ⇅ 下', posReset: '中央に戻す', previewTitle: '実寸プレビュー',
       sec1: '1. レイアウトと入力方法', layLbl: 'グリッド', row: '行', col: '列',
       modes: ['文字入力', 'PNG画像'], typingInto: '入力先：', cellN: '枠 ', cellLabel: '入力枠 ',
@@ -1146,13 +1146,11 @@ h1,h2{margin:0}
   });
 
   /* ---------- cỡ chữ giao diện ---------- */
-  var FS = [1, 1.2, 1.4], fsLevel = 0;
-  try { var sv = localStorage.getItem('iconToolFs'); if (sv !== null && FS[Number(sv)]) fsLevel = Number(sv); } catch (err) {}
+  var FS = [0.85, 1, 1.2], fsLevel = 1;
   function applyFs() {
     document.documentElement.style.setProperty('--fs', FS[fsLevel]);
     Array.prototype.forEach.call(document.querySelectorAll('.fsopt'), function (b) { b.setAttribute('aria-pressed', Number(b.getAttribute('data-fs')) === fsLevel ? 'true' : 'false'); });
     $('fsRange').value = String(fsLevel);
-    try { localStorage.setItem('iconToolFs', String(fsLevel)); } catch (err) {}
     renderBoard();
   }
   function setPop(open) { $('fsPop').hidden = !open; $('fsBtn').setAttribute('aria-expanded', open ? 'true' : 'false'); }
