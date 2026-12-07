@@ -110,7 +110,7 @@ h1,h2{margin:0}
 .boldrow .link{width:36px;height:36px}
 .boldchk{flex:none;white-space:nowrap;display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;font-size:calc(14px*var(--fs));font-weight:600;color:var(--ink);cursor:pointer}
 .boldchk input{width:16px;height:16px;accent-color:var(--acc)}
-.boldchk.dis{opacity:.45;cursor:default}
+.boldrow.off #boldLv,.boldrow.off #boldLvv,.boldrow.off .link{opacity:.45}
 #boldLv{flex:1 1 auto;min-width:40px;accent-color:var(--acc)}
 .colorrow .cgrp{max-width:100%;align-self:stretch}
 .cgrp .cust{flex:none;white-space:nowrap}
@@ -841,7 +841,7 @@ h1,h2{margin:0}
     renderSwatches($('bgSw'), BG, t.bgNames, 'bg', false);
     renderSwatches($('fgSw'), FG, t.fgNames, 'fg', isImg);
     $('bgColor').value = st.bg.toLowerCase(); $('fgColor').value = st.fg.toLowerCase();
-    $('boldOn').checked = st.bold; $('boldLv').value = st.boldLv; $('boldLv').disabled = !st.bold; $('boldReset').disabled = !st.bold;
+    $('boldOn').checked = st.bold; $('boldLv').value = st.boldLv; $('boldLv').disabled = !st.bold; $('boldReset').disabled = !st.bold; $('boldLvv').parentNode.classList.toggle('off', !st.bold);
     $('boldLvv').textContent = st.boldLv + '%';
     $('fgColor').disabled = isImg; $('fgPip').disabled = isImg || !hasPip; $('bgPip').disabled = !hasPip;
     $('fgNote').hidden = !isImg;
