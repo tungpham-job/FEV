@@ -367,7 +367,11 @@ h1,h2{margin:0}
                 </div>
                 <div class="mkctl">
                   <span class="mut" data-i18n="mkCol"></span>
-                  <div class="sws"><span class="sws" id="mkSw"></span><label class="cust"><input type="color" id="mkColor" data-i18n-aria="mkAria"></label></div>
+                  <div class="cgrp">
+                    <button type="button" class="pip" id="mkPip"></button>
+                    <label class="cust"><span data-i18n="custom"></span><input type="color" id="mkColor" data-i18n-aria="mkAria"></label>
+                  </div>
+                  <span class="sws" id="mkSw"></span>
                 </div>
               </div>
               <div class="mkslide">
@@ -537,7 +541,7 @@ h1,h2{margin:0}
       cancel: 'Hủy', confirm: 'Xác nhận',
       sec3: '2. Màu sắc và kích thước', bgLbl: 'Màu nền', fgLbl: 'Màu chữ', custom: 'Tuỳ chọn', mkOn: 'Hiện ký hiệu hình vuông ở góc', mkPos: 'Góc', mkCol: 'Màu ký hiệu', mkSize: 'Kích thước', mkAria: 'Chọn màu ký hiệu tuỳ ý', mkReset: 'Đặt lại 25%', mk_tl: 'Góc trên trái', mk_tr: 'Góc trên phải', mk_bl: 'Góc dưới trái', mk_br: 'Góc dưới phải',
       selFmt: function (n) { return 'Đang chọn ô số <b>' + n + '</b>'; },
-      bgAria: 'Chọn màu nền tuỳ ý', fgAria: 'Chọn màu chữ tuỳ ý', pipBg: 'Chọn màu nền từ màn hình', pipFg: 'Chọn màu chữ từ màn hình',
+      bgAria: 'Chọn màu nền tuỳ ý', fgAria: 'Chọn màu chữ tuỳ ý', pipBg: 'Chọn màu nền từ màn hình', pipFg: 'Chọn màu chữ từ màn hình', pipMk: 'Chọn màu ký hiệu từ màn hình',
       sizeLbl: 'Kích thước trong ô đang chọn', fullW: 'Full ngang', szReset: 'Đặt lại kích thước 70%', fullH: 'Full dọc', qCustom: 'Tùy chỉnh', posHint: 'Bấm điểm để canh trái, phải, trên, dưới, góc hoặc giữa ô.', an: ['Góc trên trái', 'Trên', 'Góc trên phải', 'Trái', 'Giữa', 'Phải', 'Góc dưới trái', 'Dưới', 'Góc dưới phải'], allLbl: 'Thu phóng tất cả ô nhập', gsReset: 'Đặt lại 100%', wLbl: 'Ngang', hLbl: 'Dọc', linkLbl: 'Khóa tỉ lệ ngang/dọc', fgLocked: '(Không áp dụng cho ảnh)',
       sec4: '3. Xuất file', fmtLbl: 'Loại file', resLbl: 'Độ phân giải', export: 'Xuất file', done: 'Đã xuất file ', fail: 'Không xuất được file. Vui lòng thử lại.',
       grid: function (r, c, n) { return r + ' hàng × ' + c + ' cột = ' + n + ' ô nhập'; },
@@ -565,7 +569,7 @@ h1,h2{margin:0}
       cancel: 'キャンセル', confirm: '確定',
       sec3: '2. 色とサイズ', bgLbl: '背景色', fgLbl: '文字色', custom: 'カスタム', mkOn: '角に四角いマークを表示', mkPos: '角', mkCol: 'マークの色', mkSize: 'サイズ', mkAria: 'マークの色を自由に選択', mkReset: '25%に戻す', mk_tl: '左上の角', mk_tr: '右上の角', mk_bl: '左下の角', mk_br: '右下の角',
       selFmt: function (n) { return '選択中：枠 <b>' + n + '</b>'; },
-      bgAria: '背景色を自由に選択', fgAria: '文字色を自由に選択', pipBg: '画面から背景色を取得', pipFg: '画面から文字色を取得',
+      bgAria: '背景色を自由に選択', fgAria: '文字色を自由に選択', pipBg: '画面から背景色を取得', pipFg: '画面から文字色を取得', pipMk: '画面からマークの色を取得',
       sizeLbl: '選択中の枠内のサイズ', fullW: '横いっぱい', szReset: 'サイズを70%に戻す', fullH: '縦いっぱい', qCustom: 'カスタム', posHint: 'ポイントをクリックして、左・右・上・下・角・中央に配置します。', an: ['左上', '上', '右上', '左', '中央', '右', '左下', '下', '右下'], allLbl: 'すべての入力枠を拡大縮小', gsReset: '100%に戻す', wLbl: '横', hLbl: '縦', linkLbl: '縦横比を固定', fgLocked: '（画像には適用されません）',
       sec4: '3. ファイル出力', fmtLbl: 'ファイル形式', resLbl: '解像度', export: 'ファイル出力', done: 'ファイルを出力しました：', fail: 'ファイルを出力できませんでした。もう一度お試しください。',
       grid: function (r, c, n) { return r + '行 × ' + c + '列 = ' + n + '枠'; },
@@ -776,9 +780,10 @@ h1,h2{margin:0}
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-aria]'), function (el) { el.setAttribute('aria-label', t[el.getAttribute('data-i18n-aria')]); });
     $('langVi').setAttribute('aria-pressed', st.lang === 'vi'); $('langJa').setAttribute('aria-pressed', st.lang === 'ja');
     $('fgNote').textContent = t.fgLocked;
-    $('bgPip').innerHTML = PIP; $('fgPip').innerHTML = PIP;
+    $('bgPip').innerHTML = PIP; $('fgPip').innerHTML = PIP; $('mkPip').innerHTML = PIP;
     $('bgPip').setAttribute('aria-label', t.pipBg); $('bgPip').title = t.pipBg;
     $('fgPip').setAttribute('aria-label', t.pipFg); $('fgPip').title = t.pipFg;
+    $('mkPip').setAttribute('aria-label', t.pipMk); $('mkPip').title = t.pipMk;
   }
 
   function update() {
@@ -822,7 +827,7 @@ h1,h2{margin:0}
     $('fgNote').hidden = !isImg;
     $('mkOn').checked = st.mk; $('mkBody').classList.toggle('off', !st.mk);
     renderSwatches($('mkSw'), FG, t.fgNames, 'mkc', !st.mk);
-    $('mkColor').value = st.mkc.toLowerCase(); $('mkColor').disabled = !st.mk;
+    $('mkColor').value = st.mkc.toLowerCase(); $('mkColor').disabled = !st.mk; $('mkPip').disabled = !st.mk || !hasPip;
     $('mks').value = st.mks; $('mksv').textContent = st.mks + '%'; $('mks').disabled = !st.mk; $('mksReset').disabled = !st.mk;
     Array.prototype.forEach.call($('mkCorner').children, function (b) {
       var q = b.getAttribute('data-p');
@@ -921,6 +926,7 @@ h1,h2{margin:0}
   }
   $('bgPip').addEventListener('click', function () { pick('bg'); });
   $('fgPip').addEventListener('click', function () { pick('fg'); });
+  $('mkPip').addEventListener('click', function () { pick('mkc'); });
   $('sx').addEventListener('input', function (e) { setSize('x', Number(e.target.value)); });
   $('sy').addEventListener('input', function (e) { setSize('y', Number(e.target.value)); });
   $('gs').addEventListener('input', function (e) { st.gs = Number(e.target.value); update(); });
