@@ -65,7 +65,7 @@ GO
 -- 3. CREATE LOGIN hruser (SQL Server 認証)
 ------------------------------------------------------------
 CREATE LOGIN hruser
-WITH PASSWORD     = 'HrUser@12345',   -- <<<< 本番環境では必ず変更すること
+WITH PASSWORD     = 'frkw12345',   -- <<<< 本番環境では必ず変更すること
      CHECK_POLICY     = OFF,
      CHECK_EXPIRATION = OFF;
 
