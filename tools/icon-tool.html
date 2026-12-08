@@ -118,9 +118,6 @@ h1,h2{margin:0}
 .shlv input{flex:1 1 auto;min-width:40px;accent-color:var(--acc)}
 .shlv strong{min-width:44px;text-align:right;color:var(--ink);font-weight:600}
 .shlv.off{opacity:.45}
-.shzoom{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;max-width:200px}
-.shbox{padding:6px;border-radius:8px;background:repeating-conic-gradient(#E9ECF1 0% 25%,#F7F8FA 0% 50%) 0 0/16px 16px;line-height:0}
-.shbox canvas{image-rendering:pixelated;display:block}
 .boldrow.off #boldLv,.boldrow.off #boldLvv,.boldrow.off .link{opacity:.45}
 #boldLv{flex:1 1 auto;min-width:40px;accent-color:var(--acc)}
 .colorrow .cgrp{max-width:100%;align-self:stretch}
@@ -310,9 +307,7 @@ h1,h2{margin:0}
           <label class="boldchk"><input type="checkbox" id="shSnap"><span data-i18n="shSnap"></span></label>
           <label class="boldchk"><input type="checkbox" id="shBold"><span data-i18n="shBold"></span></label>
           <div class="shlv" id="shLvRow"><span data-i18n="shLvLbl"></span><input type="range" id="shLv" min="2" max="15" step="1"><strong id="shLvv"></strong></div>
-          <div class="mut" data-i18n="shNote"></div>
         </div>
-        <div class="shzoom"><div class="mut" id="shZl"></div><div class="shbox"><canvas id="shCv"></canvas></div><div class="mut" data-i18n="shUnit"></div></div>
       </div>
     </div>
     <div class="card" id="prevCard">
@@ -560,7 +555,7 @@ h1,h2{margin:0}
   var L = {
     vi: {
       title: 'Công cụ vẽ Icon', fsAria: 'Cỡ chữ', fsTitle: 'Cỡ chữ', fsL0: 'Nhỏ', fsL1: 'Vừa', fsL2: 'Lớn', subtitle: 'Tạo icon, xuất ra PNG/ICO/BMP', langGroup: 'Ngôn ngữ giao diện',
-      board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm.', posTitle: 'Vị trí trong ô đang chọn', objX: 'Trái ⇄ Phải', objY: 'Trên ⇅ Dưới', posReset: 'Đặt lại về giữa ô', previewTitle: 'Preview icon', sharpTitle: 'Làm nét', shSnap: 'Căn lưới pixel', shBold: 'Tự tăng độ đậm ở cỡ nhỏ', shLvLbl: 'Mức tăng', shNote: 'Áp dụng cho ảnh xuất và Preview icon. Tăng đậm chỉ áp dụng khi ≤ 24px.', shZoom: 'Phóng to ×', shUnit: 'Mỗi ô vuông là 1 pixel', shCrop: 'phần giữa',
+      board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm.', posTitle: 'Vị trí trong ô đang chọn', objX: 'Trái ⇄ Phải', objY: 'Trên ⇅ Dưới', posReset: 'Đặt lại về giữa ô', previewTitle: 'Preview icon', sharpTitle: 'Làm nét', shSnap: 'Căn lưới pixel', shBold: 'Tự tăng độ đậm ở cỡ nhỏ', shLvLbl: 'Mức tăng',
       sec1: '1. Bố cục và kiểu nhập', layLbl: 'Bố cục lưới', row: 'hàng', col: 'cột',
       modes: ['Nhập chữ', 'Ảnh PNG'], typingInto: 'Đang nhập vào:', cellN: 'Ô số ', cellLabel: 'Ô nhập ',
       keyLbl: 'Chữ (tối đa 6 ký tự) sẽ được đặt vào ô đang chọn.', pickImg: 'Chọn file…', del: 'Xóa',
@@ -588,7 +583,7 @@ h1,h2{margin:0}
     },
     ja: {
       title: 'アイコン作成ツール', fsAria: '文字サイズ', fsTitle: '文字サイズ', fsL0: '小', fsL1: '標準', fsL2: '大', subtitle: 'アイコンを作成し、PNG/ICO/BMP で出力', langGroup: '表示言語',
-      board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。', posTitle: '選択中の枠内の位置', objX: '左 ⇄ 右', objY: '上 ⇅ 下', posReset: '中央に戻す', previewTitle: '実寸プレビュー', sharpTitle: 'シャープ化', shSnap: 'ピクセルグリッドに合わせる', shBold: '小サイズで自動的に太くする', shLvLbl: '増加量', shNote: '出力画像と実寸プレビューに反映されます。太字化は24px以下のみ。', shZoom: '拡大 ×', shUnit: '1マス＝1ピクセル', shCrop: '中央部分',
+      board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。', posTitle: '選択中の枠内の位置', objX: '左 ⇄ 右', objY: '上 ⇅ 下', posReset: '中央に戻す', previewTitle: '実寸プレビュー', sharpTitle: 'シャープ化', shSnap: 'ピクセルグリッドに合わせる', shBold: '小サイズで自動的に太くする', shLvLbl: '増加量',
       sec1: '1. レイアウトと入力方法', layLbl: 'グリッド', row: '行', col: '列',
       modes: ['文字入力', 'PNG画像'], typingInto: '入力先：', cellN: '枠 ', cellLabel: '入力枠 ',
       keyLbl: '文字（最大6文字）が選択中の枠に配置されます。', pickImg: 'ファイルを選択…', del: '削除',
@@ -718,7 +713,7 @@ h1,h2{margin:0}
   /* ---------- vẽ icon (dùng chung cho màn hình và xuất file) ---------- */
   function drawIcon(ctx, S, dpr) {
     var n = nCells(), cw = S / st.cols, ch = S / st.rows, i;
-    var shp = !dpr, snap = shp && st.shSnap, extra = (shp && st.shBold && S <= 24) ? st.shLv / 10 * (S <= 16 ? 1 : 0.7) : 0, cw0 = cw, ch0 = ch;
+    var shp = !dpr && st.res <= 24, snap = shp && st.shSnap, extra = (shp && st.shBold && S <= 24) ? st.shLv / 10 * (S <= 16 ? 1 : 0.7) : 0, cw0 = cw, ch0 = ch;
     ctx.save();
     ctx.clearRect(0, 0, S, S);
     ctx.fillStyle = st.bg;
@@ -818,21 +813,8 @@ h1,h2{margin:0}
     Array.prototype.forEach.call(document.querySelectorAll('.tile canvas'), function (c) {
       var px = Number(c.getAttribute('data-px')); c.style.width = c.style.height = (px / (UZ * vpK() * dprK())) + 'px';
     });
-    if (typeof renderSharp === 'function' && $('shCv')) renderSharp();
   }
-  function renderSharp() {
-    var cv = $('shCv'); if (!cv) return;
-    var t = T(), res = st.res, k = res <= 32 ? 5 : Math.max(1, Math.floor(160 / res)), vis = Math.min(res, Math.floor(160 / k)), d = UZ * vpK() * dprK();
-    var src = renderPixels(res), o = Math.floor((res - vis) / 2), W = vis * k, g = cv.getContext('2d'), i;
-    cv.width = W; cv.height = W; cv.style.width = cv.style.height = (W / d) + 'px';
-    g.imageSmoothingEnabled = false; g.drawImage(src, o, o, vis, vis, 0, 0, W, W);
-    if (k >= 3) {
-      g.fillStyle = 'rgba(110,120,145,.55)';
-      for (i = 1; i < vis; i++) { g.fillRect(i * k, 0, 1, W); g.fillRect(0, i * k, W, 1); }
-    }
-    $('shZl').textContent = t.shZoom + k + '  ·  ' + res + '×' + res + (vis < res ? ' (' + t.shCrop + ')' : '');
-  }
-  function redrawAll() { renderBoard(); renderTiles(); renderSharp(); }
+  function redrawAll() { renderBoard(); renderTiles(); }
 
   /* ---------- giao diện ---------- */
   function mkBtn(cls, text, pressed, fn) {
@@ -939,6 +921,7 @@ h1,h2{margin:0}
     $('szTog').textContent = t.qCustom + (st.szOpen ? ' ▴' : ' ▾'); $('szTog').setAttribute('aria-expanded', st.szOpen ? 'true' : 'false');
     $('posTog').textContent = t.qCustom + (st.posOpen ? ' ▴' : ' ▾'); $('posTog').setAttribute('aria-expanded', st.posOpen ? 'true' : 'false');
     $('fmtSel').value = st.fmt; $('resSel').value = String(st.res);
+    $('sharpCard').hidden = st.res > 24;
     $('shSnap').checked = st.shSnap; $('shBold').checked = st.shBold; $('shLv').value = st.shLv; $('shLv').disabled = !st.shBold;
     $('shLvv').textContent = (st.shLv / 10).toFixed(1) + ' px'; $('shLvRow').classList.toggle('off', !st.shBold);
     redrawAll();
@@ -1028,7 +1011,7 @@ h1,h2{margin:0}
   $('posTog').addEventListener('click', function () { st.posOpen = !st.posOpen; update(); fitUI(); });
   $('linkBtn').addEventListener('click', function () { st.link = !st.link; update(); });
   $('fmtSel').addEventListener('change', function (e) { st.fmt = e.target.value; });
-  $('resSel').addEventListener('change', function (e) { st.res = Number(e.target.value); renderSharp(); });
+  $('resSel').addEventListener('change', function (e) { st.res = Number(e.target.value); update(); fitUI(); });
   $('shSnap').addEventListener('change', function (e) { st.shSnap = e.target.checked; update(); });
   $('shBold').addEventListener('change', function (e) { st.shBold = e.target.checked; update(); });
   $('shLv').addEventListener('input', function (e) { st.shLv = Number(e.target.value); update(); });
