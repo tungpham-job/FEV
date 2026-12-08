@@ -1325,8 +1325,9 @@ h1,h2{margin:0}
   });
 
   /* ---------- tự thu nhỏ vừa cửa sổ khi trình duyệt zoom > 100% ---------- */
-  function fitUI() {
-    var de = document.documentElement, m = document.querySelector('.main'), vh = window.innerHeight, s = 1, i;
+  function fitUI(extra) {
+    extra = typeof extra === 'number' ? extra : 0;
+    var de = document.documentElement, m = document.querySelector('.main'), vh = window.innerHeight - 1 - extra, s = 1, i;
     function setZ(v) { UZ = v; document.body.style.zoom = v === 1 ? '' : String(v); de.style.setProperty('--vh', (vh / v) + 'px'); sizeTiles(); }
     setZ(1);
     if (window.innerWidth >= 900) {
@@ -1338,6 +1339,10 @@ h1,h2{margin:0}
       }
     }
     renderBoard(); syncPrevH(); if (pend) syncCtlH();
+    if (!extra) {
+      var ex = Math.max(de.scrollHeight - de.clientHeight, m.scrollHeight - m.clientHeight);
+      if (ex > 0 && ex <= 30) fitUI(ex + 1);
+    }
   }
   window.addEventListener('resize', fitUI);
 
