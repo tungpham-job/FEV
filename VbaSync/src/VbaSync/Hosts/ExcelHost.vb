@@ -16,7 +16,8 @@ Namespace Hosts
         Private Const msoAutomationSecurityForceDisable As Integer = 3
         Private Const vbextProtectionLocked As Integer = 1
 
-        Public Function Export(filePath As String, tempDir As String, progress As Action(Of String)) _
+        Public Function Export(filePath As String, tempDir As String, progress As Action(Of String),
+                               Optional passwordProvider As Func(Of Integer, String) = Nothing) _
             As List(Of ExportedComponent) Implements IVbaHost.Export
 
             If Not File.Exists(filePath) Then
@@ -66,9 +67,12 @@ Namespace Hosts
                 End Try
 
                 If CInt(proj.Protection) = vbextProtectionLocked Then
-                    Throw New HostException(
-                        "Project VBA đang khóa bằng mật khẩu nên không export được." & vbCrLf &
-                        "Mở khóa trong VBA IDE (Tools > VBAProject Properties > Protection), lưu thành bản sao rồi thử lại.")
+                    If passwordProvider Is Nothing Then
+                        Throw New HostException(
+                            "Project VBA đang khóa bằng mật khẩu nên không export được." & vbCrLf &
+                            "Mở khóa trong VBA IDE (Tools > VBAProject Properties > Protection), lưu thành bản sao rồi thử lại.")
+                    End If
+                    UnlockProject(xl, proj, pid, passwordProvider, progress)
                 End If
 
                 comps = proj.VBComponents
@@ -110,6 +114,38 @@ Namespace Hosts
 
             Return result
         End Function
+
+        Private Const MaxPasswordTries As Integer = 3
+
+        Private Shared Sub UnlockProject(xl As Object, proj As Object, pid As Integer,
+                                         passwordProvider As Func(Of Integer, String), progress As Action(Of String))
+            For attempt As Integer = 1 To MaxPasswordTries
+                progress("Project VBA đang khóa, chờ nhập mật khẩu")
+                Dim pw As String = passwordProvider(attempt)
+                If pw Is Nothing Then
+                    Core.AppData.Log("Người dùng hủy nhập mật khẩu")
+                    Throw New HostException("Đã hủy: project VBA đang khóa và chưa nhập mật khẩu")
+                End If
+
+                progress("Đang mở khóa project, vui lòng không thao tác bàn phím và chuột")
+                Dim res As UnlockResult = VbeUnlocker.TryUnlock(xl, proj, pid, pw)
+                pw = Nothing
+                Core.AppData.Log("Mở khóa project VBA, lần " & attempt & ": " & res.ToString())
+
+                Select Case res
+                    Case UnlockResult.Success
+                        Return
+                    Case UnlockResult.WrongPassword
+                        ' Hỏi lại
+                    Case Else
+                        Throw New HostException(
+                            "Không điều khiển được hộp thoại mật khẩu của Excel (không thấy hộp thoại, hoặc gõ phím không vào)." & vbCrLf &
+                            "Hãy mở khóa thủ công trong VBA IDE (Tools > VBAProject Properties > Protection), " &
+                            "lưu thành bản sao rồi thử lại.")
+                End Select
+            Next
+            Throw New HostException("Nhập sai mật khẩu " & MaxPasswordTries & " lần, đã dừng export")
+        End Sub
 
         ''' <summary>File đang được mở nơi khác (thường là Excel của người dùng) thì không export.</summary>
         Private Shared Sub CheckNotOpenElsewhere(path As String)

@@ -563,7 +563,9 @@ Namespace Forms
                     Dim comps As List(Of ExportedComponent) = Nothing
                     Dim errText As String = Nothing
                     Try
-                        comps = New ExcelHost().Export(file, tempDir, Sub(msg) PostToUi(Sub() SetMessage(msg)))
+                        comps = New ExcelHost().Export(
+                            file, tempDir, Sub(msg) PostToUi(Sub() SetMessage(msg)),
+                            Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))))
                     Catch ex As HostException
                         errText = ex.Message
                     Catch ex As Exception
@@ -576,6 +578,15 @@ Namespace Forms
             worker.IsBackground = False
             worker.Start()
         End Sub
+
+        ''' <summary>Chạy trên luồng giao diện: hỏi mật khẩu project VBA, trả về Nothing nếu hủy.</summary>
+        Private Function AskPassword(file As String, attempt As Integer) As String
+            Activate()
+            Using dlg As New PasswordForm(IO.Path.GetFileName(file), attempt, 3)
+                If dlg.ShowDialog(Me) = DialogResult.OK Then Return dlg.Password
+                Return Nothing
+            End Using
+        End Function
 
         Private Sub PostToUi(action As Action)
             If IsDisposed OrElse Not IsHandleCreated Then Return
@@ -622,6 +633,7 @@ Namespace Forms
             Finally
                 ExportService.CleanTemp(tempDir)
                 SetBusy(False)
+                Activate()
             End Try
         End Sub
 

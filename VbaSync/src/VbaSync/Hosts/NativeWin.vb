@@ -1,0 +1,191 @@
+﻿Imports System.Runtime.InteropServices
+Imports System.Text
+
+Namespace Hosts
+
+    ''' <summary>
+    ''' Gọi Win32 để làm việc với hộp thoại của Excel. Nhận diện hộp thoại bằng lớp cửa sổ và ID điều khiển,
+    ''' không dựa vào chữ hiển thị nên không phụ thuộc ngôn ngữ Office.
+    ''' </summary>
+    Friend NotInheritable Class NativeWin
+        Private Sub New()
+        End Sub
+
+        Private Delegate Function EnumProc(h As IntPtr, l As IntPtr) As Boolean
+
+        <DllImport("user32.dll")>
+        Private Shared Function EnumWindows(p As EnumProc, l As IntPtr) As Boolean
+        End Function
+
+        <DllImport("user32.dll")>
+        Private Shared Function EnumChildWindows(h As IntPtr, p As EnumProc, l As IntPtr) As Boolean
+        End Function
+
+        <DllImport("user32.dll")>
+        Private Shared Function GetWindowThreadProcessId(h As IntPtr, ByRef pid As Integer) As Integer
+        End Function
+
+        <DllImport("user32.dll", CharSet:=CharSet.Unicode)>
+        Private Shared Function GetClassName(h As IntPtr, s As StringBuilder, n As Integer) As Integer
+        End Function
+
+        <DllImport("user32.dll")>
+        Private Shared Function IsWindowVisible(h As IntPtr) As Boolean
+        End Function
+
+        <DllImport("user32.dll")>
+        Private Shared Function GetDlgCtrlID(h As IntPtr) As Integer
+        End Function
+
+        <DllImport("user32.dll")>
+        Private Shared Function PostMessage(h As IntPtr, m As Integer, w As IntPtr, l As IntPtr) As Boolean
+        End Function
+
+        <DllImport("user32.dll")>
+        Private Shared Function SendMessage(h As IntPtr, m As Integer, w As IntPtr, l As IntPtr) As IntPtr
+        End Function
+
+        <DllImport("user32.dll", CharSet:=CharSet.Unicode, EntryPoint:="SendMessageW")>
+        Private Shared Function SendMessageText(h As IntPtr, m As Integer, w As IntPtr, l As String) As IntPtr
+        End Function
+
+        <DllImport("user32.dll")>
+        Private Shared Function SetForegroundWindow(h As IntPtr) As Boolean
+        End Function
+
+        <DllImport("user32.dll", SetLastError:=True)>
+        Private Shared Function SendInput(n As UInteger, inputs As INPUT(), size As Integer) As UInteger
+        End Function
+
+        Private Const WM_CLOSE As Integer = &H10
+        Private Const WM_SETTEXT As Integer = &HC
+        Private Const WM_GETTEXTLENGTH As Integer = &HE
+        Private Const INPUT_KEYBOARD As UInteger = 1UI
+        Private Const KEYEVENTF_KEYUP As UInteger = &H2UI
+        Private Const KEYEVENTF_UNICODE As UInteger = &H4UI
+        Private Const VK_RETURN As UShort = &HD
+
+        <StructLayout(LayoutKind.Sequential)>
+        Private Structure MOUSEINPUT
+            Public dx As Integer
+            Public dy As Integer
+            Public mouseData As UInteger
+            Public dwFlags As UInteger
+            Public time As UInteger
+            Public dwExtraInfo As IntPtr
+        End Structure
+
+        <StructLayout(LayoutKind.Sequential)>
+        Private Structure KEYBDINPUT
+            Public wVk As UShort
+            Public wScan As UShort
+            Public dwFlags As UInteger
+            Public time As UInteger
+            Public dwExtraInfo As IntPtr
+        End Structure
+
+        <StructLayout(LayoutKind.Explicit)>
+        Private Structure InputUnion
+            <FieldOffset(0)> Public mi As MOUSEINPUT
+            <FieldOffset(0)> Public ki As KEYBDINPUT
+        End Structure
+
+        <StructLayout(LayoutKind.Sequential)>
+        Private Structure INPUT
+            Public type As UInteger
+            Public u As InputUnion
+        End Structure
+
+        Public Shared Function ProcessIdOf(hwnd As Integer) As Integer
+            Dim pid As Integer = 0
+            GetWindowThreadProcessId(New IntPtr(hwnd), pid)
+            Return pid
+        End Function
+
+        Private Shared Function ClassOf(h As IntPtr) As String
+            Dim sb As New StringBuilder(256)
+            GetClassName(h, sb, sb.Capacity)
+            Return sb.ToString()
+        End Function
+
+        ''' <summary>Các hộp thoại (#32770) đang hiện của một tiến trình.</summary>
+        Public Shared Function Dialogs(pid As Integer) As List(Of IntPtr)
+            Dim result As New List(Of IntPtr)()
+            EnumWindows(Function(h, l)
+                            Dim p As Integer = 0
+                            GetWindowThreadProcessId(h, p)
+                            If p = pid AndAlso IsWindowVisible(h) AndAlso ClassOf(h) = "#32770" Then result.Add(h)
+                            Return True
+                        End Function, IntPtr.Zero)
+            Return result
+        End Function
+
+        Public Shared Function HasChild(dlg As IntPtr, ctrlId As Integer) As Boolean
+            Return FindChild(dlg, ctrlId) <> IntPtr.Zero
+        End Function
+
+        Public Shared Function FindChild(dlg As IntPtr, ctrlId As Integer) As IntPtr
+            Dim found As IntPtr = IntPtr.Zero
+            EnumChildWindows(dlg, Function(h, l)
+                                      If GetDlgCtrlID(h) = ctrlId AndAlso IsWindowVisible(h) Then
+                                          found = h
+                                          Return False
+                                      End If
+                                      Return True
+                                  End Function, IntPtr.Zero)
+            Return found
+        End Function
+
+        ''' <summary>Hộp thoại của tiến trình có ô điều khiển ID cho trước, hoặc IntPtr.Zero.</summary>
+        Public Shared Function FindDialogWith(pid As Integer, ctrlId As Integer) As IntPtr
+            For Each d As IntPtr In Dialogs(pid)
+                If HasChild(d, ctrlId) Then Return d
+            Next
+            Return IntPtr.Zero
+        End Function
+
+        Public Shared Sub CloseWindow(h As IntPtr)
+            PostMessage(h, WM_CLOSE, IntPtr.Zero, IntPtr.Zero)
+        End Sub
+
+        Public Shared Sub Foreground(h As IntPtr)
+            SetForegroundWindow(h)
+        End Sub
+
+        Public Shared Function EditLength(dlg As IntPtr, ctrlId As Integer) As Integer
+            Dim e As IntPtr = FindChild(dlg, ctrlId)
+            If e = IntPtr.Zero Then Return -1
+            Return CInt(SendMessage(e, WM_GETTEXTLENGTH, IntPtr.Zero, IntPtr.Zero).ToInt64())
+        End Function
+
+        Public Shared Sub ClearEdit(dlg As IntPtr, ctrlId As Integer)
+            Dim e As IntPtr = FindChild(dlg, ctrlId)
+            If e <> IntPtr.Zero Then SendMessageText(e, WM_SETTEXT, IntPtr.Zero, "")
+        End Sub
+
+        ''' <summary>Gõ từng ký tự bằng SendInput (Unicode) vào cửa sổ đang giữ focus. Excel chỉ chấp nhận phím thật.</summary>
+        Public Shared Sub TypeText(text As String)
+            For Each ch As Char In text
+                Dim down As INPUT = KeyUnicode(ch, 0UI)
+                Dim up As INPUT = KeyUnicode(ch, KEYEVENTF_KEYUP)
+                SendInput(2UI, New INPUT() {down, up}, Marshal.SizeOf(GetType(INPUT)))
+                Threading.Thread.Sleep(12)
+            Next
+        End Sub
+
+        Public Shared Sub PressEnter()
+            Dim down As New INPUT With {.type = INPUT_KEYBOARD}
+            down.u.ki = New KEYBDINPUT With {.wVk = VK_RETURN}
+            Dim up As New INPUT With {.type = INPUT_KEYBOARD}
+            up.u.ki = New KEYBDINPUT With {.wVk = VK_RETURN, .dwFlags = KEYEVENTF_KEYUP}
+            SendInput(2UI, New INPUT() {down, up}, Marshal.SizeOf(GetType(INPUT)))
+        End Sub
+
+        Private Shared Function KeyUnicode(ch As Char, extraFlags As UInteger) As INPUT
+            Dim i As New INPUT With {.type = INPUT_KEYBOARD}
+            i.u.ki = New KEYBDINPUT With {.wVk = 0, .wScan = CUShort(AscW(ch) And &HFFFF), .dwFlags = KEYEVENTF_UNICODE Or extraFlags}
+            Return i
+        End Function
+    End Class
+
+End Namespace
