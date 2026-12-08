@@ -797,7 +797,7 @@ h1,h2{margin:0}
   }
   function renderTiles() {
     var box = $('tiles'), list = [st.res], sig;
-    if (st.res < 32) list.push(48);
+    if (st.res <= 32) list.push(48);
     sig = list.join(',') + ':' + st.lang;
     if (box.getAttribute('data-sig') !== sig) {
       box.innerHTML = '';
