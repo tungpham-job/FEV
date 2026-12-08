@@ -114,7 +114,9 @@ h1,h2{margin:0}
 .sharpl{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px}
 .sharpl .boldchk{white-space:normal;align-items:flex-start;line-height:1.3}
 .sharpl .boldchk input{margin:1px 0 0;flex:none}
-.shlv{display:flex;align-items:center;gap:8px;padding-left:24px;font-size:calc(12px*var(--fs));color:var(--mut)}
+.shrow{display:flex;align-items:center;gap:12px}
+.shrow .boldchk{white-space:nowrap}
+.shlv{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;font-size:calc(12px*var(--fs));color:var(--mut)}
 .shlv input{flex:1 1 auto;min-width:40px;accent-color:var(--acc)}
 .shlv strong{min-width:44px;text-align:right;color:var(--ink);font-weight:600}
 .shlv.off{opacity:.45}
@@ -305,8 +307,8 @@ h1,h2{margin:0}
       <div class="sharpbody">
         <div class="sharpl">
           <label class="boldchk"><input type="checkbox" id="shSnap"><span data-i18n="shSnap"></span></label>
-          <label class="boldchk"><input type="checkbox" id="shBold"><span data-i18n="shBold"></span></label>
-          <div class="shlv" id="shLvRow"><span data-i18n="shLvLbl"></span><input type="range" id="shLv" min="2" max="15" step="1"><strong id="shLvv"></strong></div>
+          <div class="shrow"><label class="boldchk"><input type="checkbox" id="shBold"><span data-i18n="shBold"></span></label>
+            <div class="shlv" id="shLvRow"><input type="range" id="shLv" min="2" max="15" step="1"><strong id="shLvv"></strong></div></div>
         </div>
       </div>
     </div>
@@ -555,7 +557,7 @@ h1,h2{margin:0}
   var L = {
     vi: {
       title: 'Công cụ vẽ Icon', fsAria: 'Cỡ chữ', fsTitle: 'Cỡ chữ', fsL0: 'Nhỏ', fsL1: 'Vừa', fsL2: 'Lớn', subtitle: 'Tạo icon, xuất ra PNG/ICO/BMP', langGroup: 'Ngôn ngữ giao diện',
-      board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm.', posTitle: 'Vị trí trong ô đang chọn', objX: 'Trái ⇄ Phải', objY: 'Trên ⇅ Dưới', posReset: 'Đặt lại về giữa ô', previewTitle: 'Preview icon', sharpTitle: 'Làm nét', shSnap: 'Căn lưới pixel', shBold: 'Tự tăng độ đậm ở cỡ nhỏ', shLvLbl: 'Mức tăng',
+      board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm.', posTitle: 'Vị trí trong ô đang chọn', objX: 'Trái ⇄ Phải', objY: 'Trên ⇅ Dưới', posReset: 'Đặt lại về giữa ô', previewTitle: 'Preview icon', sharpTitle: 'Làm nét', shSnap: 'Căn lưới pixel - giảm độ mờ ở mép chữ', shBold: 'Tự tăng độ đậm nét chữ',
       sec1: '1. Bố cục và kiểu nhập', layLbl: 'Bố cục lưới', row: 'hàng', col: 'cột',
       modes: ['Nhập chữ', 'Ảnh PNG'], typingInto: 'Đang nhập vào:', cellN: 'Ô số ', cellLabel: 'Ô nhập ',
       keyLbl: 'Chữ (tối đa 6 ký tự) sẽ được đặt vào ô đang chọn.', pickImg: 'Chọn file…', del: 'Xóa',
@@ -583,7 +585,7 @@ h1,h2{margin:0}
     },
     ja: {
       title: 'アイコン作成ツール', fsAria: '文字サイズ', fsTitle: '文字サイズ', fsL0: '小', fsL1: '標準', fsL2: '大', subtitle: 'アイコンを作成し、PNG/ICO/BMP で出力', langGroup: '表示言語',
-      board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。', posTitle: '選択中の枠内の位置', objX: '左 ⇄ 右', objY: '上 ⇅ 下', posReset: '中央に戻す', previewTitle: '実寸プレビュー', sharpTitle: 'シャープ化', shSnap: 'ピクセルグリッドに合わせる', shBold: '小サイズで自動的に太くする', shLvLbl: '増加量',
+      board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。', posTitle: '選択中の枠内の位置', objX: '左 ⇄ 右', objY: '上 ⇅ 下', posReset: '中央に戻す', previewTitle: '実寸プレビュー', sharpTitle: 'シャープ化', shSnap: 'ピクセルグリッドに合わせる（文字の縁のにじみを軽減）', shBold: '文字の線を自動で太くする',
       sec1: '1. レイアウトと入力方法', layLbl: 'グリッド', row: '行', col: '列',
       modes: ['文字入力', 'PNG画像'], typingInto: '入力先：', cellN: '枠 ', cellLabel: '入力枠 ',
       keyLbl: '文字（最大6文字）が選択中の枠に配置されます。', pickImg: 'ファイルを選択…', del: '削除',
