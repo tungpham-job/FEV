@@ -1,0 +1,92 @@
+﻿'==============================================================
+' フォーム名: Frm_8InvoiceImport
+' 機能      : インボイス発行済 ログ記録確認フォーム
+'             ImportInvoiceXlsx (B_発注処理) で読み込んだ
+'             OrderNumber 一覧を確認し、ログを一括記録する
+'
+' コントロール:
+'   txtEndDay    : DTPicker  - 操作日時 (デフォルト: 今日)
+'   txtUser      : TextBox   - ユーザー名 (デフォルト: userNamePC)
+'   lbOrderCount : Label     - 記録件数メッセージ
+'   cmdImport    : CommandButton - ログ記録実行
+'   cmdCancel    : CommandButton - キャンセル
+'==============================================================
+Option Explicit
+
+
+'--------------------------------------------------------------
+' UserForm_Initialize
+'--------------------------------------------------------------
+Private Sub UserForm_Initialize()
+    Call CenterFormOnExcelWindow(Me, 0, 0)
+    
+    txtUser.Locked = True
+    txtFileName.Locked = True
+End Sub
+
+Private Sub UserForm_Activate()
+    ' ユーザー名: デフォルト = userNamePC
+    txtUser.value = userNamePC
+    
+    ' 操作日時: col13最大日の集計月締め日 (算出不可の場合は今日)
+    txtEndDay.Format = dtpCustom
+    txtEndDay.CustomFormat = "yyyy/MM/dd"
+    txtEndDay.value = GetSuggestEndDay()
+    
+    ' 件数ラベル
+    Dim dict As Object
+    Set dict = GetInvoiceDict()
+    If Not dict Is Nothing Then
+        lbOrderCount.Caption = dict.Count & " 件の発注番号に「 インボイス発行済 」を登録します。"
+    Else
+        lbOrderCount.Caption = "対象データがありません。"
+        cmdImport.Enabled = False
+    End If
+End Sub
+
+'--------------------------------------------------------------
+' cmdImport_Click: ログ記録実行
+'--------------------------------------------------------------
+Private Sub cmdImport_Click()
+    Dim dict As Object
+    Set dict = GetInvoiceDict()
+
+    If dict Is Nothing Or dict.Count = 0 Then
+        MsgBox "対象データがありません。", _
+               vbExclamation + vbOKOnly + vbSystemModal, "インボイス発行 エラー"
+        Exit Sub
+    End If
+
+    ' ユーザー名チェック
+    If Len(Trim(txtUser.value)) = 0 Then
+        MsgBox "ユーザー名を入力してください。", _
+               vbExclamation + vbOKOnly + vbSystemModal, "インボイス発行 エラー"
+        txtUser.SetFocus
+        Exit Sub
+    End If
+
+    ' 操作日時: DTPicker の日付 + 現在時刻
+    Dim strTime As String
+    strTime = Format(txtEndDay.value, "yyyy/mm/dd")
+
+    ' ログ一括書き込み
+    Dim arrOrders As Variant
+    arrOrders = dict.keys
+    Call WriteMultiLogToCSV(Trim(txtUser.value), arrOrders, "インボイス発行済", "", strTime)
+
+    MsgBox dict.Count & " 件のログを記録しました。", _
+           vbInformation + vbOKOnly + vbSystemModal, "インボイス発行 完了"
+
+    ' 後処理
+    Call ClearInvoiceDict
+    Me.Hide
+End Sub
+
+'--------------------------------------------------------------
+' cmdCancel_Click
+'--------------------------------------------------------------
+Private Sub cmdCancel_Click()
+    Call ClearInvoiceDict
+    Me.Hide
+End Sub
+

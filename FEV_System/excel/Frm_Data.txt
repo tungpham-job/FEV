@@ -1,0 +1,246 @@
+﻿Option Explicit
+
+' アップロード中に Frm_Data.Hide → Show する際、Activate のリセットをスキップするフラグ
+Public m_blnResuming As Boolean
+
+Private Sub UserForm_Initialize()
+    Call CenterFormOnExcelWindow(Me, 0, 0)
+    
+    'PC名に基づいてユーザー名を自動取得
+    If Len(peopleNamePC) = 0 Then peopleNamePC = GetUserAndTeamByPC(groupRangePC, groupNamePC)
+End Sub
+
+Private Sub UserForm_Activate()
+    ' アップロード後の再表示時はリセット処理をスキップする
+    If m_blnResuming Then
+        m_blnResuming = False
+        Exit Sub
+    End If
+
+    Dim OrderNumber As String
+    Dim strYear As String
+    Dim fso As Object
+    
+    OrderNumber = Trim(SI.Cells(Yfind, 16).value)
+    Label20.Caption = OrderNumber
+    
+    'GoogleDriver同期機能の許可：
+    txtLink = ""
+    lbStatus.Caption = ""
+    btnUpload.Enabled = False
+'    If flgShowAll = False Then
+        If CheckIsSysadmin(False) Then
+            btnUpload.Enabled = True
+        End If
+'    End If
+    
+    lbShanai.Visible = False
+    If Left(OrderNumber, 3) = ORDERNUMBER_KEY2 Then
+        lbShanai.Caption = "(社内作業)"
+        lbShanai.Visible = True
+        
+        cmdDocOpenJP.Enabled = False
+        cmdDocCopy.Enabled = False
+        cmdDataOpenJP.Enabled = False
+        cmdAllDataCopy.Enabled = False
+        cmdDiffDataCopy.Enabled = False
+        btnUpload.Enabled = False
+    End If
+    
+    If Len(OrderNumber) <> 0 Then
+        Set fso = CreateObject("Scripting.FileSystemObject")
+        strYear = GetNendoInOrderNumber(OrderNumber)
+
+        txtCopyPath = fso.BuildPath(fileDic("FEVデータフォルダ"), strYear & "\" & strSubDataFolder & "\" & OrderNumber)
+        txtDataPath = fso.BuildPath(fileDic("完了データ"), strYear & "\" & OrderNumber)
+        Set fso = Nothing
+    End If
+    
+    chkTimeEdit.value = False
+
+End Sub
+
+Private Sub cmdCancel_Click()
+    Unload Me
+End Sub
+
+Private Sub btnUpload_Click()
+    Call UploadFolderToDrive(CStr(txtCopyPath))
+End Sub
+
+Private Sub cmdTempEmail_Click()
+    Dim OrderNumber As String
+    Dim TypeWork As String
+    
+    OrderNumber = Label20.Caption
+    TypeWork = SI.Cells(Yfind, excelDic("委託形式")(0))
+    
+    If Left(OrderNumber, 3) = ORDERNUMBER_KEY1 Then
+        Me.Hide
+        Call CopyEmailTemplate(chkTimeEdit.value, TypeWork)
+    Else
+        MsgBox "社内作業のため、この機能は利用できません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+    End If
+
+End Sub
+
+'----------------------------------------------------
+'　資料準備の操作
+'----------------------------------------------------
+Private Sub cmdDocOpenVN_Click()
+    Me.Hide
+    Call OPEN_FOLDER(fileDic("FEVデータフォルダ"), strSubDocFolder)
+End Sub
+
+Private Sub cmdDocOpenJP_Click()
+    Dim OrderNumber As String
+    OrderNumber = Label20.Caption
+    
+    If Left(OrderNumber, 3) = ORDERNUMBER_KEY1 Then
+        If flgDevTest = False Then
+            If FoldaChk(False) = False Then
+                MsgBox "仙台サーバーに接続できません！" & vbCrLf & vbCrLf & _
+                "資料のフォルダが開けません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+                Exit Sub
+            End If
+        End If
+        
+        Me.Hide
+        Call OPEN_FOLDER(fileDic("資料ファイル"))
+    Else
+        MsgBox "社内作業のため、この機能は利用できません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+    End If
+End Sub
+
+Private Sub cmdDocCopy_Click()
+    Dim OrderNumber As String
+    OrderNumber = Label20.Caption
+    
+    If Left(OrderNumber, 3) = ORDERNUMBER_KEY1 Then
+        If flgDevTest = False Then
+            If FoldaChk(False) = False Then
+                MsgBox "仙台サーバーに接続できません！" & vbCrLf & vbCrLf & _
+                "資料をダウンロードできません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+                Exit Sub
+            End If
+        End If
+        
+        Me.Hide
+        ' 差分コピー: strSrc と差分のあるファイルのみコピー
+        Call DOWNLOAD_FILE
+    End If
+End Sub
+
+'----------------------------------------------------
+'　完了操作
+'----------------------------------------------------
+Private Sub cmdDataOpenVN_Click()
+    Me.Hide
+    Call OPEN_FOLDER(fileDic("FEVデータフォルダ"), strSubDataFolder)
+End Sub
+
+Private Sub cmdDataOpenJP_Click()
+    Dim OrderNumber As String
+    OrderNumber = Label20.Caption
+    
+    If Left(OrderNumber, 3) = ORDERNUMBER_KEY1 Then
+        If flgDevTest = False Then
+            If FoldaChk(False) = False Then
+                MsgBox "仙台サーバーに接続できません！" & vbCrLf & vbCrLf & _
+                "完了データのフォルダが開けません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+                Exit Sub
+            End If
+        End If
+        
+        Me.Hide
+        Call OPEN_FOLDER(fileDic("完了データ"))
+    End If
+End Sub
+
+Private Sub cmdAllDataCopy_Click()
+    Dim OrderNumber As String
+    OrderNumber = Label20.Caption
+    
+    If Left(OrderNumber, 3) = ORDERNUMBER_KEY1 Then
+        If flgDevTest = False Then
+            If FoldaChk(False) = False Then
+                MsgBox "仙台サーバーに接続できません！" & vbCrLf & vbCrLf & _
+                "完了データをコピーできません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+                Exit Sub
+            End If
+        End If
+        
+        Me.Hide
+        ' 全件コピー: strDst を削除してからコピー
+        Call COPY_FILE(True)
+    End If
+End Sub
+
+Private Sub cmdDiffDataCopy_Click()
+    Dim OrderNumber As String
+    OrderNumber = Label20.Caption
+    
+    If Left(OrderNumber, 3) = ORDERNUMBER_KEY1 Then
+        If flgDevTest = False Then
+            If FoldaChk(False) = False Then
+                MsgBox "仙台サーバーに接続できません！" & vbCrLf & vbCrLf & _
+                "完了データをコピーできません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+                Exit Sub
+            End If
+        End If
+
+        Me.Hide
+        ' 差分コピー: strSrc と差分のあるファイルのみコピー
+        Call COPY_FILE(False)
+    End If
+End Sub
+
+
+'==============================================================
+' プロシージャ: CopyEmailTemplate
+' 機能    : メールテンプレートを生成してクリップボードにコピーする
+'           Sheet8の設定に基づいて項目を動的に表示
+'==============================================================
+Public Sub CopyEmailTemplate(flgTimeEdit As Boolean, strTypeWork As String)
+
+    Dim strBody As String
+    
+    If Len(Yfind) > 0 Then
+        
+        ' ----------------------------------------------------------
+        ' Sheet8の設定に基づいて動的に項目を追加
+        ' ----------------------------------------------------------
+        strBody = BuildDynamicEmailContent(flgTimeEdit, strTypeWork)
+        
+        ' ----------------------------------------------------------
+        ' 完了データのパス
+        ' ----------------------------------------------------------
+        
+        If Len(txtLink) > 0 Then
+            strBody = strBody & vbCrLf & _
+                    "完了データは、以下の2つの方法のいずれかでご確認ください。" & vbCrLf & _
+                    "【方法①】Google Drive リンク（即時ダウンロード可・完了確認済まで有効）" & vbCrLf & _
+                    txtLink & vbCrLf & vbCrLf & _
+                    "【方法②】社内データサーバー（毎日自動同期）" & vbCrLf & _
+                    txtDataPath
+        Else
+            strBody = strBody & vbCrLf & _
+                    "完了データは下記フォルダに格納しておりますので､ご確認ください｡" & vbCrLf & _
+                    txtDataPath
+        End If
+
+        strBody = strBody & vbCrLf & _
+                "" & vbCrLf & _
+                "よろしくお願いします。" & vbCrLf
+                
+    
+        ' ----------------------------------------------------------
+        ' クリップボードにコピー
+        ' ----------------------------------------------------------
+        Call CopyToClipboard(strBody)
+        
+        MsgBox "メールテンプレートをクリップボードにコピーしました。", vbInformation + vbOKOnly + vbSystemModal, "コピー完了"
+    End If
+
+End Sub
+

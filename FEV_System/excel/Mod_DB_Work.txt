@@ -1,0 +1,1361 @@
+﻿Option Explicit
+
+'==============================================================
+' 関数名  : WorkLogs_Insert
+' 引数    :
+'   strEmployeeNo    : 社員番号
+'   dtWorkTime       : 作業日
+'   dblWorkHours     : 作業時間(H)
+'   intWorkOt        : 作業種別 0=通常 1=残業 2=深夜残業
+'   strHatchuno      : 発注番号
+'   strSagyoNaiyo    : 作業内容
+'   strSagyoSetsumei : 作業説明
+'   strIraisha       : 依頼者
+'   strBusho         : 所属部署
+'   bOverwrite       : True=重複時上書き / False=スキップ
+'==============================================================
+Public Function WorkLogs_Insert( _
+        strEmployeeNo As String, _
+        dtWorkTime As Date, _
+        dblWorkHours As Double, _
+        intWorkOt As Integer, _
+        strHatchuno As String, _
+        strSagyoNaiyo As String, _
+        strSagyoSetsumei As String, _
+        strIraisha As String, _
+        strBusho As String, _
+        Optional bOverwrite As Boolean = False _
+    ) As Boolean
+
+    Dim lngResultCode As Long
+    Dim strResultMsg  As String
+    Dim lngNewId      As Long
+
+    WorkLogs_Insert = False
+
+    Dim cn  As ADODB.Connection
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    On Error GoTo ErrHandle
+
+    Dim cmd As ADODB.Command
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_Insert"
+
+        .Parameters.Append .CreateParameter("@EmployeeNo", adVarWChar, adParamInput, 50, strEmployeeNo)
+        .Parameters.Append .CreateParameter("@WorkTime", adDBDate, adParamInput, , CDate(dtWorkTime))
+        .Parameters.Append .CreateParameter("@WorkHours", adDecimal, adParamInput, , dblWorkHours)
+        .Parameters.Append .CreateParameter("@WorkOt", adTinyInt, adParamInput, , intWorkOt)
+        .Parameters.Append .CreateParameter("@Hatchuno", adVarWChar, adParamInput, 100, SafeCstr(strHatchuno))
+        .Parameters.Append .CreateParameter("@SagyoNaiyo", adVarWChar, adParamInput, 200, SafeCstr(strSagyoNaiyo))
+        .Parameters.Append .CreateParameter("@SagyoSetsumei", adVarWChar, adParamInput, 500, SafeCstr(strSagyoSetsumei))
+        .Parameters.Append .CreateParameter("@Iraisha", adVarWChar, adParamInput, 100, SafeCstr(strIraisha))
+        .Parameters.Append .CreateParameter("@Busho", adVarWChar, adParamInput, 100, SafeCstr(strBusho))
+        .Parameters.Append .CreateParameter("@OverwriteMode", adTinyInt, adParamInput, , IIf(bOverwrite, 1, 0))
+        .Parameters.Append .CreateParameter("@ResultCode", adInteger, adParamOutput)
+        .Parameters.Append .CreateParameter("@ResultMsg", adVarWChar, adParamOutput, 500)
+        .Parameters.Append .CreateParameter("@NewWorkId", adBigInt, adParamOutput)
+
+        .Parameters("@WorkHours").NumericScale = 1
+        .Parameters("@WorkHours").Precision = 4
+        .Execute
+    End With
+
+    lngResultCode = CLng(cmd.Parameters("@ResultCode").value)
+    strResultMsg = CStr(cmd.Parameters("@ResultMsg").value)
+    lngNewId = CLng(cmd.Parameters("@NewWorkId").value)
+
+    ' 成功判定: 0=新規登録 / 1=上書き
+    WorkLogs_Insert = (lngResultCode = 0 Or lngResultCode = 1)
+    
+    ' コネクションは閉じない (ConnectionPool が管理)
+    Set cmd = Nothing
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (WorkLogs_Insert): " & Err.Description
+    If Not cmd Is Nothing Then Set cmd = Nothing
+End Function
+
+
+'==============================================================
+' 関数名  : WorkLogs_Update
+' 引数    :
+'   lngWorkId        : 更新対象 work_id
+'   dblWorkHours     : 作業時間
+'   intWorkOt        : 作業種別
+'   strHatchuno      : 発注番号
+'   strSagyoNaiyo    : 作業内容
+'   strSagyoSetsumei : 作業説明
+'   strIraisha       : 依頼者
+'   strBusho         : 所属部署
+'==============================================================
+Public Function WorkLogs_Update( _
+        strEmployeeNo As String, _
+        dtWorkTime As Date _
+    ) As Boolean
+
+    WorkLogs_Update = False
+
+    Dim cn  As ADODB.Connection
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    On Error GoTo ErrHandle
+
+    Dim cmd As ADODB.Command
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_DeleteByDate"
+
+        .Parameters.Append .CreateParameter("@EmployeeNo", adVarWChar, adParamInput, 50, strEmployeeNo)
+        .Parameters.Append .CreateParameter("@WorkTime", adDBDate, adParamInput, , CDate(dtWorkTime))
+        .Parameters.Append .CreateParameter("@ResultCode", adInteger, adParamOutput)
+        .Parameters.Append .CreateParameter("@ResultMsg", adVarWChar, adParamOutput, 500)
+        .Parameters.Append .CreateParameter("@DeletedCnt", adInteger, adParamOutput)
+
+        .Execute
+    End With
+
+    Dim lngCode As Long
+    Dim strMsg  As String
+    Dim intCnt  As Integer
+    lngCode = CLng(cmd.Parameters("@ResultCode").value)
+    strMsg = CStr(cmd.Parameters("@ResultMsg").value)
+    intCnt = CInt(cmd.Parameters("@DeletedCnt").value)
+
+    WorkLogs_Update = (lngCode = 0)
+    
+    Set cmd = Nothing
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (WorkLogs_Update): " & Err.Description
+    If Not cmd Is Nothing Then Set cmd = Nothing
+End Function
+
+'==============================================================
+' 関数名  : WorkLogs_DeleteByDate
+' 機能    : SP_WorkLogs_DeleteByDate を呼び出し
+'           指定社員・指定日の全データを物理削除する
+'==============================================================
+Public Function WorkLogs_DeleteByDate( _
+        strEmployeeNo As String, _
+        dtWorkTime As Date _
+    ) As Boolean
+    WorkLogs_DeleteByDate = False
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+    On Error GoTo ErrHandle
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_DeleteByDate"
+        .Parameters.Append .CreateParameter("@EmployeeNo", adVarWChar, adParamInput, 50, strEmployeeNo)
+        .Parameters.Append .CreateParameter("@WorkTime", adDBDate, adParamInput, , CDate(dtWorkTime))
+        .Parameters.Append .CreateParameter("@ResultCode", adInteger, adParamOutput)
+        .Parameters.Append .CreateParameter("@ResultMsg", adVarWChar, adParamOutput, 500)
+        .Parameters.Append .CreateParameter("@DeletedCnt", adInteger, adParamOutput)
+        .Execute
+    End With
+    Dim lngCode As Long
+    Dim strMsg  As String
+    Dim intCnt  As Integer
+    lngCode = CLng(cmd.Parameters("@ResultCode").value)
+    strMsg = CStr(cmd.Parameters("@ResultMsg").value)
+    intCnt = CInt(cmd.Parameters("@DeletedCnt").value)
+    WorkLogs_DeleteByDate = (lngCode = 0)
+    GoTo Cleanup
+ErrHandle:
+    Debug.Print "VBAエラー (WorkLogs_DeleteByDate): " & Err.Description
+Cleanup:
+    If Not cmd Is Nothing Then Set cmd = Nothing
+    ' クリーンアップ: Connection Pool を解放
+    Call ReleaseSharedConnection
+End Function
+
+'==============================================================================
+' 関数名: WorkLogs_GetByPerson
+' 機能  : 1 名社員の指定期間の作業実績集計を取得
+' 引数  :
+'   strEmpNo : 社員番号
+'   dtFrom   : 開始日
+'   dtTo     : 終了日
+' 戻り値: ADODB.Recordset
+'   rs columns:
+'     employee_name(0), hatchuno(1),
+'     sum_work_hours(2) : 通常勤務合計 (work_ot=0)
+'     sum_work_ot(3)    : 残業合計 (work_ot=1)
+'     sum_work_late(4)  : 休日出勤合計 (work_ot=2)
+'==============================================================================
+Public Function WorkLogs_GetByPerson( _
+        strEmpNo As String, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As ADODB.Recordset
+
+    Set WorkLogs_GetByPerson = Nothing
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    On Error GoTo ErrHandle
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_GetByEmpsAndDateRangeForPerson"
+        
+        ' EmployeeNo
+        If Len(Trim(strEmpNo)) = 0 Then
+            .Parameters.Append .CreateParameter("@EmployeeNo", adVarWChar, adParamInput, 50, Null)
+        Else
+            .Parameters.Append .CreateParameter("@EmployeeNo", adVarWChar, adParamInput, 50, strEmpNo)
+        End If
+        
+        .Parameters.Append .CreateParameter("@DateFrom", adDBDate, adParamInput, , dtFrom)
+        .Parameters.Append .CreateParameter("@DateTo", adDBDate, adParamInput, , dtTo)
+    End With
+
+    Dim rs As ADODB.Recordset
+    Set rs = New ADODB.Recordset
+    rs.CursorLocation = adUseClient
+    rs.Open cmd, , adOpenStatic, adLockReadOnly
+
+    Set rs.ActiveConnection = Nothing
+
+    Set WorkLogs_GetByPerson = rs
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (WorkLogs_GetByPerson): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================
+' プロシージャ名: WorkLogs_GetByEmp
+' SP SELECT 14列:
+'   work_id, employee_no, employee_name,
+'   hatchuno, sagyo_naiyo, sagyo_setsumei,
+'   irai_sha, busho,
+'   work_time, work_hours, work_ot, work_ot_label,
+'   created_at, updated_at
+'==============================================================
+Public Sub WorkLogs_GetByEmp( _
+        wsTarget As Worksheet, _
+        strEmpNo As String, _
+        Optional dtFrom As Variant = Null, _
+        Optional dtTo As Variant = Null _
+    )
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+    Dim rs  As ADODB.Recordset
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Sub
+    On Error GoTo ErrHandle
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_GetByEmp"
+        If Len(Trim(strEmpNo)) = 0 Then
+            .Parameters.Append .CreateParameter("@EmployeeNo", adVarWChar, adParamInput, 50, Null)
+        Else
+            .Parameters.Append .CreateParameter("@EmployeeNo", adVarWChar, adParamInput, 50, strEmpNo)
+        End If
+        If IsNull(dtFrom) Or IsMissing(dtFrom) Then
+            .Parameters.Append .CreateParameter("@DateFrom", adDBDate, adParamInput, , Null)
+        Else
+            .Parameters.Append .CreateParameter("@DateFrom", adDBDate, adParamInput, , CDate(dtFrom))
+        End If
+        If IsNull(dtTo) Or IsMissing(dtTo) Then
+            .Parameters.Append .CreateParameter("@DateTo", adDBDate, adParamInput, , Null)
+        Else
+            .Parameters.Append .CreateParameter("@DateTo", adDBDate, adParamInput, , CDate(dtTo))
+        End If
+    End With
+    Set rs = cmd.Execute
+    wsTarget.Cells.Clear
+    ' ヘッダー出力 14列
+    Dim headers(13) As String
+    headers(0) = "work_id"
+    headers(1) = "社員番号"
+    headers(2) = "担当者名"
+    headers(3) = "発注番号"
+    headers(4) = "作業内容"
+    headers(5) = "作業説明"
+    headers(6) = "依頼者"
+    headers(7) = "所属部署"
+    headers(8) = "作業日"
+    headers(9) = "作業時間(H)"
+    headers(10) = "作業種別"
+    headers(11) = "種別ラベル"
+    headers(12) = "登録日時"
+    headers(13) = "更新日時"
+    Dim i As Integer
+    For i = 0 To 13
+        wsTarget.Cells(1, i + 1).value = headers(i)
+    Next i
+    If Not rs.EOF Then
+        wsTarget.Cells(2, 1).CopyFromRecordset rs
+    End If
+    With wsTarget.Rows(1)
+        .Font.Bold = True
+        .Interior.Color = RGB(68, 114, 196)
+        .Font.Color = RGB(255, 255, 255)
+    End With
+    wsTarget.Columns.AutoFit
+    GoTo Cleanup
+ErrHandle:
+    Debug.Print "VBAエラー: " & Err.Description
+Cleanup:
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    If Not cmd Is Nothing Then Set cmd = Nothing
+    ' クリーンアップ: Connection Pool を解放
+    Call ReleaseSharedConnection
+End Sub
+
+'==============================================================
+' 関数名  : WorkLogs_GetNoHatchuno
+' 機能    : SP_WorkLogs_GetNoHatchuno を呼び出し
+'           hatchuno IS NULL の作業実績を取得
+' 引数    :
+'   dtFrom : 開始日
+'   dtTo   : 終了日
+' 戻り値  : ADODB.Recordset (切断済)
+'           列順: employee_no, employee_name, work_time,
+'                 work_hours, work_ot_label,
+'                 sagyo_naiyo, sagyo_setsumei, irai_sha, busho
+'==============================================================
+Public Function WorkLogs_GetNoHatchuno( _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As ADODB.Recordset
+
+    Set WorkLogs_GetNoHatchuno = Nothing
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+    Dim rs  As ADODB.Recordset
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    On Error GoTo ErrHandle
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_GetNoHatchuno"
+        .Parameters.Refresh
+        .Parameters("@DateFrom").value = dtFrom
+        .Parameters("@DateTo").value = dtTo
+    End With
+
+    Set rs = New ADODB.Recordset
+    rs.CursorLocation = adUseClient
+    rs.Open cmd, , adOpenStatic, adLockReadOnly
+    Set rs.ActiveConnection = Nothing
+
+    Set WorkLogs_GetNoHatchuno = rs
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (WorkLogs_GetNoHatchuno): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    If Not cmd Is Nothing Then Set cmd = Nothing
+    ' クリーンアップ: Connection Pool を解放
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================
+' 関数名  : WorkLogs_ExistsToday
+' 機能    : SP_WorkLogs_ExistsToday を呼び出し存在チェック
+' 引数    :
+'   strEmployeeNo : 社員番号
+'   dtWorkTime    : 確認する作業日
+' 戻り値  : True=データあり / False=データなし
+'==============================================================
+Public Function WorkLogs_ExistsToday( _
+        strEmployeeNo As String, _
+        dtWorkTime As Date _
+    ) As Boolean
+    WorkLogs_ExistsToday = False
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+    On Error GoTo ErrHandle
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_ExistsToday"
+        .Parameters.Append .CreateParameter("@EmployeeNo", adVarWChar, adParamInput, 50, strEmployeeNo)
+        .Parameters.Append .CreateParameter("@WorkTime", adDBDate, adParamInput, , CDate(dtWorkTime))
+        .Parameters.Append .CreateParameter("@IsExists", adTinyInt, adParamOutput)
+        .Parameters.Append .CreateParameter("@Count", adInteger, adParamOutput)
+        .Execute
+    End With
+    Dim intIsExists As Integer
+    Dim intCount    As Integer
+    intIsExists = CInt(cmd.Parameters("@IsExists").value)
+    intCount = CInt(cmd.Parameters("@Count").value)
+    WorkLogs_ExistsToday = (intIsExists = 1)
+    GoTo Cleanup
+ErrHandle:
+    Debug.Print "VBAエラー: " & Err.Description
+Cleanup:
+    If Not cmd Is Nothing Then Set cmd = Nothing
+    ' クリーンアップ: Connection Pool を解放
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================
+' 関数名  : GetWorkLogSummaryByHatchuno
+' 機能    : 指定発注番号の担当者別工数を取得
+' 引数    :
+'   strHatchuno : 発注番号
+' 戻り値  : Recordset (employee_no, hours_normal, hours_ot)
+'==============================================================
+Public Function GetWorkLogSummaryByHatchuno(strHatchuno As String) As ADODB.Recordset
+    Set GetWorkLogSummaryByHatchuno = Nothing
+    
+    If Trim(strHatchuno) = "" Then Exit Function
+    
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+    
+    On Error GoTo ErrHandle
+    
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_GetSummaryByHatchunoAndEmployee"
+        .Parameters.Append .CreateParameter("@Hatchuno", adVarWChar, adParamInput, 100, strHatchuno)
+    End With
+    
+    Dim rs As ADODB.Recordset
+    Set rs = New ADODB.Recordset
+    rs.CursorLocation = adUseClient
+    rs.Open cmd, , adOpenStatic, adLockReadOnly
+    
+    ' コネクションを切断してもレコードセットを使えるようにする
+    Set rs.ActiveConnection = Nothing
+    
+    Set GetWorkLogSummaryByHatchuno = rs
+    
+    ' クリーンアップ
+    If Not cmd Is Nothing Then Set cmd = Nothing
+    Call ReleaseSharedConnection
+    
+    Exit Function
+ErrHandle:
+    Debug.Print "VBAエラー (GetWorkLogSummaryByHatchuno): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    If Not cmd Is Nothing Then Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================================
+'   GetHoursDictByMonth (既存コードを置き換え)
+'   SP_WorkLogs_GetHoursByMonth を呼び出して Dictionary に格納
+'
+' 【変更点 (旧版との差分)】
+'   1. hours_ot → hours_ot_approved (SP側でカラム名変更)
+'   2. 新規フィールド追加: leave_approved, has_ot_pending, has_ot_rejected
+'   3. 区切り文字: "_" → "|" (leaveReason に "_" が含まれる可能性対策)
+'
+' 【Dictionary 値フォーマット】(7 fields)
+'   "normal|otApproved|leaveStatus|leaveReason|leaveApproved|hasOtPending|hasOtRejected"
+' 例:
+'   "8.0|2.0|0||0|0|0"       ← 通常+承認済
+'   "8.0|0.0|0||0|1|0"       ← 申請中あり
+'   "0.0|0.0|1|病気|1|0|0"   ← 終日休暇承認済
+'==============================================================================
+Public Function GetHoursDictByMonth( _
+        strEmpNo As String, _
+        dtFirst As Date, _
+        dtLast As Date _
+    ) As Object
+    Set GetHoursDictByMonth = Nothing
+    Dim dictHours As Object
+    Set dictHours = CreateObject("Scripting.Dictionary")
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+    Dim rs  As ADODB.Recordset
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+    On Error GoTo ErrHandle
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_GetHoursByMonth"
+        .Parameters.Append .CreateParameter("@EmployeeNo", adVarWChar, adParamInput, 50, strEmpNo)
+        .Parameters.Append .CreateParameter("@DateFrom", adDBDate, adParamInput, , dtFirst)
+        .Parameters.Append .CreateParameter("@DateTo", adDBDate, adParamInput, , dtLast)
+    End With
+    Set rs = cmd.Execute
+    Dim dtKey           As Date
+    Dim dblNormal       As Double
+    Dim dblOtApproved   As Double
+    Dim intLeaveStatus  As Integer
+    Dim strLeaveReason  As String
+    Dim intLeaveApproved As Integer   ' 休暇承認済みフラグ (0/1)
+    Dim intHasOtPending As Integer    ' 申請中あり (0/1)
+    Dim intHasOtRejected As Integer   ' 却下あり (0/1)
+    Dim strValue        As String
+    Do While Not rs.EOF
+        dtKey = CDate(rs("work_time").value)
+        dblNormal = CDbl(rs("hours_normal").value)
+        dblOtApproved = CDbl(rs("hours_ot_approved").value)
+        intLeaveStatus = CInt(rs("leave_status").value)
+        strLeaveReason = CStr(rs("leave_reason").value)
+        
+        ' BIT は VBA で True=-1 になるため、明示的に 0/1 へ変換
+        intLeaveApproved = IIf(CBool(rs("leave_approved").value), 1, 0)
+        intHasOtPending = IIf(CBool(rs("has_ot_pending").value), 1, 0)
+        intHasOtRejected = IIf(CBool(rs("has_ot_rejected").value), 1, 0)
+        ' フォーマット: "normal|otApproved|leaveStatus|leaveReason|leaveApproved|hasOtPending|hasOtRejected"
+        ' 区切り文字を "_" → "|" に変更 (leaveReason に "_" が含まれる可能性対策)
+        strValue = FormatKosu(dblNormal) & "|" & _
+                   FormatKosu(dblOtApproved) & "|" & _
+                   CStr(intLeaveStatus) & "|" & _
+                   strLeaveReason & "|" & _
+                   CStr(intLeaveApproved) & "|" & _
+                   CStr(intHasOtPending) & "|" & _
+                   CStr(intHasOtRejected)
+        dictHours(Format(dtKey, "YYYY/MM/DD")) = strValue
+        rs.MoveNext
+    Loop
+    Set GetHoursDictByMonth = dictHours
+    GoTo Cleanup
+    
+ErrHandle:
+    Debug.Print "VBAエラー (GetHoursDictByMonth): " & Err.Description
+Cleanup:
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    If Not cmd Is Nothing Then Set cmd = Nothing
+    ' クリーンアップ: Connection Pool を解放
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================
+' 関数名  : BuildInputSugges
+' 機能    : 指示工数と実績工数の差分を判定し、完了工数の提案値と
+'           メッセージを返す
+' 引数    :
+'   dblOrder      : 指示工数 (発注工数)
+'   dblActual     : 実績工数
+'   dblSuggesValue: 完了工数の提案値 (ByRef で返す)
+' 戻り値  : 判定結果のメッセージ
+'==============================================================
+Function BuildInputSugges(dblOrder As Double, dblActual As Double, ByRef dblSuggesValue As Double) As String
+    
+    ' 閾値の定義
+    Const LOWER_LIMIT As Double = 0.2    ' 下限 20%
+    Const UPPER_LIMIT As Double = 0.1    ' 上限 10%
+    
+    Dim dblDiff As Double           ' 差分 (実績 - 指示)
+    Dim dblDiffRate As Double       ' 差分率
+    Dim strMsg As String            ' 返却メッセージ
+    
+    ' バリデーション
+    If dblOrder <= 0 Then
+        BuildInputSugges = "エラー: 発注工数が0以下です"
+        dblSuggesValue = 0
+        Exit Function
+    End If
+    
+    ' 差分と差分率を計算
+    dblActual = RoundUpToHalf(dblActual)    ' 戻り値 : 0.5単位で切り上げた値 (例: 8.25 → 8.5、8.75 → 9.0)
+    dblDiff = dblActual - dblOrder
+    dblDiffRate = Abs(dblDiff) / dblOrder
+    
+    ' ----------------------------------------------------------
+    ' CASE判定
+    ' ----------------------------------------------------------
+    If dblActual < dblOrder Then
+        ' 実績 < 指示 の場合
+        
+        If dblDiffRate <= LOWER_LIMIT Then
+            ' CASE1: 差分が20%以内 → 完了は指示工数
+            dblSuggesValue = dblOrder
+            strMsg = "実績 " & dblActual & "H < 指示 " & dblOrder & "H  " & _
+                     "(" & Abs(dblDiff) & "H = " & Format(dblDiffRate * 100, "0") & "% ) " & _
+                     "→ 完了 " & dblSuggesValue & "H"
+        Else
+            ' CASE2: 差分が20%超 → 完了は実績工数
+            dblSuggesValue = dblActual
+            strMsg = "実績 " & dblActual & "H < 指示 " & dblOrder & "H  " & _
+                     "(" & Abs(dblDiff) & "H > " & Format(LOWER_LIMIT * 100, "0") & "% ) " & _
+                     "→ 完了 " & dblSuggesValue & "H"
+        End If
+        
+    ElseIf dblActual > dblOrder Then
+        ' 実績 > 指示 の場合
+        
+        If dblDiffRate <= UPPER_LIMIT Then
+            ' CASE3: 差分が10%以内 → 完了は指示工数
+            dblSuggesValue = dblOrder
+            strMsg = "実績 " & dblActual & "H > 指示 " & dblOrder & "H  " & _
+                     "(" & dblDiff & "H = " & Format(dblDiffRate * 100, "0") & "% ) " & _
+                     "→ 完了 " & dblSuggesValue & "H"
+        Else
+            ' CASE4: 差分が10%超 → 依頼者に連絡必要
+            dblSuggesValue = 0
+            strMsg = "実績 " & dblActual & "H > 指示 " & dblOrder & "H  " & _
+                     "(" & dblDiff & "H > " & Format(UPPER_LIMIT * 100, "0") & "% ) " & _
+                     "→ 発注工数調整必要"
+        End If
+        
+    Else
+        ' CASE5: 実績 = 指示 の場合
+        dblSuggesValue = dblOrder
+        strMsg = "実績 " & dblActual & "H = 指示 " & dblOrder & "H → 完了 " & dblSuggesValue & "H"
+    End If
+    
+    BuildInputSugges = strMsg
+    
+End Function
+
+'==============================================================
+' 関数名  : BuildKosuFormula
+' 機能    : SP_WorkLogs_GetSummaryByHatchuno を呼び出し
+'           hatchuno ごとの工数計算式文字列を生成して返す
+' 引数    :
+'   strEmpNo  : 社員番号 (空文字 = 全員)
+'   dtFrom    : 開始日 (省略可)
+'   dtTo      : 終了日 (省略可)
+' 戻り値  : hatchuno ごとの計算式を改行区切りで返す
+'==============================================================
+Public Function BuildKosuFormula(strHatchuno As String, typeFormula As Integer, Optional ByRef strTotal As String) As String
+'例:実績工数　　(定時)50 + (残業)10 x 1.5 = 65
+'    typeFormula = 0 : =>　65
+'    typeFormula = 1 : =>　定時50 + 残業10 x 1.5 = 65
+'    typeFormula = 2 : =>　定時50H + 残業10H
+    BuildKosuFormula = ""
+    strTotal = ""
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+    Dim rs  As ADODB.Recordset
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+    On Error GoTo ErrHandle
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_GetSummaryByHatchuno"
+        .Parameters.Append .CreateParameter("@Hatchuno", adVarWChar, adParamInput, 100, strHatchuno)
+    End With
+    Set rs = cmd.Execute
+    If rs.EOF Then GoTo Cleanup
+    Dim dblNormal As Double
+    Dim dblOt     As Double
+    Dim dblLate   As Double
+    If IsValueEmpty(rs("hours_normal").value) Or IsValueEmpty(rs("hours_ot").value) Or IsValueEmpty(rs("hours_holiday").value) Then GoTo Cleanup
+    dblNormal = CDbl(rs("hours_normal").value)
+    dblOt = CDbl(rs("hours_ot").value)
+    dblLate = CDbl(rs("hours_holiday").value)
+    ' 計算式の組み立て
+    Dim arrParts(2) As String
+    Dim intParts    As Integer
+    Dim dblTotal    As Double
+    intParts = 0
+    dblTotal = 0
+    If typeFormula = 2 Then
+        '残業手当係数を掛けない
+        If dblNormal > 0 Then
+            arrParts(intParts) = "定時" & FormatKosu(dblNormal) & "H"
+            dblTotal = dblTotal + dblNormal
+            intParts = intParts + 1
+        End If
+    
+        If dblOt > 0 Then
+            arrParts(intParts) = "残業" & FormatKosu(dblOt) & "H"
+            dblTotal = dblTotal + dblOt
+            intParts = intParts + 1
+        End If
+    
+        If dblLate > 0 Then
+            arrParts(intParts) = "休日" & FormatKosu(dblLate) & "H"
+            dblTotal = dblTotal + dblLate
+            intParts = intParts + 1
+        End If
+    
+    Else
+    
+        If dblNormal > 0 Then
+            arrParts(intParts) = "定時" & FormatKosu(dblNormal)
+            dblTotal = dblTotal + dblNormal
+            intParts = intParts + 1
+        End If
+    
+        If dblOt > 0 Then
+            arrParts(intParts) = "残業" & FormatKosu(dblOt) & " x " & COEF_OT
+            dblTotal = dblTotal + dblOt * COEF_OT
+            intParts = intParts + 1
+        End If
+    
+        If dblLate > 0 Then
+            arrParts(intParts) = "休日" & FormatKosu(dblLate) & " x " & COEF_HOLIDAY
+            dblTotal = dblTotal + dblLate * COEF_HOLIDAY
+            intParts = intParts + 1
+        End If
+        
+    End If
+    If intParts = 0 Then GoTo Cleanup
+    Dim strFormula As String
+    Dim j          As Integer
+    For j = 0 To intParts - 1
+        If j = 0 Then
+            strFormula = arrParts(j)
+        Else
+            strFormula = strFormula & " + " & arrParts(j)
+        End If
+    Next j
+    
+    Select Case typeFormula
+        Case 0
+            BuildKosuFormula = FormatKosu(dblTotal)
+        Case 1
+            strTotal = FormatKosu(dblTotal)
+            BuildKosuFormula = strFormula & " = " & FormatKosu(dblTotal)
+        Case 2
+            strTotal = FormatKosu(dblTotal)
+            BuildKosuFormula = strFormula
+        Case Else
+            BuildKosuFormula = ""
+    End Select
+    GoTo Cleanup
+    
+ErrHandle:
+    Debug.Print "VBAエラー (BuildKosuFormula): " & Err.Description
+Cleanup:
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    If Not cmd Is Nothing Then Set cmd = Nothing
+    ' クリーンアップ: Connection Pool を解放
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================================
+' 関数名: WorkLogs_GetByDateAndStatus
+' 機能  : 指定日の OT 申請一覧を取得
+' 引数  :
+'   dtWorkDate : 作業日
+'   intStatus  : 承認ステータス (-1=全て, 0=申請中, 1=承認済, 2=却下)
+'==============================================================================
+Public Function WorkLogs_GetByDateAndStatus( _
+        dtWorkDate As Date, _
+        Optional intStatus As Integer = -1 _
+    ) As ADODB.Recordset
+
+    Set WorkLogs_GetByDateAndStatus = Nothing
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    On Error GoTo ErrHandle
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_GetByDateAndStatus"
+        .Parameters.Append .CreateParameter("@WorkDate", adDBDate, adParamInput, , dtWorkDate)
+        .Parameters.Append .CreateParameter("@Status", adInteger, adParamInput, , intStatus)
+    End With
+
+    Dim rs As ADODB.Recordset
+    Set rs = New ADODB.Recordset
+    rs.CursorLocation = adUseClient
+    rs.Open cmd, , adOpenStatic, adLockReadOnly
+
+    Set rs.ActiveConnection = Nothing
+
+    Set WorkLogs_GetByDateAndStatus = rs
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (WorkLogs_GetByDateAndStatus): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================================
+' 関数名: WorkLogs_GetByMonthAndStatus
+' 機能  : 指定月の OT 申請一覧を取得
+' 引数  :
+'   strYearMonth : 年月 ('YYYY-MM')
+'   intStatus    : 承認ステータス (-1=全て, 0=申請中, 1=承認済, 2=却下)
+'==============================================================================
+Public Function WorkLogs_GetByMonthAndStatus( _
+        strYearMonth As String, _
+        Optional intStatus As Integer = -1 _
+    ) As ADODB.Recordset
+
+    Set WorkLogs_GetByMonthAndStatus = Nothing
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    On Error GoTo ErrHandle
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_GetByMonthAndStatus"
+        .Parameters.Append .CreateParameter("@YearMonth", adVarWChar, adParamInput, 7, strYearMonth)
+        .Parameters.Append .CreateParameter("@Status", adInteger, adParamInput, , intStatus)
+    End With
+
+    Dim rs As ADODB.Recordset
+    Set rs = New ADODB.Recordset
+    rs.CursorLocation = adUseClient
+    rs.Open cmd, , adOpenStatic, adLockReadOnly
+
+    Set rs.ActiveConnection = Nothing
+
+    Set WorkLogs_GetByMonthAndStatus = rs
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (WorkLogs_GetByMonthAndStatus): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================================
+' 関数名  : WorkLogs_GetAllByStatus
+' 機能    : 全期間の残業申請を取得 (ステータスでフィルター可能)
+' 引数    :
+'   intStatus : -1=全て / 0=申請中 / 1=承認済 / 2=却下
+' 戻り値  : Recordset
+'==============================================================================
+Public Function WorkLogs_GetAllByStatus( _
+        Optional intStatus As Integer = -1 _
+    ) As ADODB.Recordset
+
+    Set WorkLogs_GetAllByStatus = Nothing
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    On Error GoTo ErrHandle
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_GetAllByStatus"
+        If intStatus = -1 Then
+            .Parameters.Append .CreateParameter("@Status", adTinyInt, adParamInput, , Null)
+        Else
+            .Parameters.Append .CreateParameter("@Status", adTinyInt, adParamInput, , intStatus)
+        End If
+    End With
+
+    Dim rs As ADODB.Recordset
+    Set rs = New ADODB.Recordset
+    rs.CursorLocation = adUseClient
+    rs.Open cmd, , adOpenStatic, adLockReadOnly
+
+    Set rs.ActiveConnection = Nothing
+
+    Set WorkLogs_GetAllByStatus = rs
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (WorkLogs_GetAllByStatus): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================================
+' 関数名: WorkLogs_UpdateStatusBatch (CSV String 版)
+' 機能  : OT 申請を一括承認/却下
+' 引数  :
+'   colWorkIds      : work_id の Collection
+'   intNewStatus    : 1=承認, 2=却下
+'   strApprovedBy   : 承認者
+'   strRejectReason : 却下理由 (却下時のみ)
+' 戻り値: True=成功, False=失敗
+'==============================================================================
+Public Function WorkLogs_UpdateStatusBatch( _
+        colWorkIds As Collection, _
+        intNewStatus As Integer, _
+        strApprovedBy As String, _
+        strRejectReason As String _
+    ) As Boolean
+
+    WorkLogs_UpdateStatusBatch = False
+
+    If colWorkIds Is Nothing Then Exit Function
+    If colWorkIds.Count = 0 Then Exit Function
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    On Error GoTo ErrHandle
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    ' Collection → CSV String
+    Dim strIds As String
+    Dim v As Variant
+    
+    For Each v In colWorkIds
+        strIds = strIds & "," & CStr(v)
+    Next v
+    
+    If Len(strIds) > 0 Then strIds = Mid(strIds, 2)   ' 先頭の "," を除去
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_UpdateStatusBatch"
+
+        ' String parameter
+        .Parameters.Append .CreateParameter("@IdList", adVarWChar, adParamInput, Len(strIds) + 1, strIds)
+        .Parameters.Append .CreateParameter("@NewStatus", adTinyInt, adParamInput, , intNewStatus)
+        .Parameters.Append .CreateParameter("@ApprovedBy", adVarWChar, adParamInput, 50, strApprovedBy)
+        .Parameters.Append .CreateParameter("@RejectReason", adVarWChar, adParamInput, 500, strRejectReason)
+        .Parameters.Append .CreateParameter("@ResultMsg", adVarWChar, adParamOutput, 500)
+    End With
+
+    cmd.Execute
+
+    Dim strResultMsg As String
+    strResultMsg = CStr(cmd.Parameters("@ResultMsg").value)
+
+    ' 成功判定
+    If Left(strResultMsg, 4) <> "エラー" And Left(strResultMsg, 7) <> "システム" Then
+        WorkLogs_UpdateStatusBatch = True
+    Else
+        MsgBox strResultMsg, vbExclamation + vbOKOnly + vbSystemModal, "注意"
+    End If
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (WorkLogs_UpdateStatusBatch): " & Err.Description
+    MsgBox "エラー: " & Err.Description, vbCritical + vbOKOnly + vbSystemModal, "警告"
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================================
+' 関数名: WorkLogs_GetMonthSummary
+' 機能  : 月別の OT 承認サマリー (VBA で department フィルタ)
+' 引数  :
+'   strYearMonth : 年月 ('YYYY-MM')
+'==============================================================================
+Public Function WorkLogs_GetMonthSummary( _
+        strYearMonth As String _
+    ) As ADODB.Recordset
+
+    Set WorkLogs_GetMonthSummary = Nothing
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    On Error GoTo ErrHandle
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_GetMonthSummary"
+        .Parameters.Append .CreateParameter("@YearMonth", adVarWChar, adParamInput, 7, strYearMonth)
+    End With
+
+    Dim rs As ADODB.Recordset
+    Set rs = New ADODB.Recordset
+    rs.CursorLocation = adUseClient
+    rs.Open cmd, , adOpenStatic, adLockReadOnly
+
+    Set rs.ActiveConnection = Nothing
+
+    Set WorkLogs_GetMonthSummary = rs
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (WorkLogs_GetMonthSummary): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+'==============================================================================
+' 関数名: WorkLogs_GetByEmpsAndDateRange
+' 機能  : 複数社員の指定期間の作業実績を取得
+' 引数  :
+'   colEmployeeNos : 社員番号の Collection
+'   dtFrom         : 開始日
+'   dtTo           : 終了日
+' 戻り値: ADODB.Recordset
+'==============================================================================
+Public Function WorkLogs_GetByEmpsAndDateRange( _
+        colEmployeeNos As Collection, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As ADODB.Recordset
+
+    Set WorkLogs_GetByEmpsAndDateRange = Nothing
+
+    If colEmployeeNos Is Nothing Then Exit Function
+    If colEmployeeNos.Count = 0 Then Exit Function
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    On Error GoTo ErrHandle
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    ' Collection → CSV String
+    Dim strEmpNos As String
+    Dim v As Variant
+    
+    For Each v In colEmployeeNos
+        strEmpNos = strEmpNos & "," & CStr(v)
+    Next v
+    
+    If Len(strEmpNos) > 0 Then strEmpNos = Mid(strEmpNos, 2)
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_GetByEmpsAndDateRange"
+        .Parameters.Append .CreateParameter("@EmployeeNos", adVarWChar, adParamInput, Len(strEmpNos) + 1, strEmpNos)
+        .Parameters.Append .CreateParameter("@DateFrom", adDBDate, adParamInput, , dtFrom)
+        .Parameters.Append .CreateParameter("@DateTo", adDBDate, adParamInput, , dtTo)
+    End With
+
+    Dim rs As ADODB.Recordset
+    Set rs = New ADODB.Recordset
+    rs.CursorLocation = adUseClient
+    rs.Open cmd, , adOpenStatic, adLockReadOnly
+
+    Set rs.ActiveConnection = Nothing
+
+    Set WorkLogs_GetByEmpsAndDateRange = rs
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (WorkLogs_GetByEmpsAndDateRange): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+'==============================================================================
+' Function: WorkLogs_GetById
+' 機能    : work_id を指定して work_logs の全カラムを取得
+' 引数    : lngWorkId - 取得対象の work_id
+' 戻り値  : ADODB.Recordset (1 行) または Nothing
+'
+' 【配置】
+'   既存の G_DB_WorkLogs.bas 等 (DB アクセス用モジュール) に追加
+'==============================================================================
+Public Function WorkLogs_GetById(lngWorkId As Long) As ADODB.Recordset
+
+    Set WorkLogs_GetById = Nothing
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    On Error GoTo ErrHandle
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_GetById"
+        .Parameters.Append .CreateParameter("@WorkId", adBigInt, adParamInput, , lngWorkId)
+    End With
+
+    Dim rs As ADODB.Recordset
+    Set rs = New ADODB.Recordset
+    rs.CursorLocation = adUseClient
+    rs.Open cmd, , adOpenStatic, adLockReadOnly
+
+    Set rs.ActiveConnection = Nothing
+
+    Set WorkLogs_GetById = rs
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (WorkLogs_GetById): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================
+' 関数名  : WorkLogs_GetByHatchuno
+' 機能    : 指定発注番号に紐づく全社員の作業実績を取得
+'           SP_WorkLogs_GetByHatchuno を使用 (IDX_work_logs_hatchuno 利用)
+' 引数    :
+'   strHatchuno : 発注番号
+' 戻り値  : ADODB.Recordset (切断済)
+'   列順 (SP_WorkLogs_GetByEmp と同一):
+'     [0]work_id       [1]employee_no    [2]employee_name
+'     [3]hatchuno      [4]sagyo_naiyo    [5]sagyo_setsumei
+'     [6]irai_sha      [7]busho          [8]work_time
+'     [9]work_hours    [10]work_ot       [11]work_ot_label
+'     [12]status       [13]status_label  [14]approved_by
+'     [15]approved_at  [16]reject_reason [17]created_at
+'     [18]updated_at
+'   ORDER BY: work_time ASC, work_ot ASC (SP側で処理済)
+'==============================================================
+Public Function WorkLogs_GetByHatchuno(strHatchuno As String) As ADODB.Recordset
+
+    Set WorkLogs_GetByHatchuno = Nothing
+
+    If Len(Trim(strHatchuno)) = 0 Then Exit Function
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    On Error GoTo ErrHandle
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_GetByHatchuno"
+        .Parameters.Append .CreateParameter("@Hatchuno", adVarWChar, adParamInput, 100, strHatchuno)
+    End With
+
+    Dim rs As ADODB.Recordset
+    Set rs = New ADODB.Recordset
+    rs.CursorLocation = adUseClient
+    rs.Open cmd, , adOpenStatic, adLockReadOnly
+
+    Set rs.ActiveConnection = Nothing
+
+    Set WorkLogs_GetByHatchuno = rs
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (WorkLogs_GetByHatchuno): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+'==============================================================
+' 関数名  : WorkLogs_GetNormalSumByDateRange
+' 機能    : 期間内の通常勤務(work_ot=0) work_hours を日別集計で取得
+'           戻り値は VBA 側で締め日ベース月にバケット化する
+' 引数    : dtFrom / dtTo ? 対象期間 (DATE)
+' 戻り値  : Recordset (work_time DATE, daily_hours DECIMAL)
+'           Nothing = 接続失敗
+'==============================================================
+Public Function WorkLogs_GetNormalSumByDateRange( _
+        dtFrom As Date, _
+        dtTo As Date) As ADODB.Recordset
+
+    Set WorkLogs_GetNormalSumByDateRange = Nothing
+
+    Dim cn As ADODB.Connection
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    On Error GoTo ErrHandle
+
+    Dim cmd As ADODB.Command
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "SP_WorkLogs_GetNormalSumByDateRange"
+        .Parameters.Refresh
+        .Parameters("@DateFrom").value = Format(dtFrom, "yyyy-mm-dd")
+        .Parameters("@DateTo").value = Format(dtTo, "yyyy-mm-dd")
+    End With
+
+    Dim rs As ADODB.Recordset
+    Set rs = New ADODB.Recordset
+    rs.Open cmd, , adOpenForwardOnly, adLockReadOnly
+    Set WorkLogs_GetNormalSumByDateRange = rs
+    Exit Function
+
+ErrHandle:
+    Debug.Print "WorkLogs_GetNormalSumByDateRange エラー: " & Err.Description
+End Function
+
+
+'==============================================================
+' 関数名  : Employee_GetActiveCount
+' 機能    : is_active=1 の社員数を返す (SP_Employee_GetActiveCount)
+' 戻り値  : Long ? 失敗時は 0
+'==============================================================
+Public Function Employee_GetActiveCount() As Long
+    Employee_GetActiveCount = 0
+
+    Dim cn As ADODB.Connection
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    On Error GoTo ErrHandle
+
+    Dim cmd As ADODB.Command
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "SP_Employee_GetActiveCount"
+        .Parameters.Append .CreateParameter("@ActiveCount", adInteger, adParamOutput)
+        .Execute
+        Dim varCnt As Variant
+        varCnt = .Parameters("@ActiveCount").value
+        Employee_GetActiveCount = IIf(IsNull(varCnt), 0, CLng(varCnt))
+    End With
+    Exit Function
+
+ErrHandle:
+    Debug.Print "Employee_GetActiveCount エラー: " & Err.Description
+End Function

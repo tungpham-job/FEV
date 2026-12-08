@@ -1,0 +1,688 @@
+﻿Option Explicit
+
+'==============================================================================
+' Function: BuildPersonExtractMapping
+' 機能    : SP sheet から個人抽出設定を読み込み (重複項目を除外)
+'==============================================================================
+Public Function BuildPersonExtractMapping() As Object
+
+    Dim dictMapping As Object
+    Set dictMapping = CreateObject("Scripting.Dictionary")
+    
+    ' 既に固定列にある項目をスキップリストに登録
+    Dim dictSkipList As Object
+    Set dictSkipList = CreateObject("Scripting.Dictionary")
+    dictSkipList.Add "発注番号", True
+    dictSkipList.Add "通常勤務時間合計", True
+    dictSkipList.Add "残業時間合計", True
+    dictSkipList.Add "休日出勤時間合計", True
+    
+    ' SI ヘッダー Dictionary
+    Dim dictSIHeaders As Object
+    Set dictSIHeaders = CreateObject("Scripting.Dictionary")
+    
+    Dim lngSIHeaderRow As Long
+    lngSIHeaderRow = 管理.Rタイトル行
+    
+    Dim lngSILastCol As Long
+    lngSILastCol = SI.Cells(lngSIHeaderRow, SI.Columns.Count).End(xlToLeft).Column
+    
+    Dim j As Long
+    Dim strHeaderTitle As String
+    
+    For j = 1 To lngSILastCol
+        strHeaderTitle = Trim(CStr(SI.Cells(lngSIHeaderRow, j).value))
+        If Len(strHeaderTitle) > 0 And Not dictSIHeaders.Exists(strHeaderTitle) Then
+            dictSIHeaders.Add strHeaderTitle, j
+        End If
+    Next j
+    
+    ' SP sheet をループ
+    Dim lngSPLastRow As Long
+    lngSPLastRow = SP.Cells(SP.Rows.Count, DEV設定.XタイトルCSV).End(xlUp).row
+    
+    Dim i As Long
+    Dim strItemName As String
+    Dim strSetMark As String
+    
+    For i = 2 To lngSPLastRow
+        strItemName = Trim(CStr(SP.Cells(i, DEV設定.XタイトルCSV).value))
+        strSetMark = Trim(CStr(SP.Cells(i, DEV設定.X個人抽出).value))
+        
+        ' × はスキップ
+        If strSetMark = "×" Or Len(strSetMark) = 0 Then GoTo NextItem
+        
+        ' 重複項目はスキップ (No., 発注番号, 通常勤務時間合計, 残業時間合計)
+        If dictSkipList.Exists(strItemName) Then GoTo NextItem
+        
+        ' SI に存在する場合のみ追加
+        If Len(strItemName) > 0 And dictSIHeaders.Exists(strItemName) Then
+            If Not dictMapping.Exists(strItemName) Then
+                dictMapping.Add strItemName, dictSIHeaders(strItemName)
+            End If
+        End If
+        
+NextItem:
+    Next i
+    
+    Set BuildPersonExtractMapping = dictMapping
+    Set dictSIHeaders = Nothing
+    Set dictSkipList = Nothing
+
+End Function
+
+
+'==============================================================================
+' Function: BuildHatchunoToRowMap
+' 機能    : SI sheet の発注番号 → 行番号 の Dictionary を作成
+'           (検索高速化のため事前にキャッシュ)
+'==============================================================================
+Public Function BuildHatchunoToRowMap() As Object
+
+    Dim dictMap As Object
+    Set dictMap = CreateObject("Scripting.Dictionary")
+    
+    ' SI の hatchuno 列を取得
+    Dim lngColHatchuno As Long
+    
+    ' SI ヘッダー行から "発注番号" 列を検索
+    Dim lngHeaderRow As Long
+    lngHeaderRow = 管理.Rタイトル行
+    
+    Dim lngLastCol As Long
+    lngLastCol = SI.Cells(lngHeaderRow, SI.Columns.Count).End(xlToLeft).Column
+    
+    Dim j As Long
+    For j = 1 To lngLastCol
+        If Trim(CStr(SI.Cells(lngHeaderRow, j).value)) = "発注番号" Then
+            lngColHatchuno = j
+            Exit For
+        End If
+    Next j
+    
+    If lngColHatchuno = 0 Then
+        Set BuildHatchunoToRowMap = dictMap
+        Exit Function
+    End If
+    
+    ' データ行をループ
+    Dim lngLastRow As Long
+    lngLastRow = SI.Cells(SI.Rows.Count, lngColHatchuno).End(xlUp).row
+    
+    Dim i As Long
+    Dim strHatchuno As String
+    
+    For i = lngHeaderRow + 1 To lngLastRow
+        strHatchuno = Trim(CStr(SI.Cells(i, lngColHatchuno).value))
+        If Len(strHatchuno) > 0 And Not dictMap.Exists(strHatchuno) Then
+            dictMap.Add strHatchuno, i
+        End If
+    Next i
+    
+    Set BuildHatchunoToRowMap = dictMap
+
+End Function
+
+'==============================================================================
+' Public Sub: ExportToNewExcel_PerWorkLog (★ 修正版 - 4 列固定 + 動的)
+'==============================================================================
+Public Function ExportToNewExcel_PerWorkLog( _
+        strEmpNo As String, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As Boolean
+
+    ' Step 1: バリデーション
+    If dtFrom > dtTo Then
+        MsgBox "開始日は終了日より前である必要があります。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Function
+    End If
+
+    ' Step 2: DB 取得
+    Dim rs As ADODB.Recordset
+    Set rs = WorkLogs_GetByPerson(strEmpNo, dtFrom, dtTo)
+
+    If rs Is Nothing Then
+        MsgBox "データ取得に失敗しました。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Exit Function
+    End If
+
+    If rs.EOF Then
+        MsgBox "該当データがありません。", vbInformation + vbOKOnly + vbSystemModal, "確認"
+        rs.Close
+        Set rs = Nothing
+        Exit Function
+    End If
+
+    ' Step 3: 社員名取得
+    Dim strEmpName As String
+    strEmpName = GetEmployeeNameFromExcel(m_dictEmployeeNamesVN1, 処理データ.OFFSET_NAMEVN1, strEmpNo)
+    If Len(strEmpName) = 0 Then strEmpName = strEmpNo
+
+    ' Step 4: Mapping 構築
+    Dim dictMapping As Object
+    Set dictMapping = BuildPersonExtractMapping()
+    
+    Dim dictHatchunoMap As Object
+    Set dictHatchunoMap = BuildHatchunoToRowMap()
+    
+    ' Step 5: 列構成計算
+    ' ★ 固定 4 列: No., 発注番号, 通常勤務時間合計, 残業時間合計
+    ' ★ 動的: dictMapping.Count 列
+    Const FIXED_COLS As Long = 5
+    
+    Dim lngDynamicCols As Long
+    Dim lngTotalCols As Long
+    
+    lngDynamicCols = dictMapping.Count
+    lngTotalCols = FIXED_COLS + lngDynamicCols
+    
+    ' Recordset を配列に
+    Dim arrRsData As Variant
+    arrRsData = rs.GetRows()
+    
+    Dim lngDataCount As Long
+    
+    If IsEmpty(arrRsData) Then
+        lngDataCount = 0
+    Else
+        lngDataCount = UBound(arrRsData, 2) + 1
+    End If
+    
+    If lngDataCount = 0 Then
+        MsgBox "データがありません。", vbInformation
+        rs.Close
+        Set rs = Nothing
+        Exit Function
+    End If
+    
+    ' arrResult = ヘッダー(1) + データ(N) + 合計(1)
+    Dim arrResult() As Variant
+    ReDim arrResult(1 To lngDataCount + 2, 1 To lngTotalCols)
+    
+    ' --- ヘッダー (Row 1) ---
+    arrResult(1, 1) = "No."
+    arrResult(1, 2) = "発注番号"
+    arrResult(1, 3) = "通常勤務時間合計"
+    arrResult(1, 4) = "残業時間合計"
+    arrResult(1, 5) = "休日出勤時間合計"
+    
+    ' Col 5+: 動的項目
+    Dim k As Long
+    Dim varKey As Variant
+    
+    k = FIXED_COLS + 1
+    For Each varKey In dictMapping.keys
+        arrResult(1, k) = CStr(varKey)
+        k = k + 1
+    Next varKey
+    
+    ' --- データ行 ---
+    Dim r As Long
+    Dim strHatchuno As String
+    Dim dblNormal As Double
+    Dim dblOt As Double
+    Dim lngSIRow As Long
+    ' rs columns: employee_name(0), hatchuno(1), sum_work_hours(2), sum_work_ot(3), sum_work_late(4)
+    Const RS_COL_HATCHUNO As Long = 1
+    Const RS_COL_NORMAL   As Long = 2
+    Const RS_COL_OT       As Long = 3
+    Const RS_COL_LATE     As Long = 4   ' ★ 新規
+    
+    Dim dblLate As Double               ' ★ 新規
+    
+    For r = 0 To lngDataCount - 1
+        strHatchuno = SafeCstr(arrRsData(RS_COL_HATCHUNO, r))
+        dblNormal = CDbl(SafeCDbl(arrRsData(RS_COL_NORMAL, r)))
+        dblOt = CDbl(SafeCDbl(arrRsData(RS_COL_OT, r)))
+        dblLate = CDbl(SafeCDbl(arrRsData(RS_COL_LATE, r)))      ' ★ 新規
+        
+        ' Col 1-5 (固定)
+        arrResult(r + 2, 1) = r + 1         ' No.
+        arrResult(r + 2, 2) = strHatchuno   ' 発注番号
+        arrResult(r + 2, 3) = dblNormal     ' 通常勤務時間合計
+        arrResult(r + 2, 4) = dblOt         ' 残業時間合計
+        arrResult(r + 2, 5) = dblLate       ' 休日出勤時間合計
+        
+        ' Col 6+: 動的 (SI から取得)
+        lngSIRow = 0
+        If dictHatchunoMap.Exists(strHatchuno) Then
+            lngSIRow = CLng(dictHatchunoMap(strHatchuno))
+        End If
+        
+        k = FIXED_COLS + 1
+        For Each varKey In dictMapping.keys
+            If lngSIRow > 0 Then
+                arrResult(r + 2, k) = SI.Cells(lngSIRow, dictMapping(varKey)).value
+            Else
+                arrResult(r + 2, k) = ""
+            End If
+            k = k + 1
+        Next varKey
+    Next r
+    
+    ' --- 合計行 ---
+    Dim lngTotalRowInArr As Long
+    lngTotalRowInArr = lngDataCount + 2
+    
+    arrResult(lngTotalRowInArr, 1) = "合計"
+    ' Col 2: 空 (Merge する)
+    ' Col 3, 4: SUM (formula は後で書き込み)
+    ' Col 6+: 空
+    
+    ' Step 6: 新しい Excel 作成
+    Dim wbNew As Workbook
+    Dim wsNew As Worksheet
+    
+    Set wbNew = Workbooks.Add
+    Set wsNew = wbNew.Worksheets(1)
+    
+    Dim strBusiness As String
+    On Error Resume Next
+    strBusiness = SA.Cells(管理.Rタイトル行 - 1, 管理.X業務カラム).value
+    If Len(strBusiness) = 0 Then strBusiness = "作業実績"
+    On Error GoTo 0
+
+    With wsNew
+        ' Row 1, 2: 社員名 + 期間
+        Dim strDatePeriod As String
+        strDatePeriod = Format(dtFrom, "yyyy/mm/dd") & " ～ " & Format(dtTo, "yyyy/mm/dd")
+        .Cells(1, 2).value = strEmpName
+        .Cells(2, 2).value = strDatePeriod
+        
+        With .Range(.Cells(1, 2), .Cells(2, 2))
+            .Font.Bold = True
+            .Font.Size = 12
+        End With
+        
+        ' Row 3+: arrResult を貼り付け
+        Dim lngArrRows As Long
+        lngArrRows = UBound(arrResult, 1)
+        
+        .Range(.Cells(3, 1), .Cells(3 + lngArrRows - 1, lngTotalCols)).value = arrResult
+        
+        ' 合計行の SUM 数式
+        Dim lngTotalRowInSheet As Long
+        lngTotalRowInSheet = 3 + lngArrRows - 1
+        
+        Dim lngFirstDataRowInSheet As Long
+        Dim lngLastDataRowInSheet As Long
+        
+        lngFirstDataRowInSheet = 4
+        lngLastDataRowInSheet = lngTotalRowInSheet - 1
+        
+        ' Col 3: 通常勤務時間合計 SUM
+        .Cells(lngTotalRowInSheet, 3).FORMULA = _
+            "=SUM(" & .Cells(lngFirstDataRowInSheet, 3).Address(False, False) & ":" & _
+                      .Cells(lngLastDataRowInSheet, 3).Address(False, False) & ")"
+        
+        ' Col 4: 残業時間合計 SUM
+        .Cells(lngTotalRowInSheet, 4).FORMULA = _
+            "=SUM(" & .Cells(lngFirstDataRowInSheet, 4).Address(False, False) & ":" & _
+                      .Cells(lngLastDataRowInSheet, 4).Address(False, False) & ")"
+                      
+        ' Col 5: 休日出勤時間合計 SUM ★ 新規
+        .Cells(lngTotalRowInSheet, 5).FORMULA = _
+            "=SUM(" & .Cells(lngFirstDataRowInSheet, 5).Address(False, False) & ":" & _
+                      .Cells(lngLastDataRowInSheet, 5).Address(False, False) & ")"
+        
+        ' 合計ラベル merge (Col 1, 2)
+        With .Range(.Cells(lngTotalRowInSheet, 1), .Cells(lngTotalRowInSheet, 2))
+            .Merge
+            .HorizontalAlignment = xlCenter
+            .Font.Bold = True
+        End With
+        
+        ' ------------------------------
+        ' フォーマット
+        ' ------------------------------
+        .Cells.Font.NAME = "Arial"
+        .Cells.Font.Size = 10
+        .Cells.WrapText = False
+        .Cells.ShrinkToFit = False
+        
+        With .Range(.Cells(1, 2), .Cells(2, 2))
+            .Font.Bold = True
+            .Font.Size = 12
+        End With
+        
+        ' ヘッダー行 (Row 3)
+        With .Range(.Cells(3, 1), .Cells(3, lngTotalCols))
+            .Font.Bold = True
+            .Interior.Color = RGB(68, 114, 196)
+            .Font.Color = RGB(255, 255, 255)
+            .HorizontalAlignment = xlCenter
+            .VerticalAlignment = xlCenter
+        End With
+        
+        ' 罫線 (Row 3 ~ TotalRow)
+        With .Range(.Cells(3, 1), .Cells(lngTotalRowInSheet, lngTotalCols)).Borders
+            .LineStyle = xlContinuous
+            .Weight = xlThin
+            .ColorIndex = 0
+        End With
+        
+        ' No. 列 中央揃え
+        With .Range(.Cells(4, 1), .Cells(lngLastDataRowInSheet, 1))
+            .HorizontalAlignment = xlCenter
+        End With
+        
+        ' 工数列 (Col 3, 4, 5) - データ + 合計
+        With .Range(.Cells(4, 3), .Cells(lngTotalRowInSheet, 5))
+            .HorizontalAlignment = xlCenter
+            .NumberFormatLocal = "0.0"
+        End With
+        
+        ' 合計行の数値 太字
+        With .Range(.Cells(lngTotalRowInSheet, 3), .Cells(lngTotalRowInSheet, 5))
+            .Font.Bold = True
+        End With
+        
+        ' 列幅 + 行高さ
+        .Columns.AutoFit
+        .Rows.AutoFit
+        
+        If .Rows(3).RowHeight < 25 Then .Rows(3).RowHeight = 25
+        
+        .Range("G4").Select
+    End With
+    
+    ActiveWindow.FreezePanes = True
+    
+    ' 印刷設定
+    With wsNew.PageSetup
+        .PrintTitleRows = "$1:$3"
+        .Orientation = xlLandscape
+        .PaperSize = xlPaperA4
+        .FitToPagesWide = 1
+        .FitToPagesTall = False
+        .Zoom = False
+        .CenterHorizontally = True
+        .LeftMargin = Application.InchesToPoints(0.3)
+        .RightMargin = Application.InchesToPoints(0.2)
+        .TopMargin = Application.InchesToPoints(0.5)
+        .BottomMargin = Application.InchesToPoints(0.5)
+        .LeftHeader = "&B" & strBusiness
+        .RightHeader = "&D"
+        .RightFooter = "&P / &N"
+    End With
+
+    ' 保存先選択
+    Dim dlg As FileDialog
+    Set dlg = Application.FileDialog(msoFileDialogFolderPicker)
+    
+    With dlg
+        .Title = "EXCELファイルの保存先フォルダを選択してください"
+        .InitialFileName = Environ("USERPROFILE") & "\Desktop\"
+        
+        If .Show <> -1 Then
+            wbNew.Close False
+            GoTo Cleanup
+        End If
+    End With
+    
+    Dim strFilePath As String
+    strFilePath = dlg.SelectedItems(1) & "\WorkLog_" & strEmpName & "(" & _
+                  GetSafeFileName(strDatePeriod) & ")_" & _
+                  Format(Now, "yyyymmdd_hhmmss") & ".xlsx"
+    
+    Application.DisplayAlerts = False
+    wbNew.SaveAs strFilePath
+    Application.DisplayAlerts = True
+    
+    MsgBox "EXCELファイルを出力しました。" & vbCrLf & vbCrLf & _
+           "社員: " & strEmpName & vbCrLf & _
+           "期間: " & strDatePeriod & vbCrLf & _
+           "保存先: " & strFilePath, vbInformation + vbOKOnly + vbSystemModal, "出力完了"
+    
+    Workbooks.Open strFilePath
+
+Cleanup:
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    
+    Set dictMapping = Nothing
+    Set dictHatchunoMap = Nothing
+    
+    ExportToNewExcel_PerWorkLog = True
+
+End Function
+
+
+'==============================================================================
+' Public Sub: ExportToNewExcel_WorkLog
+' 機能      : 指定発注番号に紐づく全社員の作業実績を Excel に出力する
+' 引数      :
+'   strOrderNumber : 発注番号
+' 出力列    :
+'   日付 | 定時工数 | 残業工数 | 休日出勤 | 名前 / Sum all | コメント
+' ソート    : work_time ASC, work_ot ASC (SP側処理済)
+'==============================================================================
+Public Function ExportToNewExcel_WorkLog(strOrderNumber As String, strKenmei As String) As Boolean
+
+    ' バリデーション
+    If Len(Trim(strOrderNumber)) = 0 Then
+        MsgBox "発注番号が指定されていません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Function
+    End If
+
+    ' DB 取得 (SP_WorkLogs_GetByHatchuno → work_time ASC, work_ot ASC 済)
+    Dim rs As ADODB.Recordset
+    Set rs = WorkLogs_GetByHatchuno(strOrderNumber)
+
+    If rs Is Nothing Then
+        MsgBox "データ取得に失敗しました。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Exit Function
+    End If
+    If rs.EOF Then
+        MsgBox "該当データがありません。" & vbCrLf & "発注番号: " & strOrderNumber, _
+               vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        rs.Close: Set rs = Nothing: Exit Function
+    End If
+
+    ' 社員名キャッシュ
+    Dim dictEmpNames As Object
+    Call LoadEmployeeNamesCache(dictEmpNames, 処理データ.OFFSET_NAMEVN1, False)
+
+    ' RS → 配列展開
+    ' SP列順: [0]work_id [1]employee_no [2]employee_name [3]hatchuno
+    '         [4]sagyo_naiyo [5]sagyo_setsumei [6]irai_sha [7]busho
+    '         [8]work_time [9]work_hours [10]work_ot ...
+    Dim arrRs As Variant
+    arrRs = rs.GetRows()
+    rs.Close: Set rs = Nothing
+
+    Dim lngN As Long
+    lngN = IIf(IsEmpty(arrRs), 0, UBound(arrRs, 2) + 1)
+    If lngN = 0 Then
+        MsgBox "データがありません。", vbInformation + vbOKOnly + vbSystemModal, "確認"
+        GoTo Cleanup
+    End If
+
+    ' 出力列定数
+    Const TOTAL_COLS As Long = 6
+    Const COL_DATE   As Long = 1
+    Const COL_NORMAL As Long = 2   ' 定時工数  係数 ×1.0
+    Const COL_OT     As Long = 3   ' 残業工数  係数 ×1.5
+    Const COL_LATE   As Long = 4   ' 休日出勤  係数 ×2.0
+    Const COL_NAME   As Long = 5
+    Const COL_CMT    As Long = 6
+
+    ' 出力配列: ヘッダー(1) + データ(N) + 係数(1) + 合計ラベル(1) = N+3行
+    Dim arrResult() As Variant
+    ReDim arrResult(1 To lngN + 3, 1 To TOTAL_COLS)
+
+    ' ヘッダー行
+    arrResult(1, COL_DATE) = "日付"
+    arrResult(1, COL_NORMAL) = "定時工数"
+    arrResult(1, COL_OT) = "残業工数"
+    arrResult(1, COL_LATE) = "休日出勤"
+    arrResult(1, COL_NAME) = "名前 / 合計工数"
+    arrResult(1, COL_CMT) = "コメント"
+
+    ' データ行 (work_ot=0→定時列のみ, 1→残業列のみ, 2→休日列のみ, =0は空欄)
+    Dim i As Long, dblH As Double, intOt As Integer
+    For i = 0 To lngN - 1
+        dblH = CDbl(SafeCDbl(arrRs(9, i)))
+        intOt = CInt(SafeCDbl(arrRs(10, i)))
+        arrResult(i + 2, COL_DATE) = CDate(arrRs(8, i))
+        arrResult(i + 2, COL_NAME) = GetEmployeeNameFromExcel(dictEmpNames, 処理データ.OFFSET_NAMEVN1, CStr(NzStr(arrRs(1, i))))
+        arrResult(i + 2, COL_CMT) = CStr(NzStr(arrRs(5, i)))
+        Select Case intOt
+            Case 0: arrResult(i + 2, COL_NORMAL) = dblH
+            Case 1: arrResult(i + 2, COL_OT) = dblH
+            Case 2: arrResult(i + 2, COL_LATE) = dblH
+        End Select
+    Next i
+
+    ' 係数行
+    arrResult(lngN + 2, COL_DATE) = "係数"
+    arrResult(lngN + 2, COL_NORMAL) = COEF_NORMAL
+    arrResult(lngN + 2, COL_OT) = COEF_OT
+    arrResult(lngN + 2, COL_LATE) = COEF_HOLIDAY
+
+    ' 合計行: ラベルのみ (数値はシートに数式で書き込む)
+    arrResult(lngN + 3, COL_DATE) = "合計"
+
+    ' シート作成・貼り付け
+    Dim wbNew As Workbook
+    Dim wsNew As Worksheet
+    Set wbNew = Workbooks.Add
+    Set wsNew = wbNew.Worksheets(1)
+
+    With wsNew
+
+        ' Row 1: 発注番号ラベル
+        .Cells(1, 1).value = "発注番号"
+        .Cells(1, 2).value = strOrderNumber
+        .Cells(2, 1).value = "件名"
+        .Cells(2, 2).value = strKenmei
+        With .Range(.Cells(1, 1), .Cells(2, 2))
+            .Font.Bold = True
+            .Font.Size = 12
+        End With
+
+        ' Row 3+: 配列貼り付け (Row 3=ヘッダー, Row 4?=データ)
+        .Range(.Cells(3, 1), .Cells(3 + lngN + 2, TOTAL_COLS)).value = arrResult
+
+        ' シート行番号
+        Dim r1 As Long: r1 = 4           ' データ先頭
+        Dim rL As Long: rL = 3 + lngN    ' データ末尾
+        Dim rK As Long: rK = rL + 1      ' 係数行
+        Dim rT As Long: rT = rL + 2      ' 合計行
+
+        ' 合計行: 数式で書き込む (セルクリックで参照元を確認できるように)
+        '   A = SUM(定時データ列) × 係数セル
+        '   B = SUM(残業データ列) × 係数セル
+        '   C = SUM(休日データ列) × 係数セル
+        '   Sum all = A + B + C
+        .Cells(rT, COL_NORMAL).FORMULA = "=SUM(" & .Cells(r1, COL_NORMAL).Address(True, False) & ":" & .Cells(rL, COL_NORMAL).Address(True, False) & ")*" & .Cells(rK, COL_NORMAL).Address(True, False)
+        .Cells(rT, COL_OT).FORMULA = "=SUM(" & .Cells(r1, COL_OT).Address(True, False) & ":" & .Cells(rL, COL_OT).Address(True, False) & ")*" & .Cells(rK, COL_OT).Address(True, False)
+        .Cells(rT, COL_LATE).FORMULA = "=SUM(" & .Cells(r1, COL_LATE).Address(True, False) & ":" & .Cells(rL, COL_LATE).Address(True, False) & ")*" & .Cells(rK, COL_LATE).Address(True, False)
+        .Cells(rT, COL_NAME).FORMULA = "=" & .Cells(rT, COL_NORMAL).Address(True, False) & "+" & .Cells(rT, COL_OT).Address(True, False) & "+" & .Cells(rT, COL_LATE).Address(True, False)
+
+        ' フォーマット
+        .Cells.Font.NAME = "Arial": .Cells.Font.Size = 10: .Cells.WrapText = False
+
+        With .Range(.Cells(3, 1), .Cells(3, TOTAL_COLS))           ' ヘッダー行
+            .Font.Bold = True
+            .Interior.Color = RGB(68, 114, 196): .Font.Color = RGB(255, 255, 255)
+            .HorizontalAlignment = xlCenter: .VerticalAlignment = xlCenter
+        End With
+
+        With .Range(.Cells(3, 1), .Cells(rT, TOTAL_COLS)).Borders  ' 罫線
+            .LineStyle = xlContinuous: .Weight = xlThin: .ColorIndex = 0
+        End With
+
+        With .Range(.Cells(r1, COL_DATE), .Cells(rL, COL_DATE))    ' 日付列
+            .NumberFormatLocal = "yyyy/mm/dd": .HorizontalAlignment = xlCenter
+        End With
+
+        With .Range(.Cells(r1, COL_NORMAL), .Cells(rL, COL_LATE))  ' 工数列データ行
+            .HorizontalAlignment = xlCenter: .NumberFormatLocal = "0.0"
+        End With
+
+        With .Range(.Cells(rK, 1), .Cells(rK, TOTAL_COLS))         ' 係数行
+            .Interior.Color = RGB(255, 242, 204): .Font.Bold = True
+        End With
+        With .Range(.Cells(rK, COL_NORMAL), .Cells(rK, COL_LATE))
+            .HorizontalAlignment = xlCenter: .NumberFormatLocal = "0.0"
+        End With
+        .Cells(rK, COL_DATE).HorizontalAlignment = xlCenter
+
+        With .Range(.Cells(rT, 1), .Cells(rT, TOTAL_COLS))         ' 合計行
+            .Interior.Color = RGB(189, 215, 238): .Font.Bold = True
+        End With
+        With .Range(.Cells(rT, COL_NORMAL), .Cells(rT, COL_NAME))
+            .HorizontalAlignment = xlCenter: .NumberFormatLocal = "0.0"
+        End With
+        .Cells(rT, COL_DATE).HorizontalAlignment = xlCenter
+
+        ' AutoFilter / 列幅 / Freeze
+        .Range(.Cells(3, 1), .Cells(3, TOTAL_COLS)).AutoFilter
+        .Columns.AutoFit: .Rows.AutoFit
+        If .Rows(3).RowHeight < 25 Then .Rows(3).RowHeight = 25
+        .Columns(COL_NORMAL).ColumnWidth = 10
+        .Columns(COL_OT).ColumnWidth = 10
+        .Columns(COL_LATE).ColumnWidth = 10
+
+        .Cells(4, 1).Select
+    End With
+
+    ActiveWindow.FreezePanes = True
+
+    ' 印刷設定
+    With wsNew.PageSetup
+        .PrintTitleRows = "$1:$3"
+        .Orientation = xlPortrait: .PaperSize = xlPaperA4
+        .FitToPagesWide = 1: .FitToPagesTall = False: .Zoom = False
+        .CenterHorizontally = True
+        .LeftMargin = Application.InchesToPoints(0.3)
+        .RightMargin = Application.InchesToPoints(0.2)
+        .TopMargin = Application.InchesToPoints(0.5)
+        .BottomMargin = Application.InchesToPoints(0.5)
+        .RightHeader = "&D"
+        .RightFooter = "&P / &N"
+    End With
+
+    ' 保存先選択
+    Dim dlg As FileDialog
+    Set dlg = Application.FileDialog(msoFileDialogFolderPicker)
+
+    With dlg
+        .Title = "EXCELファイルの保存先フォルダを選択してください"
+        .InitialFileName = Environ("USERPROFILE") & "\Desktop\"
+
+        If .Show <> -1 Then
+            wbNew.Close False
+            GoTo Cleanup
+        End If
+    End With
+
+    Dim strFilePath As String
+    strFilePath = dlg.SelectedItems(1) & "\WorkLog_" & GetSafeFileName(strOrderNumber) & _
+                  "_" & Format(Now, "yyyymmdd_hhmmss") & ".xlsx"
+
+    Application.DisplayAlerts = False
+    wbNew.SaveAs strFilePath
+    Application.DisplayAlerts = True
+
+    MsgBox "EXCELファイルを出力しました。" & vbCrLf & vbCrLf & _
+           "発注番号: " & strOrderNumber & vbCrLf & _
+           "件数: " & lngN & " 件" & vbCrLf & _
+           "保存先: " & strFilePath, vbInformation + vbOKOnly + vbSystemModal, "出力完了"
+
+    Workbooks.Open strFilePath
+
+Cleanup:
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    Call ClearDictionaryCache(dictEmpNames)
+    
+    ExportToNewExcel_WorkLog = True
+
+End Function

@@ -1,0 +1,779 @@
+﻿Option Explicit
+
+'==============================================================
+' API宣言: プロセス終了待機用
+'==============================================================
+Private Declare PtrSafe Function OpenProcess Lib "kernel32" ( _
+    ByVal dwDesiredAccess As Long, _
+    ByVal bInheritHandle As Long, _
+    ByVal dwProcessId As Long) As Long
+
+Private Declare PtrSafe Function WaitForSingleObject Lib "kernel32" ( _
+    ByVal hHandle As Long, _
+    ByVal dwMilliseconds As Long) As Long
+
+Private Declare PtrSafe Function CloseHandle Lib "kernel32" ( _
+    ByVal hObject As Long) As Long
+
+Private Const SYNCHRONIZE As Long = &H100000
+Private Const INFINITE    As Long = &HFFFFFFFF
+
+'==============================================================
+' プロシージャ: WaitForProcess
+' 機能    : Shell で起動したプロセスの終了を待機する
+'           OpenProcess + WaitForSingleObject API を使用
+'==============================================================
+Private Sub WaitForProcess(lngPID As Long)
+    Dim hProcess As Long
+    hProcess = OpenProcess(SYNCHRONIZE, False, lngPID)
+    If hProcess <> 0 Then
+        WaitForSingleObject hProcess, INFINITE
+        CloseHandle hProcess
+    Else
+        ' API が失敗した場合は一定時間待機
+        Application.Wait Now + TimeValue("00:00:05")
+    End If
+End Sub
+
+
+'==============================================================
+' 関数名  : CheckRobocopyLog
+' 機能    : ログファイルを読み込み結果を判定する
+'           robocopy 終了コード:
+'             0 = コピー不要 (差分なし)
+'             1 = 正常コピー完了
+'             2 = スキップファイルあり
+'             4 = ミスマッチあり
+'             8 = コピー失敗ファイルあり
+'            16 = 致命的エラー
+' 戻り値  : 判定コード / -1=ログ読込失敗
+'==============================================================
+Private Function CheckRobocopyLog(strLogPath As String) As Integer
+
+    CheckRobocopyLog = -1
+    If Dir(strLogPath) = "" Then Exit Function
+
+    Dim intFile  As Integer
+    Dim strLine  As String
+    Dim intError As Integer
+
+    intError = 0
+    intFile = FreeFile
+
+    Open strLogPath For Input As #intFile
+    Do While Not EOF(intFile)
+        Line Input #intFile, strLine
+        If InStr(strLine, "Errors :") > 0 Then
+            Dim strNum As String
+            strNum = Trim(Mid(strLine, InStr(strLine, ":") + 1))
+            intError = CInt(val(strNum))
+        End If
+    Loop
+    Close #intFile
+
+    If intError > 0 Then
+        CheckRobocopyLog = 8
+    Else
+        CheckRobocopyLog = 1
+    End If
+
+End Function
+
+
+' ==============================================================
+' 以下、CopyFolderWithRobocopy 用の補助関数
+' ==============================================================
+
+' パス末尾の "\" を除去して返す
+Private Function RC_NormalizePath(ByVal strPath As String) As String
+    strPath = Trim(strPath)
+    Do While Len(strPath) > 0 And Right(strPath, 1) = "\"
+        strPath = Left(strPath, Len(strPath) - 1)
+    Loop
+    RC_NormalizePath = strPath
+End Function
+
+' ドライブ直下 (例: D:\) または共有フォルダの最上位 (例: \\server, \\server\share) か判定
+Private Function RC_IsRootPath(ByVal strPath As String) As Boolean
+    Dim p As String
+    p = RC_NormalizePath(strPath)
+
+    ' ドライブ直下: "D:" の形（末尾の "\" 除去後）
+    If Len(p) = 2 And Mid(p, 2, 1) = ":" Then
+        RC_IsRootPath = True
+        Exit Function
+    End If
+
+    ' UNC パス: "\" の数が 3 以下（\\server または \\server\share）なら最上位
+    If Left(p, 2) = "\\" Then
+        If Len(p) - Len(Replace(p, "\", "")) <= 3 Then
+            RC_IsRootPath = True
+            Exit Function
+        End If
+    End If
+
+    RC_IsRootPath = False
+End Function
+
+' strChild が strParent と同じ、または strParent の配下にあるか判定（大文字小文字は区別しない）
+Private Function RC_IsSameOrChild(ByVal strParent As String, ByVal strChild As String) As Boolean
+    Dim p As String, c As String
+    ' 末尾に "\" を付けて比較（"C:\data" と "C:\data2" の誤判定を防ぐ）
+    p = LCase(RC_NormalizePath(strParent)) & "\"
+    c = LCase(RC_NormalizePath(strChild)) & "\"
+    RC_IsSameOrChild = (Left(c, Len(p)) = p)
+End Function
+
+' フォルダ内にファイルまたはサブフォルダが 1 つでもあるか判定（隠し・システム属性も含む）
+Private Function RC_HasAnyEntry(ByVal strFolder As String) As Boolean
+    Dim strName As String
+    RC_HasAnyEntry = False
+    strName = Dir(RC_NormalizePath(strFolder) & "\*", vbDirectory + vbHidden + vbSystem)
+    Do While strName <> ""
+        ' "." と ".." は実体ではないので除外
+        If strName <> "." And strName <> ".." Then
+            RC_HasAnyEntry = True
+            Exit Function
+        End If
+        strName = Dir
+    Loop
+End Function
+
+
+' テスト用：通常版（/COMPRESS なし）で差分コピーを実行
+Public Sub TestCopy_Normal()
+    Dim strSrc As String
+    Dim strDst As String
+
+    strSrc = "\\192.168.88.22\share\Sendai\cad\2026年\_[重要]完了ファイル\FEV-2026-DEV-0065\TEST"
+    strDst = "\\10.1.2.9\kyouyuu\F50.ベトナム設計センター\_完了データ\2026年\FEV-2026-DEV-0065\TEST"
+
+    ' 第3引数 True = ' 全件コピー（コピー先を完全ミラーリング）
+    Call CopyFolderWithRobocopy(strSrc, strDst, True)  'コピーログが出力する
+End Sub
+
+
+'==============================================================
+' 関数名  : CopyFolderWithRobocopy
+' 機能    : フォルダ A の内容をフォルダ B へコピーする
+' 引数    :
+'   strSrc  : コピー元フォルダ (A)
+'   strDst  : コピー先フォルダ (B)
+'   bMirror : True  = strDst を削除して全件コピー (完全上書き)
+'             False = 差分のみコピー (増分コピー)
+' 戻り値  : True=成功 / False=失敗
+'==============================================================
+Public Function CopyFolderWithRobocopy( _
+        strSrc As String, _
+        strDst As String, _
+        bMirror As Boolean, _
+        Optional flgSkipLog As Boolean = False _
+    ) As Boolean
+
+    On Error GoTo ErrorHandler
+    CopyFolderWithRobocopy = False
+
+    ' バリデーション
+    If Dir(strSrc, vbDirectory) = "" Then
+        MsgBox "コピー元フォルダが見つかりません。" & vbCrLf & strSrc, _
+               vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Exit Function
+    End If
+
+    ' ----------------------------------------------------------
+    ' Step 0: 全件コピー(/MIR)時の安全チェック
+    '         /MIR はコピー元に無いコピー先のファイルを削除するため、
+    '         事故につながる条件は事前に中止する
+    ' ----------------------------------------------------------
+    If bMirror Then
+        ' コピー先がドライブ直下・共有フォルダの最上位の場合は中止
+        If RC_IsRootPath(strDst) Then
+            MsgBox "コピー先がドライブ直下（または共有フォルダの最上位）です。" & vbCrLf & _
+                   "全件コピーでは危険なため中止します。" & vbCrLf & strDst, _
+                   vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Exit Function
+        End If
+
+        ' コピー先がコピー元と同じ、またはコピー元の配下にある場合は中止
+        If RC_IsSameOrChild(strSrc, strDst) Then
+            MsgBox "コピー先がコピー元と同じ、またはコピー元の配下です。" & vbCrLf & _
+                   "全件コピーを中止します。" & vbCrLf & vbCrLf & _
+                   "コピー元: " & strSrc & vbCrLf & "コピー先: " & strDst, _
+                   vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Exit Function
+        End If
+
+        ' コピー元がコピー先の配下にある場合は中止（コピー元自体が削除されるおそれ）
+        If RC_IsSameOrChild(strDst, strSrc) Then
+            MsgBox "コピー元がコピー先の配下にあります。" & vbCrLf & _
+                   "全件コピーを中止します。" & vbCrLf & vbCrLf & _
+                   "コピー元: " & strSrc & vbCrLf & "コピー先: " & strDst, _
+                   vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Exit Function
+        End If
+
+        ' コピー元が空の場合は中止（VPN 切断などで空に見えると、コピー先が全削除されるため）
+        If Not RC_HasAnyEntry(strSrc) Then
+            MsgBox "コピー元フォルダが空、または読み取れません。" & vbCrLf & _
+                   "コピー先のデータが全削除されるのを防ぐため、全件コピーを中止します。" & vbCrLf & _
+                   "ネットワーク(VPN)の接続状態を確認してください。" & vbCrLf & strSrc, _
+                   vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Exit Function
+        End If
+    End If
+
+    ' ----------------------------------------------------------
+    ' Step 1: モードに応じて確認ダイアログを表示
+    '         コピー元・コピー先の両方のパスを表示する
+    '         全件コピーは誤操作防止のため、既定ボタンを「いいえ」にする
+    ' ----------------------------------------------------------
+    Dim ans As Integer
+    Dim strConfirm As String
+
+    If bMirror Then
+        strConfirm = "[ 全件コピー ]" & vbCrLf & vbCrLf & _
+                     "コピー元:" & vbCrLf & strSrc & vbCrLf & vbCrLf & _
+                     "コピー先:" & vbCrLf & strDst & vbCrLf & vbCrLf & _
+                     "コピー元に存在しないコピー先のファイル・フォルダは削除されます。" & vbCrLf & _
+                     "続行しますか？"
+        ans = MsgBox(strConfirm, vbExclamation + vbYesNo + vbDefaultButton2, "確認")
+    Else
+        strConfirm = "[ 差分コピー ]" & vbCrLf & vbCrLf & _
+                     "コピー元:" & vbCrLf & strSrc & vbCrLf & vbCrLf & _
+                     "コピー先:" & vbCrLf & strDst & vbCrLf & vbCrLf & _
+                     "コピー元との差分ファイルのみコピーします。" & vbCrLf & _
+                     "続行しますか？"
+        ans = MsgBox(strConfirm, vbQuestion + vbYesNo, "確認")
+    End If
+
+    If ans <> vbYes Then Exit Function
+
+    
+    ' ----------------------------------------------------------
+    ' Step 2: robocopy の引数文字列を構築
+    '         パスは single quote で囲む（PowerShell での安全なエスケープ）
+    ' ----------------------------------------------------------
+    Dim strSrcClean As String, strDstClean As String
+    strSrcClean = strSrc
+    strDstClean = strDst
+
+    ' 末尾の "\" を除去（robocopy で引用符が壊れるのを防ぐため）
+    If Right(strSrcClean, 1) = "\" Then strSrcClean = Left(strSrcClean, Len(strSrcClean) - 1)
+    If Right(strDstClean, 1) = "\" Then strDstClean = Left(strDstClean, Len(strDstClean) - 1)
+
+    ' パス内に single quote が含まれる場合は '' に置換（PowerShell のエスケープ規則）
+    strSrcClean = Replace(strSrcClean, "'", "''")
+    strDstClean = Replace(strDstClean, "'", "''")
+
+    ' コピー動作のオプション
+    '   /MT:8 : 8 スレッドで並列コピー（小さいファイルが多い場合に高速化）
+    '   /R:2 /W:5 : 失敗したファイルは 5 秒待って 2 回まで再試行する
+    '   /IPG と /J は /MT との相性が悪い、または効果が薄いため使用しない
+    '   strMode : ログに出力するコピー方式の名称
+    Dim strOpt As String
+    Dim strMode As String
+    If bMirror Then
+        ' 全件コピー（コピー先を完全ミラーリング）
+        strOpt = "/MIR /MT:8 /FFT /R:2 /W:5 /NDL /COPY:DAT"
+        strMode = "全件コピー"
+    Else
+        ' 差分コピー（古いファイルはスキップ）
+        strOpt = "/E /MT:8 /FFT /R:2 /W:5 /NDL /COPY:DAT /XO"
+        strMode = "差分コピー"
+    End If
+
+    ' 画面表示を抑えるオプション（進捗率は PowerShell 側で自前表示する）
+    '   /NP  : ファイルごとの進捗率(%)を表示しない
+    '   /NJH : ヘッダーを表示しない
+    '   /NS  : ファイルサイズを表示しない
+    ' ※ /NC は付けない：分類名(*EXTRA など)で、コピー対象外の行を進捗カウントから除外するため
+    ' ※ /NJS（サマリー非表示）は付けない：コピー済みバイト数をサマリーから読み取るため
+    ' ※ ファイル名の行は進捗カウントに使うため /NFL は付けない
+    Const VIEW_OPT As String = "/NP /NJH /NS"
+
+    ' ログ読み取り間隔(ミリ秒)。進捗バー・件数の更新間隔になる。
+    ' 経過時間の時計(1 秒ごとに更新)とは独立しているため、ここを長くしても時計は遅れない
+    Const LOG_READ_MS As Long = 2000
+
+    ' ログが更新されない状態がこの秒数以上続いたら、時計の行に「更新なし n秒」を表示し、
+    ' コピー先の未完了ファイル（コピー中のファイル）を調べて名前を表示する（目安の表示のみ。何も停止しない）
+    ' 通常のコピー中（ログが更新され続けている間）は、この調査は一切行わない
+    Const STALL_SEC As Long = 30
+
+    ' robocopy 終了後、ログにサマリーが見つからない(または読み取りに失敗した)場合の再読み込み回数
+    ' 1 秒間隔で最大この回数だけ読み直す（サマリーが見つかった場合は読み直さないため、通常は待ち時間なし）
+    Const SUM_RETRY As Long = 3
+
+    ' ログの保存先
+    '   LOG_LOCAL_DIR  : robocopy が /UNILOG で出力するローカルフォルダ（無ければ PowerShell 側で作成）
+    '   LOG_REMOTE_DIR : コピー完了後にログファイルをコピーする共有フォルダ（無い場合は作成せず「失敗」扱い）
+    ' ログファイル名は「案件番号_yyyymmddhhmmss.log」（例: FEV-2026-DEV-0065_20261204114425.log）で、上記 2 か所とも同名
+    '   案件番号 = コピー元パス（無ければコピー先パス）の中の FEV-yyyy-xxx-nnnn 形式の文字列。
+    '              どちらにも無い場合は、コピー元の最下位フォルダ名を使う
+    ' ログの各行の先頭に項目名（例: 「結果 : 」）を付けるか
+    '   False = 値のみ（既定。ファイルサイズを小さくできる） / True = 「項目名 : 値」の形式
+    ' ※ flgSkipLog = True（ログなしモード）のときは、上記のログ関連の設定はすべて使われない
+    Const LOG_SHOW_LABEL As Boolean = False
+    Const LOG_LOCAL_DIR As String = "C:\Work\robocopy"
+    Const LOG_REMOTE_DIR As String = "\\10.1.2.9\kyouyuu\F50.ベトナム設計センター\_完了データ\Log"
+
+    Dim strLogLocal As String, strLogRemote As String
+    strLogLocal = Replace(LOG_LOCAL_DIR, "'", "''")
+    strLogRemote = Replace(LOG_REMOTE_DIR, "'", "''")
+
+    ' パス + オプションをまとめた引数文字列（件数集計 /L 用）
+    Dim strRoboArgs As String
+    strRoboArgs = "'" & strSrcClean & "' '" & strDstClean & "' " & strOpt & " " & VIEW_OPT
+
+    ' 本番コピー用のオプション文字列（Start-Process の引数として渡す）
+    '   /BYTES : サマリーのサイズをバイト単位の数値で表示させる
+    ' ※ ログ出力用の /UNILOG は、ファイル名に時刻を使うため PowerShell 側で付け足す
+    Dim strCopyOpt As String
+    strCopyOpt = strOpt & " " & VIEW_OPT & " /BYTES"
+
+
+    ' ----------------------------------------------------------
+    ' Step 3: PowerShell で非同期実行（VBA は起動するだけで待機しない）
+    '         (0) 表示用の変数を定義し、ログ保存先(ローカル)フォルダを用意
+    '         (1) robocopy /L で対象ファイル総数を集計（*EXTRA 行は除外）
+    '         (2) 進捗バー描画関数 Show-Bar・行表示関数 Show-Row・時間整形関数 Format-Span を定義
+    '         (3) 表示領域(スペーサー 1 行 + バー 3 行 + 経過時間 1 行)を確保して 0% で初期描画
+    '         (4) robocopy をバックグラウンドで起動し、出力を /UNILOG のログファイルへ書かせる
+    '             ・0.2 秒ごとに時計を確認し、表示中の「秒」が変わったら「コピー中... hh:mm:ss」を更新
+    '             ・ログの読み取りは LOG_READ_MS ごと（件数でバーを更新）。同じログファイルを読む
+    '             ・ログ中のエラー行（ネットワーク切断など）を検出したら、時計の行に件数を黄色で表示する
+    '             ・再試行で同じファイル行が再出力されても、同じファイルは 1 回だけ数える
+    '             ・ログが STALL_SEC 秒以上更新されない場合だけ、時計の行に「更新なし n秒」と未完了ファイル名を表示する
+    '               （別スレッドで調べるため時計は止まらず、通常のコピー中は何も行わない。何も停止しない）
+    '             ・robocopy 終了後の最後の読み取りで、サマリーが見つからない(または読み取りに失敗した)場合は、
+    '               1 秒間隔で最大 SUM_RETRY 回ログを読み直す（サマリーが読めた場合は待ち時間なし）
+    '             ※ 経過時間は「本番コピーを始める直前」から終了時刻までで、ログコピーの時間は含めない
+    '             ※ 大きなファイル 1 つだけのように行が増えない場合でも、時間表示で動作中と分かる
+    '         (5) robocopy 終了後、バーを最終状態にし、ログを「結果のみ」に整えて共有フォルダへコピー
+    '             （「ログ転送中...」を表示。ログに残すのは、結果・コピー元・コピー先・コピーモード・ファイル数・
+    '               完了時刻・実行ユーザー、エラー行、サマリーだけで、コピーしたファイル名の一覧は残さない）
+    '         (6) 結果と詳細情報を表示
+    '         成功     = コピー結果が完全（robocopy が exit code 0~7、サマリーを読み取れ、失敗・不一致が 0 件）かつ
+    '                    ログコピー成功 → 緑文字で "コピー成功"
+    '                    ※ 上記を満たさない場合は必ず "コピー失敗" とし、理由とコピーできなかったファイルを表示する
+    '                    ※ 再試行で回復したエラーは成功扱いとし、黄色の注記を表示する
+    '         失敗     = robocopy が exit code 8以上 → 赤文字で "コピー失敗"
+    '         ログのみ失敗 = exit code 0~7 だがログコピー失敗 → 赤文字で "コピー失敗 (ファイルコピー完了、ログコピーのみ失敗)"
+    '         ログなしモード(flgSkipLog = True)：
+    '             ・進捗表示用の出力先は一時フォルダの一時ファイル（終了後に削除）。C:\Work\robocopy には何も残さない
+    '             ・ログの整形・共有フォルダへのコピー・「ログ出力」行の表示を行わない
+    '             ・成功/失敗はコピー結果の判定（上記）だけで決まる
+    '         -NoExit → ウィンドウを開いたまま維持
+    ' ----------------------------------------------------------
+    Dim strPS As String
+    strPS = "powershell.exe -NoExit -Command """
+
+    ' --- (0) 結果表示・本番コピーで使う変数を格納 ---
+    ' $src/$dst = コピー元/コピー先、$ro = 本番コピー用のオプション
+    ' $logDir/$remDir = ログ保存先(ローカル/共有フォルダ)、$errs = 結果欄の上に赤字で出すエラー行
+    ' $mode = コピー方式（ログに出力）、$useLabel = ログの各行に項目名を付けるか
+    strPS = strPS & "$src = '" & strSrcClean & "'; "
+    strPS = strPS & "$dst = '" & strDstClean & "'; "
+    strPS = strPS & "$ro = '" & strCopyOpt & "'; "
+    strPS = strPS & "$logDir = '" & strLogLocal & "'; "
+    strPS = strPS & "$remDir = '" & strLogRemote & "'; "
+    strPS = strPS & "$mode = '" & strMode & "'; "
+    strPS = strPS & "$useLabel = " & IIf(LOG_SHOW_LABEL, "$true", "$false") & "; "
+    ' $skipLog = ログを出力しないか（True = コピーのみ。ログの保存・共有フォルダへのコピーを行わない）
+    strPS = strPS & "$skipLog = " & IIf(flgSkipLog, "$true", "$false") & "; "
+    strPS = strPS & "$errs = @(); "
+
+    ' ローカルのログ保存先フォルダが無ければ作成する
+    ' 作成できない場合は $logReady = $false とし、コピーを実行せず「コピー失敗」を表示する
+    strPS = strPS & "$logReady = $true; "
+    ' ※ ログなしモード($skipLog)のときは、ログ保存先フォルダを作成しない
+    strPS = strPS & "if (-not $skipLog) { try { if (-not (Test-Path -LiteralPath $logDir)) { $null = New-Item -ItemType Directory -Path $logDir -Force -ErrorAction Stop } } catch { $logReady = $false; $errs += ('ログ保存先フォルダを作成できません: ' + $logDir) } }; "
+
+    ' --- (1) 総ファイル数の集計（/L = 一覧のみ、コピーはしない / /NJS = サマリー非表示） ---
+    ' *EXTRA 行（コピー先にのみ存在するファイル）は、コピー対象ではないため除外する
+    ' ログ保存先を用意できなかった場合は、コピーを行わないため集計も省略する
+    strPS = strPS & "$t = 0; "
+    strPS = strPS & "if ($logReady) { "
+    strPS = strPS & "Write-Host 'コピー対象のファイル数を集計中です。しばらくお待ちください...' -ForegroundColor Cyan; "
+    strPS = strPS & "$t = @(robocopy.exe " & strRoboArgs & " /L /NJS | Where-Object { $_.Trim() -and $_ -notmatch '\*EXTRA' }).Count "
+    strPS = strPS & "}; "
+
+    ' --- (2) 進捗バー描画関数 Show-Bar ---
+    ' 引数: $i=処理済み件数 / $t=総件数 / $p=進捗率(%)
+    ' 3 行(タイトル・件数・バー)を $top 行目から上書き描画する
+    strPS = strPS & "function Show-Bar($i, $t, $p) { "
+    ' ウィンドウ幅に合わせてバー幅を決定（折り返し防止のため 1 文字減らす）
+    strPS = strPS & "$w = $Host.UI.RawUI.WindowSize.Width - 1; "
+    strPS = strPS & "$bw = [Math]::Max(10, $w - 4); "
+    ' 塗りつぶす桁数
+    strPS = strPS & "$n = [int]($bw * $p / 100); "
+    ' カーソルを描画開始位置へ戻して上書き
+    strPS = strPS & "[Console]::SetCursorPosition(0, $top); "
+    strPS = strPS & "Write-Host ('robocopy'.PadRight($w)) -ForegroundColor Yellow; "
+    strPS = strPS & "Write-Host (('{0:N0} / {1:N0} files ({2}%)' -f $i, $t, $p).PadRight($w)) -ForegroundColor Yellow; "
+    ' バー本体：進んだ部分=黄色の背景、残り部分=濃いグレーの背景（背景全体は黒のまま）
+    strPS = strPS & "Write-Host '[ ' -NoNewline -ForegroundColor Yellow; "
+    strPS = strPS & "Write-Host (' ' * $n) -NoNewline -BackgroundColor Yellow; "
+    strPS = strPS & "Write-Host (' ' * ($bw - $n)) -NoNewline -BackgroundColor DarkGray; "
+    strPS = strPS & "Write-Host ' ]' -ForegroundColor Yellow "
+    strPS = strPS & "}; "
+
+    ' --- 結果欄の 1 行表示関数 Show-Row ---
+    ' 引数: $l=項目名（灰色） / $v=値（標準色）
+    strPS = strPS & "function Show-Row($l, $v) { "
+    strPS = strPS & "Write-Host $l -NoNewline -ForegroundColor Gray; "
+    strPS = strPS & "Write-Host $v "
+    strPS = strPS & "}; "
+
+    ' --- 時間整形関数 Format-Span（hh:mm:ss、24 時間を超えても時間数で表示） ---
+    strPS = strPS & "function Format-Span($d) { "
+    strPS = strPS & "('{0:00}:{1:00}:{2:00}' -f [int][Math]::Floor($d.TotalHours), $d.Minutes, $d.Seconds) "
+    strPS = strPS & "}; "
+
+    ' --- (3) 表示領域を確保し、0% で初期描画 ---
+    ' 集計メッセージとバーの間に空行を 1 行入れる
+    strPS = strPS & "Write-Host ''; "
+    ' バー用の 3 行 + 経過時間用の 1 行 = 4 行を確保
+    strPS = strPS & "Write-Host ''; Write-Host ''; Write-Host ''; Write-Host ''; "
+    strPS = strPS & "$top = [Console]::CursorTop - 4; "
+    ' 描画中はカーソルを非表示にしてちらつきを防ぐ
+    strPS = strPS & "[Console]::CursorVisible = $false; "
+    strPS = strPS & "Show-Bar 0 $t 0; "
+
+    ' --- (4) 本番コピー：バックグラウンド起動 + ログ監視 ---
+    ' $st      = 本番コピーの開始時刻（ログファイル名にも使う）
+    ' $pj      = 案件番号（ログファイル名の先頭部分）
+    ' $logName = ログファイル名 案件番号_yyyymmddhhmmss.log
+    ' $logPath = ローカルのログファイルのフルパス（robocopy の /UNILOG 出力先 兼 進捗の読み取り元）
+    ' $remPath = 共有フォルダ側のログファイルのフルパス
+    ' $q       = 二重引用符（[char]34）。パスに空白があっても壊れないよう robocopy の引数で使う
+    ' $ra      = robocopy に渡す引数全体（末尾に /UNILOG を付ける）
+    ' $rx      = サマリー行（項目名 + 数値 6 列）に一致する正規表現
+    ' ※ /UNILOG は Unicode(UTF-16)で出力されるため、日本語・ベトナム語のファイル名(エラー行に出る場合)も文字化けしない
+    ' ※ 項目名は言語依存(Bytes / バイト 等)のため、数値 6 列の並びだけで判定する
+    strPS = strPS & "$q = [char]34; "
+    strPS = strPS & "$rx = '^\s*[^\d\s].*?[:：]?\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$'; "
+    ' $sumRows = サマリー各行の「コピー済み」列 / $sumFail = 「失敗」列 / $sumMis = 「不一致」列
+    strPS = strPS & "$rc = 16; $en = $null; $i = 0; $sumRows = @(); $sumFail = @(); $sumMis = @(); "
+
+    ' 開始時刻・経過時間の起点：本番コピーを始める直前に記録（集計時間は含めない）
+    strPS = strPS & "$st = Get-Date; "
+    strPS = strPS & "$sw = [Diagnostics.Stopwatch]::StartNew(); "
+
+    ' ログファイル名とパスを作成（案件番号 + 開始時刻 yyyyMMddHHmmss）
+    ' 案件番号：コピー元 → コピー先の順に、パス内の「FEV-年-英数字-数字」形式（例: FEV-2026-DEV-0065）を探す
+    strPS = strPS & "$pj = ''; "
+    strPS = strPS & "foreach ($pp in @($src, $dst)) { if (-not $pj -and $pp -match 'FEV-\d{4}-[A-Za-z0-9]+-\d+') { $pj = $matches[0] } }; "
+    ' 見つからない場合はコピー元の最下位フォルダ名を使う（それも取れなければ 'robocopy'）
+    strPS = strPS & "if (-not $pj) { $pj = Split-Path -Leaf $src }; "
+    ' ファイル名に使えない文字は _ に置換する
+    strPS = strPS & "foreach ($c in [IO.Path]::GetInvalidFileNameChars()) { $pj = $pj.Replace([string]$c, '_') }; "
+    strPS = strPS & "if (-not $pj) { $pj = 'robocopy' }; "
+    strPS = strPS & "$logName = $pj + '_' + $st.ToString('yyyyMMddHHmmss') + '.log'; "
+    strPS = strPS & "$logPath = $logDir.TrimEnd('\') + '\' + $logName; "
+    strPS = strPS & "$remPath = $remDir.TrimEnd('\') + '\' + $logName; "
+
+    ' ログなしモードのとき：進捗表示に使う robocopy の出力先を、一時フォルダの一時ファイルに切り替える
+    '   （C:\Work\robocopy には何も残さない。一時ファイルはコピー終了後に削除する）
+    strPS = strPS & "if ($skipLog) { $logPath = Join-Path $env:TEMP ('robocopy_tmp_' + [guid]::NewGuid().ToString('N') + '.log') }; "
+
+    ' robocopy の標準出力の受け皿（一時ファイル）
+    '   /UNILOG 指定時、robocopy は画面に「ログ ファイル : パス」を出力するため、
+    '   標準出力を一時ファイルへ逃がして画面に出さないようにする（内容は使わず、終了後に削除する）
+    strPS = strPS & "$tmpOut = Join-Path $env:TEMP ('robocopy_out_' + [guid]::NewGuid().ToString('N') + '.txt'); "
+    strPS = strPS & "$ra = $q + $src + $q + ' ' + $q + $dst + $q + ' ' + $ro + ' /UNILOG:' + $q + $logPath + $q; "
+
+    ' robocopy をバックグラウンドで起動（出力は /UNILOG のログファイルへ）
+    ' ログ保存先を用意できなかった場合は起動せず、起動失敗と同じ扱い（$pr = $null）にする
+    ' 起動に失敗した場合は $pr = $null とし、後で「コピー失敗」として表示する
+    strPS = strPS & "try { if (-not $logReady) { throw 'log folder' }; $pr = Start-Process -FilePath 'robocopy.exe' -ArgumentList $ra -NoNewWindow -RedirectStandardOutput $tmpOut -PassThru -ErrorAction Stop } catch { $pr = $null }; "
+
+    strPS = strPS & "if ($pr) { "
+    ' プロセスハンドルを保持（終了コードを確実に取得するため）
+    strPS = strPS & "$null = $pr.Handle; "
+    ' $lastRead = 最後にログを読んだ時刻(ms)。大きな負の値にして最初のループで必ず 1 回読む
+    ' $lastSec  = 最後に表示した経過秒。-1 にして最初のループで必ず描画する
+    ' $lastCnt   = 前回読んだログの行数 / $lastChg = ログの行数が最後に変わった時刻(ms)
+    ' $stuck     = 調べた未完了ファイルのパス / $sp,$ah = 調査用の別スレッド(runspace)と完了待ちハンドル
+    ' $lastScan  = 最後に調査を始めた時刻(ms)
+    strPS = strPS & "$lastRead = -100000; $lastSec = -1; $ec = 0; $lastCnt = -1; $lastChg = 0; $stuck = @(); $sp = $null; $ah = $null; $lastScan = -100000; "
+    strPS = strPS & "while ($true) { "
+
+    ' 終了判定を「ログを読む前」に行う（終了後に最後の読み取りを必ず 1 回行うため）
+    strPS = strPS & "$done = $pr.HasExited; "
+
+    ' --- ログ読み取り：前回から LOG_READ_MS 以上経過したとき、または終了したときだけ実行 ---
+    strPS = strPS & "if ($done -or ($sw.ElapsedMilliseconds - $lastRead -ge " & LOG_READ_MS & ")) { "
+    strPS = strPS & "$lastRead = $sw.ElapsedMilliseconds; "
+    ' 読み取りに失敗した場合(書き込み中のロック等)は $new = $null のままにし、前回の件数を保持する
+    ' /UNILOG のファイルは UTF-16 なので -Encoding Unicode で読む
+    ' ※ 終了後の最後の読み取りで得た $new（ログ全行）は、後でログを整える処理でも再利用する
+    strPS = strPS & "$new = $null; "
+    strPS = strPS & "if (Test-Path -LiteralPath $logPath) { try { $new = @(Get-Content -LiteralPath $logPath -Encoding Unicode -ErrorAction Stop) } catch { $new = $null } }; "
+
+    ' robocopy 終了後の最後の読み取りだけ：サマリー（数値 6 列の行が 3 行以上）が見つからない、
+    ' または読み取りに失敗した場合は、1 秒待って最大 SUM_RETRY 回まで読み直す
+    '   （ウイルス対策ソフトによるログの一時ロックなどで、最後の読み取りに失敗するのを救済するため）
+    '   ・サマリーが読めた場合は一度も待たないため、通常のコピーでは待ち時間は増えない
+    '   ・読み直しに失敗した場合は、直前に読めた内容($new)を保持する
+    strPS = strPS & "if ($done) { $rt = 0; while ($rt -lt " & SUM_RETRY & " -and ($null -eq $new -or @($new | Where-Object { $_ -match $rx }).Count -lt 3)) { "
+    strPS = strPS & "Start-Sleep -Seconds 1; $rt++; "
+    strPS = strPS & "if (Test-Path -LiteralPath $logPath) { try { $new = @(Get-Content -LiteralPath $logPath -Encoding Unicode -ErrorAction Stop) } catch { } } "
+    strPS = strPS & "} }; "
+
+    strPS = strPS & "if ($null -ne $new) { "
+    ' ログの行数が変わったら「更新あり」とみなし、更新なしの計測と未完了ファイルの表示をリセットする
+    strPS = strPS & "if ($new.Count -ne $lastCnt) { $lastCnt = $new.Count; $lastChg = $sw.ElapsedMilliseconds; $stuck = @() }; "
+
+    ' ログ全体から、処理済み件数・エラー行・サマリー値を数え直す
+    ' $ec = エラー行の数 / $skipNext = 次の行がエラーの説明文か / $seen = 数え済みのファイル行（再試行による重複カウントを防ぐ）
+    strPS = strPS & "$i = 0; $errs = @(); $sumRows = @(); $sumFail = @(); $sumMis = @(); $inSum = $false; $ec = 0; $skipNext = $false; $seen = @{}; "
+    strPS = strPS & "foreach ($l in $new) { "
+    ' 罫線(-----)の行が来たら、以降はサマリー部分とみなす
+    strPS = strPS & "if ($l -match '^-{20,}') { $inSum = $true }; "
+    ' サマリー部分：数値 6 列（合計・コピー済み・スキップ・不一致・失敗・Extras）の行から、
+    ' 「コピー済み」(2 番目)・「不一致」(4 番目)・「失敗」(5 番目)の列を保存
+    strPS = strPS & "if ($inSum) { if ($l -match $rx) { $sumRows += $matches[2]; $sumMis += [int64]$matches[4]; $sumFail += [int64]$matches[5] } } "
+    strPS = strPS & "else { "
+    ' エラー行の判定：robocopy のエラー行の形式「ERROR 32 (0x00000020) ...」だけに一致させる
+    ' （"error" を含むファイル名を誤ってエラー扱いにしないため）
+    ' ※ 「エラー  64 (0x00000040)」のように項目名と番号の間の空白が 2 個の場合があるため \s+ で判定する
+    ' ※ エラー行の次の行（エラーの説明文）も、ファイル数に数えずエラー行として退避する
+    strPS = strPS & "if ($l -match '(ERROR|エラー)\s+\d+\s+\(0x[0-9A-Fa-f]+\)') { $errs += $l; $ec++; $skipNext = $true } "
+    strPS = strPS & "elseif ($skipNext -and $l.Trim()) { $errs += $l; $skipNext = $false } "
+    ' 空行と *EXTRA 行（コピー先にのみ存在するファイル）を除き、1 行 = 1 ファイルとしてカウント
+    ' 再試行時は、同じファイル行の末尾に「5 秒間待機しています...」「再試行しています...」が付いて再出力される。
+    ' その部分を除いた文字列で、同じファイルを 1 回だけ数える
+    strPS = strPS & "elseif ($l.Trim() -and $l -notmatch '\*EXTRA') { "
+    strPS = strPS & "$key = ($l -replace '(\d+\s*秒間待機しています|Waiting\s+\d+\s+seconds)\.\.\.\s*$', '') -replace '(再試行しています|Retrying)\.\.\.\s*$', ''; "
+    strPS = strPS & "$key = $key.Trim(); "
+    strPS = strPS & "if (-not $seen.ContainsKey($key)) { $seen[$key] = 1; $i++ } "
+    strPS = strPS & "} "
+    strPS = strPS & "} "
+    strPS = strPS & "}; "
+
+    ' 進捗バーを更新（ログを読んだときだけ）
+    strPS = strPS & "$p = 0; if ($t -gt 0) { $p = [Math]::Min(100, [int](100 * $i / $t)) }; "
+    strPS = strPS & "Show-Bar $i $t $p "
+    strPS = strPS & "} "
+    strPS = strPS & "}; "
+
+    ' --- 経過時間の表示：表示中の「秒」が変わったとき(または終了時)だけ描画 ---
+    ' バーの直下に「コピー中...  hh:mm:ss」を表示（固定幅で前回の表示を上書き）
+    ' --- ログ更新が止まっている時間の監視（通常のコピー中は何もしない＝コピーを遅くしない） ---
+    ' $stallSec = 最後にログの行数が変わってからの経過秒
+    ' STALL_SEC 秒以上止まった場合だけ、コピー先の「未完了ファイル」を別スレッドで調べる（15 秒間隔）
+    '   ・未完了ファイル = コピー先で最終更新日時が（開始時刻 - 5 分）以降のファイル
+    '     （robocopy はファイルのコピーが完了した時点で、更新日時をコピー元の値に戻すため）
+    '   ・調査は別スレッド(runspace)で行うため、コピー先が応答しなくても時計の表示は止まらない
+    '   ・あくまで目安の表示であり、robocopy の停止やファイルの削除などは一切行わない
+    strPS = strPS & "$stallSec = [int][Math]::Floor(($sw.ElapsedMilliseconds - $lastChg) / 1000); "
+    strPS = strPS & "if ($ah -and $ah.IsCompleted) { try { $rr = @($sp.EndInvoke($ah)) } catch { $rr = @() }; $sp.Dispose(); $sp = $null; $ah = $null; if ($stallSec -ge " & STALL_SEC & ") { $stuck = @($rr) } }; "
+    strPS = strPS & "if (-not $done -and -not $ah -and $stallSec -ge " & STALL_SEC & " -and ($sw.ElapsedMilliseconds - $lastScan -ge 15000)) { "
+    strPS = strPS & "$lastScan = $sw.ElapsedMilliseconds; "
+    strPS = strPS & "$sp = [powershell]::Create(); "
+    strPS = strPS & "$null = $sp.AddScript({ param($d, $s) Get-ChildItem -LiteralPath $d -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $s } | Select-Object -First 5 -ExpandProperty FullName }).AddArgument($dst).AddArgument($st.AddMinutes(-5)); "
+    strPS = strPS & "$ah = $sp.BeginInvoke() "
+    strPS = strPS & "}; "
+    strPS = strPS & "$sec = [int][Math]::Floor($sw.Elapsed.TotalSeconds); "
+    strPS = strPS & "if ($sec -ne $lastSec -or $done) { "
+    strPS = strPS & "$lastSec = $sec; "
+    strPS = strPS & "[Console]::SetCursorPosition(0, $top + 3); "
+    ' エラー行を検出している間・ログ更新が止まっている間は、同じ行に黄色で状況を表示する
+    '   [エラー n 件]        = ログ中のエラー行の数（再試行で待機中のことがある）
+    '   [更新なし n秒: 名前] = ログが n 秒更新されていない。名前は調べた未完了ファイル（分かる場合のみ）
+    '   ※ 大きなファイル 1 つをコピー中でもログは更新されないため、その場合も表示される（異常とは限らない）
+    strPS = strPS & "$cm = 'コピー中...  ' + (Format-Span $sw.Elapsed); $cc = 'Cyan'; "
+    strPS = strPS & "if ($ec -gt 0) { $cm += '  [エラー ' + $ec + ' 件]'; $cc = 'Yellow' }; "
+    strPS = strPS & "if ($stallSec -ge " & STALL_SEC & ") { $cm += '  [更新なし ' + $stallSec + '秒'; if ($stuck.Count -gt 0) { $nm = Split-Path -Leaf $stuck[0]; if ($nm.Length -gt 20) { $nm = $nm.Substring(0, 20) }; $cm += ': ' + $nm }; $cm += ']'; $cc = 'Yellow' }; "
+    strPS = strPS & "if ($cm.Length -gt 70) { $cm = $cm.Substring(0, 70) }; "
+    strPS = strPS & "Write-Host ($cm.PadRight(70)) -ForegroundColor $cc -NoNewline "
+    strPS = strPS & "}; "
+
+    ' 終了していればループを抜ける。そうでなければ 0.2 秒待って繰り返す（時計の確認間隔）
+    strPS = strPS & "if ($done) { break }; "
+    strPS = strPS & "Start-Sleep -Milliseconds 200 "
+    strPS = strPS & "}; "
+
+    ' 終了コード・完了時刻（プロセスの終了時刻）を取得
+    strPS = strPS & "$pr.WaitForExit(); "
+    strPS = strPS & "$rc = $pr.ExitCode; "
+    strPS = strPS & "if ($null -eq $rc) { $rc = 16 }; "
+    strPS = strPS & "$en = $pr.ExitTime "
+    strPS = strPS & "}; "
+
+    ' 完了時刻が取得できない場合は現在時刻で代用
+    ' ※ 完了時刻・所要時間は robocopy の終了時点で確定し、この後のログコピーの時間は含めない
+    strPS = strPS & "if (-not $en -or $en -lt $st) { $en = Get-Date }; "
+
+    ' 所要時間(hh:mm:ss)
+    strPS = strPS & "$dus = Format-Span ($en - $st); "
+
+    ' 日時表示用の文字列（区切り文字を固定するため / と : をエスケープ）
+    strPS = strPS & "$sts = $st.ToString('yyyy\/MM\/dd HH\:mm\:ss'); "
+    strPS = strPS & "$ens = $en.ToString('yyyy\/MM\/dd HH\:mm\:ss'); "
+
+    ' コピー容量：サイズに応じて単位（GB / MB / KB / bytes）を自動で切り替える
+    '   （小さいファイルが「0.0 MB」と表示されるのを防ぐため）
+    strPS = strPS & "if ($sumRows.Count -ge 3) { $b = [double]$sumRows[2]; if ($b -ge 1GB) { $sz = ('{0:N2} GB' -f ($b / 1GB)) } elseif ($b -ge 1MB) { $sz = ('{0:N1} MB' -f ($b / 1MB)) } elseif ($b -ge 1KB) { $sz = ('{0:N2} KB' -f ($b / 1KB)) } else { $sz = ('{0:N0} bytes' -f $b) } } else { $sz = '取得不可' }; "
+
+    ' --- コピー結果の厳密な判定（「成功と表示したのにファイルが足りない」を防ぐ） ---
+    ' $copyOk = 次をすべて満たす場合のみ True
+    '   ・robocopy を起動でき、終了コードが 0~7
+    '   ・サマリーを読み取れた（ディレクトリ・ファイル・バイトの 3 行）
+    '   ・サマリーの「失敗」「不一致」の列の合計が 0
+    ' $why = 失敗と判定した理由 / $failList = コピーできなかったファイル（エラー行から取り出したパス）
+    strPS = strPS & "$bad = 0; foreach ($v in (@($sumFail) + @($sumMis))) { $bad += $v }; "
+    strPS = strPS & "$copyOk = ($pr -and $rc -le 7 -and $sumRows.Count -ge 3 -and $bad -eq 0); "
+    strPS = strPS & "if (-not $pr) { $why = 'robocopy を起動できませんでした' } elseif ($rc -gt 7) { $why = 'robocopy が失敗を報告しました (終了コード: ' + $rc + ')' } elseif ($sumRows.Count -lt 3) { $why = 'サマリーを取得できず、結果を確認できません' } elseif ($bad -gt 0) { $why = 'サマリーに失敗または不一致があります (' + $bad + ' 件)' } else { $why = '' }; "
+    ' エラー行「ファイルをコピーしています <パス>」からパスを取り出す（再試行で同じ行が複数回出ても 1 件にまとめる）
+    strPS = strPS & "$failFiles = @{}; "
+    strPS = strPS & "foreach ($e in $errs) { if ($e -match '(ファイルをコピーしています|Copying File)\s+(.+)$') { $failFiles[$matches[2].Trim()] = 1 } }; "
+    strPS = strPS & "$failList = @($failFiles.Keys | Sort-Object); "
+
+    ' --- (5) robocopy 終了後の最終描画とログのコピー ---
+    ' バーは robocopy の結果だけで決める（ログコピーの成否には依存しない）
+    ' 成功時は 100% 固定、失敗時は実際に処理できた割合で表示
+    strPS = strPS & "if ($copyOk) { $p = 100; $i = $t } else { $p = 0; if ($t -gt 0) { $p = [Math]::Min(100, [int](100 * $i / $t)) } }; "
+    strPS = strPS & "Show-Bar $i $t $p; "
+
+    ' ログファイルを共有フォルダへコピーする（robocopy が失敗した場合も、原因調査のためコピーする）
+    '   ・コピー先フォルダが無い場合は作成せず失敗扱い（パス誤り・VPN 未接続の可能性が高いため）
+    '   ・コピー後、コピー先に存在し、サイズがコピー元と一致することを確認して成功とする
+    '   ・ログファイルが作られていない場合(robocopy が起動できなかった等)は失敗扱い
+    strPS = strPS & "$logOk = $false; "
+    ' ※ ログなしモード($skipLog)のときは、ログの整形・共有フォルダへのコピーをすべて省略する
+    strPS = strPS & "if (-not $skipLog -and $pr -and (Test-Path -LiteralPath $logPath)) { "
+    ' 経過時間の行を「ログ転送中...」に切り替える
+    strPS = strPS & "[Console]::SetCursorPosition(0, $top + 3); "
+    strPS = strPS & "Write-Host ('ログ転送中...'.PadRight(30)) -ForegroundColor Cyan -NoNewline; "
+
+    ' ログの内容を「結果のみ」に整える（コピーしたファイルの一覧は残さない）
+    '   ・コピー中は進捗(件数)の計算にファイル行が必要なため、ログにはファイル行が出力されている
+    '   ・ログの全行は、ループ最後の読み取り(robocopy 終了後)で $new に取得済みのため、それを再利用する
+    '     （$new が $null＝最後の読み取りに失敗した場合のみ、ファイルを読み直す）
+    '   ・終了後、最初の罫線(-----)より前（ファイル一覧・ヘッダー部分）を削除し、次の内容を書き戻す
+    '       1 行目 結果(終了コード) / 2 行目 コピー元 / 3 行目 コピー先 / 4 行目 コピーモード /
+    '       5 行目 ファイル数 / 6 行目 完了時刻 / 7 行目 実行ユーザー
+    '       →（コピー失敗のときは、失敗ファイルの行）→（エラー行があれば、その行）→ 罫線(---)以降のサマリー
+    '   ・罫線が見つからない場合は、元のログの内容の先頭に上記の行だけを付ける
+    '   ・書き換えに失敗した場合は、元のログのまま扱う
+    '   ・1 行目はファイルコピー(robocopy)の結果。ログ自体のコピーは、この後に行うため含まれない
+    '   ・ファイル数 = サマリーの「ファイル」行の「コピー済み」列（実際にコピーしたファイル数）
+    '   ・完了時刻 = robocopy の終了時刻（画面の結果欄の「完了時刻」と同じ値）
+    strPS = strPS & "try { "
+    strPS = strPS & "$all = $new; "
+    strPS = strPS & "if ($null -eq $all) { $all = @(Get-Content -LiteralPath $logPath -Encoding Unicode -ErrorAction Stop) }; "
+    strPS = strPS & "$k = -1; "
+    strPS = strPS & "for ($n = 0; $n -lt $all.Count; $n++) { if ($all[$n] -match '^-{20,}') { $k = $n; break } }; "
+    ' 結果：コピー成功/コピー失敗（上の厳密な判定 $copyOk による）+ 終了コード
+    strPS = strPS & "if ($copyOk) { $res = 'コピー成功' } else { $res = 'コピー失敗' }; "
+    ' ファイル数：サマリーの Files 行（2 行目）の Copied 列。読み取れなかった場合は「取得不可」
+    strPS = strPS & "if ($sumRows.Count -ge 2) { $fc = [string]$sumRows[1] } else { $fc = '取得不可' }; "
+    ' 実行ユーザー（ドメイン\ユーザー名、またはPC名\ユーザー名）
+    strPS = strPS & "$usr = $env:USERDOMAIN + '\' + $env:USERNAME; "
+    ' 項目名と値の組。$useLabel が $true のときは「項目名 : 値」、$false のときは値のみを出力する
+    strPS = strPS & "$items = @(@('結果', ($res + ' (終了コード: ' + $rc + ')')), @('コピー元', $src), @('コピー先', $dst), @('コピーモード', $mode), @('ファイル数', $fc), @('完了時刻', $ens), @('実行ユーザー', $usr)); "
+    strPS = strPS & "$hdr = @(); "
+    strPS = strPS & "foreach ($it in $items) { if ($useLabel) { $hdr += ($it[0] + ' : ' + $it[1]) } else { $hdr += [string]$it[1] } }; "
+    ' 罫線の行（robocopy が出力する長い -----）は、ファイルサイズを減らすため「---」の 3 文字に置き換える
+    ' コピーできなかったファイルの一覧（失敗時のみ）を、エラー行の前に出力する
+    strPS = strPS & "$fl = @(); if (-not $copyOk) { foreach ($f in $failList) { $fl += ('コピー失敗: ' + $f) } }; "
+    strPS = strPS & "if ($k -ge 0) { $sum = @($all[$k..($all.Count - 1)]); $sum[0] = '---'; $body = @($fl) + @($errs) + $sum } else { $body = @($fl) + @($all) }; "
+    strPS = strPS & "Set-Content -LiteralPath $logPath -Value ($hdr + $body) -Encoding Unicode -ErrorAction Stop "
+    strPS = strPS & "} catch { }; "
+
+    strPS = strPS & "try { "
+    strPS = strPS & "if (-not (Test-Path -LiteralPath $remDir -PathType Container)) { throw 'remote folder' }; "
+    strPS = strPS & "Copy-Item -LiteralPath $logPath -Destination $remPath -Force -ErrorAction Stop; "
+    strPS = strPS & "if ((Get-Item -LiteralPath $remPath -ErrorAction Stop).Length -eq (Get-Item -LiteralPath $logPath).Length) { $logOk = $true } "
+    strPS = strPS & "} catch { $logOk = $false } "
+    strPS = strPS & "}; "
+
+    ' 結果欄の「ログ出力」に表示する文字列：成功ならコピー先のパス、失敗なら「失敗」
+    ' ログなしモードのときは、ログコピーの成否を判定に使わないため $logOk = $true とする
+    '   （コピー結果の判定 $copyOk だけで コピー成功 / コピー失敗 が決まる）
+    strPS = strPS & "if ($skipLog) { $logOk = $true }; "
+    strPS = strPS & "if ($logOk) { $logTxt = $remPath } else { $logTxt = '失敗' }; "
+
+    ' 経過時間（ログ転送中）の行を空白で消し、カーソルを確保した 4 行の次の行へ移動
+    ' ※ 万一 robocopy が画面に出した行（ログ ファイル : など）が残っていても消えるよう、
+    '    経過時間の行とその次の行を、ウィンドウ幅いっぱいの空白で上書きする
+    strPS = strPS & "$cw = $Host.UI.RawUI.WindowSize.Width - 1; "
+    strPS = strPS & "[Console]::SetCursorPosition(0, $top + 3); "
+    strPS = strPS & "Write-Host (' ' * $cw) -NoNewline; "
+    strPS = strPS & "[Console]::SetCursorPosition(0, $top + 4); "
+    strPS = strPS & "Write-Host (' ' * $cw) -NoNewline; "
+    strPS = strPS & "[Console]::SetCursorPosition(0, $top + 4); "
+    strPS = strPS & "[Console]::CursorVisible = $true; "
+
+    ' robocopy の標準出力用の一時ファイルを削除
+    strPS = strPS & "Remove-Item -LiteralPath $tmpOut -Force -ErrorAction SilentlyContinue; "
+
+    ' ログなしモードのとき：進捗表示用の一時ログファイルを削除
+    strPS = strPS & "if ($skipLog) { Remove-Item -LiteralPath $logPath -Force -ErrorAction SilentlyContinue }; "
+
+    ' ※ ログファイル(ローカル)は、記録として C:\Work\robocopy に残す（削除しない）
+
+    ' バーとエラー/結果欄の間に空行を 1 行入れる
+    strPS = strPS & "Write-Host ''; "
+
+    ' 退避していたエラー行を表示（コピー失敗なら赤、再試行で回復して成功なら黄色の注記付き）
+    strPS = strPS & "$ecol = 'Red'; if ($copyOk) { $ecol = 'Yellow' }; "
+    strPS = strPS & "foreach ($e in $errs) { Write-Host $e -ForegroundColor $ecol }; "
+    strPS = strPS & "if ($copyOk -and $ec -gt 0) { Write-Host ('※ ' + $ec + ' 件のエラーが再試行で回復しました') -ForegroundColor Yellow }; "
+
+    ' 区切り線（ウィンドウ幅に合わせ、最大 60 文字）
+    strPS = strPS & "$rule = '=' * [Math]::Min(60, $Host.UI.RawUI.WindowSize.Width - 1); "
+
+    ' 結果欄：区切り線 → 成功/失敗 → 区切り線 → 詳細情報 → 区切り線
+    '   コピー結果が完全($copyOk) かつ ログコピー成功     → コピー成功（緑）
+    '   コピー結果が完全($copyOk) だが ログコピーのみ失敗 → コピー失敗 (ファイルコピー完了、ログコピーのみ失敗)（赤）
+    '   コピー結果が完全でない                            → コピー失敗（赤）。最後に理由と失敗ファイルを表示
+    strPS = strPS & "Write-Host $rule -ForegroundColor Gray; "
+    strPS = strPS & "if ($copyOk -and $logOk) { "
+    strPS = strPS & "Write-Host ' コピー成功' -ForegroundColor Green "
+    strPS = strPS & "} elseif ($copyOk) { "
+    strPS = strPS & "Write-Host ' コピー失敗 (ファイルコピー完了、ログコピーのみ失敗)' -ForegroundColor Red "
+    strPS = strPS & "} else { "
+    strPS = strPS & "Write-Host ' コピー失敗' -ForegroundColor Red "
+    strPS = strPS & "}; "
+    strPS = strPS & "Write-Host $rule -ForegroundColor Gray; "
+
+    ' 項目名は全角を含むため、コロンの位置が揃うよう空白数を調整
+    strPS = strPS & "Show-Row ' コピー元   : ' $src; "
+    strPS = strPS & "Show-Row ' コピー先   : ' $dst; "
+    strPS = strPS & "Show-Row ' 開始時刻   : ' $sts; "
+    strPS = strPS & "Show-Row ' 完了時刻   : ' $ens; "
+    strPS = strPS & "Show-Row ' 所要時間   : ' $dus; "
+    strPS = strPS & "Show-Row ' コピー容量 : ' $sz; "
+    ' ログ出力の行は、ログなしモードのときは表示しない
+    strPS = strPS & "if (-not $skipLog) { Show-Row ' ログ出力   : ' $logTxt }; "
+    strPS = strPS & "Write-Host $rule -ForegroundColor Gray; "
+
+    ' 失敗時：理由と、コピーできなかったファイル（最大 20 件）を表示
+    strPS = strPS & "if (-not $copyOk) { "
+    strPS = strPS & "Write-Host (' 理由: ' + $why) -ForegroundColor Red; "
+    strPS = strPS & "if ($failList.Count -gt 0) { "
+    strPS = strPS & "Write-Host (' コピーできなかったファイル (' + $failList.Count + ' 件):') -ForegroundColor Red; "
+    strPS = strPS & "foreach ($f in @($failList | Select-Object -First 20)) { Write-Host ('   ' + $f) -ForegroundColor Red }; "
+    strPS = strPS & "if ($failList.Count -gt 20) { Write-Host ('   ... ほか ' + ($failList.Count - 20) + ' 件') -ForegroundColor Red } "
+    strPS = strPS & "} "
+    strPS = strPS & "} "
+
+    ' -Command 引数を閉じる二重引用符
+    strPS = strPS & """"
+
+
+    Dim oShell As Object
+    Set oShell = CreateObject("WScript.Shell")
+    oShell.Run strPS, 1, False   ' WindowStyle=1(通常表示), bWaitOnReturn=False
+    Set oShell = Nothing
+
+    CopyFolderWithRobocopy = True
+    Exit Function
+
+ErrorHandler:
+    MsgBox "エラーが発生しました。" & vbCrLf & Err.Description, _
+           vbCritical + vbOKOnly + vbSystemModal, "警告"
+End Function

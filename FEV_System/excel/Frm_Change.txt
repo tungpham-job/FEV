@@ -1,0 +1,111 @@
+﻿Option Explicit
+
+Private Sub cmdCancel_Click()
+    Unload Me
+End Sub
+
+Private Sub cmdChange_Click()
+
+    ' ==== 入力チェック ====
+    If Not IsDate(txtStartDay.value) Or Not IsDate(txtEndDay.value) Then
+        MsgBox "期間が正しくありません。", _
+               vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Sub
+    End If
+
+    Dim dtFrom As Date
+    Dim dtTo   As Date
+    dtFrom = CDate(txtStartDay.value)
+    dtTo = CDate(txtEndDay.value)
+
+    If dtFrom > dtTo Then
+        MsgBox "開始日は終了日より前の日付を入力してください。", _
+               vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Sub
+    End If
+
+    If Trim(txtOrderNumberOld.value) = "" Or Trim(txtOrderNumberNew.value) = "" Then
+        MsgBox "発注番号を入力してください。", _
+               vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Sub
+    End If
+
+    If Trim(txtOrderNumberOld.value) = Trim(txtOrderNumberNew.value) Then
+        MsgBox "変更前後の発注番号が同じです。", _
+               vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Sub
+    End If
+
+    ' ==== 実行確認 ====
+    Dim strConfirm As String
+    strConfirm = "以下の内容で発注番号を変更します。" & vbCrLf & vbCrLf & _
+                 "期間　　: " & Format(dtFrom, "yyyy/mm/dd") & " ～ " & Format(dtTo, "yyyy/mm/dd") & vbCrLf & _
+                 "変更前　: " & Trim(txtOrderNumberOld.value) & vbCrLf & _
+                 "変更後　: " & Trim(txtOrderNumberNew.value) & vbCrLf & vbCrLf & _
+                 "実行しますか？"
+
+    If MsgBox(strConfirm, vbQuestion + vbYesNo + vbSystemModal, "変更確認") = vbNo Then
+        Exit Sub
+    End If
+
+    ' ==== SP 実行 ====
+    Dim cn         As ADODB.Connection
+    Dim cmd        As ADODB.Command
+    Dim rs         As ADODB.Recordset
+    Dim lngUpdated As Long
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then
+        MsgBox "DB接続に失敗しました。", vbCritical + vbOKOnly + vbSystemModal, "エラー"
+        Exit Sub
+    End If
+
+    On Error GoTo ErrHandle
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_WorkLogs_UpdateHatchuno"
+        .Parameters.Append .CreateParameter("@OldHatchuno", adVarWChar, adParamInput, 100, Trim(txtOrderNumberOld.value))
+        .Parameters.Append .CreateParameter("@NewHatchuno", adVarWChar, adParamInput, 100, Trim(txtOrderNumberNew.value))
+        .Parameters.Append .CreateParameter("@StartDate", adDBDate, adParamInput, , dtFrom)
+        .Parameters.Append .CreateParameter("@EndDate", adDBDate, adParamInput, , dtTo)
+        Set rs = .Execute
+    End With
+
+    lngUpdated = 0
+    If Not rs Is Nothing Then
+        If Not rs.EOF Then lngUpdated = CLng(rs.Fields("updated_count").value)
+    End If
+
+    If lngUpdated > 0 Then
+        MsgBox "発注番号がデータベース上で変更完了しました。" & vbCrLf & _
+           "更新件数: " & lngUpdated & " 件", _
+           vbInformation + vbOKOnly + vbSystemModal, "完了"
+    Else
+        MsgBox "発注番号がデータベース上で変更できません。" & vbCrLf & _
+           "更新件数: " & lngUpdated & " 件", _
+           vbExclamation + vbOKOnly + vbSystemModal, "完了"
+    End If
+
+    GoTo Cleanup
+
+ErrHandle:
+    MsgBox "エラーが発生しました。" & vbCrLf & Err.Description, _
+           vbCritical + vbOKOnly + vbSystemModal, "エラー"
+
+Cleanup:
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    If Not cmd Is Nothing Then Set cmd = Nothing
+    Call ReleaseSharedConnection
+
+End Sub
+
+Private Sub UserForm_Initialize()
+    txtStartDay.value = Format(Date, "YYYY/MM/DD")
+    txtEndDay.value = Format(Date, "YYYY/MM/DD")
+End Sub

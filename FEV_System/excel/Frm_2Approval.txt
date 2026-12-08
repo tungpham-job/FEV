@@ -1,0 +1,1328 @@
+﻿
+Option Explicit
+
+'==============================================================
+' タブボタンクリックイベント
+'==============================================================
+Private tabButtons() As MSForms.CommandButton
+
+'==============================================================================
+' フォーム名: Frm_LeaveApproval
+' 機能      : 休暇申請承認管理
+'==============================================================================
+
+' ListView 列インデックス
+' lstMonth
+Private Const LCM_WEEKDAY As Integer = 1   ' 曜日
+Private Const LCM_STATUS As Integer = 2    ' 休暇承認
+
+' lstLeaveRegister
+Private Const LCR_NAME As Integer = 1      ' 名前
+Private Const LCR_REASON As Integer = 2    ' 理由
+Private Const LCR_TYPE As Integer = 3      ' 種別
+Private Const LCR_OFDAY As Integer = 4     ' 区分
+Private Const LCR_APPSTATUS As Integer = 5 ' 承認状態
+Private Const LCR_REJECTREASON As Integer = 6  ' 却下理由
+
+' lstOTRegister
+Private Const LCO_NAME        As Integer = 1      ' 名前
+Private Const LCO_HATCHUNO    As Integer = 2      ' 発注番号
+Private Const LCO_COMMENT     As Integer = 3      ' コメント
+Private Const LCO_OTTYPE      As Integer = 4      ' 作業種別
+Private Const LCO_HOURS       As Integer = 5      ' 残業時間
+Private Const LCO_APPSTATUS   As Integer = 6      ' 承認状態
+Private Const LCO_REJECTREASON As Integer = 7     ' 却下理由
+
+' モジュール変数
+Private m_intCurrentFilter As Integer      ' 現在のフィルター (-1=全て 0=申請中 1=承認 2=却下)
+Private m_strApprover As String            ' 承認者名
+
+
+Private Sub btnTab1_Click()
+    '休暇承認のページ
+    Call ShowTab(0)
+    
+    m_intCurrentFilter = 0  ' デフォルト: 申請中
+    optFilterAll.value = False
+    optFilterPending.value = True
+    optFilterApproved.value = False
+    optFilterRejected.value = False
+    
+    Call ReplaceListViewPositions(lstOTRegister)
+    
+    Call UpdateInitPage
+End Sub
+
+Private Sub btnTab2_Click()
+    '残業承認のページ
+    Call ShowTab(1)
+    
+    m_intCurrentFilter = 0  ' デフォルト: 申請中
+    optFilterAll.value = False
+    optFilterPending.value = True
+    optFilterApproved.value = False
+    optFilterRejected.value = False
+        
+    Call ReplaceListViewPositions(lstLeaveRegister)
+    
+    Call UpdateInitPage
+    
+End Sub
+
+
+'==============================================================
+' プロシージャ: ShowTab
+'==============================================================
+Private Sub ShowTab(tabIndex As Integer)
+    
+    Dim i As Integer
+    
+    ' MultiPageを切り替え
+    MultiPage1.value = tabIndex
+    
+    ' すべてのタブボタンの色を更新
+    For i = 0 To UBound(tabButtons)
+        If i = tabIndex Then
+            ' 選択されたボタン
+            tabButtons(i).BackColor = COLOR_BTN_YELLOWLIGHT
+            tabButtons(i).ForeColor = vbRed
+        Else
+            ' 選択されていないボタン
+            tabButtons(i).BackColor = COLOR_BTN_GRAYLIGHT
+            tabButtons(i).ForeColor = COLOR_MOJI_GRAY
+        End If
+    Next i
+    
+End Sub
+
+Private Sub InitPage1()
+
+    'Page1: 休暇承認の情報をロード
+    Call InitListViewMonth
+    Call InitListViewLeaveRegister
+    
+    ' 月カレンダーをロード (休暇用)
+    Call LoadLeaveMonthCalendar
+    Call LoadLeaveAllByStatus(0)  ' 申請中: 全期間
+    
+    tglCheckAll.Caption = "全選択"
+
+End Sub
+
+Private Sub InitPage2()
+    
+    ' Page2: 残業承認の情報をロード
+    Call InitListViewMonth
+    Call InitListViewOTRegister
+    
+    ' cmbDepartment 初期化
+    Call InitCmbDepartment
+    
+    ' 月カレンダーをロード (残業用)
+    Call LoadOtMonthCalendar
+    Call LoadOtAllByStatus(0)  ' 申請中: 全期間
+    
+    tglOTCheckAll.Caption = "全選択"
+    
+End Sub
+
+Private Sub InitCmbDepartment()
+    Dim dict As Object
+    Dim arr, i
+    
+    Set dict = CreateObject("Scripting.Dictionary")
+    
+    arr = Range("SP_DEPART").Columns(3).Value2
+    For i = 1 To UBound(arr, 1)
+        If Len(arr(i, 1)) > 0 Then
+            If Not dict.Exists(arr(i, 1)) Then
+                dict.Add arr(i, 1), Nothing
+            End If
+        End If
+    Next i
+    cmbDepartment.List = dict.keys
+    cmbDepartment.ListIndex = 0
+End Sub
+
+Private Sub UpdateInitPage()
+    Dim rCell As Range
+
+    Select Case MultiPage1.value
+        Case 0
+            Call InitPage1
+            
+            Label16.Visible = False
+            cmbDepartment.Visible = False
+            
+            With cmbRejectReason
+                .Clear
+                For Each rCell In SP.Range("SP_REJECTREASON").Cells
+                    .AddItem (rCell.value)
+                Next rCell
+                .ListIndex = 0
+            End With
+
+        Case 1
+            Call InitPage2
+            
+            Label16.Visible = True
+            cmbDepartment.Visible = True
+            
+            With cmbOTRejectReason
+                .Clear
+                For Each rCell In SP.Range("SP_REJECTREASON").Cells
+                    .AddItem (rCell.value)
+                Next rCell
+                .ListIndex = 0
+            End With
+            
+    End Select
+    
+End Sub
+
+Private Sub lstOTRegister_DblClick()
+    If lstOTRegister.SelectedItem Is Nothing Then Exit Sub
+    
+    Dim strColOrderNum As String
+    strColOrderNum = lstOTRegister.SelectedItem.SubItems(LCO_HATCHUNO)
+    
+    Dim strWorkId As String
+    strWorkId = CStr(lstOTRegister.SelectedItem.Tag)
+    
+    ' 発注番号の有無で分岐
+    Dim strOrderCode As String
+    If InStr(ORDERNUMBER_KEY1 & "," & ORDERNUMBER_KEY2, Left(strColOrderNum, 3)) > 0 Then
+        strOrderCode = strColOrderNum
+    End If
+    
+    With Frm_JobDetails
+        .lbComment.Caption = lstOTRegister.SelectedItem.SubItems(LCO_COMMENT)
+        If Len(Trim(strOrderCode)) > 0 Then
+            ' 発注番号あり → 発注詳細を表示
+            .lbOrderNumber.Caption = strOrderCode
+            .lbIdNumber.Caption = ""
+        Else
+            ' 他の作業 (hatchuno='') → work_id で詳細を表示
+            .lbOrderNumber.Caption = ""
+            .lbIdNumber.Caption = strWorkId
+        End If
+        .Show
+    End With
+End Sub
+
+Private Sub UserForm_Activate()
+    m_strApprover = lbLoginInfo.Caption
+    
+    '承認待ちがある場合、通知を表示
+    Call UpdatePendingStatusToForm
+End Sub
+
+Private Sub UserForm_Initialize()
+    Call CenterFormOnExcelWindow(Me, 0, 0)
+    
+    Call RefreshEmployeeNamesCache
+    
+    Load Me
+    
+    ' タブボタンを配列に登録
+    MultiPage1.Style = fmTabStyleNone
+    ReDim tabButtons(0 To 1)
+    Set tabButtons(0) = btnTab1
+    Set tabButtons(1) = btnTab2
+    Call ShowTab(0) ' 最初のタブを表示
+    
+    lbLoginInfo.Caption = GetCurrentLoginInfo
+    
+    dtpDate.value = Format(Date, "YYYY/MM/DD")
+    
+    m_intCurrentFilter = 0  ' デフォルト: 申請中
+    optFilterAll.value = False
+    optFilterPending.value = True
+    optFilterApproved.value = False
+    optFilterRejected.value = False
+    
+    Call UpdateInitPage
+    
+End Sub
+
+Private Sub btnCancel_Click()
+    Unload Me
+End Sub
+
+Private Sub dtpDate_Change()
+    lbSelectedDate.Caption = "選択日: (" & dtpDate & ")"
+
+    m_intCurrentFilter = 0  ' デフォルト: 申請中
+    optFilterAll.value = False
+    optFilterPending.value = True
+    optFilterApproved.value = False
+    optFilterRejected.value = False
+    
+    If MultiPage1.value = 0 Then
+        '休暇用のカレンダーをロード
+        Call LoadLeaveMonthCalendar
+        
+        '月全体の休暇情報をロード
+        ' 申請中: 全期間の休暇申請をロード
+        Call LoadLeaveAllByStatus(0)
+        
+    ElseIf MultiPage1.value = 1 Then
+        '残業用のカレンダーをロード
+        Call LoadOtMonthCalendar
+
+        ' 申請中: 全期間の残業申請をロード
+        Call LoadOtAllByStatus(0)
+        
+    End If
+    
+End Sub
+
+Private Sub UpdatePendingStatusToForm()
+    '承認待ちがある場合、通知を承認フォームで表示
+    Dim strMes As String
+    lbPendingNotification.Visible = False
+    If GET_PENDINGSQL_ALL(strMes, True) Then
+        lbPendingNotification.Caption = strMes
+        lbPendingNotification.Visible = True
+    End If
+End Sub
+
+'==============================================================================
+' イベント: OptionButton_Click (フィルター変更)
+' 変更    : 月全体の申請をロード
+'==============================================================================
+Private Sub optFilterPending_Click()
+    m_intCurrentFilter = 0  ' 申請中
+
+    If MultiPage1.value = 0 Then
+        ' 全期間の申請中の休暇申請をロード
+        ' 全期間の申請中の休暇申請をロード
+        Call LoadLeaveAllByStatus(0)
+
+    ElseIf MultiPage1.value = 1 Then
+        ' 全期間の申請中の残業申請をロード
+        Call LoadOtAllByStatus(0)
+
+    End If
+End Sub
+
+Private Sub optFilterApproved_Click()
+    m_intCurrentFilter = 1  ' 承認済
+
+    If MultiPage1.value = 0 Then
+        '月全体の休暇情報をロード
+        Call LoadLeaveRequestsByMonth
+        
+    ElseIf MultiPage1.value = 1 Then
+        '月全体の残業情報をロード
+        Call LoadOtRequestsByMonth
+
+    End If
+End Sub
+
+Private Sub optFilterRejected_Click()
+    m_intCurrentFilter = 2  ' 却下
+
+    If MultiPage1.value = 0 Then
+        ' 全期間の却下休暇申請をロード
+        Call LoadLeaveAllByStatus(2)
+
+    ElseIf MultiPage1.value = 1 Then
+        ' 全期間の却下残業申請をロード
+        Call LoadOtAllByStatus(2)
+
+    End If
+End Sub
+
+Private Sub optFilterAll_Click()
+    m_intCurrentFilter = -1  ' 全て
+
+    If MultiPage1.value = 0 Then
+        ' 全期間の全ステータス休暇申請をロード
+        Call LoadLeaveAllByStatus(-1)
+
+    ElseIf MultiPage1.value = 1 Then
+        ' 全期間の全ステータス残業申請をロード
+        Call LoadOtAllByStatus(-1)
+
+    End If
+End Sub
+
+
+
+'★★★★★★★★★★★★★★★★★ PAGE1: 休暇承認の分  ★★★★★★★★★★★★★★★★★
+
+'==============================================================================
+' プロシージャ: InitListViewMonth
+' 機能        : lstMonth の初期化
+'==============================================================================
+Private Sub InitListViewMonth()
+    
+    With lstMonth
+        .View = lvwReport
+        .MultiSelect = False
+        .HideSelection = False
+        .LabelEdit = lvwManual
+        .FullRowSelect = True
+        .Gridlines = True
+        
+        .ColumnHeaders.Clear
+        .ColumnHeaders.Add , , "日付", 100
+        .ColumnHeaders.Add , , "曜日", 40
+        .ColumnHeaders.Add , , "休暇承認", 250
+    End With
+    
+End Sub
+
+
+'==============================================================================
+' プロシージャ: InitListViewLeaveRegister
+' 機能        : lstLeaveRegister の初期化
+'==============================================================================
+Private Sub InitListViewLeaveRegister()
+    
+    With lstLeaveRegister
+        .View = lvwReport
+        .MultiSelect = True
+        .HideSelection = True
+        .LabelEdit = lvwManual
+        .FullRowSelect = True
+        .Gridlines = True
+        .CheckBoxes = True
+        
+        .ColumnHeaders.Clear
+        .ColumnHeaders.Add , , "日付", 60
+        .ColumnHeaders.Add , , "名前", 170
+        .ColumnHeaders.Add , , "理由", 50
+        .ColumnHeaders.Add , , "種別", 50
+        .ColumnHeaders.Add , , "区分", 50
+        .ColumnHeaders.Add , , "承認状態", 70
+        .ColumnHeaders.Add , , "却下理由", 180
+    End With
+    
+End Sub
+
+
+'==============================================================================
+' イベント: lstMonth_Click
+' 機能    : カレンダーで日付を選択
+'==============================================================================
+Private Sub lstMonth_Click()
+    
+    If lstMonth.SelectedItem Is Nothing Then Exit Sub
+    
+    ' 選択日を取得
+    Dim strDate As String
+    strDate = lstMonth.SelectedItem.Tag
+    
+    If IsDate(strDate) Then
+        dtpDate.value = strDate
+        
+        m_intCurrentFilter = -1  ' 全て
+        optFilterAll.value = True
+        optFilterPending.value = False
+        optFilterApproved.value = False
+        optFilterRejected.value = False
+        
+        ' Page に応じて分岐
+        ' 選択日の申請一覧をロード
+        If MultiPage1.value = 0 Then
+            Call LoadLeaveRequestsByDate
+            
+        ElseIf MultiPage1.value = 1 Then
+            Call LoadOtRequestsByDate
+            
+        End If
+        
+        lbSelectedDate.Caption = "選択日: (" & dtpDate & ")"
+    End If
+    
+End Sub
+
+'==============================================================================
+' プロシージャ: LoadLeaveRequestsByDate
+' 機能        : 選択日の申請一覧をロード (日付指定)
+'==============================================================================
+Private Sub LoadLeaveRequestsByDate()
+    
+    ' ListView クリア
+    lstLeaveRegister.ListItems.Clear
+    
+    ' フィルター取得
+    Dim intStatus As Integer
+    intStatus = m_intCurrentFilter
+    
+    ' DB から取得 (日付指定)
+    Dim rs As ADODB.Recordset
+    Set rs = Leave_GetByDateAndStatus(dtpDate, intStatus)
+    
+    If rs Is Nothing Then Exit Sub
+    If rs.EOF Then
+        rs.Close
+        Set rs = Nothing
+        Exit Sub
+    End If
+    
+    ' ListView に追加
+    Call PopulateLeaveRequests(rs)
+    
+    rs.Close
+    Set rs = Nothing
+    
+End Sub
+
+'==============================================================================
+' プロシージャ: LoadLeaveRequestsByMonth
+' 機能        : 月全体の申請一覧をロード (全日付)
+'==============================================================================
+Private Sub LoadLeaveRequestsByMonth()
+    
+    ' ListView クリア
+    lstLeaveRegister.ListItems.Clear
+    
+    ' 年月を取得
+    Dim strYearMonth As String
+    strYearMonth = Format(dtpDate, "YYYY-MM")
+    
+    ' フィルター取得
+    Dim intStatus As Integer
+    intStatus = m_intCurrentFilter
+    
+    ' DB から取得 (月指定)
+    Dim rs As ADODB.Recordset
+    Set rs = Leave_GetByMonthAndStatus(strYearMonth, intStatus)
+    
+    If rs Is Nothing Then Exit Sub
+    If rs.EOF Then
+        lbSelectedDate.Caption = "選択日: 月全体"
+    Else
+        ' ListView に追加
+        Call PopulateLeaveRequests(rs)
+        lbSelectedDate.Caption = "選択日: 月全体 (" & strYearMonth & ")"
+    End If
+    
+    rs.Close
+    Set rs = Nothing
+    
+    tglCheckAll.value = False
+End Sub
+
+'==============================================================================
+' プロシージャ: LoadLeaveAllByStatus
+' 機能        : 全期間の休暇申請をロード (ステータス指定)
+' 引数        : intStatus -1=全て / 0=申請中 / 1=承認済 / 2=却下
+'==============================================================================
+Private Sub LoadLeaveAllByStatus(intStatus As Integer)
+
+    lstLeaveRegister.ListItems.Clear
+
+    Dim rs As ADODB.Recordset
+    Set rs = Leave_GetAllByStatus(intStatus)
+
+    If rs Is Nothing Then Exit Sub
+    If rs.EOF Then
+        lbSelectedDate.Caption = FilterLabel(intStatus) & ": 全期間"
+        rs.Close
+        Set rs = Nothing
+        Exit Sub
+    End If
+
+    Call PopulateLeaveRequests(rs)
+    lbSelectedDate.Caption = FilterLabel(intStatus) & ": 全期間"
+
+    rs.Close
+    Set rs = Nothing
+
+    tglCheckAll.value = False
+End Sub
+
+'==============================================================================
+' 関数名  : FilterLabel
+' 機能    : フィルター値を表示用文字列に変換する
+'==============================================================================
+Private Function FilterLabel(intStatus As Integer) As String
+    Select Case intStatus
+        Case 0:    FilterLabel = "申請中"
+        Case 1:    FilterLabel = "承認済"
+        Case 2:    FilterLabel = "却下"
+        Case Else: FilterLabel = "全て"
+    End Select
+End Function
+
+
+'==============================================================================
+' プロシージャ: PopulateLeaveRequests
+' 機能        : Recordset から ListView にデータを追加
+' 変更        : 社員名を Excel から取得 (エンコーディング問題を回避)
+'==============================================================================
+Private Sub PopulateLeaveRequests(rs As ADODB.Recordset)
+    
+    Dim oItem As ListItem
+    Dim lngLeaveId As Long
+    Dim strDate As String
+    Dim strEmployeeNo As String
+    Dim strEmployeeName As String
+    Dim strReason As String
+    Dim strType As String
+    Dim strOfday As String
+    Dim strAppStatus As String
+    Dim intSt As Integer
+    Dim strRejectReason As String
+    
+    Do While Not rs.EOF
+        lngLeaveId = CLng(rs("leave_id").value)
+        strDate = Format(CDate(rs("leave_date").value), "MM/DD")
+        strEmployeeNo = CStr(rs("employee_no").value)
+        
+        ' 社員名を Excel から取得 (Database encoding 問題を回避)
+        strEmployeeName = GetEmployeeNameFromExcel(m_dictEmployeeNamesVN2, 処理データ.OFFSET_NAMEVN2, strEmployeeNo)
+        
+        strReason = NzStr(rs("reason").value)
+        strType = CStr(rs("leave_type_label").value)
+        strOfday = CStr(rs("leave_ofday_label").value)
+        strAppStatus = CStr(rs("status_label").value)
+        intSt = CInt(rs("status").value)
+        strRejectReason = NzStr(rs("reject_reason").value)
+        
+        Set oItem = lstLeaveRegister.ListItems.Add(, , strDate)
+        oItem.SubItems(LCR_NAME) = strEmployeeName
+        oItem.SubItems(LCR_REASON) = strReason
+        oItem.SubItems(LCR_TYPE) = strType
+        oItem.SubItems(LCR_OFDAY) = strOfday
+        oItem.SubItems(LCR_APPSTATUS) = strAppStatus
+        oItem.SubItems(LCR_REJECTREASON) = strRejectReason
+        
+        ' 状態別に色分け
+        Select Case intSt
+            Case 0 ' 申請中
+                Call SetListViewRowColor(lstLeaveRegister, oItem, vbBlue)
+            Case 1 ' 承認済
+                Call SetListViewRowColor(lstLeaveRegister, oItem, COLOR_MOJI_GREEN)
+            Case 2 ' 却下
+                Call SetListViewRowColor(lstLeaveRegister, oItem, vbMagenta)
+        End Select
+        
+        ' Tag に leave_id を格納
+        oItem.Tag = lngLeaveId
+        
+        rs.MoveNext
+    Loop
+    
+End Sub
+
+'==============================================================================
+' プロシージャ: LoadLeaveMonthCalendar
+' 機能        : 月カレンダーをロード
+'==============================================================================
+Private Sub LoadLeaveMonthCalendar()
+    If Not IsDate(dtpDate.value) Then Exit Sub
+    
+    ' ListView クリア
+    lstMonth.ListItems.Clear
+    
+    Dim dtBase  As Date
+    Dim dtFirst As Date
+    Dim dtLast  As Date
+    dtBase = CDate(dtpDate.value)
+    dtFirst = DateSerial(year(dtBase), Month(dtBase), 1)
+    dtLast = DateSerial(year(dtBase), Month(dtBase) + 1, 0)
+    
+    ' 年月を YYYY-MM 形式で取得
+    Dim strYearMonth As String
+    strYearMonth = Format(dtBase, "YYYY-MM")
+    
+    ' Step 1: 休日リストを配列へ読み込む
+    Dim YN As Long
+    Dim colHoliday(500) As String
+    Dim intHolCount As Integer
+    
+    YN = 処理データ.Y開始
+    intHolCount = 0
+    Do While SD.Cells(YN, 処理データ.COL_HOLIDAYLIST).value <> ""
+        colHoliday(intHolCount) = CStr(SD.Cells(YN, 処理データ.COL_HOLIDAYLIST).value)
+        intHolCount = intHolCount + 1
+        YN = YN + 1
+    Loop
+    
+    ' DB からサマリーを取得
+    Dim rs As ADODB.Recordset
+    Set rs = Leave_GetMonthSummary(strYearMonth)
+    
+    ' サマリーを Dictionary に格納
+    Dim dictSummary As Object
+    Set dictSummary = CreateObject("Scripting.Dictionary")
+    
+    If Not rs Is Nothing Then
+        Do While Not rs.EOF
+            Dim strDate As String
+            strDate = Format(CDate(rs("leave_date").value), "YYYY/MM/DD")
+            
+            Dim strSummary As String
+            Dim intTotal As Integer
+            Dim intPending As Integer
+            Dim intApproved As Integer
+            Dim intRejected As Integer
+            
+            intTotal = CInt(rs("total_count").value)
+            intPending = CInt(rs("status_0_count").value)
+            intApproved = CInt(rs("status_1_count").value)
+            intRejected = CInt(rs("status_2_count").value)
+            
+            ' サマリー文字列作成
+            strSummary = ""
+            If intPending > 0 Then strSummary = strSummary & "申請中(" & intPending & "件) "
+            If intApproved > 0 Then strSummary = strSummary & "承認済(" & intApproved & "件) "
+            If intRejected > 0 Then strSummary = strSummary & "却下(" & intRejected & "件)"
+            strSummary = Trim(strSummary)
+            
+            dictSummary(strDate) = strSummary
+            
+            rs.MoveNext
+        Loop
+        rs.Close
+        Set rs = Nothing
+    End If
+    
+    ' 月の全日付を表示
+    Dim dtCurrent As Date
+    Dim oItem As ListItem
+    Dim arrYoubi(6) As String
+    Dim intWDay As Integer
+    Dim bIsHoliday As Boolean
+    
+    arrYoubi(0) = "日"
+    arrYoubi(1) = "月"
+    arrYoubi(2) = "火"
+    arrYoubi(3) = "水"
+    arrYoubi(4) = "木"
+    arrYoubi(5) = "金"
+    arrYoubi(6) = "土"
+    
+    dtCurrent = dtFirst
+    Do While dtCurrent <= dtLast
+        
+        strDate = Format(dtCurrent, "YYYY/MM/DD")
+        intWDay = Weekday(dtCurrent, vbSunday) - 1
+        
+        ' 休日チェック
+        bIsHoliday = IsHolidayDate(dtCurrent, colHoliday, intHolCount)
+        
+        ' 列1 (Text): 日付
+        Set oItem = lstMonth.ListItems.Add(, , strDate)
+        
+        ' 列2 (SubItems 1): 曜日
+        oItem.SubItems(LCM_WEEKDAY) = arrYoubi(intWDay)
+        
+        ' 列3 (SubItems 2): 休暇承認
+        If dictSummary.Exists(strDate) Then
+            oItem.SubItems(LCM_STATUS) = dictSummary(strDate)
+        Else
+            oItem.SubItems(LCM_STATUS) = ""
+        End If
+        
+        If bIsHoliday Then
+            ' 休日 → 赤色
+            oItem.ForeColor = vbRed
+            oItem.ListSubItems(LCM_WEEKDAY).ForeColor = vbRed
+            oItem.ListSubItems(LCM_STATUS).ForeColor = vbRed
+        End If
+        
+        ' Tag に日付を格納
+        oItem.Tag = strDate
+        
+        dtCurrent = dtCurrent + 1
+    Loop
+    
+    Set dictSummary = Nothing
+    
+End Sub
+
+
+'==============================================================================
+' イベント: 全選択 Click
+'==============================================================================
+Private Sub tglCheckAll_Click()
+    Dim fn As Long
+    
+    Call ClearListViewSelection(lstLeaveRegister)
+    
+    If tglCheckAll Then
+        tglCheckAll.Caption = "全選択解除"
+        With lstLeaveRegister
+            For fn = 1 To .ListItems.Count
+                .ListItems(fn).Checked = True
+            Next fn
+        End With
+    Else
+        tglCheckAll.Caption = "全選択"
+        With lstLeaveRegister
+            For fn = 1 To .ListItems.Count
+                .ListItems(fn).Checked = False
+            Next fn
+        End With
+    End If
+End Sub
+
+'==============================================================================
+' イベント: btnApprove_Click (承認)
+'==============================================================================
+Private Sub btnApprove_Click()
+    
+    Dim colLeaveIds As Collection
+    Set colLeaveIds = GetCheckedListviewToCollection(lstLeaveRegister)
+    
+    If colLeaveIds.Count = 0 Then
+        MsgBox "申請を選択してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Sub
+    End If
+    
+    Dim intResult As VbMsgBoxResult
+    intResult = MsgBox(colLeaveIds.Count & "件の申請を承認しますか？", vbYesNo + vbQuestion, "承認確認")
+    
+    If intResult <> vbYes Then Exit Sub
+    
+    Dim bSuccess As Boolean
+    bSuccess = Leave_UpdateStatusBatch(colLeaveIds, 1, m_strApprover, "")
+    
+    If bSuccess Then
+        Call LoadLeaveMonthCalendar
+        
+        ' 承認済フィルター時のみ月別、それ以外は全期間
+        If m_intCurrentFilter = 1 Then
+            Call LoadLeaveRequestsByMonth
+        Else
+            Call LoadLeaveAllByStatus(m_intCurrentFilter)
+        End If
+        
+        Call UpdatePendingStatusToForm
+        Call UpdatePendingStatusToSheet
+    End If
+    
+End Sub
+
+'==============================================================================
+' イベント: btnReject_Click (却下)
+'==============================================================================
+Private Sub btnReject_Click()
+    
+    Dim colLeaveIds As Collection
+    Set colLeaveIds = GetCheckedListviewToCollection(lstLeaveRegister)
+    
+    If colLeaveIds.Count = 0 Then
+        MsgBox "申請を選択してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Sub
+    End If
+    
+    Dim strReason As String
+    strReason = Trim(cmbRejectReason.value)
+    
+    If strReason = "" Then
+        MsgBox "却下理由を入力してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Call SafeSetFocus(cmbRejectReason)
+        Exit Sub
+    End If
+    
+    Dim intResult As VbMsgBoxResult
+    intResult = MsgBox(colLeaveIds.Count & "件の申請を却下しますか？", vbYesNo + vbQuestion, "却下確認")
+    
+    If intResult <> vbYes Then Exit Sub
+    
+    Dim bSuccess As Boolean
+    bSuccess = Leave_UpdateStatusBatch(colLeaveIds, 2, m_strApprover, strReason)
+    
+    If bSuccess Then
+        cmbRejectReason.value = ""
+        
+        Call LoadLeaveMonthCalendar
+        
+        ' 承認済フィルター時のみ月別、それ以外は全期間
+        If m_intCurrentFilter = 1 Then
+            Call LoadLeaveRequestsByMonth
+        Else
+            Call LoadLeaveAllByStatus(m_intCurrentFilter)
+        End If
+        
+        Call UpdatePendingStatusToForm
+        Call UpdatePendingStatusToSheet
+    End If
+    
+End Sub
+
+
+'★★★★★★★★★★★★★★★★★ PAGE2: 残業承認の分  ★★★★★★★★★★★★★★★★★
+
+Private Sub InitListViewOTRegister()
+    
+    With lstOTRegister
+        .View = lvwReport
+        .MultiSelect = True
+        .HideSelection = True
+        .LabelEdit = lvwManual
+        .FullRowSelect = True
+        .Gridlines = True
+        .CheckBoxes = True
+        
+        .ColumnHeaders.Clear
+        .ColumnHeaders.Add , , "日付", 60
+        .ColumnHeaders.Add , , "名前", 140
+        .ColumnHeaders.Add , , "発注番号", 100
+        .ColumnHeaders.Add , , "コメント", 80
+        .ColumnHeaders.Add , , "残業種別", 70
+        .ColumnHeaders.Add , , "時間", 40
+        .ColumnHeaders.Add , , "承認状態", 70
+        .ColumnHeaders.Add , , "却下理由", 180
+    End With
+    
+End Sub
+
+Private Sub cmbDepartment_Change()
+
+    m_intCurrentFilter = 0  ' デフォルト: 申請中
+    optFilterAll.value = False
+    optFilterPending.value = True
+    optFilterApproved.value = False
+    optFilterRejected.value = False
+    
+    ' Page2 (OT)のみ
+    If MultiPage1.value = 1 Then
+        '残業用のカレンダーをロード
+        Call LoadOtMonthCalendar
+
+        ' 申請中: 全期間の残業申請をロード
+        Call LoadOtAllByStatus(0)
+        
+    End If
+    
+End Sub
+
+
+
+'==============================================================================
+' ★ Step 6: LoadOtRequestsByDate (選択日の OT 申請一覧)
+'==============================================================================
+Private Sub LoadOtRequestsByDate()
+    
+    lstOTRegister.ListItems.Clear
+    
+    Dim intStatus As Integer
+    intStatus = m_intCurrentFilter
+    
+    Dim rs As ADODB.Recordset
+    Set rs = WorkLogs_GetByDateAndStatus(dtpDate, intStatus)
+    
+    If rs Is Nothing Then Exit Sub
+    If rs.EOF Then
+        rs.Close
+        Set rs = Nothing
+        Exit Sub
+    End If
+    
+    Call PopulateOtRequests(rs)
+    
+    rs.Close
+    Set rs = Nothing
+End Sub
+
+
+'==============================================================================
+' ★ Step 7: LoadOtRequestsByMonth (月全体の OT 申請一覧)
+'==============================================================================
+Private Sub LoadOtRequestsByMonth()
+    
+    ' ListView クリア
+    lstOTRegister.ListItems.Clear
+    
+    ' 年月を取得
+    Dim strYearMonth As String
+    strYearMonth = Format(dtpDate, "YYYY-MM")
+    
+    ' フィルター取得
+    Dim intStatus As Integer
+    intStatus = m_intCurrentFilter
+    
+    ' DB から取得 (月指定)
+    Dim rs As ADODB.Recordset
+    Set rs = WorkLogs_GetByMonthAndStatus(strYearMonth, intStatus)
+    
+    If rs Is Nothing Then Exit Sub
+    If rs.EOF Then
+        lbSelectedDate.Caption = "選択日: 月全体"
+    Else
+        ' ListView に追加
+        Call PopulateOtRequests(rs)
+        lbSelectedDate.Caption = "選択日: 月全体 (" & strYearMonth & ")"
+    End If
+    
+    rs.Close
+    Set rs = Nothing
+    
+    tglOTCheckAll.value = False
+End Sub
+
+'==============================================================================
+' プロシージャ: LoadOtAllByStatus
+' 機能        : 全期間の残業申請をロード (ステータス指定)
+' 引数        : intStatus -1=全て / 0=申請中 / 1=承認済 / 2=却下
+'==============================================================================
+Private Sub LoadOtAllByStatus(intStatus As Integer)
+
+    lstOTRegister.ListItems.Clear
+
+    Dim rs As ADODB.Recordset
+    Set rs = WorkLogs_GetAllByStatus(intStatus)
+
+    If rs Is Nothing Then Exit Sub
+    If rs.EOF Then
+        lbSelectedDate.Caption = FilterLabel(intStatus) & ": 全期間"
+        rs.Close
+        Set rs = Nothing
+        Exit Sub
+    End If
+
+    Call PopulateOtRequests(rs)
+    lbSelectedDate.Caption = FilterLabel(intStatus) & ": 全期間"
+
+    rs.Close
+    Set rs = Nothing
+
+    tglOTCheckAll.value = False
+End Sub
+
+
+'==============================================================================
+' プロシージャ: PopulateOtRequests
+' 機能    : Recordset から ListView に OT データを追加
+'          department で VBA 側フィルタ実施
+'==============================================================================
+Private Sub PopulateOtRequests(rs As ADODB.Recordset)
+    
+    ' Department 取得
+    Dim strTargetDept As String
+    strTargetDept = CStr(cmbDepartment.value)
+    If strTargetDept = "" Then strTargetDept = "設計"
+    
+    Dim oItem As ListItem
+    Dim lngWorkId As Long
+    Dim strDate As String
+    Dim strEmployeeNo As String
+    Dim strEmployeeName As String
+    Dim strHatchuno As String
+    Dim strComment As String
+    Dim strOTType As String
+    Dim strHours As String
+    Dim strAppStatus As String
+    Dim intSt As Integer
+    Dim strRejectReason As String
+    Dim strGroup As String
+    
+    Do While Not rs.EOF
+        strEmployeeNo = CStr(rs("employee_no").value)
+        
+        ' Department フィルタ (VBA 側)
+        strGroup = GetGroupNameByNo(strEmployeeNo)
+        
+        If strGroup = strTargetDept Then
+            
+            lngWorkId = CLng(rs("work_id").value)
+            strDate = Format(CDate(rs("work_time").value), "MM/DD")
+            
+            ' Vietnamese 名前を Excel から取得
+            strEmployeeName = GetEmployeeNameFromExcel(m_dictEmployeeNamesVN2, 処理データ.OFFSET_NAMEVN2, strEmployeeNo)
+            
+            strHatchuno = NzStr(rs("hatchuno").value)
+            strComment = NzStr(rs("sagyo_setsumei").value)
+            
+            ' 残業種別 (0=通常定時 / 1=残業 / 2=休日出勤)
+            strOTType = OtToStr(CInt(rs("work_ot").value))
+  
+            strHours = Format(CDbl(rs("work_hours").value), "0.0")
+            strAppStatus = CStr(rs("status_label").value)
+            intSt = SafeCInt(rs("status").value)
+            strRejectReason = NzStr(rs("reject_reason").value)
+            
+            Set oItem = lstOTRegister.ListItems.Add(, , strDate)
+            oItem.SubItems(LCO_NAME) = strEmployeeName
+            oItem.SubItems(LCO_HATCHUNO) = strHatchuno
+            oItem.SubItems(LCO_COMMENT) = strComment
+            oItem.SubItems(LCO_OTTYPE) = strOTType
+            oItem.SubItems(LCO_HOURS) = strHours
+            oItem.SubItems(LCO_APPSTATUS) = strAppStatus
+            oItem.SubItems(LCO_REJECTREASON) = strRejectReason
+            
+            ' 状態別に色分け
+            ' 他の作業 (発注番号なし) の申請中は vbRed で区別
+            If strHatchuno = "" And intSt = 0 Then
+                Call SetListViewRowColor(lstOTRegister, oItem, vbRed)
+            Else
+                Select Case intSt
+                    Case 0 ' 申請中
+                        Call SetListViewRowColor(lstOTRegister, oItem, vbBlue)
+                    Case 1 ' 承認済
+                        Call SetListViewRowColor(lstOTRegister, oItem, COLOR_MOJI_GREEN)
+                    Case 2 ' 却下
+                        Call SetListViewRowColor(lstOTRegister, oItem, vbMagenta)
+                End Select
+            End If
+            
+            ' Tag に work_id を格納
+            oItem.Tag = lngWorkId
+        End If
+        
+        rs.MoveNext
+    Loop
+End Sub
+
+
+'==============================================================================
+' プロシージャ: LoadOtMonthCalendar (lstMonth に OT サマリー表示)
+'==============================================================================
+Private Sub LoadOtMonthCalendar()
+    If Not IsDate(dtpDate.value) Then Exit Sub
+    
+    ' ListView クリア
+    lstMonth.ListItems.Clear
+    
+    Dim dtBase  As Date
+    Dim dtFirst As Date
+    Dim dtLast  As Date
+    dtBase = CDate(dtpDate.value)
+    dtFirst = DateSerial(year(dtBase), Month(dtBase), 1)
+    dtLast = DateSerial(year(dtBase), Month(dtBase) + 1, 0)
+    
+    ' 年月を YYYY-MM 形式で取得
+    Dim strYearMonth As String
+    strYearMonth = Format(dtBase, "YYYY-MM")
+    
+    ' Department 取得
+    Dim strTargetDept As String
+    strTargetDept = CStr(cmbDepartment.value)
+    If strTargetDept = "" Then strTargetDept = "設計"
+    
+    ' Step 1: 休日リストを配列へ読み込む
+    Dim YN As Long
+    Dim colHoliday(500) As String
+    Dim intHolCount As Integer
+    
+    YN = 処理データ.Y開始
+    intHolCount = 0
+    Do While SD.Cells(YN, 処理データ.COL_HOLIDAYLIST).value <> ""
+        colHoliday(intHolCount) = CStr(SD.Cells(YN, 処理データ.COL_HOLIDAYLIST).value)
+        intHolCount = intHolCount + 1
+        YN = YN + 1
+    Loop
+    
+    ' DB からサマリーを取得
+    Dim rs As ADODB.Recordset
+    Set rs = WorkLogs_GetMonthSummary(strYearMonth)
+    
+    ' サマリーを Dictionary に格納 (VBA 側で department フィルタ)
+    Dim dictSummary As Object
+    Set dictSummary = CreateObject("Scripting.Dictionary")
+    
+    If Not rs Is Nothing Then
+        Do While Not rs.EOF
+            Dim strEmpNo As String
+            strEmpNo = CStr(rs("employee_no").value)
+            
+            ' Department フィルタ (VBA 側)
+            If GetGroupNameByNo(strEmpNo) = strTargetDept Then
+                
+                Dim strDate As String
+                strDate = Format(CDate(rs("work_date").value), "YYYY/MM/DD")
+                
+                ' status=NULL は承認対象外 (定時+発注あり) → スキップ
+                If IsNull(rs("status").value) Then
+                    GoTo NextOTRecord
+                End If
+                
+                Dim intStatus As Integer
+                Dim intCnt As Integer
+                intStatus = CInt(rs("status").value)
+                intCnt = CInt(rs("cnt").value)
+                
+                ' 既存データ取得
+                Dim arrCounts As Variant
+                If dictSummary.Exists(strDate) Then
+                    arrCounts = dictSummary(strDate)
+                Else
+                    arrCounts = Array(0, 0, 0)
+                End If
+
+                arrCounts(intStatus) = arrCounts(intStatus) + intCnt
+                
+                dictSummary(strDate) = arrCounts
+            End If
+            
+NextOTRecord:
+            rs.MoveNext
+        Loop
+        rs.Close
+        Set rs = Nothing
+    End If
+    
+    ' 月の全日付を表示
+    Dim dtCurrent As Date
+    Dim oItem As ListItem
+    Dim arrYoubi(6) As String
+    Dim intWDay As Integer
+    Dim bIsHoliday As Boolean
+    
+    arrYoubi(0) = "日"
+    arrYoubi(1) = "月"
+    arrYoubi(2) = "火"
+    arrYoubi(3) = "水"
+    arrYoubi(4) = "木"
+    arrYoubi(5) = "金"
+    arrYoubi(6) = "土"
+    
+    dtCurrent = dtFirst
+    Do While dtCurrent <= dtLast
+        
+        strDate = Format(dtCurrent, "YYYY/MM/DD")
+        intWDay = Weekday(dtCurrent, vbSunday) - 1
+        
+        ' 休日チェック
+        bIsHoliday = IsHolidayDate(dtCurrent, colHoliday, intHolCount)
+        
+        Set oItem = lstMonth.ListItems.Add(, , strDate)
+        oItem.SubItems(LCM_WEEKDAY) = arrYoubi(intWDay)
+        
+        ' サマリー文字列
+        Dim strSummary As String
+        strSummary = ""
+        
+        If dictSummary.Exists(strDate) Then
+            Dim arrCnt As Variant
+            arrCnt = dictSummary(strDate)
+            
+            If arrCnt(0) > 0 Then strSummary = strSummary & "申請中(" & arrCnt(0) & "件) "
+            If arrCnt(1) > 0 Then strSummary = strSummary & "承認済(" & arrCnt(1) & "件) "
+            If arrCnt(2) > 0 Then strSummary = strSummary & "却下(" & arrCnt(2) & "件)"
+            strSummary = Trim(strSummary)
+        End If
+        
+        oItem.SubItems(LCM_STATUS) = strSummary
+        
+        If bIsHoliday Then
+            oItem.ForeColor = vbRed
+            oItem.ListSubItems(LCM_WEEKDAY).ForeColor = vbRed
+            oItem.ListSubItems(LCM_STATUS).ForeColor = vbRed
+        End If
+        
+        ' Tag に日付を格納
+        oItem.Tag = strDate
+        
+        dtCurrent = dtCurrent + 1
+    Loop
+    
+    Set dictSummary = Nothing
+    
+End Sub
+
+
+'==============================================================================
+' イベント: 全選択 Click
+'==============================================================================
+Private Sub tglOTCheckAll_Click()
+    Dim fn As Long
+    
+    Call ClearListViewSelection(lstOTRegister)
+    
+    If tglOTCheckAll Then
+        tglOTCheckAll.Caption = "全選択解除"
+        With lstOTRegister
+            For fn = 1 To .ListItems.Count
+                .ListItems(fn).Checked = True
+            Next fn
+        End With
+    Else
+        tglOTCheckAll.Caption = "全選択"
+        With lstOTRegister
+            For fn = 1 To .ListItems.Count
+                .ListItems(fn).Checked = False
+            Next fn
+        End With
+    End If
+End Sub
+
+
+'==============================================================================
+' イベント: btnOTApprove_Click (承認)
+'==============================================================================
+Private Sub btnOTApprove_Click()
+    
+    Dim colWorkIds As Collection
+    Set colWorkIds = GetCheckedListviewToCollection(lstOTRegister)
+    
+    If colWorkIds.Count = 0 Then
+        MsgBox "申請を選択してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Sub
+    End If
+    
+    Dim intResult As VbMsgBoxResult
+    intResult = MsgBox(colWorkIds.Count & "件の OT 申請を承認しますか？", vbYesNo + vbQuestion, "承認確認")
+    If intResult <> vbYes Then Exit Sub
+    
+    Dim bSuccess As Boolean
+    bSuccess = WorkLogs_UpdateStatusBatch(colWorkIds, 1, m_strApprover, "")
+    
+    If bSuccess Then
+        Call LoadOtMonthCalendar
+        
+        ' 承認済フィルター時のみ月別、それ以外は全期間
+        If m_intCurrentFilter = 1 Then
+            Call LoadOtRequestsByMonth
+        Else
+            Call LoadOtAllByStatus(m_intCurrentFilter)
+        End If
+        
+        Call UpdatePendingStatusToForm
+        Call UpdatePendingStatusToSheet
+    End If
+End Sub
+
+'==============================================================================
+' イベント: btnOTReject_Click (却下)
+'==============================================================================
+Private Sub btnOTReject_Click()
+    
+    Dim colWorkIds As Collection
+    Set colWorkIds = GetCheckedListviewToCollection(lstOTRegister)
+    
+    If colWorkIds.Count = 0 Then
+        MsgBox "申請を選択してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Sub
+    End If
+    
+    Dim strReason As String
+    strReason = Trim(cmbOTRejectReason.value)
+    
+    If strReason = "" Then
+        MsgBox "却下理由を入力してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Call SafeSetFocus(cmbOTRejectReason)
+        Exit Sub
+    End If
+    
+    Dim intResult As VbMsgBoxResult
+    intResult = MsgBox(colWorkIds.Count & "件の OT 申請を却下しますか？", vbYesNo + vbQuestion, "却下確認")
+    If intResult <> vbYes Then Exit Sub
+    
+    Dim bSuccess As Boolean
+    bSuccess = WorkLogs_UpdateStatusBatch(colWorkIds, 2, m_strApprover, strReason)
+    
+    If bSuccess Then
+        cmbOTRejectReason.value = ""
+        
+        Call LoadOtMonthCalendar
+        
+        ' 承認済フィルター時のみ月別、それ以外は全期間
+        If m_intCurrentFilter = 1 Then
+            Call LoadOtRequestsByMonth
+        Else
+            Call LoadOtAllByStatus(m_intCurrentFilter)
+        End If
+        
+        Call UpdatePendingStatusToForm
+        Call UpdatePendingStatusToSheet
+    End If
+End Sub

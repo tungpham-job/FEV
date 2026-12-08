@@ -1,0 +1,440 @@
+﻿Option Explicit
+
+'==============================================================================
+' フォーム名: Frm_EditHoliday
+' 機能      : 休日CSVファイルの編集
+' Controls  :
+'   ListView  : lvwHoliday     (MultiSelect=True, View=lvwReport, FullRowSelect=True)
+'   ComboBox  : cboYear        (年度選択)
+'   DTPicker  : dtpAdd         (1件追加用)
+'   Button    : btnLoad        (CSVを読み込む)
+'   Button    : btnGenerate    (年度一括生成: 土日)
+'   Button    : btnAdd         (1件追加)
+'   Button    : btnDelete      (選択行削除)
+'   Button    : btnUpdate      (CSVに更新)
+'   Button    : btnClose       (閉じる)
+'==============================================================================
+
+' ListView 列インデックス
+Private Const LC_NO     As Integer = 0   ' No (Text)
+Private Const LC_DATE   As Integer = 1   ' 休日 (SubItems(1))
+Private Const LC_DOW    As Integer = 2   ' 曜日 (SubItems(2))
+Private Const LC_CHANGE As Integer = 3   ' 変更状態 (SubItems(3))
+
+' 変更フラグ文字列
+Private Const CHANGE_ADD As String = "追加"
+
+' CSV ファイルパス (fileDic キー)
+Private Const FILE_KEY     As String = "FEV休日"
+Private Const FILE_SVR_KEY As String = "FEV休日svr"
+
+' 曜日ラベル (vbSunday=1 ～ vbSaturday=7)
+Private Const DOW_NAMES As String = "日,月,火,水,木,金,土"
+
+'==============================================================================
+' UserForm_Initialize
+'==============================================================================
+Private Sub UserForm_Initialize()
+    Call CenterFormOnExcelWindow(Me, 0, 0)
+
+    ' --- ListView 初期設定 ---
+    With lvwHoliday
+        .ListItems.Clear
+        .View = lvwReport
+        .MultiSelect = True
+        .FullRowSelect = True
+        .HideSelection = False
+        .Gridlines = True
+        .LabelEdit = lvwManual
+        ' col1 は必ず lvwColumnLeft (右寄せは Error 35604 を起こす)
+        .ColumnHeaders.Add , , "No", 30, lvwColumnLeft
+        .ColumnHeaders.Add , , "休日", 120, lvwColumnLeft
+        .ColumnHeaders.Add , , "曜日", 40, lvwColumnLeft
+        .ColumnHeaders.Add , , "変更", 80, lvwColumnLeft
+    End With
+
+    ' --- 年コンボ: 今年度 ～ +4年度 ---
+    Dim strStartYear   As String
+    Dim intFiscalMonth As Integer
+    strStartYear = SD.Cells(処理データ.R最初行, 処理データ.COL_DATE_YEAR_START).value
+    intFiscalMonth = Month(CDate(strStartYear))
+
+    ' 年度: 今日が年度開始月以降なら今年度=今年、未満なら今年度=昨年
+    Dim intThisFiscalYear As Integer
+    If Month(Now) >= intFiscalMonth Then
+        intThisFiscalYear = year(Now)
+    Else
+        intThisFiscalYear = year(Now) - 1
+    End If
+
+    Dim intY As Integer
+    cboYear.Clear
+    For intY = intThisFiscalYear To intThisFiscalYear + 4
+        cboYear.AddItem CStr(intY) & "年度"
+    Next intY
+    cboYear.value = CStr(intThisFiscalYear) & "年度"
+
+    ' --- DTPicker 初期値: 今日 ---
+    dtpAdd.value = Date
+
+    ' --- 起動時にCSVを自動読み込み ---
+    Call LoadCsvToListView
+
+End Sub
+
+'==============================================================================
+' btnLoad_Click: CSVを読み込んでListViewへ
+'==============================================================================
+Private Sub btnLoad_Click()
+    Call LoadCsvToListView
+End Sub
+
+Private Sub btnClear_Click()
+    lvwHoliday.ListItems.Clear
+End Sub
+
+'==============================================================================
+' Private: LoadCsvToListView
+' 機能: CSVファイルを読み込み、ListViewを全クリアして再描画
+'       既存データは変更列なし (黒色)
+'==============================================================================
+Private Sub LoadCsvToListView()
+    Dim fName    As String
+    Dim frm      As Integer
+    Dim lineData As String
+    Dim i        As Long
+
+    On Error GoTo ErrHandle
+
+    fName = fileDic(FILE_KEY)
+
+    If Dir(fName) = "" Then
+        MsgBox "ファイルが見つかりません：" & vbCrLf & fName, _
+               vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Exit Sub
+    End If
+
+    lvwHoliday.ListItems.Clear
+
+    frm = FreeFile
+    Open fName For Input As #frm
+    i = 0
+    Do Until EOF(frm)
+        Line Input #frm, lineData
+        lineData = Trim(lineData)
+        If Len(lineData) > 0 And IsDate(lineData) Then
+            i = i + 1
+            Call AddRowToListView(i, CDate(lineData), "")   ' 変更列なし・黒色
+        End If
+    Loop
+    Close #frm
+
+    Exit Sub
+
+ErrHandle:
+    On Error Resume Next
+    Close #frm
+    On Error GoTo 0
+    MsgBox "CSVの読み込みに失敗しました。" & vbCrLf & "エラー: " & Err.Description, _
+           vbCritical + vbOKOnly + vbSystemModal, "エラー"
+End Sub
+
+'==============================================================================
+' btnGenerate_Click: 選択年度の土日を全て生成してListViewへ上書きマージ
+' 年度開始月日は COL_DATE_YEAR_START から取得 (例: 2026/4/1 → 4月始まり)
+'==============================================================================
+Private Sub btnGenerate_Click()
+    If cboYear.ListIndex < 0 Then
+        MsgBox "年度を選択してください。", vbExclamation + vbOKOnly + vbSystemModal, "確認"
+        Exit Sub
+    End If
+
+    ' cboYear の値から年度を取得 ("2027年度" → 2027)
+    Dim intFiscalYear  As Integer
+    intFiscalYear = CInt(Left(cboYear.value, 4))
+
+    ' 年度開始月・日を取得
+    Dim strStartYear   As String
+    Dim intFiscalMonth As Integer
+    Dim intFiscalDay   As Integer
+    strStartYear = SD.Cells(処理データ.R最初行, 処理データ.COL_DATE_YEAR_START).value
+    intFiscalMonth = Month(CDate(strStartYear))
+    intFiscalDay = Day(CDate(strStartYear))
+
+    ' 年度の開始日・終了日
+    Dim dtFiscalStart As Date
+    Dim dtFiscalEnd   As Date
+    dtFiscalStart = DateSerial(intFiscalYear, intFiscalMonth, intFiscalDay)
+    dtFiscalEnd = DateSerial(intFiscalYear, intFiscalMonth + 12, intFiscalDay) - 1
+
+    ' 確認ダイアログ
+    Dim intAns As Integer
+    intAns = MsgBox( _
+        intFiscalYear & "年度の土日を生成し、同日付の既存データを上書きします。" & vbCrLf & _
+        "（期間: " & Format(dtFiscalStart, "yyyy/m/d") & _
+        " ～ " & Format(dtFiscalEnd, "yyyy/m/d") & "）" & vbCrLf & vbCrLf & _
+        "実行しますか？", _
+        vbQuestion + vbYesNo + vbSystemModal, "年度一括生成")
+    If intAns = vbNo Then Exit Sub
+
+    ' 年度内の全土日を収集
+    Dim dtCur    As Date
+    Dim intWDay  As Integer
+    dtCur = dtFiscalStart
+    Do While dtCur <= dtFiscalEnd
+        intWDay = Weekday(dtCur, vbMonday)   ' vbMonday 基準: 月=1 ... 土=6, 日=7
+        If intWDay >= 6 Then                  ' 土(6) または 日(7)
+            Call MergeRowToListView(dtCur)
+        End If
+        dtCur = dtCur + 1
+    Loop
+
+    Call SortAndRenumber
+
+    MsgBox intFiscalYear & "年度の土日を生成しました。", _
+           vbInformation + vbOKOnly + vbSystemModal, "完了"
+End Sub
+
+'==============================================================================
+' Private: MergeRowToListView
+' 機能: 同日付が既存なら上書き、なければ新規追加 (変更列 = CHANGE_ADD)
+'==============================================================================
+Private Sub MergeRowToListView(ByVal dtNew As Date)
+    Dim strDate  As String
+    Dim itm      As ListItem
+    strDate = Format(dtNew, "yyyy/mm/dd")   ' 比較用ゼロパッド形式
+
+    For Each itm In lvwHoliday.ListItems
+        If itm.SubItems(LC_DATE) = strDate Then
+            ' 既存行を上書き (日付は同じなので変更列のみ更新)
+            itm.SubItems(LC_CHANGE) = CHANGE_ADD
+            itm.ForeColor = vbBlue
+            Exit Sub
+        End If
+    Next itm
+
+    ' 新規追加
+    Call AddRowToListView(lvwHoliday.ListItems.Count + 1, dtNew, CHANGE_ADD)
+End Sub
+
+'==============================================================================
+' btnAdd_Click: DTPicker の日付を1件追加
+'==============================================================================
+Private Sub btnAdd_Click()
+    If Not IsDate(dtpAdd.value) Then
+        MsgBox "追加する日付を選択してください。", _
+               vbExclamation + vbOKOnly + vbSystemModal, "確認"
+        Exit Sub
+    End If
+
+    Dim dtNew   As Date
+    Dim strDate As String
+    Dim intAns  As Integer
+    Dim itm     As ListItem
+    dtNew = CDate(dtpAdd.value)
+    strDate = Format(dtNew, "yyyy/mm/dd")
+
+    ' 同日付が既に存在するか確認
+    For Each itm In lvwHoliday.ListItems
+        If itm.SubItems(LC_DATE) = strDate Then
+            intAns = MsgBox( _
+                strDate & " はすでに登録されています。" & vbCrLf & _
+                "上書きしますか？", _
+                vbQuestion + vbYesNo + vbSystemModal, "上書き確認")
+            If intAns = vbNo Then Exit Sub
+            itm.SubItems(LC_CHANGE) = CHANGE_ADD
+            Call SetListViewRowColor(lvwHoliday, itm, vbBlue)
+            Exit Sub
+        End If
+    Next itm
+
+    ' 新規追加
+    Call AddRowToListView(lvwHoliday.ListItems.Count + 1, dtNew, CHANGE_ADD)
+    Call SortAndRenumber
+End Sub
+
+'==============================================================================
+' lvwHoliday_KeyDown: Delete キーで削除
+'==============================================================================
+Private Sub lvwHoliday_KeyDown(KeyCode As Integer, ByVal Shift As Integer)
+    If KeyCode = vbKeyDelete Then
+        Call DeleteSelectedRows
+    End If
+End Sub
+
+'==============================================================================
+' Private: DeleteSelectedRows
+' 機能: 選択された複数行を高インデックスから削除
+'==============================================================================
+Private Sub DeleteSelectedRows()
+    If lvwHoliday.ListItems.Count = 0 Then Exit Sub
+
+    ' 選択件数チェック
+    Dim intSelCount As Integer
+    Dim itm         As ListItem
+    For Each itm In lvwHoliday.ListItems
+        If itm.Selected Then intSelCount = intSelCount + 1
+    Next itm
+
+    If intSelCount = 0 Then
+        MsgBox "削除する行を選択してください。", _
+               vbExclamation + vbOKOnly + vbSystemModal, "未選択"
+        Exit Sub
+    End If
+
+    Dim intAns As Integer
+    intAns = MsgBox( _
+        intSelCount & "件の行を削除しますか？", _
+        vbQuestion + vbYesNo + vbSystemModal, "削除確認")
+    If intAns = vbNo Then Exit Sub
+
+    ' 高インデックスから削除 (index shift 防止)
+    Dim i As Long
+    For i = lvwHoliday.ListItems.Count To 1 Step -1
+        If lvwHoliday.ListItems(i).Selected Then
+            lvwHoliday.ListItems.Remove i
+        End If
+    Next i
+
+    Call SortAndRenumber
+End Sub
+
+'==============================================================================
+' btnUpdate_Click: ListViewの内容をCSVに書き込み、SDシートも更新
+'                 ローカル保存成功後、サーバーへコピー
+'==============================================================================
+Private Sub btnUpdate_Click()
+    If lvwHoliday.ListItems.Count = 0 Then
+        MsgBox "更新するデータがありません。", _
+               vbExclamation + vbOKOnly + vbSystemModal, "確認"
+        Exit Sub
+    End If
+
+    ' --- サーバー接続確認を最初に行う ---
+    If flgDevTest = False Then
+        If FoldaChk(True) = False Then Exit Sub
+    End If
+
+    Dim intAns As Integer
+    intAns = MsgBox( _
+        "CSVファイルを更新します。" & vbCrLf & _
+        "既存ファイルは上書きされます。続行しますか？", _
+        vbQuestion + vbYesNo + vbSystemModal, "更新確認")
+    If intAns = vbNo Then Exit Sub
+
+    Dim fName As String
+    Dim fSvr  As String
+    Dim frm   As Integer
+    fName = fileDic(FILE_KEY)
+    fSvr = fileDic(FILE_SVR_KEY)
+
+    ' --- ローカル更新 ---
+    ' CSVは yyyy/m/d 形式 (ゼロパッドなし) で書き込む
+    On Error GoTo ErrLocal
+    frm = FreeFile
+    Open fName For Output As #frm
+    Dim itm As ListItem
+    For Each itm In lvwHoliday.ListItems
+        Dim dtWrite As Date
+        dtWrite = CDate(itm.SubItems(LC_DATE))
+        Print #frm, Format(dtWrite, "yyyy/m/d")   ' ゼロパッドなし (元CSVに合わせる)
+    Next itm
+    Close #frm
+    On Error GoTo 0
+
+    ' SDシートとキャッシュを更新
+    Call LoadDateFromCSV(FILE_KEY, 処理データ.COL_HOLIDAYLIST, False)
+    Call ClearHolidayCache
+
+    ' --- サーバーへコピー ---
+    On Error GoTo ErrServer
+    FileCopy fName, fSvr
+    On Error GoTo 0
+
+    MsgBox "更新が完了しました。" & vbCrLf & _
+           "ローカル: " & fName & vbCrLf & _
+           "サーバー: " & fSvr, _
+           vbInformation + vbOKOnly + vbSystemModal, "更新完了"
+    
+    lvwHoliday.ListItems.Clear
+    Exit Sub
+
+ErrLocal:
+    On Error Resume Next
+    Close #frm
+    On Error GoTo 0
+    MsgBox "ローカルへの更新に失敗しました。" & vbCrLf & "エラー: " & Err.Description, _
+           vbCritical + vbOKOnly + vbSystemModal, "エラー"
+    Exit Sub
+
+ErrServer:
+    On Error GoTo 0
+    MsgBox "ローカルへの更新は成功しました。" & vbCrLf & _
+           "ローカル: " & fName & vbCrLf & vbCrLf & _
+           "サーバーへのコピーに失敗しました。" & vbCrLf & _
+           "サーバー: " & fSvr & vbCrLf & _
+           "エラー: " & Err.Description, _
+           vbExclamation + vbOKOnly + vbSystemModal, "一部更新完了"
+End Sub
+
+'==============================================================================
+' btnClose_Click
+'==============================================================================
+Private Sub btnClose_Click()
+    Unload Me
+End Sub
+
+'==============================================================================
+' Private: AddRowToListView
+' 機能: ListView に1行追加 (No は仮。SortAndRenumber で振り直す)
+'       strChange = CHANGE_ADD → 青色 + "追加" 表示
+'       strChange = ""         → 黒色 (CSV読み込み既存データ)
+' 備考: 内部保持は "yyyy/mm/dd" (比較をゼロパッドで統一)
+'       CSV書き込み時は "yyyy/m/d" に変換して出力
+'==============================================================================
+Private Sub AddRowToListView(ByVal lngNo As Long, ByVal dtDate As Date, _
+                              ByVal strChange As String)
+    Dim itm As ListItem
+    Dim strDowname As String
+    Set itm = lvwHoliday.ListItems.Add(, , CStr(lngNo))
+    strDowname = GetDowName(dtDate)
+    itm.SubItems(LC_DATE) = Format(dtDate, "yyyy/mm/dd")
+    itm.SubItems(LC_DOW) = strDowname
+    itm.SubItems(LC_CHANGE) = strChange
+    If strChange = CHANGE_ADD Then
+        Call SetListViewRowColor(lvwHoliday, itm, vbBlue)
+    End If
+    If strDowname <> "土" And strDowname <> "日" Then
+        Call SetListViewRowColor(lvwHoliday, itm, vbRed)
+    End If
+End Sub
+
+'==============================================================================
+' Private: GetDowName
+' 機能: 日付から曜日文字列を返す (例: 土, 日)
+'==============================================================================
+Private Function GetDowName(ByVal dtDate As Date) As String
+    Dim arrDow() As String
+    arrDow = Split(DOW_NAMES, ",")   ' 日,月,火,水,木,金,土
+    GetDowName = arrDow(Weekday(dtDate, vbSunday) - 1)
+End Function
+
+'==============================================================================
+' Private: SortAndRenumber
+' 機能: ListView を日付昇順ソートし、No を 1 から振り直す
+'       SubItems(LC_DATE) = "yyyy/mm/dd" → 辞書順 = 日付順
+'==============================================================================
+Private Sub SortAndRenumber()
+    With lvwHoliday
+        .SortKey = LC_DATE
+        .SortOrder = lvwAscending
+        .Sorted = True
+
+        ' No 振り直し
+        Dim i As Long
+        For i = 1 To .ListItems.Count
+            .ListItems(i).Text = CStr(i)
+        Next i
+    End With
+End Sub
+

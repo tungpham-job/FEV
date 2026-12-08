@@ -1,0 +1,1297 @@
+﻿Option Explicit
+
+'==============================================================================
+' Module: M_ExportEmployeeSchedule (Optimized - 1 SP call)
+' 機能: 社員別作業実績を Sheet SA に出力 (calendar 形式)
+'
+' 【最適化】
+'   - 1 回の SP 呼び出しで全データ取得
+'   - dictionary に work_ot を保持 (0/1/2 を区別)
+'   - 月総工数も同じデータから算出
+'
+' 【レイアウト】
+'   Col 1                | Col 2 | Col 3        | Col 4         | ...
+'   ─────────────────────────────────────────────
+'                        |       | 4月1日 (火)  | 4月2日 (水)   | ...  Row 2 (header)
+'   [開発]               |                                             Row 3
+'   [T.Tung]             | 定時  | FEV-...(4H)  | FEV-...(4H)   |      Row 4-9 (6 rows)
+'                        |
+'                        |
+'   定時総工数:155H      |
+'   発注外(その他)工数:0H|
+'                        |
+'   残業総工数:28H       | 残業  | 他の作業(1H) |               |      Row 10-13 (4 rows)
+'   休日出勤総工数:0H    |
+'                        |
+'   休暇日数(欠勤):0日   |
+'                        | 出社  | 7:50         |                      Row 14
+'                        | 退社  | 18:10        |                      Row 15
+'                        |       | Warning...                          Row 16
+'   Warning...           |       |                                     Row 17
+'                                                                      Row 18-19 (spacing)
+'==============================================================================
+
+' Block sizes
+Private Const MAX_NORMAL_ROWS   As Integer = 6  ' 定時 ブロック行数
+Private Const MAX_OT_ROWS       As Integer = 4  ' 残業 ブロック行数 (work_ot=1 + work_ot=2 合算)
+
+'【レイアウト定数】
+Private Const ROW_DATE_HEADER   As Long = 2     ' 日付ヘッダー行
+Private Const ROW_FIRST_EMP     As Long = 3     ' 最初の社員ヘッダー行
+
+' Row offsets within an employee block with ROW_FIRST_EMP (0-based)
+Private Const OFF_HEADER        As Integer = 0   ' [チーム]
+Private Const OFF_NORMAL_START  As Integer = 1   ' [名前] / [定時] 開始
+Private Const OFF_OT_START      As Integer = OFF_NORMAL_START + MAX_NORMAL_ROWS  ' [残業] 開始
+
+Private Const OFF_SUM_NORMAL    As Integer = OFF_NORMAL_START + 3 ' 月定時総工数
+Private Const OFF_SUM_NOTORDER  As Integer = OFF_NORMAL_START + 4 ' 月発注外工数
+Private Const OFF_SUM_OT        As Integer = OFF_NORMAL_START + 6 ' 月残業総工数
+Private Const OFF_SUM_HOLIDAY   As Integer = OFF_NORMAL_START + 7 ' 月休日出勤総工数
+Private Const OFF_SUM_LEAVE     As Integer = OFF_NORMAL_START + 9 ' 月休暇日数(欠勤)
+
+Private Const OFF_TIMEIN        As Integer = OFF_OT_START + MAX_OT_ROWS
+Private Const OFF_TIMEOUT       As Integer = OFF_OT_START + MAX_OT_ROWS + 1
+
+Private Const OFF_ATWARNING     As Integer = OFF_OT_START + MAX_OT_ROWS + 2
+
+Private Const OFF_WARNING       As Integer = OFF_ATWARNING + 1 ' 警告メッセージ
+
+' Total rows per employee
+Private Const ROWS_PER_EMP      As Integer = OFF_WARNING + ROW_FIRST_EMP
+
+' Columns
+Private Const COL_TEAM_LABEL    As Long = 1     ' 開発 / 設計 & 社員名
+Private Const COL_TITLE         As Long = 2     ' 定時 & 残業 & 出社 & 退社
+Private Const COL_FIRST_DATE    As Long = 3     ' 最初の日付列
+
+' Range B: work_id を非表示で保持する列オフセット
+'   Range A (表示) : col COL_FIRST_DATE     ～ col COL_FIRST_DATE + 日数
+'   Range B (非表示): col COL_FIRST_DATE+99 ～ col COL_FIRST_DATE + 日数 + 99
+'   DoubleClick 時に Target.Column + RANGE_B_OFFSET → work_id を取得
+Private Const RANGE_B_OFFSET    As Long = 99
+
+
+' Group keys for dictionary (= work_ot)
+Private Const GRP_NORMAL        As Integer = 0   ' 定時
+Private Const GRP_OT            As Integer = 1   ' 残業
+Private Const GRP_HOLIDAY       As Integer = 2   ' 深夜残業 (= 休日出勤)
+
+' 警告メッセージ
+Public Const MSG_WARN_SHORT     As String = "定時時間が不足しています（1日8時間）"
+Public Const MSG_WARN_OVER      As String = "定時時間が超過しています（休暇日の入力あり）"
+Public Const MSG_WARN_BOTH      As String = "定時時間に過不足があります"
+
+'==============================================================================
+' Public: ExportEmployeeSchedule
+' 機能  : メイン関数 (cmdExport_Click から呼び出し)
+'==============================================================================
+Public Function ExportEmployeeSchedule( _
+        colEmployeeNos As Collection, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As Boolean
+
+    ' バリデーション
+    If colEmployeeNos Is Nothing Then Exit Function
+    If colEmployeeNos.Count = 0 Then
+        MsgBox "社員を選択してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Function
+    End If
+
+    If dtFrom > dtTo Then
+        MsgBox "開始日は終了日より前である必要があります。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Function
+    End If
+
+    ' Step 1: シートクリア
+    Call ClearSheetAdmin
+
+    ' Step 2: 1 回の SP 呼び出しで全データを取得
+    Dim rs As ADODB.Recordset
+    Set rs = WorkLogs_GetByEmpsAndDateRange(colEmployeeNos, dtFrom, dtTo)
+
+    If rs Is Nothing Then
+        MsgBox "データ取得に失敗しました。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Exit Function
+    End If
+
+    ' Step 3: Recordset → 階層 Dictionary: dictData[empNo][dateStr][workOt] = Collection of cell data
+    Dim dictData As Object
+    Set dictData = BuildDataDict(rs)
+
+    rs.Close
+    Set rs = Nothing
+
+    ' Step 4: 休日リスト読み込み
+    Dim colHoliday(500) As String
+    Dim intHolCount As Integer
+    Call LoadHolidayList(colHoliday, intHolCount)
+
+    ' Step 4b: 出退勤 Dictionary 構築 (SP 直呼び出し・1回のみ)
+    '   Key  : empNo & ":" & "YYYY/MM/DD"
+    '   Value: "HH:MM|HH:MM" (出社|退社)
+    Dim dictAttendance As Object
+    Set dictAttendance = BuildAttendanceDict(colEmployeeNos, dtFrom, dtTo)
+
+    ' Step 5: 日付ヘッダー出力 (Row 2)
+    Call WriteDateHeader(dtFrom, dtTo, colHoliday, intHolCount)
+
+    ' Step 6: 各社員のデータを出力
+    Dim lngCurrentRow As Long
+    lngCurrentRow = ROW_FIRST_EMP
+    
+    Frm_Progress.Show vbModeless
+    DoEvents
+    
+    Dim iCount As Long
+    Dim v As Variant
+    For Each v In colEmployeeNos
+        Dim strEmpNo As String
+        strEmpNo = CStr(v)
+        
+        Call WriteEmployeeBlock( _
+            strEmpNo, _
+            lngCurrentRow, _
+            dtFrom, _
+            dtTo, _
+            dictData, _
+            colHoliday, _
+            intHolCount, _
+            dictAttendance _
+        )
+        
+        lngCurrentRow = lngCurrentRow + ROWS_PER_EMP
+        
+        iCount = iCount + 1
+        Call UpdateProgressbar(iCount, colEmployeeNos.Count)
+    Next v
+    
+    Unload Frm_Progress
+
+    ' Step 6b: Range B 列を非表示 (work_id 保存用)
+    '   Range B = col (COL_FIRST_DATE + RANGE_B_OFFSET) ～ col (lngLastDateCol + RANGE_B_OFFSET)
+    Dim lngLastDateCol As Long
+    lngLastDateCol = COL_FIRST_DATE + DateDiff("d", dtFrom, dtTo)
+    SA.Range( _
+        SA.Columns(COL_FIRST_DATE + RANGE_B_OFFSET), _
+        SA.Columns(lngLastDateCol + RANGE_B_OFFSET) _
+    ).Hidden = True
+
+    ' Step 7: 完了メッセージ
+    With SA
+        .Activate
+        .Cells(1, 1) = "日報一覧"
+        .Cells(1, 3) = "(集計期間 " & Format(dtFrom, "yyyy/mm/dd") & " ～ " & Format(dtTo, "yyyy/mm/dd") & ")"
+        .Cells(1, 1).Select
+    End With
+    
+    ExportEmployeeSchedule = True
+
+End Function
+
+
+'==============================================================================
+' Private: BuildDataDict
+' 機能    : Recordset → 階層 Dictionary
+'           dictData[empNo][dateStr] = {
+'               "tasks": dictByOt,
+'               "leaveStatus": int,
+'               "leaveOfday": int,(0/1/2 or -1 = なし)
+'               "leaveApproved": bool,
+'               "leaveReason": string
+'           }
+'
+'   ※ work_ot = -1 は「休暇のみ」(work_logs なし) を示す特殊値
+'==============================================================================
+Private Function BuildDataDict(rs As ADODB.Recordset) As Object
+
+    Dim dictData As Object
+    Set dictData = CreateObject("Scripting.Dictionary")
+
+    Do While Not rs.EOF
+        Dim strEmpNo As String
+        Dim strDateKey As String
+        Dim intWorkOt As Integer
+        Dim dblHours As Double
+        Dim strHatchuno As String
+        Dim strSagyo As String
+        Dim strSetsumei As String
+        Dim strCellText As String
+        
+        ' 休暇情報
+        Dim varLeaveOfday As Variant
+        Dim varLeaveStatus As Variant
+        Dim bLeaveApproved As Boolean
+        Dim strLeaveReason As String
+        Dim strLeaveType As String
+
+        strEmpNo = CStr(rs("employee_no").value)
+        strDateKey = Format(CDate(rs("work_time").value), "YYYY/MM/DD")
+        intWorkOt = CInt(rs("work_ot").value)
+        dblHours = CDbl(rs("work_hours").value)
+        strHatchuno = NzStr(rs("hatchuno").value)
+        strSagyo = NzStr(rs("sagyo_naiyo").value)
+        strSetsumei = NzStr(rs("sagyo_setsumei").value)
+        
+        ' 休暇情報を読み取り
+        varLeaveOfday = rs("leave_ofday").value
+        varLeaveStatus = rs("leave_status").value
+        bLeaveApproved = IIf(CBool(rs("leave_approved").value), True, False)
+        
+        ' leave_reason を取得
+        On Error Resume Next
+        strLeaveReason = NzStr(rs("leave_reason").value)
+        strLeaveType = NzStr(rs("leave_type").value)
+        On Error GoTo 0
+
+        ' Layer 1: empNo
+        If Not dictData.Exists(strEmpNo) Then
+            Set dictData(strEmpNo) = CreateObject("Scripting.Dictionary")
+        End If
+
+        Dim dictByDate As Object
+        Set dictByDate = dictData(strEmpNo)
+
+        ' Layer 2: date
+        If Not dictByDate.Exists(strDateKey) Then
+            Dim dictDay As Object
+            Set dictDay = CreateObject("Scripting.Dictionary")
+            
+            Set dictDay("tasks") = CreateObject("Scripting.Dictionary")
+            
+            If IsNull(varLeaveOfday) Then
+                dictDay("leaveOfday") = -1
+            Else
+                dictDay("leaveOfday") = CInt(varLeaveOfday)
+            End If
+            
+            If IsNull(varLeaveStatus) Then
+                dictDay("leaveStatus") = -1
+            Else
+                dictDay("leaveStatus") = CInt(varLeaveStatus)
+            End If
+            
+            dictDay("leaveApproved") = bLeaveApproved
+            dictDay("leaveReason") = strLeaveReason
+            
+            '0=有給 1=無給 2=特別
+            Select Case strLeaveType
+                Case 0
+                    dictDay("leaveType") = "有給"
+                Case 1
+                    dictDay("leaveType") = "無給"
+                Case 2
+                    dictDay("leaveType") = "特別"
+                Case Else
+            End Select
+            
+            Set dictByDate(strDateKey) = dictDay
+        End If
+        
+        Dim dictDayRef As Object
+        Set dictDayRef = dictByDate(strDateKey)
+
+        ' work_ot = -1 (休暇のみのレコード) は tasks に追加しない
+        ' work_id は strCellText に含めず field [4] に保持 → Range B (非表示列) に書き込む
+        Dim strWorkId As String
+        
+        If intWorkOt >= 0 Then
+            If Not IsNull(rs("work_id").value) Then
+                strWorkId = CStr(rs("work_id").value)   ' 数値のみ ([] なし)
+            Else
+                strWorkId = ""
+            End If
+            
+            ' strCellText に work_id を含めない
+            If Len(strHatchuno) > 0 Then
+                strCellText = "(" & FormatKosu(dblHours) & "H) " & strHatchuno
+            Else
+                strCellText = "(" & FormatKosu(dblHours) & "H) " & strSagyo
+            End If
+            
+            Dim strHasSetsumei As String
+            If Len(Trim(strSetsumei)) > 0 Then
+                strHasSetsumei = "1"
+            Else
+                strHasSetsumei = "0"
+            End If
+            
+            Dim strHasOrder As String
+            If Len(Trim(strHatchuno)) > 0 Then
+                strHasOrder = "1"
+            Else
+                strHasOrder = "0"
+            End If
+
+            Dim strCellData As String
+            ' strCellData format (5 fields, vbTab 区切り):
+            '   [0] cellText   : 表示テキスト (work_id なし)
+            '   [1] hours      : 工数 (Double → String)
+            '   [2] hasSetsumei: "1" / "0"
+            '   [3] hasOrder   : "1" / "0"
+            '   [4] work_id    : 数値文字列 (Range B に保存、非表示)
+            strCellData = strCellText & vbTab & CStr(dblHours) & vbTab & strHasSetsumei & vbTab & strHasOrder & vbTab & strWorkId
+            
+            Dim dictByOt As Object
+            Set dictByOt = dictDayRef("tasks")
+            
+            If Not dictByOt.Exists(intWorkOt) Then
+                Set dictByOt(intWorkOt) = New Collection
+            End If
+
+            Dim colCells As Collection
+            Set colCells = dictByOt(intWorkOt)
+            colCells.Add strCellData
+        End If
+
+        rs.MoveNext
+    Loop
+
+    Set BuildDataDict = dictData
+End Function
+
+Private Function ExtractHasOrder(strCellData As String) As Boolean
+    
+    ExtractHasOrder = False
+    
+    On Error Resume Next
+    Dim arrParts As Variant
+    arrParts = Split(strCellData, vbTab)
+    
+    ' [3] = hasOrder
+    If UBound(arrParts) >= 3 Then
+        If CStr(arrParts(3)) = "1" Then
+            ExtractHasOrder = True
+        End If
+    End If
+    
+    Err.Clear
+    On Error GoTo 0
+End Function
+
+'==============================================================================
+' Private: BuildLeaveText
+' 機能    : leave_ofday + leave_reason から表示テキストを生成
+' 引数    :
+'   intLeaveOfday : 0=終日, 1=AM, 2=PM
+'   strReason     : 休暇理由 (例: "出張", "休暇")
+' 戻り値  : 表示テキスト
+'   "終日(出張)" / "AM(休暇)" / "PM(出張)"
+'==============================================================================
+Private Function BuildLeaveText(intLeaveOfday As Integer, strReason As String) As String
+    
+    Dim strPrefix As String
+    
+    Select Case intLeaveOfday
+        Case 0:    strPrefix = "終日"
+        Case 1:    strPrefix = "AM"
+        Case 2:    strPrefix = "PM"
+        Case Else: BuildLeaveText = "": Exit Function
+    End Select
+    
+    If Len(Trim(strReason)) > 0 Then
+        BuildLeaveText = strPrefix & " (" & strReason & ")"
+    Else
+        BuildLeaveText = strPrefix
+    End If
+    
+End Function
+
+'==============================================================================
+' Private: LoadHolidayList
+'==============================================================================
+Private Sub LoadHolidayList(ByRef colHoliday() As String, ByRef intHolCount As Integer)
+    Dim YN As Long
+    YN = 処理データ.Y開始
+    intHolCount = 0
+    Do While SD.Cells(YN, 処理データ.COL_HOLIDAYLIST).value <> ""
+        colHoliday(intHolCount) = CStr(SD.Cells(YN, 処理データ.COL_HOLIDAYLIST).value)
+        intHolCount = intHolCount + 1
+        YN = YN + 1
+    Loop
+End Sub
+
+
+'==============================================================================
+' Private: WriteDateHeader
+' 機能    : Row 2 に日付ヘッダーを出力 - "4月1日 (火)"
+'==============================================================================
+Private Sub WriteDateHeader( _
+        dtFrom As Date, _
+        dtTo As Date, _
+        colHoliday() As String, _
+        intHolCount As Integer _
+    )
+
+    Dim arrYoubi(6) As String
+    arrYoubi(0) = "日"
+    arrYoubi(1) = "月"
+    arrYoubi(2) = "火"
+    arrYoubi(3) = "水"
+    arrYoubi(4) = "木"
+    arrYoubi(5) = "金"
+    arrYoubi(6) = "土"
+
+    Dim dtCurrent As Date
+    Dim lngCol As Long
+    Dim intWDay As Integer
+    Dim bIsHoliday As Boolean
+
+    dtCurrent = dtFrom
+    lngCol = COL_FIRST_DATE
+
+    Do While dtCurrent <= dtTo
+        intWDay = Weekday(dtCurrent, vbSunday) - 1
+        bIsHoliday = IsHolidayDate(dtCurrent, colHoliday, intHolCount)
+
+        ' Format: "4月1日 (火)"
+        SA.Cells(ROW_DATE_HEADER, lngCol).value = Month(dtCurrent) & "月" & Day(dtCurrent) & "日 (" & arrYoubi(intWDay) & ")"
+        
+        ' 休日 / 土日 → 赤色
+        If bIsHoliday Then ' Or intWday = 0 Or intWday = 6 Then
+            SA.Cells(ROW_DATE_HEADER, lngCol).Font.Color = vbRed
+        Else
+            SA.Cells(ROW_DATE_HEADER, lngCol).Font.Color = vbBlack
+        End If
+
+        SA.Cells(ROW_DATE_HEADER, lngCol).Font.Bold = True
+        SA.Cells(ROW_DATE_HEADER, lngCol).HorizontalAlignment = xlCenter
+        
+        ' 列幅調整
+        SA.Columns(lngCol).ColumnWidth = 28
+
+        dtCurrent = dtCurrent + 1
+        lngCol = lngCol + 1
+    Loop
+
+End Sub
+
+
+'==============================================================================
+' 【更新】WriteEmployeeBlock - 出退勤時刻 (出社/退社行) + 残業超過チェック
+'
+' 【変更点】
+'   1. 引数に dictAttendance を追加
+'   2. 日付ループ内: dictAttendance から出社/退社時刻を取得して SA に書き込み
+'      - 出社行: lngStartRow + OFF_TIMEIN
+'      - 退社行: lngStartRow + OFF_TIMEOUT
+'   3. 退社時刻書き込み後、残業チェックを実施
+'      - 日報残業合計 (dblDayOt + dblDayHoliday) > チェックイン残業 → 退社時刻を赤色
+'      - 定時退社時刻は ST.Range("O5") から取得 (ループ外で1回のみ)
+'      - チェックイン残業 = (退社 - 定時退社) を 30 分単位切り捨て
+'==============================================================================
+
+Private Sub WriteEmployeeBlock( _
+        strEmpNo As String, _
+        lngStartRow As Long, _
+        dtFrom As Date, _
+        dtTo As Date, _
+        dictData As Object, _
+        colHoliday() As String, _
+        intHolCount As Integer, _
+        dictAttendance As Object _
+    )
+ 
+    Dim dictByDate As Object
+    If dictData.Exists(strEmpNo) Then
+        Set dictByDate = dictData(strEmpNo)
+    Else
+        Set dictByDate = CreateObject("Scripting.Dictionary")
+    End If
+
+    Dim dblTotalNormal As Double
+    Dim dblTotalOt As Double
+    Dim dblTotalHoliday As Double
+    Dim dblTotalNotOrder As Double
+    Dim dblTotalLeaveDays As Double
+    
+    Dim flgWarningShort As Boolean
+    Dim flgWarningOver As Boolean
+    
+    Dim colWarningCols As Collection
+    Set colWarningCols = New Collection
+    
+    
+    '-- Step 1: ヘッダー
+    Dim strTeam As String
+    Dim strEmpName As String
+    strTeam = GetGroupNameByNo(strEmpNo)
+    strEmpName = GetEmployeeNameFromExcel(m_dictEmployeeNamesVN2, 処理データ.OFFSET_NAMEVN2, strEmpNo)
+    
+    With SA
+        With .Cells(lngStartRow + OFF_HEADER, COL_TEAM_LABEL)
+            .value = strTeam
+            .Font.Bold = True
+            .Font.Color = vbBlack
+        End With
+        With .Cells(lngStartRow + OFF_NORMAL_START, COL_TEAM_LABEL)
+            .value = strEmpName
+            .ShrinkToFit = True
+            .Font.Size = 12
+            .Font.Bold = True
+            .Font.Color = vbBlue
+        End With
+    
+        ' 列幅調整
+        .Columns(COL_TEAM_LABEL).ColumnWidth = 24
+        .Columns(COL_TITLE).ColumnWidth = 5
+    
+        '-- Step 2: ブロックラベル
+        .Cells(lngStartRow + OFF_NORMAL_START, COL_TITLE).value = "定時"
+        .Cells(lngStartRow + OFF_OT_START, COL_TITLE).value = "残業"
+        .Cells(lngStartRow + OFF_TIMEIN, COL_TITLE).value = "出社"
+        .Cells(lngStartRow + OFF_TIMEOUT, COL_TITLE).value = "退社"
+        .Cells(lngStartRow + OFF_NORMAL_START, COL_TITLE).Font.Bold = True
+        .Cells(lngStartRow + OFF_OT_START, COL_TITLE).Font.Bold = True
+        
+        '-- Step 3: 日付列
+        Dim dtCurrent As Date
+        Dim lngCol As Long
+        dtCurrent = dtFrom
+        lngCol = COL_FIRST_DATE
+        
+        ' 定時退社時刻をループ外で 1 回だけ取得 (ST.Range("O5"))
+        Dim paraStdOut As Date
+        Call GetCellAsDate(ST.Range("O5").value, paraStdOut)
+        
+        Do While dtCurrent <= dtTo
+            Dim itm As Variant
+            Dim strDateKey As String
+            strDateKey = Format(dtCurrent, "YYYY/MM/DD")
+            
+            Dim bIsDateHoliday As Boolean
+            bIsDateHoliday = IsHolidayDate(dtCurrent, colHoliday, intHolCount) 'Or intWday = 0 Or intWday = 6
+            
+            Dim dblDayNormal As Double
+            Dim dblDayOt As Double
+            Dim dblDayHoliday As Double
+            dblDayNormal = 0
+            dblDayOt = 0
+            dblDayHoliday = 0
+            
+            ' 休暇情報のデフォルト
+            Dim intLeaveOfday As Integer
+            Dim bLeaveApproved As Boolean
+            intLeaveOfday = -1
+            bLeaveApproved = False
+            
+            If dictByDate.Exists(strDateKey) Then
+                Dim dictDay As Object
+                Set dictDay = dictByDate(strDateKey)
+                
+                ' 休暇情報を取得
+                intLeaveOfday = CInt(dictDay("leaveOfday"))
+                bLeaveApproved = CBool(dictDay("leaveApproved"))
+                
+                ' 月休暇日数集計 (承認済のみ)
+                If bLeaveApproved Then
+                    Select Case intLeaveOfday
+                        Case 0   ' 終日 → 1 日
+                            dblTotalLeaveDays = dblTotalLeaveDays + 1
+                        Case 1, 2   ' 半休 AM/PM → 0.5 日
+                            dblTotalLeaveDays = dblTotalLeaveDays + 0.5
+                    End Select
+                End If
+                            
+                Dim dictByOt As Object
+                Set dictByOt = dictDay("tasks")
+                
+                ' 定時 (休暇承認済の場合、leave 情報を先頭に追加)
+                '---------------------------------------------------
+                Dim colNormalDisplay As Collection
+                Set colNormalDisplay = New Collection
+                
+                ' 休暇承認済 → 先頭に leave 情報を追加
+                Dim bHasLeavePrepended As Boolean
+                bHasLeavePrepended = False
+                
+                If bLeaveApproved Then
+                    Dim strLeaveReasonForDay As String
+                    strLeaveReasonForDay = NzStr(dictDay("leaveType")) & NzStr(dictDay("leaveReason"))
+                    
+                    Dim strLeaveText As String
+                    strLeaveText = BuildLeaveText(intLeaveOfday, strLeaveReasonForDay)
+                    
+                    If Len(strLeaveText) > 0 Then
+                        ' leave info: hours=0, hasSetsumei=0, hasOrder=0 (4 fields)
+                        colNormalDisplay.Add strLeaveText & vbTab & "0" & vbTab & "0" & vbTab & "0"
+                        bHasLeavePrepended = True
+                    End If
+                End If
+                
+                ' 通常の 定時 tasks を追加
+                If dictByOt.Exists(GRP_NORMAL) Then
+                    For Each itm In dictByOt(GRP_NORMAL)
+                        colNormalDisplay.Add CStr(itm)
+                        
+                        ' 発注外工数集計 (発注番号なしの作業のみ)
+                        If Not ExtractHasOrder(CStr(itm)) Then
+                            dblTotalNotOrder = dblTotalNotOrder + ExtractHoursFromCellData(CStr(itm))
+                        End If
+                    Next itm
+                End If
+                
+                ' 書き込み (1 つでもデータあれば)
+                If colNormalDisplay.Count > 0 Then
+                    Call WriteCellsToBlock( _
+                        colNormalDisplay, _
+                        lngStartRow + OFF_NORMAL_START, _
+                        lngCol, _
+                        MAX_NORMAL_ROWS, _
+                        dblDayNormal, _
+                        "定時", _
+                        strDateKey, _
+                        strEmpName _
+                    )
+                    
+                    ' 休暇行 (1 行目) を赤色 + 太字に
+                    If bHasLeavePrepended Then
+                        With .Cells(lngStartRow + OFF_NORMAL_START, lngCol).Font
+                            .Color = vbRed
+                            .Bold = True
+                        End With
+                    End If
+                End If
+                
+                
+                ' 残業 + 休日出勤 を合算
+                '---------------------------------------------------
+                Dim colOtCombined As Collection
+                Set colOtCombined = New Collection
+                
+                If dictByOt.Exists(GRP_OT) Then
+                    For Each itm In dictByOt(GRP_OT)
+                        colOtCombined.Add itm
+                        dblDayOt = dblDayOt + ExtractHoursFromCellData(CStr(itm))
+                        
+                        ' 発注外工数集計
+                        If Not ExtractHasOrder(CStr(itm)) Then
+                            dblTotalNotOrder = dblTotalNotOrder + ExtractHoursFromCellData(CStr(itm))
+                        End If
+                    Next itm
+                End If
+                
+                If dictByOt.Exists(GRP_HOLIDAY) Then
+                    For Each itm In dictByOt(GRP_HOLIDAY)
+                        colOtCombined.Add itm
+                        dblDayHoliday = dblDayHoliday + ExtractHoursFromCellData(CStr(itm))
+                        
+                        ' 発注外工数集計
+                        If Not ExtractHasOrder(CStr(itm)) Then
+                            dblTotalNotOrder = dblTotalNotOrder + ExtractHoursFromCellData(CStr(itm))
+                        End If
+                    Next itm
+                End If
+                
+                If colOtCombined.Count > 1 Then
+                    Call SortCollectionByHoursDesc(colOtCombined)
+                End If
+                
+                If colOtCombined.Count > 0 Then
+                    Dim dblDummy As Double
+                    dblDummy = 0
+                    Call WriteCellsToBlock( _
+                        colOtCombined, _
+                        lngStartRow + OFF_OT_START, _
+                        lngCol, _
+                        MAX_OT_ROWS, _
+                        dblDummy, _
+                        "残業", _
+                        strDateKey, _
+                        strEmpName _
+                    )
+                End If
+            End If
+
+            ' ★ 出退勤時刻の書き込み (出社行 / 退社行)
+            '   dictAttendance: Key = empNo & ":" & "YYYY/MM/DD"
+            '                   Value = "HH:MM|HH:MM" (出社|退社)
+            Dim strAttKey As String
+            strAttKey = strEmpNo & ":" & strDateKey
+            If Not dictAttendance Is Nothing Then
+                If dictAttendance.Exists(strAttKey) Then
+                    Dim arrAtt As Variant
+                    arrAtt = Split(CStr(dictAttendance(strAttKey)), "|")
+                    ' 出社: OFF_TIMEIN 行
+                    If Len(arrAtt(0)) > 0 Then
+                        SA.Cells(lngStartRow + OFF_TIMEIN, lngCol).value = arrAtt(0)
+                    End If
+                    ' 退社: OFF_TIMEOUT 行
+                    If UBound(arrAtt) >= 1 And Len(arrAtt(1)) > 0 Then
+                        Dim rngTimeOut As Range
+                        Set rngTimeOut = SA.Cells(lngStartRow + OFF_TIMEOUT, lngCol)
+                        rngTimeOut.value = arrAtt(1)
+                        
+                        ' 残業超過チェック
+                        '   日報残業合計 残業  > チェックイン残業 → 退社時刻を赤色
+                        '   チェックイン残業 = (退社 - 定時退社) を 30 分単位切り捨て
+                        Dim dblOtByAtt As Double
+                        dblOtByAtt = CalcOtMinutesByAttendance(arrAtt(1), paraStdOut)
+                        
+                        If dblDayHoliday = 0 And dblDayOt > dblOtByAtt Then
+                            SA.Cells(lngStartRow + OFF_ATWARNING, lngCol) = "  日報残業 " & dblDayOt & "H > 実績残業 " & dblOtByAtt & "H"
+                            rngTimeOut.Resize(rngTimeOut.Rows.Count + 1).Font.Color = vbMagenta
+                        End If
+                    End If
+                End If
+            End If
+            
+            ' ============================================
+            '  警告判定 (休暇考慮版)
+            '    1. 休日 / 土日 → 警告対象外
+            '    2. 休暇承認済 + 終日休暇 → 期待 0h
+            '    3. 休暇承認済 + 半休 → 期待 4h
+            '    4. その他 → 期待 8h
+            ' ============================================
+            Dim bIsWarningCol As Boolean
+            bIsWarningCol = False
+            
+            If Not bIsDateHoliday Then
+                
+                Dim dblExpectedHours As Double
+                
+                If bLeaveApproved Then
+                    Select Case intLeaveOfday
+                        Case 0   ' 終日休暇
+                            dblExpectedHours = 0
+                            If dblDayNormal > 0 Then
+                                flgWarningOver = True
+                                bIsWarningCol = True
+                            End If
+                            
+                        Case 1, 2   ' 半休 AM / PM
+                            dblExpectedHours = 4
+                            If dblDayNormal < dblExpectedHours Then
+                                flgWarningShort = True
+                                bIsWarningCol = True
+                            ElseIf dblDayNormal > dblExpectedHours Then
+                                flgWarningOver = True
+                                bIsWarningCol = True
+                            End If
+                            
+                        Case Else   ' -1 (休暇なし) または不明 → 8h
+                            dblExpectedHours = 8
+                            If dblDayNormal > 0 And dblDayNormal < dblExpectedHours Then
+                                flgWarningShort = True
+                                bIsWarningCol = True
+                            ElseIf dblDayNormal = 0 And dtCurrent < Date Then
+                                flgWarningShort = True
+                                bIsWarningCol = True
+                            ElseIf dblDayNormal > dblExpectedHours Then
+                                flgWarningOver = True
+                                bIsWarningCol = True
+                            End If
+                    End Select
+                Else
+                    ' 休暇未承認 (休暇なし、または申請中) → 通常 8h チェック
+                    dblExpectedHours = 8
+                    If dblDayNormal > 0 And dblDayNormal < dblExpectedHours Then
+                        flgWarningShort = True
+                        bIsWarningCol = True
+                    ElseIf dblDayNormal = 0 And dtCurrent < Date Then
+                        flgWarningShort = True
+                        bIsWarningCol = True
+                    ElseIf dblDayNormal > dblExpectedHours Then
+                        flgWarningOver = True
+                        bIsWarningCol = True
+                    End If
+                End If
+            End If
+            
+            If bIsWarningCol Then
+                colWarningCols.Add lngCol
+            End If
+            
+            dblTotalNormal = dblTotalNormal + dblDayNormal
+            dblTotalOt = dblTotalOt + dblDayOt
+            dblTotalHoliday = dblTotalHoliday + dblDayHoliday
+            
+            dtCurrent = dtCurrent + 1
+            lngCol = lngCol + 1
+        Loop
+    
+        '-- Step 4: Summary
+        .Cells(lngStartRow + OFF_SUM_NORMAL, COL_TEAM_LABEL).value = _
+            "定時総工数:　" & FormatKosu(dblTotalNormal - dblTotalNotOrder) & "H"
+            
+        .Cells(lngStartRow + OFF_SUM_NOTORDER, COL_TEAM_LABEL).value = _
+            "発注外(その他)工数:　" & FormatKosu(dblTotalNotOrder) & "H"
+            
+        .Cells(lngStartRow + OFF_SUM_OT, COL_TEAM_LABEL).value = _
+            "残業総工数:　" & FormatKosu(dblTotalOt) & "H"
+            
+        .Cells(lngStartRow + OFF_SUM_HOLIDAY, COL_TEAM_LABEL).value = _
+            "休日出勤総工数:　" & FormatKosu(dblTotalHoliday) & "H"
+            
+        .Cells(lngStartRow + OFF_SUM_LEAVE, COL_TEAM_LABEL).value = _
+            "休暇日数(欠勤):　" & FormatKosu(dblTotalLeaveDays) & "日"
+        
+        .Cells(lngStartRow + OFF_SUM_NORMAL, COL_TEAM_LABEL).Font.Bold = True
+        .Cells(lngStartRow + OFF_SUM_NOTORDER, COL_TEAM_LABEL).Font.Bold = True
+        .Cells(lngStartRow + OFF_SUM_OT, COL_TEAM_LABEL).Font.Bold = True
+        .Cells(lngStartRow + OFF_SUM_HOLIDAY, COL_TEAM_LABEL).Font.Bold = True
+        .Cells(lngStartRow + OFF_SUM_LEAVE, COL_TEAM_LABEL).Font.Bold = True
+    
+        '-- Step 5: 警告メッセージ
+        Dim strWarning As String
+        If flgWarningShort And flgWarningOver Then
+            strWarning = MSG_WARN_BOTH
+        ElseIf flgWarningShort Then
+            strWarning = MSG_WARN_SHORT
+        ElseIf flgWarningOver Then
+            strWarning = MSG_WARN_OVER
+        End If
+        
+        If Len(strWarning) > 0 Then
+            .Cells(lngStartRow + OFF_WARNING, COL_TEAM_LABEL).value = strWarning
+            .Cells(lngStartRow + OFF_WARNING, COL_TEAM_LABEL).Font.Color = vbMagenta
+        End If
+        
+    End With
+
+    '-- Step 6: 色付け + 枠線
+    Call ApplyEmployeeBlockFormat(lngStartRow, dtFrom, dtTo)
+    
+    '-- Step 7: 警告日の列を青色に
+    Call ApplyWarningColumnColor(lngStartRow, colWarningCols)
+
+End Sub
+
+
+'==============================================================================
+' Private: WriteCellsToBlock
+' 機能    : Collection の cellData を block 内に書き込み
+'           sagyo_setsumei あり → 太字 + 青色で表示
+'
+' 【cellData format】(5 fields, vbTab 区切り)
+'   [0] cellText    : 表示テキスト (work_id なし)
+'   [1] hours       : 工数
+'   [2] hasSetsumei : "1" / "0"
+'   [3] hasOrder    : "1" / "0"
+'   [4] work_id     : 数値文字列 → Range B (col + RANGE_B_OFFSET) に保存
+'==============================================================================
+Private Sub WriteCellsToBlock( _
+        colCells As Collection, _
+        lngStartRow As Long, _
+        lngCol As Long, _
+        intMaxRows As Integer, _
+        ByRef dblTotalHours As Double, _
+        strBlockName As String, _
+        strDateKey As String, _
+        strEmpName As String _
+    )
+
+    Dim i As Long
+    Dim strCellData As String
+    Dim strCellText As String
+    Dim arrParts As Variant
+    Dim bHasSetsumei As Boolean
+    
+    ' Total hours の計算 (block 全体)
+    For i = 1 To colCells.Count
+        strCellData = CStr(colCells(i))
+        dblTotalHours = dblTotalHours + ExtractHoursFromCellData(strCellData)
+    Next i
+    
+    ' Max を超えた場合の警告
+    If colCells.Count > intMaxRows Then
+        Debug.Print "警告: " & strEmpName & " " & strDateKey & _
+                    " " & strBlockName & " タスク数 " & colCells.Count & _
+                    " > MAX " & intMaxRows & " → 残りスキップ"
+    End If
+    
+    ' Cell に書き込み (max まで)
+    Dim intLimit As Integer
+    intLimit = colCells.Count
+    If intLimit > intMaxRows Then intLimit = intMaxRows
+    
+    For i = 1 To intLimit
+        strCellData = CStr(colCells(i))
+        arrParts = Split(strCellData, vbTab)
+        
+        ' [0] = text, [1] = hours, [2] = hasSetsumei (オプション)
+        strCellText = CStr(arrParts(0))
+        
+        ' hasSetsumei フラグを取得
+        bHasSetsumei = False
+        If UBound(arrParts) >= 2 Then
+            If CStr(arrParts(2)) = "1" Then
+                bHasSetsumei = True
+            End If
+        End If
+        
+        ' Range A: 表示テキストを書き込む (work_id なし)
+        Dim rngCell As Range
+        Set rngCell = SA.Cells(lngStartRow + (i - 1), lngCol)
+        rngCell.value = strCellText
+        
+        ' Range B: work_id を非表示列に保存 (field [4])
+        If UBound(arrParts) >= 4 Then
+            Dim strWid As String
+            strWid = Trim(CStr(arrParts(4)))
+            If Len(strWid) > 0 Then
+                SA.Cells(lngStartRow + (i - 1), lngCol + RANGE_B_OFFSET).value = strWid
+            End If
+        End If
+        
+        ' sagyo_setsumei あり → 太字 + 青色
+        If bHasSetsumei Then
+            With rngCell.Font
+                .Bold = True
+                .Color = vbBlue
+            End With
+        End If
+    Next i
+
+End Sub
+
+'==============================================================================
+' Private: CalcOtMinutesByAttendance
+' 機能    : 退社時刻文字列 "HH:MM" と 定時退社時刻 から
+'           チェックイン残業時間を 30 分単位切り捨てで返す
+' 引数    :
+'   strTimeOut : 退社時刻文字列 "HH:MM" (例: "18:47")
+'   paraStdOut : 定時退社時刻 (ST.Range("O5") から取得済み Date 値)
+' 戻り値  :
+'   残業時間 (Double, H単位, 30 分切り捨て)
+'     例: 18:47 - 17:00 = 107 分 → 90 分 → 1.5H
+'     例: 18:10 - 17:00 =  70 分 → 60 分 → 1.0H
+'     定時以前退社 / パース失敗 → 0.0
+'==============================================================================
+Private Function CalcOtMinutesByAttendance( _
+        ByVal strTimeOut As String, _
+        ByVal paraStdOut As Date _
+    ) As Double
+
+    CalcOtMinutesByAttendance = 0#
+
+    ' "HH:MM" → Date 変換
+    Dim dtOut As Date
+    On Error Resume Next
+    dtOut = CDate(strTimeOut)
+    If Err.Number <> 0 Then Err.Clear: Exit Function
+    On Error GoTo 0
+
+    ' 差分を分単位で算出
+    Dim lngDiffMins As Long
+    lngDiffMins = DateDiff("n", paraStdOut, dtOut)
+
+    ' 退社が定時以下 → 残業なし
+    If lngDiffMins <= 0 Then Exit Function
+
+    ' 30 分単位切り捨て (例: 107分 → 90分 → 1.5H)
+    CalcOtMinutesByAttendance = CDbl((lngDiffMins \ 30) * 30) / 60#
+
+End Function
+
+
+'==============================================================================
+' Private: ExtractHoursFromCellData
+' 機能    : "cellText" + vbTab + "hours" から hours を取得
+'==============================================================================
+Private Function ExtractHoursFromCellData(strCellData As String) As Double
+
+    On Error Resume Next
+    
+    Dim arrParts As Variant
+    arrParts = Split(strCellData, vbTab)
+    
+    If UBound(arrParts) >= 1 Then
+        ExtractHoursFromCellData = CDbl(arrParts(1))
+    Else
+        ExtractHoursFromCellData = 0
+    End If
+    
+    If Err.Number <> 0 Then
+        ExtractHoursFromCellData = 0
+        Err.Clear
+    End If
+
+End Function
+
+
+'==============================================================================
+' Private: SortCollectionByHoursDesc
+' 機能    : Collection を hours で降順ソート (バブルソート)
+'           cellData = "cellText" + vbTab + "hours"
+'==============================================================================
+Private Sub SortCollectionByHoursDesc(col As Collection)
+    
+    Dim n As Long
+    n = col.Count
+    
+    If n <= 1 Then Exit Sub
+    
+    Dim i As Long, j As Long
+    Dim h_i As Double, h_j As Double
+    Dim tmp As String
+    
+    For i = 1 To n - 1
+        For j = i + 1 To n
+            h_i = ExtractHoursFromCellData(CStr(col(i)))
+            h_j = ExtractHoursFromCellData(CStr(col(j)))
+            
+            If h_j > h_i Then
+                ' Swap (Collection は直接 swap できないので Add/Remove)
+                tmp = CStr(col(i))
+                col.Remove i
+                col.Add CStr(col(j - 1)), , i
+                col.Remove j
+                col.Add tmp, , j
+            End If
+        Next j
+    Next i
+End Sub
+
+'==============================================================================
+' Private: ApplyEmployeeBlockFormat (★ 更新版)
+' 機能    : 1 社員ブロックの色付けと枠線を設定
+'           - 色: RGB() で指定
+'           - 枠線: 外側=太線, 内側=細線
+'==============================================================================
+Private Sub ApplyEmployeeBlockFormat( _
+        lngStartRow As Long, _
+        dtFrom As Date, _
+        dtTo As Date _
+    )
+
+    ' 最後の列を計算
+    Dim lngLastCol As Long
+    lngLastCol = COL_FIRST_DATE + DateDiff("d", dtFrom, dtTo)
+    
+    '----------------------------------------------------------
+    ' 1. 色付け
+    '----------------------------------------------------------
+    
+    ' Header 行 (灰色)
+    SA.Range( _
+        SA.Cells(lngStartRow + OFF_HEADER, COL_TEAM_LABEL), _
+        SA.Cells(lngStartRow + OFF_HEADER, lngLastCol) _
+    ).Interior.Color = COLOR_GANTT_GRAYLIGHT
+    
+    ' 定時 ブロック (薄黄色)
+    SA.Range( _
+        SA.Cells(lngStartRow + OFF_NORMAL_START, COL_TITLE), _
+        SA.Cells(lngStartRow + OFF_NORMAL_START + MAX_NORMAL_ROWS - 1, lngLastCol) _
+    ).Interior.Color = COLOR_GANTT_YELLOWLIGHT
+    
+    ' 残業 ブロック (薄水色)
+    SA.Range( _
+        SA.Cells(lngStartRow + OFF_OT_START, COL_TITLE), _
+        SA.Cells(lngStartRow + OFF_OT_START + MAX_OT_ROWS - 1, lngLastCol) _
+    ).Interior.Color = COLOR_GANTT_BLUELIGHT
+    
+    '----------------------------------------------------------
+    ' 2. 枠線設定
+    '    - 内側: 細線 (xlThin)
+    '    - 外側: 太線 (xlMedium)
+    '----------------------------------------------------------
+    
+    ' 全体の Range (Header + 定時 + 残業)
+    Dim rngAllBlock As Range
+    Set rngAllBlock = SA.Range( _
+        SA.Cells(lngStartRow + OFF_HEADER, COL_TITLE), _
+        SA.Cells(lngStartRow + OFF_OT_START + MAX_OT_ROWS - 1, lngLastCol) _
+    )
+    
+    ' --- 内側の枠線 (細線) ---
+    With rngAllBlock.Borders(xlInsideHorizontal)
+        .LineStyle = xlContinuous
+        .Weight = xlThin
+        .ColorIndex = 0
+    End With
+    
+    With rngAllBlock.Borders(xlInsideVertical)
+        .LineStyle = xlContinuous
+        .Weight = xlThin
+        .ColorIndex = 0
+    End With
+    
+    ' --- 外側の枠線 (太線) ---
+    With rngAllBlock.Borders(xlEdgeTop)
+        .LineStyle = xlContinuous
+        .Weight = xlMedium
+        .ColorIndex = 0
+    End With
+    
+    With rngAllBlock.Borders(xlEdgeBottom)
+        .LineStyle = xlContinuous
+        .Weight = xlMedium
+        .ColorIndex = 0
+    End With
+    
+    With rngAllBlock.Borders(xlEdgeLeft)
+        .LineStyle = xlContinuous
+        .Weight = xlMedium
+        .ColorIndex = 0
+    End With
+    
+    With rngAllBlock.Borders(xlEdgeRight)
+        .LineStyle = xlContinuous
+        .Weight = xlMedium
+        .ColorIndex = 0
+    End With
+
+End Sub
+
+'==============================================================================
+' Private: ApplyWarningColumnColor (★ 新規)
+' 機能    : 警告のあった列の Header と 定時 ブロックを青色に
+'           ※ 残業 ブロックは対象外 (定時 の問題なので)
+'==============================================================================
+Private Sub ApplyWarningColumnColor( _
+        lngStartRow As Long, _
+        colWarningCols As Collection _
+    )
+    
+    If colWarningCols Is Nothing Then Exit Sub
+    If colWarningCols.Count = 0 Then Exit Sub
+    
+    Dim v As Variant
+    Dim lngCol As Long
+    Dim lngEndRow As Long
+    
+    For Each v In colWarningCols
+        lngCol = CLng(v)
+        lngEndRow = lngStartRow + OFF_OT_START + MAX_OT_ROWS - 1
+        
+        ' Header + 定時 + 残業 ブロック全体の背景色を黄色に
+        SA.Range(SA.Cells(lngStartRow + 1, lngCol), SA.Cells(lngEndRow, lngCol)).Interior.Color = vbYellow
+        
+        ' 定時 ブロック (Row OFF_NORMAL_START ~ OFF_NORMAL_START + MAX_NORMAL_ROWS - 1)のセルテキストを青色に
+        Dim i As Integer
+        For i = 0 To MAX_NORMAL_ROWS - 1
+            With SA.Cells(lngStartRow + OFF_NORMAL_START + i, lngCol).Font
+                .Color = vbBlack
+                .Bold = True
+            End With
+        Next i
+    Next v
+    
+End Sub
+
+'==============================================================================
+' Private: BuildAttendanceDict
+' 機能    : SP_Attendance_GetByEmpsAndDateRange を 1 回呼び出し、
+'           出退勤時刻を Dictionary に格納する
+' 引数    :
+'   colEmployeeNos : 社員番号 Collection
+'   dtFrom / dtTo  : 集計期間
+' 戻り値  : Dictionary
+'   Key  : empNo & ":" & "YYYY/MM/DD"  (例: "001:2026/04/01")
+'   Value: timeIn & "|" & timeOut      (例: "07:50|18:10")
+'           片方のみ存在する場合も "|" 区切りで格納 (例: "07:50|")
+'   ※ SP エラー / データなし → 空 Dictionary を返す (呼出元は影響なし)
+'==============================================================================
+Private Function BuildAttendanceDict( _
+        colEmployeeNos As Collection, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As Object
+
+    Dim dict As Object
+    Set dict = CreateObject("Scripting.Dictionary")
+    Set BuildAttendanceDict = dict      ' エラー時の安全な戻り値
+
+    ' SP 呼び出し (1 回のみ・全社員分)
+    Dim rs As ADODB.Recordset
+    On Error Resume Next
+    Set rs = Attendance_GetByEmpsAndDateRange(colEmployeeNos, dtFrom, dtTo)
+    On Error GoTo 0
+
+    If rs Is Nothing Then Exit Function
+    If rs.EOF Then
+        rs.Close
+        Set rs = Nothing
+        Exit Function
+    End If
+
+    ' Recordset → Dictionary
+    Do While Not rs.EOF
+
+        ' employee_no
+        Dim strEmpNo As String
+        strEmpNo = Trim(NzStr(rs("employee_no").value))
+        If Len(strEmpNo) = 0 Then GoTo NextRow
+
+        ' work_date → "YYYY/MM/DD"
+        Dim strDateKey As String
+        On Error Resume Next
+        strDateKey = Format(CDate(rs("work_date").value), "YYYY/MM/DD")
+        If Err.Number <> 0 Then Err.Clear: GoTo NextRow
+        On Error GoTo 0
+
+        ' time_in → "HH:MM"
+        Dim strTimeIn As String
+        strTimeIn = ""
+        Dim varIn As Variant
+        varIn = rs("time_in").value
+        If Not IsNull(varIn) And Len(Trim(CStr(varIn) & "")) > 0 Then
+            On Error Resume Next
+            strTimeIn = Format(CDate(varIn), "HH:MM")
+            If Err.Number <> 0 Then strTimeIn = "": Err.Clear
+            On Error GoTo 0
+        End If
+
+        ' time_out → "HH:MM"
+        Dim strTimeOut As String
+        strTimeOut = ""
+        Dim varOut As Variant
+        varOut = rs("time_out").value
+        If Not IsNull(varOut) And Len(Trim(CStr(varOut) & "")) > 0 Then
+            On Error Resume Next
+            strTimeOut = Format(CDate(varOut), "HH:MM")
+            If Err.Number <> 0 Then strTimeOut = "": Err.Clear
+            On Error GoTo 0
+        End If
+
+        ' Key: "empNo:YYYY/MM/DD" ? 同一キー重複時は最初の1件を優先
+        Dim strKey As String
+        strKey = strEmpNo & ":" & strDateKey
+        If Not dict.Exists(strKey) Then
+            dict(strKey) = strTimeIn & "|" & strTimeOut
+        End If
+
+NextRow:
+        rs.MoveNext
+    Loop
+
+    rs.Close
+    Set rs = Nothing
+
+End Function
+
+'==============================================================================
+' Public: GetWorkIdFromRangeB
+' 機能  : Sheet SA の DoubleClick イベントから呼び出し
+'          Range A のセル (Target) に対応する Range B の work_id を返す
+' 引数  :
+'   lngRow : Target.Row
+'   lngCol : Target.Column  (Range A の列, COL_FIRST_DATE 以上)
+' 戻り値 :
+'   work_id (Long), 該当なし / 非数値 の場合は 0
+' 使用例 (Sheet SA の BeforeDoubleClick):
+'   Dim lngId As Long
+'   lngId = GetWorkIdFromRangeB(Target.Row, Target.Column)
+'   If lngId > 0 Then Call ShowJobDetails(lngId)
+'==============================================================================
+Public Function GetWorkIdFromRangeB(lngRow As Long, lngCol As Long) As Long
+
+    GetWorkIdFromRangeB = 0
+
+    ' Range A の範囲外はスキップ
+    If lngCol < COL_FIRST_DATE Then Exit Function
+    If lngCol >= COL_FIRST_DATE + RANGE_B_OFFSET Then Exit Function
+    If lngRow < ROW_FIRST_EMP Then Exit Function
+
+    ' Range B セルから work_id を取得
+    Dim strWid As String
+    strWid = Trim(CStr(SA.Cells(lngRow, lngCol + RANGE_B_OFFSET).value))
+
+    If Len(strWid) = 0 Then Exit Function
+    If Not IsNumeric(strWid) Then Exit Function
+
+    GetWorkIdFromRangeB = CLng(strWid)
+
+End Function

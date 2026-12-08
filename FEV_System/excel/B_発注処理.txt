@@ -1,0 +1,1491 @@
+﻿Option Explicit
+
+' インボイス発行済インポート用: ImportInvoiceXlsx → Frm_8InvoiceImport で共有
+Private m_dictInvoice       As Object
+Private m_dtSuggestEndDay   As Date     ' 集計月の締め日 (col13最大日から算出)
+
+'データロード
+Public Sub LoadData()
+    Call ini_setup
+    
+    If SI.Cells(1, 15) = "開発モード" Then
+        flgDevTest = True
+    Else
+        flgDevTest = False
+    End If
+    
+    If flgShowAll = False Then
+        MsgBox "FEVツール(個人)ファイルの起動時にエラーが発生しました。" + vbCrLf + _
+                "再起動してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Exit Sub
+    End If
+    
+    Dim start As Double
+    start = Timer
+    
+    OptimizeCode_Begin
+    
+    '----------------------------------------------
+    'データベースから取得
+    '----------------------------------------------
+    '全社員の休暇データを取得
+    Call GET_OFFDATESQL
+    '----------------------------------------------
+    
+    '使用中のユーザー名
+    If Len(userNamePC) = 0 Then userNamePC = ChkUserName
+    If flgDevTest = False Then
+        If FoldaChk(True) = False Then GoTo EndSub
+        Debug.Print Now & " 仙台サーバーに接続できました！"
+    End If
+    
+    ' シート保護を解除
+    Call SetLockSheet(SI, False)
+    
+    Call OrderDataLoad
+    
+    With ActiveWindow
+        .ScrollColumn = 1
+        .ScrollRow = 1
+    End With
+
+EndSub:
+
+    ' ADMIN以外用の処理
+    If Not HasRole(ROLE_ADMIN) Then
+    
+        ' シートを保護
+        Call SetLockSheet(SI, True)
+        
+    End If
+    
+    OptimizeCode_End
+    FunctionCursor_After
+    
+    Debug.Print ">>【発注データロード】処理時間：" & Format(Timer - start, "0.00") & " 秒"
+End Sub
+
+
+'==============================================================
+' プロシージャ: OrderDataLoad
+' 機能        : CSVから発注データを読み込み、SI シートに反映する
+'               cmbDepartment の全チームを順番に処理する
+'==============================================================
+'発注データロード (全チーム連続処理)
+Public Sub OrderDataLoad()
+    Dim LISTN As Long
+    Dim colN As Long, rowN As Long, iRow As Long
+    Dim CsvStatusName As String
+    Dim CsvOrderNumber As String
+    Dim CsvTitleKey As String
+    Dim CsvValue As String
+    Dim ChangeStatus As String
+    Dim flgLoadOk As Boolean
+    Dim arrOrder()
+    Dim sltLISTN As Long
+    Dim iCount As Long
+    Dim startTime As Double
+    Dim deptIdx As Long
+    Dim bAnyOrder As Boolean
+    Dim arrHeaders() As String
+    Dim cntCsv As Long
+    Dim h As Long
+    Dim prevCalc As XlCalculation
+    Dim lngSILastCol As Long
+    Dim arrSIRow As Variant
+
+    Call AllVIEW(SI, True)
+    Ymax = SI.Cells(Rows.Count, 1).End(xlUp).row + 1
+
+    ' SI 最終列をキャッシュ (ループ外で1回のみ取得)
+    lngSILastCol = SI.Cells(受付台帳.Rタイトル行, SI.Columns.Count).End(xlToLeft).Column
+
+    Load Frm_FileList
+
+    With Frm_FileList
+
+        ' 全チームを順番に処理
+        bAnyOrder = False
+        For deptIdx = 0 To .cmbDepartment.ListCount - 1
+
+            ' チーム切替 → lstNewOrder を明示的に再ロード
+            .cmbDepartment.ListIndex = deptIdx
+            Call .LoadCsvToFEVList(.cmbDepartment.Text)
+            .togCheckUncheck.value = False
+            .togCheckUncheck.Caption = "全選択"
+
+            flgLoadOk = False
+            LISTN = .lstNewOrder.ListItems.Count
+
+            If LISTN > 0 Then
+
+                bAnyOrder = True
+                .Show
+
+                sltLISTN = CountCheckedItems(.lstNewOrder)
+                If sltLISTN > 0 Then
+
+                    ' ヘッダーを配列にキャッシュ (COM アクセス削減)
+                    cntCsv = csvDic.Count
+                    ReDim arrHeaders(1 To cntCsv - 1)
+                    For h = 1 To cntCsv - 1
+                        arrHeaders(h) = .lstNewOrder.ColumnHeaders(h + 1).Text
+                    Next h
+
+                    startTime = Timer
+                    Frm_Progress.Show vbModeless
+                    DoEvents
+
+                    iCount = 0
+
+                    prevCalc = Application.Calculation
+                    Application.Calculation = xlCalculationManual
+
+                    For rowN = 1 To LISTN
+                        If .lstNewOrder.ListItems(rowN).Checked Then
+
+                            flgLoadOk = True
+
+                            CsvStatusName = .lstNewOrder.ListItems(rowN).Text
+                            CsvOrderNumber = .lstNewOrder.ListItems(rowN).ListSubItems(csvDic("発注番号")(0) - 1).Text
+
+                            ' 受付済・確認済ステータスに変換
+                            ChangeStatus = ""
+                            Select Case CsvStatusName
+                            Case "発注":  ChangeStatus = "発注_受付済"
+                            Case "変更":  ChangeStatus = "変更_受付済"
+                            Case "取消":  ChangeStatus = "取消_確認済"
+                            End Select
+
+                            If Len(ChangeStatus) > 0 Then
+
+                                iRow = GetRowByOrderNumber(SI, CInt(excelDic("発注番号")(0)), CsvOrderNumber)
+
+                                Select Case CsvStatusName
+                                Case "発注"
+                                    If iRow = 0 Then
+                                        iRow = Ymax
+                                        Ymax = Ymax + 1
+                                        SI.Cells(iRow, 1) = Date '受付日
+                                    Else
+                                        MsgBox CsvOrderNumber & vbCrLf & vbCrLf & _
+                                            "該当発注がExcelに存在しています。" & vbCrLf & _
+                                            "新しい発注として追加できません。", _
+                                            vbExclamation + vbOKOnly + vbSystemModal, "注意"
+                                        GoTo ErrFind
+                                    End If
+
+                                Case "変更"
+                                    If iRow = 0 Then
+                                        '発注受付前に変更があった場合 → 最終行に記入
+                                        iRow = Ymax
+                                        Ymax = Ymax + 1
+                                        SI.Cells(iRow, 1) = Date '受付日
+                                    End If
+
+                                End Select
+
+                                ' ステップ1: ListViewからarrOrderに読み込む
+                                ReDim arrOrder(1 To cntCsv)
+                                arrOrder(1) = ChangeStatus '1列目: 処理状況
+
+                                For colN = 1 To cntCsv - 1 '2列目以降
+                                    CsvTitleKey = arrHeaders(colN)
+                                    If csvDic(CsvTitleKey)(1) = "0" Then
+                                        arrOrder(colN + 1) = vbNullString
+                                    Else
+                                        CsvValue = .lstNewOrder.ListItems(rowN).ListSubItems(colN).Text
+                                        If InStr(CsvTitleKey, "厳守") And Len(CsvValue) > 0 Then CsvValue = "厳守"
+                                        arrOrder(colN + 1) = CsvValue
+                                    End If
+                                Next colN
+
+                                ' ステップ2: 発注状況変更：CSVファイルを再配置
+                                If RunChangeStatus(CsvOrderNumber, CsvStatusName, ChangeStatus, arrOrder) Then
+                                    ' ステップ3: SI 行を一括読み込み → 必要列を更新 → 一括書き込み
+                                    If iRow > 0 Then
+                                        arrSIRow = SI.Range( _
+                                            SI.Cells(iRow, 1), _
+                                            SI.Cells(iRow, lngSILastCol)).value
+
+                                        ' 処理状況を更新
+                                        arrSIRow(1, excelDic("処理状況")(0)) = arrOrder(1)
+
+                                        ' 「変更」の場合: CSV上書き前に発注工数の旧値を工数変更(col31)へ履歴追記
+                                        ' 例: 3.5→5.5→7 の場合、col9=7、col31="3.5_5.5"
+                                        If CsvStatusName = "変更" Then
+                                            Dim strOldKosu  As String
+                                            Dim strHenkou   As String
+                                            Dim strNewKosu  As String
+                                            strOldKosu = Trim(CStr(arrSIRow(1, excelDic("発注工数")(0))))
+                                            strNewKosu = Trim(CStr(arrOrder(csvDic("発注工数")(0) + 1)))
+                                            ' 旧値と新値が異なる場合のみ履歴追記 (同値変更は記録しない)
+                                            If strOldKosu <> "" And strOldKosu <> strNewKosu Then
+                                                strHenkou = Trim(CStr(arrSIRow(1, excelDic("工数変更")(0))))
+                                                If strHenkou = "" Then
+                                                    arrSIRow(1, excelDic("工数変更")(0)) = strOldKosu
+                                                Else
+                                                    arrSIRow(1, excelDic("工数変更")(0)) = strHenkou & "_" & strOldKosu
+                                                End If
+                                            End If
+                                        End If
+
+                                        ' 各CSV列を対応するSI列に反映 (空値はスキップ)
+                                        For colN = 1 To cntCsv - 1
+                                            CsvTitleKey = arrHeaders(colN)
+                                            If Trim(CStr(arrOrder(colN + 1))) <> "" Then
+                                                arrSIRow(1, excelDic(CsvTitleKey)(0)) = arrOrder(colN + 1)
+                                            End If
+                                        Next colN
+
+                                        ' 1回の書き込みで確定
+                                        SI.Range( _
+                                            SI.Cells(iRow, 1), _
+                                            SI.Cells(iRow, lngSILastCol)).value = arrSIRow
+                                    End If
+                                End If
+
+                            End If
+
+                            iCount = iCount + 1
+                            Call UpdateProgressbar(iCount, sltLISTN)
+                        End If
+ErrFind:
+                    Next rowN
+
+                    Application.Calculation = prevCalc
+
+                    Debug.Print ">>【発注データ記入】" & .cmbDepartment.Text & _
+                                " 処理時間: " & Format(Timer - startTime, "0.00") & " 秒"
+
+                    Unload Frm_Progress
+
+                    ' 1件以上処理した場合は保存
+                    If flgLoadOk Then Call SaveWorkbooks(False)
+
+                End If
+
+            End If
+
+        Next deptIdx
+
+        ' 全チームに新しい発注がなかった場合のみ通知
+        If Not bAnyOrder Then
+            MsgBox "新しい発注は有りません。", vbInformation + vbOKOnly + vbSystemModal, "通知"
+        End If
+
+    End With
+
+    Call NoneFinishVIEW
+    Unload Frm_FileList
+
+End Sub
+
+Public Function UPDATE_STATUS() As Boolean
+    Call ini_setup
+    
+    Call AllVIEW(SI)
+    
+    OptimizeCode_Begin
+    
+    Frm_Progress.Show vbModeless
+    DoEvents
+    
+    ' ネットワーク接続確認
+    If flgDevTest = False Then
+        If FoldaChk(True) = False Then
+            Unload Frm_Progress
+            OptimizeCode_End
+            UPDATE_STATUS = False
+            Exit Function
+        End If
+    End If
+    
+    '処理状況と完了確認日を更新
+    Dim strReturn As String
+    If UpdateCompletedConfirmedStatus(strReturn) Then
+        Unload Frm_Progress
+        
+        'データロードした後、保存します！
+        Call SaveWorkbooks(False)
+        
+        UPDATE_STATUS = True
+        
+        MsgBox Format(Now, "yyyy/mm/dd") & vbCrLf & _
+            strReturn & vbCrLf & _
+            "完了確認済み状態の取得に成功しました。", _
+            vbInformation, "完了確認の更新"
+    Else
+        Unload Frm_Progress
+        
+        UPDATE_STATUS = False
+    End If
+    
+    ' 処理状況とフォルダの不一致チェック
+    Call CheckStatusMatchFolder("取消_確認済", "取消_確認済")
+    Call CheckStatusMatchFolder("発注_受付済", "発注_受付済")
+    Call CheckStatusMatchFolder("完了", "完了")
+    
+    OptimizeCode_End
+End Function
+
+'==============================================================
+' 関数名: GetStatusDict
+' 機能  : 指定した処理状況の発注番号と行番号を Dictionary で取得
+' 引数  : strStatus - 処理状況の値（例: "完了", "取消_確認済", "発注_受付済"）
+' 戻り値: Dictionary  Key=発注番号 / Value=シート行番号
+'==============================================================
+Private Function GetStatusDict(strStatus As String) As Object
+    Dim dict As Object
+    Dim arrSI As Variant
+    Dim colOrderCode As Long
+    Dim colStatus As Long
+    Dim minCol As Long, maxCol As Long
+    Dim relStatus As Long, relOrder As Long
+    Dim lngLastRow As Long
+    Dim iRow As Long
+    Dim strOrderCode As String
+    Dim baseRow As Long
+
+    Set dict = CreateObject("Scripting.Dictionary")
+    Set GetStatusDict = dict
+
+    On Error GoTo ErrExit
+
+    If Not excelDic.Exists("発注番号") Then Exit Function
+    If Not excelDic.Exists("処理状況") Then Exit Function
+
+    colOrderCode = excelDic("発注番号")(0)
+    colStatus = excelDic("処理状況")(0)
+
+    lngLastRow = SI.Cells(SI.Rows.Count, colOrderCode).End(xlUp).row
+
+    minCol = WorksheetFunction.Min(colOrderCode, colStatus)
+    maxCol = WorksheetFunction.Max(colOrderCode, colStatus)
+
+    arrSI = SI.Range(SI.Cells(受付台帳.R最初行, minCol), _
+                     SI.Cells(lngLastRow, maxCol)).value
+
+    relStatus = colStatus - minCol + 1
+    relOrder = colOrderCode - minCol + 1
+
+    baseRow = 受付台帳.R最初行 - 1
+
+    For iRow = 1 To UBound(arrSI, 1)
+        If Trim(CStr(arrSI(iRow, relStatus))) = strStatus Then
+            strOrderCode = Trim(CStr(arrSI(iRow, relOrder)))
+            If Len(strOrderCode) > 0 Then
+                dict(strOrderCode) = iRow + baseRow
+            End If
+        End If
+    Next iRow
+
+ErrExit:
+End Function
+
+'==============================================================
+' 関数名: CheckStatusMatchFolder
+' 機能  : 指定した処理状況の発注番号が管理フォルダ内に CSV として
+'          存在するかをチェックし、不一致があれば MsgBox で通知する
+' 引数  :
+'   strStatus    - チェックする処理状況（例: "完了", "取消_確認済"）
+'   strFolderKey - fileDic のキー名（例: "完了", "取消_確認済"）
+' 戻り値: True=全件一致 / False=不一致あり or エラー
+'==============================================================
+Public Function CheckStatusMatchFolder( _
+        strStatus As String, _
+        strFolderKey As String _
+    ) As Boolean
+
+    On Error GoTo ErrHandle
+    CheckStatusMatchFolder = False
+
+    ' フォルダパス取得
+    If Not fileDic.Exists(strFolderKey) Then
+        MsgBox "fileDic に [" & strFolderKey & "] が存在しません。", _
+               vbCritical + vbOKOnly + vbSystemModal, "設定エラー"
+        Exit Function
+    End If
+
+    Dim strFolder As String
+    strFolder = fileDic(strFolderKey)
+    If Right(strFolder, 1) <> "\" Then strFolder = strFolder & "\"
+
+    If Dir(strFolder, vbDirectory) = "" Then
+        MsgBox "フォルダが見つかりません。" & vbCrLf & strFolder, _
+               vbCritical + vbOKOnly + vbSystemModal, "フォルダエラー"
+        Exit Function
+    End If
+
+    ' フォルダ内の全 CSV を Dictionary に収集
+    Dim dictFiles As Object
+    Set dictFiles = CreateObject("Scripting.Dictionary")
+    Dim strFile As String
+    strFile = Dir(strFolder & "*.csv")
+    Do While Len(strFile) > 0
+        dictFiles(Replace(strFile, ".csv", "")) = True
+        strFile = Dir()
+    Loop
+
+    ' SI から指定状況の発注番号を取得
+    Dim dictStatus As Object
+    Set dictStatus = GetStatusDict(strStatus)
+
+    If dictStatus.Count = 0 Then
+        Set dictFiles = Nothing
+        Set dictStatus = Nothing
+        CheckStatusMatchFolder = True
+        Exit Function
+    End If
+
+    ' 発注番号ごとにフォルダ内 CSV の存在チェック
+    Dim strWarn As String
+    Dim key As Variant
+    strWarn = ""
+
+    For Each key In dictStatus.keys
+        If CStr(key) Like ORDERNUMBER_KEY2 & "*" Then GoTo NextKey
+        If Not dictFiles.Exists(CStr(key)) Then
+            strWarn = strWarn & vbCrLf & "  " & CStr(key)
+        End If
+NextKey:
+    Next key
+
+    If Len(strWarn) > 0 Then
+        MsgBox "以下の発注番号は、Excelと管理フォルダの処理状況が不一致です。" & _
+               vbCrLf & strStatus & ":" & strWarn, _
+               vbExclamation + vbOKOnly + vbSystemModal, "状況不一致"
+        CheckStatusMatchFolder = False
+    Else
+        CheckStatusMatchFolder = True
+    End If
+
+    Set dictFiles = Nothing
+    Set dictStatus = Nothing
+    Exit Function
+
+ErrHandle:
+    Set dictFiles = Nothing
+    Set dictStatus = Nothing
+    MsgBox "エラーが発生しました。" & vbCrLf & Err.Description, _
+           vbCritical + vbOKOnly + vbSystemModal, "警告"
+End Function
+
+'==============================================================
+' プロシージャ: UpdateCompletedConfirmedStatus
+' 機能      : SI シートの「完了」レコードに対し、
+'             完了_確認済フォルダのCSVファイル存在をチェックし、
+'             処理状況と完了確認日を更新
+'==============================================================
+Public Function UpdateCompletedConfirmedStatus(strReturn As String) As Boolean
+    Dim dictWorkCompleted As Object
+    Dim dictFiles As Object
+    Dim strFolder As String
+    Dim strFilePath As String
+    Dim strValue As String
+    Dim strFile As String
+    Dim dtConfirmed As Date
+    Dim key As Variant
+    Dim sheetRow As Long
+    Dim colStatus As Long
+    Dim colConfirmDate As Long
+    Dim updatedCount As Long
+    Dim iCount As Long
+    Dim strWarn As String
+    strWarn = ""
+    
+    Dim startTime As Double
+    startTime = Timer
+    
+    On Error GoTo ErrHandle
+    
+    strFolder = fileDic("完了_確認済")
+    If Right(strFolder, 1) <> "\" Then strFolder = strFolder & "\"
+    
+    ' フォルダ存在チェック
+    If Dir(strFolder, vbDirectory) = "" Then GoTo ErrHandle
+    
+    If Not excelDic.Exists("処理状況") Then Exit Function
+    colStatus = excelDic("処理状況")(0)
+    If Not excelDic.Exists("完了確認日") Then Exit Function
+    colConfirmDate = excelDic("完了確認日")(0)
+    
+    ' フォルダ内の全 CSV を Dictionary に
+    Set dictFiles = CreateObject("Scripting.Dictionary")
+    strFile = Dir(strFolder & "*.csv")
+    Do While Len(strFile) > 0
+        dictFiles(Replace(strFile, ".csv", "")) = strFolder & strFile
+        strFile = Dir()
+    Loop
+    
+    If dictFiles.Count = 0 Then
+        Set dictFiles = Nothing
+        Exit Function
+    End If
+    
+    '「完了」レコードのみを Dictionary で取得
+    Set dictWorkCompleted = GetCompletedDict()
+    If dictWorkCompleted.Count = 0 Then
+        Set dictFiles = Nothing
+        Set dictWorkCompleted = Nothing
+        Exit Function
+    End If
+    
+    updatedCount = 0
+    iCount = 0
+    
+    ' 「完了」レコードのみをループ
+    For Each key In dictWorkCompleted.keys
+        
+        ' Dictionary lookup でファイル存在チェック (高速)
+        If dictFiles.Exists(CStr(key)) Then
+            
+            strFilePath = dictFiles(CStr(key))
+            
+            ' Row 25 から日付を取得
+            strValue = GetStringFromOneCSVRow_NativeVBA(strFilePath, 25)
+            
+            If IsDate(strValue) Then
+                dtConfirmed = CDate(strValue)
+                sheetRow = dictWorkCompleted(key)
+                
+                SI.Cells(sheetRow, colStatus).value = "完了_確認済"
+                SI.Cells(sheetRow, colConfirmDate).value = Format(dtConfirmed, "YYYY/MM/DD")
+                
+                updatedCount = updatedCount + 1
+            Else
+                strWarn = strWarn & vbCrLf & "  " & CStr(key)
+            End If
+            
+            
+        End If
+        
+        iCount = iCount + 1
+        Call UpdateProgressbar(iCount, dictWorkCompleted.Count)
+    Next key
+    
+    SD.Cells(処理データ.Y開始, 処理データ.COL_SYNCORDERINFO) = Format(Date, "yyyy/mm/dd")
+    
+    strReturn = IIf(updatedCount > 0, "(" & updatedCount & " 件)", "")
+    
+    If Len(strWarn) > 0 Then
+        MsgBox "以下のファイルは確認日(row25)が空のため更新できませんでした。" & _
+               vbCrLf & "確認日未記入:" & _
+               strWarn, _
+               vbExclamation + vbOKOnly + vbSystemModal, "確認日未記入"
+    End If
+    
+    Debug.Print "完了_確認済 確認用フォルダ: " & strFolder
+    Debug.Print "完了_確認済 更新が完了: " & updatedCount & " / " & iCount & " 件"
+    
+    Debug.Print ">>【状況更新】処理時間: " & Format(Timer - startTime, "0.00") & " 秒"
+    
+    Set dictWorkCompleted = Nothing
+    Set dictFiles = Nothing
+    UpdateCompletedConfirmedStatus = True
+    
+    Exit Function
+    
+ErrHandle:
+    
+    Set dictWorkCompleted = Nothing
+    Set dictFiles = Nothing
+    UpdateCompletedConfirmedStatus = False
+End Function
+
+
+'==============================================================
+' 関数名: GetCompletedDict
+' 機能  : 「完了」状態の発注番号と行番号を Dictionary で取得
+' 戻り値: Dictionary
+'         Key   : 発注番号
+'         Value : シート上の行番号
+'==============================================================
+Public Function GetCompletedDict() As Object
+    
+    Dim dict As Object
+    Dim arrSI As Variant
+    Dim colOrderCode As Long
+    Dim colStatus As Long
+    Dim minCol As Long, maxCol As Long
+    Dim relStatus As Long, relOrder As Long
+    Dim lngLastRow As Long
+    Dim iRow As Long
+    Dim arrSize As Long
+    Dim strOrderCode As String
+    Dim baseRow As Long
+    
+    Set dict = CreateObject("Scripting.Dictionary")
+    Set GetCompletedDict = dict
+    
+    On Error GoTo ErrExit
+    
+    If Not excelDic.Exists("発注番号") Then Exit Function
+    If Not excelDic.Exists("処理状況") Then Exit Function
+    
+    colOrderCode = excelDic("発注番号")(0)
+    colStatus = excelDic("処理状況")(0)
+    
+    lngLastRow = SI.Cells(SI.Rows.Count, colOrderCode).End(xlUp).row
+    
+    ' ★ 必要な列だけ array に読み込み ★
+    minCol = WorksheetFunction.Min(colOrderCode, colStatus)
+    maxCol = WorksheetFunction.Max(colOrderCode, colStatus)
+    
+    arrSI = SI.Range(SI.Cells(受付台帳.R最初行, minCol), _
+                     SI.Cells(lngLastRow, maxCol)).value
+    
+    relStatus = colStatus - minCol + 1
+    relOrder = colOrderCode - minCol + 1
+    
+    arrSize = UBound(arrSI, 1)
+    baseRow = 受付台帳.R最初行 - 1
+    
+    ' ★ 1回のループで Dictionary を構築 ★
+    For iRow = 1 To arrSize
+        If Trim(CStr(arrSI(iRow, relStatus))) = "完了" Then
+            strOrderCode = Trim(CStr(arrSI(iRow, relOrder)))
+            If Len(strOrderCode) > 0 Then
+                ' Key: 発注番号, Value: 実際のシート行番号
+                dict(strOrderCode) = iRow + baseRow
+            End If
+        End If
+    Next iRow
+    
+    Exit Function
+    
+ErrExit:
+    ' エラー時は空 Dictionary を返す
+End Function
+
+
+Public Function CheckUpdatedOrderNumber(OrderNumber As String) As Boolean
+
+    Dim DataFolda As String, strBMPFile As String
+    Dim FoldaList As Variant
+    Dim fn As Long
+    Dim strPath As String
+    
+    Dim fso As Object
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    
+    CheckUpdatedOrderNumber = False
+
+    FoldaList = Array("発注", "変更", "取消")
+    For fn = 0 To UBound(FoldaList)
+        DataFolda = fileDic(FoldaList(fn))
+        
+        strPath = fso.BuildPath(DataFolda, OrderNumber & ".csv")
+
+        If fso.FileExists(strPath) Then
+            CheckUpdatedOrderNumber = True
+            Exit Function
+        End If
+    Next fn
+    
+    Set fso = Nothing
+
+End Function
+
+
+Public Function SetFinishOrder(OrderNumber As String, CurentStatus As String, ChangeStatus As String, strName As String, strDate As Date, strHour As String, strActual As String, strFomula As String) As Boolean
+    Dim Q As Variant
+    Dim arrOrder()
+    Dim strDataFolda As String
+    Dim strPath As String
+    Dim fso As Object
+    Dim colN As Long
+    Dim i As Long
+    Dim lngMax As Long
+
+    SetFinishOrder = False
+
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    strDataFolda = fileDic(CurentStatus)
+    strPath = fso.BuildPath(strDataFolda, OrderNumber & ".csv")
+    Set fso = Nothing
+
+    ' 出力先フォルダ存在チェック
+    If Dir(strPath, vbDirectory) = "" Then
+        MsgBox "該当発注のCSVファイルが見つかりませんので、" & vbCrLf & _
+            "作業完了できません。" & vbCrLf & vbCrLf & _
+            strPath, vbCritical + vbOKOnly + vbSystemModal, "警告"
+    Else
+        '----------------------------------------------
+        ' ステップ1: CSVからarrOrderに読み込む
+        '----------------------------------------------
+        Q = ReadOrderCSV(strPath)
+        ReDim arrOrder(1 To csvDic.Count)
+
+        ' UBound チェックで安全に配列を転写 (On Error GoTo SkipFor を廃止)
+        lngMax = WorksheetFunction.Min(csvDic.Count, UBound(Q) + 1)
+        For colN = 1 To lngMax
+            arrOrder(colN) = Q(i)
+            i = i + 1
+        Next colN
+
+        arrOrder(csvDic("処理状況")(0)) = ChangeStatus
+        arrOrder(csvDic("担当者")(0)) = strName
+        arrOrder(csvDic("作業完了日")(0)) = strDate
+        arrOrder(csvDic("計上工数")(0)) = strHour
+
+        '営業の作業に対して、工数計算式・実績工数を記入しない
+        If InStr(OrderNumber, "EST") > 0 Then
+            arrOrder(csvDic("工数計算式")(0)) = ""
+            arrOrder(csvDic("実績工数")(0)) = ""
+        Else
+            arrOrder(csvDic("工数計算式")(0)) = strFomula
+            arrOrder(csvDic("実績工数")(0)) = strActual
+        End If
+
+        '----------------------------------------------
+        ' ステップ2: 発注状況変更：CSVファイルを再配置
+        '----------------------------------------------
+        If RunChangeStatus(OrderNumber, CurentStatus, ChangeStatus, arrOrder) Then
+            SetFinishOrder = True
+        End If
+
+    End If
+
+End Function
+
+'発注状況変更処理
+Public Function RunChangeStatus(OrderNumber As String, CurentStatus As String, ChangeStatus As String, arrOrder As Variant) As Boolean
+
+    Dim Remarks As String
+    
+    If Left(OrderNumber, 3) = ORDERNUMBER_KEY1 Then
+    
+        If IsSourceFile("FEV受付台帳svr") Or flgDevTest Then
+        
+            '発注CSV更新処理
+            Call WorkTypeUpdate(OrderNumber, CurentStatus, ChangeStatus, arrOrder)
+        
+            '処理ログ
+            Remarks = ""
+            Call WriteLogToCSV(userNamePC, OrderNumber, ChangeStatus, Remarks)
+            
+        Else
+            
+            'テスト用発注CSV更新処理
+            Call WorkTypeUpdateLocal(OrderNumber, arrOrder)
+        
+        End If
+        
+    End If
+    
+    RunChangeStatus = True
+        
+End Function
+
+'==============================================================
+' サブ名 : WorkTypeUpdate
+' 機能   : 発注ステータスの変更に伴い、CSVファイルを
+'           旧ステータスフォルダから新ステータスフォルダへ移動する
+'           (新規CSV作成 → 旧CSV削除)
+' 引数   :
+'   strOrderNumber  - 発注番号 (CSVファイル名に使用)
+'   strCurentStatus - 現在のステータス名 (fileDic キー / 旧フォルダ)
+'   strChangeStatus - 変更後のステータス名 (fileDic キー / 新フォルダ)
+'   arrOrder        - CSV出力データ配列
+'==============================================================
+Public Sub WorkTypeUpdate(strOrderNumber As String, strCurentStatus As String, strChangeStatus As String, arrOrder As Variant)
+
+    Dim i As Long
+    Dim Fnumber As Integer
+    Dim fName As String
+    Dim Folda As String
+    Dim newFilePath As String
+    Dim removeFilePath As String
+    Dim val As String
+    
+    fName = strOrderNumber
+    Fnumber = FreeFile
+    
+    ' 新ステータスフォルダのパスと出力ファイルパスを生成
+    Folda = fileDic(strChangeStatus)
+    newFilePath = Folda & fName & ".csv"
+    
+    ' 出力先フォルダ存在チェック
+    If Dir(Folda, vbDirectory) = "" Then
+        MsgBox "出力先フォルダが見つかりません。" & vbCrLf & vbCrLf & _
+               Folda, vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Exit Sub
+    End If
+
+    ' 新ステータスフォルダへCSVを書き込む
+    On Error GoTo ErrWrite
+    Open newFilePath For Output As #Fnumber
+        For i = LBound(arrOrder) To UBound(arrOrder)
+            ' 日付フォーマットを統一する (DateValue で正規化)
+            val = arrOrder(i)
+            If Not IsNumeric(val) And IsDate(val) Then
+                Write #Fnumber, DateValue(val)
+            Else
+                Write #Fnumber, val
+            End If
+        Next i
+    Close #Fnumber
+    On Error GoTo 0
+    
+    ' 旧ステータスフォルダのファイルパスを生成
+    Folda = fileDic(strCurentStatus)
+    removeFilePath = Folda & fName & ".csv"
+    
+    ' 新旧パスが同一の場合は削除不要 (ステータス変更なし)
+    If StrComp(newFilePath, removeFilePath, vbTextCompare) = 0 Then
+        GoTo ExitProc
+    End If
+    
+    ' 旧CSVファイルを削除する
+    On Error Resume Next
+    If Dir(removeFilePath) <> "" Then
+        Kill removeFilePath
+        If Err.Number <> 0 Then
+            MsgBox "旧CSVファイルの削除に失敗しました。" & vbCrLf & _
+                   "手動で削除してください。" & vbCrLf & vbCrLf & _
+                   removeFilePath & vbCrLf & vbCrLf & _
+                   Err.Description, vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Err.Clear
+        End If
+    End If
+    On Error GoTo 0
+
+ExitProc:
+    Exit Sub
+    
+ErrWrite:
+    Close #Fnumber
+    
+    ' 書き込み途中の不完全ファイルを削除してデータ破損を防ぐ
+    On Error Resume Next
+    If Dir(newFilePath) <> "" Then Kill newFilePath
+    On Error GoTo 0
+    
+    MsgBox "CSVファイルの出力に失敗しました。" & vbCrLf & vbCrLf & _
+           newFilePath & vbCrLf & vbCrLf & _
+           Err.Description, vbCritical + vbOKOnly + vbSystemModal, "警告"
+
+End Sub
+
+'==============================================================
+' 関数名 : WorkTypeUpdateLocal
+' 機能   : WorkTypeUpdate のローカル版
+'           サーバーファイルでない場合 (IsSourceFile = False) に使用
+'           CSVをサーバーフォルダではなく ThisWorkbook.Path に出力する
+'           旧CSVの削除は行わない
+' 引数   :
+'   strOrderNumber  - 発注番号 (ファイル名に使用)
+'   arrOrder        - 出力データ配列
+'==============================================================
+Public Sub WorkTypeUpdateLocal(ByVal strOrderNumber As String, ByVal arrOrder As Variant)
+
+    Dim Fnumber As Integer
+    Dim newFilePath As String
+    Dim Folda As String
+    Dim val As String
+    Dim i As Long
+
+    ' 出力先: ThisWorkbook.Path
+    Folda = ThisWorkbook.Path & "\"
+    newFilePath = Folda & strOrderNumber & ".csv"
+
+    ' 出力先フォルダ存在チェック
+    If Dir(Folda, vbDirectory) = "" Then
+        MsgBox "出力先フォルダが見つかりません。" & vbCrLf & vbCrLf & _
+               Folda, vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Exit Sub
+    End If
+
+    ' CSV書き込み
+    Fnumber = FreeFile
+    On Error GoTo ErrWrite
+    Open newFilePath For Output As #Fnumber
+        For i = LBound(arrOrder) To UBound(arrOrder)
+            ' 日付フォーマットを統一する
+            val = arrOrder(i)
+            If Not IsNumeric(val) And IsDate(val) Then
+                Write #Fnumber, DateValue(val)
+            Else
+                Write #Fnumber, val
+            End If
+        Next i
+    Close #Fnumber
+    On Error GoTo 0
+
+    Exit Sub
+
+ErrWrite:
+    Close #Fnumber
+
+    ' 書き込み途中の不完全ファイルを削除
+    On Error Resume Next
+    If Dir(newFilePath) <> "" Then Kill newFilePath
+    On Error GoTo 0
+
+    MsgBox "CSVファイルの出力に失敗しました。" & vbCrLf & vbCrLf & _
+           newFilePath & vbCrLf & vbCrLf & _
+           Err.Description, vbCritical + vbOKOnly + vbSystemModal, "警告"
+
+End Sub
+
+Public Function GetOrderNumberByRow( _
+        ws As Worksheet, _
+        col As Integer, _
+        rowFind As Long) As String
+
+    GetOrderNumberByRow = ""
+    If col <= 0 Or rowFind <= 0 Then Exit Function
+    GetOrderNumberByRow = Trim(CStr(ws.Cells(rowFind, col).value))
+
+End Function
+
+'==============================================================
+' 関数名  : GetRowByOrderNumber
+' 機能    : 発注番号から行番号を返す
+'           初回呼び出し時に Dictionary を構築してキャッシュする
+'           2回目以降は O(1) で即返す
+' 引数    :
+'   ws      : 対象ワークシート
+'   col     : 検索列番号
+'   OrderNo : 検索キー
+'   lngFrom : データ開始行 (省略時 = 3)
+' 戻り値  : 行番号 / 0=見つからない
+'==============================================================
+Public Function GetRowByOrderNumber( _
+        ws As Worksheet, _
+        col As Integer, _
+        ByVal OrderNo As String, _
+        Optional lngFrom As Long = 3 _
+    ) As Long
+
+    GetRowByOrderNumber = 0
+
+    ' ----------------------------------------------------------
+    ' キャッシュ未構築の場合のみ Dictionary を作成する
+    ' ----------------------------------------------------------
+    If dictOrderRow Is Nothing Then
+        Call BuildCache(ws, col, lngFrom)
+    End If
+
+    Dim strKey As String
+    strKey = Trim(OrderNo)
+
+    If dictOrderRow.Exists(strKey) Then
+        GetRowByOrderNumber = dictOrderRow(strKey)
+    End If
+
+End Function
+
+
+'==============================================================
+' プロシージャ: BuildCache
+' 機能    : 列データを配列で一括読み込みして Dictionary を構築
+'           セルアクセスを1回にまとめることで高速化
+'==============================================================
+Private Sub BuildCache( _
+        ws As Worksheet, _
+        col As Integer, _
+        lngFrom As Long _
+    )
+
+    ' 終了行を自動検出
+    Dim lngTo As Long
+    lngTo = ws.Cells(ws.Rows.Count, col).End(xlUp).row
+
+    If lngTo < lngFrom Then Exit Sub
+
+    ' 範囲を配列に一括読み込み (セルアクセス1回のみ)
+    Dim arrVals As Variant
+    arrVals = ws.Range( _
+                ws.Cells(lngFrom, col), _
+                ws.Cells(lngTo, col) _
+              ).value
+
+    Dim i      As Long
+    Dim strKey As String
+    Set dictOrderRow = CreateObject("Scripting.Dictionary")
+    dictOrderRow.CompareMode = 1  ' 大文字小文字を区別しない
+
+    For i = 1 To UBound(arrVals, 1)
+        strKey = Trim(CStr(arrVals(i, 1)))
+        If strKey <> "" Then
+            If Not dictOrderRow.Exists(strKey) Then
+                dictOrderRow.Add strKey, lngFrom + i - 1
+            End If
+        End If
+    Next i
+
+End Sub
+
+
+'==============================================================
+' プロシージャ: ClearCacheOrderNumber
+' 機能    : キャッシュをクリアする
+'           シートデータが変更された後に呼び出す
+'==============================================================
+Public Sub ClearCacheOrderNumber()
+    If Not dictOrderRow Is Nothing Then
+        Set dictOrderRow = Nothing
+    End If
+End Sub
+
+'----------ログ-------------
+'ログ内容
+'1:操作日時、2:PC名、3:ユーザー名、4:部署、5:発注番号、6:アクション、7:備考
+Public Sub WriteLogToCSV(strUserName As String, OrderNumber As String, Action As String, Remarks As String)
+    Dim FileNo As Integer
+    Dim LogFileFullPath As String
+    Dim WshNetworkObject As Object
+    Dim bNewFile As Boolean
+
+    On Error Resume Next
+    If Dir(fileDic("ログ"), vbDirectory) = "" Then Exit Sub
+    On Error GoTo 0
+    On Error GoTo ErrorHandler
+
+    Set WshNetworkObject = CreateObject("WScript.Network")
+    LogFileFullPath = fileDic("ログ") & "\" & Format(Now + dblDiffClock / 24, "yyyy-mm") & "_order_log.csv"
+
+    ' ファイルが存在しない場合はヘッダー行を追加する
+    bNewFile = (Dir(LogFileFullPath) = "")
+
+    FileNo = FreeFile
+    Open LogFileFullPath For Append As #FileNo
+        If bNewFile Then
+            Write #FileNo, "操作日時", "PC名", "ユーザー名", "部署", "発注番号", "アクション", "備考"
+        End If
+        Write #FileNo, _
+            Format(Now + dblDiffClock / 24, "yyyy/mm/dd hh:nn:ss"), _
+            WshNetworkObject.ComputerName, _
+            strUserName, _
+            MySection, _
+            OrderNumber, _
+            Action, _
+            Remarks
+    Close #FileNo
+
+    On Error GoTo 0
+    Exit Sub
+
+ErrorHandler:
+    On Error Resume Next
+    Close #FileNo
+    On Error GoTo 0
+End Sub
+
+'==============================================================
+' Public Sub: WriteMultiLogToCSV
+' 機能  : 複数の OrderNumber を 1回のファイルオープンでまとめて書き込む
+'         WriteLogToCSV の複数回呼び出しによる Open/Close 繰り返しを回避
+' 引数  : strUserName   ユーザー名
+'         arrOrderNums  OrderNumber の配列 (0-based or 1-based どちらも可)
+'         Action        アクション文字列
+'         Remarks       備考
+'         strTime       操作日時 (省略時は Now を使用)
+'                       例: Format(txtEndDay, "yyyy/mm/dd") で日付のみ指定可
+'==============================================================
+Public Sub WriteMultiLogToCSV(strUserName As String, _
+                               arrOrderNums As Variant, _
+                               Action As String, _
+                               Remarks As String, _
+                               Optional strTime As String = "")
+    Dim FileNo           As Integer
+    Dim LogFileFullPath  As String
+    Dim WshNetworkObject As Object
+    Dim i                As Long
+    Dim strDateTime      As String
+
+    On Error Resume Next
+    If Dir(fileDic("ログ"), vbDirectory) = "" Then Exit Sub
+    On Error GoTo 0
+    On Error GoTo ErrorHandler
+
+    ' 操作日時: 引数指定がある場合は日付部分を使用し時刻を補完、なければ Now
+    If Len(strTime) > 0 Then
+        strDateTime = strTime & " " & Format(Now + dblDiffClock / 24, "hh:nn:ss")
+    Else
+        strDateTime = Format(Now + dblDiffClock / 24, "yyyy/mm/dd hh:nn:ss")
+    End If
+
+    Set WshNetworkObject = CreateObject("WScript.Network")
+    LogFileFullPath = fileDic("ログ") & "\" & Format(strDateTime, "yyyy-mm") & "_order_log.csv"
+
+    FileNo = FreeFile
+    Open LogFileFullPath For Append As #FileNo
+
+        ' Open後にファイルサイズで新規判定 (race condition 回避)
+        If LOF(FileNo) = 0 Then
+            Write #FileNo, "操作日時", "PC名", "ユーザー名", "部署", "発注番号", "アクション", "備考"
+        End If
+
+        For i = LBound(arrOrderNums) To UBound(arrOrderNums)
+            Write #FileNo, _
+                strDateTime, _
+                WshNetworkObject.ComputerName, _
+                strUserName, _
+                MySection, _
+                CStr(arrOrderNums(i)), _
+                Action, _
+                Remarks
+        Next i
+
+    Close #FileNo
+
+    On Error GoTo 0
+    Exit Sub
+
+ErrorHandler:
+    On Error Resume Next
+    Close #FileNo
+    On Error GoTo 0
+End Sub
+
+'==============================================================
+' Public Sub: ImportInvoiceXlsx
+' 機能  : xlsx ファイルを選択し、2列目の OrderNumber を読み取り
+'         フォーマット確認 (FEV-YYYY-XXX-NNNN / FVN-YYYY-XXX-NNNN)
+'         + 重複排除後、Frm_8InvoiceImport を開く
+'         実際のログ記録は Frm_8InvoiceImport.cmdImport_Click で実行
+' 呼び出し元: ボタン等から直接呼び出し
+'==============================================================
+Public Sub ImportInvoiceXlsx()
+    On Error GoTo ErrHandle
+
+    ' --- ユーザー名確認 ---
+    If Len(userNamePC) = 0 Then userNamePC = ChkUserName
+
+    ' --- ファイル選択 ---
+    Dim varFile As Variant
+    varFile = Application.GetOpenFilename( _
+        FileFilter:="Excel ファイル (*.xlsx;*.xlsm;*.xls), *.xlsx;*.xlsm;*.xls", _
+        Title:="インボイス発行済ファイルを選択してください", _
+        MultiSelect:=False)
+
+    If varFile = False Then Exit Sub   ' キャンセル
+
+    Dim strFilePath As String
+    strFilePath = CStr(varFile)
+
+    ' --- xlsx を開いて 2列目 (OrderNumber) を読み取り ---
+    Dim wbSrc  As Workbook
+    Dim wsSrc  As Worksheet
+    Set m_dictInvoice = CreateObject("Scripting.Dictionary")
+    m_dictInvoice.CompareMode = vbTextCompare
+    m_dtSuggestEndDay = 0   ' 前回の値をリセット
+
+    Application.ScreenUpdating = False
+
+    Set wbSrc = Workbooks.Open(strFilePath, ReadOnly:=True)
+    Set wsSrc = wbSrc.Worksheets(1)
+
+    Dim lngRow   As Long
+    Dim strOrder As String
+    lngRow = 2   ' 1行目はヘッダーのためスキップ
+    
+    ' col13(完了確認日)の最大日を追跡するための変数
+    Dim dtMaxCol13  As Date
+    Dim bCol13Found As Boolean
+    bCol13Found = False
+
+    Do While wsSrc.Cells(lngRow, 2).value <> ""
+        strOrder = Trim(CStr(wsSrc.Cells(lngRow, 2).value))
+        ' フォーマット確認: FEV-YYYY-XXX-NNNN 形式 (例: FEV-2026-DSN-0213)
+        If strOrder Like "FEV-####-???-*" Then
+            If Not m_dictInvoice.Exists(strOrder) Then
+                m_dictInvoice.Add strOrder, strOrder
+            End If
+        End If
+
+        ' col13(完了確認日)の最大日を収集
+        Dim varCol13 As Variant
+        varCol13 = wsSrc.Cells(lngRow, 13).value
+        If IsDate(varCol13) Then
+            Dim dtCol13 As Date
+            dtCol13 = CDate(varCol13)
+            If Not bCol13Found Or dtCol13 > dtMaxCol13 Then
+                dtMaxCol13 = dtCol13
+                bCol13Found = True
+            End If
+        End If
+
+        lngRow = lngRow + 1
+    Loop
+
+    ' --- col13最大日 → 集計月の締め日を算出して保存 ---
+    m_dtSuggestEndDay = Date   ' fallback: 今日
+    If bCol13Found Then
+        Dim arrPeriod As Variant
+        arrPeriod = GetLockDayPeriodList()
+        If Not IsEmpty(arrPeriod) Then
+            Dim k As Long
+            For k = 1 To UBound(arrPeriod, 1)
+                ' dtMaxCol13 が期間 [開始日, 締め日] に含まれるか確認
+                If dtMaxCol13 >= CDate(arrPeriod(k, 2)) And _
+                   dtMaxCol13 <= CDate(arrPeriod(k, 3)) Then
+                    m_dtSuggestEndDay = CDate(arrPeriod(k, 3))
+                    Exit For
+                End If
+            Next k
+        End If
+    End If
+    
+'    Do While wsSrc.Cells(lngRow, 2).value <> ""
+'        strOrder = Trim(CStr(wsSrc.Cells(lngRow, 2).value))
+'        ' フォーマット確認: FEV-YYYY-XXX-NNNN 形式 (例: FEV-2026-DSN-0213)
+'        ' Like パターン: "FEV-####-???-*" (4桁年 / 任意3文字部門 / 任意番号)
+'        If strOrder Like "FEV-####-???-*" Then
+'            If Not m_dictInvoice.Exists(strOrder) Then
+'                m_dictInvoice.Add strOrder, strOrder
+'            End If
+'        End If
+'        lngRow = lngRow + 1
+'    Loop
+
+    wbSrc.Close False
+    Set wbSrc = Nothing
+    Application.ScreenUpdating = True
+
+    ' --- 対象なし ---
+    If m_dictInvoice.Count = 0 Then
+        MsgBox "対象の発注番号が見つかりませんでした。" & vbCrLf & _
+               "2列目に FEV-YYYY-XXX-NNNN 形式の発注番号があるか" & vbCrLf & _
+               "確認してください。", _
+               vbExclamation + vbOKOnly + vbSystemModal, "対象なし"
+        Set m_dictInvoice = Nothing
+        Exit Sub
+    End If
+
+    ' --- Frm_8InvoiceImport を開く (実際の書き込みはフォーム側で実行) ---
+    Frm_8InvoiceImport.txtFileName.value = Mid(strFilePath, InStrRev(strFilePath, "\") + 1)
+    Frm_8InvoiceImport.Show
+
+    Exit Sub
+
+ErrHandle:
+    Application.ScreenUpdating = True
+    On Error Resume Next
+    If Not wbSrc Is Nothing Then wbSrc.Close False
+    On Error GoTo 0
+    Set m_dictInvoice = Nothing
+    MsgBox "エラーが発生しました: " & Err.Description, _
+           vbCritical + vbOKOnly + vbSystemModal, "エラー"
+End Sub
+
+'==============================================================
+' Public Function: GetSuggestEndDay
+' 機能  : Frm_8InvoiceImport から m_dtSuggestEndDay を取得するアクセサ
+'         col13(完了確認日)の最大日が属する集計月の締め日
+'         算出できなかった場合は Date (今日) を返す
+'==============================================================
+Public Function GetSuggestEndDay() As Date
+    GetSuggestEndDay = m_dtSuggestEndDay
+End Function
+
+'==============================================================
+' Public Function: GetInvoiceDict
+' 機能  : Frm_8InvoiceImport から m_dictInvoice を取得するアクセサ
+'==============================================================
+Public Function GetInvoiceDict() As Object
+    Set GetInvoiceDict = m_dictInvoice
+End Function
+
+'==============================================================
+' Public Sub: ClearInvoiceDict
+' 機能  : Frm_8InvoiceImport 完了後に m_dictInvoice を解放
+'==============================================================
+Public Sub ClearInvoiceDict()
+    Set m_dictInvoice = Nothing
+End Sub
+
+'==============================================================
+' 関数名  : ChkUserName
+' 機能    : FEVユーザー名 CSV から現在のPC名に対応する
+'           ユーザー名を返す
+' 戻り値  : ユーザー名 / "" = 未登録またはエラー
+'==============================================================
+'==============================================================
+' キャッシュをクリア（CSVが更新された場合に呼び出す）
+'==============================================================
+Public Sub ClearPCUserCache()
+    Set m_dictPCUser = Nothing
+'    Debug.Print "ChkUserName: キャッシュをクリアしました"
+End Sub
+
+'==============================================================
+Public Function ChkUserName(Optional strCheckPC As String) As String
+    ChkUserName = ""
+    
+    ' キャッシュが存在する場合はCSVを読まない
+    If m_dictPCUser Is Nothing Then
+    
+        Dim CSVFILE As String
+        CSVFILE = fileDic("FEVユーザー名")
+        ' ----------------------------------------------------------
+        ' ファイル存在チェック (ネットワークエラー対応)
+        ' ----------------------------------------------------------
+        On Error Resume Next
+        Dim bExists As Boolean
+        bExists = (Dir(CSVFILE) <> "")
+        If Err.Number <> 0 Then
+            Debug.Print "ChkUserName: PC一覧表アクセス不可 - " & Err.Description
+            Err.Clear
+            On Error GoTo 0
+            Exit Function
+        End If
+        On Error GoTo 0
+        If Not bExists Then Exit Function
+        ' ----------------------------------------------------------
+        ' CSV を Dictionary に読み込む
+        ' ----------------------------------------------------------
+        Set m_dictPCUser = CreateObject("Scripting.Dictionary")
+        m_dictPCUser.CompareMode = 1  ' 大文字小文字を区別しない
+        
+        Dim Fnumber As Integer
+        Dim strPC   As String
+        Dim strUser As String
+        
+        Fnumber = FreeFile
+        On Error GoTo ErrCSV
+        Open CSVFILE For Input As #Fnumber
+            Do Until EOF(Fnumber)
+                Input #Fnumber, strPC, strUser
+                strPC = Trim(strPC)
+                If strPC <> "" Then
+                    If Not m_dictPCUser.Exists(strPC) Then
+                        m_dictPCUser.Add strPC, Trim(strUser)
+                    End If
+                End If
+            Loop
+        Close #Fnumber
+        On Error GoTo ErrSys
+        
+    End If
+    
+    ' ----------------------------------------------------------
+    ' 現在のPC名を取得
+    ' ----------------------------------------------------------
+    Dim strMyPC As String
+    If Len(strCheckPC) > 0 Then
+        strMyPC = Trim(strCheckPC)
+    Else
+        strMyPC = GetComputerName
+    End If
+    ' ----------------------------------------------------------
+    ' Dictionary から O(1) で検索
+    ' ----------------------------------------------------------
+    If m_dictPCUser.Exists(strMyPC) Then
+        ChkUserName = m_dictPCUser(strMyPC)
+    Else
+        Debug.Print "ChkUserName: PC名が一覧に未登録 - " & strMyPC
+    End If
+    
+    Exit Function
+
+ErrCSV:
+    Close #Fnumber
+    Set m_dictPCUser = Nothing  ' エラー時はキャッシュをクリア
+    MsgBox "PC一覧表の読み込みに失敗しました。" & vbCrLf & vbCrLf & _
+           Err.Description, vbCritical + vbOKOnly + vbSystemModal, "警告"
+    Exit Function
+ErrSys:
+    Set m_dictPCUser = Nothing  ' エラー時はキャッシュをクリア
+    MsgBox "PC一覧表の処理に失敗しました。" & vbCrLf & vbCrLf & _
+           Err.Description, vbCritical + vbOKOnly + vbSystemModal, "警告"
+End Function
+
+
+'成果物をベトナムサーバーから共有サーバーに移動
+Public Sub OPEN_FOLDER(strFolder As String, Optional strSubFolder As String)
+    Dim OrderNumber As String
+    Dim strYear As String
+    Dim strPath As String
+    Dim fso As Object
+    
+    OrderNumber = Trim(SI.Cells(Yfind, 16).value)
+    
+    If Len(OrderNumber) <> 0 Then
+        Set fso = CreateObject("Scripting.FileSystemObject")
+        
+        If Left(OrderNumber, 3) = ORDERNUMBER_KEY1 Then
+            strYear = GetNendoInOrderNumber(OrderNumber)
+        Else
+            strYear = "_社内作業"
+        End If
+        
+        strPath = fso.BuildPath(strFolder, strYear & IIf(Len(strSubFolder) > 0, "\" & strSubFolder & "\", "\") & OrderNumber)
+        
+        ' コピー先フォルダを新規作成
+        On Error GoTo ErrCreateFolder
+        Call MkDirIfNotExist(strPath)
+        On Error GoTo 0
+        
+        Call OpenExplorerFolder(strPath)
+    End If
+    
+    Exit Sub
+    
+ErrCreateFolder:
+    Set fso = Nothing
+    MsgBox "完了フォルダの開くに失敗しました。" & vbCrLf & vbCrLf & _
+           "エラー: " & Err.Description, vbCritical + vbOKOnly + vbSystemModal, "警告"
+    
+End Sub
+
+'資料を共有サーバーからベトナムサーバーにダウンロード処理
+Public Sub DOWNLOAD_FILE()
+    Dim OrderNumber As String
+    Dim strYear As String
+    Dim strCopyFolder As String, strPasteFolder As String
+    Dim i As Long
+    Dim fso As Object
+    
+    OrderNumber = Trim(SI.Cells(Yfind, 16).value)
+    
+    If Len(OrderNumber) <> 0 Then
+        Set fso = CreateObject("Scripting.FileSystemObject")
+        
+        strYear = GetNendoInOrderNumber(OrderNumber)
+        
+        strCopyFolder = fso.BuildPath(fileDic("資料ファイル"), strYear & "\" & OrderNumber)
+        strPasteFolder = fso.BuildPath(fileDic("FEVデータフォルダ"), strYear & "\" & strSubDocFolder & "\" & OrderNumber)
+        
+        ' コピー先フォルダを新規作成
+        On Error GoTo ErrCreateFolder
+        Call MkDirIfNotExist(strPasteFolder)
+        On Error GoTo 0
+        
+        ' 差分コピー: strSrc と差分のあるファイルのみコピー
+        Call CopyFolderWithRobocopy(strCopyFolder, strPasteFolder, False, True) 'コピーログが出力しない
+        
+    End If
+    
+ErrCreateFolder:
+    Set fso = Nothing
+End Sub
+
+'完了データをVNサーバーからJPサーバーにコピー処理
+Public Sub COPY_FILE(flgMirror As Boolean)
+
+    Dim OrderNumber As String
+    Dim strCopyFolder As String, strPasteFolder As String
+    Dim i As Long
+    
+    OrderNumber = Trim(SI.Cells(Yfind, 16).value)
+    
+    If Len(OrderNumber) <> 0 Then
+        
+        strCopyFolder = Frm_Data.txtCopyPath.value
+        strPasteFolder = Frm_Data.txtDataPath.value
+        
+        ' コピー先フォルダを新規作成
+        On Error GoTo ErrCreateFolder
+        Call MkDirIfNotExist(strPasteFolder)
+        On Error GoTo 0
+            
+        Call CopyFolderWithRobocopy(strCopyFolder, strPasteFolder, flgMirror)  'コピーログが出力する
+        
+    End If
+
+ErrCreateFolder:
+End Sub

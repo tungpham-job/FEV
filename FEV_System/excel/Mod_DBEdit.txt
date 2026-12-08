@@ -1,0 +1,410 @@
+﻿Option Explicit
+
+Private Sub A1_UpdateActualHoursToExcel()
+    
+    Dim strFolder As String
+    Dim strOrderCode As String
+    Dim strFilePath As String
+    
+    Dim strValue As String
+    Dim dblValue As Double
+    
+    Dim colOrderCode As Long
+    Dim colCopyTime As Long
+    Dim colPasteTime As Long
+    
+    Dim lngLastRow As Long
+    Dim iRow As Long
+    Dim updatedCount As Long
+    
+    On Error GoTo ErrHandle
+    
+    Call ini_setup
+    
+    If Not excelDic.Exists("発注番号") Then Exit Sub
+    If Not excelDic.Exists("処理状況") Then Exit Sub
+    If Not excelDic.Exists("完了確認日") Then Exit Sub
+    
+    colOrderCode = excelDic("発注番号")(0)
+    colCopyTime = excelDic("工数計算式")(0)
+    colPasteTime = excelDic("実績工数")(0)
+    
+    'フィルタ解除
+    If SI.AutoFilterMode Then
+        If SI.FilterMode Then SI.ShowAllData
+    End If
+    lngLastRow = SI.Cells(SI.Rows.Count, colOrderCode).End(xlUp).row
+    
+    updatedCount = 0
+    
+    For iRow = 受付台帳.R最初行 To lngLastRow
+        
+        SI.Cells(iRow, colPasteTime).ClearContents
+        
+        dblValue = ExtractNumberAfterEqual(CStr(SI.Cells(iRow, colCopyTime).value))
+        If dblValue > 0 Then
+            SI.Cells(iRow, colPasteTime).value = dblValue
+        End If
+
+        updatedCount = updatedCount + 1
+
+    Next iRow
+    
+    Debug.Print "【実績工数】列の更新完了: " & updatedCount & " 件"
+    
+    Exit Sub
+    
+ErrHandle:
+    MsgBox "【実績工数】列の更新ができません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+End Sub
+
+
+'==============================================================
+' プロシージャ: A2_WriteTimeToCSV
+' 機能      : 完了/完了_確認済のCSVファイルに値を書き込む
+'             - Loop 1: folder 40 のCSVに行22,23,24を書き込み
+'             - Loop 2: folder 41 のCSVに行22,23,24,25を書き込み
+'==============================================================
+Public Sub A2_WriteTimeToCSV()
+    
+    ' --- 変数宣言 ---
+    Dim strFolder40 As String
+    Dim strFolder41 As String
+    Dim strLogFolder As String
+    Dim strLogPath As String
+    Dim strFilePath As String
+    Dim strOrderCode As String
+    Dim strActualityTime As String
+    Dim strFormula As String
+    Dim strEndTime As String
+    Dim strDateFile As String
+    Dim strStatus As String
+    
+    Dim colOrderCode As Long
+    Dim colStatus As Long
+    Dim colActualityTime As Long
+    Dim colFormula As Long
+    Dim colEndTime As Long
+    Dim lngLastRow As Long
+    Dim iRow As Long
+    Dim intCount As Long
+    Dim intError As Long
+    Dim intFileLog As Integer
+    Dim dtFile As Date
+    
+    On Error GoTo ErrHandle
+    
+    ' フォルダ設定
+    strFolder40 = "\\192.168.88.22\share\cad\EIGI\FEV\bak\_発注ツール\FEV\40_完了"
+    If Right(strFolder40, 1) <> "\" Then strFolder40 = strFolder40 & "\"
+    
+    strFolder41 = "\\192.168.88.22\share\cad\EIGI\FEV\bak\_発注ツール\FEV\41_完了_確認済"
+    If Right(strFolder41, 1) <> "\" Then strFolder41 = strFolder41 & "\"
+    
+    strLogFolder = "\\192.168.88.22\share\cad\EIGI\FEV\bak\_発注ツール\FEV"
+    If Right(strLogFolder, 1) <> "\" Then strLogFolder = strLogFolder & "\"
+    
+    strLogPath = strLogFolder & "FileLog_CSV更新_" & _
+                 Format(Now, "yyyymmdd_hhmmss") & ".csv"
+    
+    ' フォルダ存在チェック
+    If Dir(strFolder40, vbDirectory) = "" Then
+        MsgBox "フォルダが見つかりません:" & vbCrLf & strFolder40, vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Exit Sub
+    End If
+    
+    If Dir(strFolder41, vbDirectory) = "" Then
+        MsgBox "フォルダが見つかりません:" & vbCrLf & strFolder41, vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Exit Sub
+    End If
+    
+    ' 確認
+    If MsgBox("完了と完了確認済のCSVファイルに" & vbCrLf & _
+              "修正値を挿入します。" & vbCrLf & vbCrLf & _
+              "対象40: " & strFolder40 & vbCrLf & _
+              "対象41: " & strFolder41 & vbCrLf & _
+              "ログ:   " & strLogPath & vbCrLf & vbCrLf & _
+              "実行しますか？", _
+              vbQuestion + vbYesNo, "確認") <> vbYes Then Exit Sub
+    
+    ' 列番号取得
+    If Not excelDic.Exists("発注番号") Then
+        MsgBox "「発注番号」列が見つかりません。", vbCritical + vbOKOnly + vbSystemModal, "警告": Exit Sub
+    End If
+    If Not excelDic.Exists("処理状況") Then
+        MsgBox "「処理状況」列が見つかりません。", vbCritical + vbOKOnly + vbSystemModal, "警告": Exit Sub
+    End If
+    If Not excelDic.Exists("実績工数") Then
+        MsgBox "「実績工数」列が見つかりません。", vbCritical + vbOKOnly + vbSystemModal, "警告": Exit Sub
+    End If
+    If Not excelDic.Exists("工数計算式") Then
+        MsgBox "「工数計算式」列が見つかりません。", vbCritical + vbOKOnly + vbSystemModal, "警告": Exit Sub
+    End If
+    If Not excelDic.Exists("計上工数") Then
+        MsgBox "「計上工数」列が見つかりません。", vbCritical + vbOKOnly + vbSystemModal, "警告": Exit Sub
+    End If
+    
+    colOrderCode = excelDic("発注番号")(0)
+    colStatus = excelDic("処理状況")(0)
+    colActualityTime = excelDic("実績工数")(0)
+    colFormula = excelDic("工数計算式")(0)
+    colEndTime = excelDic("計上工数")(0)
+
+    'フィルタ解除
+    If SI.AutoFilterMode Then
+        If SI.FilterMode Then SI.ShowAllData
+    End If
+    lngLastRow = SI.Cells(SI.Rows.Count, colOrderCode).End(xlUp).row
+    
+    Application.ScreenUpdating = False
+    
+    ' ログCSVを開く
+    intFileLog = FreeFile
+    Open strLogPath For Output As #intFileLog
+    
+    Print #intFileLog, "No.,処理状況,発注番号,実績工数,工数計算式,計上工数,完了確認日,フォルダ"
+    
+    intCount = 0
+    intError = 0
+    
+    ' ============================================================
+    ' ★★★ Loop 1: folder 40 のCSVを処理 ★★★
+    ' ============================================================
+    For iRow = 受付台帳.R最初行 To lngLastRow
+        
+        strStatus = Trim(CStr(SI.Cells(iRow, colStatus).value))
+        strOrderCode = Trim(CStr(SI.Cells(iRow, colOrderCode).value))
+        
+        If strStatus = "完了" And Len(strOrderCode) > 0 Then
+            
+            strFilePath = strFolder40 & strOrderCode & ".csv"
+            
+            If Dir(strFilePath) <> "" Then
+                strActualityTime = CStr(SI.Cells(iRow, colActualityTime).value)
+                strFormula = CStr(SI.Cells(iRow, colFormula).value)
+                strEndTime = CStr(SI.Cells(iRow, colEndTime).value)
+                
+                On Error Resume Next
+                Err.Clear
+                
+                Call SetStringToCSVRow(strFilePath, 22, strActualityTime, Chr(34))
+                Call SetStringToCSVRow(strFilePath, 23, strFormula, Chr(34))
+                Call SetStringToCSVRow(strFilePath, 24, strEndTime, Chr(34))
+                
+                If Err.Number = 0 Then
+                    intCount = intCount + 1
+                    Print #intFileLog, intCount & ",完了," & strOrderCode & "," & _
+                                       strActualityTime & "," & strFormula & "," & _
+                                       strEndTime & ",,40_完了"
+                Else
+                    intError = intError + 1
+                    Print #intFileLog, intCount & ",ERROR(40)," & strOrderCode & ",,,,,Error:" & Err.Description
+                    Err.Clear
+                End If
+                
+                On Error GoTo ErrHandle
+            End If
+        End If
+    Next iRow
+    
+    Debug.Print "Loop 1 (40_完了) 完了"
+    
+    ' ============================================================
+    ' ★★★ Loop 2: folder 41 のCSVを処理 ★★★
+    ' ============================================================
+    For iRow = 受付台帳.R最初行 To lngLastRow
+        
+        strStatus = Trim(CStr(SI.Cells(iRow, colStatus).value))
+        strOrderCode = Trim(CStr(SI.Cells(iRow, colOrderCode).value))
+        
+        If strStatus = "完了" And Len(strOrderCode) > 0 Then
+            
+            strFilePath = strFolder41 & strOrderCode & ".csv"
+            
+            If Dir(strFilePath) <> "" Then
+                strActualityTime = CStr(SI.Cells(iRow, colActualityTime).value)
+                strFormula = CStr(SI.Cells(iRow, colFormula).value)
+                strEndTime = CStr(SI.Cells(iRow, colEndTime).value)
+                
+                ' ★ 完了確認日 = ファイル更新日 ★
+                dtFile = FileDateTime(strFilePath)
+                strDateFile = "#" & Format(dtFile, "yyyy-mm-dd") & "#"
+                
+                On Error Resume Next
+                Err.Clear
+                
+                Call SetStringToCSVRow(strFilePath, 22, strActualityTime, Chr(34))
+                Call SetStringToCSVRow(strFilePath, 23, strFormula, Chr(34))
+                Call SetStringToCSVRow(strFilePath, 24, strEndTime, Chr(34))
+                Call SetStringToCSVRow(strFilePath, 25, strDateFile)
+                
+                If Err.Number = 0 Then
+                    intCount = intCount + 1
+                    Print #intFileLog, intCount & ",完了_確認済," & strOrderCode & "," & _
+                                       strActualityTime & "," & strFormula & "," & _
+                                       strEndTime & "," & strDateFile & ",41_完了_確認済"
+                Else
+                    intError = intError + 1
+                    Print #intFileLog, intCount & ",ERROR(41)," & strOrderCode & ",,,,,Error:" & Err.Description
+                    Err.Clear
+                End If
+                
+                On Error GoTo ErrHandle
+            End If
+        End If
+    Next iRow
+    
+    Debug.Print "Loop 2 (41_完了_確認済) 完了"
+    
+    Close #intFileLog
+    Application.ScreenUpdating = True
+    
+    Debug.Print "記入完了: " & intCount & " 件 / エラー: " & intError & " 件"
+    Debug.Print "ログ: " & strLogPath
+    
+    MsgBox "処理完了" & vbCrLf & vbCrLf & _
+           "成功: " & intCount & " 件" & vbCrLf & _
+           "エラー: " & intError & " 件" & vbCrLf & vbCrLf & _
+           "ログ: " & strLogPath, _
+           vbInformation, "完了"
+    
+    Exit Sub
+    
+ErrHandle:
+    On Error Resume Next
+    Close #intFileLog
+    Application.ScreenUpdating = True
+    
+    MsgBox "【実績工数, 工数計算式, 計上工数, 完了確認日】の記入ができません。" & vbCrLf & _
+           "エラー: " & Err.Description, vbCritical + vbOKOnly + vbSystemModal, "警告"
+End Sub
+
+
+'==============================================================
+' 関数名: ExtractNumberAfterEqual
+' 機能  : 文字列に "=" が含まれる場合、右側の数値を取得
+' 引数  : strInput - 入力文字列
+' 戻り値: 数値（取得できない場合は 0）
+'==============================================================
+Private Function ExtractNumberAfterEqual(strInput As String) As Double
+    
+    Dim posEqual As Long
+    Dim strRight As String
+    
+    ExtractNumberAfterEqual = 0
+    
+    ' "=" の位置を検索
+    posEqual = InStr(strInput, "=")
+    
+    If posEqual = 0 Then Exit Function
+    
+    ' "=" の右側を取得
+    strRight = Trim(Mid(strInput, posEqual + 1))
+    
+    ' 数値変換
+    If IsNumeric(strRight) Then
+        ExtractNumberAfterEqual = CDbl(strRight)
+    End If
+    
+End Function
+
+
+Public Sub ExportAllModules()
+    Dim vbComp As Object
+    Dim strFolder As String
+    Dim strExt As String
+    
+    ' 保存先フォルダ選択
+    With Application.FileDialog(msoFileDialogFolderPicker)
+        .Title = "エクスポート先フォルダを選択してください"
+        If .Show <> -1 Then Exit Sub
+        strFolder = .SelectedItems(1) & "\"
+    End With
+    
+    ' 全コンポーネントをエクスポート
+    For Each vbComp In ThisWorkbook.VBProject.VBComponents
+        Select Case vbComp.Type
+            Case 1: strExt = ".bas"   ' 標準モジュール
+            Case 2: strExt = ".cls"   ' クラスモジュール
+            Case 3: strExt = ".frm"   ' フォーム
+            Case 100: strExt = ".cls" ' シートモジュール / ThisWorkbook
+            Case Else: strExt = ".txt"
+        End Select
+        
+        ' エクスポート
+        vbComp.Export strFolder & vbComp.NAME & strExt
+    Next vbComp
+    
+    MsgBox "エクスポート完了: " & strFolder, vbInformation
+End Sub
+
+
+Public Sub ExportAllModulesToTxt()
+
+    ' VBAプロジェクト保護チェック
+    On Error Resume Next
+    Dim lngTest As Long
+    lngTest = ThisWorkbook.VBProject.VBComponents.Count
+    If Err.Number <> 0 Then
+        On Error GoTo 0
+        MsgBox "VBAプロジェクトが保護されているため、エクスポートできません。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Exit Sub
+    End If
+    On Error GoTo 0
+    
+    Dim vbComp As Object
+    Dim strFolder As String
+
+    ' 保存先フォルダ選択
+    With Application.FileDialog(msoFileDialogFolderPicker)
+        .Title = "エクスポート先フォルダを選択してください"
+        If .Show <> -1 Then Exit Sub
+        strFolder = .SelectedItems(1) & "\"
+    End With
+
+    ' 確認ダイアログ
+    If MsgBox("フォルダ内の既存 .txt ファイルをすべて削除してからエクスポートします。" & vbCrLf & vbCrLf & _
+              strFolder & vbCrLf & vbCrLf & _
+              "続行しますか？", _
+              vbYesNo + vbExclamation + vbSystemModal, "確認") = vbNo Then Exit Sub
+
+    ' フォルダ内の .txt ファイルを全削除
+    Dim strDelFile As String
+    strDelFile = Dir(strFolder & "*.txt")
+    Do While strDelFile <> ""
+        Kill strFolder & strDelFile
+        strDelFile = Dir()
+    Loop
+
+    Dim intCount As Integer
+    intCount = 0
+
+    For Each vbComp In ThisWorkbook.VBProject.VBComponents
+
+        ' コード行数が 0 のコンポーネントはスキップ
+        If vbComp.CodeModule.CountOfLines = 0 Then GoTo NextComp
+
+        Dim strCode As String
+        strCode = vbComp.CodeModule.lines(1, vbComp.CodeModule.CountOfLines)
+
+        ' ADODB.Stream で UTF-8 として書き込む
+        Dim stm As Object
+        Set stm = CreateObject("ADODB.Stream")
+        With stm
+            .Type = 2           ' adTypeText
+            .Charset = "UTF-8"
+            .Open
+            .WriteText strCode
+            .SaveToFile strFolder & vbComp.NAME & ".txt", 2
+            .Close
+        End With
+        Set stm = Nothing
+
+        intCount = intCount + 1
+
+NextComp:
+    Next vbComp
+
+    MsgBox "エクスポート完了: " & intCount & " ファイル" & vbCrLf & strFolder, _
+           vbInformation, "完了"
+End Sub

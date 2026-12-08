@@ -1,0 +1,219 @@
+﻿Option Explicit
+'---------------------------------------------------------------------------------------------------------
+#If VBA7 Then
+    Private Declare PtrSafe Function ShowWindow Lib "user32" (ByVal hwnd As LongPtr, ByVal nCmdShow As Long) As Long
+    Private Declare PtrSafe Function IsIconic Lib "user32" (ByVal hwnd As LongPtr) As Long
+    Private Declare PtrSafe Function GetDesktopWindow Lib "user32" () As LongPtr
+    Private Declare PtrSafe Function GetWindowRect Lib "user32" (ByVal hwnd As LongPtr, lpRect As RECT) As Long
+    Private Declare PtrSafe Function SHAppBarMessage Lib "shell32.dll" (ByVal dwMessage As Long, pData As APPBARDATA) As LongPtr
+    Private Declare PtrSafe Function FindWindow Lib "user32" Alias "FindWindowA" (ByVal lpClassName As String, ByVal lpWindowName As String) As LongPtr
+    Private Declare PtrSafe Function GetWindowLong Lib "user32" Alias "GetWindowLongA" (ByVal hwnd As LongPtr, ByVal nIndex As Long) As LongPtr
+    Private Declare PtrSafe Function SetWindowLong Lib "user32" Alias "SetWindowLongA" (ByVal hwnd As LongPtr, ByVal nIndex As Long, ByVal dwNewLong As LongPtr) As LongPtr
+    Private Declare PtrSafe Function DrawMenuBar Lib "user32" (ByVal hwnd As LongPtr) As Long
+#Else
+    Private Declare Function ShowWindow Lib "user32" (ByVal hwnd As Long, ByVal nCmdShow As Long) As Long
+    Private Declare Function IsIconic Lib "user32" (ByVal hwnd As Long) As Long
+    Private Declare Function GetDesktopWindow Lib "user32" () As Long
+    Private Declare Function GetWindowRect Lib "user32" (ByVal hwnd As Long, lpRect As RECT) As Long
+    Private Declare Function SHAppBarMessage Lib "shell32.dll" (ByVal dwMessage As Long, pData As APPBARDATA) As Long
+    Private Declare Function FindWindow Lib "user32" Alias "FindWindowA" (ByVal lpClassName As String, ByVal lpWindowName As String) As Long
+    Private Declare Function GetWindowLong Lib "user32" Alias "GetWindowLongA" (ByVal hwnd As Long, ByVal nIndex As Long) As Long
+    Private Declare Function SetWindowLong Lib "user32" Alias "SetWindowLongA" (ByVal hwnd As Long, ByVal nIndex As Long, ByVal dwNewLong As Long) As Long
+    Private Declare Function DrawMenuBar Lib "user32" (ByVal hwnd As Long) As Long
+#End If
+'---------------------------------------------------------------------------------------------------------
+Private Const SW_HIDE = 0               '指定のウインドウを非表示にし、他のウインドウをアクティブ化
+Private Const SW_RESTORE = 9            'ウインドウをアクティブ化し表示（元の位置とサイズで復元）
+Private Const ABM_GETTASKBARPOS = &H5
+Private Const GWL_STYLE = -16
+Private Const WS_SYSMENU = &H80000
+'---------------------------------------------------------------------------------------------------------
+Type WindowSize
+    Height As Long
+    Width As Long
+End Type
+
+Type RECT
+    Left As Long
+    Top As Long
+    Right As Long
+    Bottom As Long
+End Type
+
+Private Type APPBARDATA 'タスクバーのパラメーターが格納される構造体
+    cbSize As Long
+    #If VBA7 Then
+        hwnd As LongPtr
+    #Else
+        hwnd As Long
+    #End If
+    uCallbackMessage As Long
+    uEdge As Long
+    rc As RECT
+    lParam As Long
+End Type
+'---------------------------------------------------------------------------------------------------------
+#If VBA7 Then
+    Dim hwnd As LongPtr
+    Dim fRet As LongPtr
+#Else
+    Dim hwnd As Long
+    Dim fRet As Long
+#End If
+Dim fStyle As Long
+
+'Option Explicit
+'
+''---------------------------------------------------------------------------------------------------------
+'Private Declare PtrSafe Function ShowWindow Lib "user32" (ByVal hwnd As Long, ByVal nCmdShow As Long) As Long
+'Private Declare PtrSafe Function IsIconic Lib "user32.dll" (ByVal hwnd As Long) As Long
+'
+'Private Const SW_HIDE = 0               '指定のウインドウを非表示にし、他のウインドウをアクティブ化
+'Private Const SW_RESTORE = 9            'ウインドウをアクティブ化し表示（元の位置とサイズで復元）
+'
+''---------------------------------------------------------------------------------------------------------
+'Private Declare Function GetDesktopWindow Lib "user32" () As Long
+'Private Declare Function GetWindowRect Lib "user32" (ByVal hwnd As Long, lpRect As RECT) As Long
+'Private Declare Function SHAppBarMessage Lib "shell32.dll" (ByVal dwMessage As Long, pData As APPBARDATA) As Long
+'
+'Private Const ABM_GETTASKBARPOS = &H5
+'
+'Type WindowSize
+'    Height As Long
+'    Width As Long
+'End Type
+'
+'Type RECT
+'    Left As Long
+'    Top As Long
+'    Right As Long
+'    Bottom As Long
+'End Type
+'
+'Private Type APPBARDATA 'タスクバーのパラメーターが格納される構造体
+'    cbSize As Long
+'    hwnd As Long
+'    uCallbackMessage As Long
+'    uEdge As Long
+'    rc As RECT
+'    lParam As Long
+'End Type
+'
+''---------------------------------------------------------------------------------------------------------
+'Private Declare Function FindWindow Lib "user32" Alias "FindWindowA" (ByVal lpClassName As String, ByVal lpWindowName As String) As Long
+'Private Declare Function GetWindowLong Lib "user32" Alias "GetWindowLongA" (ByVal hwnd As Long, ByVal nIndex As Long) As Long
+'Private Declare Function SetWindowLong Lib "user32" Alias "SetWindowLongA" (ByVal hwnd As Long, ByVal nIndex As Long, ByVal dwNewLong As Long) As Long
+'Private Declare Function DrawMenuBar Lib "user32" (ByVal hwnd As Long) As Long
+'
+'Private Const GWL_STYLE = -16
+'Private Const WS_SYSMENU = &H80000
+'
+'Dim hwnd As Long
+'Dim fStyle As Long
+'Dim fRet As Long
+
+
+'******************************************************************************************
+'エクスプローラーを開く
+Public Sub OpenExplorerFolder(strDirectory As String)
+    Dim pID As Variant
+    Dim sh As Variant
+    Dim W
+    
+    On Error GoTo ErrHandle:
+    Set sh = CreateObject("shell.application")
+    For Each W In sh.Windows
+        If InStr(W.NAME, "Explorer") > 0 Or InStr(W.NAME, "エクスプローラー") > 0 Then
+            If W.document.folder.self.Path = strDirectory Then
+                If CBool(IsIconic(W.hwnd)) Then
+                    W.Visible = False
+                    W.Visible = True
+                    ShowWindow W.hwnd, SW_RESTORE
+                Else
+                    W.Visible = False
+                    W.Visible = True
+                End If
+                Exit Sub
+            End If
+        End If
+    Next
+    
+    pID = Shell("explorer.exe " & strDirectory, vbNormalFocus)
+ErrHandle:
+End Sub
+
+'******************************************************************************************
+'ディスプレイの解像度を取得する
+Public Function GetWindowSize() As WindowSize
+    Dim re As RECT
+    Dim RetVal As Long
+
+    hwnd = GetDesktopWindow()
+    RetVal = GetWindowRect(hwnd, re)
+
+    GetWindowSize.Height = re.Bottom - re.Top
+    GetWindowSize.Width = re.Right - re.Left
+End Function
+
+'タスクバー高さ取得プロシージャ
+Public Function MyGetTaskBarHeight(lhWnd As Long) As Long
+    Dim tAdb As APPBARDATA
+    Dim lRet As Long
+
+    tAdb.cbSize = Len(tAdb)
+    tAdb.hwnd = lhWnd
+    lRet = SHAppBarMessage(ABM_GETTASKBARPOS, tAdb)
+    '高さを計算し返します
+    If tAdb.uEdge = 3 Then
+        MyGetTaskBarHeight = tAdb.rc.Bottom - tAdb.rc.Top
+    Else
+        MyGetTaskBarHeight = 0
+    End If
+End Function
+
+'******************************************************************************************
+'「×」ボタンの無効化
+Public Sub LsDeleteMenu(strCaption As String)
+    hwnd = FindWindow("ThunderDFrame", strCaption)  '(Excel: vbNullString, CAD: "ThunderDFrame")
+    
+    fStyle = GetWindowLong(hwnd, GWL_STYLE)
+    
+    fRet = SetWindowLong(hwnd, GWL_STYLE, (fStyle And Not WS_SYSMENU))
+    
+    Call DrawMenuBar(hwnd)
+End Sub
+
+' =====================================================
+' Excel Window中央にUserForm表示
+' Multi Monitor対応
+' =====================================================
+Public Sub CenterFormOnExcelWindow(frm As Object, _
+                                   Optional topAddValue As Double = 0, _
+                                   Optional leftAddValue As Double = 0)
+
+    Dim appLeft As Double
+    Dim appTop As Double
+    Dim appWidth As Double
+    Dim appHeight As Double
+
+    ' -----------------------------------------
+    ' Excel Window位置取得
+    ' -----------------------------------------
+    With Application
+        appLeft = .Left
+        appTop = .Top
+        ' Window全体サイズ
+        appWidth = .Width
+        appHeight = .Height
+    End With
+
+    ' -----------------------------------------
+    ' Form位置計算
+    ' -----------------------------------------
+    frm.StartUpPosition = 0
+
+    frm.Left = appLeft + ((appWidth - frm.Width) / 2) + leftAddValue
+
+    frm.Top = appTop + ((appHeight - frm.Height) / 2) + topAddValue
+
+End Sub

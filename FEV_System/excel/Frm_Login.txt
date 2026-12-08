@@ -1,0 +1,29 @@
+﻿Option Explicit
+
+Private Sub UserForm_Initialize()
+    Call CenterFormOnExcelWindow(Me, 0, 0)
+    
+    txtID.value = ""
+    txtPass.value = ""
+    Call SafeSetFocus(txtID)
+End Sub
+
+Private Sub btnOK_Click()
+    If Login(txtID.value, txtPass.value, btnOK.Caption) Then
+        Unload Me
+    Else
+        txtPass.value = ""
+        Call SafeSetFocus(txtPass)
+    End If
+End Sub
+
+Private Sub btnCancel_Click()
+    Unload Me
+End Sub
+
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+    If CloseMode = vbFormControlMenu Then
+        Cancel = True
+        Unload Me
+    End If
+End Sub

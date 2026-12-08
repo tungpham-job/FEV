@@ -1,0 +1,379 @@
+﻿Option Explicit
+
+'==============================================================
+' モジュール  : Mod_DB_IncExp (v4 - 論理削除 / btnAdd・btnRemove 即時反映)
+' 機能        : monthly_expenses テーブル用 SP 呼び出しラッパー
+' 対象 SP     :
+'   - SP_Expense_Insert      (Boolean + @NewExpenseId)
+'   - SP_Expense_Update      (Boolean)
+'   - SP_Expense_Delete      (Boolean) ← 論理削除 / @DeletedBy 追加
+'   - SP_Expense_GetByMonth  (ADODB.Recordset / N 行)
+'   - SP_Expense_GetByPeriod (ADODB.Recordset / 月別ピボット)
+' 変更履歴   :
+'   v3 - Expense_SaveMonth の arrRows() を (N, 4) に拡張
+'   v4 - Expense_Delete を論理削除に変更 (@DeletedBy 追加)
+'        Expense_DeleteByMonth を廃止 (btnSave 廃止に伴い不要)
+'        Expense_SaveMonth を廃止 (btnSave 廃止に伴い不要)
+' 依存        :
+'   - GetSharedConnection / ReleaseSharedConnection (Mod_DB.bas)
+'   - SafeCstr / NzStr (E_操作.bas)
+'==============================================================
+
+
+'==============================================================
+' 関数名  : Expense_Insert
+' 機能    : SP_Expense_Insert を呼び出し、1 件登録する
+'           btnAdd 押下時に即時呼び出し
+' 引数    :
+'   strYearMonth   : 'YYYY-MM' 形式の年月
+'   blnIsIncome    : False=Chi/支出(固定費) / True=Thu/収入(その他収入)
+'   dblAmount      : 金額 (>= 0)
+'   strMemo        : メモ (省略可)
+'   strCreatedBy   : 登録者
+' 戻り値  : True=成功 / False=失敗
+' OUT     : lngNewExpenseId (ByRef)
+'==============================================================
+Public Function Expense_Insert( _
+        strYearMonth As String, _
+        blnIsIncome As Boolean, _
+        dblAmount As Double, _
+        strMemo As String, _
+        strCreatedBy As String, _
+        ByRef lngNewExpenseId As Long _
+    ) As Boolean
+
+    Expense_Insert = False
+    lngNewExpenseId = 0
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    On Error GoTo ErrHandle
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_Expense_Insert"
+
+        .Parameters.Refresh
+
+        .Parameters("@YearMonth").value = strYearMonth
+        .Parameters("@IsIncome").value = IIf(blnIsIncome, 1, 0)
+        .Parameters("@Amount").value = dblAmount
+        .Parameters("@Memo").value = SafeCstr(strMemo)
+        .Parameters("@CreatedBy").value = SafeCstr(strCreatedBy)
+
+        .Execute
+    End With
+
+    Dim lngCode As Long
+    lngCode = CLng(cmd.Parameters("@ResultCode").value)
+    lngNewExpenseId = CLng(NzStr(cmd.Parameters("@NewExpenseId").value, "0"))
+
+    Expense_Insert = (lngCode = 0)
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (Expense_Insert): " & Err.Description
+    If Not cmd Is Nothing Then Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================
+' 関数名  : Expense_Update
+' 機能    : SP_Expense_Update を呼び出し、1 件を更新する
+'           対象: is_deleted=0 (有効) の行のみ
+' 引数    :
+'   lngExpenseId : 更新対象の expense_id
+'   dblAmount    : 金額
+'   strMemo      : メモ
+'   strUpdatedBy : 更新者名
+' 戻り値  : True=成功 / False=失敗
+'==============================================================
+Public Function Expense_Update( _
+        lngExpenseId As Long, _
+        dblAmount As Double, _
+        strMemo As String, _
+        strUpdatedBy As String _
+    ) As Boolean
+
+    Expense_Update = False
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    On Error GoTo ErrHandle
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_Expense_Update"
+
+        .Parameters.Refresh
+
+        .Parameters("@ExpenseId").value = lngExpenseId
+        .Parameters("@Amount").value = dblAmount
+        .Parameters("@Memo").value = SafeCstr(strMemo)
+        .Parameters("@UpdatedBy").value = SafeCstr(strUpdatedBy)
+
+        .Execute
+    End With
+
+    Dim lngCode As Long
+    lngCode = CLng(cmd.Parameters("@ResultCode").value)
+
+    Expense_Update = (lngCode = 0)
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (Expense_Update): " & Err.Description
+    If Not cmd Is Nothing Then Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================
+' 関数名  : Expense_Delete  (v4 - 論理削除)
+' 機能    : SP_Expense_Delete を呼び出し、1 件を論理削除する
+'           btnRemove 押下時に即時呼び出し
+'           DB 側: is_deleted=1, updated_by=@DeletedBy, updated_at=NOW
+'           memo は業務データのため変更しない
+' 引数    :
+'   lngExpenseId : 削除対象の expense_id
+'   strDeletedBy : 削除操作者名
+' 戻り値  : True=成功 / False=失敗
+'==============================================================
+Public Function Expense_Delete( _
+        lngExpenseId As Long, _
+        strDeletedBy As String _
+    ) As Boolean
+
+    Expense_Delete = False
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    On Error GoTo ErrHandle
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_Expense_Delete"
+
+        .Parameters.Refresh
+
+        .Parameters("@ExpenseId").value = lngExpenseId
+        .Parameters("@DeletedBy").value = SafeCstr(strDeletedBy)
+
+        .Execute
+    End With
+
+    Dim lngCode As Long
+    lngCode = CLng(cmd.Parameters("@ResultCode").value)
+
+    If lngCode <> 0 Then
+        Debug.Print "Expense_Delete 失敗: " & _
+                    CStr(cmd.Parameters("@ResultMsg").value)
+    End If
+
+    Expense_Delete = (lngCode = 0)
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (Expense_Delete): " & Err.Description
+    If Not cmd Is Nothing Then Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================
+' 関数名  : Expense_GetByMonth
+' 機能    : SP_Expense_GetByMonth を呼び出し、指定月の有効明細を取得
+'           is_deleted=0 の行のみ返す (SP 側でフィルター済み)
+' 引数    :
+'   strYearMonth : 'YYYY-MM'
+' 戻り値  : ADODB.Recordset (0?N 行)
+'           列: expense_id, year_month, category_code, category_label,
+'               amount, memo, created_by, created_at, updated_by, updated_at
+'==============================================================
+Public Function Expense_GetByMonth( _
+        strYearMonth As String, _
+        blnIsIncome As Boolean _
+    ) As ADODB.Recordset
+
+    Set Expense_GetByMonth = Nothing
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+    Dim rs  As ADODB.Recordset
+
+    On Error GoTo ErrHandle
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_Expense_GetByMonth"
+
+        .Parameters.Refresh
+        .Parameters("@YearMonth").value = strYearMonth
+        .Parameters("@IsIncome").value = IIf(blnIsIncome, 1, 0)
+    End With
+
+    Set rs = New ADODB.Recordset
+    rs.CursorLocation = adUseClient
+    rs.Open cmd, , adOpenStatic, adLockReadOnly
+
+    ' Disconnected Recordset
+    Set rs.ActiveConnection = Nothing
+
+    Set Expense_GetByMonth = rs
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (Expense_GetByMonth): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================
+' 関数名  : IncExp_GetByPeriod
+' 機能    : SP_Expense_GetByPeriod を呼び出し、期間内の月別ピボットを取得
+'           is_deleted=0 の行のみ集計 (SP 側でフィルター済み)
+' 引数    :
+'   dtFrom : 開始日 (DATE)
+'   dtTo   : 終了日 (DATE)
+' 戻り値  : ADODB.Recordset
+'           列: year_month, amount_fixed, amount_income_other
+'==============================================================
+Public Function IncExp_GetByPeriod( _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As ADODB.Recordset
+
+    Set IncExp_GetByPeriod = Nothing
+
+    Dim cn  As ADODB.Connection
+    Dim cmd As ADODB.Command
+    Dim rs  As ADODB.Recordset
+
+    On Error GoTo ErrHandle
+
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_Expense_GetByPeriod"
+
+        .Parameters.Refresh
+        .Parameters("@DateFrom").value = CDate(dtFrom)
+        .Parameters("@DateTo").value = CDate(dtTo)
+    End With
+
+    Set rs = New ADODB.Recordset
+    rs.CursorLocation = adUseClient
+    rs.Open cmd, , adOpenStatic, adLockReadOnly
+
+    Set rs.ActiveConnection = Nothing
+
+    Set IncExp_GetByPeriod = rs
+
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (IncExp_GetByPeriod): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function
+
+
+'==============================================================
+' 関数名  : IncExp_GetByPeriodAsDict
+' 機能    : IncExp_GetByPeriod の結果を Dictionary に変換
+' 戻り値  : Dictionary { "YYYY-MM" → { "fixed", "income_other" } }
+'   fixed        : Chi/支出合計 (is_income=0) → 固定費
+'   income_other : Thu/収入合計 (is_income=1) → その他収入
+'==============================================================
+Public Function IncExp_GetByPeriodAsDict( _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As Object
+
+    Set IncExp_GetByPeriodAsDict = Nothing
+
+    Dim rs   As ADODB.Recordset
+    Dim dict As Object
+    Dim row  As Object
+
+    On Error GoTo ErrHandle
+
+    Set rs = IncExp_GetByPeriod(dtFrom, dtTo)
+    If rs Is Nothing Then Exit Function
+
+    Set dict = CreateObject("Scripting.Dictionary")
+
+    Do While Not rs.EOF
+        Set row = CreateObject("Scripting.Dictionary")
+        row.Add "fixed", CDbl(NzStr(rs("amount_fixed").value, "0"))
+        row.Add "income_other", CDbl(NzStr(rs("amount_income_other").value, "0"))
+
+        dict.Add CStr(rs("year_month").value), row
+
+        rs.MoveNext
+    Loop
+
+    rs.Close
+    Set rs = Nothing
+
+    Set IncExp_GetByPeriodAsDict = dict
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (IncExp_GetByPeriodAsDict): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+End Function

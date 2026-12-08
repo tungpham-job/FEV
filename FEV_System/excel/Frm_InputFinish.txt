@@ -1,0 +1,228 @@
+﻿Option Explicit
+
+Private Sub cmdCancel_Click()
+    Unload Me
+End Sub
+
+Private Sub cmdInputInfo_Click()
+    Dim dtLastLock As Date
+    Dim dtEnd As Date
+    Dim strEndDay As String
+    Dim strTotalHour As String
+    Dim flgInput As Boolean
+    Dim CsvOrderNumber As String
+    Dim CsvStatusName As String
+    Dim ENDD As Date, ENDH As String, ACTH As String, NAME As String, FORMULA As String, STATUS As String
+    
+    If Len(txtEndDay.value) = 0 Then
+        MsgBox "【完了不可】" & vbCrLf & vbCrLf & _
+            "完全な情報を入力してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Call SafeSetFocus(txtEndDay)
+        GoTo ExitHandle
+    End If
+    
+    '締め切りチェック（同時に月次締め日も取得
+    dtEnd = CDate(txtEndDay.value)
+    If IsBeforeLastLockDate(dtEnd, dtLastLock) Then
+        MsgBox "【完了不可】" & vbCrLf & vbCrLf & _
+            "完了日 (" & Format(dtEnd, "yyyy/mm/dd") & ") が " & vbCrLf & _
+            "月次締め日 (" & Format(dtLastLock, "yyyy/mm/dd") & ") 以前のため、" & vbCrLf & _
+            "完了できません。", _
+            vbCritical + vbOKOnly + vbSystemModal, "警告"
+        
+        Call SafeSetFocus(txtEndDay)
+        GoTo ExitHandle
+    End If
+    
+    If Frame1.Visible Then
+        '積算業務の場合
+        If Len(txtTotalHour.value) = 0 Then
+            MsgBox "【完了不可】" & vbCrLf & vbCrLf & _
+                "完全な情報を入力してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Call SafeSetFocus(txtTotalHour)
+            GoTo ExitHandle
+        End If
+        
+        If Not IsValidNumber(txtTotalHour.value) Then
+            MsgBox "【完了不可】" & vbCrLf & vbCrLf & _
+                "工数(H) に数値(0.0形式)を入力してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Call SafeSetFocus(txtTotalHour)
+            GoTo ExitHandle
+        End If
+    End If
+    
+    If Len(txtEndHour.value) = 0 Then
+        MsgBox "【完了不可】" & vbCrLf & vbCrLf & _
+            "完全な情報を入力してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Call SafeSetFocus(txtEndHour)
+        GoTo ExitHandle
+    End If
+    
+    If Not IsValidNumber(txtEndHour.value) Then
+        MsgBox "【完了不可】" & vbCrLf & vbCrLf & _
+            "工数(H) に数値(0.0形式)を入力してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Call SafeSetFocus(txtEndHour)
+        GoTo ExitHandle
+    End If
+    
+    If Len(lbIraiHour.Caption) > 0 Then
+        If CDbl(txtEndHour.value) <> CDbl(lbValueSugges.Caption) Then
+            If MsgBox("計上工数: " & CStr(txtEndHour.value) + vbCrLf + vbCrLf + _
+                    "入力された値が、当方の提案値と異なります。" + vbCrLf + _
+                    "続行してよろしいですか?", vbExclamation + vbOKCancel + vbSystemModal, "完了確認") <> vbOK Then GoTo ExitHandle
+        End If
+    End If
+    
+    If MsgBox("作業完了日: " & CStr(txtEndDay.value) + vbCrLf + _
+            "計上工数: " & CStr(txtEndHour.value) + vbCrLf + vbCrLf + _
+            "この内容で作業を終了します。" + vbCrLf + _
+            "よろしいでしょうか?", vbQuestion + vbOKCancel + vbSystemModal, "完了確認") <> vbOK Then GoTo ExitHandle
+    
+    OptimizeCode_Begin
+    
+    flgInput = False
+    
+    ' 配制分：CSV には "配:田中 | 制分:Anh" 形式で書き出す
+    NAME = GetAllNamesFromCell(CStr(SI.Cells(Yfind, 12).value))
+    STATUS = "完了"
+    ENDD = txtEndDay.value
+    ENDH = val(txtEndHour)
+    FORMULA = lbFormula.Caption
+    ACTH = lbActualTotal.Caption
+    CsvOrderNumber = SI.Cells(Yfind, 16)
+    CsvStatusName = SI.Cells(Yfind, 17)
+    
+    If Len(Trim(CsvOrderNumber)) > 0 Then
+        If Left(CsvOrderNumber, 3) = ORDERNUMBER_KEY1 Then
+            'CSVファイルに更新(担当者、作業完了日, 計上工数, 工数計算式)
+            If SetFinishOrder(CsvOrderNumber, CsvStatusName, STATUS, NAME, ENDD, ENDH, ACTH, FORMULA) Then
+                flgInput = True
+            End If
+        Else
+            flgInput = True
+        End If
+        
+        If flgInput Then
+            '----------------------------------------------
+            ' 受付台帳Sheetに書き込む
+            '----------------------------------------------
+            SI.Cells(Yfind, excelDic("作業完了日")(0)) = ENDD
+            SI.Cells(Yfind, excelDic("計上工数")(0)) = ENDH
+            SI.Cells(Yfind, excelDic("実績工数")(0)) = ACTH
+            SI.Cells(Yfind, excelDic("処理状況")(0)) = STATUS
+            SI.Cells(Yfind, excelDic("工数計算式")(0)) = FORMULA
+            
+            '作業完了した後、保存します！
+            Call SaveWorkbooks(False)
+        End If
+        
+    End If
+    
+    Me.Hide
+    
+    If ActiveSheet.NAME = "工程表" Then
+        OptimizeCode_Begin
+        '工程表シートのロード
+        Call RUNKOTEI
+    End If
+
+ExitHandle:
+    OptimizeCode_End
+    
+End Sub
+
+Private Sub txtTotalHour_Change()
+    lbFormula.Caption = "算出設計工数(" & txtTotalHour.value & "H) × 歩合(" & CStr(COMMISSION_PER) & "%)"
+    txtEndHour.value = RoundToTenth(SafeCDbl(txtTotalHour.value) * COMMISSION_PER / 100)
+End Sub
+
+Private Sub UserForm_Activate()
+    Dim OrderNumber As String
+    Dim strActualTime As String
+    Dim dblSugges As Double
+    
+    With SI
+        OrderNumber = .Cells(Yfind, 16)
+        
+        Label20.Caption = OrderNumber
+        Label3.Caption = .Cells(Yfind, 4)
+        Label4.Caption = .Cells(Yfind, 5)
+        Label5.Caption = .Cells(Yfind, 3)
+        Label6.Caption = .Cells(Yfind, 11)
+        Label7.Caption = .Cells(Yfind, 12)
+        
+        lbStringWarning.Visible = False
+        If InStr(Label7, "|") > 0 Then
+            lbStringWarning.Visible = True
+        End If
+        
+        lbIraiHour.Caption = .Cells(Yfind, 9)
+        
+        lbShanai.Visible = False
+        If Left(OrderNumber, 3) = ORDERNUMBER_KEY2 Then
+            lbShanai.Caption = "(社内作業)"
+            lbShanai.Visible = True
+        End If
+        
+        '工数計算式 (受付台帳に記入)
+        Frame1.Visible = False
+        
+        '計上工数を入力ロック
+        With txtEndHour
+            .Enabled = True
+            .Locked = True
+            .BackColor = COLOR_BTN_GRAYLIGHT
+            .ForeColor = vbRed
+        End With
+        
+        lbFormula.Caption = BuildKosuFormula(OrderNumber, 1, strActualTime)  '例：定時50 + 残業10 x 1.5 = 65
+        lbActualTotal.Caption = strActualTime
+        
+        If InStr(.Cells(Yfind, 3), "積算業務") > 0 And .Cells(Yfind, 18) = "営業" Then
+            If lbShanai.Visible Then
+                lbStringSugges.Caption = "社内作業ので、 計上工数を入力してください。"
+                If strActualTime <> "" Then txtEndHour.value = RoundToTenth(CDbl(strActualTime))
+            Else
+                'txtTotalHourに入力時、lbFormula ≫ 算出設計工数 × 歩合(6%)
+                Frame1.Top = Label19.Top
+                Frame1.Visible = True
+                lbFormula.Top = lbActualTotal.Top
+                lbPer.Caption = CStr(COMMISSION_PER) & "%"
+                lbStringSugges.Caption = ""
+                txtEndHour.Text = ""
+                txtTotalHour.Text = ""
+            End If
+            lbValueSugges.Caption = ""
+            
+        Else
+            lbStringSugges.Caption = BuildInputSugges(SafeCDbl(lbIraiHour.Caption), SafeCDbl(strActualTime), dblSugges)
+            lbValueSugges.Caption = CStr(dblSugges)
+            
+            '発注工数調整必要の場合、完了できないように処理
+            If dblSugges = 0 Then
+                txtEndHour.Text = ""
+            Else
+                txtEndHour.Text = dblSugges
+            End If
+        End If
+    
+        If InStr(.Cells(Yfind, 19), "厳守") > 0 Then
+            Label8.Caption = .Cells(Yfind, 7) & vbCrLf & "<" & .Cells(Yfind, 19) & ">"
+            Label8.ForeColor = vbRed
+            Label16.ForeColor = vbRed
+        Else
+            Label8.Caption = .Cells(Yfind, 7)
+            Label8.ForeColor = vbBlack
+            Label16.ForeColor = vbBlack
+        End If
+        
+    End With
+    
+    txtEndDay.Text = Format(year(Date) & "/" & Month(Date) & "/" & Day(Date), "yyyy/mm/dd")
+    Call SafeSetFocus(txtEndDay)
+    
+End Sub
+
+Private Sub UserForm_Initialize()
+    Call CenterFormOnExcelWindow(Me, 0, 0)
+End Sub

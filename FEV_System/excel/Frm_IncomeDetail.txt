@@ -1,0 +1,484 @@
+﻿Option Explicit
+
+'==============================================================================
+' フォーム名: Frm_IncomeDetail
+' 機能      : 年別テーブルの月ボタンクリック時に表示する
+'             計上工数の内訳 (発注番号別) を ListView で表示する
+'
+' 【起動方法】
+'   Sheet7.YrDetailButton_Click → ShowYearlyIncomeDetail(strEmpNo, strMonth, dtFrom, dtTo)
+'
+' 【lstDetail 列構成】
+'   LV_NO         (1) : No.
+'   LV_HATCHUNO   (2) : 発注番号
+'   LV_KANRYO     (3) : 完了確認日
+'   LV_KEIJO_T    (4) : 計上工数(team)
+'   LV_JISSEKI_T  (5) : 実績工数(team)
+'   LV_JISSEKI_P  (6) : 実績工数(個人) ※累計
+'   LV_KEIJO_P    (7) : 計上工数(個人)
+'
+' 【lstMonthDetail 列構成】(動的)
+'   実績のある月ラベル (例: "4月", "6月") × N列 + "合計" 1列
+'   表示値: 実績工数(個人) ※給与係数適用済 (×1.0/×1.5/×2.0)
+'   lstDetail の行クリック時に対象発注番号の月別内訳を表示
+'==============================================================================
+
+' lstDetail 列インデックス (1-based)
+Private Const LV_NO        As Integer = 1
+Private Const LV_HATCHUNO  As Integer = 2
+Private Const LV_KANRYO    As Integer = 3
+Private Const LV_KEIJO_T   As Integer = 4
+Private Const LV_JISSEKI_T As Integer = 5
+Private Const LV_JISSEKI_P As Integer = 6
+Private Const LV_KEIJO_P   As Integer = 7
+
+' モジュール変数 (ShowYearlyIncomeDetail から受け取る)
+Public m_strEmpNo  As String
+Public m_strMonth  As String
+Public m_dtFrom    As Date
+Public m_dtTo      As Date
+
+' 月別内訳キャッシュ: hatchuno → { "yyyy-mm" → weighted_hours }
+' LoadDataSI で構築、lstDetail_Click で参照
+Private m_dictByMonth As Object
+
+
+'==============================================================================
+' フォーム初期化
+'==============================================================================
+Private Sub UserForm_Initialize()
+
+    Call SetupListView
+
+    Call ini_setup
+
+    Call RefreshEmployeeNamesCache
+
+End Sub
+
+
+'==============================================================================
+' フォームアクティブ時: データ読込
+'==============================================================================
+Private Sub UserForm_Activate()
+
+    Call CenterFormOnExcelWindow(Me, 0, 0)
+
+    Call LoadDataSI
+
+End Sub
+
+
+'==============================================================================
+' Private: SetupListView
+' 機能: lstDetail の列ヘッダーと書式を設定
+'==============================================================================
+Private Sub SetupListView()
+
+    With lstDetail
+        .View = lvwReport
+        .FullRowSelect = True
+        .Gridlines = True
+        .LabelEdit = lvwManual
+        .HideSelection = False
+
+        .ColumnHeaders.Clear
+
+        .ColumnHeaders.Add , , "No.", 35, lvwColumnLeft
+        .ColumnHeaders.Add , , "発注番号", 195, lvwColumnLeft
+        .ColumnHeaders.Add , , "完了確認日", 95, lvwColumnLeft
+        .ColumnHeaders.Add , , "計上工数", 110, lvwColumnRight
+        .ColumnHeaders.Add , , "実績工数", 110, lvwColumnRight
+        .ColumnHeaders.Add , , "実績工数(個人)", 110, lvwColumnRight
+        .ColumnHeaders.Add , , "計上工数(個人)", 110, lvwColumnRight
+    End With
+
+End Sub
+
+
+'==============================================================================
+' Private: LoadDataSI
+' 機能: m_strEmpNo + m_strMonth をもとに SI + work_logs から内訳を構築し
+'       lstDetail に表示する。
+'       同時に m_dictByMonth (月別内訳キャッシュ) を構築する。
+'
+' ロジック:
+'   1. m_dtFrom～m_dtTo の work_logs を SP で取得
+'      → dictCumul      : hatchuno → 累計 weighted_hours (全期間)
+'      → m_dictByMonth  : hatchuno → { "yyyy-mm" → weighted_hours }
+'   2. 完了確認日が m_strMonth に属する発注番号を SI から列挙
+'   3. 各発注番号: 計上工数(個人) = 実績(個人) × 計上(team) / 実績(team)
+'==============================================================================
+Private Sub LoadDataSI()
+
+    lstDetail.ListItems.Clear
+    lstMonthDetail.ListItems.Clear
+    lstMonthDetail.ColumnHeaders.Clear
+    lbTotal.Caption = ""
+    lbEmpName.Caption = ""
+
+    Me.Caption = m_strMonth & " 収入計 内訳"
+
+    ' --- 社員名取得 ---
+    Dim strEmpName As String
+    strEmpName = GetEmployeeNameFromExcel( _
+        m_dictEmployeeNamesVN2, 処理データ.OFFSET_NAMEVN2, m_strEmpNo)
+    lbEmpName.Caption = strEmpName
+
+    ' --- intStartDay: m_dtFrom の日付から給料計算期間を復元 ---
+    Dim intStartDay As Integer
+    intStartDay = Day(m_dtFrom)
+
+    ' --- 対象月の期間 (dtMF～dtMT) ---
+    Dim dtLabelMonth As Date
+    On Error Resume Next
+    dtLabelMonth = CDate(m_strMonth & "-01")
+    If Err.Number <> 0 Then
+        MsgBox "月ラベルの解析に失敗しました: " & m_strMonth, vbExclamation + vbSystemModal
+        Exit Sub
+    End If
+    On Error GoTo 0
+
+    ' 完了確認日の判定に使う月範囲 (intStartDay ベース)
+    Dim dtMF As Date, dtMT As Date
+    If intStartDay > 1 Then
+        dtMF = DateAdd("d", intStartDay - 1, DateAdd("m", -1, dtLabelMonth))
+        dtMT = DateAdd("d", intStartDay - 2, dtLabelMonth)
+    Else
+        dtMF = dtLabelMonth
+        dtMT = DateSerial(year(dtLabelMonth), Month(dtLabelMonth) + 1, 0)
+    End If
+    If dtMF < m_dtFrom Then dtMF = m_dtFrom
+    If dtMT > m_dtTo Then dtMT = m_dtTo
+    lbListview.Caption = dtMF & " ～ " & dtMT & "　完了確認済み一覧"
+
+    ' --- work_logs から 対象社員の全期間 発注番号別累計実績を取得 ---
+    Dim colEmpNos As New Collection
+    colEmpNos.Add m_strEmpNo
+
+    Dim rs As ADODB.Recordset
+    Set rs = WorkLogs_GetByEmpsAndDateRange(colEmpNos, m_dtFrom, m_dtTo)
+
+    If rs Is Nothing Then
+        MsgBox "データ取得に失敗しました。", vbCritical + vbSystemModal
+        Exit Sub
+    End If
+
+    ' hatchuno → 累計 weighted_hours (全期間)
+    Dim dictCumul As Object
+    Set dictCumul = CreateObject("Scripting.Dictionary")
+
+    ' hatchuno → { "yyyy-mm" → weighted_hours } (月別内訳キャッシュ)
+    Set m_dictByMonth = CreateObject("Scripting.Dictionary")
+
+    Do While Not rs.EOF
+        On Error Resume Next
+        Dim strH As String
+        strH = NzStr(rs("hatchuno").value)
+        If Len(strH) > 0 Then
+
+            ' 給与係数適用済み工数を計算
+            Dim dblWH   As Double
+            Dim dblNorm As Double: dblNorm = 0#
+            Dim dblOt   As Double: dblOt = 0#
+            Dim dblHoli As Double: dblHoli = 0#
+            Dim intOt   As Integer: intOt = CInt(rs("work_ot").value)
+            If Not IsNull(rs("work_hours").value) Then
+                Select Case intOt
+                    Case 0: dblNorm = CDbl(rs("work_hours").value) * COEF_NORMAL
+                    Case 1: dblOt = CDbl(rs("work_hours").value) * COEF_OT
+                    Case 2: dblHoli = CDbl(rs("work_hours").value) * COEF_HOLIDAY
+                End Select
+            End If
+            dblWH = dblNorm + dblOt + dblHoli
+
+            ' --- dictCumul: 発注番号別の全期間累計 ---
+            If Not dictCumul.Exists(strH) Then dictCumul(strH) = 0#
+            dictCumul(strH) = dictCumul(strH) + dblWH
+
+            ' --- m_dictByMonth: 発注番号 × 月ごとの内訳 ---
+            ' intStartDay ベースで月バケットを決定
+            Dim dtWork   As Date
+            Dim dtBucket As Date
+            Dim strMon   As String
+            dtWork = CDate(rs("work_time").value)
+            If intStartDay > 1 And Day(dtWork) >= intStartDay Then
+                dtBucket = DateAdd("m", 1, dtWork)
+            Else
+                dtBucket = dtWork
+            End If
+            strMon = Format(dtBucket, "yyyy-mm")
+
+            If Not m_dictByMonth.Exists(strH) Then
+                Set m_dictByMonth(strH) = CreateObject("Scripting.Dictionary")
+            End If
+            Dim dictMon As Object
+            Set dictMon = m_dictByMonth(strH)
+            If Not dictMon.Exists(strMon) Then dictMon(strMon) = 0#
+            dictMon(strMon) = dictMon(strMon) + dblWH
+
+        End If
+        On Error GoTo 0
+        rs.MoveNext
+    Loop
+    rs.Close
+    Set rs = Nothing
+
+    ' --- SI を走査: 完了確認日が dtMF～dtMT の発注番号を収集 ---
+    Dim lngColHachu   As Long
+    Dim lngColKeijo   As Long
+    Dim lngColJisseki As Long
+    Dim lngColKanryo  As Long
+
+    On Error Resume Next
+    lngColHachu = CInt(excelDic("発注番号")(0))
+    lngColKeijo = CInt(excelDic("計上工数")(0))
+    lngColJisseki = CInt(excelDic("実績工数")(0))
+    lngColKanryo = CInt(excelDic("完了確認日")(0))
+    On Error GoTo 0
+
+    If lngColHachu = 0 Or lngColKeijo = 0 Or lngColJisseki = 0 Or lngColKanryo = 0 Then
+        MsgBox "SI ヘッダーが見つかりません。", vbExclamation + vbSystemModal
+        Exit Sub
+    End If
+
+    Dim lngLastRow  As Long
+    Dim lngFirstRow As Long
+    lngLastRow = SI.Cells(SI.Rows.Count, 1).End(xlUp).row
+    lngFirstRow = 受付台帳.R最初行
+
+    Dim lngNo       As Long:   lngNo = 0
+    Dim dblSumKeijoP As Double: dblSumKeijoP = 0#
+
+    Dim r As Long
+    For r = lngFirstRow To lngLastRow
+        Dim strHatch As String
+        strHatch = Trim(CStr(SI.Cells(r, lngColHachu).value & vbNullString))
+        If LenB(strHatch) = 0 Then GoTo NextRow
+
+        ' FVN-* は 作業完了日 で判定 (完了確認日なし)
+        Dim dtCheck    As Date
+        Dim blnInRange As Boolean
+        blnInRange = False
+
+        If Left(UCase(strHatch), 4) = ORDERNUMBER_KEY2 & "-" Then
+            On Error Resume Next
+            dtCheck = CDate(SI.Cells(r, CInt(excelDic("作業完了日")(0))).value)
+            If Err.Number = 0 Then
+                If dtCheck >= dtMF And dtCheck <= dtMT Then blnInRange = True
+            End If
+            Err.Clear
+            On Error GoTo 0
+        Else
+            On Error Resume Next
+            dtCheck = CDate(SI.Cells(r, lngColKanryo).value)
+            If Err.Number = 0 Then
+                If dtCheck >= dtMF And dtCheck <= dtMT Then blnInRange = True
+            End If
+            Err.Clear
+            On Error GoTo 0
+        End If
+
+        If Not blnInRange Then GoTo NextRow
+
+        ' この社員が実際に作業した発注番号のみ表示
+        If Not dictCumul.Exists(strHatch) Then GoTo NextRow
+
+        ' この hatchuno の 実績(個人)累計
+        Dim dblJissekiP As Double
+        dblJissekiP = CDbl(dictCumul(strHatch))
+
+        ' team 値
+        Dim dblKeijoT   As Double: dblKeijoT = 0#
+        Dim dblJissekiT As Double: dblJissekiT = 0#
+        On Error Resume Next
+        dblKeijoT = CDbl(SI.Cells(r, lngColKeijo).value)
+        dblJissekiT = CDbl(SI.Cells(r, lngColJisseki).value)
+        On Error GoTo 0
+
+        ' 計上(個人) = 実績(個人) × 計上(team) / 実績(team)
+        Dim dblKeijoP As Double
+        dblKeijoP = 0#
+        If dblJissekiT > 0 Then
+            dblKeijoP = FormatKosu(dblJissekiP * dblKeijoT / dblJissekiT)
+        End If
+
+        dblSumKeijoP = dblSumKeijoP + dblKeijoP
+        lngNo = lngNo + 1
+
+        ' lstDetail に行追加
+        Dim itm As ListItem
+        Set itm = lstDetail.ListItems.Add(, , CStr(lngNo))
+        itm.SubItems(LV_HATCHUNO - 1) = strHatch
+        itm.SubItems(LV_KANRYO - 1) = Format(dtCheck, "yyyy/mm/dd")
+        itm.SubItems(LV_KEIJO_T - 1) = FormatKosu(dblKeijoT)
+        itm.SubItems(LV_JISSEKI_T - 1) = FormatKosu(dblJissekiT)
+        itm.SubItems(LV_JISSEKI_P - 1) = FormatKosu(dblJissekiP)
+        itm.SubItems(LV_KEIJO_P - 1) = FormatKosu(dblKeijoP)
+
+        ' Tag に発注番号を保存
+        itm.Tag = strHatch
+
+NextRow:
+    Next r
+
+    ' 合計ラベル更新
+    lbTotal.Caption = FormatKosu(dblSumKeijoP) & "H"
+
+    If lngNo = 0 Then
+        lbTotal.Caption = "この月に完了確認済みの発注番号はありません"
+    End If
+
+End Sub
+
+
+'==============================================================================
+' lstDetail クリック: 選択発注番号の月別実績を lstMonthDetail に表示
+'==============================================================================
+Private Sub lstDetail_Click()
+
+    If lstDetail.SelectedItem Is Nothing Then Exit Sub
+
+    Call RefreshMonthDetail(lstDetail.SelectedItem.Tag)
+
+End Sub
+
+
+'==============================================================================
+' Private: RefreshMonthDetail
+' 機能  : 指定発注番号の月別 実績工数(個人) を lstMonthDetail に動的列で表示
+'
+' 列構成 (動的):
+'   [発注番号] + [N月 × intCount列] + [合計]
+' データ行: 1行固定
+'==============================================================================
+Private Sub RefreshMonthDetail(ByVal strHatch As String)
+
+    lstMonthDetail.ListItems.Clear
+    lstMonthDetail.ColumnHeaders.Clear
+
+    If m_dictByMonth Is Nothing Then Exit Sub
+    If Not m_dictByMonth.Exists(strHatch) Then Exit Sub
+
+    Dim dictMon As Object
+    Set dictMon = m_dictByMonth(strHatch)
+
+    Dim intCount As Integer
+    intCount = dictMon.Count
+    If intCount = 0 Then Exit Sub
+
+    ' --- 月キーをソート ---
+    Dim arrMons() As String
+    ReDim arrMons(0 To intCount - 1)
+
+    Dim v   As Variant
+    Dim idx As Integer
+    idx = 0
+    For Each v In dictMon.keys
+        arrMons(idx) = CStr(v)
+        idx = idx + 1
+    Next v
+
+    Dim i As Integer, j As Integer
+    Dim strTmp As String
+    For i = 0 To intCount - 2
+        For j = i + 1 To intCount - 1
+            If arrMons(i) > arrMons(j) Then
+                strTmp = arrMons(i)
+                arrMons(i) = arrMons(j)
+                arrMons(j) = strTmp
+            End If
+        Next j
+    Next i
+
+    ' --- 列ヘッダー: 発注番号(固定) + N月(動的) + 合計 ---
+    With lstMonthDetail
+        .View = lvwReport
+        .FullRowSelect = True
+        .Gridlines = True
+        .LabelEdit = lvwManual
+        .HideSelection = False
+
+        ' 1列目: 発注番号 (lvwColumnLeft 必須)
+        .ColumnHeaders.Add , , "発注番号", 195, lvwColumnLeft
+
+        ' 月列 (2列目以降)
+        For i = 0 To intCount - 1
+            Dim strLabel As String
+            strLabel = CStr(CInt(Mid(arrMons(i), 6, 2))) & "月"
+            .ColumnHeaders.Add , , strLabel, 58, lvwColumnRight
+        Next i
+
+        ' 合計列
+        .ColumnHeaders.Add , , "合計", 68, lvwColumnRight
+    End With
+
+    ' --- データ行: ListItem.Text = 発注番号、SubItems = 月ごとの工数 + 合計 ---
+    Dim dblTotal As Double
+    dblTotal = 0#
+
+    Dim itm As ListItem
+    Set itm = lstMonthDetail.ListItems.Add(, , strHatch)
+
+    For i = 0 To intCount - 1
+        Dim dblH As Double
+        dblH = CDbl(dictMon(arrMons(i)))
+        dblTotal = dblTotal + dblH
+        ' SubItems(i+1): 月列 (SubItems は 1-based, 発注番号列の次から)
+        itm.SubItems(i + 1) = FormatKosu(dblH)
+    Next i
+
+    ' 合計列
+    itm.SubItems(intCount + 1) = FormatKosu(dblTotal)
+
+End Sub
+
+
+'==============================================================================
+' 詳細ボタン: 選択行の発注番号で Frm_JobDetails を開く
+'==============================================================================
+Private Sub btnDetail_Click()
+
+    If lstDetail.SelectedItem Is Nothing Then
+        MsgBox "行を選択してください。", vbExclamation + vbSystemModal, "注意"
+        Exit Sub
+    End If
+
+    Dim strHatchuno As String
+    strHatchuno = lstDetail.SelectedItem.Tag
+
+    If LenB(strHatchuno) = 0 Then
+        MsgBox "発注番号が取得できませんでした。", vbExclamation + vbSystemModal, "エラー"
+        Exit Sub
+    End If
+
+    With Frm_JobDetails
+        .lbIdNumber.Caption = ""
+        .lbOrderNumber.Caption = strHatchuno
+        .Show
+    End With
+
+End Sub
+
+
+'==============================================================================
+' ListView ダブルクリックでも詳細を開く
+'==============================================================================
+Private Sub lstDetail_DblClick()
+    Call btnDetail_Click
+End Sub
+
+
+'==============================================================================
+' 閉じるボタン
+'==============================================================================
+Private Sub btnClose_Click()
+    Unload Me
+End Sub
+
+'
+'Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+'    Cancel = True
+'    Unload Me
+'End Sub
+

@@ -1,0 +1,248 @@
+﻿Option Explicit
+
+Private Sub btnScrollCol1_Click()
+    ActiveWindow.ScrollColumn = 1
+End Sub
+
+Private Sub btnScrollLeft_Click()
+    ActiveWindow.SmallScroll ToRight:=-1
+End Sub
+
+Private Sub btnScrollRight_Click()
+    ActiveWindow.SmallScroll ToRight:=1
+End Sub
+
+'「工程表へ」クリック
+Private Sub CommandButton1_Click()
+    Call ini_setup
+    
+    Call MOVE_KOUTEISHEET
+End Sub
+
+
+'「クリア」クリック
+Private Sub CommandButton4_Click()
+    Call ini_setup
+    
+    Dim ans As Integer
+    ans = MsgBox("このシートをクリアします。" & vbCrLf & _
+                 "よろしいでしょうか？", _
+                 vbExclamation + vbYesNo + vbSystemModal, "クリア確認")
+    
+    If ans = vbYes Then Call ClearSheetAdmin
+End Sub
+
+'「全表示」クリック
+Private Sub CommandButton2_Click()
+    Call ini_setup
+    
+    Call AllVIEW(SA)
+End Sub
+
+'「EXCEL出力」クリック
+Private Sub btnExcelExport_Click()
+    Call ini_setup
+    
+    If InStr(SA.Cells(1, 3), "集計期間") > 0 Then
+        Call ExportToNewExcel
+    End If
+End Sub
+
+'===================== ADMINのみ業務 =====================
+'「設定」クリック
+Private Sub CommandButton5_Click()
+    Call ini_setup
+    
+    If Not CheckIsAdmin(True) Then Exit Sub
+    
+    If flgShowAll Then
+        Call MOVE_DATASHEET
+    Else
+        MsgBox "個人モードで開いている場合は設定できません。" & vbCrLf & _
+                "元ファイルを開いてください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+    End If
+End Sub
+
+'「作業別抽出」クリック
+Private Sub btnWorkExport_Click()
+    Call ini_setup
+    
+    If Not CheckIsAdmin(True) Then Exit Sub
+    
+    ' 接続チェック
+    If Not CheckConnection() Then Exit Sub
+    
+    OptimizeCode_Begin
+    
+    Frm_3WorkExport.Show
+    
+    OptimizeCode_End
+End Sub
+
+'「社員別抽出」クリック
+Private Sub btnPeopleExport_Click()
+    Call ini_setup
+    
+    If Not CheckIsAdmin(True) Then Exit Sub
+    
+    ' 接続チェック
+    If Not CheckConnection() Then Exit Sub
+    
+    OptimizeCode_Begin
+    
+    Frm_4HoursExport.Show
+    
+    OptimizeCode_End
+    
+End Sub
+
+'「収支推移表」クリック
+Private Sub btnCompanyReport_Click()
+    Call ini_setup
+    
+    If Not CheckIsAdmin(True) Then Exit Sub
+    
+    ' 接続チェック
+    If Not CheckConnection() Then Exit Sub
+    
+    OptimizeCode_Begin
+    
+    Frm_6AmountExport.Show
+    
+    OptimizeCode_End
+End Sub
+
+'「承認」クリック
+Private Sub btnApproval_Click()
+    Call ini_setup
+    
+    If Not CheckIsAdmin(True) Then Exit Sub
+    
+    ' 接続チェック
+    If Not CheckConnection() Then Exit Sub
+    
+    OptimizeCode_Begin
+    
+    Frm_2Approval.Show
+    
+    OptimizeCode_End
+End Sub
+
+'「インボイス」クリック
+Private Sub btnInvoiceAdd_Click()
+    Call ini_setup
+    
+    If Not CheckIsAdmin(True) Then Exit Sub
+    
+    If flgDevTest = False Then
+        If FoldaChk(True) = False Then Exit Sub
+    End If
+    
+    OptimizeCode_Begin
+    
+    Call ImportInvoiceXlsx
+    
+    OptimizeCode_End
+End Sub
+
+'「発注変更」クリック
+Private Sub cmbOrderNumberChange_Click()
+    If Not CheckIsSysadmin(True) Then Exit Sub
+    
+    Frm_Change.Show
+End Sub
+
+
+'===================== 各グループの業務 =====================
+
+'「勤怠計算」クリック
+Private Sub btnAttendanceReport_Click()
+    Call ini_setup
+    
+    If Not CheckIsGroupStaff("開発Gr", True) Then Exit Sub
+    
+    ' 接続チェック
+    If Not CheckConnection() Then Exit Sub
+    
+    OptimizeCode_Begin
+    
+    Frm_5AttendanceReport.Show
+    
+    OptimizeCode_End
+End Sub
+
+'「支出入力」クリック
+Private Sub btnExpenseInput_Click()
+    Call ini_setup
+    
+    If Not CheckIsGroupStaff("開発Gr", True) Then Exit Sub
+    
+    ' 接続チェック
+    If Not CheckConnection() Then Exit Sub
+    
+    OptimizeCode_Begin
+    
+    Frm_7IncExpInput.Show
+    
+    OptimizeCode_End
+End Sub
+
+
+'DSN1
+Private Sub btnDSN1_Click()
+    If Not CheckIsGroupStaff("配Gr", True) Then Exit Sub
+    
+    Call MesDev: Exit Sub
+End Sub
+
+'DSN2
+Private Sub btnDSN2_Click()
+    If Not CheckIsGroupStaff("制分Gr", True) Then Exit Sub
+    
+    Call MesDev: Exit Sub
+End Sub
+
+'DEV
+Private Sub btnDEV_Click()
+    If Not CheckIsGroupStaff("開発Gr", True) Then Exit Sub
+    
+    Call MesDev: Exit Sub
+End Sub
+
+Private Sub Worksheet_BeforeDoubleClick(ByVal Target As Range, Cancel As Boolean)
+
+    ' 結合範囲の左上セル
+    Dim cell As Range
+    Set cell = Target.Cells(1, 1)
+
+    ' 編集モード無効化
+    Cancel = True
+
+    ' cell.Value を使う（Target.Value は配列の可能性）
+    Dim strCellValue As String
+    strCellValue = CStr(cell.value)
+
+    ' ★ work_id を Range B から取得 (旧: ExtractIdFromString)
+    Dim lngWorkId As Long
+    lngWorkId = GetWorkIdFromRangeB(Target.row, Target.Column)
+
+    ' 発注番号を取得して処理
+    Dim strOrderCode As String
+    With Frm_JobDetails
+        If InStr(strCellValue, ORDERNUMBER_KEY1 & "-") > 0 Or InStr(strCellValue, ORDERNUMBER_KEY2 & "-") > 0 Then
+            strOrderCode = ExtractOrderNumberFromString(strCellValue)
+
+            If Len(Trim(strOrderCode)) > 0 Then
+                .lbIdNumber.Caption = CStr(lngWorkId)
+                .lbOrderNumber.Caption = strOrderCode
+                .Show
+            End If
+        Else
+            If lngWorkId > 0 Then
+                .lbIdNumber.Caption = CStr(lngWorkId)
+                .Show
+            End If
+        End If
+    End With
+
+End Sub

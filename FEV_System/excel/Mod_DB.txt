@@ -1,0 +1,251 @@
+﻿Option Explicit
+
+'==============================================================
+' 機能        : SQL Server ストアドプロシージャ呼び出し処理
+' 依存ライブラリ: Microsoft ActiveX Data Objects 6.1 Library
+'==============================================================
+Private DB_SERVER   As String
+Private DB_USER     As String
+Private DB_PASSWORD As String
+Private DB_NAME     As String
+
+Private Const USE_WINDOWS_AUTH    As Boolean = False
+Private Const DB_CONNECT_TIMEOUT  As Integer = 5
+Private Const DB_COMMAND_TIMEOUT  As Integer = 10
+
+
+'==============================================================
+' 機能        : 共有コネクション管理 (Connection Pooling)
+'               トランザクション制御
+'==============================================================
+
+Private m_SharedConnection As ADODB.Connection
+Private m_ConnectionCount As Long
+Private m_IsTransactionActive As Boolean
+
+'==============================================================
+' 関数名  : GetSharedConnection
+' 機能    : 共有コネクションを取得する (Singleton パターン)
+' 戻り値  : ADODB.Connection オブジェクト
+'==============================================================
+Public Function GetSharedConnection() As ADODB.Connection
+    
+    On Error GoTo ErrHandle
+    
+    ' コネクションが未作成または切断されている場合は新規作成
+    If m_SharedConnection Is Nothing Then
+        Set m_SharedConnection = CreateNewConnection()
+    ElseIf m_SharedConnection.State <> adStateOpen Then
+        Set m_SharedConnection = CreateNewConnection()
+    End If
+    
+    m_ConnectionCount = m_ConnectionCount + 1
+    Set GetSharedConnection = m_SharedConnection
+    Exit Function
+    
+ErrHandle:
+    Set GetSharedConnection = Nothing
+    MsgBox "接続プールエラー: " & Err.Description, vbCritical + vbOKOnly + vbSystemModal, "警告"
+End Function
+
+'==============================================================
+' 関数名  : CreateNewConnection
+' 機能    : 新しいコネクションを作成する (内部使用)
+' 戻り値  : ADODB.Connection オブジェクト
+'==============================================================
+Private Function CreateNewConnection() As ADODB.Connection
+    Dim cn As ADODB.Connection
+    Set cn = New ADODB.Connection
+    
+    On Error GoTo ErrHandle
+    
+    With cn
+        .ConnectionString = GetConnectionString()
+        .ConnectionTimeout = 5
+        .CommandTimeout = 30
+        .Open
+    End With
+    
+    Set CreateNewConnection = cn
+'    Debug.Print "接続プール: 新しいコネクションを作成しました"
+    Exit Function
+    
+ErrHandle:
+    Set CreateNewConnection = Nothing
+    MsgBox "データベース接続エラー: " & Err.Description, vbCritical + vbOKOnly + vbSystemModal, "接続失敗"
+End Function
+
+'==============================================================
+' 関数名  : ReleaseSharedConnection
+' 機能    : 共有コネクションの使用を終了する
+'           参照カウントが0になったらコネクションを閉じる
+'==============================================================
+Public Sub ReleaseSharedConnection()
+    m_ConnectionCount = m_ConnectionCount - 1
+    
+    ' 誰も使用していない場合のみ閉じる
+    If m_ConnectionCount <= 0 Then
+        If Not m_SharedConnection Is Nothing Then
+            If m_SharedConnection.State = adStateOpen Then
+                m_SharedConnection.Close
+            End If
+            Set m_SharedConnection = Nothing
+'            Debug.Print "接続プール: コネクションを閉じました"
+        End If
+        m_ConnectionCount = 0
+    End If
+End Sub
+
+'==============================================================
+' 関数名  : BeginTransaction
+' 機能    : トランザクションを開始する
+' 戻り値  : True=成功 / False=失敗
+'==============================================================
+Public Function BeginTransaction() As Boolean
+    On Error GoTo ErrHandle
+    
+    If m_SharedConnection Is Nothing Then
+        Set m_SharedConnection = GetSharedConnection()
+    End If
+    
+    If Not m_IsTransactionActive Then
+        m_SharedConnection.BeginTrans
+        m_IsTransactionActive = True
+'        Debug.Print "トランザクション: BEGIN"
+        BeginTransaction = True
+    End If
+    Exit Function
+    
+ErrHandle:
+    BeginTransaction = False
+    MsgBox "トランザクション開始エラー: " & Err.Description, vbCritical + vbOKOnly + vbSystemModal, "警告"
+End Function
+
+'==============================================================
+' 関数名  : CommitTransaction
+' 機能    : トランザクションをコミットする
+' 戻り値  : True=成功 / False=失敗
+'==============================================================
+Public Function CommitTransaction() As Boolean
+    On Error GoTo ErrHandle
+    
+    If m_IsTransactionActive Then
+        m_SharedConnection.CommitTrans
+        m_IsTransactionActive = False
+'        Debug.Print "トランザクション: COMMIT"
+        CommitTransaction = True
+    End If
+    Exit Function
+    
+ErrHandle:
+    CommitTransaction = False
+    MsgBox "トランザクションコミットエラー: " & Err.Description, vbCritical + vbOKOnly + vbSystemModal, "警告"
+End Function
+
+'==============================================================
+' 関数名  : RollbackTransaction
+' 機能    : トランザクションをロールバックする
+' 戻り値  : True=成功 / False=失敗
+'==============================================================
+Public Function RollbackTransaction() As Boolean
+    On Error GoTo ErrHandle
+    
+    If m_IsTransactionActive Then
+        m_SharedConnection.RollbackTrans
+        m_IsTransactionActive = False
+'        Debug.Print "トランザクション: ROLLBACK"
+        RollbackTransaction = True
+    End If
+    Exit Function
+    
+ErrHandle:
+    RollbackTransaction = False
+End Function
+
+'==============================================================
+' 関数名  : IsTransactionActive
+' 機能    : トランザクションが実行中かどうかを確認する
+' 戻り値  : True=実行中 / False=実行中でない
+'==============================================================
+Public Function IsTransactionActive() As Boolean
+    IsTransactionActive = m_IsTransactionActive
+End Function
+
+'==============================================================
+' 関数名  : ForceCloseAll
+' 機能    : 全てのコネクションを強制的に閉じる
+'           エラー発生時やアプリケーション終了時に使用
+'==============================================================
+Public Sub ForceCloseAll()
+    If Not m_SharedConnection Is Nothing Then
+        If m_IsTransactionActive Then
+            RollbackTransaction
+        End If
+        If m_SharedConnection.State = adStateOpen Then
+            m_SharedConnection.Close
+        End If
+        Set m_SharedConnection = Nothing
+    End If
+    m_ConnectionCount = 0
+    m_IsTransactionActive = False
+'    Debug.Print "接続プール: 全てのコネクションを強制終了しました"
+End Sub
+
+
+'==============================================================
+' 関数名  : CheckConnection
+'==============================================================
+Public Function CheckConnection() As Boolean
+    Dim cn As ADODB.Connection
+    Set cn = GetConnection()
+    If cn Is Nothing Then Exit Function
+    CheckConnection = True
+    cn.Close
+    Set cn = Nothing
+End Function
+
+'==============================================================
+' 関数名  : GetConnectionString (Public に変更)
+' 機能    : M_ConnectionPool から呼び出せるようにする
+'==============================================================
+Public Function GetConnectionString() As String
+    If DB_SERVER = "" Then
+        DB_SERVER = GetINIValue("DB_HOST", "DATABASE", IniFilePath)
+        DB_NAME = GetINIValue("DB_NAME", "DATABASE", IniFilePath)
+        DB_USER = GetINIValue("DB_USER", "DATABASE", IniFilePath)
+        DB_PASSWORD = GetINIValue("DB_PASSWORD", "DATABASE", IniFilePath)
+    End If
+
+    If USE_WINDOWS_AUTH Then
+        GetConnectionString = "Provider=SQLOLEDB;" & _
+                              "Data Source=" & DB_SERVER & ";" & _
+                              "Initial Catalog=" & DB_NAME & ";" & _
+                              "Integrated Security=SSPI;"
+    Else
+        GetConnectionString = "Provider=SQLOLEDB;" & _
+                              "Data Source=" & DB_SERVER & ";" & _
+                              "Initial Catalog=" & DB_NAME & ";" & _
+                              "User ID=" & DB_USER & ";" & _
+                              "Password=" & DB_PASSWORD & ";"
+    End If
+End Function
+
+'==============================================================
+' 関数名  : GetConnection (旧バージョン - 互換性維持)
+'==============================================================
+Public Function GetConnection() As ADODB.Connection
+    Dim cn As ADODB.Connection
+    Set cn = New ADODB.Connection
+
+    On Error GoTo ErrHandle
+    cn.ConnectionString = GetConnectionString()
+    cn.ConnectionTimeout = DB_CONNECT_TIMEOUT
+    cn.CommandTimeout = DB_COMMAND_TIMEOUT
+    cn.Open
+    Set GetConnection = cn
+    Exit Function
+
+ErrHandle:
+    Set GetConnection = Nothing
+    MsgBox "SQLデータベース接続エラー:" & vbCrLf & Err.Description, vbCritical + vbOKOnly + vbSystemModal, "接続失敗"
+End Function

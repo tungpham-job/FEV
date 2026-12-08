@@ -1,0 +1,143 @@
+﻿Option Explicit
+
+'==============================================================
+' 機能 : ユーザー操作ログ記録 (使用統計用)
+'
+' 対象フォーム:
+'   - Frm_3WorkExport
+'   - Frm_4HoursExport
+'   - Frm_5AttendanceReport
+'
+' 使い方:
+'   ' 期間 + 社員選択あり (例: Frm_5AttendanceReport)
+'   Call LogActivity(Me.Name, cmdAttendanceExport.Caption, _
+'                    CStr(txtStartDay.Value), CStr(txtEndDay.Value), _
+'                    CollectionToCsv(colEmps))
+'
+'   ' 期間のみ
+'   Call LogActivity(Me.Name, cmdAttendanceExport.Caption, _
+'                    CStr(txtStartDay.Value), CStr(txtEndDay.Value), "")
+'
+' 設計方針:
+'   - ログ失敗で業務処理を絶対に止めない (On Error Resume Next)
+'   - SP_Activity_Insert は OUTPUT 無し (軽量・高速)
+'   - 共有コネクション (Mod_DB) を使用
+'==============================================================
+
+
+'==============================================================
+' 関数名 : LogActivity
+' 機能   : 操作ログを記録する (失敗しても呼び出し元に影響なし)
+' 引数   :
+'   formName       - フォーム名 (通常は Me.Name を渡す)
+'   buttonCaption  - 実行ボタンの Caption
+'   startDayStr    - txtStartDay.Value (空文字なら NULL)
+'   endDayStr      - txtEndDay.Value (空文字なら NULL)
+'   strWorkDetails - 作業内容 (空文字なら NULL)
+'==============================================================
+Public Sub LogActivity( _
+    ByVal formName As String, _
+    ByVal buttonCaption As String, _
+    ByVal startDayStr As String, _
+    ByVal endDayStr As String, _
+    ByVal strWorkDetails As String _
+)
+    If CheckIsSysadmin(False) Then Exit Sub
+    
+    Dim infoLogin As String
+    Dim cn As ADODB.Connection
+    Dim cmd As ADODB.Command
+    
+    ' エラー発生でも絶対に呼び出し元に影響を与えない
+    On Error Resume Next
+    
+    'ログイン情報を自動取得
+    infoLogin = GetCurrentLoginInfo()
+    
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Sub
+    
+    Set cmd = New ADODB.Command
+    With cmd
+        Set .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_Activity_Insert"
+        .CommandTimeout = 3   ' 短めに (ログのために業務を遅らせない)
+        
+        ' @LoginUser
+        .Parameters.Append .CreateParameter("@LoginUser", _
+        adVarWChar, adParamInput, 100, infoLogin)
+        
+        ' @FormName
+        .Parameters.Append .CreateParameter("@FormName", _
+            adVarWChar, adParamInput, 100, formName)
+        
+        ' @ButtonCaption
+        .Parameters.Append .CreateParameter("@ButtonCaption", _
+            adVarWChar, adParamInput, 100, buttonCaption)
+        
+        ' @StartDay (空文字なら NULL)
+        If LenB(Trim$(startDayStr)) > 0 And IsDate(startDayStr) Then
+            .Parameters.Append .CreateParameter("@StartDay", _
+                adDBDate, adParamInput, , CDate(startDayStr))
+        Else
+            .Parameters.Append .CreateParameter("@StartDay", _
+                adDBDate, adParamInput, , Null)
+        End If
+        
+        ' @EndDay (空文字なら NULL)
+        If LenB(Trim$(endDayStr)) > 0 And IsDate(endDayStr) Then
+            .Parameters.Append .CreateParameter("@EndDay", _
+                adDBDate, adParamInput, , CDate(endDayStr))
+        Else
+            .Parameters.Append .CreateParameter("@EndDay", _
+                adDBDate, adParamInput, , Null)
+        End If
+        
+        ' @WorkDetails (空文字なら NULL)
+        If LenB(Trim$(strWorkDetails)) > 0 Then
+            .Parameters.Append .CreateParameter("@WorkDetails", _
+                adLongVarWChar, adParamInput, Len(strWorkDetails), strWorkDetails)
+        Else
+            .Parameters.Append .CreateParameter("@WorkDetails", _
+                adLongVarWChar, adParamInput, 1, Null)
+        End If
+        
+        .Execute , , adExecuteNoRecords   ' 結果セット不要 → 高速化
+    End With
+    
+    Set cmd = Nothing
+    
+    ' Connection は閉じない (共有プールに返却)
+    Call ReleaseSharedConnection
+End Sub
+
+
+'==============================================================
+' 関数名 : CollectionToCsv
+' 機能   : Collection の各要素をカンマ区切り文字列に変換する
+' 引数   : col - 文字列要素を含む Collection
+' 戻り値 : "001,002,003" 形式の CSV (空の場合は "")
+'==============================================================
+Public Function CollectionToCsv(ByVal col As Collection) As String
+    Dim Item As Variant
+    Dim sb As String
+    
+    On Error Resume Next
+    
+    If col Is Nothing Then
+        CollectionToCsv = ""
+        Exit Function
+    End If
+    
+    For Each Item In col
+        If LenB(sb) = 0 Then
+            sb = CStr(Item)
+        Else
+            sb = sb & "," & CStr(Item)
+        End If
+    Next Item
+    
+    CollectionToCsv = sb
+End Function
+

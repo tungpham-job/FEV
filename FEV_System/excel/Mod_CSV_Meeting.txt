@@ -1,0 +1,612 @@
+﻿Option Explicit
+
+'==============================================================
+' モジュール名 : Mod_CSV_Meeting
+' 機能        : 会議室予約データの CSV 読み書き処理
+' CSV ファイル: fileDic("FEV会議") → FEV_Meeting.csv
+'
+' CSV 列構成 (1始まり):
+'   1: booking_id   2: booking_date  3: room_name
+'   4: time_start   5: time_end      6: booked_by
+'   7: purpose      8: meeting_type  9: created_at
+'
+' 改訂履歴:
+'   v2.0 - double-check (Write直前再チェック)
+'        - ネットワーク切断検知 + 明示的エラーメッセージ
+'        - Delete: .tmp 経由の安全書き込み
+'        - booking_id にランダム suffix 追加
+'   v2.1 - meeting_type 列追加 (社内会議 / 日本側打合せ)
+'==============================================================
+
+Private Const CSV_COL_COUNT       As Integer = 9
+
+Private Const CSV_COL_ID          As Integer = 1
+Private Const CSV_COL_DATE        As Integer = 2
+Private Const CSV_COL_ROOM        As Integer = 3
+Private Const CSV_COL_TSTART      As Integer = 4
+Private Const CSV_COL_TEND        As Integer = 5
+Private Const CSV_COL_BOOKEDBY    As Integer = 6
+Private Const CSV_COL_PURPOSE     As Integer = 7
+Private Const CSV_COL_MEETINGTYPE As Integer = 8   ' 会議種別 (社内会議 / 日本側打合せ)
+Private Const CSV_COL_CREATEDAT   As Integer = 9
+
+' ネットワークエラー番号
+Private Const ERR_PATH_NOT_FOUND As Long = 76
+Private Const ERR_PATH_ACCESS    As Long = 75
+Private Const ERR_DEVICE_UNAVAIL As Long = 68
+
+
+'==============================================================
+' 関数名  : GetMeetingCSVPath
+' 機能    : CSV ファイルのフルパスを返す
+'==============================================================
+Private Function GetMeetingCSVPath() As String
+    GetMeetingCSVPath = fileDic("FEV会議")
+End Function
+
+
+'==============================================================
+' 関数名  : GenerateBookingId
+' 機能    : タイムスタンプ + ランダム3桁 のユニーク ID を生成
+'           例: "20260605093045247"
+'           → 同秒に複数ユーザーが登録しても衝突しにくい
+'==============================================================
+Private Function GenerateBookingId() As String
+    Randomize
+    GenerateBookingId = Format(Now + dblDiffClock / 24, "yyyymmddhhnnss") & _
+                        Right(CStr(Int(Rnd() * 900) + 100), 3)
+End Function
+
+
+'==============================================================
+' 関数名  : CheckNetworkPath
+' 機能    : ネットワークパスにアクセス可能か確認する
+'           ファイルが存在しない場合は True (新規作成可能)
+'           ドライブ/フォルダが見つからない場合は False + MsgBox
+' 引数    : strPath - チェック対象のフルパス
+' 戻り値  : True=アクセス可 / False=ネットワーク切断など
+'==============================================================
+Private Function CheckNetworkPath(ByVal strPath As String) As Boolean
+
+    CheckNetworkPath = False
+
+    ' フォルダ部分のみ取得してチェック
+    Dim strFolder As String
+    strFolder = Left(strPath, InStrRev(strPath, "\"))
+
+    If Len(strFolder) = 0 Then
+        MsgBox "ファイルパスが正しくありません。" & vbCrLf & vbCrLf & strPath, _
+               vbCritical + vbOKOnly + vbSystemModal, "パスエラー"
+        Exit Function
+    End If
+
+    On Error Resume Next
+    Dim bFolderExists As Boolean
+    bFolderExists = (Dir(strFolder, vbDirectory) <> "")
+    Dim lngErr As Long
+    lngErr = Err.Number
+    On Error GoTo 0
+
+    If lngErr <> 0 Then
+        MsgBox "ネットワークドライブに接続できません。" & vbCrLf & vbCrLf & _
+               "接続状態を確認してから再度お試しください。" & vbCrLf & vbCrLf & _
+               strFolder, _
+               vbCritical + vbOKOnly + vbSystemModal, "ネットワーク切断"
+        Exit Function
+    End If
+
+    If Not bFolderExists Then
+        MsgBox "保存先フォルダが見つかりません。" & vbCrLf & vbCrLf & _
+               "管理者にご連絡ください。" & vbCrLf & vbCrLf & _
+               strFolder, _
+               vbCritical + vbOKOnly + vbSystemModal, "フォルダ未検出"
+        Exit Function
+    End If
+
+    CheckNetworkPath = True
+
+End Function
+
+
+'==============================================================
+' 関数名  : IsNetworkError
+' 機能    : エラー番号がネットワーク/パス系かどうか判定
+'==============================================================
+Private Function IsNetworkError(ByVal lngErrNum As Long) As Boolean
+    Select Case lngErrNum
+        Case ERR_PATH_NOT_FOUND, ERR_PATH_ACCESS, ERR_DEVICE_UNAVAIL, 53, 70, 71
+            IsNetworkError = True
+        Case Else
+            IsNetworkError = False
+    End Select
+End Function
+
+
+'==============================================================
+' 関数名  : MeetingRoom_GetAll
+' 機能    : CSV 全データを 2次元配列で返す
+'           ファイルが存在しない場合は Empty を返す (正常)
+'           ネットワーク切断時は Empty + MsgBox
+' 戻り値  : Variant 2D(行 x 列) / Empty = データなし
+'==============================================================
+Public Function MeetingRoom_GetAll() As Variant
+
+    MeetingRoom_GetAll = Empty
+
+    Dim strPath As String
+    strPath = GetMeetingCSVPath()
+
+    ' ネットワーク/フォルダ疎通確認
+    On Error Resume Next
+    Dim bExists As Boolean
+    bExists = (Dir(strPath) <> "")
+    Dim lngErr As Long
+    lngErr = Err.Number
+    On Error GoTo 0
+
+    If lngErr <> 0 Then
+        MsgBox "ネットワークドライブに接続できません。" & vbCrLf & vbCrLf & _
+               "接続状態を確認してから再度お試しください。", _
+               vbCritical + vbOKOnly + vbSystemModal, "ネットワーク切断"
+        Exit Function
+    End If
+
+    ' ファイル未作成は正常 (初回)
+    If Not bExists Then Exit Function
+
+    Dim Fnumber As Integer
+
+    ' ------- 行数カウント -------
+    Dim lngRowCount As Long
+    lngRowCount = 0
+
+    On Error GoTo ErrCSV
+    Fnumber = FreeFile
+    Open strPath For Input As #Fnumber
+        Dim dummyLine As String
+        Do Until EOF(Fnumber)
+            Line Input #Fnumber, dummyLine
+            lngRowCount = lngRowCount + 1
+        Loop
+    Close #Fnumber
+    On Error GoTo 0
+
+    If lngRowCount = 0 Then Exit Function
+
+    ' ------- 本読み込み -------
+    Dim arr() As String
+    ReDim arr(1 To lngRowCount, 1 To CSV_COL_COUNT)
+
+    Dim v1 As String, v2 As String, v3 As String, v4 As String
+    Dim v5 As String, v6 As String, v7 As String, v8 As String
+    Dim v9 As String
+    Dim lngRow As Long
+
+    On Error GoTo ErrCSV
+    Fnumber = FreeFile
+    Open strPath For Input As #Fnumber
+        Do Until EOF(Fnumber)
+            lngRow = lngRow + 1
+            Input #Fnumber, v1, v2, v3, v4, v5, v6, v7, v8, v9
+            arr(lngRow, CSV_COL_ID) = v1
+            arr(lngRow, CSV_COL_DATE) = v2
+            arr(lngRow, CSV_COL_ROOM) = v3
+            arr(lngRow, CSV_COL_TSTART) = v4
+            arr(lngRow, CSV_COL_TEND) = v5
+            arr(lngRow, CSV_COL_BOOKEDBY) = v6
+            arr(lngRow, CSV_COL_PURPOSE) = v7
+            arr(lngRow, CSV_COL_MEETINGTYPE) = v8
+            arr(lngRow, CSV_COL_CREATEDAT) = v9
+        Loop
+    Close #Fnumber
+    On Error GoTo 0
+
+    MeetingRoom_GetAll = arr
+    Exit Function
+
+ErrCSV:
+    Dim lngErrNum As Long
+    lngErrNum = Err.Number
+    Dim strErrDesc As String
+    strErrDesc = Err.Description
+    On Error GoTo 0
+    Close #Fnumber
+
+    If IsNetworkError(lngErrNum) Then
+        MsgBox "ネットワーク切断により、会議室データを読み込めませんでした。" & vbCrLf & vbCrLf & _
+               "接続状態を確認してから再度お試しください。", _
+               vbCritical + vbOKOnly + vbSystemModal, "ネットワーク切断"
+    Else
+        MsgBox "会議室CSVの読み込みに失敗しました。" & vbCrLf & vbCrLf & _
+               strPath & vbCrLf & vbCrLf & strErrDesc, _
+               vbCritical + vbOKOnly + vbSystemModal, "読み込みエラー"
+    End If
+
+End Function
+
+
+'==============================================================
+' 関数名  : MeetingRoom_GetFromToday
+' 機能    : 今日以降の予約のみ返す (ListView 表示用)
+' 戻り値  : Variant 2D / Empty = データなし
+'==============================================================
+Public Function MeetingRoom_GetFromToday() As Variant
+
+    MeetingRoom_GetFromToday = Empty
+
+    Dim arrAll As Variant
+    arrAll = MeetingRoom_GetAll()
+
+    If IsEmpty(arrAll) Then Exit Function
+
+    Dim dtToday As Date
+    dtToday = Date
+
+    Dim lngTotal As Long
+    lngTotal = UBound(arrAll, 1)
+
+    Dim arrFiltered() As String
+    ReDim arrFiltered(1 To lngTotal, 1 To CSV_COL_COUNT)
+    Dim lngFiltered As Long
+    lngFiltered = 0
+
+    Dim i As Long, j As Integer
+    For i = 1 To lngTotal
+        Dim strDate As String
+        strDate = Trim(arrAll(i, CSV_COL_DATE))
+        If Len(strDate) > 0 And IsDate(strDate) Then
+            If CDate(strDate) >= dtToday Then
+                lngFiltered = lngFiltered + 1
+                For j = 1 To CSV_COL_COUNT
+                    arrFiltered(lngFiltered, j) = arrAll(i, j)
+                Next j
+            End If
+        End If
+    Next i
+
+    If lngFiltered = 0 Then Exit Function
+
+    Dim arrResult() As String
+    ReDim arrResult(1 To lngFiltered, 1 To CSV_COL_COUNT)
+    For i = 1 To lngFiltered
+        For j = 1 To CSV_COL_COUNT
+            arrResult(i, j) = arrFiltered(i, j)
+        Next j
+    Next i
+
+    MeetingRoom_GetFromToday = arrResult
+
+End Function
+
+
+'==============================================================
+' 関数名  : MeetingRoom_HasConflict
+' 機能    : 指定の会議室・日付・時間帯に予約の重複があるか判定
+'           excludeId を指定するとその ID は除外して判定する
+' 引数    :
+'   strRoom   : 会議室名
+'   dtDate    : 予約日
+'   strStart  : 開始時刻 "HH:NN"
+'   strEnd    : 終了時刻 "HH:NN"
+'   excludeId : 除外する booking_id (空文字 = 除外なし)
+'   arrData   : 既読み込みデータ (Empty の場合は内部で再取得)
+' 戻り値  : True=重複あり / False=重複なし
+'==============================================================
+Public Function MeetingRoom_HasConflict( _
+        ByVal strRoom As String, _
+        ByVal dtDate As Date, _
+        ByVal strStart As String, _
+        ByVal strEnd As String, _
+        ByVal excludeId As String, _
+        Optional ByVal arrData As Variant _
+    ) As Boolean
+
+    MeetingRoom_HasConflict = False
+
+    Dim arrAll As Variant
+    If IsMissing(arrData) Or IsEmpty(arrData) Then
+        arrAll = MeetingRoom_GetAll()
+    Else
+        arrAll = arrData
+    End If
+
+    If IsEmpty(arrAll) Then Exit Function
+
+    If Not IsDate(strStart) Or Not IsDate(strEnd) Then Exit Function
+
+    Dim dtNewStart As Date
+    Dim dtNewEnd   As Date
+    dtNewStart = TimeValue(CDate(strStart))
+    dtNewEnd = TimeValue(CDate(strEnd))
+
+    Dim strTargetDate As String
+    strTargetDate = Format(dtDate, "YYYY/MM/DD")
+
+    Dim i As Long
+    For i = 1 To UBound(arrAll, 1)
+
+        ' 除外 ID をスキップ
+        If Len(excludeId) > 0 Then
+            If Trim(arrAll(i, CSV_COL_ID)) = Trim(excludeId) Then GoTo NextRow
+        End If
+
+        ' 同じ会議室・同じ日か
+        If Trim(arrAll(i, CSV_COL_ROOM)) <> strRoom Then GoTo NextRow
+        If Trim(arrAll(i, CSV_COL_DATE)) <> strTargetDate Then GoTo NextRow
+
+        ' 時間帯重複チェック: 開始 < 相手終了 AND 終了 > 相手開始
+        If Not IsDate(arrAll(i, CSV_COL_TSTART)) Then GoTo NextRow
+        If Not IsDate(arrAll(i, CSV_COL_TEND)) Then GoTo NextRow
+
+        Dim dtExStart As Date
+        Dim dtExEnd   As Date
+        dtExStart = TimeValue(CDate(arrAll(i, CSV_COL_TSTART)))
+        dtExEnd = TimeValue(CDate(arrAll(i, CSV_COL_TEND)))
+
+        If dtNewStart < dtExEnd And dtNewEnd > dtExStart Then
+            MeetingRoom_HasConflict = True
+            Exit Function
+        End If
+
+NextRow:
+    Next i
+
+End Function
+
+
+'==============================================================
+' 関数名  : MeetingRoom_Insert
+' 機能    : 予約を CSV に追記する
+'
+' 処理フロー:
+'   1. ネットワーク疎通確認
+'   2. 重複チェック (1回目)
+'   3. 確認ダイアログ ← 呼び出し元 (Form) 側で実施
+'   4. 重複チェック (2回目 / Write 直前) ← double-check
+'   5. CSV Append 書き込み
+'   6. 成功時に strNewId を返す
+'
+' 引数    :
+'   strRoom        : 会議室名
+'   dtDate         : 予約日
+'   strStart       : 開始時刻 "HH:NN"
+'   strEnd         : 終了時刻 "HH:NN"
+'   strBookedBy    : 予約者
+'   strPurpose     : 目的/メモ
+'   strMeetingType : 会議種別 ("社内会議" / "日本側打合せ")
+'   strNewId       : (ByRef) 生成された booking_id
+' 戻り値  : True=成功 / False=重複または失敗
+'==============================================================
+Public Function MeetingRoom_Insert( _
+        ByVal strRoom As String, _
+        ByVal dtDate As Date, _
+        ByVal strStart As String, _
+        ByVal strEnd As String, _
+        ByVal strBookedBy As String, _
+        ByVal strPurpose As String, _
+        ByVal strMeetingType As String, _
+        ByRef strNewId As String _
+    ) As Boolean
+
+    MeetingRoom_Insert = False
+    strNewId = ""
+
+    Dim strPath As String
+    strPath = GetMeetingCSVPath()
+
+    ' [1] ネットワーク疎通確認
+    If Not CheckNetworkPath(strPath) Then Exit Function
+
+    ' [2] 重複チェック 1回目
+    If MeetingRoom_HasConflict(strRoom, dtDate, strStart, strEnd, "") Then
+        MsgBox "指定した日時はすでに予約が入っています。" & vbCrLf & vbCrLf & _
+               "会議室: " & strRoom & vbCrLf & _
+               "日付: " & Format(dtDate, "YYYY/MM/DD") & vbCrLf & _
+               "時間: " & strStart & " ～ " & strEnd, _
+               vbExclamation + vbOKOnly + vbSystemModal, "予約の重複"
+        Exit Function
+    End If
+
+    ' ※ 確認ダイアログは呼び出し元 Form で実施済み
+
+    ' [3] 重複チェック 2回目 (Write 直前・最新 CSV を再読み込み)
+    '     確認ダイアログ表示中に他ユーザーが同時登録した場合を検知
+    If MeetingRoom_HasConflict(strRoom, dtDate, strStart, strEnd, "") Then
+        MsgBox "他のユーザーが同時に同じ時間帯を予約しました。" & vbCrLf & vbCrLf & _
+               "最新の予約状況をご確認ください。", _
+               vbExclamation + vbOKOnly + vbSystemModal, "予約の競合"
+        Exit Function
+    End If
+
+    ' [4] CSV 追記
+    Dim strId As String
+    strId = GenerateBookingId()
+
+    ' 日付・時刻を固定フォーマットに変換 (ロケール非依存)
+    Dim strDate      As String
+    Dim strCreatedAt As String
+    Dim dtNow        As Date
+    dtNow = Now + dblDiffClock / 24
+    strDate = Format(year(dtDate), "0000") & "/" & _
+                   Format(Month(dtDate), "00") & "/" & _
+                   Format(Day(dtDate), "00")
+    strCreatedAt = Format(year(dtNow), "0000") & "/" & _
+                   Format(Month(dtNow), "00") & "/" & _
+                   Format(Day(dtNow), "00") & " " & _
+                   Format(Hour(dtNow), "00") & ":" & _
+                   Format(Minute(dtNow), "00") & ":" & _
+                   Format(Second(dtNow), "00")
+
+    Dim Fnumber As Integer
+    Fnumber = FreeFile
+
+    On Error GoTo ErrWrite
+    Open strPath For Append As #Fnumber
+        Write #Fnumber, _
+            strId, _
+            strDate, _
+            strRoom, _
+            strStart, _
+            strEnd, _
+            strBookedBy, _
+            strPurpose, _
+            strMeetingType, _
+            strCreatedAt
+    Close #Fnumber
+    On Error GoTo 0
+
+    strNewId = strId
+    MeetingRoom_Insert = True
+    Exit Function
+
+ErrWrite:
+    Dim lngErrNum As Long
+    lngErrNum = Err.Number
+    Dim strErrDesc As String
+    strErrDesc = Err.Description
+    On Error GoTo 0
+    Close #Fnumber
+
+    If IsNetworkError(lngErrNum) Then
+        MsgBox "ネットワーク切断により、予約を保存できませんでした。" & vbCrLf & vbCrLf & _
+               "接続状態を確認してから再度お試しください。", _
+               vbCritical + vbOKOnly + vbSystemModal, "ネットワーク切断"
+    Else
+        MsgBox "予約の書き込みに失敗しました。" & vbCrLf & vbCrLf & _
+               strPath & vbCrLf & vbCrLf & strErrDesc, _
+               vbCritical + vbOKOnly + vbSystemModal, "書き込みエラー"
+    End If
+
+End Function
+
+
+'==============================================================
+' 関数名  : MeetingRoom_Delete
+' 機能    : 指定 booking_id の行を CSV から削除する
+'
+' 処理フロー:
+'   1. ネットワーク疎通確認
+'   2. CSV 全件読み込み
+'   3. double-check: ID が現在の CSV に存在するか再確認
+'   4. 対象行を除いた内容を .tmp ファイルに書き出し
+'   5. .tmp → 本ファイルに rename
+'   6. エラー時は .tmp を削除してロールバック
+'
+' 引数    : strId - 削除対象の booking_id
+' 戻り値  : True=成功 / False=失敗または ID 未発見
+'==============================================================
+Public Function MeetingRoom_Delete(ByVal strId As String) As Boolean
+
+    MeetingRoom_Delete = False
+
+    If Len(Trim(strId)) = 0 Then Exit Function
+
+    Dim strPath As String
+    strPath = GetMeetingCSVPath()
+
+    ' [1] ネットワーク疎通確認
+    If Not CheckNetworkPath(strPath) Then Exit Function
+
+    ' [2] CSV 全件読み込み (最新データ)
+    Dim arrAll As Variant
+    arrAll = MeetingRoom_GetAll()
+
+    If IsEmpty(arrAll) Then Exit Function
+
+    ' [3] double-check: 対象 ID が現在の CSV に存在するか確認
+    Dim lngTotal As Long
+    lngTotal = UBound(arrAll, 1)
+
+    Dim bFound As Boolean
+    bFound = False
+
+    Dim i As Long
+    For i = 1 To lngTotal
+        If Trim(arrAll(i, CSV_COL_ID)) = Trim(strId) Then
+            bFound = True
+            Exit For
+        End If
+    Next i
+
+    If Not bFound Then
+        MsgBox "対象の予約が見つかりませんでした。" & vbCrLf & _
+               "他のユーザーがすでに削除した可能性があります。", _
+               vbExclamation + vbOKOnly + vbSystemModal, "予約未検出"
+        Exit Function
+    End If
+
+    ' [4] .tmp ファイルに書き出し (ネットワーク切断保護)
+    Dim strTmpPath As String
+    strTmpPath = strPath & ".tmp"
+
+    Dim Fnumber As Integer
+    Fnumber = FreeFile
+
+    On Error GoTo ErrWrite
+    Open strTmpPath For Output As #Fnumber
+        For i = 1 To lngTotal
+            If Trim(arrAll(i, CSV_COL_ID)) = Trim(strId) Then
+                ' この行はスキップ (削除対象)
+            Else
+                Write #Fnumber, _
+                    arrAll(i, CSV_COL_ID), _
+                    arrAll(i, CSV_COL_DATE), _
+                    arrAll(i, CSV_COL_ROOM), _
+                    arrAll(i, CSV_COL_TSTART), _
+                    arrAll(i, CSV_COL_TEND), _
+                    arrAll(i, CSV_COL_BOOKEDBY), _
+                    arrAll(i, CSV_COL_PURPOSE), _
+                    arrAll(i, CSV_COL_MEETINGTYPE), _
+                    arrAll(i, CSV_COL_CREATEDAT)
+            End If
+        Next i
+    Close #Fnumber
+    On Error GoTo 0
+
+    ' [5] .tmp → 本ファイルに rename
+    On Error GoTo ErrRename
+    If Dir(strPath) <> "" Then Kill strPath
+    Name strTmpPath As strPath
+    On Error GoTo 0
+
+    MeetingRoom_Delete = True
+    Exit Function
+
+ErrWrite:
+    Dim lngErrNum As Long
+    lngErrNum = Err.Number
+    Dim strErrDesc As String
+    strErrDesc = Err.Description
+    On Error GoTo 0
+    Close #Fnumber
+
+    ' .tmp が残っていれば削除
+    On Error Resume Next
+    If Dir(strTmpPath) <> "" Then Kill strTmpPath
+    On Error GoTo 0
+
+    If IsNetworkError(lngErrNum) Then
+        MsgBox "ネットワーク切断により、削除を保存できませんでした。" & vbCrLf & vbCrLf & _
+               "接続状態を確認してから再度お試しください。", _
+               vbCritical + vbOKOnly + vbSystemModal, "ネットワーク切断"
+    Else
+        MsgBox "削除の書き込みに失敗しました。" & vbCrLf & vbCrLf & _
+               strPath & vbCrLf & vbCrLf & strErrDesc, _
+               vbCritical + vbOKOnly + vbSystemModal, "書き込みエラー"
+    End If
+    Exit Function
+
+ErrRename:
+    strErrDesc = Err.Description
+    On Error GoTo 0
+
+    ' rename 失敗 → .tmp を削除してロールバック
+    On Error Resume Next
+    If Dir(strTmpPath) <> "" Then Kill strTmpPath
+    On Error GoTo 0
+
+    MsgBox "ファイルの更新に失敗しました。" & vbCrLf & vbCrLf & _
+           "データは変更されていません。" & vbCrLf & vbCrLf & strErrDesc, _
+           vbCritical + vbOKOnly + vbSystemModal, "更新エラー"
+
+End Function

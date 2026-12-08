@@ -1,0 +1,26 @@
+﻿Option Explicit
+
+Private Sub btnClear_Click()
+    txtOrderNum = ""
+    txtActualNum = ""
+    lbStringSugges = "工数入力した後、確認してください。"
+    Call SafeSetFocus(txtOrderNum)
+End Sub
+
+Private Sub btnTest_Click()
+    Dim dblSugges As Double
+    lbStringSugges.Caption = BuildInputSugges(SafeCDbl(txtOrderNum), SafeCDbl(txtActualNum), dblSugges)
+End Sub
+
+Private Sub cmdCancel_Click()
+    Me.Hide
+End Sub
+
+Private Sub UserForm_Activate()
+    lbStringSugges = "工数入力した後、確認してください。"
+    Call SafeSetFocus(txtOrderNum)
+End Sub
+
+Private Sub UserForm_Initialize()
+    Call CenterFormOnExcelWindow(Me, 0, 0)
+End Sub

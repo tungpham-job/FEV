@@ -1,0 +1,73 @@
+﻿Option Explicit
+
+'==============================================================================
+' SP名  : SP_Attendance_GetByEmpsAndDateRange
+' 機能  : 指定社員・期間の勤怠ログ (出退社時刻) を取得
+' 引数  :
+'   colEmps   : 社員番号 Collection (例: "001", "002", ...)
+'   dtFrom    : 開始日
+'   dtTo      : 終了日
+' 戻り値:
+'   Recordset (列: device_name, employee_no, employee_name,
+'              work_date, time_in, time_out)
+'   - データなし or エラー → Nothing
+'==============================================================================
+Public Function Attendance_GetByEmpsAndDateRange( _
+    ByVal colEmps As Collection, _
+    ByVal dtFrom As Date, _
+    ByVal dtTo As Date _
+) As ADODB.Recordset
+
+    Set Attendance_GetByEmpsAndDateRange = Nothing
+
+    Dim cn      As ADODB.Connection
+    Dim cmd     As ADODB.Command
+    Dim rs      As ADODB.Recordset
+    Dim empList As String
+    Dim v       As Variant
+
+    On Error GoTo ErrHandle
+
+    ' --- 社員番号リストを CSV に変換 ("001,002,...") ---
+    empList = ""
+    For Each v In colEmps
+        If Len(empList) > 0 Then empList = empList & ","
+        empList = empList & CStr(v)
+    Next v
+    If Len(empList) = 0 Then Exit Function
+
+    ' --- 共有コネクション取得 ---
+    Set cn = GetSharedConnection()
+    If cn Is Nothing Then Exit Function
+
+    ' --- Command 組立 ---
+    Set cmd = New ADODB.Command
+    With cmd
+        .ActiveConnection = cn
+        .CommandType = adCmdStoredProc
+        .CommandText = "dbo.SP_Attendance_GetByEmpsAndDateRange"
+        .Parameters.Append .CreateParameter("@EmployeeNos", adLongVarWChar, adParamInput, Len(empList), empList)
+        .Parameters.Append .CreateParameter("@DateFrom", adDBDate, adParamInput, , dtFrom)
+        .Parameters.Append .CreateParameter("@DateTo", adDBDate, adParamInput, , dtTo)
+    End With
+
+    ' --- 実行 ---
+    Set rs = New ADODB.Recordset
+    rs.CursorLocation = adUseClient
+    rs.Open cmd, , adOpenStatic, adLockReadOnly
+    Set rs.ActiveConnection = Nothing
+
+    Set Attendance_GetByEmpsAndDateRange = rs
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (Attendance_GetByEmpsAndDateRange): " & Err.Description
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    Set cmd = Nothing
+    Call ReleaseSharedConnection
+End Function

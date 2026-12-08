@@ -1,0 +1,62 @@
+﻿Option Explicit
+
+'「受付台帳」クリック
+Private Sub CommandButton4_Click()
+    Call MOVE_DAICHOUSHEET
+End Sub
+
+'「本番モード」クリック
+Private Sub CommandButton1_Click()
+    If Not CheckIsSysadmin(True) Then Exit Sub
+    
+    ActiveWindow.ScrollColumn = 1
+    ActiveWindow.ScrollRow = 1
+    Call SetProductionMode
+    Call MOVE_DAICHOUSHEET
+    
+    MsgBox "本番モード(DSN)に切り替えました！", vbInformation + vbOKOnly + vbSystemModal, "モード切り替え"
+End Sub
+
+'「開発モード」クリック
+Private Sub CommandButton2_Click()
+    If Not CheckIsSysadmin(True) Then Exit Sub
+    
+    If Not IsSourceFile("FEV受付台帳svr") Then
+        ActiveWindow.ScrollColumn = 1
+        ActiveWindow.ScrollRow = 1
+        Call SetDevelopMode
+        Call MOVE_DAICHOUSHEET
+        
+        MsgBox "開発モード(DEV)に切り替えました！", vbInformation + vbOKOnly + vbSystemModal, "モード切り替え"
+    Else
+        MsgBox "元のファイルでは開発モード(DEV)へ切り替えできないため、" & vbCrLf & "別の場所へコピーしてください。", vbCritical + vbOKOnly + vbSystemModal, "モード切り替え"
+    End If
+End Sub
+
+'「VBA出力」クリック
+Private Sub cmbVbaExport_Click()
+    If Not CheckIsSysadmin(True) Then Exit Sub
+    
+    Call ExportAllModulesToTxt
+End Sub
+
+'「データ出力」クリック
+Private Sub CommandButton6_Click()
+    If Not CheckIsSysadmin(True) Then Exit Sub
+    
+    Call ExportToXLSX
+End Sub
+
+'「データ読込」クリック
+Private Sub CommandButton5_Click()
+    If Not CheckIsSysadmin(True) Then Exit Sub
+    
+    Call ImportFromXLSX
+End Sub
+
+'「PG設定へ」クリック
+Private Sub CommandButton3_Click()
+    If Not CheckIsSysadmin(True) Then Exit Sub
+    
+    Call MOVE_DEVSHEET
+End Sub

@@ -1,0 +1,39 @@
+﻿Option Explicit
+
+'「管理画面」クリック
+Private Sub btnAdmin_Click()
+    If Not CheckIsLeader(True) Then Exit Sub
+    
+    Call MOVE_ADMINSHEET
+End Sub
+
+Private Sub btnFontFit_Click()
+    '日本語
+    With Range("SD_DATA_SETTING")
+        .Font.NAME = "ＭＳ Ｐゴシック"
+        .Font.Size = 11
+    End With
+    
+    'ベトナム語
+    Call SetColumnFormat(SD, 処理データ.Y開始, "ベトナム語", "Arial")
+End Sub
+
+'「締め日更新」クリック
+Private Sub btnSetCloseDay_Click()
+    If Not CheckIsAdmin(True) Then Exit Sub
+
+    Call ini_setup
+    
+    Frm_EditLockDay.Show
+    
+End Sub
+
+'「休日更新」クリック
+Private Sub btnSetHoliday_Click()
+    If Not CheckIsAdmin(True) Then Exit Sub
+
+    Call ini_setup
+    
+    Frm_EditHoliday.Show
+    
+End Sub

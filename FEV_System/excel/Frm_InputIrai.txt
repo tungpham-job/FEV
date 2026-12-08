@@ -1,0 +1,164 @@
+﻿Option Explicit
+
+Private Sub chkInput_Click()
+'    If chkInput Then
+'        cmbOtherWork.Enabled = True
+'    Else
+'        cmbOtherWork.Enabled = False
+'    End If
+End Sub
+
+'Private Sub cmbGetKenmei_Click()
+'    Dim strSeiban As String, strKennmei As String
+'
+'    strSeiban = Left(txtSeiban, 1) & Right(txtSeiban, 5)
+'    'CADユーザーの使用を前提とし、ローカルから呼び出すように変更
+'    strKennmei = 製番検索(strSeiban)
+'    If Len(strKennmei) = 0 Then
+'        MsgBox "製番情報が見つかりません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+'    Else
+'        txtKenmei.Text = strKennmei
+'    End If
+'End Sub
+
+Private Sub cmdCancel_Click()
+    Me.Hide
+End Sub
+
+Private Sub cmdInputInfo_Click()
+    OptimizeCode_Begin
+
+    Dim Fnumber As Integer
+    Dim ENDD As Date
+    Dim OrderNumber As String
+    Dim strBanku As String
+    
+    If chkHai.value And chkSeibun.value Then
+        strBanku = Trim(chkHai.Caption & chkSeibun.Caption)
+    ElseIf chkHai.value Then
+        strBanku = Trim(chkHai.Caption)
+    ElseIf chkSeibun.value Then
+        strBanku = Trim(chkSeibun.Caption)
+    Else
+        MsgBox "盤区分(配・制分)を選択してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        GoTo ErrHandle
+    End If
+
+    If Len(cmbShitsu) = 0 Then
+        MsgBox "完全な情報を入力してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Call SafeSetFocus(cmbShitsu)
+        GoTo ErrHandle
+    End If
+    If Len(cmbOtherWork) = 0 Then
+        MsgBox "完全な情報を入力してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Call SafeSetFocus(cmbOtherWork)
+        GoTo ErrHandle
+    End If
+    If Len(cmbIraisha) = 0 Then
+        MsgBox "完全な情報を入力してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Call SafeSetFocus(cmbIraisha)
+        GoTo ErrHandle
+    End If
+    If Len(dtpEndDate) = 0 Then
+        MsgBox "完全な情報を入力してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Call SafeSetFocus(dtpEndDate)
+        GoTo ErrHandle
+    End If
+    
+    If MsgBox("この作業を受付台帳に入力します。" + vbCrLf + "よろしいでしょうか?", vbQuestion + vbOKCancel + vbSystemModal, "確認") = vbOK Then
+        
+        Call AllVIEW(SI)
+        
+        Yfind = Cells(Rows.Count, "A").End(xlUp).row + 1
+        
+        ENDD = Format(dtpEndDate.value, "yyyy/m/d")
+        OrderNumber = ORDERNUMBER_KEY2 & "-" & Format(Now, "yyyymmdd") & "-" & GetKeyForDepartment(cmbShitsu.Text) & "-" & Format(Now, "hhmmss")
+        
+        With SI
+            .Cells(Yfind, 1) = Format(Now, "yyyy/m/d")
+            .Cells(Yfind, 2) = Format(Now, "yyyy/m/d")
+            .Cells(Yfind, 3) = cmbOtherWork.Text
+            .Cells(Yfind, 4) = txtSeiban.Text
+            .Cells(Yfind, 5) = txtKenmei.Text
+            .Cells(Yfind, 6) = strBanku
+            .Cells(Yfind, 7) = ENDD
+            .Cells(Yfind, 8) = ""
+            .Cells(Yfind, 9) = txtEndHour.Text
+            .Cells(Yfind, 10) = ""
+            .Cells(Yfind, 11) = cmbIraisha.Text
+            .Cells(Yfind, 12) = ""
+            .Cells(Yfind, 13) = ""
+            .Cells(Yfind, 14) = ""
+            .Cells(Yfind, 15) = txtNote.Text
+            .Cells(Yfind, 16) = OrderNumber
+            .Cells(Yfind, 17) = "発注_受付済"
+            .Cells(Yfind, 18) = cmbShitsu.Text
+            If chkDeadline.value Then
+                .Cells(Yfind, 19) = "厳守"
+            Else
+                .Cells(Yfind, 19) = ""
+            End If
+            .Cells(Yfind, 20) = ""
+            .Cells(Yfind, 21) = ""
+            .Cells(Yfind, 22) = ""
+            .Cells(Yfind, 24) = "社内作業"
+        End With
+        
+        Unload Me
+    End If
+    
+    With SI.Cells(SI.Rows.Count, 1).End(xlUp)
+        .Select
+        ActiveWindow.ScrollRow = .row
+    End With
+
+ErrHandle:
+    
+    OptimizeCode_End
+End Sub
+
+Private Sub UserForm_Activate()
+    Call SafeSetFocus(cmbShitsu)
+End Sub
+
+Private Sub UserForm_Initialize()
+    Call CenterFormOnExcelWindow(Me, 0, 0)
+    
+    Dim today As String
+    Dim rCell As Range
+    Dim arr, i
+
+    today = Format(year(Date) & "/" & Month(Date) & "/" & Day(Date), "yyyy/mm/dd")
+    dtpEndDate.value = today
+    
+    With cmbShitsu
+        arr = Range("SP_DEPART").Columns(1).Value2
+        .Clear
+        .AddItem ""
+        For i = 1 To UBound(arr, 1)
+            If Len(arr(i, 1)) > 0 Then
+                .AddItem CStr(arr(i, 1))
+            End If
+        Next i
+        .ListIndex = 0
+    End With
+    
+    With cmbOtherWork
+        .Clear
+        For Each rCell In Range("SP_OTHERWORK").Cells
+            .AddItem (rCell.Text)
+        Next rCell
+        .ListIndex = 0
+    End With
+    
+    With cmbIraisha
+        .Clear
+        For Each rCell In SP.Range("SP_IRAI").Cells
+            .AddItem (rCell.Text)
+        Next rCell
+        .ListIndex = 0
+    End With
+    
+    '入力可能の機能
+    Call chkInput_Click
+End Sub

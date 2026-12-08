@@ -1,0 +1,51 @@
+﻿Option Explicit
+
+Private Declare Function GetPrivateProfileString Lib "kernel32" _
+                    Alias "GetPrivateProfileStringA" (ByVal lpApplicationName As String, _
+                                                        ByVal lpKeyName As Any, _
+                                                        ByVal lpDefault As String, _
+                                                        ByVal lpReturnedString As String, _
+                                                        ByVal nSize As Long, _
+                                                        ByVal lpFileName As String) As Long
+                                                    
+Private Declare Function WritePrivateProfileString Lib "kernel32" _
+                    Alias "WritePrivateProfileStringA" (ByVal lpApplicationName As String, _
+                                                        ByVal lpKeyName As Any, _
+                                                        ByVal lpString As Any, _
+                                                        ByVal lpFileName As String) As Long
+
+'====================================================================
+' パラメータファイル　BoxDraw.ini　から　パラメータを取得する
+'　Section：ファイル内のセクション
+'　KeyName：ファイル内のキー項目
+'　注)　パラメータが取得できない場合は、""を返す
+                                                        
+Public Sub ReplaceINI(sFileName As String, sFind As String, sReplace As String)
+    Dim Content As String, data As String
+    Dim hFile As Long, c As Long
+    hFile = FreeFile: c = 0
+    Open sFileName For Input As #hFile
+    Do Until EOF(1)
+        c = c + 1
+        Line Input #hFile, data
+        Content = Content & data
+        Content = IIf(c < 41, Content & vbCrLf, Content)
+    Loop
+    Close #hFile
+    Content = Replace(Content, sFind, sReplace)
+    Open sFileName For Output As #hFile
+    Print #hFile, Content
+    Close #hFile
+End Sub
+
+Public Function GetINIValue(key As String, section As String, ININame As String) As String
+    Dim value As String * 255
+    Call GetPrivateProfileString(section, key, "ERROR", value, Len(value), ININame)
+    GetINIValue = Left$(value, InStr(1, value, vbNullChar) - 1)
+End Function
+
+Public Function SetINIValue(value As String, key As String, section As String, ININame As String) As Boolean
+    Dim ret As Long
+    ret = WritePrivateProfileString(section, key, value, ININame)
+    SetINIValue = CBool(ret)
+End Function

@@ -1,0 +1,298 @@
+﻿Option Explicit
+
+Public bContinueNextDept As Boolean
+
+Private Sub UserForm_Initialize()
+    
+    Call CenterFormOnExcelWindow(Me, 60, 0)
+    
+    Dim Yc As Long
+    Dim CsvTitleKey
+    
+    '発注・変更・取消リストをロード
+    With lstNewOrder
+        .View = lvwReport
+        .MultiSelect = True
+        .FullRowSelect = True
+        .HideSelection = False
+        .LabelEdit = lvwManual
+        .Gridlines = True
+        .Font.Size = 11
+        .ListItems.Clear
+        
+        Yc = DEV設定.R最初行
+        With SP
+            Do While .Cells(Yc, DEV設定.XタイトルCSV) <> ""
+                CsvTitleKey = .Cells(Yc, DEV設定.XタイトルCSV)
+                lstNewOrder.ColumnHeaders.Add , , CsvTitleKey, csvDic(CsvTitleKey)(1)
+                Yc = Yc + 1
+            Loop
+        End With
+        .CheckBoxes = True
+        .Sorted = True
+        .SortKey = 0
+    End With
+    
+    '所属部署コンボボックスをロード
+    Call LoadDepartInfoToComboBox
+    
+    togCheckUncheck.Caption = "全選択"
+    
+    '起動ログ
+    Call WriteLogToCSV(userNamePC, "", "起動", "")
+    
+End Sub
+
+'CSVファイルからFEVの受付・確認リストを読み込み
+Public Sub LoadCsvToFEVList(strDepartment As String)
+    Dim DataFolda As String, strBMPFile As String
+    Dim FoldaList As Variant
+    Dim colN As Long, i As Long, LISTN As Long, fn As Long
+    Dim Q As Variant
+    Dim LISTX As ListItem
+    Dim val As String
+    Dim ubQ As Long
+    
+    lstNewOrder.ListItems.Clear
+    lstNewOrder.Enabled = True
+    LISTN = 1
+    FoldaList = Array("発注", "変更", "取消")
+    
+    For fn = 0 To UBound(FoldaList)
+        DataFolda = fileDic(FoldaList(fn))
+        strBMPFile = Dir$(DataFolda, vbDirectory Or vbHidden Or vbSystem)
+        
+        Do While strBMPFile <> ""
+            If StrComp(Right$(strBMPFile, 3), "CSV", 1) = 0 Then
+            
+                If GetDepartmentInOrderNumber(strBMPFile) = strDepartment Then
+                    
+                    Q = ReadOrderCSV(DataFolda & strBMPFile)
+                    
+                    ' 配列の上限を取得（空配列対応）
+                    If IsArray(Q) Then
+                        On Error Resume Next
+                        ubQ = UBound(Q)
+                        If Err.Number <> 0 Then ubQ = -1
+                        On Error GoTo 0
+                    Else
+                        ubQ = -1
+                    End If
+                    
+                    Set LISTX = lstNewOrder.ListItems.Add(LISTN, , FoldaList(fn))
+                    
+                    With LISTX.ListSubItems
+                        For colN = 1 To csvDic.Count - 1
+                            ' colN が Q の範囲内ならその値、超えたら空文字
+                            If colN <= ubQ Then
+                                .Add , , CStr(Q(colN))
+                            Else
+                                .Add , , ""
+                            End If
+                        Next colN
+                    End With
+                    
+                    ' 変更/取消なら赤色
+                    If InStr("変更,取消", GetListViewValue(lstNewOrder, LISTN, "処理状況")) > 0 Then
+                        LISTX.ForeColor = vbRed
+                        For i = 1 To LISTX.ListSubItems.Count
+                            LISTX.ListSubItems(i).ForeColor = vbRed
+                        Next i
+                    End If
+    
+                    LISTN = LISTN + 1
+                End If
+                
+            End If
+            
+            strBMPFile = Dir$
+        Loop
+    Next fn
+    
+    Call ClearListViewSelection(lstNewOrder)
+End Sub
+
+'ListViewをダブルクリックした時の処理
+Private Sub lstNewOrder_DblClick()
+
+    Dim keyVal As String
+    Dim f As Range
+    
+    '選択行があるか確認
+    If lstNewOrder.SelectedItem Is Nothing Then
+        MsgBox "行が選択されていません。"
+        Exit Sub
+    End If
+    
+    'ListViewの2列目の値を取得
+    keyVal = lstNewOrder.SelectedItem.ListSubItems(1).Text
+    
+    'Excelの16列目(P列)で検索
+    Set f = SI.Columns(16).Find( _
+                What:=keyVal, _
+                LookIn:=xlValues, _
+                LookAt:=xlWhole, _
+                SearchOrder:=xlByRows, _
+                SearchDirection:=xlNext, _
+                MatchCase:=False)
+    
+    If Not f Is Nothing Then
+        
+        '該当行までスクロール
+        Application.ScreenUpdating = True
+        DoEvents
+        SI.Activate
+        f.Select
+        ActiveWindow.ScrollRow = f.row
+        ActiveWindow.ScrollColumn = 1
+        Application.ScreenUpdating = False
+        
+    Else
+        
+        MsgBox "該当発注がExcelに見つかりません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        
+    End If
+
+End Sub
+
+Private Sub cmbDepartment_Change()
+    
+    'CSVファイルからFEVの受付・確認リストを読み込み
+    Call LoadCsvToFEVList(cmbDepartment.Text)
+    
+    togCheckUncheck.value = False
+    
+End Sub
+
+Private Sub LoadDepartInfoToComboBox()
+    Dim arr
+    Dim i As Long
+    Dim dict As Object
+    Dim LISTN As Integer
+    
+    Set dict = CreateObject("Scripting.Dictionary")
+    
+    arr = Range("SP_DEPART").Columns(3).Value2
+    For i = 1 To UBound(arr, 1)
+        If Len(arr(i, 1)) > 0 Then
+            If Not dict.Exists(arr(i, 1)) Then
+                dict.Add arr(i, 1), Nothing
+            End If
+        End If
+    Next i
+    cmbDepartment.List = dict.keys
+    
+    'ListViewの行数が0の間は待機
+    Do While lstNewOrder.ListItems.Count = 0
+        cmbDepartment.ListIndex = LISTN
+        LISTN = LISTN + 1
+        If LISTN = dict.Count Then Exit Sub
+    Loop
+
+End Sub
+
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+    If CloseMode = vbFormControlMenu Then
+        Cancel = True
+        Dim fn As Long
+        With lstNewOrder
+            For fn = 1 To .ListItems.Count
+                .ListItems(fn).Checked = False
+            Next fn
+        End With
+        Me.Hide
+    End If
+End Sub
+
+Private Sub btnCancel_Click()
+    Dim fn As Long
+    With lstNewOrder
+        For fn = 1 To .ListItems.Count
+            .ListItems(fn).Checked = False
+        Next fn
+    End With
+    Me.Hide
+End Sub
+
+Private Sub btnGetOrder_Click()
+    Dim fn As Long
+    Dim flgCheck As Boolean
+
+    With lstNewOrder
+        For fn = 1 To .ListItems.Count
+            If .ListItems(fn).Checked = True Then
+                flgCheck = True
+                Exit For
+            End If
+        Next fn
+    End With
+
+    If flgCheck Then
+        Me.Hide
+    Else
+        MsgBox "受付・確認用の発注を選択してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+    End If
+End Sub
+
+Private Sub togCheckUncheck_Click()
+    Dim fn As Long
+    
+    Call ClearListViewSelection(lstNewOrder)
+    
+    If togCheckUncheck Then
+        togCheckUncheck.Caption = "全選択解除"
+        With lstNewOrder
+            For fn = 1 To .ListItems.Count
+                .ListItems(fn).Checked = True
+            Next fn
+        End With
+    Else
+        togCheckUncheck.Caption = "全選択"
+        With lstNewOrder
+            For fn = 1 To .ListItems.Count
+                .ListItems(fn).Checked = False
+            Next fn
+        End With
+    End If
+End Sub
+
+Private Sub UTF8toANSI(ByVal strFile)
+    Const adReadAll = -1
+    Const adSaveCreateOverWrite = 2
+    Const adTypeBinary = 1
+    Const adTypeText = 2
+    Const adWriteChar = 0
+    Dim strText
+    Dim objStream
+    Dim i As Integer
+    
+    On Error GoTo ExitHandle
+    Set objStream = CreateObject("ADODB.Stream")
+    With objStream
+        .Open
+        .Type = adTypeBinary
+        .LoadFromFile strFile
+        .Type = adTypeText
+        .Charset = "utf-8"
+        strText = .ReadText(adReadAll)
+        
+        'UTF-8もしくはUTF-8（BOM付き）以外を読み込んでしまった場合は終了
+        For i = 1 To Len(strText)
+            If Mid(strText, i, 1) <> Chr(63) Then
+                If Asc(Mid(strText, i, 1)) = 63 Then
+                    GoTo ExitHandle
+                End If
+            End If
+        Next
+    
+        .Position = 0
+        .SetEOS
+        .Charset = "_autodetect" 'ANSI charset
+        .WriteText strText, adWriteChar
+        .SaveToFile strFile, adSaveCreateOverWrite
+    End With
+    
+ExitHandle:
+    objStream.Close
+    Set objStream = Nothing
+End Sub

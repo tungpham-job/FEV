@@ -1,0 +1,2894 @@
+﻿Option Explicit
+
+Public flgPeople As String
+
+'工程の予定時間を指定
+Public Sub NEW_KOUTEI()
+    Dim y As Long, Y1 As Long, X As Long, X1 As Long, XD As Long
+    Dim STAD As Date, ENDD As Date
+    Dim YS As String, YE As String
+    Dim i As Long
+
+    y = ActiveCell.row
+    X = Selection.Column
+    XD = Selection.Cells(Selection.Count).Column
+    
+    If Len(SK.Cells(y, 工程表.X工数).value) = 0 Then Exit Sub
+    If InStr(SK.Cells(y, 工程表.X工数).value, "H)") > 0 Then
+        MsgBox "保留中の作業は工程登録できません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Sub
+    End If
+
+    ' ----------------------------------------------------------------
+    ' 閲覧中シートと order の owner group が異なる行は読み取り専用
+    ' ① Support cross-team row（担当列のグループ ≠ owner group）
+    ' ② owner row だが別チームの工程表で閲覧中（シート U1 ≠ owner group）
+    ' ----------------------------------------------------------------
+    If y > 3 And Len(SK.Cells(y, 工程表.X台帳行).value) > 0 Then
+        Dim lngYfindCheck As Long
+        lngYfindCheck = SK.Cells(y, 工程表.X台帳行).value
+        If lngYfindCheck > 0 Then
+            Dim strOwnerGrpCheck As String
+            strOwnerGrpCheck = GetGroupByRow(lngYfindCheck)
+            ' 閲覧中シートのグループを SK.Range("U1") から判定
+            Dim strSheetGroup As String
+            If InStr(SK.Range("U1"), "設計") > 0 Then
+                strSheetGroup = "設計"   ' 配Gr / 制分Gr どちらも "設計" 側
+            ElseIf InStr(SK.Range("U1"), "開発") > 0 Then
+                strSheetGroup = "開発"
+            Else
+                strSheetGroup = ""
+            End If
+            ' owner group の所属サイドを判定
+            Dim strOwnerSide As String
+            If InStr(strOwnerGrpCheck, "開発") > 0 Then
+                strOwnerSide = "開発"
+            ElseIf Len(strOwnerGrpCheck) > 0 Then
+                strOwnerSide = "設計"
+            Else
+                strOwnerSide = ""
+            End If
+            ' シートサイド ≠ owner サイド → 読み取り専用
+            If Len(strSheetGroup) > 0 And Len(strOwnerSide) > 0 And strSheetGroup <> strOwnerSide Then
+                MsgBox "この行は " & Trim(strOwnerGrpCheck) & " の作業です。" & vbCrLf & _
+                       "工程の変更は " & Trim(strOwnerGrpCheck) & " の工程表から行ってください。", _
+                       vbExclamation + vbOKOnly + vbSystemModal, "注意"
+                Exit Sub
+            End If
+        End If
+    End If
+
+    If X > 工程表.R最初行 And y > 3 And XD < 工程表.X台帳行 Then
+        Yfind = SK.Cells(y, 工程表.X台帳行).value
+        If Len(SI.Cells(Yfind, 20).value) > 0 Or Len(SK.Cells(y, 工程表.X予定期限).value) > 0 Then
+            If MsgBox("現状の工程が削除されます。" + vbCrLf + "よろしいでしょうか?", vbQuestion + vbOKCancel + vbSystemModal, "確認") = vbOK Then
+                OptimizeCode_Begin
+                
+                Call FILLCOLOR(y, X, XD)
+                '工程表シートのロード
+                Call RUNKOTEI
+                
+                y = FindKoteiRow(Yfind, y)
+                Range(Cells(y, X), Cells(y, XD)).Select
+                
+                OptimizeCode_End
+            End If
+        Else
+            OptimizeCode_Begin
+            Call FILLCOLOR(y, X, XD)
+            '工程表シートのロード
+            Call RUNKOTEI
+            
+            y = FindKoteiRow(Yfind, y)
+            Range(Cells(y, X), Cells(y, XD)).Select
+            OptimizeCode_End
+        End If
+        
+    ElseIf X > 1 And X < 5 And y > 3 Then '完了時刻入力のフォーム
+        Yfind = SK.Cells(y, 工程表.X台帳行).value
+        Range(Cells(y, 工程表.X作業内容), Cells(y, 工程表.X工数表最後)).Select
+        Frm_InputKotei.Frame3.Visible = True
+        Frm_InputKotei.Show
+    Else
+        MsgBox "続行する前に、「作業内容」カラムを選択してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+    End If
+End Sub
+
+
+Public Sub RUNKOTEI()
+    Dim i As Integer, k As Integer, kHS As Integer, kSP As Integer
+    Dim arrName() As String
+    Dim arrYA() As String
+    Dim arrYAHaiSeibun() As String
+    Dim arrYASupport() As String   ' Support Team Mode で cross-team entry が存在する YA
+    Dim y As Long, YA As Long, YK As Long, YKS As Long
+    Dim Group As String
+    Dim strKensu As String
+    Dim SheetLastColumn As Long
+    Dim arrGroupName As Variant
+    Dim strHaiName    As String
+    Dim strSeibunName As String
+    Dim blnMiwariateAri As Boolean
+
+    ' --- SI 一括読み込み (COM アクセスを1回に集約) ---
+    Dim arrSI      As Variant
+    Dim lngLastRow As Long
+    Dim lngLastCol As Long
+    lngLastRow = SI.Cells(SI.Rows.Count, 16).End(xlUp).row
+    lngLastCol = SI.Cells(受付台帳.Rタイトル行, SI.Columns.Count).End(xlToLeft).Column
+    If lngLastRow < 受付台帳.R最初行 Then GoTo NoData
+    arrSI = SI.Range(SI.Cells(受付台帳.R最初行, 1), _
+                     SI.Cells(lngLastRow, lngLastCol)).value
+
+    ' --- SD 一括書き込み用バッファ ---
+    Dim lngMaxRows    As Long
+    lngMaxRows = (lngLastRow - 受付台帳.R最初行 + 1) * 4  ' 配制分×2 + Support cross-team×2 の余裕
+    Dim arrSortName() As String
+    Dim arrSortRow()  As Long
+    ReDim arrSortName(1 To lngMaxRows)
+    ReDim arrSortRow(1 To lngMaxRows)
+
+    ' --- ループ内キャッシュ変数 ---
+    Dim r           As Long    ' arrSI の行インデックス (= YA - R最初行 + 1)
+    Dim strWorkType As String  ' col 6  ? 盤区分
+    Dim strTanto    As String  ' col 12 ? 担当者
+    Dim strHatchuno As String  ' col 16 ? 発注番号
+    Dim strStatus   As String  ' col 17 ? 処理状況
+    Dim strDept     As String  ' GetDepartmentInOrderNumber の結果
+
+    SK.Activate
+    SK.Cells(工程表.Rタイトル行, 工程表.X日付最初).value = Date - 14
+    Call UpdateUIByRole
+
+    k = 0
+    kHS = 0
+    kSP = 0
+
+    YK = 1
+    YKS = 工程表.R最初行
+
+    Call KOUTEICLEAN
+    Call DATACLEAN
+
+    ' ================================================================
+    ' メインループ ? SI セル直読み → arrSI、SD 書き込み → バッファ経由
+    ' ================================================================
+    For YA = 受付台帳.R最初行 To lngLastRow
+        r = YA - 受付台帳.R最初行 + 1
+        strHatchuno = CStr(arrSI(r, 16))
+        If strHatchuno = "" Then Exit For           ' 発注番号なし → 終端
+
+        ' CheckRowOrderNoneFinish インライン
+        strStatus = CStr(arrSI(r, 17))
+        If InStr(strStatus, "取消") > 0 Or InStr(strStatus, "完了") > 0 Then GoTo NextYA
+
+        strWorkType = Trim(CStr(arrSI(r, 6)))
+        strTanto = CStr(arrSI(r, 12))
+
+        ' GetGroupByRow インライン
+        strDept = GetDepartmentInOrderNumber(strHatchuno)
+        If strDept = "開発" Then
+            Group = DEV_GROUP_NAME
+        ElseIf strDept = "設計" Then
+            Group = IIf(strWorkType = "配", HAI_GROUP_NAME, SEIBUN_GROUP_NAME)
+        Else
+            Group = ""
+        End If
+
+        If SD.Cells(1, 処理データ.COL_GROUPVIEW).value Then
+            '個人表示
+            If strWorkType = "配制分" And strDept = "設計" Then
+                strHaiName = GetTeamValue(strTanto, HAI_GROUP_NAME)
+                strSeibunName = GetTeamValue(strTanto, SEIBUN_GROUP_NAME)
+
+                ' --- 配Gr 側 ---
+                If Len(strHaiName) = 0 Then
+                    arrSortName(YK) = HAI_GROUP_NAME
+                    arrSortRow(YK) = YA
+                    YK = YK + 1
+                ElseIf InStr(strHaiName, "+") = 0 Then
+                    arrSortName(YK) = HAI_GROUP_NAME & strHaiName
+                    arrSortRow(YK) = YA
+                    YK = YK + 1
+                Else
+                    arrName = Split(strHaiName, "+")
+                    For i = 0 To UBound(arrName)
+                        arrSortName(YK) = HAI_GROUP_NAME & Trim(arrName(i))
+                        arrSortRow(YK) = YA
+                        YK = YK + 1
+                    Next i
+                    Erase arrName
+                End If
+
+                ' --- 制分Gr 側 ---
+                If Len(strSeibunName) = 0 Then
+                    arrSortName(YK) = SEIBUN_GROUP_NAME
+                    arrSortRow(YK) = YA
+                    YK = YK + 1
+                ElseIf InStr(strSeibunName, "+") = 0 Then
+                    arrSortName(YK) = SEIBUN_GROUP_NAME & strSeibunName
+                    arrSortRow(YK) = YA
+                    YK = YK + 1
+                Else
+                    arrName = Split(strSeibunName, "+")
+                    For i = 0 To UBound(arrName)
+                        arrSortName(YK) = SEIBUN_GROUP_NAME & Trim(arrName(i))
+                        arrSortRow(YK) = YA
+                        YK = YK + 1
+                    Next i
+                    Erase arrName
+                End If
+
+                ' 配制分は常に arrYAHaiSeibun に追加（重複チェックあり）
+                If Not IsYAExists(arrYAHaiSeibun, kHS, YA) Then
+                    ReDim Preserve arrYAHaiSeibun(kHS)
+                    arrYAHaiSeibun(kHS) = YA
+                    kHS = kHS + 1
+                End If
+
+            ElseIf InStr(strTanto, "+") = 0 Then
+                ' Support mode の owner entry は owner member のみ（raw strTanto を使わない）
+                Dim strOwnerTanto As String
+                If IsSupportTeamCol12(strTanto, Group, strWorkType) Then
+                    strOwnerTanto = GetTeamValue(strTanto, Group)
+                    If Len(strOwnerTanto) = 0 Then strOwnerTanto = strTanto
+                Else
+                    strOwnerTanto = strTanto
+                End If
+                arrSortName(YK) = Group & strOwnerTanto
+                arrSortRow(YK) = YA
+                YK = YK + 1
+            Else
+                ' "+" 区切りの場合（通常の複数担当）
+                ' Support mode かつ col12 に "|" がある場合は owner part のみ展開
+                Dim strTantoForSplit As String
+                If IsSupportTeamCol12(strTanto, Group, strWorkType) Then
+                    strTantoForSplit = GetTeamValue(strTanto, Group)
+                    If Len(strTantoForSplit) = 0 Then strTantoForSplit = strTanto
+                Else
+                    strTantoForSplit = strTanto
+                End If
+                If InStr(strTantoForSplit, "+") = 0 Then
+                    ' owner part が単独 → 1エントリ
+                    arrSortName(YK) = Group & strTantoForSplit
+                    arrSortRow(YK) = YA
+                    YK = YK + 1
+                Else
+                    ' 同一チーム内の複数担当（例: 開発Grシ+ティエン+ホアン）
+                    arrName = Split(strTantoForSplit, "+")
+                    For i = 0 To UBound(arrName)
+                        arrSortName(YK) = Group & Trim(arrName(i))
+                        arrSortRow(YK) = YA
+                        YK = YK + 1
+                    Next i
+                    ReDim Preserve arrYA(k)
+                    arrYA(k) = YA
+                    k = k + 1
+                    Erase arrName
+                End If
+            End If
+        Else
+            'グループ表示
+            If strWorkType = "配制分" And strDept = "設計" Then
+                arrSortName(YK) = HAI_GROUP_NAME & GetTeamValue(strTanto, HAI_GROUP_NAME)
+                arrSortRow(YK) = YA
+                YK = YK + 1
+                arrSortName(YK) = SEIBUN_GROUP_NAME & GetTeamValue(strTanto, SEIBUN_GROUP_NAME)
+                arrSortRow(YK) = YA
+                YK = YK + 1
+                ' グループ表示でも配制分は ※ 対象
+                If Not IsYAExists(arrYAHaiSeibun, kHS, YA) Then
+                    ReDim Preserve arrYAHaiSeibun(kHS)
+                    arrYAHaiSeibun(kHS) = YA
+                    kHS = kHS + 1
+                End If
+            Else
+                ' Support mode の場合は owner member のみ表示
+                Dim strTantoGrpDisp As String
+                If IsSupportTeamCol12(strTanto, Group, strWorkType) Then
+                    strTantoGrpDisp = GetTeamValue(strTanto, Group)
+                    If Len(strTantoGrpDisp) = 0 Then strTantoGrpDisp = strTanto
+                Else
+                    strTantoGrpDisp = strTanto
+                End If
+                arrSortName(YK) = Group & strTantoGrpDisp
+                arrSortRow(YK) = YA
+                YK = YK + 1
+            End If
+        End If
+
+        ' ================================================================
+        ' Support Team Mode: cross-team member の追加エントリを生成
+        ' IsSupportTeamCol12 = True のとき、owner-group 以外の prefix を持つ
+        ' member をそれぞれのグループに追加する
+        ' ================================================================
+        If IsSupportTeamCol12(strTanto, Group, strWorkType) Then
+            Dim arrCrossEntries() As String
+            arrCrossEntries = GetCrossTeamEntries(strTanto, Group)
+            Dim iCE As Long
+            For iCE = 0 To UBound(arrCrossEntries)
+                ' 要素形式: "グループ名|メンバー名(+区切り可)"
+                Dim posPipe As Long
+                posPipe = InStr(arrCrossEntries(iCE), "|")
+                If posPipe > 0 Then
+                    Dim strCrossGrp As String
+                    Dim strCrossMbrs As String
+                    strCrossGrp = Left(arrCrossEntries(iCE), posPipe - 1)
+                    strCrossMbrs = Mid(arrCrossEntries(iCE), posPipe + 1)
+                    ' "+" 区切りの場合は個人別に展開
+                    If InStr(strCrossMbrs, "+") = 0 Then
+                        arrSortName(YK) = strCrossGrp & strCrossMbrs
+                        arrSortRow(YK) = YA
+                        YK = YK + 1
+                    Else
+                        Dim arrCrossMbrList() As String
+                        arrCrossMbrList = Split(strCrossMbrs, "+")
+                        Dim iCM As Long
+                        For iCM = 0 To UBound(arrCrossMbrList)
+                            arrSortName(YK) = strCrossGrp & Trim(arrCrossMbrList(iCM))
+                            arrSortRow(YK) = YA
+                            YK = YK + 1
+                        Next iCM
+                    End If
+                End If
+            Next iCE
+            ' col30 (Xグループメンバー) 表示のため arrYASupport に追記
+            If Not IsYAExists(arrYASupport, kSP, YA) Then
+                ReDim Preserve arrYASupport(kSP)
+                arrYASupport(kSP) = YA
+                kSP = kSP + 1
+            End If
+        End If
+
+NextYA:
+    Next YA
+
+    ' ================================================================
+    ' SD への一括書き込み (YK-1 行分をまとめて転送)
+    ' ================================================================
+    Dim lngWriteRows As Long
+    lngWriteRows = YK - 1
+    If lngWriteRows > 0 Then
+        Dim arrOut2D As Variant
+        ReDim arrOut2D(1 To lngWriteRows, 1 To 2)
+        For i = 1 To lngWriteRows
+            arrOut2D(i, 1) = arrSortName(i)
+            arrOut2D(i, 2) = arrSortRow(i)
+        Next i
+        SD.Cells(1, 処理データ.COL_SORTNAME).Resize(lngWriteRows, 2).value = arrOut2D
+    End If
+
+    If YK > 1 Then
+        
+        If InStr(SK.Range("U1"), "設計") > 0 Then
+            arrGroupName = Array(HAI_GROUP_NAME, SEIBUN_GROUP_NAME)
+            Call MOJI(YK, YKS, arrYA, arrSI, arrGroupName, arrYASupport)
+            strKensu = HAI_GROUP_NAME & SUMBYTEAM(SK, HAI_GROUP_NAME) & "件  ;  " & SEIBUN_GROUP_NAME & SUMBYTEAM(SK, SEIBUN_GROUP_NAME) & "件"
+        ElseIf InStr(SK.Range("U1"), "開発") > 0 Then
+            arrGroupName = Array(DEV_GROUP_NAME)
+            Call MOJI(YK, YKS, arrYA, arrSI, arrGroupName, arrYASupport)
+            strKensu = DEV_GROUP_NAME & SUMBYTEAM(SK, DEV_GROUP_NAME) & "件"
+        End If
+
+        Call HOLIDAY
+        
+        Const MIWARIATE_MSG As String = "  【未割当あり】"
+        blnMiwariateAri = False
+        Call 結合表示(blnMiwariateAri)
+        If blnMiwariateAri Then strKensu = strKensu & MIWARIATE_MSG
+        With SK.Cells(工程表.Rタイトル行, 工程表.Xタイトル最初)
+            If SD.Cells(1, 処理データ.COL_GROUPVIEW).value Then
+                .value = ""         '個人表示
+            Else
+                .value = strKensu   'グループ表示\
+            End If
+            If blnMiwariateAri Then
+                .Characters(Len(strKensu) - Len(MIWARIATE_MSG) + 1, Len(MIWARIATE_MSG)).Font.Color = RGB(0, 166, 81) 'vbGreen
+            End If
+        End With
+
+        ' ※ 付けと col30 書き込み
+        ' 全種類（arrYA/arrYAHaiSeibun/arrYASupport）をまとめて
+        ' シート表示順（上→下）で ※1, ※2... と連番で付ける
+        Dim blnIndividual As Boolean
+        blnIndividual = CBool(SD.Cells(1, 処理データ.COL_GROUPVIEW).value)
+        Call AddStarOrdered(arrYA, arrYAHaiSeibun, arrYASupport, blnIndividual)
+
+        Cells(3, 1).Select
+        ActiveWindow.ScrollColumn = 19
+
+        SheetLastColumn = Cells(工程表.R最初行 - 1, Columns.Count).End(xlToLeft).Column
+        Cells(工程表.R最初行 - 1, 工程表.X台帳行).Resize(, SheetLastColumn - (工程表.X台帳行) + 1).Columns.Hidden = True
+    Else
+NoData:
+        SK.Activate
+        MsgBox "全ての作業が完了いたしました。", vbInformation + vbOKOnly + vbSystemModal, "通知"
+    End If
+
+    ActiveWindow.ScrollRow = 1
+End Sub
+
+' ================================================================
+' RUNKOTEI 後、Yfind に対応する正しい行番号を返す
+' 配制分の場合は yHint 行の担当列でチームを特定する
+' ================================================================
+Public Function FindKoteiRow(Yfind As Long, yHint As Long) As Long
+    Dim strGroup As String
+    Dim i As Long
+
+    If IsHaiSeibunOrder(Yfind) Then
+        strGroup = GetGroupFromSKRow(SK, yHint)
+    Else
+        strGroup = ""
+    End If
+
+    For i = 工程表.R最初行 To 工程表.R最後行
+        If SK.Cells(i, 工程表.X台帳行).value = Yfind And Len(SK.Cells(i, 工程表.X工数).value) > 0 Then
+            If Len(strGroup) = 0 Then
+                FindKoteiRow = i
+                Exit Function
+            ElseIf InStr(CStr(SK.Cells(i, 工程表.X担当).value), strGroup) > 0 Then
+                FindKoteiRow = i
+                Exit Function
+            End If
+        End If
+    Next i
+
+    ' 見つからない場合は yHint をそのまま返す（フォールバック）
+    FindKoteiRow = yHint
+End Function
+
+Private Sub KOUTEICLEAN()
+    Dim SheetLastRow As Long
+    Dim SheetLastColumn As Long
+    Dim i As Long
+
+    SheetLastRow = Cells.SpecialCells(xlCellTypeLastCell).row
+    Range(Rows(工程表.R最初行), Rows(SheetLastRow)).Delete
+    Cells.EntireColumn.Hidden = False
+    SheetLastColumn = Cells(工程表.R最初行 - 1, Columns.Count).End(xlToLeft).Column
+    If SheetLastColumn >= 工程表.X印刷最後 Then
+        Range(Columns(工程表.X印刷最後), Columns(SheetLastColumn)).Delete
+    End If
+    Call AddTitles
+
+    '各グループの仕事数
+    With Cells(工程表.Rタイトル行, 工程表.Xタイトル最初)
+        .Font.NAME = "ＭＳ Ｐゴシック"
+        .Font.Bold = True
+        .Font.Size = 11
+    End With
+
+    '承認待ち通知
+    With Cells(工程表.Rタイトル行 - 1, 工程表.X印刷最後 - 1)
+        .Font.NAME = "ＭＳ Ｐゴシック"
+        .Font.Size = 10
+        .Font.Color = vbRed
+        .HorizontalAlignment = xlRight
+        .VerticalAlignment = xlBottom
+    End With
+
+    Rows(工程表.Rタイトル行 - 1).RowHeight = 71.25
+    Rows(工程表.Rタイトル行).RowHeight = 26.25
+    Rows(工程表.Rタイトル行 + 1).RowHeight = 17.25
+    Rows(工程表.R最初行 & ":" & 工程表.R最後行).RowHeight = 16
+    Columns(工程表.X担当).ColumnWidth = 13
+    Columns(工程表.X作業内容).ColumnWidth = 13
+    Columns(工程表.X工数).ColumnWidth = 8
+    Columns(工程表.X依頼者).ColumnWidth = 8
+    Columns(工程表.X日付最初).Resize(, DaysNumber).ColumnWidth = 8.7
+
+    Cells(工程表.Rタイトル行, 工程表.X担当).Resize(1, 工程表.X工数表最後).NumberFormatLocal = "m""月""d""日"""
+
+    Cells(工程表.R最初行, 工程表.X担当).Resize(工程表.R最後行 - 工程表.R最初行 - 1, 工程表.X工数表最後).ShrinkToFit = True
+    Cells(工程表.R最初行, 工程表.X日付最初).Resize(工程表.R最後行 - 工程表.R最初行 - 1, DaysNumber).ShrinkToFit = False
+    
+    With Cells(工程表.R最初行, 工程表.X担当).Resize(工程表.R最後行 - 3, 工程表.X工数表最後)
+        .Font.Bold = False
+        .Font.Color = vbBlack
+        .Font.Size = 11
+        .Borders(xlInsideHorizontal).LineStyle = xlContinuous
+        .Borders(xlInsideHorizontal).Weight = xlHairline
+        .Borders(xlInsideHorizontal).ColorIndex = xlAutomatic
+        .Borders(xlDiagonalDown).LineStyle = xlLineStyleNone
+        .Borders(xlDiagonalUp).LineStyle = xlLineStyleNone
+        .VerticalAlignment = xlTop
+    End With
+
+    Range(Cells(工程表.R最初行, 工程表.X担当), Cells(工程表.R最後行, 工程表.X担当)).VerticalAlignment = xlCenter
+
+    Cells(工程表.Rタイトル行, 工程表.X担当).Resize(工程表.R最後行 - 1, 工程表.X工数表最後).BorderAround LineStyle:=xlContinuous, Weight:=xlMedium, ColorIndex:=0
+    Cells(工程表.R最初行 - 1, 工程表.X担当).Resize(工程表.R最後行 - 2).BorderAround LineStyle:=xlContinuous, Weight:=xlMedium, ColorIndex:=0
+    Cells(工程表.R最初行 - 1, 工程表.X作業内容).Resize(工程表.R最後行 - 2).BorderAround LineStyle:=xlContinuous, Weight:=xlMedium, ColorIndex:=0
+    Cells(工程表.R最初行 - 1, 工程表.X工数).Resize(工程表.R最後行 - 2).BorderAround LineStyle:=xlContinuous, Weight:=xlMedium, ColorIndex:=0
+    Cells(工程表.R最初行 - 1, 工程表.X依頼者).Resize(工程表.R最後行 - 2).BorderAround LineStyle:=xlContinuous, Weight:=xlMedium, ColorIndex:=0
+
+    ' タイトル行の罫線・フォント・背景色
+    With Cells(工程表.Rタイトル行, 工程表.X担当).Resize(2, 工程表.X工数表最後)
+        .BorderAround LineStyle:=xlContinuous, Weight:=xlMedium, ColorIndex:=0
+        .Font.Color = vbBlack
+        .Font.Bold = False
+        With .Interior
+            .Color = COLOR_GANTT_HOLIDAY
+            .TintAndShade = 0.5
+            .Pattern = xlSolid
+        End With
+    End With
+    Cells(工程表.Rタイトル行, 工程表.X担当).Resize(2, 工程表.X日付最初 - 1).Font.Bold = True
+    Cells(工程表.Rタイトル行, 工程表.X日付最初).Resize(2, 工程表.X工数表最後).Font.Bold = False
+
+    ' 日付列の縦罫線 (1回で全列に適用)
+    With Cells(工程表.Rタイトル行, 工程表.X日付最初).Resize(2, DaysNumber).Borders(xlInsideVertical)
+        .LineStyle = xlContinuous
+        .Weight = xlThin
+        .ColorIndex = xlAutomatic
+    End With
+
+    Cells(工程表.Rタイトル行, 工程表.X日付最初).AutoFill Cells(工程表.Rタイトル行, 工程表.X日付最初).Resize(1, DaysNumber), xlFillValues
+    Cells(工程表.Rタイトル行, 工程表.X日付最初).Resize(1, DaysNumber).Font.Size = 12
+    
+    Cells(工程表.R最初行 - 1, 工程表.X担当) = "担当者"
+    Cells(工程表.R最初行 - 1, 工程表.X作業内容) = "作業内容"
+    Cells(工程表.R最初行 - 1, 工程表.X工数) = "工数"
+    Cells(工程表.R最初行 - 1, 工程表.X依頼者) = "依頼者"
+    Cells(工程表.Rタイトル行 - 1, 工程表.X件名) = "↓今日"
+    
+End Sub
+
+Private Sub DATACLEAN()
+    SD.Columns(処理データ.COL_SORTNAME).Resize(, 2).ClearContents
+End Sub
+
+' ================================================================
+' メインSUB：ガントチャート描画
+'   filterGroups: 表示対象グループ名の配列（Variantで受け取る）
+' ================================================================
+Private Sub MOJI(YK As Long, YKS As Long, arrYA() As String, arrSI As Variant, Optional filterGroups As Variant, Optional arrYASupport As Variant)
+
+    ' フィルターが未指定の場合は全グループ表示
+    Dim useFilter As Boolean
+    useFilter = Not IsMissing(filterGroups)
+
+    Dim DDS As Date, DDE As Date
+    Dim STAD As Variant, ENDD As Variant
+    Dim DKS As Date, DKE As Date
+    Dim ds As String, dE As String, YS As String, YE As String, KS As String, KE As String
+    Dim YSS As Long, YA As Long, s As Long, c As Long
+    Dim S1 As Variant
+    Dim i As Long
+    Dim groupConfig As Object
+    Set groupConfig = GetGroupConfig()
+
+    Dim currentName As String
+    Dim prevName    As String
+    Dim currentGroup As String
+    Dim prevGroup    As String
+
+    currentGroup = ""
+    prevGroup = ""
+
+    ' ----------------------------------------------------------
+    flgPeople = ""
+    SD.Activate
+
+    Call SORT_SAGYOUPEOPLE(Columns(処理データ.COL_SORTNAME).Resize(, 2), Cells(1, 処理データ.COL_SORTNAME))
+
+    SK.Activate
+    ActiveWindow.DisplayGridlines = False
+
+    ' ================================================================
+    ' メインループ ? SI セル直読みをすべて arrSI 経由に置き換え
+    ' arrSI は .Value で取得済みのため日付型はそのまま Date として扱える
+    ' r = YA - 受付台帳.R最初行 + 1
+    ' ================================================================
+    Dim r            As Long
+    Dim strWorkType  As String  ' col 6  ? 盤区分
+    Dim strTanto     As String  ' col 12 ? 担当者
+    Dim strHatchuno  As String  ' col 16 ? 発注番号
+    Dim strStatus    As String  ' col 17 ? 処理状況
+    Dim strSTAD      As String
+    Dim strENDD      As String
+    Dim strDept      As String
+
+    For YSS = 1 To YK
+
+        YA = SD.Cells(YSS, 処理データ.COL_SORTROW).value
+
+        ' 取消行はスキップ
+        If YA = 0 Then GoTo NextYSS
+        r = YA - 受付台帳.R最初行 + 1
+
+        ' CheckRowOrderNoneFinish インライン
+        strStatus = CStr(arrSI(r, 17))
+        If InStr(strStatus, "取消") > 0 Or InStr(strStatus, "完了") > 0 Then GoTo NextYSS
+
+        strWorkType = Trim(CStr(arrSI(r, 6)))
+        strTanto = CStr(arrSI(r, 12))
+        strHatchuno = CStr(arrSI(r, 16))
+
+        ' ------------------------------------------------------
+        ' 現在行のグループを特定
+        ' ------------------------------------------------------
+        strDept = GetDepartmentInOrderNumber(strHatchuno)
+        ' order の owner グループ
+        Dim strOrderGroup As String
+        If strDept = "開発" Then
+            strOrderGroup = DEV_GROUP_NAME
+        ElseIf strDept = "設計" Then
+            strOrderGroup = IIf(strWorkType = "配", HAI_GROUP_NAME, SEIBUN_GROUP_NAME)
+        Else
+            strOrderGroup = ""
+        End If
+
+        If strWorkType = "配制分" And strDept = "設計" Then
+            ' 配制分：SD の担当列から実際のチームを読み取る
+            currentGroup = GetGroupFromSKCell(CStr(SD.Cells(YSS, 処理データ.COL_SORTNAME).value))
+        ElseIf IsSupportTeamCol12(strTanto, strOrderGroup, strWorkType) Then
+            ' Support Team Mode：SD の担当列から cross-team 行のグループを読み取る
+            Dim strSDName As String
+            strSDName = CStr(SD.Cells(YSS, 処理データ.COL_SORTNAME).value)
+            Dim strSDGroup As String
+            strSDGroup = GetGroupFromSKCell(strSDName)
+            If Len(strSDGroup) > 0 Then
+                currentGroup = strSDGroup  ' cross-team row は SD の値から取得
+            Else
+                currentGroup = strOrderGroup  ' owner row はそのまま
+            End If
+        Else
+            ' GetGroupByRow インライン
+            currentGroup = strOrderGroup
+        End If
+
+        ' Support cross-team row かどうかのフラグ
+        Dim blnIsCrossRow As Boolean
+        blnIsCrossRow = IsSupportTeamCol12(strTanto, strOrderGroup, strWorkType) And (currentGroup <> strOrderGroup)
+
+        ' ------------------------------------------------------
+        ' フィルター判定：対象外グループはスキップ
+        ' ------------------------------------------------------
+        If useFilter Then
+            If Not IsGroupInFilter(currentGroup, filterGroups) Then
+                GoTo NextYSS
+            End If
+        End If
+
+        ' ------------------------------------------------------
+        ' 表示名の決定
+        ' ------------------------------------------------------
+        If SD.Cells(1, 処理データ.COL_GROUPVIEW).value Then
+            currentName = ExtractName(SD.Cells(YSS, 処理データ.COL_SORTNAME).value)
+        Else
+            If strWorkType = "配制分" And strDept = "設計" Then
+                currentName = GetTeamValue(strTanto, currentGroup)
+            ElseIf blnIsCrossRow Then
+                ' Support cross-team row：SD_SORTNAME からグループ名を除いた部分が名前
+                Dim strSDNameFull As String
+                strSDNameFull = CStr(SD.Cells(YSS, 処理データ.COL_SORTNAME).value)
+                currentName = GetTeamValue(strTanto, currentGroup)
+                ' GetTeamValue で取れない場合（ownerGroup の prefix がない）は SD から直接取得
+                If Len(currentName) = 0 Then
+                    currentName = Replace(Replace(Replace(strSDNameFull, _
+                        HAI_GROUP_NAME, ""), SEIBUN_GROUP_NAME, ""), DEV_GROUP_NAME, "")
+                    currentName = Trim(currentName)
+                End If
+            Else
+                currentName = strTanto
+            End If
+        End If
+
+        ' ------------------------------------------------------
+        ' グループ切り替え検出 / 未割り当て → 前グループの不在日 ＋ 空白行
+        ' ------------------------------------------------------
+        If (currentGroup <> prevGroup And Len(prevGroup) > 0 And Len(currentName) <> 0) Or _
+           (currentName <> prevName And Len(currentName) = 0) Then
+            If Not useFilter Or IsGroupInFilter(prevGroup, filterGroups) Then
+                Call ShowOffDateForGroup(SD.Range(groupConfig(prevGroup)), prevGroup, YKS, groupConfig)
+                YKS = YKS + 1   ' グループ間の空白行
+            End If
+        End If
+        prevGroup = currentGroup
+        prevName = currentName
+
+        ' ------------------------------------------------------
+        ' 日付データ読み込み
+        ' arrSI は .Value で取得済み → Date 型セルはそのまま代入可
+        ' ------------------------------------------------------
+        DDS = arrSI(r, 1):  DDE = arrSI(r, 7)
+        DKS = arrSI(r, 26): DKE = arrSI(r, 27)
+
+        If strWorkType = "配制分" Then
+            strSTAD = GetTeamValue(CStr(arrSI(r, 13)), currentGroup)
+            strENDD = GetTeamValue(CStr(arrSI(r, 14)), currentGroup)
+            If IsDate(strSTAD) Then STAD = CDate(strSTAD) Else STAD = ""
+            If IsDate(strENDD) Then ENDD = CDate(strENDD) Else ENDD = ""
+        ElseIf blnIsCrossRow Then
+            ' Support cross-team row：owner の予定日を共有（⑤確認済み）
+            ' col13/14 は owner フォーマット（"|" なし or Support format の owner 部分）
+            strSTAD = GetTeamValue(CStr(arrSI(r, 13)), strOrderGroup)
+            strENDD = GetTeamValue(CStr(arrSI(r, 14)), strOrderGroup)
+            If Len(strSTAD) = 0 Then strSTAD = CStr(arrSI(r, 13))
+            If Len(strENDD) = 0 Then strENDD = CStr(arrSI(r, 14))
+            If IsDate(strSTAD) Then STAD = CDate(strSTAD) Else STAD = ""
+            If IsDate(strENDD) Then ENDD = CDate(strENDD) Else ENDD = ""
+        Else
+            STAD = arrSI(r, 13)
+            ENDD = arrSI(r, 14)
+        End If
+
+        ds = Month(DDS) & "/" & Day(DDS): dE = Month(DDE) & "/" & Day(DDE)
+        If IsDate(STAD) Then YS = Month(STAD) & "/" & Day(STAD) Else YS = ""
+        If IsDate(ENDD) Then YE = Month(ENDD) & "/" & Day(ENDD) Else YE = ""
+        KS = Month(DKS) & "/" & Day(DKS): KE = Month(DKE) & "/" & Day(DKE)
+
+        ' ------------------------------------------------------
+        ' 非表示列（ソート用）への書き込み
+        ' ------------------------------------------------------
+        Cells(YKS, 工程表.X台帳行).value = YA
+        If Len(STAD & ENDD) > 0 Then
+            Cells(YKS, 工程表.X開始予定).value = YS
+            Cells(YKS, 工程表.X完了予定).value = YE
+        Else
+            Cells(YKS, 工程表.X開始予定).value = dE
+            Cells(YKS, 工程表.X完了予定).value = dE
+        End If
+
+        ' ------------------------------------------------------
+        ' ガントチャートへのデータ書き込み
+        ' ------------------------------------------------------
+        ' 担当（col1）
+        ' Support mode の owner row は owner member のみ表示（cross-team member は除く）
+        If SD.Cells(1, 処理データ.COL_GROUPVIEW).value Then
+            Cells(YKS, 工程表.X担当).value = SD.Cells(YSS, 処理データ.COL_SORTNAME).value
+        Else
+            If IsSupportTeamCol12(strTanto, strOrderGroup, strWorkType) And Not blnIsCrossRow Then
+                ' Support owner row：owner prefix の value のみ取得して表示
+                Dim strOwnerDispName As String
+                strOwnerDispName = GetTeamValue(strTanto, strOrderGroup)
+                If Len(strOwnerDispName) = 0 Then strOwnerDispName = strTanto
+                Cells(YKS, 工程表.X担当).value = currentGroup & strOwnerDispName
+            Else
+                Cells(YKS, 工程表.X担当).value = currentGroup & currentName
+            End If
+        End If
+        ' 作業内容
+        Cells(YKS, 工程表.X作業内容).value = CStr(arrSI(r, 3))
+        ' 依頼者
+        Cells(YKS, 工程表.X依頼者).value = CStr(arrSI(r, 11))
+        ' 製番 & 件名
+        If Len(CStr(arrSI(r, 4))) = 0 Then
+            Cells(YKS, 工程表.X件名).value = "  " & CStr(arrSI(r, 5))
+        Else
+            Cells(YKS, 工程表.X件名).value = "  " & CStr(arrSI(r, 4)) & "  " & CStr(arrSI(r, 5))
+        End If
+        ' 発注番号 & 所属部署
+        Cells(YKS, 工程表.X部門).value = strHatchuno & " [" & CStr(arrSI(r, 24)) & "]"
+        Cells(YKS, 工程表.X部門).Font.Size = 10
+
+        ' ------------------------------------------------------
+        ' 保留 / 通常 の分岐
+        ' ------------------------------------------------------
+        Call WriteTextAndColor(YKS, YA, ds, dE, KS, KE, YS, YE, ENDD, arrSI)
+        If InStr(CStr(arrSI(r, 21)), "保留") > 0 Then
+            Cells(YKS, 工程表.X工数).value = "(" & Cells(YKS, 工程表.X工数).value & ")"
+            Cells(YKS, 工程表.X指示期限).value = "受" & ds & "～" & dE & "<保留中>"
+            Cells(YKS, 工程表.X予定期限).value = ""
+            Range(Cells(YKS, 工程表.X日付最初), Cells(YKS, 工程表.X工数表最後)).Font.Color = vbRed
+        Else
+            ' DrawGanttBar / ShowProgressDetail は引き続き SI.Cells 直読み (次フェーズで対応)
+            Call DrawGanttBar(YKS, YA, ENDD, arrYA, s, S1, c, arrSI, STAD, _
+                              IsSupportTeamCol12(strTanto, strOrderGroup, strWorkType))
+            Call ShowProgressDetail(YKS, YA, s, S1, c, arrSI, currentGroup)
+        End If
+
+        ' 個人不在日の表示
+        If Len(currentName) > 0 Then Call SHOW_OFFDATEPEOPLE(currentGroup, YKS, currentName, -1, groupConfig)
+
+        YKS = YKS + 1
+
+NextYSS:
+    Next YSS
+
+    ' ================================================================
+    ' ループ後：最終グループの不在日を表示
+    '   ※ 旧条件は「ループ末尾の行がフィルターで除外された場合」しか成立せず、
+    '     最後に表示したグループの「単独行を持たないメンバー」の不在日が出なかった
+    ' ================================================================
+    If Len(prevGroup) > 0 And Len(currentName) <> 0 Then
+        If Not useFilter Or IsGroupInFilter(prevGroup, filterGroups) Then
+            Call ShowOffDateForGroup(SD.Range(groupConfig(prevGroup)), prevGroup, YKS, groupConfig)
+        End If
+    End If
+        
+    Cells(1, 工程表.Xグループソート) = YKS
+
+End Sub
+
+Public Function GetUnassignedMembers(arrGroupName As Variant) As String
+    Dim strMembers As String
+    Dim cfg As Object
+    Dim dictAssigned As Object
+    Dim varGr   As Variant
+    Dim rMember As Range
+    Dim strMb   As String
+    Dim strFull As String
+    
+    Set cfg = GetGroupConfig()
+
+    ' 登録済みメンバーを Dictionary に収集する
+    Set dictAssigned = CreateObject("Scripting.Dictionary")
+    dictAssigned.CompareMode = 1
+
+    Dim YK2 As Long
+    Dim YK As Long
+    YK = SD.Cells(Rows.Count, 処理データ.COL_SORTNAME).End(xlUp).row
+    For YK2 = 1 To YK
+        Dim strA As String
+        strA = Trim(CStr(SD.Cells(YK2, 処理データ.COL_SORTNAME).value))
+        If strA <> "" Then dictAssigned(strA) = True
+    Next YK2
+
+    For Each varGr In arrGroupName
+        If cfg.Exists(varGr) Then
+            For Each rMember In ThisWorkbook.Names(cfg(varGr)).RefersToRange.Cells
+                strMb = Trim(CStr(rMember.value))
+                strFull = CStr(varGr) & strMb
+                If strMb <> "" And InStr(strMb, "テスト用") = 0 Then
+                    If Not dictAssigned.Exists(strFull) Then
+                        strMembers = JoinStrings(strMembers, strFull, ", ")
+                        YK = YK + 1
+                    End If
+                End If
+            Next rMember
+        End If
+    Next varGr
+
+    Set dictAssigned = Nothing
+    Set cfg = Nothing
+    
+    GetUnassignedMembers = strMembers
+End Function
+
+Public Function CheckNameInString(iRow As Long, strName As String, strSymbol As String) As Boolean
+    Dim strNameList As String
+    Dim NameList   As Variant
+    Dim i       As Long
+
+    With SI
+        strNameList = Trim(.Cells(iRow, 12).value)
+
+        ' 配制分フォーマット（"|"あり）→ 当該チームの担当者リストを抽出してチェック
+        If InStr(strNameList, "|") > 0 Then
+            Dim arrParts() As String
+            Dim j As Long
+            arrParts = Split(strNameList, "|")
+            For j = 0 To UBound(arrParts)
+                ' "配:田中+山田" → "田中+山田" を取り出して strSymbol で分割
+                Dim strPart As String
+                strPart = Trim(arrParts(j))
+                Dim posColon As Long
+                posColon = InStr(strPart, ":")
+                If posColon > 0 Then
+                    strPart = Trim(Mid(strPart, posColon + 1))
+                End If
+                If Len(strPart) = 0 Then GoTo NextPart
+                Dim subList() As String
+                subList = Split(strPart, strSymbol)
+                Dim s As Long
+                For s = 0 To UBound(subList)
+                    If StrComp(Trim(subList(s)), Trim(strName), vbTextCompare) = 0 Then
+                        CheckNameInString = True
+                        Exit Function
+                    End If
+                Next s
+NextPart:
+            Next j
+            Exit Function
+        End If
+
+        ' 通常フォーマット → 従来ロジック
+        NameList = Split(strNameList, strSymbol)
+        For i = LBound(NameList) To UBound(NameList)
+            If StrComp(Trim(NameList(i)), Trim(strName), vbTextCompare) = 0 Then
+                CheckNameInString = True
+                Exit Function
+            End If
+        Next i
+    End With
+End Function
+
+Public Function CheckRowOrderNoneFinish(iRow As Long) As Boolean
+    With SI
+        If InStr(.Cells(iRow, 17).value, "取消") = 0 And InStr(.Cells(iRow, 17).value, "完了") = 0 Then
+            CheckRowOrderNoneFinish = True
+        End If
+    End With
+End Function
+
+Public Function CheckRowOrderNoneDelete(iRow As Long) As Boolean
+    With SI
+        If InStr(.Cells(iRow, 17).value, "取消") = 0 Then
+            CheckRowOrderNoneDelete = True
+        End If
+    End With
+End Function
+
+' ================================================================
+' ユーティリティ：グループがフィルター配列に含まれるか判定
+' ================================================================
+Private Function IsGroupInFilter(groupName As String, filterGroups As Variant) As Boolean
+    Dim i As Long
+    For i = LBound(filterGroups) To UBound(filterGroups)
+        If filterGroups(i) = groupName Then
+            IsGroupInFilter = True
+            Exit Function
+        End If
+    Next i
+    IsGroupInFilter = False
+End Function
+
+' ================================================================
+' グループ全体の不在日表示（共通ヘルパー）
+' ================================================================
+Private Sub ShowOffDateForGroup(rngGroup As Range, Group As String, ByRef YKS As Long, groupConfig As Object)
+    Dim rCell1 As Range, rCell2 As Range
+    Dim strSagyouPeople As String
+    Dim FlgNameExist As Boolean
+
+    For Each rCell1 In rngGroup.Cells
+        If Len(rCell1.Offset(0, 1).value) = 0 Then GoTo NextCell
+        If InStr(1, CStr(rCell1.value), "+", vbTextCompare) > 0 Then GoTo NextCell
+        If CStr(rCell1.value) = "取消" Then GoTo NextCell
+
+        FlgNameExist = False
+
+        ' 単独行を持つメンバーか判定 (SD_SAGYOUPEOPLE のうち、このグループの項目のみ対象)
+        '   ※ 旧: 項目がグループ名より短い (担当者なし) / 他グループの項目でも
+        '     'GoTo NextCell' でメンバーごとスキップしていたため、単独行を持たない
+        '     メンバーの不在日が出ない場合があった。該当しない項目は無視して次の項目へ進む
+        For Each rCell2 In SD.Range("SD_SAGYOUPEOPLE").Cells
+            If Len(CStr(rCell2.value)) > Len(Group) Then
+                If Left$(CStr(rCell2.value), Len(Group)) = Group Then
+                    strSagyouPeople = Mid$(CStr(rCell2.value), Len(Group) + 1)
+                    If strSagyouPeople = CStr(rCell1.value) Then
+                        FlgNameExist = True
+                        Exit For
+                    End If
+                End If
+            End If
+        Next rCell2
+        
+        If Not FlgNameExist Then
+            If SHOW_OFFDATEPEOPLE(Group, YKS, rCell1.value, 0, groupConfig) Then YKS = YKS + 1
+        End If
+
+NextCell:
+    Next rCell1
+End Sub
+
+' ================================================================
+' ヘルパー：ガントチャート1行分のテキストと文字色を書き込む
+' ================================================================
+Private Sub WriteTextAndColor(YKS As Long, YA As Long, _
+                               ds As String, dE As String, _
+                               KS As String, KE As String, _
+                               YS As String, YE As String, _
+                               ENDD As Variant, _
+                               arrSI As Variant)
+    Dim strWorkHour As String
+    Dim strHour     As String
+    Dim r As Long
+    r = YA - 受付台帳.R最初行 + 1
+
+    strWorkHour = BuildKosuFormula(CStr(arrSI(r, 16)), 0)   '合計時間数のみ (残業手当係数を掛け)
+
+    ' --- 契約期間あり ---
+    If Len(CStr(arrSI(r, 25))) > 0 Then
+        strHour = CStr(arrSI(r, 25))
+        If Len(strHour) = 0 Then strHour = "～"
+
+        If Len(strWorkHour) > 0 Then
+            Cells(YKS, 工程表.X工数).value = strWorkHour & "H/" & strHour & "M"    ' 勤務時間/契約期間(M)
+        Else
+            Cells(YKS, 工程表.X工数).value = strHour & "M"                          ' 契約期間(M)
+        End If
+
+        If InStr(CStr(arrSI(r, 19)), "厳守") > 0 Then
+            Cells(YKS, 工程表.X指示期限).value = "契" & KS & "～" & KE & "<厳守>"
+            Cells(YKS, 工程表.X指示期限).Font.Color = vbRed
+        Else
+            Cells(YKS, 工程表.X指示期限).value = "契" & KS & "～" & KE
+            Range(Cells(YKS, 工程表.X日付最初), Cells(YKS, 工程表.X工数表最後)).Font.Color = vbBlack
+        End If
+
+    ' --- 通常作業（指示工数） ---
+    Else
+        strHour = CStr(arrSI(r, 9))
+        If Len(strHour) = 0 Then strHour = "～"
+
+        If Len(strWorkHour) > 0 Then
+            Cells(YKS, 工程表.X工数).value = strWorkHour & "H/" & strHour & "H"    ' 勤務時間/指示工数(H)
+        Else
+            Cells(YKS, 工程表.X工数).value = strHour & "H"                          ' 指示工数(H)
+        End If
+
+        If InStr(CStr(arrSI(r, 19)), "厳守") > 0 Then
+            Cells(YKS, 工程表.X指示期限).value = "受" & ds & "～" & dE & "<厳守>"
+            Cells(YKS, 工程表.X指示期限).Font.Color = vbRed
+        Else
+            Cells(YKS, 工程表.X指示期限).value = "受" & ds & "～" & dE
+            Range(Cells(YKS, 工程表.X日付最初), Cells(YKS, 工程表.X工数表最後)).Font.Color = vbBlack
+        End If
+    End If
+
+    ' --- 予定日がある場合は「予」テキストを表示 ---
+    ' ENDD は呼び出し元 MOJI で配制分の場合は GetTeamValue 済みの値が渡される
+    ' arrSI(r,14) を直接 IsDate() すると配制分フォーマット "制分:xx|配:xx" で False になるため使用しない
+    If IsDate(ENDD) Then
+        If CDate(ENDD) < Cells(工程表.Rタイトル行, 工程表.X件名) Then
+            Cells(YKS, 工程表.X予定期限).value = "予" & YS & "～" & YE & "<残>"
+            Cells(YKS, 工程表.X件名).Font.Color = vbBlue
+        Else
+            Cells(YKS, 工程表.X予定期限).value = "予" & YS & "～" & YE
+        End If
+    End If
+
+End Sub
+
+'' ================================================================
+'' ヘルパー：ガントバーを描画する
+''   S  (ByRef) → バー終了列（ShowProgressDetailで再利用）
+''   S1 (ByRef) → バー開始列（ShowProgressDetailで再利用）
+''   C  (ByRef) → バー色    （ShowProgressDetailで再利用）
+'' ================================================================
+'Private Sub DrawGanttBar(YKS As Long, YA As Long, ENDD As Variant, _
+'                          arrYA() As String, _
+'                          ByRef s As Long, ByRef S1 As Variant, ByRef c As Long, _
+'                          arrSI As Variant, _
+'                          Optional STAD As Variant = "", _
+'                          Optional blnSupportMode As Boolean = False)
+'
+'    ' 完了日なし → バー描画しない
+'    If Len(ENDD) = 0 Then Exit Sub
+'
+'    Dim i As Long
+'    Dim todayCol As Long
+'    Dim r As Long
+'    r = YA - 受付台帳.R最初行 + 1
+'    todayCol = Cells(工程表.Rタイトル行, 工程表.X件名).value   ' 本日に対応する列番号
+'
+'    ' --------------------------------------------------------
+'    ' バー終了列 S（完了日）を計算
+'    ' --------------------------------------------------------
+'    s = ENDD - todayCol + 工程表.X件名
+'
+'    ' --------------------------------------------------------
+'    ' バー開始列 S1（開始日）を計算
+'    ' --------------------------------------------------------
+'    ' 開始日：引数 STAD が渡されている場合はそれを使用、なければ arrSI col13 を参照
+'    Dim varSTAD As Variant
+'    If Len(CStr(STAD)) > 0 And IsDate(STAD) Then
+'        varSTAD = STAD
+'    Else
+'        varSTAD = arrSI(r, 13)
+'    End If
+'    S1 = varSTAD - ENDD + s
+'
+'    ' --------------------------------------------------------
+'    ' 色 C を決定：passed / running ＋ 個人 / チーム作業で分岐
+'    ' Support mode も Join team mode と同色（薄オレンジ）
+'    ' --------------------------------------------------------
+'    Dim isTeamWork As Boolean
+'    isTeamWork = blnSupportMode  ' Support mode は常にチーム色
+'    ' IsHaiSeibunOrder インライン (arrSI col6)
+'    If Not isTeamWork Then
+'        If Trim(CStr(arrSI(r, 6))) = "配制分" Then
+'            isTeamWork = True
+'        ElseIf SD.Cells(1, 処理データ.COL_GROUPVIEW).value Then
+'            If Not Not arrYA Then              ' arrYA が初期化済みの場合
+'                For i = 0 To UBound(arrYA)
+'                    If YA = arrYA(i) Then
+'                        isTeamWork = True
+'                        Exit For
+'                    End If
+'                Next i
+'            End If
+'        End If
+'    End If
+'
+'    If s < 工程表.X件名 Then
+'        ' 完了済みバー（passed）
+'        c = IIf(isTeamWork, COLOR_GANTT_TEAMPASSED, COLOR_GANTT_PASSED)
+'        If s < 工程表.X日付最初 Then s = 工程表.X日付最初              ' 左端クランプ
+'    Else
+'        ' 進行中バー（running）
+'        c = IIf(isTeamWork, COLOR_GANTT_TEAMRUNNING, COLOR_GANTT_RUNNING)
+'    End If
+'
+'    ' 右端クランプ
+'    If s > 工程表.X工数表最後 Then s = 工程表.X工数表最後
+'
+'    ' 左端クランプ
+'    If S1 < 工程表.X日付最初 Then S1 = 工程表.X日付最初
+'
+'    ' --------------------------------------------------------
+'    ' バーを塗りつぶす
+'    ' --------------------------------------------------------
+'    With Range(Cells(YKS, S1), Cells(YKS, s)).Interior
+'        If c < 100 Then
+'            .ColorIndex = c
+'        Else
+'            .Color = c
+'        End If
+'        .TintAndShade = 0.1
+'        .Pattern = xlSolid
+'    End With
+'
+'End Sub
+
+' ================================================================
+' ヘルパー：ガントバーを描画する
+'   S  (ByRef) → バー終了列（ShowProgressDetailで再利用）
+'   S1 (ByRef) → バー開始列（ShowProgressDetailで再利用）
+'   C  (ByRef) → バー色    （ShowProgressDetailで再利用）
+'
+' isTeamWork の判定は col12 (arrSI r,12) を source of truth として使用
+'   Join    : col12 に "配:" と "制分:" の両方あり、"開発:" なし
+'   Support : col12 に "開発:" あり、かつ "配:" または "制分:" あり
+'   1-team  : 上記以外（同一チーム内複数担当含む）
+' col6 は dirty データの可能性があるため使用しない
+' ================================================================
+Private Sub DrawGanttBar(YKS As Long, YA As Long, ENDD As Variant, _
+                          arrYA() As String, _
+                          ByRef s As Long, ByRef S1 As Variant, ByRef c As Long, _
+                          arrSI As Variant, _
+                          Optional STAD As Variant = "", _
+                          Optional blnSupportMode As Boolean = False)
+
+    ' 完了日なし → バー描画しない
+    If Len(ENDD) = 0 Then Exit Sub
+
+    Dim i As Long
+    Dim todayCol As Long
+    Dim r As Long
+    r = YA - 受付台帳.R最初行 + 1
+    todayCol = Cells(工程表.Rタイトル行, 工程表.X件名).value   ' 本日に対応する列番号
+
+    ' --------------------------------------------------------
+    ' バー終了列 S（完了日）を計算
+    ' --------------------------------------------------------
+    s = ENDD - todayCol + 工程表.X件名
+
+    ' --------------------------------------------------------
+    ' バー開始列 S1（開始日）を計算
+    ' 引数 STAD が有効な日付なら使用、なければ arrSI col13 を参照
+    ' --------------------------------------------------------
+    Dim varSTAD As Variant
+    If Len(CStr(STAD)) > 0 And IsDate(STAD) Then
+        varSTAD = STAD
+    Else
+        varSTAD = arrSI(r, 13)
+    End If
+    S1 = varSTAD - ENDD + s
+
+    ' --------------------------------------------------------
+    ' 色 C を決定：col12 を source of truth として isTeamWork を判定
+    ' --------------------------------------------------------
+    Dim isTeamWork As Boolean
+    Dim strCol12   As String
+    strCol12 = CStr(arrSI(r, 12))
+
+    If blnSupportMode Then
+        ' Support mode は常にチーム色
+        isTeamWork = True
+    ElseIf InStr(strCol12, "|") > 0 Then
+        ' "|" あり → Join または Support → col12 prefix で判定（col6 は使わない）
+        Dim blnHasHai    As Boolean
+        Dim blnHasSeibun As Boolean
+        Dim blnHasDev    As Boolean
+        blnHasHai = HasCol12Prefix(strCol12, "配")
+        blnHasSeibun = HasCol12Prefix(strCol12, "制分")
+        blnHasDev = HasCol12Prefix(strCol12, "開発")
+        isTeamWork = (blnHasHai And blnHasSeibun And Not blnHasDev) Or _
+                     (blnHasDev And (blnHasHai Or blnHasSeibun))
+    ElseIf SD.Cells(1, 処理データ.COL_GROUPVIEW).value Then
+        ' 個人表示モード：同一チーム内複数担当は arrYA で判定
+        If Not Not arrYA Then
+            For i = 0 To UBound(arrYA)
+                If YA = arrYA(i) Then
+                    isTeamWork = True
+                    Exit For
+                End If
+            Next i
+        End If
+    End If
+    ' "|" なし かつ グループ表示 → isTeamWork = False（1チームモード）
+
+    ' --------------------------------------------------------
+    ' passed（完了済み）/ running（進行中）で色を決定
+    ' --------------------------------------------------------
+    If s < 工程表.X件名 Then
+        ' 完了済みバー
+        c = IIf(isTeamWork, COLOR_GANTT_TEAMPASSED, COLOR_GANTT_PASSED)
+        If s < 工程表.X日付最初 Then s = 工程表.X日付最初   ' 左端クランプ
+    Else
+        ' 進行中バー
+        c = IIf(isTeamWork, COLOR_GANTT_TEAMRUNNING, COLOR_GANTT_RUNNING)
+    End If
+
+    ' 右端クランプ
+    If s > 工程表.X工数表最後 Then s = 工程表.X工数表最後
+
+    ' 左端クランプ
+    If S1 < 工程表.X日付最初 Then S1 = 工程表.X日付最初
+
+    ' --------------------------------------------------------
+    ' バーを塗りつぶす
+    ' c >= 100 → RGB値（.Color）、c < 100 → ColorIndex
+    ' --------------------------------------------------------
+    With Range(Cells(YKS, S1), Cells(YKS, s)).Interior
+        If c < 100 Then
+            .ColorIndex = c
+        Else
+            .Color = c
+        End If
+        .TintAndShade = 0.1
+        .Pattern = xlSolid
+    End With
+
+End Sub
+
+'==============================================================
+' col12 文字列に指定 prefix が含まれるか判定する
+' 例: HasCol12Prefix("配:田中|制分:アン", "配") → True
+'==============================================================
+Public Function HasCol12Prefix(strCol12 As String, strPrefix As String) As Boolean
+    If InStr(strCol12, "|") = 0 Then Exit Function
+    Dim arrParts() As String
+    Dim i As Long
+    arrParts = Split(strCol12, "|")
+    For i = 0 To UBound(arrParts)
+        If Left(Trim(arrParts(i)), Len(strPrefix) + 1) = strPrefix & ":" Then
+            HasCol12Prefix = True
+            Exit Function
+        End If
+    Next i
+End Function
+
+'  ================================================================
+' ヘルパー：作業進捗詳細を表示する
+'   SI.Cells(YA,20) にデータがある場合のみ実行
+'   S, S1, C は DrawGanttBar で算出済みの値を使用
+' ================================================================
+Private Sub ShowProgressDetail(ByRef YKS As Long, YA As Long, _
+                                s As Long, S1 As Variant, c As Long, _
+                                arrSI As Variant, _
+                                Optional strGroup As String = "")
+    Dim r As Long
+    r = YA - 受付台帳.R最初行 + 1
+
+    ' 進捗データなし → 処理しない
+    Dim strProgCheck As String
+    If Trim(CStr(arrSI(r, 6))) = "配制分" And Len(strGroup) > 0 Then
+        strProgCheck = GetTeamValue(CStr(arrSI(r, 20)), strGroup)
+    Else
+        strProgCheck = CStr(arrSI(r, 20))
+    End If
+    If Len(strProgCheck) = 0 Then Exit Sub
+
+    ' --------------------------------------------------------
+    ' YKS行のフォーマットをYKS+1行にコピーして挿入
+    ' --------------------------------------------------------
+    Cells(YKS, 工程表.X作業内容).Offset(1, 0).EntireRow.Insert
+    Cells(YKS, 工程表.X作業内容).EntireRow.Copy _
+        Cells(YKS, 工程表.X作業内容).Offset(1, 0).EntireRow
+
+    ' 詳細行の上罫線を細線で描画
+    Range(Cells(YKS + 1, 工程表.X日付最初), Cells(YKS + 1, 工程表.X工数表最後)) _
+        .Borders(xlEdgeTop).Weight = xlHairline
+
+    ' 詳細行のバーを水平パターンで塗りつぶす
+    With Range(Cells(YKS + 1, S1), Cells(YKS + 1, s)).Interior
+        If c < 100 Then
+            .ColorIndex = c
+        Else
+            .Color = c
+        End If
+        .Pattern = xlPatternHorizontal
+        .PatternColorIndex = 2
+    End With
+
+    ' 詳細行のテキスト領域をクリアし、説明列をセル結合
+    Range(Cells(YKS + 1, 工程表.X作業内容), Cells(YKS + 1, 工程表.X工数表最後)).ClearContents
+    Range(Cells(YKS + 1, 工程表.X作業内容), Cells(YKS + 1, 工程表.X工数表最後)).ShrinkToFit = True
+    Range(Cells(YKS, 工程表.X作業内容), Cells(YKS + 1, 工程表.X作業内容)).Merge
+    Range(Cells(YKS, 工程表.X工数), Cells(YKS + 1, 工程表.X工数)).Merge
+    Range(Cells(YKS, 工程表.X依頼者), Cells(YKS + 1, 工程表.X依頼者)).Merge
+
+    ' --------------------------------------------------------
+    ' 進捗文字列を解析して各日付セルに書き込む
+    ' --------------------------------------------------------
+    Dim Yselected As Long
+    Yselected = SK.Cells(YKS, 工程表.X台帳行).value
+
+    Dim rSel As Long
+    rSel = Yselected - 受付台帳.R最初行 + 1
+
+    Dim strProgRaw As String
+    If Trim(CStr(arrSI(rSel, 6))) = "配制分" And Len(strGroup) > 0 Then
+        strProgRaw = GetTeamValue(CStr(arrSI(rSel, 20)), strGroup)
+    Else
+        strProgRaw = CStr(arrSI(rSel, 20))
+    End If
+
+    Dim STATUS As Variant, iStatus As Variant
+    Dim i As Long, XWeekday As Long
+    Dim idate As Date, StDay As Date, edday As Date
+    Dim interruptCol As String
+    Dim cellVal As String
+    Dim cellDate As Variant
+    STATUS = Split(strProgRaw, "_")
+
+    For XWeekday = 工程表.X日付最初 To 工程表.X工数表最後
+
+        ' 空白・非日付セルはスキップ
+        cellDate = Cells(工程表.Rタイトル行, XWeekday).value
+        If IsEmpty(cellDate) Or Not IsDate(cellDate) Then GoTo NextWeekday
+
+        idate = CDate(cellDate)
+
+        For i = 0 To UBound(STATUS)
+            iStatus = Split(Trim(STATUS(i)), ",")
+            If UBound(iStatus) < 1 Then GoTo NextStatus
+
+            If CStr(iStatus(0)) = "中断" Then
+                If UBound(iStatus) < 2 Then GoTo NextStatus
+                If Not IsDate(iStatus(1)) Or Not IsDate(iStatus(2)) Then GoTo NextStatus
+                StDay = CDate(iStatus(1))
+                edday = CDate(iStatus(2))
+
+                If StDay <= idate And idate <= edday Then
+                    interruptCol = CStr(Cells(YKS + 1, 工程表.X中断ノモ).value)
+                    If Len(interruptCol) > 0 Then
+                        Cells(YKS + 1, 工程表.X中断ノモ) = interruptCol & "_" & XWeekday
+                    Else
+                        Cells(YKS + 1, 工程表.X中断ノモ) = XWeekday
+                    End If
+                    With Cells(YKS + 1, XWeekday).Borders(xlDiagonalUp)
+                        .LineStyle = xlContinuous
+                        .Color = vbRed
+                        .TintAndShade = 0.1
+                        .Weight = xlHairline
+                    End With
+                End If
+
+            Else
+                If UBound(iStatus) < 2 Then GoTo NextStatus
+                If Not IsDate(iStatus(1)) Then GoTo NextStatus
+
+                If idate = CDate(iStatus(1)) Then
+                    cellVal = CStr(Cells(YKS + 1, XWeekday).value)
+                    If Len(cellVal) > 0 Then cellVal = cellVal & Chr(10)
+                    Cells(YKS + 1, XWeekday).value = cellVal & iStatus(0) & "(～" & Right(iStatus(2), 2) & ")"
+                End If
+            End If
+
+NextStatus:
+        Next i
+
+NextWeekday:
+    Next XWeekday
+
+    ' 詳細行の高さを自動調整
+    With Rows(YKS + 1)
+        .EntireRow.AutoFit
+        .Font.Size = 10
+    End With
+
+    ' 詳細行を1行挿入したため行カーソルを進める
+    YKS = YKS + 1
+
+End Sub
+
+Private Function ShouldPaintHoliday(YA As Long, HOLID As Date, arrSKDaicho As Variant) As Boolean
+    Dim Yjob As Variant
+    Yjob = arrSKDaicho(YA - 工程表.R最初行 + 1, 1)
+
+    ' 台帳行なし → 塗る
+    If Not (IsNumeric(Yjob) And Len(CStr(Yjob)) > 0) Then
+        ShouldPaintHoliday = True
+        Exit Function
+    End If
+
+    ' 予定日を取得（配制分は当該チームのみ）
+    Dim strJobS As String, strJobE As String
+    strJobS = GetTeamValue(CStr(SI.Cells(Yjob, 13).value), GetGroupByRow(CLng(Yjob)))
+    strJobE = GetTeamValue(CStr(SI.Cells(Yjob, 14).value), GetGroupByRow(CLng(Yjob)))
+
+    ' 未割当チーム（予定日なし）→ 塗る
+    If Not IsDate(strJobS) Or Not IsDate(strJobE) Then
+        ShouldPaintHoliday = True
+        Exit Function
+    End If
+
+    Dim jobSTD As Date, jobEND As Date
+    jobSTD = CDate(strJobS): jobEND = CDate(strJobE)
+
+    ' 休日出勤記録なし → 塗る
+    If Not ExistString(SI.Cells(Yjob, 21), "出勤," & CStr(HOLID)) Then
+        ShouldPaintHoliday = True
+        Exit Function
+    End If
+
+    ' 休日出勤記録あり、かつ予定期間外 → 記録削除して塗る
+    If HOLID < jobSTD Or jobEND < HOLID Then
+        SI.Cells(Yjob, 21).value = Replace(SI.Cells(Yjob, 21).value, "出勤," & CStr(HOLID) & "_", "")
+        ShouldPaintHoliday = True
+        Exit Function
+    End If
+
+    ' 休日出勤記録あり、かつ予定期間内 → 塗らない
+    ShouldPaintHoliday = False
+End Function
+
+Private Sub PaintHolidayCell(YA As Long, XDate As Long)
+    With Cells(YA, XDate).Interior
+        .Color = COLOR_GANTT_HOLIDAY
+        .TintAndShade = 0.5
+        .Pattern = xlSolid
+    End With
+End Sub
+
+Private Sub PaintHalfHolidayCell(YA As Long, XDate As Long, _
+                                  colorAM As String, colorPM As String, _
+                                  dblAM As Double, dblPM As Double)
+    With Cells(YA, XDate).Interior
+        .Pattern = xlPatternLinearGradient
+        .Gradient.Degree = 0
+        .Gradient.ColorStops.Clear
+    End With
+    With Cells(YA, XDate).Interior.Gradient.ColorStops.Add(0)
+        .Color = colorAM: .TintAndShade = dblAM
+    End With
+    With Cells(YA, XDate).Interior.Gradient.ColorStops.Add(0.5)
+        .Color = colorAM: .TintAndShade = dblAM
+    End With
+    With Cells(YA, XDate).Interior.Gradient.ColorStops.Add(0.51)
+        .Color = colorPM: .TintAndShade = dblPM
+    End With
+    With Cells(YA, XDate).Interior.Gradient.ColorStops.Add(1)
+        .Color = colorPM: .TintAndShade = dblPM
+    End With
+End Sub
+
+Private Sub GetHalfHolidayColors(code As Variant, HOLID As Date, _
+                                  jobSTD As Date, jobEND As Date, _
+                                  strToday As String, _
+                                  ByRef colorAM As String, ByRef colorPM As String)
+    Dim inRange As Boolean
+    inRange = (jobSTD <= HOLID And HOLID <= jobEND)
+    Dim colorWork As String
+    colorWork = IIf(strToday > CStr(jobEND), COLOR_GANTT_PASSED, COLOR_GANTT_RUNNING)
+
+    If code = "AM" Then
+        colorAM = COLOR_GANTT_HOLIDAY
+        colorPM = IIf(inRange, colorWork, COLOR_GANTT_WHITE)
+    Else
+        colorAM = IIf(inRange, colorWork, COLOR_GANTT_WHITE)
+        colorPM = COLOR_GANTT_HOLIDAY
+    End If
+End Sub
+
+Private Sub HOLIDAY()
+    Dim HOLID As Date, STAD As Date, ENDD As Date
+    Dim code As Variant
+    Dim fillcolorAM As String, fillcolorPM As String
+    Dim dblFillAM As Double, dblFillPM As Double
+    Dim YN As Long, YA As Long
+    Dim XDate As Long
+    Dim strHoliday As String, strToday As String
+    Dim Yjob As Variant
+    Dim strJobS As String, strJobE As String
+    Dim rngUnion As Range
+
+    STAD = CDate(SK.Cells(工程表.Rタイトル行, 工程表.X日付最初).value)
+    ENDD = CDate(SK.Cells(工程表.Rタイトル行, 工程表.X工数表最後).value)
+    YN = 処理データ.Y開始
+    strToday = SK.Cells(工程表.Rタイトル行, 工程表.X件名).value
+
+    ' ----------------------------------------------------------------
+    ' 日付行・曜日行の初期化 (一括書き込みに変更)
+    ' ----------------------------------------------------------------
+    ' 日付行: 2列目以降に =RC[-1]+1 を一括設定
+    Cells(工程表.Rタイトル行, 工程表.X日付最初 + 1) _
+        .Resize(1, DaysNumber - 1).FormulaR1C1 = "=RC[-1]+1"
+    ' 曜日行: 全列まとめて一括設定
+    Cells(工程表.R最初行 - 1, 工程表.X日付最初) _
+        .Resize(1, DaysNumber).FormulaR1C1 = "=""(""&TEXT(R[-1]C,""aaa"")&"")"""
+    Cells(工程表.R最初行 - 1, 工程表.X日付最初) _
+        .Resize(1, DaysNumber).Font.Size = 14
+
+    ' ----------------------------------------------------------------
+    ' SK 台帳行列を一括読み込み (ShouldPaintHoliday の COM アクセスを削減)
+    ' ----------------------------------------------------------------
+    Dim arrSKDaicho As Variant
+    arrSKDaicho = SK.Range( _
+        SK.Cells(工程表.R最初行, 工程表.X台帳行), _
+        SK.Cells(工程表.R最後行, 工程表.X台帳行)).value
+
+    ' ----------------------------------------------------------------
+    ' 休日リストをループ
+    ' ----------------------------------------------------------------
+    Do While SD.Cells(YN, 処理データ.COL_HOLIDAYLIST).value <> ""
+        strHoliday = SD.Cells(YN, 処理データ.COL_HOLIDAYLIST).value
+
+        If IsDate(strHoliday) Then
+            ' --------------------------------------------------
+            ' 終日休日 → Union でまとめて塗る
+            ' --------------------------------------------------
+            HOLID = CDate(strHoliday)
+            If HOLID >= STAD And HOLID <= ENDD Then
+                XDate = HOLID - STAD + 工程表.X日付最初
+                With Cells(工程表.R最初行 - 1, XDate)
+                    .FormulaR1C1 = "=""(""&TEXT(R[-1]C,""aaa"")&"")""&""休日"""
+                    .Font.Size = 11: .Font.Color = vbRed
+                End With
+                Cells(工程表.Rタイトル行, XDate).Font.Color = vbRed
+
+                Set rngUnion = Nothing
+                For YA = 工程表.R最初行 To 工程表.R最後行
+                    If ShouldPaintHoliday(YA, HOLID, arrSKDaicho) Then
+                        If rngUnion Is Nothing Then
+                            Set rngUnion = Cells(YA, XDate)
+                        Else
+                            Set rngUnion = Union(rngUnion, Cells(YA, XDate))
+                        End If
+                    End If
+                Next YA
+                If Not rngUnion Is Nothing Then
+                    With rngUnion.Interior
+                        .Color = COLOR_GANTT_HOLIDAY
+                        .TintAndShade = 0.5
+                        .Pattern = xlSolid
+                    End With
+                    Set rngUnion = Nothing
+                End If
+            End If
+
+        Else
+            ' --------------------------------------------------
+            ' 半休日 → セルごとにグラデーション塗り
+            ' --------------------------------------------------
+            HOLID = CDate(ExtractNumber(strHoliday))
+            If HOLID >= STAD And HOLID <= ENDD Then
+                code = ExtractAlphabet(strHoliday)
+                If code = "AM" Then
+                    dblFillAM = 0.5: dblFillPM = 0.1
+                Else
+                    dblFillAM = 0.1: dblFillPM = 0.5
+                End If
+                XDate = HOLID - STAD + 5
+                With Cells(工程表.R最初行 - 1, XDate)
+                    .FormulaR1C1 = "=""(""&TEXT(R[-1]C,""aaa"")&"")""&""" & code & "休"""
+                    .Font.Size = 11: .Font.Color = vbRed
+                End With
+                Cells(工程表.Rタイトル行, XDate).Font.Color = vbRed
+
+                For YA = 工程表.R最初行 To 工程表.R最後行
+                    If ShouldPaintHoliday(YA, HOLID, arrSKDaicho) Then
+                        Yjob = arrSKDaicho(YA - 工程表.R最初行 + 1, 1)
+                        If IsNumeric(Yjob) And Len(CStr(Yjob)) > 0 Then
+                            strJobS = GetTeamValue(CStr(SI.Cells(Yjob, 13).value), GetGroupByRow(CLng(Yjob)))
+                            strJobE = GetTeamValue(CStr(SI.Cells(Yjob, 14).value), GetGroupByRow(CLng(Yjob)))
+                            If IsDate(strJobS) And IsDate(strJobE) Then
+                                Call GetHalfHolidayColors(code, HOLID, CDate(strJobS), CDate(strJobE), strToday, fillcolorAM, fillcolorPM)
+                            Else
+                                ' 未割当チーム
+                                If code = "AM" Then
+                                    fillcolorAM = COLOR_GANTT_HOLIDAY: fillcolorPM = COLOR_GANTT_WHITE
+                                Else
+                                    fillcolorAM = COLOR_GANTT_WHITE: fillcolorPM = COLOR_GANTT_HOLIDAY
+                                End If
+                            End If
+                        Else
+                            ' 台帳行なし
+                            If code = "AM" Then
+                                fillcolorAM = COLOR_GANTT_HOLIDAY: fillcolorPM = COLOR_GANTT_WHITE
+                            Else
+                                fillcolorAM = COLOR_GANTT_WHITE: fillcolorPM = COLOR_GANTT_HOLIDAY
+                            End If
+                        End If
+                        Call PaintHalfHolidayCell(YA, XDate, fillcolorAM, fillcolorPM, dblFillAM, dblFillPM)
+                    End If
+                Next YA
+            End If
+        End If
+
+        YN = YN + 1
+    Loop
+
+    ' ----------------------------------------------------------------
+    ' 締め日マーク
+    ' ----------------------------------------------------------------
+    Dim lngLock As Long
+    Dim dtLock As Date
+    Dim lngLockLastRow As Long
+    Dim lngLockStartRow As Long
+
+    lngLockLastRow = SD.Cells(SD.Rows.Count, 処理データ.COL_LOCKDAYLIST).End(xlUp).row
+    lngLockStartRow = IIf(lngLockLastRow >= 12, lngLockLastRow - 11, 1)
+
+    For lngLock = lngLockStartRow To lngLockLastRow
+        If IsDate(SD.Cells(lngLock, 処理データ.COL_LOCKDAYLIST).value) Then
+            dtLock = CDate(SD.Cells(lngLock, 処理データ.COL_LOCKDAYLIST).value)
+            If dtLock >= STAD And dtLock <= ENDD Then
+                XDate = dtLock - STAD + 工程表.X日付最初
+                With Cells(工程表.R最初行 - 1, XDate)
+                    .FormulaR1C1 = "=""(""&TEXT(R[-1]C,""aaa"")&"")""&""締め日"""
+                    .Font.Size = 11
+                    .Font.Color = vbBlue
+                End With
+            End If
+        End If
+    Next lngLock
+    
+End Sub
+
+
+Private Sub 結合表示(ByRef blnMiwariateAri As Boolean)
+    Dim YINT As Long, y As Long
+    Dim SheetLastRow As Long
+    Dim SheetLastColumn As Long
+    Dim intSort As Integer
+    Dim rng As Range
+
+    YINT = 工程表.R最初行
+    intSort = 1
+    SheetLastRow = SK.Cells(Rows.Count, 1).End(xlUp).row
+    SheetLastColumn = Cells(工程表.R最初行 - 1, Columns.Count).End(xlToLeft).Column
+
+    '--------------------------------------------------------------
+    ' ループ1: グループ連番を付与する
+    '--------------------------------------------------------------
+    For y = YINT + 1 To SheetLastRow + 1
+        Cells(y - 1, 工程表.Xグループソート).value = intSort
+        If Cells(y - 1, 1) <> Cells(y, 1) Then
+            intSort = intSort + 1
+        End If
+    Next y
+
+    Range(Cells(YINT, 工程表.X作業内容), Cells(SheetLastRow, 工程表.X依頼者)).MergeCells = False
+
+    With SK.Sort
+        .SortFields.Clear
+        .SortFields.Add key:=SK.Cells(工程表.R最初行 - 1, 工程表.Xグループソート), Order:=xlAscending
+        .SortFields.Add key:=SK.Cells(工程表.R最初行 - 1, 工程表.X完了予定), Order:=xlAscending
+        .SetRange SK.Range(Cells(YINT, 工程表.Xタイトル最初), Cells(SheetLastRow, SheetLastColumn))
+        .Header = xlNo
+        .Apply
+    End With
+
+    '--------------------------------------------------------------
+    ' ループ2: 作業内容・依頼者セルを縦方向に結合する
+    '--------------------------------------------------------------
+    For y = YINT To SheetLastRow
+        If Cells(y, 工程表.X作業内容) = "" Then
+            If Cells(y, 1) <> "" Then
+                Cells(y, 工程表.X作業内容).Offset(-1, 0).Resize(2, 1).Merge
+                Cells(y, 工程表.X作業内容).Offset(-1, 1).Resize(2, 1).Merge
+                Cells(y, 工程表.X作業内容).Offset(-1, 2).Resize(2, 1).Merge
+            End If
+        End If
+    Next y
+
+    With Range(Cells(YINT, 工程表.Xタイトル最初), Cells(SheetLastRow, 工程表.X工数表最後))
+        .Font.Bold = False
+        .Borders(xlInsideHorizontal).LineStyle = xlContinuous
+    End With
+
+    '--------------------------------------------------------------
+    ' ループ4: 担当グループ列を縦結合しボーダーを設定する
+    '--------------------------------------------------------------
+    For y = 5 To SheetLastRow + 1
+        If Cells(y - 1, 1) <> Cells(y, 1) Then
+            Set rng = SK.Range(Cells(YINT, 1), Cells(y - 1, 1))
+
+            'まだ担当者がない作業をマークする
+            If Right(Trim(rng.Cells(1, 1).value), 2) = Right(Trim(HAI_GROUP_NAME), 2) Then
+                rng.Font.Color = RGB(0, 166, 81) 'vbGreen
+                blnMiwariateAri = True
+            End If
+
+            rng.Merge
+            rng.Borders(xlEdgeRight).Weight = xlMedium
+            With SK.Range(Cells(y - 1, 工程表.Xタイトル最初), Cells(y - 1, 工程表.X工数表最後)).Borders(xlEdgeBottom)
+                .LineStyle = xlContinuous
+                .Weight = xlThin
+                .ColorIndex = xlAutomatic
+            End With
+            YINT = y
+        End If
+    Next y
+
+End Sub
+
+Private Function NUMPAGES_PRINT() As Long
+    Dim t As Long
+    Dim pb As HPageBreak
+    t = 2
+    For Each pb In ActiveSheet.HPageBreaks
+        pb.Delete
+    Next
+    For Each pb In ActiveSheet.HPageBreaks
+        If Not (Cells(pb.Location.row, 工程表.X件名).value = "" And Cells(pb.Location.row + 1, 工程表.X件名).value = "") Then t = t + 2
+    Next
+    NUMPAGES_PRINT = t
+End Function
+
+'通常印刷
+Public Sub NORMAL_PRINT()
+    OptimizeCode_Begin
+    
+    Rows(工程表.R最初行 & ":" & 工程表.R最後行).RowHeight = 16
+    
+    Call KOUTEIMOJIFIT
+    Call KOUTEIPRINT
+    
+    Cells(1, 1).Select
+    ActiveWindow.ScrollColumn = 19
+    ActiveWindow.ScrollRow = 1
+    OptimizeCode_End
+End Sub
+
+'拡大印刷
+Public Sub LARGE_PRINT()
+    OptimizeCode_Begin
+
+    Rows(工程表.R最初行 & ":" & 工程表.R最後行).RowHeight = 35
+    
+    Call KOUTEIMOJIFIT
+    Call KOUTEIPRINT
+    
+    Rows(工程表.R最初行 & ":" & 工程表.R最後行).RowHeight = 16
+    
+    Cells(1, 1).Select
+    ActiveWindow.ScrollColumn = 19
+    ActiveWindow.ScrollRow = 1
+    OptimizeCode_End
+End Sub
+
+'PDF印刷
+Public Sub PDF_PRINT(Optional strFilePath As String = "")
+    OptimizeCode_Begin
+    
+    Rows(工程表.R最初行 & ":" & 工程表.R最後行).RowHeight = 16
+    
+    Call KOUTEIMOJIFIT
+    Call KOUTEIPDFPRINT(strFilePath)
+    
+    Cells(1, 1).Select
+    ActiveWindow.ScrollColumn = 19
+    ActiveWindow.ScrollRow = 1
+    OptimizeCode_End
+End Sub
+
+Public Sub KOUTEIPRINT()
+    Dim Page As Long, StartPage As Long, TotalPages As Long
+    
+    ' ページ設定 (PrintCommunication でプリンタ通信を最小化)
+    Application.PrintCommunication = False
+    With SK.PageSetup
+        .printArea = SK.Range( _
+            SK.Cells(1, 工程表.Xタイトル最初), _
+            SK.Cells(工程表.R最後行, 工程表.X印刷最後)).Address
+        .TopMargin = Application.InchesToPoints(0.5)
+        .LeftMargin = Application.InchesToPoints(0.2)
+        .RightMargin = Application.InchesToPoints(0)
+        .Zoom = 70
+    End With
+    Application.PrintCommunication = True
+    
+    ' 偶数ページのみ印刷
+    StartPage = 2
+    TotalPages = NUMPAGES_PRINT
+    For Page = StartPage To TotalPages Step 2
+        SK.PrintOut From:=Page, To:=Page, Copies:=1, Collate:=True
+    Next
+End Sub
+
+Public Sub KOUTEIPDFPRINT(Optional strFilePath As String = "")
+    Dim PDFfileName As String
+    Dim strFileName As String
+    Dim TempWorkbook As Workbook
+    Dim TempWorksheet As Worksheet
+    Dim SaveDialog As Variant
+    Dim SourceSheet As Worksheet
+    Dim lastRow As Long
+    
+    Set SourceSheet = ActiveSheet
+    lastRow = SourceSheet.Cells(SourceSheet.Rows.Count, 2).End(xlUp).row
+    
+    ' ファイル保存場所を選択
+    If Len(strFilePath) > 0 Then
+        PDFfileName = strFilePath
+    Else
+        strFileName = ReplaceSpaceToUnderscore(SourceSheet.Range("U1").Text)
+        SaveDialog = Application.GetSaveAsFilename( _
+            InitialFileName:=strFileName & "_" & Format(Now, "yyyymmdd_hhmmss") & ".pdf", _
+            FileFilter:="PDF Files (*.pdf), *.pdf", _
+            Title:="PDFファイルの保存場所を選択してください")
+        
+        If SaveDialog = False Then Exit Sub
+        PDFfileName = CStr(SaveDialog)
+    End If
+    
+    If Right(LCase(PDFfileName), 4) <> ".pdf" Then PDFfileName = PDFfileName & ".pdf"
+    
+    ' 一時ワークブック作成とデータコピー
+    Application.DisplayAlerts = False
+    Set TempWorkbook = Workbooks.Add
+    Set TempWorksheet = TempWorkbook.Worksheets(1)
+    
+    SourceSheet.Range(SourceSheet.Cells(1, 工程表.Xタイトル最初), _
+                      SourceSheet.Cells(lastRow, 工程表.X印刷最後)).Copy
+    TempWorksheet.Range("A1").PasteSpecial Paste:=xlPasteAll
+    Application.CutCopyMode = False
+    
+    ' 列 (E:R) を非表示
+    TempWorksheet.Range(TempWorksheet.Columns(工程表.X日付最初), _
+                        TempWorksheet.Columns(工程表.X件名 - 1)).EntireColumn.Hidden = True
+    
+    ' ページ設定 (PrintCommunication で一括適用 → プリンタドライバ通信を最小化)
+    Application.PrintCommunication = False
+    With TempWorksheet.PageSetup
+        .printArea = TempWorksheet.Range( _
+            TempWorksheet.Cells(1, 工程表.Xタイトル最初), _
+            TempWorksheet.Cells(lastRow, 工程表.X印刷最後)).Address
+        .Orientation = xlLandscape
+        .PaperSize = xlPaperA4
+        .TopMargin = Application.InchesToPoints(0.5)
+        .LeftMargin = Application.InchesToPoints(0.2)
+        .RightMargin = Application.InchesToPoints(0.1)
+        .Zoom = False
+        .FitToPagesWide = 1
+        .FitToPagesTall = False
+    End With
+    Application.PrintCommunication = True
+    
+    On Error GoTo ErrorHandler
+    
+    ' サーバー共有用の場合、承認待ち通知をクリア
+    Dim blnOpen As Boolean
+    If Len(strFilePath) > 0 Then
+        TempWorksheet.Cells(工程表.Rタイトル行 - 1, 工程表.X印刷最後 - 1).ClearContents
+        blnOpen = False
+    Else
+        blnOpen = True
+    End If
+    
+    ' PDF出力
+    TempWorkbook.ExportAsFixedFormat _
+        Type:=xlTypePDF, _
+        Filename:=PDFfileName, _
+        Quality:=xlQualityStandard, _
+        IgnorePrintAreas:=False, _
+        OpenAfterPublish:=blnOpen
+    
+    TempWorkbook.Close SaveChanges:=False
+    Application.DisplayAlerts = True
+    SourceSheet.Activate
+    Exit Sub
+    
+ErrorHandler:
+    If Not TempWorkbook Is Nothing Then TempWorkbook.Close SaveChanges:=False
+    Application.DisplayAlerts = True
+    Application.CutCopyMode = False
+    If Not SourceSheet Is Nothing Then SourceSheet.Activate
+    MsgBox "PDFファイルの保存中にエラーが発生しました：" & Err.Description, , _
+           vbCritical + vbOKOnly + vbSystemModal, "PDF印刷"
+End Sub
+
+Public Sub KOUTEIMOJIFIT()
+    Dim i As Long
+    Dim firstRow As Long
+    Dim lastRow As Long
+    Dim arrDaicho As Variant
+    Dim arrGroup As Variant
+    
+    firstRow = 工程表.R最初行
+    lastRow = 工程表.R最後行
+    
+    ' データ行全体のBoldをリセット (グループ先頭行のBold残りを解消)
+    SK.Cells(firstRow, 1).Resize(lastRow - firstRow + 1).EntireRow.Font.Bold = False
+    
+    ' フォント設定
+    With SK.Range(SK.Cells(firstRow, 19), SK.Cells(lastRow, 20)).Font
+        .NAME = "ＭＳ Ｐゴシック"
+        .Size = 11
+        .Strikethrough = False
+        .Superscript = False
+        .Subscript = False
+        .OutlineFont = False
+        .Shadow = False
+        .Underline = xlUnderlineStyleNone
+    End With
+    
+    ' データを配列へ取得
+    arrDaicho = SK.Range( _
+        SK.Cells(firstRow - 1, 工程表.X台帳行), _
+        SK.Cells(lastRow, 工程表.X台帳行)).Value2
+    arrGroup = SK.Range( _
+        SK.Cells(firstRow - 1, 工程表.Xグループソート), _
+        SK.Cells(lastRow, 工程表.Xグループソート)).Value2
+    
+    ' 条件一致行を配列に収集 (最大サイズで確保、ReDim Preserveを回避)
+    Dim arrRows() As Long
+    ReDim arrRows(1 To UBound(arrDaicho, 1))
+    Dim lngCount As Long
+    lngCount = 0
+    
+    For i = 2 To UBound(arrDaicho, 1)
+        If IsNumeric(arrDaicho(i, 1)) _
+        And arrDaicho(i, 1) = arrDaicho(i - 1, 1) _
+        And arrGroup(i, 1) = arrGroup(i - 1, 1) Then
+            lngCount = lngCount + 1
+            arrRows(lngCount) = firstRow + i - 1
+        End If
+    Next i
+    
+    If lngCount = 0 Then Exit Sub
+    
+    ' 連続行をまとめてアドレス生成 (例: "20:23,30:30,45:48")
+    Dim strAddr As String
+    Dim lngStart As Long
+    Dim lngEnd As Long
+    
+    lngStart = arrRows(1)
+    lngEnd = arrRows(1)
+    
+    For i = 2 To lngCount
+        If arrRows(i) = lngEnd + 1 Then
+            lngEnd = arrRows(i)
+        Else
+            If Len(strAddr) > 0 Then strAddr = strAddr & ","
+            strAddr = strAddr & lngStart & ":" & lngEnd
+            lngStart = arrRows(i)
+            lngEnd = arrRows(i)
+        End If
+    Next i
+    
+    If Len(strAddr) > 0 Then strAddr = strAddr & ","
+    strAddr = strAddr & lngStart & ":" & lngEnd
+    
+    ' Font.Size + AutoFit を1回で実行
+    Dim rngFit As Range
+    Set rngFit = SK.Range(strAddr)
+    rngFit.Font.Size = 10
+    rngFit.EntireRow.AutoFit
+    
+End Sub
+
+Private Sub AddTitles()
+    Cells(工程表.R最初行 - 1, 工程表.X台帳行).value = "台帳行"
+    Cells(工程表.R最初行 - 1, 工程表.X開始予定).value = "開始予定"
+    Cells(工程表.R最初行 - 1, 工程表.X完了予定).value = "完了予定"
+    Cells(工程表.R最初行 - 1, 工程表.Xグループソート).value = "グループソート"
+    Cells(工程表.R最初行 - 1, 工程表.X中断ノモ).value = "中断ノモ"
+End Sub
+
+Private Sub FILLCOLOR(yPoint As Long, xSTDPoint As Long, xEDDPoint As Long)
+    '現在の工程表示を消し
+    Range(Cells(yPoint, 工程表.X日付最初), Cells(yPoint, 工程表.X工数表最後)).Interior.ColorIndex = xlNone
+    '工程表示を作成
+    With Range(Cells(yPoint, xSTDPoint), Cells(yPoint, xEDDPoint)).Interior
+        .Color = COLOR_GANTT_RUNNING
+        .TintAndShade = 0.1
+        .Pattern = xlSolid
+    End With
+
+    Dim strNewSTAD As String
+    Dim strNewENDD As String
+    strNewSTAD = CStr(Cells(工程表.Rタイトル行, xSTDPoint).value)
+    strNewENDD = CStr(Cells(工程表.Rタイトル行, xEDDPoint).value)
+
+    ' 配制分 対応：担当列からチームを特定し、SetTeamValue で該当チームのみ更新する
+    If IsHaiSeibunOrder(Yfind) Then
+        Dim strGroup As String
+        strGroup = GetGroupFromSKRow(SK, yPoint)
+
+        SI.Cells(Yfind, 13).value = SetTeamValue(CStr(SI.Cells(Yfind, 13).value), strGroup, strNewSTAD)
+        SI.Cells(Yfind, 14).value = SetTeamValue(CStr(SI.Cells(Yfind, 14).value), strGroup, strNewENDD)
+        ' 該当チームの進捗のみクリア（相手チームのデータは保持）
+        SI.Cells(Yfind, 20).value = SetTeamValue(CStr(SI.Cells(Yfind, 20).value), strGroup, "")
+    Else
+        ' 通常（1チーム）：従来通りそのまま書き込む
+        SI.Cells(Yfind, 13).value = strNewSTAD
+        SI.Cells(Yfind, 14).value = strNewENDD
+        SI.Cells(Yfind, 20).value = ""
+    End If
+End Sub
+
+'データの作業
+Public Sub PROCESS_DATA()
+
+    Call ini_setup
+    
+    If ActiveSheet.NAME = "受付台帳" Then
+        Yfind = ActiveCell.row
+        If Yfind >= 受付台帳.R最初行 And Len(Cells(Yfind, 16)) > 0 Then
+            Range(Cells(Yfind, 1), Cells(Yfind, 19)).Select
+        Else
+            MsgBox "続行する前に、作業の行を選択してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Exit Sub
+        End If
+  
+    ElseIf ActiveSheet.NAME = "工程表" Then
+        Dim y As Long, X As Long
+        y = ActiveCell.row
+        X = Selection.Column
+        If Len(Cells(y, 工程表.X工数).value) <> 0 And X > 1 And y > 3 And Cells(y, 工程表.X作業内容) <> "" Then
+            Yfind = Cells(y, 工程表.X台帳行).value
+            Range(Cells(y, 工程表.X作業内容), Cells(y, 工程表.X工数表最後)).Select
+        Else
+            MsgBox "続行する前に、「作業内容」カラムを選択してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Exit Sub
+        End If
+    End If
+    
+    Frm_Data.Show
+End Sub
+
+'日報を入力
+Public Sub INPUT_WORKLOG()
+    Application.ScreenUpdating = False
+    Frm_0WorkLog.Show
+    Application.ScreenUpdating = True
+End Sub
+
+'休日出勤日を入力
+Public Sub INPUT_HOLIDAYWORK()
+    Application.ScreenUpdating = False
+    
+    Dim y As Long, X As Long
+    Dim YN As Long
+    Dim SECD As Date, STAD As Date, ENDD As Date, HOLID As Date
+    Dim FlgHoliday As Boolean
+    
+    YN = 処理データ.Y開始
+    y = ActiveCell.row
+    X = Selection.Column
+    
+    If Len(SK.Cells(y, 工程表.X工数).value) <> 0 And y > 3 Then
+        Yfind = SK.Cells(y, 工程表.X台帳行).value
+        SECD = DateValue(DateAdd("d", (X - 工程表.X日付最初), SK.Cells(工程表.Rタイトル行, 工程表.X日付最初).value))
+        STAD = DateValue(SI.Cells(Yfind, 13).value)
+        ENDD = DateValue(SI.Cells(Yfind, 14).value)
+        If y > 3 And Cells(y, 工程表.X作業内容) <> "" And STAD <= SECD And SECD <= ENDD Then
+            Do While SD.Cells(YN, 処理データ.COL_HOLIDAYLIST).value <> ""
+                HOLID = CDate(ExtractNumber(SD.Cells(YN, 処理データ.COL_HOLIDAYLIST).value))
+                If HOLID = SECD Then
+                    FlgHoliday = True
+                    Exit Do
+                End If
+                YN = YN + 1
+            Loop
+            If FlgHoliday Then
+                Call INPUT_MEMO("出勤," & CStr(SECD))
+            Else
+                MsgBox "選択された日付は休日ではないので、指定できません。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+            End If
+        Else
+            MsgBox "選択された日付は予定時間外ので、指定できません。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+        End If
+        Cells(y, X).Select
+    End If
+    Application.ScreenUpdating = True
+End Sub
+
+'作業完了情報を入力
+Public Sub INPUT_IRAI()
+
+    Call ini_setup
+    
+    If ActiveSheet.NAME = "受付台帳" Then
+        Yfind = ActiveCell.row
+        If Yfind >= 受付台帳.R最初行 And Len(Cells(Yfind, 16)) > 0 Then
+            Range(Cells(Yfind, 1), Cells(Yfind, 19)).Select
+            Dim ans As Integer
+            ans = MsgBox("選択している作業内容をコピーしますか？" & vbCrLf & vbCrLf & _
+                         "[はい]       →  作業内容をコピー" & vbCrLf & _
+                         "[いいえ]     →  新規依頼" & vbCrLf & _
+                         "[キャンセル] →  処理を中断する", _
+                         vbQuestion + vbYesNoCancel, "データ確認")
+            
+            With Frm_InputIrai
+            
+                If ans = vbYes Then
+                    .cmbShitsu.value = Cells(Yfind, 18).value       '所属部署
+                    .cmbOtherWork.value = Cells(Yfind, 3).value     '作業内容
+                    .txtSeiban.value = Cells(Yfind, 4).value        '製番
+                    .txtKenmei.value = Cells(Yfind, 5).value        '件名
+                    .cmbIraisha.value = Cells(Yfind, 11).value      '依頼者
+                    .dtpEndDate.value = Cells(Yfind, 7).value       '希望日
+                    .txtEndHour.value = Cells(Yfind, 9).value       '発注工数
+                ElseIf ans = vbNo Then
+                    .cmbShitsu.value = ""
+                    .cmbOtherWork.value = ""
+                    .txtSeiban.value = ""
+                    .txtKenmei.value = ""
+                    .cmbIraisha.value = ""
+                    .dtpEndDate.value = Now
+                    .txtEndHour.value = ""
+                Else
+                    Exit Sub
+                End If
+            
+            End With
+            
+        Else
+        
+        End If
+        
+        OptimizeCode_Begin
+        
+        ' シート保護を解除
+        Call SetLockSheet(SI, False)
+        
+        Frm_InputIrai.Show
+        
+        ' ADMIN以外用の処理
+        If Not HasRole(ROLE_ADMIN) Then
+        
+            ' シートを保護
+            Call SetLockSheet(SI, True)
+            
+        End If
+        
+        OptimizeCode_End
+        
+    End If
+End Sub
+
+'作業完了情報を入力
+Public Sub INPUT_FINISH()
+
+    Call ini_setup
+    
+    If flgShowAll = False Then
+        MsgBox "FEVツール(個人)ファイルの起動時にエラーが発生しました。" + vbCrLf + _
+                "再起動してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Exit Sub
+    End If
+    
+    If Not CheckIsAdmin(False) Then
+        If IsTodayInLockList Then
+            MsgBox "本日（" & Format(Now, "yyyy/mm/dd") & "）は月次締め日のため、" + vbCrLf + _
+                    "作業完了の処理は実行できません。" + vbCrLf + _
+                    "明日以降に実施してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Exit Sub
+        End If
+    End If
+    
+    If flgDevTest = False Then
+        If FoldaChk(True) = False Then Exit Sub
+    End If
+    '使用中のユーザー名
+    If Len(userNamePC) = 0 Then userNamePC = ChkUserName
+    
+    OptimizeCode_Begin
+
+    ' シート保護を解除
+    Call SetLockSheet(SI, False)
+    
+    If ActiveSheet.NAME = "受付台帳" Then
+        Yfind = ActiveCell.row
+        If Yfind >= 受付台帳.R最初行 And (Cells(Yfind, 17) = "発注_受付済" Or Cells(Yfind, 17) = "変更_受付済") Then
+            Range(Cells(Yfind, 1), Cells(Yfind, 19)).Select
+        Else
+            GoTo ExitHandle
+        End If
+        
+    ElseIf ActiveSheet.NAME = "工程表" Then
+        Dim y As Long, X As Long
+        y = ActiveCell.row
+        X = Selection.Column
+        If Len(Cells(y, 工程表.X工数).value) <> 0 And X > 1 And y > 3 And Cells(y, 工程表.X作業内容) <> "" Then
+            Yfind = Cells(y, 工程表.X台帳行).value
+            Range(Cells(y, 工程表.X作業内容), Cells(y, 工程表.X工数表最後)).Select
+        Else
+            MsgBox "続行する前に、「作業内容」カラムを選択してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+            GoTo ExitHandle
+        End If
+        
+    End If
+    
+    If Len(SI.Cells(Yfind, 12).value) <> 0 Then
+        Dim OrderNumber As String
+        OrderNumber = Trim(SI.Cells(Yfind, 16).Text)
+        If Left(OrderNumber, 3) = ORDERNUMBER_KEY1 Then
+            If CheckUpdatedOrderNumber(OrderNumber) Then
+                MsgBox "この発注は日本側で更新されています。" + vbCrLf + vbCrLf + _
+                        "再度データロードしてご確認ください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+                GoTo ExitHandle
+            End If
+        End If
+    
+        Frm_InputFinish.Show
+    Else
+        MsgBox "作業完了前に、担当者を選択してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+    End If
+    
+ExitHandle:
+
+    ' ADMIN以外用の処理
+    If Not HasRole(ROLE_ADMIN) Then
+    
+        ' シートを保護
+        Call SetLockSheet(SI, True)
+        
+    End If
+    
+    OptimizeCode_End
+End Sub
+
+'メモを記入
+Public Sub INPUT_MEMO(val_InputMemo As String)
+    OptimizeCode_Begin
+
+    Dim y As Long, X As Long
+    Dim i As Long
+    y = ActiveCell.row
+    X = Selection.Column
+    
+    If Len(SK.Cells(y, 工程表.X依頼者).value) <> 0 And X > 1 And y > 3 Then
+        Yfind = SK.Cells(y, 工程表.X台帳行).value
+        If ExistString(SI.Cells(Yfind, 21), val_InputMemo) = False Then
+            SI.Cells(Yfind, 21).value = SI.Cells(Yfind, 21).value & val_InputMemo & "_"
+        Else
+            SI.Cells(Yfind, 21).value = Replace(SI.Cells(Yfind, 21).value, val_InputMemo & "_", "")
+        End If
+    
+        '工程表シートのロード
+        Call RUNKOTEI
+
+        y = FindKoteiRow(Yfind, y)
+        Cells(y, X).Select
+    Else
+        MsgBox "続行する前に、「作業内容」カラムを選択してください。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+    End If
+    OptimizeCode_End
+End Sub
+
+'クリア工程
+Public Sub CLEAR_KOUTEI()
+    OptimizeCode_Begin
+    Dim y As Long, X As Long
+    Dim i As Long
+    y = ActiveCell.row
+    X = Selection.Column
+    If X > 1 And Cells(y, 工程表.X作業内容) <> "" Then
+        Yfind = SK.Cells(y, 工程表.X台帳行).value
+        If MsgBox("この内容を削除します。" + vbCrLf + "よろしいでしょうか?", vbQuestion + vbOKCancel + vbSystemModal, "確認") = vbOK Then
+            If y > 3 Then
+                SI.Cells(Yfind, 13).value = ""
+                SI.Cells(Yfind, 14).value = ""
+                SI.Cells(Yfind, 20).value = ""
+                '工程表シートのロード
+                Call RUNKOTEI
+                
+                y = FindKoteiRow(Yfind, y)
+                SK.Range(Cells(y, 工程表.X日付最初), Cells(y, 工程表.X工数表最後)).Select
+            End If
+        End If
+    End If
+    OptimizeCode_End
+End Sub
+
+Private Function SHOW_OFFDATEPEOPLE(Group As String, YKS As Long, strName As String, dirInsertRow As Integer, groupConfig As Object) As Boolean
+    'If Insert row above: dirInsertRow = -1 / Insert row below: dirInsertRow = 0
+    Dim foundRng As Range
+    Dim rngOff As String
+    Dim today As Date, lastdate As Date
+    Dim Workoff, iWorkoff
+    Dim i As Long, j As Long, XWeekday As Long, tempYKS As Long
+    Dim i_save As Long
+    Dim idate As Date, StDay As Date, edday As Date
+
+    SHOW_OFFDATEPEOPLE = False
+
+    Set foundRng = SD.Range(SD.Range(groupConfig(Group)).Address(RowAbsolute:=True, ColumnAbsolute:=True)).Find(strName)
+
+    If foundRng Is Nothing Then Exit Function
+
+    '各メンバーの休暇
+    rngOff = foundRng.Offset(0, 処理データ.OFFSET_YASUMI - 処理データ.OFFSET_NAMEJP).Address
+
+    If Len(SD.Range(rngOff).value) > 0 And flgPeople <> strName Then
+        'Check Offdate < Today
+        lastdate = Empty
+        Workoff = Split(SD.Range(rngOff).value, vbCrLf)
+        For i = 0 To UBound(Workoff)
+            iWorkoff = Split(Workoff(i), ",")
+            For j = 0 To UBound(iWorkoff)
+                If IsDate(iWorkoff(j)) Then
+                    If DateDiff("d", lastdate, iWorkoff(j)) > 0 Then
+                        lastdate = iWorkoff(j)
+                    End If
+                End If
+            Next
+        Next
+        today = DateValue(Format(year(Date) & "/" & Month(Date) & "/" & Day(Date), "yyyy/mm/dd"))
+        If DateDiff("d", lastdate, today) > 0 Then
+            Exit Function
+        End If
+
+        'Show Offdate
+        flgPeople = strName
+        If Cells(YKS, 工程表.X作業内容).MergeCells Then
+            tempYKS = YKS - 1
+        Else
+            tempYKS = YKS
+        End If
+
+        ' 行挿入処理 (Select不要)
+        If dirInsertRow = -1 Then
+            Cells(tempYKS, 工程表.X作業内容).EntireRow.Insert
+            Cells(tempYKS, 工程表.X作業内容).Offset(1, 0).EntireRow.Copy _
+                Cells(tempYKS, 工程表.X作業内容).EntireRow
+        ElseIf dirInsertRow = 0 Then
+            Cells(tempYKS + dirInsertRow, 1).value = Group & strName
+        End If
+
+        Range(Cells(tempYKS, 工程表.X日付最初), Cells(tempYKS, 工程表.X工数表最後)).Borders(xlEdgeTop).Weight = xlHairline
+
+        ' 不在日行の初期化 (Selection不要)
+        With Range(Cells(tempYKS, 工程表.X作業内容), Cells(tempYKS, 工程表.X工数表最後))
+            .ClearContents
+            .Interior.Color = xlNone
+            .Font.Color = vbRed
+            .ShrinkToFit = True
+        End With
+        Cells(tempYKS, 工程表.X作業内容).value = "<不在日>"
+        Cells(tempYKS, 工程表.X開始予定).value = 1
+        Cells(tempYKS, 工程表.X完了予定).value = 0
+
+        Workoff = Split(SD.Range(rngOff).value, vbCrLf)
+        For i = 0 To UBound(Workoff)
+            iWorkoff = Split(Workoff(i), ",")
+            i_save = i
+            For XWeekday = 工程表.X日付最初 To 工程表.X工数表最後
+                idate = DateValue(DateAdd("d", XWeekday, Cells(工程表.Rタイトル行, 工程表.X日付最初).value))
+
+                StDay = DateValue(iWorkoff(0))
+                With Cells(tempYKS, XWeekday + 5)
+                    If Len(iWorkoff(2)) > 0 Then
+                        edday = DateValue(iWorkoff(2))
+                        If StDay <= idate And idate <= edday Then
+                            .Borders(xlDiagonalUp).LineStyle = xlContinuous
+                            .Borders(xlDiagonalUp).Color = vbRed
+                            .Borders(xlDiagonalUp).TintAndShade = 0.25
+                            .Borders(xlDiagonalUp).Weight = xlHairline
+
+                            If i_save = i Then
+                                If GetArrLength(iWorkoff) > 4 Then
+                                    .value = CStr(iWorkoff(4)) & "   "
+                                Else
+                                    .value = "休暇" & "   "
+                                End If
+                            ElseIf (XWeekday + 5) = 工程表.X件名 Then
+                                ' ★ 追加: 休暇開始日が本日より前 (先頭の日付列がスクロールで隠れる) 場合、
+                                '   最初に見える列 (X件名 = 本日の列 / ScrollColumn = 19) にも休暇理由を表示する
+                                If GetArrLength(iWorkoff) > 4 Then
+                                    .value = CStr(iWorkoff(4)) & "   "
+                                Else
+                                    .value = "休暇" & "   "
+                                End If
+                            End If
+                            If StDay = idate And Len(CStr(iWorkoff(1))) > 0 Then
+                                .value = .value & CStr(iWorkoff(1))
+                            ElseIf idate = edday And Len(CStr(iWorkoff(3))) > 0 Then
+                                .value = .value & CStr(iWorkoff(3))
+                            End If
+                            .VerticalAlignment = xlTop
+                            .HorizontalAlignment = xlLeft
+                            If Len(.value) > 2 Then
+                                .HorizontalAlignment = xlLeft
+                            Else
+                                .HorizontalAlignment = xlRight
+                            End If
+                            i_save = i_save + 1
+                        End If
+                    Else
+                        If StDay = idate Then
+                            .Borders(xlDiagonalUp).LineStyle = xlContinuous
+                            .Borders(xlDiagonalUp).Color = vbRed
+                            .Borders(xlDiagonalUp).TintAndShade = 0.25
+                            .Borders(xlDiagonalUp).Weight = xlHairline
+
+                            If i_save = i Then
+                                If GetArrLength(iWorkoff) > 4 Then
+                                    .value = CStr(iWorkoff(4)) & "   "
+                                Else
+                                    .value = "休暇" & "   "
+                                End If
+                            End If
+                            If Len(CStr(iWorkoff(1))) > 0 Then
+                                .value = .value & CStr(iWorkoff(1))
+                            End If
+                            .VerticalAlignment = xlTop
+                            .HorizontalAlignment = xlLeft
+                            If Len(.value) > 2 Then
+                                .HorizontalAlignment = xlLeft
+                            Else
+                                .HorizontalAlignment = xlRight
+                            End If
+                            i_save = i_save + 1
+                        End If
+                    End If
+                End With
+            Next XWeekday
+        Next
+        If dirInsertRow = -1 Then YKS = YKS + 1
+
+        SHOW_OFFDATEPEOPLE = True
+    End If
+
+End Function
+
+Public Function CHK_OFFDATEPEOPLE(strDate As String) As Integer
+    '休み
+    Dim HOLID As Date, DATED As Date
+    Dim YN As Long, YA As Long
+    Dim strHoliday As String
+    
+    CHK_OFFDATEPEOPLE = 0 '出勤日の場合
+    DATED = CDate(strDate)
+    
+    YN = 処理データ.Y開始
+    Do While SD.Cells(YN, 処理データ.COL_HOLIDAYLIST).value <> ""
+        strHoliday = SD.Cells(YN, 処理データ.COL_HOLIDAYLIST).value
+        If IsDate(strHoliday) Then
+            HOLID = CDate(strHoliday)
+            If HOLID = DATED Then
+                CHK_OFFDATEPEOPLE = 1 '休日の場合
+                Exit Do
+            End If
+        Else
+            HOLID = CDate(ExtractNumber(strHoliday))
+            If HOLID = DATED Then
+                CHK_OFFDATEPEOPLE = 2 '半休日の場合(AM/PM文字がある）
+                Exit Do
+            End If
+        End If
+        YN = YN + 1
+    Loop
+End Function
+
+'==============================================================
+' プロシージャ: SORT_SAGYOUPEOPLE
+' 機能    : 作業担当者リストを指定した順序でソートする（超高速版）
+' ・グループ順序: 配Gr → 制分Gr → 開発Gr
+' ・グループ内：Single → Multi(+)
+' ・Multiは各グループの最後へ
+
+'==============================================================
+Public Sub SORT_SAGYOUPEOPLE(StartRange As Range, SortRange As Range)
+
+    Dim cfg As Object
+    Set cfg = GetGroupConfig()
+    
+    Dim dictPriority As Object
+    Set dictPriority = CreateObject("Scripting.Dictionary")
+    dictPriority.CompareMode = 1
+    
+    Dim rngMembers As Range, rMember As Range
+    Dim varKey As Variant
+    Dim memberIndex As Long
+    Dim strName As String
+    
+    '==============================
+    '① 辞書構築（変更なし）
+    '==============================
+    For Each varKey In cfg.keys
+        
+        On Error Resume Next
+        Set rngMembers = ThisWorkbook.Names(cfg(varKey)).RefersToRange
+        On Error GoTo 0
+        
+        If Not rngMembers Is Nothing Then
+            
+            memberIndex = 1
+            
+            For Each rMember In rngMembers.Cells
+                strName = Trim$(rMember.value)
+                If strName <> "" Then
+                    dictPriority(strName) = memberIndex
+                    memberIndex = memberIndex + 1
+                End If
+            Next rMember
+            
+        End If
+        
+    Next varKey
+
+    '==============================
+    '② データ読み込み
+    '==============================
+    Dim rngTarget As Range
+    Set rngTarget = SD.Range("SD_SAGYOUPEOPLE")
+    
+    Dim arrVals As Variant
+    arrVals = rngTarget.value
+    
+    Dim arrKeys() As String
+    Dim r As Long, lngRows As Long
+    
+    lngRows = UBound(arrVals, 1)
+    ReDim arrKeys(1 To lngRows, 1 To 1)
+    
+    Dim grp As Long, ord As Long
+    Dim isMulti As Boolean
+    Dim pureName As String
+    
+    '==============================
+    '③ KEY生成（最適化済）
+    '==============================
+    For r = 1 To lngRows
+        
+        strName = Trim$(arrVals(r, 1))
+        
+        '--- group（inline化）---
+        If InStr(strName, HAI_GROUP_NAME) > 0 Then
+            grp = 1
+        ElseIf InStr(strName, SEIBUN_GROUP_NAME) > 0 Then
+            grp = 2
+        ElseIf InStr(strName, DEV_GROUP_NAME) > 0 Then
+            grp = 3
+        Else
+            grp = 9
+        End If
+        
+        '--- multi ---
+        isMulti = (InStr(strName, "+") > 0)
+        
+        '--- name extract（軽量版）---
+        pureName = strName
+        pureName = Replace(pureName, HAI_GROUP_NAME, "")
+        pureName = Replace(pureName, SEIBUN_GROUP_NAME, "")
+        pureName = Replace(pureName, DEV_GROUP_NAME, "")
+        pureName = Replace(pureName, "(V)", "")
+        
+        If InStr(pureName, "+") > 0 Then
+            pureName = Left$(pureName, InStr(pureName, "+") - 1)
+        End If
+        
+        pureName = Trim$(pureName)
+        
+        '--- order ---
+        If dictPriority.Exists(pureName) Then
+            ord = dictPriority(pureName)
+        Else
+            ord = 999
+        End If
+        
+        '--- KEY（Formatなし！）---
+        arrKeys(r, 1) = _
+            Right$("0" & grp, 2) & "_" & _
+            IIf(isMulti, "1", "0") & "_" & _
+            Right$("00" & ord, 3) & "|" & _
+            strName
+            
+    Next r
+    
+    '==============================
+    '④ ソート
+    '==============================
+    rngTarget.value = arrKeys
+    
+    StartRange.Sort _
+        Key1:=SortRange, _
+        Order1:=xlAscending, _
+        Header:=xlNo
+    
+    '==============================
+    '⑤ 復元（Split削除）
+    '==============================
+    Dim arrSorted As Variant
+    arrSorted = rngTarget.value
+    
+    For r = 1 To lngRows
+        strName = arrSorted(r, 1)
+        arrVals(r, 1) = Mid$(strName, InStr(strName, "|") + 1)
+    Next r
+    
+    rngTarget.value = arrVals
+
+End Sub
+
+'グループ判定（最重要）
+Private Function GetGroupFromText(val As String) As Long
+
+    If InStr(val, HAI_GROUP_NAME) > 0 Then
+        GetGroupFromText = 1
+    ElseIf InStr(val, SEIBUN_GROUP_NAME) > 0 Then
+        GetGroupFromText = 2
+    ElseIf InStr(val, DEV_GROUP_NAME) > 0 Then
+        GetGroupFromText = 3
+    Else
+        GetGroupFromText = 9
+    End If
+
+End Function
+
+'名前を高速抽出（超重要）
+Private Function ExtractNameFast(val As String) As String
+
+    Dim tmp As String
+    
+    tmp = Replace(val, HAI_GROUP_NAME, "")
+    tmp = Replace(tmp, SEIBUN_GROUP_NAME, "")
+    tmp = Replace(tmp, DEV_GROUP_NAME, "")
+    
+    tmp = Replace(tmp, "(V)", "")
+    
+    If InStr(tmp, "+") > 0 Then
+        tmp = Split(tmp, "+")(0)
+    End If
+    
+    ExtractNameFast = Trim$(tmp)
+
+End Function
+
+Public Function SUMBYTEAM(ws As Worksheet, strTeam As String) As Double
+    Dim dblTotal As Double
+    Dim i        As Long
+
+    ' 2列を一括読み込み (担当列 + 工数列)
+    Dim arrData As Variant
+    arrData = ws.Range( _
+        ws.Cells(工程表.R最初行, 工程表.X担当), _
+        ws.Cells(工程表.R最後行, 工程表.X工数)).value
+
+    dblTotal = 0
+    For i = 1 To UBound(arrData, 1)
+        ' 列1にstrTeamが含まれる かつ 列3(工数)が空でない
+        If InStr(1, CStr(arrData(i, 工程表.X担当)), strTeam) > 0 And _
+           Not IsValueEmpty(arrData(i, 工程表.X工数)) Then
+            dblTotal = dblTotal + 1
+        End If
+    Next i
+
+    SUMBYTEAM = dblTotal
+End Function
+
+Public Function SelectFolderToDownload(strFolderPath As String) As String
+    Dim Response
+    Dim fso As Object
+    Dim STATUS As Variant
+
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    If Not fso.FolderExists(strFolderPath) Then
+        Response = MsgBox("下記フォルダが見つかりません。" + vbCrLf + vbCrLf + strFolderPath + vbCrLf + vbCrLf + "作成しますか？", vbExclamation + vbYesNo + vbSystemModal, "注意")
+        If Response <> vbYes Then Exit Function
+        On Error Resume Next
+        Call MkDirIfNotExist(strFolderPath)
+        On Error GoTo 0
+    End If
+
+    Call CurrentFolder_Change(strFolderPath)
+
+    With Application.FileDialog(msoFileDialogFolderPicker)
+        .AllowMultiSelect = False
+        .InitialFileName = strFolderPath
+        .Title = "ダウンロードするフォルダーを選択"
+        STATUS = .Show
+
+        If STATUS = -1 Then
+            SelectFolderToDownload = .SelectedItems(1)
+        End If
+    End With
+    
+ErrCreateFolder:
+    Set fso = Nothing
+End Function
+
+Private Function IsYAExists(arr() As String, k As Integer, YA As Long) As Boolean
+    Dim i As Integer
+    If k = 0 Then
+        IsYAExists = False
+        Exit Function
+    End If
+    For i = 0 To k - 1
+        If CStr(arr(i)) = CStr(YA) Then
+            IsYAExists = True
+            Exit Function
+        End If
+    Next i
+    IsYAExists = False
+End Function
+
+Private Sub AddStar(arrYA() As String)
+    ' 後方互換用（直接呼び出し不要になったが残置）
+    Call AddStarOrdered(arrYA, arrYA, arrYA, True)
+End Sub
+
+'==============================================================
+' AddStarOrdered ? ※ を全種類まとめてシート表示順で連番付け
+'
+' 対象 YA の集合:
+'   blnIndividual=True かつ arrYA 初期化済み → 複数担当行（個人表示時のみ）
+'   arrHS  → 配制分行（常に対象）
+'   arrSP  → Support Team Mode 行（常に対象）
+'
+' 処理:
+'   ① 対象 YA を dictTarget に集める
+'   ② SK を上→下に走査、初登場 YA に starNum を割り当て dictOrder へ
+'   ③ SK を再走査、※ と col30 を書き込む（既存の ※ テキストを先にクリア）
+'==============================================================
+Private Sub AddStarOrdered(arrYA() As String, arrHS() As String, arrSP() As String, _
+                            Optional blnIndividual As Boolean = False)
+    Dim dictTarget As Object
+    Set dictTarget = CreateObject("Scripting.Dictionary")
+    dictTarget.CompareMode = 0
+
+    Dim k As Long
+
+    ' arrYA は 個人表示モードの場合のみ対象
+    If blnIndividual And Not IsArrayEmpty(arrYA) Then
+        For k = 0 To UBound(arrYA)
+            If Not dictTarget.Exists(arrYA(k)) Then dictTarget.Add arrYA(k), True
+        Next k
+    End If
+    If Not IsArrayEmpty(arrHS) Then
+        For k = 0 To UBound(arrHS)
+            If Not dictTarget.Exists(arrHS(k)) Then dictTarget.Add arrHS(k), True
+        Next k
+    End If
+    If Not IsArrayEmpty(arrSP) Then
+        For k = 0 To UBound(arrSP)
+            If Not dictTarget.Exists(arrSP(k)) Then dictTarget.Add arrSP(k), True
+        Next k
+    End If
+
+    If dictTarget.Count = 0 Then GoTo Cleanup
+
+    ' ② SK 上→下走査 → 初登場 YA に番号割り当て
+    Dim dictOrder As Object
+    Set dictOrder = CreateObject("Scripting.Dictionary")
+    dictOrder.CompareMode = 0
+
+    Dim lastRow As Long
+    Dim starNum As Long
+    Dim i As Long
+    Dim strYA As String
+
+    starNum = 0
+
+    With SK
+        lastRow = Cells(.Rows.Count, 工程表.X台帳行).End(xlUp).row
+
+        For i = 工程表.R最初行 To lastRow
+            strYA = CStr(.Cells(i, 工程表.X台帳行).value)
+            If Len(strYA) = 0 Or strYA = "0" Then GoTo NextRow1
+            If dictTarget.Exists(strYA) And Not dictOrder.Exists(strYA) Then
+                ' X作業内容 が有効な行のみを「初登場」とみなす（不在日・詳細行を除外）
+                Dim strSagyoChk As String
+                strSagyoChk = CStr(.Cells(i, 工程表.X作業内容).value)
+                If InStr(strSagyoChk, "<") = 0 And Len(Trim(strSagyoChk)) > 0 Then
+                    starNum = starNum + 1
+                    dictOrder.Add strYA, starNum
+                End If
+            End If
+NextRow1:
+        Next i
+
+        ' ③ SK 再走査 → ※ と col30 書き込み
+        For i = 工程表.R最初行 To lastRow
+            strYA = CStr(.Cells(i, 工程表.X台帳行).value)
+            If Not dictOrder.Exists(strYA) Then GoTo NextRow2
+
+            Dim strSagyoVal As String
+            Dim rngMerge As Range
+            Set rngMerge = .Cells(i, 工程表.X作業内容).MergeArea.Cells(1, 1)
+            strSagyoVal = CStr(rngMerge.value)
+
+            ' 不在日・詳細行はスキップ
+            If InStr(strSagyoVal, "<") > 0 Or Len(Trim(strSagyoVal)) = 0 Then GoTo NextRow2
+
+            ' 既存の " ※n" テキストを除去してから付け直す
+            Dim lngStarPos As Long
+            lngStarPos = InStr(strSagyoVal, " ※")
+            If lngStarPos > 0 Then strSagyoVal = Left(strSagyoVal, lngStarPos - 1)
+
+            rngMerge.value = strSagyoVal & " ※" & dictOrder(strYA)
+            .Cells(i, 工程表.Xグループメンバー).value = _
+                GetAllNamesFromCell(CStr(SI.Cells(CLng(strYA), 12).value))
+            .Cells(i, 工程表.Xグループメンバー).Font.Size = 9
+NextRow2:
+        Next i
+    End With
+
+Cleanup:
+    Set dictTarget = Nothing
+    Set dictOrder = Nothing
+End Sub
+
+Private Function Break_Did(Break As Boolean) As Long
+    If Break = True Then
+        Break_Did = 1
+    Else
+        Break_Did = 0
+    End If
+End Function
+
+' Space (空白) を区切り文字として名前を抽出する関数
+Public Function ExtractName(ByVal fullString As String) As String
+    Dim iSpacePos As Long
+    Dim sTemp As String
+    
+    sTemp = Trim(fullString)
+    
+    ' 最初の空白の位置を検索
+    iSpacePos = InStr(1, sTemp, " ")
+    
+    If iSpacePos > 0 Then
+        ' 空白以降の文字列を取得
+        ExtractName = Trim(Mid(sTemp, iSpacePos + 1))
+    Else
+        ExtractName = "" 'sTemp
+    End If
+End Function
+
+Public Function ExtractNumber(rCell As Variant)
+    Dim lCount As Long
+    Dim sText As String
+    Dim lNum As String
+    sText = rCell
+    For lCount = Len(sText) To 1 Step -1
+        If IsNumeric(Mid(sText, lCount, 1)) = True Or Mid(sText, lCount, 1) = "/" Then
+            lNum = Mid(sText, lCount, 1) & lNum
+        End If
+    Next lCount
+    ExtractNumber = lNum
+End Function
+
+Public Function ExtractAlphabet(rCell As Variant)
+    Dim lCount As Long
+    Dim sText As String
+    Dim lNum As String
+    sText = rCell
+    For lCount = Len(sText) To 1 Step -1
+        If IsLetter(Mid(sText, lCount, 1)) Then
+            lNum = Mid(sText, lCount, 1) & lNum
+        End If
+    Next lCount
+    ExtractAlphabet = lNum
+End Function
+
+Public Function IsLetter(strValue As String) As Boolean
+    Dim intPos As Integer
+    For intPos = 1 To Len(strValue)
+        Select Case Asc(Mid(strValue, intPos, 1))
+            Case 65 To 90, 97 To 122
+                IsLetter = True
+            Case Else
+                IsLetter = False
+                Exit For
+        End Select
+    Next
+End Function
+
+Public Function ExistString(dirRange As Range, valWord As String) As Boolean
+    If InStr(1, dirRange.value, valWord) > 0 Then
+        ExistString = True
+    Else
+        ExistString = False
+    End If
+End Function
+
+Public Function GetArrLength(A As Variant) As Long
+   If IsEmpty(A) Then
+      GetArrLength = 0
+   Else
+      GetArrLength = UBound(A) - LBound(A) + 1
+   End If
+End Function

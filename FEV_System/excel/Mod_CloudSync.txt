@@ -1,0 +1,1189 @@
+﻿'================================================================================
+'  Mod_CloudSync.bas
+'  フォルダを選択 → ZIP圧縮 → Google Drive アップロード → 共有リンク取得
+'
+'  認証方式: Service Account (JWT RS256 → OAuth2 Bearer Token)
+'    - サービスアカウントJSONファイル: fso.BuildPath(fileDic("FEV同期INIsvr"), "fev-gdrive-sync.json")
+'    - ユーザー操作・ブラウザ不要、トークンはセッション内キャッシュ
+'
+'  動作環境:
+'    - Windows 7+ / Excel 2016+
+'    - Google Cloud Console のサービスアカウント + Drive API 有効化
+'    - 追加参照設定不要
+'================================================================================
+Option Explicit
+
+' ── Service Account トークンキャッシュ
+Private m_sSaToken  As String   ' キャッシュ済みアクセストークン
+Private m_dSaExpiry As Double   ' 有効期限（Now() 基準の Double）
+
+
+' ログファイルパス（UploadFolderToDrive 開始時にセット、各関数で共有）
+Private m_sLogFile As String
+
+'================================================================================
+'  アップロード進捗ヘルパー
+'  pct  : 0-100 の進捗率
+'  sMsg : lbStatus に表示するメッセージ（Frm_Progress の Caption にも反映）
+'================================================================================
+Private Sub UploadProgress(pct As Integer, sMsg As String)
+    ' Frm_Data ステータスラベル更新
+    Frm_Data.lbStatus.Caption = sMsg
+    ' Frm_Progress 進捗バー更新
+    With Frm_Progress
+        .ProgressBar1.value = pct
+        .FrameRun.Caption = pct & "% 完了  ―  " & sMsg
+    End With
+    DoEvents
+End Sub
+
+'================================================================================
+'  メイン処理 ― ボタンクリックでこのマクロを呼び出す
+'================================================================================
+Public Function UploadFolderToDrive(sFolder As String) As String
+    Dim sZipPath      As String
+    Dim sToken        As String
+    Dim sFileId       As String
+    Dim sShareLink    As String
+    Dim strSyncName   As String
+    Dim strStatus     As String
+    Dim strFileSize   As String
+    Dim strFolderSize As String
+
+    UploadFolderToDrive = ""
+    strSyncName = "Google Drive Upload"
+
+    FunctionCursor_Before
+
+    ' 1. アップロードするフォルダを確認
+    If Len(sFolder) = 0 Then
+        MsgBox "キャンセルしました。", vbInformation + vbSystemModal
+        GoTo ErrHandle
+    End If
+
+    Call ClearLog
+
+    ' 2. フォルダ内にファイルが存在するか確認（空フォルダはZIP化できない）
+    If Dir(sFolder & "\*.*") = "" Then
+        MsgBox "VN完了フォルダにファイルが見つかりません。" & vbCrLf & vbCrLf & _
+               sFolder, vbExclamation + vbSystemModal, strSyncName
+        GoTo ErrHandle
+    End If
+
+    ' ── 進捗バーを開く ──
+    ' Frm_Data はモーダルで開いているため、モードレス表示前に一時的に非表示にする
+    Frm_Data.Hide
+    Frm_Progress.Show vbModeless
+    Call UploadProgress(5, "アップロード開始...")
+
+    ' 3. ZIP名 = フォルダ名 + タイムスタンプ
+    Dim sFolderName As String
+    sFolderName = GetFolderName(sFolder)
+    strFolderSize = FormatFolderSize(sFolder)
+    LogMsg "フォルダ: " & sFolder
+    Dim sTimestamp As String
+    sTimestamp = Format(Now, "yyyymmdd_HHmmss")
+    sZipPath = Environ("TEMP") & "\" & sFolderName & "_" & sTimestamp & ".zip"
+
+    ' 4. PowerShellでZIP圧縮
+    strStatus = "ZIP圧縮中... (" & strFolderSize & ")"
+    LogMsg strStatus
+    Call UploadProgress(10, strStatus)
+    If Not ZipFolder(sFolder, sZipPath) Then
+        Call UploadProgress(10, "ZIP圧縮に失敗しました。")
+        MsgBox "ZIP圧縮に失敗しました。フォルダを確認して再試行してください。", vbCritical + vbSystemModal, strSyncName
+        GoTo ErrHandle
+    End If
+    strFileSize = FormatFileSize(FileLen(sZipPath))
+    strStatus = "ZIP圧縮完了: " & strFileSize
+    LogMsg "ZIP圧縮完了: " & sZipPath & " " & strFileSize
+    Call UploadProgress(20, strStatus)
+
+    ' 5. アクセストークン取得（Service Account / キャッシュ有効時はAPI呼び出しなし）
+    Call UploadProgress(25, "AccessToken 取得中...")
+    sToken = GetValidAccessToken()
+    If sToken = "" Then
+        Call UploadProgress(25, "AccessToken取得に失敗しました。")
+        Kill sZipPath
+        GoTo ErrHandle
+    End If
+    Call UploadProgress(30, "AccessToken 取得完了")
+
+    ' 6. Google DriveにZIPをアップロード
+    ' FolderId は fileDic から取得（SYシート参照なし）
+    Dim sDriveFolderId As String
+    sDriveFolderId = fileDic("FEV同期フォルダID")
+
+    strStatus = "Google Drive にアップロード中... (" & strFileSize & ")"
+    LogMsg strStatus
+    Call UploadProgress(35, strStatus)
+    sFileId = UploadFileToDrive(sZipPath, sToken, sDriveFolderId)
+    If sFileId = "" Then
+        Call UploadProgress(35, "ZIPアップロードに失敗しました。")
+        MsgBox "アップロードに失敗しました。同期ログシートで詳細を確認してください。", vbCritical + vbSystemModal, strSyncName
+        Kill sZipPath
+        GoTo ErrHandle
+    End If
+    strStatus = "ZIPアップロード完了 (" & strFileSize & ")"
+    LogMsg strStatus
+    Call UploadProgress(75, strStatus)
+
+    ' 7. 公開共有リンクを作成（anyone with link can view）
+    Call UploadProgress(80, "共有リンク作成中...")
+    sShareLink = MakePublicAndGetLink(sFileId, sToken)
+    If Len(sShareLink) = 0 Then
+        Call UploadProgress(80, "共有リンクの取得に失敗しました。")
+        On Error Resume Next: Kill sZipPath: On Error GoTo 0
+        GoTo ErrHandle
+    End If
+    Call UploadProgress(85, "共有リンク作成完了")
+
+    ' 8. フラグファイルをアップロード（日本側GDrive Sync検出用）
+    '    ZIPと同じフォルダ配下の「Flag」サブフォルダに格納する
+    Dim sFlagName     As String
+    Dim sFlagFolderId As String
+    sFlagName = sFolderName & "_" & sTimestamp & ".txt"
+    sFlagFolderId = GetOrCreateFlagFolder(sToken, sDriveFolderId)
+    If sFlagFolderId = "" Then
+        Call UploadProgress(88, "Flagフォルダの取得に失敗しました。（処理続行）")
+        LogMsg "(警告)  Flagフォルダの取得に失敗しました。フラグアップロードをスキップします。"
+    Else
+        Call UploadProgress(90, "Flagファイルをアップロード中...")
+        If Not UploadFlagToDrive(sFlagName, sToken, sFlagFolderId) Then
+            Call UploadProgress(90, "Flagファイルのアップロードに失敗しました。（処理続行）")
+            LogMsg "(警告)  フラグファイルのアップロードに失敗しました。処理は続行します。"
+        Else
+            LogMsg "フラグファイルのアップロード完了: " & sFlagName
+            Call UploadProgress(95, "Flagファイルのアップロード完了")
+        End If
+    End If
+
+    LogMsg "発注番号: " & sFolderName
+    LogMsg "共有リンク: " & sShareLink
+
+    ' 9. 一時ZIPファイルを削除
+    On Error Resume Next
+    Kill sZipPath
+    On Error GoTo 0
+
+    ' 10. 結果表示
+    If sShareLink <> "" Then
+        UploadFolderToDrive = sShareLink
+        Call UploadProgress(100, "アップロード完了！")
+        ' 同期ログをSDシートからtxtファイルに一括出力
+        Call ExportSyncLogToTxt(sZipPath)
+    End If
+
+ErrHandle:
+    ' ── 進捗バーを閉じる ──
+    On Error Resume Next
+    Unload Frm_Progress
+    On Error GoTo 0
+
+    FunctionCursor_After
+
+    If sShareLink <> "" Then
+        MsgBox "完了データをアップロードしました。" & vbCrLf & vbCrLf & _
+               "「完了メール作成」を実行してください。", vbInformation + vbSystemModal, strSyncName
+    ElseIf sFileId <> "" Then
+        MsgBox "共有リンクの取得に失敗しました。File ID: " & sFileId, vbExclamation + vbSystemModal, strSyncName
+    End If
+
+    ' Frm_Data を再表示（Activate のリセットをスキップさせる）
+    Frm_Data.m_blnResuming = True
+    Frm_Data.txtLink = sShareLink
+    Frm_Data.Show
+
+End Function
+
+'================================================================================
+'  フォルダ選択ダイアログ
+'================================================================================
+Private Function BrowseForFolder(sTitle As String) As String
+    ' Application.FileDialog を使用（モダンなフォルダ選択ダイアログ）
+    ' Shell.BrowseForFolder より使いやすい:
+    '   - アドレスバーにパスを直接入力できる
+    '   - ネットワークドライブ・最近使ったフォルダにアクセス可能
+    '   - ウィンドウサイズを変更できる
+    Dim dlg As FileDialog
+    Set dlg = Application.FileDialog(msoFileDialogFolderPicker)
+
+    With dlg
+        .Title = sTitle
+        .AllowMultiSelect = False
+        ' 前回選択したフォルダを初期位置として記憶
+        ' （InitialFileName を空にすると前回の場所を維持）
+        If .Show = True Then
+            BrowseForFolder = .SelectedItems(1)
+        Else
+            BrowseForFolder = ""
+        End If
+    End With
+
+    Set dlg = Nothing
+End Function
+
+Private Function GetFolderName(sPath As String) As String
+    Dim parts() As String
+    Dim sClean As String
+    ' 末尾の円マーク（バックスラッシュ）を除去してから分割
+    sClean = sPath
+    If Right(sClean, 1) = "\" Then sClean = Left(sClean, Len(sClean) - 1)
+    parts = Split(sClean, "\")
+    GetFolderName = parts(UBound(parts))
+End Function
+
+'================================================================================
+'  PowerShellでフォルダをZIP圧縮
+'================================================================================
+Private Function ZipFolder(sFolder As String, sZipOut As String) As Boolean
+    ' 既存のZIPがあれば削除
+    If Dir(sZipOut) <> "" Then Kill sZipOut
+
+    ' 末尾 "\" を除去して統一
+    Dim sClean As String
+    sClean = sFolder
+    If Right(sClean, 1) = "\" Then sClean = Left(sClean, Len(sClean) - 1)
+
+    ' フォルダ名を取得（ZIPエントリ名として使用）
+    Dim sFolderName As String
+    sFolderName = Mid(sClean, InStrRev(sClean, "\") + 1)
+
+    ' 一時ファイルパスを生成
+    Dim sStamp   As String
+    Dim sPs1     As String
+    Dim sDone    As String
+    Dim sTmpRoot As String
+    Dim sTmpCopy As String
+    sStamp = Format(Now, "yyyymmddHHmmss")
+    sPs1 = Environ("TEMP") & "\gdrive_zip_" & sStamp & ".ps1"
+    sDone = Environ("TEMP") & "\gdrive_zip_" & sStamp & ".done"
+    sTmpRoot = Environ("TEMP") & "\gdrive_zip_" & sStamp & "_root"
+    sTmpCopy = sTmpRoot & "\" & sFolderName
+
+    ' [System.IO.Compression.ZipFile]::CreateFromDirectory を使用
+    ' 理由: Compress-Archive は [] などの特殊文字を含むパスでワイルドカード展開が
+    '       起きZIP生成に失敗する。ZipFile API は .NET レベルで動作するため
+    '       パス文字列をそのまま扱え、特殊文字の影響を受けない。
+    ' コピー処理: UNCパスや特殊文字を含むパスでも安定動作するよう
+    '             まずローカルTEMPにコピーしてからZIP化する。
+    ' フォルダ名保持: sTmpRoot 直下に元のフォルダ名でコピーし
+    '                 sTmpRoot をZIP化することでZIP内エントリ名を正しく保持する。
+    Dim psScript As String
+    psScript = "try {" & vbCrLf & _
+               "    Add-Type -Assembly 'System.IO.Compression.FileSystem'" & vbCrLf & _
+               "    New-Item -ItemType Directory -Path '" & sTmpRoot & "' -Force | Out-Null" & vbCrLf & _
+               "    Copy-Item -LiteralPath '" & sClean & "' -Destination '" & sTmpCopy & "' -Recurse -Force" & vbCrLf & _
+               "    [System.IO.Compression.ZipFile]::CreateFromDirectory(" & vbCrLf & _
+               "        '" & sTmpRoot & "'," & vbCrLf & _
+               "        '" & sZipOut & "'," & vbCrLf & _
+               "        [System.IO.Compression.CompressionLevel]::Fastest," & vbCrLf & _
+               "        $false" & vbCrLf & _
+               "    )" & vbCrLf & _
+               "    Remove-Item -LiteralPath '" & sTmpRoot & "' -Recurse -Force" & vbCrLf & _
+               "    Set-Content -LiteralPath '" & sDone & "' -Value '0'" & vbCrLf & _
+               "} catch {" & vbCrLf & _
+               "    if (Test-Path '" & sTmpRoot & "') { Remove-Item -LiteralPath '" & sTmpRoot & "' -Recurse -Force }" & vbCrLf & _
+               "    Set-Content -LiteralPath '" & sDone & "' -Value '1'" & vbCrLf & _
+               "}"
+
+    Dim iFile As Integer
+    iFile = FreeFile
+    Open sPs1 For Output As #iFile
+    Print #iFile, psScript
+    Close #iFile
+
+    Shell "powershell.exe -NonInteractive -ExecutionPolicy Bypass" & _
+          " -File """ & sPs1 & """", vbMinimizedNoFocus
+
+    ' .done ファイルが出現するまで最大120秒待機
+    Dim i As Long
+    Dim sResult As String
+    For i = 1 To 120
+        Application.Wait Now + TimeValue("00:00:01")
+        If Dir(sDone) <> "" Then
+            iFile = FreeFile
+            Open sDone For Input As #iFile
+            Line Input #iFile, sResult
+            Close #iFile
+            Exit For
+        End If
+    Next i
+
+    ' 一時ファイルを削除
+    On Error Resume Next
+    Kill sPs1
+    Kill sDone
+    On Error GoTo 0
+
+    ZipFolder = (Trim(sResult) = "0") And (Dir(sZipOut) <> "") And (FileLen(sZipOut) > 0)
+End Function
+
+'================================================================================
+'  Service Account 認証: 有効なアクセストークンを取得
+'  キャッシュが有効な間はAPI呼び出しなし（5分バッファ）
+'================================================================================
+Private Function GetValidAccessToken() As String
+    Dim sJsonPath As String
+
+    ' JSONファイルパス: fso.BuildPath(fileDic("FEV同期INIsvr"), "fev-gdrive-sync.json")
+    Dim fso As Object
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    sJsonPath = fso.BuildPath(fileDic("FEV同期INI"), "fev-gdrive-sync.json")
+    Set fso = Nothing
+
+    GetValidAccessToken = GetServiceAccountToken(sJsonPath)
+End Function
+
+'================================================================================
+'  Service Account JWT を生成してアクセストークンを取得
+'  PowerShell (WScript.Shell.Exec) で JWT署名（RS256）を実行
+'  sSaJsonPath : サービスアカウントJSONファイルのフルパス
+'================================================================================
+Private Function GetServiceAccountToken(sSaJsonPath As String) As String
+
+    ' ── キャッシュ確認（5分バッファ） ──
+    If Len(m_sSaToken) > 0 Then
+        If m_dSaExpiry > CDbl(Now()) + 5# / 1440# Then
+            GetServiceAccountToken = m_sSaToken
+            Exit Function
+        End If
+    End If
+
+    ' ── JSONファイル確認 ──
+    If Len(Trim(sSaJsonPath)) = 0 Then
+        MsgBox "Service Account JSONパスが設定されていません。", _
+               vbCritical + vbSystemModal, "Service Account 認証エラー"
+        Exit Function
+    End If
+    If Dir(sSaJsonPath) = "" Then
+        MsgBox "Service Account JSONファイルが見つかりません:" & vbCrLf & sSaJsonPath, _
+               vbCritical + vbSystemModal, "Service Account 認証エラー"
+        Exit Function
+    End If
+
+    ' ── PowerShell スクリプト構築 ──
+    Dim sPs1 As String
+    sPs1 = Environ("TEMP") & "\sa_token_" & Format(Now(), "yyyymmddHHmmss") & ".ps1"
+
+    Dim sSc As String
+    sSc = "$ErrorActionPreference='Stop'" & vbCrLf
+    sSc = sSc & "$jsonPath='" & Replace(sSaJsonPath, "'", "''") & "'" & vbCrLf
+    sSc = sSc & "$tokenUri='https://oauth2.googleapis.com/token'" & vbCrLf
+
+    sSc = sSc & "$json=Get-Content -LiteralPath $jsonPath -Raw -Encoding UTF8 | ConvertFrom-Json" & vbCrLf
+    sSc = sSc & "$email=$json.client_email" & vbCrLf
+    sSc = sSc & "$key=$json.private_key" & vbCrLf
+
+    sSc = sSc & "if([string]::IsNullOrWhiteSpace($email)){throw 'client_email がありません。'}" & vbCrLf
+    sSc = sSc & "if([string]::IsNullOrWhiteSpace($key)){throw 'private_key がありません。'}" & vbCrLf
+
+    ' JWT作成
+    sSc = sSc & "$now=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()" & vbCrLf
+
+    sSc = sSc & "$h=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{""alg"":""RS256"",""typ"":""JWT""}')).TrimEnd('=').Replace('+','-').Replace('/','_')" & vbCrLf
+
+    sSc = sSc & "$p=[ordered]@{" & vbCrLf
+    sSc = sSc & "iss=$email" & vbCrLf
+    sSc = sSc & "scope='https://www.googleapis.com/auth/drive'" & vbCrLf
+    sSc = sSc & "aud=$tokenUri" & vbCrLf
+    sSc = sSc & "iat=$now" & vbCrLf
+    sSc = sSc & "exp=($now+3600)" & vbCrLf
+    sSc = sSc & "}" & vbCrLf
+
+    sSc = sSc & "$p=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($p|ConvertTo-Json -Compress))).TrimEnd('=').Replace('+','-').Replace('/','_')" & vbCrLf
+    sSc = sSc & "$data=[Text.Encoding]::UTF8.GetBytes($h+'.'+$p)" & vbCrLf
+
+    ' PKCS#8秘密鍵をCNGで読み込み（RSACng: Windows旧バージョン互換）
+    sSc = sSc & "$pem=$key -replace '-----BEGIN PRIVATE KEY-----','' -replace '-----END PRIVATE KEY-----','' -replace '\\n','' -replace [char]13,'' -replace [char]10,''" & vbCrLf
+    sSc = sSc & "$kb=[Convert]::FromBase64String($pem.Trim())" & vbCrLf
+    sSc = sSc & "$ck=[System.Security.Cryptography.CngKey]::Import($kb,[System.Security.Cryptography.CngKeyBlobFormat]::Pkcs8PrivateBlob)" & vbCrLf
+    sSc = sSc & "$rsa=New-Object System.Security.Cryptography.RSACng($ck)" & vbCrLf
+
+    ' JWT署名
+    sSc = sSc & "$sig=$rsa.SignData($data,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pkcs1)" & vbCrLf
+    sSc = sSc & "$sig=[Convert]::ToBase64String($sig).TrimEnd('=').Replace('+','-').Replace('/','_')" & vbCrLf
+    sSc = sSc & "$jwt=$h+'.'+$p+'.'+$sig" & vbCrLf
+
+    ' Access Token取得
+    sSc = sSc & "$body=@{" & vbCrLf
+    sSc = sSc & "grant_type='urn:ietf:params:oauth:grant-type:jwt-bearer'" & vbCrLf
+    sSc = sSc & "assertion=$jwt" & vbCrLf
+    sSc = sSc & "}" & vbCrLf
+
+    sSc = sSc & "$r=Invoke-RestMethod -Method Post -Uri $tokenUri -Body $body -ContentType 'application/x-www-form-urlencoded'" & vbCrLf
+    sSc = sSc & "if([string]::IsNullOrWhiteSpace($r.access_token)){throw 'access_token が取得できませんでした。'}" & vbCrLf
+    sSc = sSc & "[Console]::Out.Write($r.access_token)" & vbCrLf
+
+    ' ── PS1ファイルを ADODB.Stream で UTF-8 BOMなし書き出し ──
+    '    Open...For Output は ANSI → パスに日本語が含まれる場合に文字化けする
+    Dim oSt As Object
+    Set oSt = CreateObject("ADODB.Stream")
+    With oSt
+        .Type = 2           ' adTypeText
+        .Charset = "utf-8"
+        .Open
+        .WriteText sSc
+        .SaveToFile sPs1, 2 ' adSaveCreateOverWrite（BOMありで保存、PSはBOM付きUTF-8を正しく読む）
+        .Close
+    End With
+    Set oSt = Nothing
+
+    ' ── WScript.Shell.Exec で同期実行（StdOut / StdErr を直接取得） ──
+    Dim oWS   As Object
+    Dim oExec As Object
+    Dim sTok  As String
+    Dim sErr  As String
+
+    Set oWS = CreateObject("WScript.Shell")
+    Set oExec = oWS.Exec( _
+        "powershell.exe -NoProfile -NonInteractive " & _
+        "-ExecutionPolicy Bypass -File """ & sPs1 & """")
+
+    Do While oExec.STATUS = 0
+        DoEvents
+    Loop
+
+    sTok = Trim(oExec.stdOut.ReadAll)
+    sErr = Trim(oExec.StdErr.ReadAll)
+
+    ' ── 一時ファイル削除 ──
+    On Error Resume Next
+    Kill sPs1
+    On Error GoTo 0
+
+    ' ── エラー確認 ──
+    If Len(sTok) = 0 Then
+        If Len(sErr) > 0 Then
+            LogMsg "[SA_TOKEN_ERROR] " & sErr
+        Else
+            LogMsg "[SA_TOKEN_ERROR] Access Token取得に失敗しました。"
+        End If
+        MsgBox "Service Account の Access Token取得に失敗しました。" & vbCrLf & vbCrLf & sErr, _
+               vbCritical + vbSystemModal, "Service Account 認証エラー"
+        Exit Function
+    End If
+
+    ' ── キャッシュ保存（約58分） ──
+    m_sSaToken = sTok
+    m_dSaExpiry = CDbl(Now()) + 58# / 1440#
+
+    LogMsg "SA Token取得成功: " & Left(m_sSaToken, 5) & "... (len=" & Len(m_sSaToken) & ")"
+    GetServiceAccountToken = m_sSaToken
+
+End Function
+
+'================================================================================
+'  Google Driveへのファイルアップロード（multipartアップロード）
+'================================================================================
+Private Function UploadFileToDrive(sFilePath As String, sToken As String, sFolderId As String) As String
+    Dim sFileName As String
+    sFileName = Mid(sFilePath, InStrRev(sFilePath, "\") + 1)
+
+    ' ファイルをバイト配列に読み込む
+    Dim iFile As Integer
+    iFile = FreeFile
+    Dim lSize As Long
+    lSize = FileLen(sFilePath)
+    Dim bFile() As Byte
+    ReDim bFile(lSize - 1)
+    Open sFilePath For Binary Access Read As #iFile
+    Get #iFile, , bFile
+    Close #iFile
+
+    ' メタデータJSON生成
+    Dim sMeta As String
+    If sFolderId <> "" Then
+        sMeta = "{""name"":""" & JsonEscape(sFileName) & """," & _
+                """parents"":[""" & sFolderId & """]}"
+    Else
+        sMeta = "{""name"":""" & JsonEscape(sFileName) & """}"
+    End If
+
+    ' マルチパートboundary生成
+    Dim sBoundary As String
+    sBoundary = "VBA_BOUNDARY_" & Format(Now, "yyyymmddHHmmss")
+
+    ' multipart/relatedボディを手動構築
+    Dim sPart1 As String
+    sPart1 = "--" & sBoundary & vbCrLf & _
+             "Content-Type: application/json; charset=UTF-8" & vbCrLf & vbCrLf & _
+             sMeta & vbCrLf & _
+             "--" & sBoundary & vbCrLf & _
+             "Content-Type: application/zip" & vbCrLf & vbCrLf
+
+    Dim sPart2 As String
+    sPart2 = vbCrLf & "--" & sBoundary & "--"
+
+    Dim b1() As Byte
+    Dim b2() As Byte
+    b1 = StrConv(sPart1, vbFromUnicode)
+    b2 = StrConv(sPart2, vbFromUnicode)
+
+    ' b1 + bFile + b2 を結合
+    Dim lTotal As Long
+    lTotal = UBound(b1) + 1 + UBound(bFile) + 1 + UBound(b2) + 1
+    Dim bBody() As Byte
+    ReDim bBody(lTotal - 1)
+
+    Dim i As Long
+    For i = 0 To UBound(b1)
+        bBody(i) = b1(i)
+    Next i
+    Dim off As Long
+    off = UBound(b1) + 1
+    For i = 0 To UBound(bFile)
+        bBody(off + i) = bFile(i)
+    Next i
+    off = off + UBound(bFile) + 1
+    For i = 0 To UBound(b2)
+        bBody(off + i) = b2(i)
+    Next i
+
+    ' HTTPリクエスト送信
+    Dim oHTTP As Object
+    Set oHTTP = CreateObject("WinHttp.WinHttpRequest.5.1")
+    oHTTP.Open "POST", "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name", False
+    oHTTP.SetRequestHeader "Authorization", "Bearer " & sToken
+    oHTTP.SetRequestHeader "Content-Type", "multipart/related; boundary=" & sBoundary
+    oHTTP.SetTimeouts 30000, 30000, 300000, 300000  ' アップロードタイムアウト5分
+
+    On Error GoTo UploadErr
+    oHTTP.Send bBody
+    On Error GoTo 0
+
+    Dim sResp As String
+    sResp = oHTTP.ResponseText
+    LogMsg "アップロードレスポンス: " & Left(sResp, 200)
+
+    UploadFileToDrive = ParseJSON(sResp, "id")
+    Exit Function
+
+UploadErr:
+    LogMsg "(警告) HTTPエラー: " & Err.Description
+    UploadFileToDrive = ""
+End Function
+
+'================================================================================
+'  公開権限の設定と共有リンクの取得
+'================================================================================
+Private Function MakePublicAndGetLink(sFileId As String, sToken As String) As String
+    MakePublicAndGetLink = ""
+
+    ' Step1: "anyone" に閲覧権限を付与
+    Dim sPermBody As String
+    sPermBody = "{""role"":""reader"",""type"":""anyone""}"
+
+    Dim oHTTP As Object
+    Set oHTTP = CreateObject("WinHttp.WinHttpRequest.5.1")
+    oHTTP.Open "POST", "https://www.googleapis.com/drive/v3/files/" & sFileId & "/permissions", False
+    oHTTP.SetRequestHeader "Authorization", "Bearer " & sToken
+    oHTTP.SetRequestHeader "Content-Type", "application/json"
+    oHTTP.SetTimeouts 10000, 10000, 30000, 30000
+
+    On Error GoTo PermErr
+    oHTTP.Send sPermBody
+    On Error GoTo 0
+
+    ' HTTPステータスコード確認（200-299 以外はエラー）
+    If oHTTP.STATUS < 200 Or oHTTP.STATUS > 299 Then
+        LogMsg "(警告) 権限設定エラー HTTP " & oHTTP.STATUS & ": " & Left(oHTTP.ResponseText, 200)
+        Exit Function
+    End If
+
+    ' Step2: ダイレクトダウンロードリンクを生成して返す
+    '        （permissions設定成功が確認できた場合のみ）
+    MakePublicAndGetLink = "https://drive.google.com/uc?export=download&id=" & sFileId
+    LogMsg "共有リンク生成完了"
+    Exit Function
+
+PermErr:
+    LogMsg "(警告) 権限設定HTTPエラー: " & Err.Description
+    MakePublicAndGetLink = ""
+End Function
+
+'================================================================================
+'  HTTP ユーティリティ
+'================================================================================
+Private Function HTTPPost(sURL As String, sBody As String, sToken As String) As String
+    Dim oHTTP As Object
+    Set oHTTP = CreateObject("WinHttp.WinHttpRequest.5.1")
+    oHTTP.Open "POST", sURL, False
+    If sToken <> "" Then
+        oHTTP.SetRequestHeader "Authorization", "Bearer " & sToken
+    End If
+    oHTTP.SetRequestHeader "Content-Type", "application/x-www-form-urlencoded"
+    On Error Resume Next
+    oHTTP.Send sBody
+    On Error GoTo 0
+    HTTPPost = oHTTP.ResponseText
+End Function
+
+Private Function ParseJSON(sJSON As String, sKey As String) As String
+    ' シンプルなパーサー - "key":"value" または "key":value を検索
+    Dim re As Object
+    Set re = CreateObject("VBScript.RegExp")
+    re.Pattern = """" & sKey & """\s*:\s*""([^""]+)"""
+    re.Global = False
+    Dim m As Object
+    Set m = re.Execute(sJSON)
+    If m.Count > 0 Then
+        ParseJSON = m(0).SubMatches(0)
+        Exit Function
+    End If
+    ' 数値形式（クォートなし）を試みる
+    re.Pattern = """" & sKey & """\s*:\s*([0-9.]+)"
+    Set m = re.Execute(sJSON)
+    If m.Count > 0 Then
+        ParseJSON = m(0).SubMatches(0)
+    End If
+End Function
+
+Private Function URLEncode(s As String) As String
+    Dim oEncoder As Object
+    Set oEncoder = CreateObject("ScriptControl")
+    On Error Resume Next  ' 64bit版ではScriptControlが使えない
+    oEncoder.Language = "JScript"
+    URLEncode = oEncoder.Eval("encodeURIComponent('" & Replace(s, "'", "\'") & "')")
+    On Error GoTo 0
+    If URLEncode = "" Then
+        ' 64bit Office向けフォールバック
+        URLEncode = EncodeURL64(s)
+    End If
+End Function
+
+Private Function EncodeURL64(s As String) As String
+    ' ScriptControlが使えない64bit環境用フォールバック
+    Dim i As Long
+    Dim c As String
+    Dim result As String
+    For i = 1 To Len(s)
+        c = Mid(s, i, 1)
+        Select Case Asc(c)
+            Case 48 To 57, 65 To 90, 97 To 122, 45, 46, 95, 126
+                result = result & c
+            Case Else
+                result = result & "%" & Hex(Asc(c))
+        End Select
+    Next i
+    EncodeURL64 = result
+End Function
+
+Private Function JsonEscape(s As String) As String
+    s = Replace(s, "\", "\\")
+    s = Replace(s, """", "\""")
+    s = Replace(s, vbCrLf, "\n")
+    s = Replace(s, vbLf, "\n")
+    JsonEscape = s
+End Function
+
+
+'================================================================================
+'  DATA_SYNC.ini の特定キーを更新して FEV同期INI フォルダに書き出す
+'  出力先: fso.BuildPath(fileDic("FEV同期INI"), "DATA_SYNC.ini")
+'  更新対象キーのみ値を上書き、他のセクション・コメント行はそのまま保持
+'  エンコード: UTF-8 BOMなし（ADODB.Stream使用）
+'================================================================================
+Public Sub ExportIniFile()
+    ' ── 1. ファイルパス取得 ──
+    Dim sSvrDir As String
+    sSvrDir = fileDic("FEV同期INI")
+    If Len(Trim(sSvrDir)) = 0 Then
+        MsgBox "(警告) FEV同期INI のパスが設定されていません。DATA_SYNC.ini の書き出しをスキップします。", _
+               vbCritical + vbOKOnly + vbSystemModal, "警告"
+        Exit Sub
+    End If
+
+    Dim fso As Object
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    If Not fso.FolderExists(sSvrDir) Then
+        On Error Resume Next
+        fso.CreateFolder sSvrDir
+        On Error GoTo 0
+    End If
+    Dim sIniPath As String
+    sIniPath = fso.BuildPath(sSvrDir, "DATA_SYNC.ini")
+
+    ' ── 2. fileDic から更新値を取得 ──
+    Dim sLogDir       As String
+    Dim sIniDir       As String
+    Dim sConfirmedDir As String
+    Dim sDataDir      As String
+    Dim sFolderId     As String
+    sLogDir = fileDic("FEV同期ログsvr")
+    sIniDir = fileDic("FEV同期INIsvr")
+    sConfirmedDir = fileDic("完了_確認済")
+    sDataDir = fileDic("完了データ")
+    sFolderId = fileDic("FEV同期フォルダID")
+
+    ' ── 3. 既存ファイルを ADODB.Stream で UTF-8 読み込み ──
+    '        ファイルが存在しない場合は空文字列から開始
+    Dim sContent As String
+    sContent = ""
+
+    If fso.FileExists(sIniPath) Then
+        Dim stmR As Object
+        On Error GoTo ErrHandle
+        Set stmR = CreateObject("ADODB.Stream")
+        stmR.Type = 2           ' adTypeText
+        stmR.Charset = "UTF-8"
+        stmR.Open
+        stmR.LoadFromFile sIniPath
+        sContent = stmR.ReadText
+        stmR.Close
+        Set stmR = Nothing
+        On Error GoTo 0
+    End If
+
+    ' ── 4. キーと値のペアを定義して一括更新 ──
+    Dim aKeys(4)   As String
+    Dim aVals(4)   As String
+    aKeys(0) = "FolderId": aVals(0) = sFolderId
+    aKeys(1) = "LogDir": aVals(1) = sLogDir
+    aKeys(2) = "IniDir": aVals(2) = sIniDir
+    aKeys(3) = "ConfirmedDir": aVals(3) = sConfirmedDir
+    aKeys(4) = "DataDir": aVals(4) = sDataDir
+
+    Dim lines()  As String
+    Dim i        As Long
+    Dim j        As Long
+    Dim sLine    As String
+    Dim sKey     As String
+    Dim eqPos    As Long
+
+    ' 改行コードを統一して分割（CR+LF / LF 両対応）
+    sContent = Replace(sContent, vbCrLf, vbLf)
+    lines = Split(sContent, vbLf)
+
+    For i = 0 To UBound(lines)
+        sLine = lines(i)
+
+        ' コメント行・空行・セクション行はスキップ
+        If Left(Trim(sLine), 1) = ";" Then GoTo NextLine
+        If Left(Trim(sLine), 1) = "[" Then GoTo NextLine
+        If Trim(sLine) = "" Then GoTo NextLine
+
+        ' "=" の位置を探してキー名を取得
+        eqPos = InStr(sLine, "=")
+        If eqPos = 0 Then GoTo NextLine
+        sKey = Trim(Left(sLine, eqPos - 1))
+
+        ' 更新対象キーに一致すれば値を差し替え
+        For j = 0 To UBound(aKeys)
+            If LCase(sKey) = LCase(aKeys(j)) Then
+                ' 元の行のキー部分（スペース含む）をそのまま保持し値だけ置換
+                lines(i) = Left(sLine, eqPos) & " " & aVals(j)
+                Exit For
+            End If
+        Next j
+
+NextLine:
+    Next i
+
+    ' ── 5. 更新済み内容を結合（改行コードを CR+LF に戻す） ──
+    Dim sNew As String
+    sNew = Join(lines, vbCrLf)
+
+    ' ── 6. ADODB.Stream で UTF-8 BOMなし書き出し ──
+    Dim stm    As Object
+    Dim stmOut As Object
+    On Error GoTo ErrHandle
+
+    Set stm = CreateObject("ADODB.Stream")
+    stm.Type = 2            ' adTypeText
+    stm.Charset = "UTF-8"
+    stm.Open
+    stm.WriteText sNew
+
+    stm.Position = 3        ' BOM 3バイトをスキップ
+    Set stmOut = CreateObject("ADODB.Stream")
+    stmOut.Type = 1         ' adTypeBinary
+    stmOut.Open
+    stm.CopyTo stmOut
+    stmOut.SaveToFile sIniPath, 2   ' adSaveCreateOverWrite
+    stmOut.Close
+    stm.Close
+    Set stmOut = Nothing
+    Set stm = Nothing
+    Set fso = Nothing
+
+    MsgBox "DATA_SYNC.ini を書き出しました: " & vbCrLf & sIniPath, _
+           vbInformation + vbOKOnly + vbSystemModal, "通知"
+    Exit Sub
+
+ErrHandle:
+    MsgBox "(エラー) DATA_SYNC.ini 書き出し失敗: " & Err.Number & " | " & Err.Description, _
+           vbCritical + vbOKOnly + vbSystemModal, "エラー"
+    On Error Resume Next
+    If Not stmOut Is Nothing Then stmOut.Close
+    If Not stm Is Nothing Then stm.Close
+    If Not stmR Is Nothing Then stmR.Close
+    On Error GoTo 0
+    Set stmOut = Nothing
+    Set stm = Nothing
+    Set stmR = Nothing
+    Set fso = Nothing
+End Sub
+
+'================================================================================
+'  フォルダ A 内の全ファイルをフォルダ B にコピーする
+'  呼び出し例:
+'    Call CopyFolderToFolder(fileDic("FEV同期INI"), fileDic("FEV同期INIsvr"))
+'================================================================================
+Public Sub CopyConfigToSvr()
+    Call CopyFolderToFolder(fileDic("FEV同期INI"), fileDic("FEV同期INIsvr"), False)
+End Sub
+
+Public Function CopyFolderToFolder(strPathA As String, strPathB As String, flgLog As Boolean) As Boolean
+    CopyFolderToFolder = False
+
+    ' ── 1. パス検証 ──
+    If Len(Trim(strPathA)) = 0 Then
+        If flgLog Then LogMsg "(警告) コピー元フォルダのパスが空です。スキップします。"
+        Exit Function
+    End If
+    If Len(Trim(strPathB)) = 0 Then
+        If flgLog Then LogMsg "(警告) コピー先フォルダのパスが空です。スキップします。"
+        Exit Function
+    End If
+
+    ' ── 2. 仙台サーバー接続確認 ──
+    If Not FoldaChk(False) Then
+        If flgLog Then LogMsg "(情報) 仙台サーバーに接続できないためフォルダコピーをスキップします。"
+        Exit Function
+    End If
+
+    ' ── 3. FSO でフォルダ A の全ファイルをフォルダ B へコピー ──
+    On Error GoTo ErrorHandler
+    Dim fso   As Object
+    Dim fldA  As Object
+    Dim oFile As Object
+    Dim sDest As String
+
+    Set fso = CreateObject("Scripting.FileSystemObject")
+
+    If Not fso.FolderExists(strPathA) Then
+        If flgLog Then LogMsg "(警告) コピー元フォルダが見つかりません: " & strPathA
+        GoTo Cleanup
+    End If
+
+    ' コピー先フォルダが存在しない場合は作成
+    If Not fso.FolderExists(strPathB) Then
+        fso.CreateFolder strPathB
+    End If
+
+    Set fldA = fso.GetFolder(strPathA)
+
+    Dim lCount As Long
+    lCount = 0
+    For Each oFile In fldA.Files
+        sDest = fso.BuildPath(strPathB, oFile.NAME)
+        fso.CopyFile oFile.Path, sDest, True   ' 上書きあり
+        lCount = lCount + 1
+    Next oFile
+
+    If flgLog Then LogMsg "フォルダコピー完了: " & lCount & " ファイル (" & strPathA & " → " & strPathB & ")"
+    CopyFolderToFolder = True
+
+Cleanup:
+    Set oFile = Nothing
+    Set fldA = Nothing
+    Set fso = Nothing
+    Exit Function
+
+ErrorHandler:
+    If flgLog Then LogMsg "フォルダコピーに失敗しました。Error: " & Err.Number & " | " & Err.Description
+    Resume Cleanup
+End Function
+
+'================================================================================
+'  「Flag」サブフォルダのIDを取得または作成する
+'  親フォルダ（ZIPと同じ）の直下に「Flag」フォルダが存在すればそのIDを返す。
+'  存在しない場合は新規作成してIDを返す。
+'================================================================================
+Private Function GetOrCreateFlagFolder(sToken As String, sParentFolderId As String) As String
+    Const FOLDER_NAME As String = "Flag"
+
+    ' 既存の「Flag」フォルダを検索
+    Dim sQ As String
+    sQ = "name='" & FOLDER_NAME & "'" & _
+         " and '" & sParentFolderId & "' in parents" & _
+         " and mimeType='application/vnd.google-apps.folder'" & _
+         " and trashed=false"
+
+    Dim oHTTP As Object
+    Set oHTTP = CreateObject("WinHttp.WinHttpRequest.5.1")
+    oHTTP.Open "GET", "https://www.googleapis.com/drive/v3/files" & _
+               "?q=" & URLEncode(sQ) & "&fields=files(id,name)", False
+    oHTTP.SetRequestHeader "Authorization", "Bearer " & sToken
+    On Error Resume Next
+    oHTTP.Send
+    On Error GoTo 0
+
+    Dim sResp As String
+    sResp = oHTTP.ResponseText
+
+    ' 既存フォルダのIDを取得
+    Dim sId As String
+    sId = ParseJSON(sResp, "id")
+    If sId <> "" Then
+        GetOrCreateFlagFolder = sId
+        Exit Function
+    End If
+
+    ' 存在しない場合は新規作成
+    Dim sMeta As String
+    sMeta = "{""name"":""Flag""," & _
+            """parents"":[""" & sParentFolderId & """]," & _
+            """mimeType"":""application/vnd.google-apps.folder""}"
+
+    Dim bBody() As Byte
+    bBody = StrConv(sMeta, vbFromUnicode)
+
+    Set oHTTP = CreateObject("WinHttp.WinHttpRequest.5.1")
+    oHTTP.Open "POST", "https://www.googleapis.com/drive/v3/files?fields=id", False
+    oHTTP.SetRequestHeader "Authorization", "Bearer " & sToken
+    oHTTP.SetRequestHeader "Content-Type", "application/json; charset=UTF-8"
+    oHTTP.SetTimeouts 10000, 10000, 15000, 15000
+    On Error Resume Next
+    oHTTP.Send bBody
+    On Error GoTo 0
+
+    sResp = oHTTP.ResponseText
+    sId = ParseJSON(sResp, "id")
+    If sId <> "" Then
+        LogMsg "Flagフォルダ新規作成: " & sId
+    Else
+        LogMsg "(警告) Flagフォルダ作成失敗: " & Left(sResp, 200)
+    End If
+    GetOrCreateFlagFolder = sId
+End Function
+
+'================================================================================
+'  フラグファイル（.txt）をGoogle Driveにアップロード
+'  目的: 日本側GDrive Sync (PowerShell) がこのファイルを検出して
+'        同名のZIPファイルを自動ダウンロードするためのトリガー
+'  ファイル名: {フォルダ名}_{タイムスタンプ}.txt（ZIPと同名・拡張子のみ異なる）
+'  格納先: ZIPフォルダ配下の「Flag」サブフォルダ
+'  HTTPエラー・IDなしレスポンス時に最大2回リトライ
+'================================================================================
+Private Function UploadFlagToDrive(sFlagName As String, sToken As String, sFlagFolderId As String) As Boolean
+    ' メタデータJSON
+    Dim sMeta As String
+    sMeta = "{""name"":""" & JsonEscape(sFlagName) & """," & _
+            """parents"":[""" & sFlagFolderId & """]," & _
+            """mimeType"":""text/plain""}"
+
+    ' multipart boundary
+    Dim sBoundary As String
+    sBoundary = "VBA_FLAG_" & Format(Now, "yyyymmddHHmmss")
+
+    ' multipartボディ（本文にフラグファイル名を記載）
+    Dim sBody As String
+    sBody = "--" & sBoundary & vbCrLf & _
+            "Content-Type: application/json; charset=UTF-8" & vbCrLf & vbCrLf & _
+            sMeta & vbCrLf & _
+            "--" & sBoundary & vbCrLf & _
+            "Content-Type: text/plain" & vbCrLf & vbCrLf & _
+            sFlagName & vbCrLf & _
+            "--" & sBoundary & "--"
+
+    Dim bBody() As Byte
+    bBody = StrConv(sBody, vbFromUnicode)
+
+    ' HTTPリクエスト送信 ― 最大2回リトライ
+    Dim oHTTP  As Object
+    Dim sResp  As String
+    Dim sId    As String
+    Dim iRetry As Long
+    For iRetry = 1 To 2
+        sResp = ""
+        sId = ""
+        Set oHTTP = CreateObject("WinHttp.WinHttpRequest.5.1")
+        oHTTP.Open "POST", "https://www.googleapis.com/upload/drive/v3/files" & _
+                   "?uploadType=multipart&fields=id,name", False
+        oHTTP.SetRequestHeader "Authorization", "Bearer " & sToken
+        oHTTP.SetRequestHeader "Content-Type", "multipart/related; boundary=" & sBoundary
+        oHTTP.SetTimeouts 10000, 10000, 30000, 30000
+
+        On Error GoTo FlagErr
+        oHTTP.Send bBody
+        On Error GoTo 0
+
+        sResp = oHTTP.ResponseText
+        sId = ParseJSON(sResp, "id")
+        If sId <> "" Then
+            UploadFlagToDrive = True
+            Exit Function
+        End If
+        LogMsg "(警告) フラグ失敗レスポンス " & iRetry & "/2: " & Left(sResp, 200)
+
+FlagRetry:
+    Next iRetry
+
+    LogMsg "(警告) フラグアップロード2回失敗: " & sFlagName
+    UploadFlagToDrive = False
+    Exit Function
+
+FlagErr:
+    LogMsg "(警告) フラグHTTPエラー " & iRetry & "/2: " & Err.Description
+    On Error GoTo 0
+    Resume FlagRetry
+End Function
+
+'================================================================================
+'  ファイルサイズのフォーマット（Currency: 最大 922 TB まで対応）
+'================================================================================
+Private Function FormatFileSize(lBytes As Currency) As String
+    If lBytes < 1024 Then
+        FormatFileSize = lBytes & " Byte"
+    ElseIf lBytes < 1048576 Then
+        FormatFileSize = Format(lBytes / 1024, "0.0") & " KB"
+    ElseIf lBytes < 1073741824 Then
+        FormatFileSize = Format(lBytes / 1048576, "0.0") & " MB"
+    Else
+        FormatFileSize = Format(lBytes / 1073741824, "0.0") & " GB"
+    End If
+End Function
+
+'================================================================================
+'  フォルダサイズ計算（サブフォルダ含む）
+'================================================================================
+Private Function FormatFolderSize(sFolder As String) As String
+    Dim lTotal As Currency
+    lTotal = GetFolderBytes(sFolder)
+    FormatFolderSize = FormatFileSize(lTotal)
+End Function
+
+Private Function GetFolderBytes(sFolder As String) As Currency
+    Dim sClean   As String
+    Dim sEntry   As String
+    Dim lBytes   As Currency
+    Dim arrSubs() As String
+    Dim nSubs    As Long
+    Dim fso      As Object
+    Dim fsoFile  As Object
+
+    sClean = sFolder
+    If Right(sClean, 1) = "\" Then sClean = Left(sClean, Len(sClean) - 1)
+
+    Set fso = CreateObject("Scripting.FileSystemObject")
+
+    ' ① ファイルのみ列挙（vbNormal+vbHidden+vbSystem で全属性対応）
+    '    FSO.GetFile.Size で Long 上限(2GB)を回避
+    sEntry = Dir(sClean & "\*", vbNormal + vbHidden + vbSystem)
+    Do While sEntry <> ""
+        On Error Resume Next
+        Set fsoFile = fso.GetFile(sClean & "\" & sEntry)
+        If Not fsoFile Is Nothing Then
+            lBytes = lBytes + CCur(fsoFile.Size)
+            Set fsoFile = Nothing
+        End If
+        On Error GoTo 0
+        sEntry = Dir
+    Loop
+
+    ' ② サブフォルダ名を収集（Dir の二重使用を避けるため再帰前に全収集）
+    nSubs = 0
+    ReDim arrSubs(0)
+    sEntry = Dir(sClean & "\*", vbDirectory)
+    Do While sEntry <> ""
+        If sEntry <> "." And sEntry <> ".." Then
+            If (GetAttr(sClean & "\" & sEntry) And vbDirectory) <> 0 Then
+                ReDim Preserve arrSubs(nSubs)
+                arrSubs(nSubs) = sEntry
+                nSubs = nSubs + 1
+            End If
+        End If
+        sEntry = Dir
+    Loop
+
+    ' ③ サブフォルダを再帰
+    Dim i As Long
+    For i = 0 To nSubs - 1
+        lBytes = lBytes + GetFolderBytes(sClean & "\" & arrSubs(i))
+    Next i
+
+    Set fso = Nothing
+    GetFolderBytes = lBytes
+End Function
+
+'================================================================================
+'  ログ記録
+'================================================================================
+Private Sub LogMsg(sMsg As String)
+    Debug.Print Now & " | " & sMsg
+
+    If SD Is Nothing Then Exit Sub
+
+    Dim lRow As Long
+    lRow = SD.Cells(SD.Rows.Count, 処理データ.COL_SYNCTIME).End(xlUp).row + 1
+    SD.Cells(lRow, 処理データ.COL_SYNCTIME).value = Now
+    SD.Cells(lRow, 処理データ.COL_SYNCLOG).value = sMsg
+End Sub
+
+Public Sub ClearLog()
+    Dim lLastRow As Long
+    lLastRow = SD.Cells(SD.Rows.Count, 処理データ.COL_SYNCTIME).End(xlUp).row
+
+    ' 2行目以降にデータがある場合のみ削除
+    If lLastRow >= 2 Then
+        SD.Range(SD.Cells(2, 処理データ.COL_SYNCTIME), SD.Cells(lLastRow, 処理データ.COL_SYNCLOG)).ClearContents
+    End If
+End Sub
+
+'================================================================================
+'  同期ログをテキストファイルに一括出力
+'  ファイル名: ZIPと同名の.txt（例: FEV-2026-DEV-0057_20260922_094430.txt）
+'  出力先: fileDic("FEV同期ログ") フォルダ
+'  形式: 日時 | メッセージ（SDシートの内容をそのまま書き出す）
+'================================================================================
+Private Sub ExportSyncLogToTxt(sZipPath As String)
+    If SD Is Nothing Then Exit Sub
+
+    ' 出力先フォルダ取得
+    Dim strPathSvr As String
+    strPathSvr = fileDic("FEV同期ログ")
+    On Error GoTo ErrCreateFolder
+    Call MkDirIfNotExist(strPathSvr)
+    On Error GoTo 0
+    If Len(Trim(strPathSvr)) = 0 Then Exit Sub
+    If Right(strPathSvr, 1) <> "\" Then strPathSvr = strPathSvr & "\"
+
+    ' ZIPファイル名（拡張子なし）をそのままログファイル名に使用
+    Dim sZipName As String
+    sZipName = Mid(sZipPath, InStrRev(sZipPath, "\") + 1)
+    If InStrRev(sZipName, ".") > 0 Then
+        sZipName = Left(sZipName, InStrRev(sZipName, ".") - 1)
+    End If
+    Dim sLogPath As String
+    sLogPath = strPathSvr & sZipName & ".txt"
+
+    ' SDシートの内容を読み取って書き出す
+    Dim lLastRow As Long
+    lLastRow = SD.Cells(SD.Rows.Count, 処理データ.COL_SYNCTIME).End(xlUp).row
+    If lLastRow < 2 Then Exit Sub
+
+    On Error Resume Next
+    Dim iFile As Integer
+    iFile = FreeFile
+    Open sLogPath For Output As #iFile
+
+    Dim r As Long
+    For r = 2 To lLastRow
+        Dim dtVal As String
+        Dim sMsg  As String
+        dtVal = ""
+        sMsg = ""
+        If SD.Cells(r, 処理データ.COL_SYNCTIME).value <> "" Then
+            dtVal = Format(CDate(SD.Cells(r, 処理データ.COL_SYNCTIME).value), "YYYY/MM/DD HH:MM:SS")
+        End If
+        sMsg = CStr(SD.Cells(r, 処理データ.COL_SYNCLOG).value)
+        Print #iFile, dtVal & " | " & sMsg
+    Next r
+
+    Close #iFile
+    On Error GoTo 0
+
+ErrCreateFolder:
+End Sub

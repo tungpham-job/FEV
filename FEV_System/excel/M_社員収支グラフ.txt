@@ -1,0 +1,5022 @@
+﻿Option Explicit
+
+'==============================================================================
+' Module: M_ExportEmployeeMonthly
+' 機能: 社員別 収入・支出 表を Sheet SA に出力
+'
+' ■ cmdMonthlyReport 用 (月別): ExportEmployeeMonthly / ExportTeamMonthly
+' ■ cmdYearlyReport 用 (年別): ExportEmployeeYearly  ← モジュール末尾
+'
+' 【ヘッダー】
+'   Row 1: 日報一覧   集計期間 YYYY/MM/DD ～ YYYY/MM/DD
+'
+' 【レイアウト】(社員 1 名分)
+'   Row N:     [Team]   [社員名]
+'   Row N+1:   収入 | 発注番号 | 発注工数 | 実績工数 | 計上工数 | 実績工数(個人) | 計上工数(個人)
+'   Row N+2~:  1    | FEV-...  | 330      | 0        | 0        | 3.5            | 0
+'              2    | FEV-...  | 2.5      | 2        | 2.5      | 0.5            | 0.63
+'              ...
+'   Row N+M:        | 合計     |          |          |          | 112            | 0.63
+'   Row N+M+1: (空白)
+'   Row N+M+2: 支出 | 時間の種類       | 標準工数 | 実績工数 | 給与係数 | 小計
+'   Row N+M+3:      | 定時内有効時間   | 160      |          |          |
+'   Row N+M+4:      | 休暇時間         | 0        |          |          |
+'   Row N+M+5: 1    | 定時             |          | 90       | 1        | 90
+'   Row N+M+6: 2    | 残業             |          | 12       | 1.5      | 18
+'   Row N+M+7: 3    | 休日出勤         |          | 0        | 2        | 0
+'   Row N+M+8: 4    | 発注外(その他)   |          | 4        | 1        | 4
+'   Row N+M+9:      | 合計             |          |          |          | 112
+'   Row N+M+10: (空白 - 区切り)
+'
+'   ※ 右側に積み上げ棒グラフ表示: 収入(計上工数/実績工数) vs 支出(定時/残業/発注外)
+'
+' 【ロジック】
+'   <収入表>
+'   発注工数        = Sheet SI[発注番号].発注工数  (受注時の見積工数)
+'   実績工数        = Sheet SI[発注番号].実績工数  (team total)
+'   計上工数        = Sheet SI[発注番号].計上工数  (team total)
+'   実績工数(個人)  = (定時 × 1.0) + (残業 × 1.5) + (休日出勤 × 2.0) for hatchuno=X, emp=me
+'                     ※ 給与係数 適用済 (支出表 と同じ計算方法)
+'   計上工数(個人)  = 実績工数(個人) × 計上工数 / 実績工数
+'
+'   <支出表>
+'   定時内有効時間  = 標準工数 (期間内の所定労働時間, 例: 160H)
+'   休暇時間        = 標準工数 (期間内の休暇時間)
+'   定時 小計       = 実績工数 × 1.0
+'   残業 小計       = 実績工数 × 1.5
+'   休日出勤 小計   = 実績工数 × 2.0
+'   発注外 小計     = 実績工数 × 1.0
+'   合計 (支出)     = Σ小計  ※ 収入表の 実績工数(個人) 合計と一致するはず
+'==============================================================================
+
+'--- 列番号 (Sheet SA 出力位置) ---
+Private Const COL_NO         As Long = 1   ' 連番 / 収入・支出 ラベル
+Private Const COL_LABEL      As Long = 2   ' 発注番号 / 時間の種類
+Private Const COL_VAL1       As Long = 3   ' 発注工数 / 標準工数
+Private Const COL_VAL2       As Long = 4   ' 実績工数 / 実績工数
+Private Const COL_VAL3       As Long = 5   ' 計上工数 / 給与係数
+Private Const COL_VAL4       As Long = 6   ' 実績工数(個人) / 小計
+Private Const COL_VAL5       As Long = 7   ' 計上工数(個人) / __ (収入表のみ)
+Private Const COL_VAL6       As Long = 8   ' 未計上工数(個人) / __ (収入表のみ)
+
+'--- 支出表は 4 行固定 ---
+Private Const EXPENSE_ROWS   As Integer = 7
+
+'--- 社員ブロック間の空白行 ---
+Private Const GAP_ROWS       As Integer = 3
+
+
+'--- チャート設定 ---
+Private Const CHART_TOP_COL         As Long = 10    ' チャート貼付け開始列
+Private Const CHART_TMP_COL         As Long = 50    ' チャートデータ一時格納列
+Private Const CHART_AREA_COL_START  As Long = 9
+Private Const CHART_AREA_COL_END    As Long = 18
+Private Const CHART_MNPRINT_COL_END    As Long = 19    ' [月別] 印刷範囲 終了列
+Private Const CHART_YRPRINT_COL_END    As Long = 34    ' [年別] 印刷範囲 終了列
+
+'--- [年別] テーブル列定数 (cmdYearlyReport 用) ---
+Private Const YR_COL_MONTH       As Long = 1    ' 月
+Private Const YR_COL_JISSEKI     As Long = 2    ' 実績工数
+Private Const YR_COL_KEIJO       As Long = 3    ' 計上工数
+Private Const YR_COL_MIKEIJO     As Long = 4    ' 未計上工数
+Private Const YR_COL_INCOME_INT  As Long = 5    ' 収入計(FVN 社内)
+Private Const YR_COL_INCOME      As Long = 6    ' 収入計(FEV)
+Private Const YR_COL_NORMAL      As Long = 7    ' 定時
+Private Const YR_COL_NOTORDER    As Long = 8    ' 発注外
+Private Const YR_COL_OT          As Long = 9    ' 残業
+Private Const YR_COL_HOLIDAY     As Long = 10   ' 休日出勤
+Private Const YR_COL_EXPENSE     As Long = 11   ' 支出計
+Private Const YR_COL_COUNT       As Long = 11
+
+'--- [年別] チャート設定 ---
+Private Const YR_CHART_TMP_COL          As Long = 50    ' 一時データ格納列 (先頭)
+Private Const YR_CHART_TMP_ROW          As Long = 1     ' 一時データ固定開始行 (全社員共通)
+Private Const YR_CHART_TMP_COLS_PER_EMP As Long = 6     ' 1社員あたりの列数 (category/FEV/FVN/未計上/支出/売上目標)
+Private Const YR_CHART_GAP_ROWS         As Long = 2     ' テーブル→チャート間の空白行
+Private Const YR_BLOCK_GAP              As Long = 1     ' 社員ブロック間の空白行
+
+'--- [年別] チャート色 ---
+Private Const YR_CLR_INCOME      As Long = 7816451      ' 収入FEV - 日本から依頼
+Private Const YR_CLR_INTERNAL    As Long = 3978495      ' 収入FVN - 社内作業
+Private Const YR_CLR_MIKEIJO     As Long = 13873478     ' 未計上
+Private Const YR_CLR_EXPENSE     As Long = 6842840      ' 支出
+
+' 年別チャート ラベル表示モード切替
+'   True  = 各バー上部に合計値1つのみ表示 (月別チャートと同じ方式)
+'   False = 各 stack セグメント毎に個別値を表示 (現状の挙動)
+Private Const YR_SHOW_TOTAL_LABEL As Boolean = True
+
+'--- [月別] チャート色 (年別 YR_CLR_* と同様に Long 値で統一) ---
+Private Const MN_CLR_INCOME         As Long = 7816451   '収入
+Private Const MN_CLR_EXPENSE        As Long = 6842840   '支出
+Private Const MN_CLR_TITLE          As Long = 0         ' タイトル文字
+Private Const MN_CLR_WARNING        As Long = 255       ' 警告時の色 (計上=0 等)
+Private Const MN_CLR_INCOME_KEIJO   As Long = 7816451   ' 計上工数 (個人) 収入カラム下段
+Private Const MN_CLR_INCOME_REM     As Long = 13873478  ' 未計上工数 収入カラム上段
+Private Const MN_CLR_EXP_NORMAL     As Long = 7765035   ' 定時 支出
+Private Const MN_CLR_EXP_OT         As Long = 35327     ' 残業 支出
+Private Const MN_CLR_EXP_HOLIDAY    As Long = 508415    ' 休日出勤 支出
+Private Const MN_CLR_EXP_FVN        As Long = 8388736    ' 発注外(社内業務) 支出
+Private Const MN_CLR_EXP_NOTORDER   As Long = 8329963   ' 発注外(その他) 支出
+
+
+'==============================================================
+' DataLabel 重なり回避 定数
+'==============================================================
+Private Const OVERLAP_STEP_PT As Double = 2  ' 1回の退避移動量 (pt)
+Private Const OVERLAP_MAX_TRY As Long = 2   ' 最大試行回数
+
+' デバッグ用: True にすると年別出力時に各月の境界日を Debug.Print で出力
+Private Const DEBUG_CLOSEDAY As Boolean = False
+
+'==============================================================================
+' チャート設定 Type
+'   ※ カスタマイズしたい場合は GetDefaultChartConfig() 内の値を直接編集してください
+'==============================================================================
+Public Type ChartConfig
+
+    '--- 全体サイズ ---
+    TotalWidth          As Single   ' チャート本体の幅 (pt)
+    TotalHeight         As Single   ' チャート本体の高さ (pt)
+    GapWidth            As Long     ' 棒間隔 (0=隙間なし, 150=デフォルト)
+
+    '--- ラベルエリア ---
+    LabelAreaWidth      As Single   ' ラベル(右側)エリアの幅 (pt)
+
+    '--- タイトル ---
+    TitleFontName       As String
+    TitleFontSize       As Single
+    TitleFontBold       As Boolean
+
+    '--- カテゴリ (X軸) ---
+    CategoryName1       As String   ' 収入
+    CategoryName2       As String   ' 支出
+    CategoryFontSize    As Single
+
+    '--- 数値軸 (Y軸) ---
+    ValueFontSize       As Single
+    ShowValueAxis       As Boolean
+
+    '--- ラベル (TextBox) ---
+    LabelFontName       As String
+    LabelFontSize       As Single
+    LabelFontBold       As Boolean
+    LabelSwatchChar     As String   ' "■" 等
+    LabelHeight         As Single   ' 1ラベルの高さ (pt)
+    LabelGroupSpace     As Long     ' チャート上端から少し下げる (タイトル分のスペース)
+    TotalLabelFontSize  As Single   ' 各カラム上部の合計ラベルフォントサイズ
+    TotalLabelHeight    As Double
+    TotalLabelOffset    As Double
+
+End Type
+
+'==============================================================================
+' 全チャート共通の最大値取得
+'==============================================================================
+Private Function GetMonthlyCommonMax(ws As Worksheet, Optional ByVal dblExtraMax As Double = 0) As Double
+
+    Dim lastRow As Long
+    Dim r As Long
+
+    Dim maxVal As Double
+    Dim v As Double
+
+    lastRow = ws.Cells(ws.Rows.Count, COL_LABEL).End(xlUp).row
+
+    maxVal = 0
+
+    For r = 1 To lastRow
+
+        If IsNumeric(ws.Cells(r, COL_VAL4).value) Then
+
+            v = CDbl(ws.Cells(r, COL_VAL4).value)
+
+            If v > maxVal Then
+                maxVal = v
+            End If
+
+        End If
+
+        If IsNumeric(ws.Cells(r, COL_VAL5).value) Then
+
+            v = CDbl(ws.Cells(r, COL_VAL5).value)
+
+            If v > maxVal Then
+                maxVal = v
+            End If
+
+        End If
+
+    Next r
+
+    ' 売上目標 line がチャート外に出ないよう最大値に含める
+    If dblExtraMax > maxVal Then maxVal = dblExtraMax
+
+    If maxVal > 10000 Then
+        maxVal = WorksheetFunction.Ceiling(maxVal, 500) + 7000
+    ElseIf maxVal > 4000 Then
+        maxVal = WorksheetFunction.Ceiling(maxVal, 500) + 1000
+    ElseIf maxVal > 1000 Then
+        maxVal = WorksheetFunction.Ceiling(maxVal, 500) + 500
+    ElseIf maxVal > 500 Then
+        maxVal = WorksheetFunction.Ceiling(maxVal, 200) + 200
+    ElseIf maxVal > 0 Then
+        maxVal = WorksheetFunction.Ceiling(maxVal, 50) + 50
+    End If
+    GetMonthlyCommonMax = maxVal
+
+End Function
+
+'==============================================================
+' 四捨五入 (小数第2位)
+'   VBA の Round は銀行丸め (偶数丸め) のため、Excel の ROUND と同じ
+'   WorksheetFunction.Round (四捨五入) を使用する
+'==============================================================
+Private Function Round2(ByVal dbl As Double) As Double
+    Round2 = WorksheetFunction.Round(dbl, 2)
+End Function
+
+'==============================================================
+' 売上目標(H) を算出する共通関数 (小数第2位に四捨五入)
+'   ① 1ヶ月あたり = 会社の売上目標(VND) ÷ 単価(VND/H) ÷ 社員人数 × 対象人数
+'                   → 先に小数第2位へ四捨五入する
+'   ② 売上目標     = (四捨五入後の1ヶ月あたり) × 月数 → 小数第2位に四捨五入
+' 引数  : lngMembers : 社員個人=1 / チーム=チーム人数 (1 未満は 1 とみなす)
+'         lngMonths  : 年別(1ヶ月あたり)=1 / 月別=集計月数 (1 未満は 1 とみなす)
+' 戻り値: 算出できない場合は 0
+'==============================================================
+Private Function CalcTargetH( _
+        ByVal dblTargetTotal As Double, _
+        ByVal dblUnitPrice As Double, _
+        ByVal lngActiveEmp As Long, _
+        ByVal lngMembers As Long, _
+        ByVal lngMonths As Long _
+    ) As Double
+
+    CalcTargetH = 0
+    If dblTargetTotal <= 0 Or dblUnitPrice <= 0 Or lngActiveEmp <= 0 Then Exit Function
+    If lngMembers < 1 Then lngMembers = 1
+    If lngMonths < 1 Then lngMonths = 1
+
+    ' 1ヶ月あたりを先に四捨五入してから 月数 を乗算する
+    Dim dblPerMonth As Double
+    dblPerMonth = Round2(dblTargetTotal / dblUnitPrice / lngActiveEmp * lngMembers)
+
+    CalcTargetH = Round2(dblPerMonth * lngMonths)
+End Function
+
+'==============================================================
+' [月別] 期間の売上目標(H)を返す (小数第2位に四捨五入)
+'   = 会社の売上目標 ÷ 単価 ÷ 社員人数 × (チーム人数) × 集計月数
+' 戻り値: 目標が算出できない場合は 0
+'==============================================================
+Private Function GetMonthlyTargetH( _
+        dtFrom As Date, _
+        dtTo As Date, _
+        dblTargetTotal As Double, _
+        dblUnitPrice As Double, _
+        lngActiveEmp As Long, _
+        lngMemberCount As Long _
+    ) As Double
+
+    GetMonthlyTargetH = 0
+    If dblTargetTotal <= 0 Or dblUnitPrice <= 0 Or lngActiveEmp <= 0 Then Exit Function
+
+    Dim arrTmp() As String
+    Dim lngMonths As Long
+    lngMonths = BuildMonthArray(dtFrom, dtTo, arrTmp, Day(dtFrom))
+    If lngMonths < 1 Then lngMonths = 1
+
+    GetMonthlyTargetH = CalcTargetH(dblTargetTotal, dblUnitPrice, lngActiveEmp, _
+                                    lngMemberCount, lngMonths)
+
+End Function
+
+'==============================================================
+' 稼働率（%）の表示文字列を作る共通関数
+'   年別 / 月別 で同一の結果にするため、計算と表記をここに一本化する
+'   稼働率（%）＝ 全員の実績工数 ÷ (人数 × 出勤日数 × 8時間)
+'     ・実績工数 = 定時 + 発注外 の生時間 (係数適用前。残業・休日出勤は含まない)
+'     ・人数     = 個人=1 / チーム・全社=対象社員数
+'     ・出勤日数 = CountWorkingDays(dtFrom, dtTo)  ※ 休暇は控除しない
+' 戻り値: 表示文字列 / 算出できない場合は空文字
+'==============================================================
+Private Function BuildKashorituText( _
+        ByVal dblActualH As Double, _
+        ByVal lngMembers As Long, _
+        ByVal dtFrom As Date, _
+        ByVal dtTo As Date _
+    ) As String
+
+    BuildKashorituText = ""
+
+    If lngMembers < 1 Then lngMembers = 1
+
+    Dim lngWorkDays As Long
+    lngWorkDays = CountWorkingDays(dtFrom, dtTo)
+
+    Dim dblActual As Double
+    Dim dblStdH   As Double
+    dblActual = Round2(dblActualH)
+    dblStdH = Round2(CDbl(lngMembers) * CDbl(lngWorkDays) * 8#)
+    If dblStdH <= 0 Then Exit Function
+
+    Dim dblRate As Double
+    dblRate = Round2(dblActual / dblStdH * 100)
+
+    BuildKashorituText = "稼働率（%）＝ " & _
+                         "実績工数[定時+発注外](" & Format(dblActual, "0.00") & "H)" & _
+                         " ÷ [ 人数(" & lngMembers & "人)" & _
+                         " × 出勤日数(" & lngWorkDays & "日)" & _
+                         " × 8時間 = " & Format(dblStdH, "0.00") & "H ]" & _
+                         " = " & Format(dblRate, "0.00") & "%"
+End Function
+
+'==============================================================
+' [年別] 月別 Dictionary { "yyyy-mm" → { "totalNormal" → ... } } から
+'        定時 (+発注外) の生時間を全月合算して返す
+'        ※ 表示対象月 (arrMonths) ではなく Dictionary の全キーを合算する
+'          (月別出力の totalNormal と一致させるため)
+'==============================================================
+Private Function SumNormalHours(dictMonths As Object) As Double
+    SumNormalHours = 0
+    If dictMonths Is Nothing Then Exit Function
+
+    Dim k As Variant
+    For Each k In dictMonths.keys
+        SumNormalHours = SumNormalHours + CDbl(dictMonths(CStr(k))("totalNormal"))
+    Next k
+End Function
+
+'==============================================================================
+' Public: GetDefaultChartConfig
+' 機能    : チャート設定を返す
+'           ★ カスタマイズ箇所: 下記の値を直接編集してください
+'==============================================================================
+Public Function GetDefaultChartConfig() As ChartConfig
+    Dim cfg As ChartConfig
+
+    '--- 全体サイズ ---
+    cfg.TotalWidth = 300                ' チャート本体 (棒だけ)
+    cfg.TotalHeight = 220
+    cfg.GapWidth = 60
+
+    '--- ラベルエリア ---
+    cfg.LabelAreaWidth = 160            ' 右側ラベル幅 (チャート右に追加されるエリア)
+
+    '--- タイトル ---
+    cfg.TitleFontName = "Meiryo UI"
+    cfg.TitleFontSize = 12
+    cfg.TitleFontBold = True
+
+    '--- カテゴリ ---
+    cfg.CategoryName1 = "収入"
+    cfg.CategoryName2 = "支出"
+    cfg.CategoryFontSize = 11
+
+    '--- 数値軸 ---
+    cfg.ValueFontSize = 11
+    cfg.ShowValueAxis = True
+
+    '--- ラベル (TextBox) ---
+    cfg.LabelFontName = "Meiryo UI"
+    cfg.LabelFontSize = 11
+    cfg.LabelFontBold = False
+    cfg.LabelSwatchChar = "■"
+    cfg.LabelHeight = 20
+    cfg.TotalLabelFontSize = 10
+    cfg.TotalLabelHeight = 20
+    cfg.TotalLabelOffset = 30
+    cfg.LabelGroupSpace = 20
+
+    GetDefaultChartConfig = cfg
+End Function
+
+
+'##############################################################################
+'#                                                                            #
+'#  cmdMonthlyReport 用 ? 収入支出 (月別)                                     #
+'#  ExportEmployeeMonthly / ExportTeamMonthly                     #
+'#                                                                            #
+'##############################################################################
+
+'==============================================================================
+' Public: ExportEmployeeMonthly
+' 機能  : メイン関数 (cmdExport_Click 等から呼び出し)
+'
+' ※ 既存の ExportEmployeeSchedule (calendar 版) はそのまま、本関数を
+'   新規ボタンに割り当ててください。
+'==============================================================================
+Public Function ExportEmployeeMonthly( _
+        colEmployeeNos As Collection, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As Boolean
+
+    ' バリデーション
+    If colEmployeeNos Is Nothing Then Exit Function
+    If colEmployeeNos.Count = 0 Then
+        MsgBox "社員を選択してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Function
+    End If
+
+    If dtFrom > dtTo Then
+        MsgBox "開始日は終了日より前である必要があります。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Function
+    End If
+    
+    With SA
+        ' Step 1: シートクリア (ChartObject / TextBox / YrDetail Shape も含めて全削除)
+        Call ClearSheetAdmin
+
+        ' Step 2: 1 回の SP 呼び出しで全データを取得
+        Dim rs As ADODB.Recordset
+        Set rs = WorkLogs_GetByEmpsAndDateRange(colEmployeeNos, dtFrom, dtTo)
+    
+        If rs Is Nothing Then
+            MsgBox "データ取得に失敗しました。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Exit Function
+        End If
+    
+        ' Step 3: Recordset → 階層 Dictionary を 構築
+        '   dictAgg[empNo] = {
+        '       "byHatchuno": Dictionary[hatchuno -> 実績工数(個人) (定時+残業+深夜 合計)],
+        '       "totalNormal":  Double,   ' 定時 合計
+        '       "totalOt":      Double,   ' 残業 合計
+        '       "totalHoliday": Double,   ' 休日出勤 合計
+        '       "totalNotOrder":Double    ' 発注外 (hatchuno が空) 合計
+        '   }
+        Dim dictAgg As Object
+        Set dictAgg = BuildAggregationDict(rs)
+    
+        rs.Close
+        Set rs = Nothing
+    
+        ' Step 4: タイトル行
+        .Cells(1, 1).value = "FEV収支一覧_工数_月別"
+        .Cells(1, 1).Font.Bold = True
+        .Cells(1, 1).Font.Size = 12
+        .Cells(1, 3).value = "集計期間 " & Format(dtFrom, "yyyy/mm/dd") & _
+                              " ～ " & Format(dtTo, "yyyy/mm/dd")
+    
+        ' ============================================================
+        ' ★ Pass 1: 全社員の収入表・支出表を SA シートに書き込む
+        '           チャートは描画しない
+        '           → 全員のデータが揃った状態で commonMax を算出するため
+        ' ============================================================
+        Dim lngCurrentRow As Long
+        lngCurrentRow = 3   ' 1 行目 = タイトル、2 行目 = 空白、3 行目から開始
+
+        Dim intWorkingDays As Integer
+        intWorkingDays = CountWorkingDays(dtFrom, dtTo)
+
+        ' ★ 追加: 売上目標算出用（SD から取得）
+        Dim dblTargetTotal As Double
+        Dim dblUnitPrice   As Double
+        Dim lngActiveEmp   As Long
+        dblTargetTotal = val(CStr(SD.Cells(処理データ.R最初行, 処理データ.COL_TARGET_INCOME).value))
+        dblUnitPrice = val(CStr(SD.Cells(処理データ.R最初行, 処理データ.COL_UNIT_PRICE).value))
+        lngActiveEmp = 0
+        If dblTargetTotal > 0 And dblUnitPrice > 0 Then
+            lngActiveEmp = Employee_GetActiveCount()
+        End If
+
+        Frm_Progress.Show vbModeless
+        DoEvents
+
+        Dim iCount As Long
+        Dim v As Variant
+        Dim dblIncomeKeijoZenin As Double
+        Dim dblIncomeMiKeijoZenin As Double
+
+        ' 各社員のブロック開始行を記録 (Pass 2 のチャート描画で使用)
+        Dim lngRowMap() As Long
+        ReDim lngRowMap(1 To colEmployeeNos.Count)
+
+        For Each v In colEmployeeNos
+            Dim strEmpNo As String
+            strEmpNo = CStr(v)
+
+            iCount = iCount + 1
+            lngRowMap(iCount) = lngCurrentRow
+
+            Dim lngNextRow As Long
+            lngNextRow = WriteMonthlyEmployeeBlock( _
+                strEmpNo, intWorkingDays, lngCurrentRow, dictAgg, dtFrom, dtTo)
+
+            ' ★ 追加: 売上目標・売上・達成率・稼働率の注記
+            Dim dblNoteKeijo   As Double
+            Dim dblNoteMiKeijo As Double
+            Dim dblNoteNormal  As Double
+            dblNoteKeijo = 0
+            dblNoteMiKeijo = 0
+            dblNoteNormal = 0
+            If dictAgg.Exists(strEmpNo) Then
+                dblNoteKeijo = CDbl(dictAgg(strEmpNo)("totalIncomeKeijo"))
+                dblNoteMiKeijo = CDbl(dictAgg(strEmpNo)("totalIncomeMiKeijo"))
+                dblNoteNormal = CDbl(dictAgg(strEmpNo)("totalNormal"))
+            End If
+            lngNextRow = WriteTargetIncomeNoteMonthly(lngNextRow - 1, _
+                dblNoteKeijo, dblNoteMiKeijo, dtFrom, dtTo, _
+                dblTargetTotal, dblUnitPrice, lngActiveEmp, 1, dblNoteNormal)
+                
+            lngCurrentRow = lngNextRow + GAP_ROWS   ' 社員間のスペース
+
+            ' 全員の計上工数＆未計上工数を集計
+            If dictAgg.Exists(strEmpNo) Then
+                dblIncomeKeijoZenin = dblIncomeKeijoZenin + dictAgg(strEmpNo)("totalIncomeKeijo")
+                dblIncomeMiKeijoZenin = dblIncomeMiKeijoZenin + dictAgg(strEmpNo)("totalIncomeMiKeijo")
+            End If
+
+            Call UpdateProgressbar(iCount, colEmployeeNos.Count * 2)
+        Next v
+
+        ' ============================================================
+        ' ★ Pass 2: 全データ書込み後に commonMax を1回だけ算出し、
+        '           全社員のチャートを同一 Y軸スケールで描画する
+        ' ============================================================
+        ' ★ 追加: チャート用 売上目標(H) = 全社目標 ÷ 単価 ÷ 社員人数 × 集計月数
+        Dim dblTargetH As Double
+        dblTargetH = GetMonthlyTargetH(dtFrom, dtTo, dblTargetTotal, dblUnitPrice, lngActiveEmp, 1)
+
+        Dim commonMax As Double
+        commonMax = GetMonthlyCommonMax(SA, dblTargetH)   ' ★ 変更: 売上目標を最大値に含める
+
+        iCount = 0
+        For Each v In colEmployeeNos
+            Dim strEmpNo2 As String
+            strEmpNo2 = CStr(v)
+
+            iCount = iCount + 1
+
+            Dim strEmpName2 As String
+            strEmpName2 = GetEmployeeNameFromExcel( _
+                m_dictEmployeeNamesVN2, 処理データ.OFFSET_NAMEVN2, strEmpNo2)
+
+            Call DrawMonthlyChart( _
+                lngRowMap(iCount) + 1, _
+                CHART_TOP_COL, _
+                strEmpName2, _
+                strEmpNo2, _
+                dictAgg, _
+                commonMax, _
+                dtFrom, dtTo, _
+                dblTargetH _
+            )
+
+            Call UpdateProgressbar(colEmployeeNos.Count + iCount, colEmployeeNos.Count * 2)
+        Next v
+        
+        .Cells(GAP_ROWS - 1, COL_VAL4) = "計上工数(全員)"
+        .Cells(GAP_ROWS - 1, COL_VAL4 + 1) = FormatKosu(dblIncomeKeijoZenin)
+        .Cells(GAP_ROWS - 1, COL_VAL4 + 1).HorizontalAlignment = xlLeft
+        .Cells(GAP_ROWS - 1, COL_VAL4 + 2) = "未計上工数(全員)"
+        .Cells(GAP_ROWS - 1, COL_VAL4 + 3) = FormatKosu(dblIncomeMiKeijoZenin)
+        .Cells(GAP_ROWS - 1, COL_VAL4 + 3).HorizontalAlignment = xlLeft
+        .Range(.Cells(GAP_ROWS - 1, COL_VAL4), .Cells(GAP_ROWS - 1, COL_VAL4 + 3)).Font.Color = vbBlue
+        
+        .Range(.Cells(GAP_ROWS, CHART_AREA_COL_START), .Cells(lngCurrentRow, CHART_AREA_COL_END)).Interior.Color = vbWhite
+
+        ' Step 5.5: 印刷範囲
+        .PageSetup.printArea = .Range(.Cells(1, 1), .Cells(lngCurrentRow, CHART_MNPRINT_COL_END)).Address
+    
+        ' Step 6: フォーカス
+        .Activate
+        .Cells(1, 1).Select
+        
+        Unload Frm_Progress
+        
+    End With
+    
+    ExportEmployeeMonthly = True
+    
+End Function
+
+
+'==============================================================================
+' Private: BuildAggregationDict
+' 機能    : Recordset → 社員別の集計 Dictionary に変換
+'
+' 【集計内容】
+'   - byHatchuno     : 発注番号 ごとの 実績工数(個人) (給与係数 適用済)
+'                      = (定時×1.0) + (残業×1.5) + (休日出勤×2.0)
+'   - totalNormal    : 定時 合計 (work_ot=0) 純時間
+'   - totalOt        : 残業 合計 (work_ot=1) 純時間
+'   - totalHoliday   : 休日出勤 合計 (work_ot=2) 純時間
+'   - totalNotOrder  : 発注外 合計 (hatchuno が NULL/空 の work_logs) 純時間
+'   - totalLeaveDays : 休暇日数 合計 (承認済 のみ)
+'                      終日=1.0、半休 AM/PM=0.5
+'                      同一 (社員, 日付) は 1 回しか集計しない
+'==============================================================================
+Private Function BuildAggregationDict(rs As ADODB.Recordset) As Object
+
+    Dim dictAgg As Object
+    Set dictAgg = CreateObject("Scripting.Dictionary")
+
+    ' ★ 休暇日数の重複カウント防止用 Set
+    '   同一 (社員, 日付) は 1 回しか集計しない
+    '   key 形式: "empNo|YYYY/MM/DD"
+    Dim dictLeaveCounted As Object
+    Set dictLeaveCounted = CreateObject("Scripting.Dictionary")
+
+    Dim strEmpNo As String
+    Dim intWorkOt As Integer
+    Dim dblHours As Double
+    Dim strHatchuno As String
+    Dim strSagyoNaiyo As String
+    Dim dictEmp As Object
+    Dim dictEmpRef As Object
+    Dim strDateKey As String
+    Dim strLeaveKey As String
+    Dim bLeaveApproved As Boolean
+    Dim varLeaveOfday As Variant
+    Dim intLeaveOfday As Integer
+
+    Do While Not rs.EOF
+        strEmpNo = CStr(rs("employee_no").value)
+        intWorkOt = CInt(rs("work_ot").value)
+        dblHours = CDbl(rs("work_hours").value)
+        strHatchuno = NzStr(rs("hatchuno").value)
+        strSagyoNaiyo = NzStr(rs("sagyo_naiyo").value)
+
+        ' 社員エントリを初期化 (休暇のみのレコードでも作成する)
+        If Not dictAgg.Exists(strEmpNo) Then
+            Set dictEmp = CreateObject("Scripting.Dictionary")
+            Set dictEmp("byHatchuno") = CreateObject("Scripting.Dictionary")
+            dictEmp("totalNormal") = 0#
+            dictEmp("totalOt") = 0#
+            dictEmp("totalHoliday") = 0#
+            dictEmp("totalNotOrder") = 0#
+            dictEmp("totalFVN") = 0#
+            dictEmp("totalLeaveDays") = 0#
+            dictEmp("totalIncomeJisseki") = 0#
+            dictEmp("totalIncomeKeijo") = 0#
+            dictEmp("totalIncomeMiKeijo") = 0#
+            Set dictAgg(strEmpNo) = dictEmp
+        End If
+
+        Set dictEmpRef = dictAgg(strEmpNo)
+
+        '------------------------------------------------------
+        ' ★ 休暇日数の集計 (work_ot 区別なし、1 日 1 回のみ)
+        '   - work_ot=-1 (休暇のみ) でも、work_ot>=0 と同日でも処理
+        '   - leave_approved = True のみカウント
+        '------------------------------------------------------
+        strDateKey = Format(CDate(rs("work_time").value), "YYYY/MM/DD")
+
+        strLeaveKey = strEmpNo & "|" & strDateKey
+
+        If Not dictLeaveCounted.Exists(strLeaveKey) Then
+            ' この (社員, 日付) はまだ処理していない
+            bLeaveApproved = IIf(CBool(rs("leave_approved").value), True, False)
+
+            If bLeaveApproved Then
+
+                varLeaveOfday = rs("leave_ofday").value
+
+                If Not IsNull(varLeaveOfday) Then
+                    intLeaveOfday = CInt(varLeaveOfday)
+
+                    Select Case intLeaveOfday
+                        Case 0      ' 終日 → 1 日
+                            dictEmpRef("totalLeaveDays") = dictEmpRef("totalLeaveDays") + 1#
+                        Case 1, 2   ' 半休 AM/PM → 0.5 日
+                            dictEmpRef("totalLeaveDays") = dictEmpRef("totalLeaveDays") + 0.5
+                    End Select
+                End If
+            End If
+
+            ' この日は処理済としてマーク (approved/not 関係なく)
+            dictLeaveCounted(strLeaveKey) = True
+        End If
+
+        '------------------------------------------------------
+        ' work_ot 別 + 発注番号 別の集計 (休暇のみのレコードは無視)
+        '------------------------------------------------------
+        If intWorkOt >= 0 Then
+
+            ' work_ot 別の集計
+            Select Case intWorkOt
+                Case 0:   dictEmpRef("totalNormal") = dictEmpRef("totalNormal") + dblHours
+                Case 1:   dictEmpRef("totalOt") = dictEmpRef("totalOt") + dblHours
+                Case 2:   dictEmpRef("totalHoliday") = dictEmpRef("totalHoliday") + dblHours
+            End Select
+
+            ' 発注番号 別の集計
+            If Len(Trim(strHatchuno)) > 0 Then
+                ' 発注あり → byHatchuno に加算
+                ' ★ 給与係数 を適用 (定時×1.0, 残業×1.5, 休日出勤×2.0)
+                Dim dblWeightedHours As Double
+                Select Case intWorkOt
+                    Case 0:   dblWeightedHours = dblHours * COEF_NORMAL    ' 定時 × 1.0
+                    Case 1:   dblWeightedHours = dblHours * COEF_OT        ' 残業 × 1.5
+                    Case 2:   dblWeightedHours = dblHours * COEF_HOLIDAY   ' 休日出勤 × 2.0
+                    Case Else: dblWeightedHours = dblHours
+                End Select
+
+                Dim dictByHatch As Object
+                Set dictByHatch = dictEmpRef("byHatchuno")
+
+                If Not dictByHatch.Exists(strHatchuno) Then
+                    dictByHatch(strHatchuno) = 0#
+                End If
+                dictByHatch(strHatchuno) = dictByHatch(strHatchuno) + dblWeightedHours
+            Else
+                ' 発注なし → 発注外として集計
+                ' ★ sagyo_naiyo = "社内業務" → 社内業務(FVN) / それ以外 → その他
+                dictEmpRef("totalNotOrder") = dictEmpRef("totalNotOrder") + dblHours
+                If strSagyoNaiyo = "社内業務" Then
+                    dictEmpRef("totalFVN") = dictEmpRef("totalFVN") + dblHours
+                End If
+            End If
+
+        End If
+
+        rs.MoveNext
+    Loop
+
+    Set BuildAggregationDict = dictAgg
+End Function
+
+
+'==============================================================================
+' Private: WriteMonthlyEmployeeBlock
+' 機能    : 1社員分の収入表・支出表のみを SA シートに出力する
+'           チャートは描画しない (ExportEmployeeMonthly の Pass 1 専用)
+'           チャート描画は Pass 2 で commonMax 確定後に DrawMonthlyChart を別途呼ぶ
+' 引数    :
+'   strEmpNo      : 社員番号
+'   intWorkingDays: 稼働日数
+'   lngStartRow   : このブロックの開始行
+'   dictAgg       : BuildAggregationDict の結果
+' 戻り値  : このブロックの最終行
+'==============================================================================
+Private Function WriteMonthlyEmployeeBlock( _
+        strEmpNo As String, _
+        intWorkingDays As Integer, _
+        lngStartRow As Long, _
+        dictAgg As Object, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As Long
+
+    '----------------------------------------------------------
+    ' Step A: ヘッダー行 [Team] [社員名]
+    '----------------------------------------------------------
+    Dim strTeam As String
+    Dim strEmpName As String
+
+    strTeam = GetGroupNameByNo(strEmpNo)
+    strEmpName = GetEmployeeNameFromExcel(m_dictEmployeeNamesVN2, 処理データ.OFFSET_NAMEVN2, strEmpNo)
+
+    With SA.Cells(lngStartRow, COL_NO)
+        .value = strTeam
+        .Font.Bold = True
+        .Font.Color = vbBlack
+    End With
+
+    Dim lngNameRow As Long
+    lngNameRow = lngStartRow + 1
+    With SA.Cells(lngNameRow, COL_NO)
+        .value = strEmpName
+        .Font.Bold = True
+        .Font.Color = vbBlue
+    End With
+
+    ' 列幅
+    SA.Columns(COL_NO).ColumnWidth = 6
+    SA.Columns(COL_LABEL).ColumnWidth = 23
+    Dim col As Long
+    For col = COL_VAL1 To COL_VAL3
+        SA.Columns(col).ColumnWidth = 9
+    Next col
+    For col = COL_VAL4 To CHART_AREA_COL_START - 1
+        SA.Columns(col).ColumnWidth = 16
+    Next col
+    For col = CHART_AREA_COL_START To CHART_AREA_COL_END
+        SA.Columns(col).ColumnWidth = 7.5
+    Next col
+    For col = CHART_AREA_COL_END + 1 To CHART_MNPRINT_COL_END
+        SA.Columns(col).ColumnWidth = 7
+    Next col
+
+    '----------------------------------------------------------
+    ' Step B: 収入表
+    '----------------------------------------------------------
+    Dim lngIncomeEndRow As Long
+    lngIncomeEndRow = WriteIncomeTable(strEmpNo, lngNameRow + 1, dictAgg, dtFrom, dtTo)
+
+    '----------------------------------------------------------
+    ' Step C: 支出表 (収入表の後に1行空けて配置)
+    '----------------------------------------------------------
+    Dim lngExpenseStartRow As Long
+    lngExpenseStartRow = lngIncomeEndRow + 3
+
+    Dim lngExpenseEndRow As Long
+    lngExpenseEndRow = WriteExpenseTable(strEmpNo, intWorkingDays, lngExpenseStartRow, dictAgg)
+
+    ' ★ Step D (チャート描画) は Pass 2 で commonMax 確定後に行うため省略
+
+    WriteMonthlyEmployeeBlock = lngExpenseEndRow + 1
+
+End Function
+
+
+'==============================================================================
+' Private: WriteIncomeTable
+' 機能    : 収入 表を出力
+'           - header: 収入 | 発注番号 | 発注工数 | 実績工数 | 計上工数 |
+'                    実績工数(個人) | 計上工数(個人) | 未計上工数(個人)
+'           - 発注番号 は 社員が work_logs に入力したもの だけ (intersection with SI)
+'           - 計上工数(個人) = 実績工数(個人) × 計上工数 / 実績工数
+'           - 未計上工数(個人) = 計上(team)=0 の場合に 実績(個人) を計上待ちとして表示
+'           - SI に発注番号 が存在しない場合 → row 全体を赤色 + 計上(個人)=0
+' 戻り値  : 表の最終行 (合計行)
+'==============================================================================
+Private Function WriteIncomeTable( _
+        strEmpNo As String, _
+        lngHeaderRow As Long, _
+        dictAgg As Object, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As Long
+
+    '----------------------------------------------------------
+    ' Header
+    '----------------------------------------------------------
+    With SA.Cells(lngHeaderRow, COL_NO)
+        .value = "収入"
+        .Font.Bold = True
+    End With
+    
+    With SA
+        .Cells(lngHeaderRow, COL_LABEL).value = "発注番号"
+        .Cells(lngHeaderRow, COL_VAL1).value = "発注工数"
+        .Cells(lngHeaderRow, COL_VAL2).value = "実績工数"
+        .Cells(lngHeaderRow, COL_VAL3).value = "計上工数"
+        .Cells(lngHeaderRow, COL_VAL4).value = "実績工数(個人)"
+        .Cells(lngHeaderRow, COL_VAL5).value = "計上工数(個人)"
+        .Cells(lngHeaderRow, COL_VAL6).value = "未計上工数(個人)"
+    End With
+    
+    Call ApplyHeaderFormat(lngHeaderRow, COL_NO, COL_VAL6)
+
+    '----------------------------------------------------------
+    ' データ行 (発注番号 ごと)
+    '----------------------------------------------------------
+    Dim lngRow As Long
+    lngRow = lngHeaderRow + 1
+
+    Dim dblSumKeijoIndividual As Double
+    dblSumKeijoIndividual = 0#
+
+    Dim dblSumJissekiIndividual As Double
+    dblSumJissekiIndividual = 0#
+
+    Dim dblSumMiKeijoIndividual As Double
+    dblSumMiKeijoIndividual = 0#
+
+    ' 社員データが無い場合 → 空 (合計行のみ)
+    If dictAgg.Exists(strEmpNo) Then
+
+        Dim dictEmpRef As Object
+        Set dictEmpRef = dictAgg(strEmpNo)
+
+        Dim dictByHatch As Object
+        Set dictByHatch = dictEmpRef("byHatchuno")
+
+        ' 発注番号 を ソート (見やすさのため、アルファベット順)
+        Dim arrKeys() As String
+        Dim intCount As Integer
+        intCount = GetSortedKeys(dictByHatch, arrKeys)
+
+        Dim intNo As Integer
+        intNo = 1
+
+        Dim i As Integer
+        With SA
+            For i = 0 To intCount - 1
+                Dim strHatchuno As String
+                strHatchuno = arrKeys(i)
+    
+                Dim dblJissekiInd As Double
+                dblJissekiInd = CDbl(dictByHatch(strHatchuno))
+    
+                ' SI から 実績/計上 (team) を取得
+                Dim dblOrderTeam As Double
+                Dim dblJissekiTeam As Double
+                Dim dblKeijoTeam As Double
+                Dim bFoundInSI As Boolean
+    
+                bFoundInSI = LookupSIValues(strHatchuno, dblOrderTeam, dblJissekiTeam, dblKeijoTeam, dtFrom, dtTo)
+    
+                ' Cell 出力
+                .Cells(lngRow, COL_NO).value = intNo
+                .Cells(lngRow, COL_LABEL).value = strHatchuno
+    
+                If bFoundInSI Then
+                    .Cells(lngRow, COL_VAL1).value = FormatKosu(dblOrderTeam)
+                    .Cells(lngRow, COL_VAL2).value = FormatKosu(dblJissekiTeam)
+                    .Cells(lngRow, COL_VAL3).value = FormatKosu(dblKeijoTeam)
+                Else
+                    ' SI に存在しない → 空表示
+                    .Cells(lngRow, COL_VAL1).value = ""
+                    .Cells(lngRow, COL_VAL2).value = ""
+                    .Cells(lngRow, COL_VAL3).value = ""
+                End If
+                
+                ' 計上(個人) = 実績(個人) × 計上(team) / 実績(team)
+                Dim dblKeijoInd As Double
+                If bFoundInSI And dblJissekiTeam > 0 Then
+                    dblKeijoInd = dblJissekiInd * dblKeijoTeam / dblJissekiTeam
+                Else
+                    dblKeijoInd = 0#
+                End If
+
+                ' 未計上(個人) = 計上(team)=0(=実績のみ) の場合に 実績(個人) を計上待ちとして表示
+                Dim dblMiKeijoInd As Double
+                If bFoundInSI And dblJissekiTeam = 0 Then
+                    dblMiKeijoInd = dblJissekiInd
+                Else
+                    dblMiKeijoInd = 0#
+                End If
+    
+                .Cells(lngRow, COL_VAL4).value = FormatKosu(dblJissekiInd)
+                .Cells(lngRow, COL_VAL5).value = FormatKosu(dblKeijoInd)
+                .Cells(lngRow, COL_VAL6).value = FormatKosu(dblMiKeijoInd)
+    
+                ' 配置
+                .Cells(lngRow, COL_NO).HorizontalAlignment = xlCenter
+                .Cells(lngRow, COL_VAL1).HorizontalAlignment = xlRight
+                .Cells(lngRow, COL_VAL2).HorizontalAlignment = xlRight
+                .Cells(lngRow, COL_VAL3).HorizontalAlignment = xlRight
+                .Cells(lngRow, COL_VAL4).HorizontalAlignment = xlRight
+                .Cells(lngRow, COL_VAL5).HorizontalAlignment = xlRight
+                .Cells(lngRow, COL_VAL6).HorizontalAlignment = xlRight
+    
+                ' SI に無い → row 全体赤色
+                If Not bFoundInSI Then
+                    .Range( _
+                        .Cells(lngRow, COL_NO), _
+                        .Cells(lngRow, COL_VAL6) _
+                    ).Font.Color = vbRed
+                End If
+    
+                dblSumKeijoIndividual = dblSumKeijoIndividual + dblKeijoInd
+                dblSumJissekiIndividual = dblSumJissekiIndividual + dblJissekiInd
+                dblSumMiKeijoIndividual = dblSumMiKeijoIndividual + dblMiKeijoInd
+    
+                intNo = intNo + 1
+                lngRow = lngRow + 1
+            Next i
+        End With
+        
+    End If
+
+    ' ★ チャート用に総計を dictEmpRef に保存
+    If dictAgg.Exists(strEmpNo) Then
+        dictAgg(strEmpNo)("totalIncomeJisseki") = dblSumJissekiIndividual
+        dictAgg(strEmpNo)("totalIncomeKeijo") = dblSumKeijoIndividual
+        dictAgg(strEmpNo)("totalIncomeMiKeijo") = dblSumMiKeijoIndividual
+    End If
+
+    '----------------------------------------------------------
+    ' 合計 行
+    '----------------------------------------------------------
+    Dim lngTotalRow As Long
+    lngTotalRow = lngRow
+
+    With SA.Cells(lngTotalRow, COL_LABEL)
+        .value = "合計"
+        .Font.Bold = True
+        .HorizontalAlignment = xlCenter
+    End With
+
+    With SA.Cells(lngTotalRow, COL_VAL4)
+        .value = FormatKosu(dblSumJissekiIndividual)
+        .Font.Bold = True
+        .HorizontalAlignment = xlRight
+    End With
+
+    With SA.Cells(lngTotalRow, COL_VAL5)
+        .value = FormatKosu(dblSumKeijoIndividual)
+        .Font.Bold = True
+        .HorizontalAlignment = xlRight
+    End With
+
+    With SA.Cells(lngTotalRow, COL_VAL6)
+        .value = FormatKosu(dblSumMiKeijoIndividual)
+        .Font.Bold = True
+        .HorizontalAlignment = xlRight
+    End With
+
+    '----------------------------------------------------------
+    ' 枠線
+    '----------------------------------------------------------
+    Call ApplyBlockBorders(lngHeaderRow, lngTotalRow, COL_NO, COL_VAL6)
+
+    WriteIncomeTable = lngTotalRow
+
+End Function
+
+
+'==============================================================================
+' Private: WriteExpenseTable
+' 機能    : 支出 表を出力
+'           - 定時総工数 × 1.0
+'           - 残業総工数 × 1.5
+'           - 休日出勤総工数 × 2.0
+'           - 発注外(社内業務)工数 × 1.0    ★ 追加
+'           - 発注外(その他)工数 × 1.0
+' 戻り値  : 表の最終行 (合計行)
+'==============================================================================
+Private Function WriteExpenseTable( _
+        strEmpNo As String, _
+        intWorkingDays As Integer, _
+        lngHeaderRow As Long, _
+        dictAgg As Object _
+    ) As Long
+
+    '----------------------------------------------------------
+    ' Header
+    '----------------------------------------------------------
+    With SA.Cells(lngHeaderRow, COL_NO)
+        .value = "支出"
+        .Font.Bold = True
+    End With
+    
+    With SA
+        .Cells(lngHeaderRow, COL_LABEL).value = "時間の種類"
+        .Cells(lngHeaderRow, COL_VAL1).value = "標準工数"
+        .Cells(lngHeaderRow, COL_VAL2).value = "実績工数"
+        .Cells(lngHeaderRow, COL_VAL3).value = "給与係数"
+        .Cells(lngHeaderRow, COL_VAL4).value = "小計"
+        .Cells(lngHeaderRow, COL_VAL5).value = ""    ' 支出表は 4 列のみ (VAL4 は空)
+    End With
+    
+    Call ApplyHeaderFormat(lngHeaderRow, COL_NO, COL_VAL4)
+
+    '----------------------------------------------------------
+    ' データを取得
+    '----------------------------------------------------------
+    Dim dblNormal As Double
+    Dim dblOt As Double
+    Dim dblHoliday As Double
+    Dim dblNotOrder As Double
+    Dim dblFVN As Double
+    Dim dblSonoTa As Double
+    Dim dblLeaveDays As Double
+    Dim dblWorkDays As Double
+
+    If dictAgg.Exists(strEmpNo) Then
+        Dim dictEmpRef As Object
+        Set dictEmpRef = dictAgg(strEmpNo)
+        dblNotOrder = CDbl(dictEmpRef("totalNotOrder"))
+        dblFVN = CDbl(dictEmpRef("totalFVN"))
+        dblSonoTa = dblNotOrder - dblFVN
+        dblNormal = CDbl(dictEmpRef("totalNormal")) - dblNotOrder
+        dblOt = CDbl(dictEmpRef("totalOt"))
+        dblHoliday = CDbl(dictEmpRef("totalHoliday"))
+        dblLeaveDays = CDbl(dictEmpRef("totalLeaveDays")) * 8
+        dblWorkDays = (intWorkingDays * 8) - dblLeaveDays
+    End If
+
+    '----------------------------------------------------------
+    ' データ行
+    '----------------------------------------------------------
+    Dim arrLabel(1 To EXPENSE_ROWS) As String
+    Dim arrHours(1 To EXPENSE_ROWS) As Double
+    Dim arrCoef(1 To EXPENSE_ROWS) As Double
+
+    arrLabel(1) = "出勤時間(定時)":        arrHours(1) = dblWorkDays:  arrCoef(1) = 0
+    arrLabel(2) = "休暇時間":              arrHours(2) = dblLeaveDays: arrCoef(2) = 0
+    arrLabel(3) = "定時":                  arrHours(3) = dblNormal:    arrCoef(3) = COEF_NORMAL
+    arrLabel(4) = "発注外(社内業務)":      arrHours(4) = dblFVN:       arrCoef(4) = COEF_NOTORDER
+    arrLabel(5) = "発注外(その他)":        arrHours(5) = dblSonoTa:    arrCoef(5) = COEF_NOTORDER
+    arrLabel(6) = "残業":                  arrHours(6) = dblOt:        arrCoef(6) = COEF_OT
+    arrLabel(7) = "休日出勤":              arrHours(7) = dblHoliday:   arrCoef(7) = COEF_HOLIDAY
+
+    Dim dblSumShokei As Double
+    dblSumShokei = 0#
+
+    Dim i As Integer
+    Dim iCount As Integer
+    Dim lngRow As Long
+    Dim dblShokei As Double
+    With SA
+        For i = 1 To EXPENSE_ROWS
+
+            lngRow = lngHeaderRow + i
+            dblShokei = arrHours(i) * arrCoef(i)
+
+            .Cells(lngRow, COL_LABEL).value = arrLabel(i)
+
+            Select Case i
+            Case 1
+                .Cells(lngRow, COL_VAL1).value = FormatKosu(arrHours(i))
+            Case 2
+                .Cells(lngRow, COL_VAL1).value = FormatKosu(arrHours(i))
+            Case Else
+                iCount = iCount + 1
+                .Cells(lngRow, COL_NO).value = iCount
+                .Cells(lngRow, COL_VAL2).value = FormatKosu(arrHours(i))
+                .Cells(lngRow, COL_VAL3).value = arrCoef(i)
+                .Cells(lngRow, COL_VAL4).value = FormatKosu(dblShokei)
+            End Select
+
+            ' 配置
+            .Cells(lngRow, COL_NO).HorizontalAlignment = xlCenter
+            .Cells(lngRow, COL_LABEL).HorizontalAlignment = xlCenter
+            .Cells(lngRow, COL_VAL1).HorizontalAlignment = xlRight
+            .Cells(lngRow, COL_VAL2).HorizontalAlignment = xlRight
+            .Cells(lngRow, COL_VAL3).HorizontalAlignment = xlRight
+            .Cells(lngRow, COL_VAL4).HorizontalAlignment = xlRight
+
+            dblSumShokei = dblSumShokei + dblShokei
+        Next i
+    End With
+
+    '----------------------------------------------------------
+    ' 合計 行
+    '----------------------------------------------------------
+    Dim lngTotalRow As Long
+    lngTotalRow = lngHeaderRow + EXPENSE_ROWS + 1
+
+    With SA.Cells(lngTotalRow, COL_LABEL)
+        .value = "合計"
+        .Font.Bold = True
+        .HorizontalAlignment = xlCenter
+    End With
+
+    With SA.Cells(lngTotalRow, COL_VAL4)
+        .value = FormatKosu(dblSumShokei)
+        .Font.Bold = True
+        .HorizontalAlignment = xlRight
+    End With
+
+    '----------------------------------------------------------
+    ' 警告 行
+    '----------------------------------------------------------
+    If dblWorkDays <> dblNormal + dblNotOrder Then
+        SA.Cells(lngTotalRow + 1, COL_NO).value = MSG_WARN_SHORT
+        SA.Cells(lngTotalRow + 1, COL_NO).Font.Color = vbMagenta
+    End If
+
+    '----------------------------------------------------------
+    ' 枠線
+    '----------------------------------------------------------
+    Call ApplyBlockBorders(lngHeaderRow, lngTotalRow, COL_NO, COL_VAL4)
+
+    WriteExpenseTable = lngTotalRow
+
+End Function
+
+
+'==============================================================================
+' Private: LookupSIValues
+' 機能    : Sheet SI から 実績工数 / 計上工数 を取得
+'           ★ 完了確認日 (客先確認済) を基準に期間判定
+' 引数    :
+'   strHatchuno     : 発注番号
+'   dblJisseki OUT  : 実績工数 (team)
+'   dblKeijo   OUT  : 計上工数 (team)
+' 戻り値  : True = SI に発注番号 が存在 / False = 見つからない
+'==============================================================================
+Private Function LookupSIValues( _
+        strHatchuno As String, _
+        ByRef dblOrder As Double, _
+        ByRef dblJisseki As Double, _
+        ByRef dblKeijo As Double, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As Boolean
+
+    dblOrder = 0#
+    dblJisseki = 0#
+    dblKeijo = 0#
+    LookupSIValues = False
+
+    ' SI シートで 発注番号 から行番号を取得
+    Dim lngRowSI As Long
+    lngRowSI = GetRowByOrderNumber(SI, CInt(excelDic("発注番号")(0)), strHatchuno)
+    If lngRowSI = 0 Then Exit Function
+
+    On Error Resume Next
+
+    dblOrder = CDbl(SI.Cells(lngRowSI, CInt(excelDic("発注工数")(0))))
+    If Err.Number <> 0 Then dblOrder = 0#: Err.Clear
+
+    ' ★ FVN-* (社内発注): 完了確認日 なし → 計上工数 を直接取得 (期間チェックなし)
+    If Left(UCase(Trim(strHatchuno)), 4) = ORDERNUMBER_KEY2 & "-" Then
+        dblKeijo = CDbl(SI.Cells(lngRowSI, CInt(excelDic("計上工数")(0))))
+        If Err.Number <> 0 Then dblKeijo = 0#: Err.Clear
+        dblJisseki = dblKeijo   ' 実績 = 計上 として扱う
+        On Error GoTo 0
+        LookupSIValues = True
+        Exit Function
+    End If
+
+    ' ★ FEV-*: 完了確認日 で期間判定 (客先が確認した日付を基準とする)
+    Dim dtKanryou As Date
+    dtKanryou = CDate(SI.Cells(lngRowSI, CInt(excelDic("完了確認日")(0))))
+
+    If dtKanryou >= dtFrom And dtKanryou <= dtTo Then
+        dblJisseki = CDbl(SI.Cells(lngRowSI, CInt(excelDic("実績工数")(0))))
+        If Err.Number <> 0 Then dblJisseki = 0#: Err.Clear
+        dblKeijo = CDbl(SI.Cells(lngRowSI, CInt(excelDic("計上工数")(0))))
+        If Err.Number <> 0 Then dblKeijo = 0#: Err.Clear
+    Else
+        dblJisseki = 0#
+        dblKeijo = 0#
+    End If
+
+    On Error GoTo 0
+    LookupSIValues = True
+End Function
+
+
+'==============================================================================
+' Private: GetSortedKeys
+' 機能    : Dictionary の Key を ソート済 配列で返す (バブルソート、件数が少ない前提)
+' 引数    :
+'   dict     : Scripting.Dictionary
+'   arrKeys  : OUT 配列
+' 戻り値  : 件数
+'==============================================================================
+Private Function GetSortedKeys(dict As Object, ByRef arrKeys() As String) As Integer
+
+    Dim intCount As Integer
+    intCount = dict.Count
+
+    If intCount = 0 Then
+        GetSortedKeys = 0
+        Exit Function
+    End If
+
+    ReDim arrKeys(0 To intCount - 1)
+
+    Dim i As Integer
+    Dim v As Variant
+    i = 0
+    For Each v In dict.keys
+        arrKeys(i) = CStr(v)
+        i = i + 1
+    Next v
+
+    ' バブルソート (件数少 = 高速)
+    Dim j As Integer
+    Dim strTmp As String
+    For i = 0 To intCount - 2
+        For j = i + 1 To intCount - 1
+            If arrKeys(i) > arrKeys(j) Then
+                strTmp = arrKeys(i)
+                arrKeys(i) = arrKeys(j)
+                arrKeys(j) = strTmp
+            End If
+        Next j
+    Next i
+
+    GetSortedKeys = intCount
+End Function
+
+
+'==============================================================================
+' Private: ApplyHeaderFormat
+' 機能    : ヘッダー行の書式 (背景灰色 + 太字 + 中央寄せ)
+'==============================================================================
+Private Sub ApplyHeaderFormat(lngRow As Long, lngColFrom As Long, lngColTo As Long)
+
+    Dim rngHeader As Range
+    Set rngHeader = SA.Range(SA.Cells(lngRow, lngColFrom), SA.Cells(lngRow, lngColTo))
+
+    With rngHeader
+        .Font.Bold = True
+        .HorizontalAlignment = xlCenter
+        .Interior.Color = RGB(220, 220, 220)
+    End With
+
+End Sub
+
+
+'==============================================================================
+' Private: ApplyBlockBorders
+' 機能    : 表の枠線 (外側=太線、内側=細線)
+'==============================================================================
+Private Sub ApplyBlockBorders( _
+        lngRowFrom As Long, _
+        lngRowTo As Long, _
+        lngColFrom As Long, _
+        lngColTo As Long _
+    )
+
+    Dim rngBlock As Range
+    Set rngBlock = SA.Range( _
+        SA.Cells(lngRowFrom, lngColFrom), _
+        SA.Cells(lngRowTo, lngColTo) _
+    )
+
+    ' 内側
+    With rngBlock.Borders(xlInsideHorizontal)
+        .LineStyle = xlContinuous
+        .Weight = xlThin
+        .ColorIndex = 0
+    End With
+    With rngBlock.Borders(xlInsideVertical)
+        .LineStyle = xlContinuous
+        .Weight = xlThin
+        .ColorIndex = 0
+    End With
+
+    ' 外側
+    With rngBlock.Borders(xlEdgeTop)
+        .LineStyle = xlContinuous
+        .Weight = xlMedium
+    End With
+    With rngBlock.Borders(xlEdgeBottom)
+        .LineStyle = xlContinuous
+        .Weight = xlMedium
+    End With
+    With rngBlock.Borders(xlEdgeLeft)
+        .LineStyle = xlContinuous
+        .Weight = xlMedium
+    End With
+    With rngBlock.Borders(xlEdgeRight)
+        .LineStyle = xlContinuous
+        .Weight = xlMedium
+    End With
+
+End Sub
+
+
+'==============================================================================
+' Private: DrawMonthlyChart
+' 機能    : 1 社員分の 収入/支出 積み上げ棒グラフを描画
+'           - 6 series 構成: 各 series は片方の category だけ値を持つ
+'             → 収入カラムと支出カラムが完全に独立して積み上げられる
+'           - 収入カラム: 計上(個人) (下) + 未計上工数 (上)
+'           - 支出カラム: 定時 → 残業 → 休日出勤 → 発注外 (積み上げ、0 は非表示)
+'           - 各カラムの右側に色付きラベル (■+名前+値) を配置
+'           - 各カラムの上部に合計値を表示
+'           - 計上(個人) = 0 の場合: 計上ラベルを赤色で警告表示
+' 引数    :
+'   lngTopRow   : チャート左上の行 (= 収入ヘッダー行)
+'   lngTopCol   : チャート左上の列 (= CHART_TOP_COL)
+'   strEmpName  : 社員名 (タイトル)
+'   strEmpNo    : 社員番号 (dictAgg のキー)
+'   dictAgg     : 集計 Dictionary
+'   commonMax   : Y軸最大値 (全社員データ書込み後に算出した共通値)
+'==============================================================================
+Private Sub DrawMonthlyChart( _
+        lngTopRow As Long, _
+        lngTopCol As Long, _
+        strEmpName As String, _
+        strEmpNo As String, _
+        dictAgg As Object, _
+        commonMax As Double, _
+        Optional dtFrom As Date, _
+        Optional dtTo As Date, _
+        Optional ByVal dblTargetIncome As Double = 0 _
+    )
+
+    ' チャート設定を取得
+    ' ★ commonMax は呼び出し元から受け取る (自己算出しない)
+    '   ExportEmployeeMonthly: Pass 2 で全社員データ書込み後に GetMonthlyCommonMax で算出
+    '   WriteOneEmployeeBlock / WriteMonthlyTeamBlock: 内部で GetMonthlyCommonMax を呼んで渡す
+    Dim cfg As ChartConfig
+    cfg = GetDefaultChartConfig()
+
+    '----------------------------------------------------------
+    ' Step 1: データ取得
+    '----------------------------------------------------------
+    Dim dblIncomeJisseki As Double      ' 実績工数(個人) 合計
+    Dim dblIncomeKeijo As Double        ' 計上工数(個人) 合計
+    Dim dblIncomeMiKeijo As Double      ' 未計上工数(個人) 合計
+    Dim dblExpNormal As Double          ' 定時 × 1.0
+    Dim dblExpOt As Double              ' 残業 × 1.5
+    Dim dblExpHoliday As Double         ' 休日出勤 × 2.0
+    Dim dblExpNotOrder As Double        ' 発注外(その他) × 1.0
+    Dim dblExpFVN As Double             ' 発注外(社内業務) × 1.0
+
+    If dictAgg.Exists(strEmpNo) Then
+        Dim d As Object
+        Set d = dictAgg(strEmpNo)
+
+        On Error Resume Next
+        dblIncomeJisseki = CDbl(d("totalIncomeJisseki"))
+        dblIncomeKeijo = CDbl(d("totalIncomeKeijo"))
+        dblIncomeMiKeijo = CDbl(d("totalIncomeMiKeijo"))
+        On Error GoTo 0
+
+        dblExpNormal = (CDbl(d("totalNormal")) - CDbl(d("totalNotOrder"))) * COEF_NORMAL
+        dblExpOt = CDbl(d("totalOt")) * COEF_OT
+        dblExpHoliday = CDbl(d("totalHoliday")) * COEF_HOLIDAY
+        dblExpFVN = CDbl(d("totalFVN")) * COEF_NOTORDER
+        dblExpNotOrder = (CDbl(d("totalNotOrder")) - CDbl(d("totalFVN"))) * COEF_NOTORDER
+    End If
+
+    Dim dblExpTotal As Double
+    dblExpTotal = dblExpNormal + dblExpOt + dblExpHoliday + dblExpFVN + dblExpNotOrder
+
+    '----------------------------------------------------------
+    ' Step 2: 一時データを CHART_TMP_COL に書き込み
+    '         構造: 2 rows (収入/支出) x 7 cols (6 series + 1 fake "TotalLabel" series)
+    '         各 row は片方の category だけ値を持つ
+    '         → Excel が「2 categories, 7 series」と解釈し正しく積み上げる
+    '         ★ 7番目の TotalLabel series は値=0 / 非表示
+    '           合計値ラベルを stack 最上部に表示するために存在する
+    '----------------------------------------------------------
+    Dim lngTmpRow As Long
+    lngTmpRow = lngTopRow
+
+    With SA
+        ' ヘッダー行 (Series 名)
+        .Cells(lngTmpRow, CHART_TMP_COL).value = ""
+        .Cells(lngTmpRow, CHART_TMP_COL + 1).value = "計上工数"
+        .Cells(lngTmpRow, CHART_TMP_COL + 2).value = "未計上工数"
+        .Cells(lngTmpRow, CHART_TMP_COL + 3).value = "定時"
+        .Cells(lngTmpRow, CHART_TMP_COL + 4).value = "残業"
+        .Cells(lngTmpRow, CHART_TMP_COL + 5).value = "休日出勤"
+        .Cells(lngTmpRow, CHART_TMP_COL + 6).value = "発注外(社内業務)"
+        .Cells(lngTmpRow, CHART_TMP_COL + 7).value = "発注外(その他)"
+        .Cells(lngTmpRow, CHART_TMP_COL + 8).value = "TotalLabel"
+
+        ' TotalLabel offset
+        Dim dblLabelOffset As Double
+        dblLabelOffset = commonMax * 0.15
+        If dblLabelOffset < cfg.TotalLabelOffset Then dblLabelOffset = cfg.TotalLabelOffset
+
+        ' 収入行: 計上 + 未計上 のみ値、支出 series は全て 0
+        .Cells(lngTmpRow + 1, CHART_TMP_COL).value = cfg.CategoryName1
+        .Cells(lngTmpRow + 1, CHART_TMP_COL + 1).value = dblIncomeKeijo
+        .Cells(lngTmpRow + 1, CHART_TMP_COL + 2).value = dblIncomeMiKeijo
+        .Cells(lngTmpRow + 1, CHART_TMP_COL + 3).value = 0
+        .Cells(lngTmpRow + 1, CHART_TMP_COL + 4).value = 0
+        .Cells(lngTmpRow + 1, CHART_TMP_COL + 5).value = 0
+        .Cells(lngTmpRow + 1, CHART_TMP_COL + 6).value = 0
+        .Cells(lngTmpRow + 1, CHART_TMP_COL + 7).value = 0
+        .Cells(lngTmpRow + 1, CHART_TMP_COL + 8).value = dblLabelOffset
+
+        ' 支出行: 定時/社内業務/その他/残業/休日 のみ値、収入 series は 0
+        .Cells(lngTmpRow + 2, CHART_TMP_COL).value = cfg.CategoryName2
+        .Cells(lngTmpRow + 2, CHART_TMP_COL + 1).value = 0
+        .Cells(lngTmpRow + 2, CHART_TMP_COL + 2).value = 0
+        .Cells(lngTmpRow + 2, CHART_TMP_COL + 3).value = dblExpNormal
+        .Cells(lngTmpRow + 2, CHART_TMP_COL + 4).value = dblExpOt
+        .Cells(lngTmpRow + 2, CHART_TMP_COL + 5).value = dblExpHoliday
+        .Cells(lngTmpRow + 2, CHART_TMP_COL + 6).value = dblExpFVN
+        .Cells(lngTmpRow + 2, CHART_TMP_COL + 7).value = dblExpNotOrder
+        .Cells(lngTmpRow + 2, CHART_TMP_COL + 8).value = dblLabelOffset
+
+    End With
+    
+    ' 売上目標（任意）
+    Dim lngLastTmpCol As Long
+    lngLastTmpCol = CHART_TMP_COL + 8
+    If dblTargetIncome > 0 Then
+        lngLastTmpCol = CHART_TMP_COL + 9
+        SA.Cells(lngTmpRow, lngLastTmpCol).value = "売上目標"
+        SA.Cells(lngTmpRow + 1, lngLastTmpCol).value = dblTargetIncome
+        SA.Cells(lngTmpRow + 2, lngLastTmpCol).value = dblTargetIncome
+    End If
+
+    ' 一時データを白文字で隠す
+    SA.Range( _
+        SA.Cells(lngTmpRow, CHART_TMP_COL), _
+        SA.Cells(lngTmpRow + 2, lngLastTmpCol) _
+    ).Font.Color = RGB(255, 255, 255)
+
+    Dim rngData As Range
+    Set rngData = SA.Range( _
+        SA.Cells(lngTmpRow, CHART_TMP_COL), _
+        SA.Cells(lngTmpRow + 2, lngLastTmpCol) _
+    )
+
+    '----------------------------------------------------------
+    ' Step 3: チャート貼付け位置
+    '----------------------------------------------------------
+    Dim rngAnchor As Range
+    Set rngAnchor = SA.Cells(lngTopRow, lngTopCol)
+
+    Dim dblLeft As Single
+    Dim dblTop As Single
+    dblLeft = rngAnchor.Left
+    dblTop = rngAnchor.Top
+
+    '----------------------------------------------------------
+    ' Step 4: ChartObject 作成 & 設定
+    '----------------------------------------------------------
+    Dim chObj As ChartObject
+    Set chObj = SA.ChartObjects.Add( _
+        Left:=dblLeft, _
+        Top:=dblTop, _
+        Width:=cfg.TotalWidth, _
+        Height:=cfg.TotalHeight _
+    )
+
+    With chObj.Chart
+        .ChartType = xlColumnStacked
+        .SetSourceData Source:=rngData
+        .PlotBy = xlColumns     '強制的に Row = Category, Column = Series として解釈 → 2 categories (収入/支出), 6 series
+
+        ' タイトル
+        .HasTitle = True
+        With .ChartTitle
+            .Text = strEmpName & " 収入支出(月別)"
+            .Font.NAME = cfg.TitleFontName
+            .Font.Size = cfg.TitleFontSize
+            .Font.Bold = cfg.TitleFontBold
+            .Font.Color = MN_CLR_TITLE
+        End With
+
+        ' 凡例 OFF (右側にカスタムラベルを置くため)
+        .HasLegend = False
+
+        ' データラベル OFF (右側にカスタムラベルを置くため)
+        Dim s As Series
+        For Each s In .SeriesCollection
+            s.HasDataLabels = False
+            s.Format.line.Visible = msoFalse
+        Next s
+
+        ' 軸
+        .Axes(xlCategory).TickLabels.Font.Size = cfg.CategoryFontSize
+    
+        If cfg.ShowValueAxis Then
+            With .Axes(xlValue)
+                .TickLabels.Font.Size = cfg.ValueFontSize
+                .HasTitle = True
+                With .AxisTitle
+                    .Text = "工数 (H)"
+                    .Font.Size = 10
+                    .Font.Bold = False
+                End With
+                .MinimumScale = 0
+                If commonMax > 0 Then
+                    .MaximumScale = commonMax
+                    .MajorUnit = commonMax / 5
+                End If
+            End With
+        Else
+            .Axes(xlValue).Delete
+        End If
+        
+        'グリッド線
+        With .Axes(xlValue).MajorGridlines.Format.line
+            .ForeColor.RGB = RGB(220, 220, 220)
+            .Transparency = 0.7     '1：非表示、 0：表示
+        End With
+
+        ' 棒の間隔
+        .ChartGroups(1).GapWidth = cfg.GapWidth
+
+        ' Series 色設定 (各 series 1 色のみ、Point レベル設定不要)
+        .SeriesCollection(1).Format.Fill.ForeColor.RGB = MN_CLR_INCOME_KEIJO     ' 計上
+        .SeriesCollection(2).Format.Fill.ForeColor.RGB = MN_CLR_INCOME_REM       ' 未計上
+        .SeriesCollection(3).Format.Fill.ForeColor.RGB = MN_CLR_EXP_NORMAL       ' 定時
+        .SeriesCollection(4).Format.Fill.ForeColor.RGB = MN_CLR_EXP_OT           ' 残業
+        .SeriesCollection(5).Format.Fill.ForeColor.RGB = MN_CLR_EXP_HOLIDAY      ' 休日出勤
+        .SeriesCollection(6).Format.Fill.ForeColor.RGB = MN_CLR_EXP_FVN          ' 発注外(社内業務)
+        .SeriesCollection(7).Format.Fill.ForeColor.RGB = MN_CLR_EXP_NOTORDER     ' 発注外(その他)
+
+        '----------------------------------------------------------
+        ' 各カラム上部に合計値ラベルを表示
+        '   Series 8 (TotalLabel) = 値 0 / 非表示 の fake series
+        '   stack の最上部に位置するため、DataLabel が真の合計位置に表示される
+        '   ※ xlLabelPositionOutsideEnd は stacked column では機能しないため、
+        '     この fake series テクニックを使用
+        '----------------------------------------------------------
+        With .SeriesCollection(8)
+            .Format.Fill.Solid
+            .Format.Fill.ForeColor.RGB = RGB(255, 255, 255)
+            .Format.Fill.Transparency = 1#
+            .Format.line.Visible = msoFalse
+            .HasDataLabels = True
+            ' Point 1: 収入合計
+            Dim dblIncomeDisplayTotal As Double
+            dblIncomeDisplayTotal = dblIncomeKeijo + dblIncomeMiKeijo
+            With .Points(1).DataLabel
+                .Text = FormatKosu(dblIncomeDisplayTotal) & "H"
+                On Error Resume Next
+                .Position = xlLabelPositionOutsideEnd
+                On Error GoTo 0
+                .Font.NAME = cfg.LabelFontName
+                .Font.Size = cfg.TotalLabelFontSize
+                .Font.Bold = True
+                .Font.Color = MN_CLR_INCOME
+                On Error Resume Next
+                .Format.TextFrame2.WordWrap = msoFalse
+                .Format.TextFrame2.AutoSize = msoAutoSizeShapeToFitText
+                On Error GoTo 0
+            End With
+            ' Point 2: 支出合計
+            With .Points(2).DataLabel
+                .Text = FormatKosu(dblExpTotal) & "H"
+                On Error Resume Next
+                .Position = xlLabelPositionOutsideEnd
+                On Error GoTo 0
+                .Font.NAME = cfg.LabelFontName
+                .Font.Size = cfg.TotalLabelFontSize
+                .Font.Bold = True
+                .Font.Color = MN_CLR_EXPENSE
+                On Error Resume Next
+                .Format.TextFrame2.WordWrap = msoFalse
+                .Format.TextFrame2.AutoSize = msoAutoSizeShapeToFitText
+                On Error GoTo 0
+            End With
+        End With
+        
+        '----------------------------------------------------------
+        ' 売上目標 line (Series 9) ? 年別 DrawYearlyChart の sc(5) と同書式
+        '   ※ 先頭の For Each ループで全 series の線を非表示にしているため、
+        '     この位置で線を再表示して個別に書式設定する
+        '----------------------------------------------------------
+        If dblTargetIncome > 0 And .SeriesCollection.Count >= 8 Then
+            With .SeriesCollection(9)
+                .ChartType = xlLine
+                .AxisGroup = xlPrimary
+                .HasDataLabels = False
+                .MarkerStyle = xlMarkerStyleNone
+                .Format.line.Visible = msoTrue
+                .Format.line.ForeColor.RGB = CLR_TGT_INC
+                .Format.line.Weight = 1.5
+                .Format.line.DashStyle = msoLineDash
+                .Border.Color = CLR_TGT_INC
+                .Border.LineStyle = xlDash
+            End With
+        End If
+
+    End With
+
+    '----------------------------------------------------------
+    ' Step 5: カスタムラベルを TextBox で配置
+    '         チャート右側に縦に並べる
+    '----------------------------------------------------------
+    Call DrawChartCustomLabels( _
+        chObj, cfg, _
+        dblIncomeKeijo, dblIncomeMiKeijo, dblIncomeJisseki, _
+        dblExpNormal, dblExpOt, dblExpHoliday, dblExpFVN, dblExpNotOrder, dblExpTotal, dblTargetIncome)
+
+    '----------------------------------------------------------
+    ' Step 5.5: 期間ラベルをチャート下部に配置
+    '----------------------------------------------------------
+    If dtFrom <> 0 And dtTo <> 0 Then
+        Dim strPeriod As String
+        strPeriod = Format(dtFrom, "yyyy/mm/dd") & " ～ " & Format(dtTo, "yyyy/mm/dd")
+
+        ' 右側ラベルエリアと同じ X、chart 下端に配置
+        Dim dblLblW As Single: dblLblW = 180
+        Dim dblLblH As Single: dblLblH = 16
+        Dim shpPeriod As Shape
+        Set shpPeriod = SA.Shapes.AddTextbox( _
+            msoTextOrientationHorizontal, _
+            chObj.Left + chObj.Width + 4, _
+            chObj.Top, _
+            dblLblW, dblLblH)
+        With shpPeriod.TextFrame2
+            .TextRange.Text = strPeriod
+            .TextRange.Font.Size = 10
+            .TextRange.Font.Bold = True
+            .TextRange.Font.Fill.ForeColor.RGB = RGB(100, 100, 100)
+            .TextRange.ParagraphFormat.Alignment = msoAlignLeft
+        End With
+        shpPeriod.line.Visible = msoFalse
+        shpPeriod.Fill.Visible = msoFalse
+    End If
+    
+    '----------------------------------------------------------
+    ' Step 6: Chart右側TextBoxを自動Group化
+    '----------------------------------------------------------
+    Call GroupChartAndRightTextBox(SA)
+    
+End Sub
+
+
+'==============================================================================
+' Private: DrawChartCustomLabels
+' 機能    : チャート右側にカスタムラベル (TextBox) を配置
+'           - 収入カラム上部: 合計値 (vd "112H")
+'           - 収入カラム右: ■ 計上工数 / ■ 未計上工数
+'           - 支出カラム上部: 合計値
+'           - 支出カラム右: ■ 定時 / ■ 発注外 (>0 のみ)/ ■ 残業 / ■ 休日出勤
+'==============================================================================
+Private Sub DrawChartCustomLabels( _
+        chObj As ChartObject, _
+        cfg As ChartConfig, _
+        dblIncomeKeijo As Double, _
+        dblIncomeMiKeijo As Double, _
+        dblIncomeTotal As Double, _
+        dblExpNormal As Double, _
+        dblExpOt As Double, _
+        dblExpHoliday As Double, _
+        dblExpFVN As Double, _
+        dblExpNotOrder As Double, _
+        dblExpTotal As Double, _
+        Optional ByVal dblTargetH As Double = 0 _
+    )
+
+    Dim dblChartLeft As Single
+    Dim dblChartTop As Single
+    Dim dblChartWidth As Single
+    Dim dblChartHeight As Single
+
+    dblChartLeft = chObj.Left
+    dblChartTop = chObj.Top
+    dblChartWidth = chObj.Width
+    dblChartHeight = chObj.Height
+
+    ' ラベルエリアの開始位置 (チャートの右側)
+    Dim dblLabelLeft As Single
+    dblLabelLeft = dblChartLeft + dblChartWidth + 4   ' 4pt スペース
+
+    '----------------------------------------------------------
+    ' 詳細ラベルを縦に並べる
+    '   上部合計ラベルは Chart 内 Data Label に移行したため、
+    '   チャート上端から少し下げた位置から開始
+    ' 順序: 計上, 未計上, 定時, 残業, 休日出勤, 発注外
+    '----------------------------------------------------------
+    Dim dblLabelTop As Single
+    dblLabelTop = dblChartTop + cfg.LabelGroupSpace
+    
+    '--- 計上工数 (収入) ---
+    '   注: 計上 = 0 の場合 → 警告色 (赤)
+    Dim lngKeijoColor As Long
+    If dblIncomeKeijo = 0 Then
+        lngKeijoColor = MN_CLR_WARNING
+    Else
+        lngKeijoColor = MN_CLR_INCOME_KEIJO
+    End If
+
+    Call AddStackLabel( _
+        dblLabelLeft, dblLabelTop, cfg, _
+        lngKeijoColor, _
+        "計上工数", dblIncomeKeijo, _
+        (dblIncomeKeijo = 0) _
+    )
+    dblLabelTop = dblLabelTop + cfg.LabelHeight
+
+    '--- 未計上工数 (収入) ---
+    Call AddStackLabel( _
+        dblLabelLeft, dblLabelTop, cfg, _
+        MN_CLR_INCOME_REM, _
+        "未計上工数", dblIncomeMiKeijo, _
+        False _
+    )
+    dblLabelTop = dblLabelTop + cfg.LabelHeight
+    
+    '--- 売上目標 (line) ---
+    If dblTargetH > 0 Then
+        Call AddStackLabel( _
+            dblLabelLeft, dblLabelTop, cfg, _
+            CLR_TGT_INC, _
+            "売上目標", dblTargetH, _
+            False _
+        )
+        dblLabelTop = dblLabelTop + cfg.LabelHeight
+    End If
+
+    ' 区切り用に少しスペース
+    dblLabelTop = dblLabelTop + cfg.LabelGroupSpace
+
+    '--- 定時 (支出) - 0 以上のみ ---
+    If dblExpNormal > 0 Then
+        Call AddStackLabel( _
+            dblLabelLeft, dblLabelTop, cfg, _
+            MN_CLR_EXP_NORMAL, _
+            "定時", dblExpNormal, _
+            False _
+        )
+        dblLabelTop = dblLabelTop + cfg.LabelHeight
+    End If
+    
+    '--- 発注外(社内業務) (支出) - 0 以上のみ ---
+    If dblExpFVN > 0 Then
+        Call AddStackLabel( _
+            dblLabelLeft, dblLabelTop, cfg, _
+            MN_CLR_EXP_FVN, _
+            "発注外(社内業務)", dblExpFVN, _
+            False _
+        )
+        dblLabelTop = dblLabelTop + cfg.LabelHeight
+    End If
+
+    '--- 発注外(その他) (支出) - 0 以上のみ ---
+    If dblExpNotOrder > 0 Then
+        Call AddStackLabel( _
+            dblLabelLeft, dblLabelTop, cfg, _
+            MN_CLR_EXP_NOTORDER, _
+            "発注外(その他)", dblExpNotOrder, _
+            False _
+        )
+        dblLabelTop = dblLabelTop + cfg.LabelHeight
+    End If
+
+    '--- 残業 (支出) - 0 以上のみ ---
+    If dblExpOt > 0 Then
+        Call AddStackLabel( _
+            dblLabelLeft, dblLabelTop, cfg, _
+            MN_CLR_EXP_OT, _
+            "残業", dblExpOt, _
+            False _
+        )
+        dblLabelTop = dblLabelTop + cfg.LabelHeight
+    End If
+
+    '--- 休日出勤 (支出) - 0 以上のみ ---
+    If dblExpHoliday > 0 Then
+        Call AddStackLabel( _
+            dblLabelLeft, dblLabelTop, cfg, _
+            MN_CLR_EXP_HOLIDAY, _
+            "休日出勤", dblExpHoliday, _
+            False _
+        )
+        dblLabelTop = dblLabelTop + cfg.LabelHeight
+    End If
+
+End Sub
+
+
+'==============================================================================
+' Private: AddStackLabel
+' 機能    : 1 つの色付きラベルを TextBox で配置
+'           書式: "■ <名前> <値>H"
+'           ■ と全体のテキストを同じ色で表示
+'           警告フラグ ON の場合は赤色固定
+' 引数    :
+'   dblLeft, dblTop : 配置位置
+'   cfg             : ChartConfig
+'   lngColor        : ■ とテキストの色
+'   strName         : ラベル名 (例 "計上工数", "定時")
+'   dblValue        : 値
+'   bWarning        : True=警告 (赤色) / False=通常 (lngColor)
+'==============================================================================
+Private Sub AddStackLabel( _
+        dblLeft As Single, _
+        dblTop As Single, _
+        cfg As ChartConfig, _
+        lngColor As Long, _
+        strName As String, _
+        Optional dblValue As Variant, _
+        Optional bWarning As Boolean = False _
+    )
+
+    Dim shp As Shape
+    Set shp = SA.Shapes.AddTextbox( _
+        msoTextOrientationHorizontal, _
+        dblLeft, dblTop, _
+        cfg.LabelAreaWidth, cfg.LabelHeight _
+    )
+
+    Dim strText As String
+    ' dblValue 省略時は strName のみ表示
+    If IsMissing(dblValue) Then
+        strText = cfg.LabelSwatchChar & " " & strName
+    Else
+        strText = cfg.LabelSwatchChar & " " & strName & " " & FormatKosu(CDbl(dblValue)) & "H"
+    End If
+
+    With shp.TextFrame2
+        .TextRange.Text = strText
+        .TextRange.Font.NAME = cfg.LabelFontName
+        .TextRange.Font.Size = cfg.LabelFontSize
+        .TextRange.Font.Bold = cfg.LabelFontBold
+        If bWarning Then
+            .TextRange.Font.Fill.ForeColor.RGB = MN_CLR_WARNING
+            .TextRange.Font.Bold = True
+        Else
+            .TextRange.Font.Fill.ForeColor.RGB = lngColor
+        End If
+    End With
+
+    shp.line.Visible = msoFalse
+    shp.Fill.Visible = msoFalse
+
+End Sub
+
+'==============================================================================
+' Public: GetEmployeeNosByTeam
+' 機能  : チーム名 → 所属社員番号の Collection を返す
+' 引数  : strTeamName = "全社" / "配Gr " / "制分Gr " / "開発Gr "
+'==============================================================================
+Public Function GetEmployeeNosByTeam(strTeamName As String) As Collection
+    Dim col As New Collection
+    Set GetEmployeeNosByTeam = col
+
+    ' 検索対象の Named Range を決定
+    Dim arrRanges() As String
+    Select Case True
+        Case strTeamName = "全社"
+            arrRanges = Split("SD_EMPLOYHAI,SD_EMPLOYSEIBUN,SD_EMPLOYKAIHATSU", ",")
+        Case InStr(strTeamName, "制分") > 0
+            ReDim arrRanges(0): arrRanges(0) = "SD_EMPLOYSEIBUN"
+        Case InStr(strTeamName, "配") > 0
+            ReDim arrRanges(0): arrRanges(0) = "SD_EMPLOYHAI"
+        Case InStr(strTeamName, "開発") > 0
+            ReDim arrRanges(0): arrRanges(0) = "SD_EMPLOYKAIHATSU"
+        Case Else
+            Exit Function
+    End Select
+
+    Dim i As Long
+    Dim rng As Range
+    Dim rCell As Range
+    Dim strNo As String
+
+    On Error Resume Next
+    For i = 0 To UBound(arrRanges)
+        Set rng = Nothing
+        Set rng = Range(arrRanges(i))
+        If Not rng Is Nothing Then
+            For Each rCell In rng.Cells
+                strNo = Trim(CStr(rCell.value))
+                If Len(strNo) > 0 Then col.Add strNo
+            Next rCell
+        End If
+    Next i
+    On Error GoTo 0
+
+    Set GetEmployeeNosByTeam = col
+End Function
+
+
+'==============================================================================
+' Private: MergeTeamAggregation
+' 機能  : 複数社員の dictAgg エントリを 1 つのチーム集計に統合
+'         統合結果を dictAgg(strTeamKey) に格納
+'==============================================================================
+Private Sub MergeTeamAggregation( _
+        dictAgg As Object, _
+        colEmpNos As Collection, _
+        strTeamKey As String _
+    )
+
+    ' チーム用エントリ初期化
+    Dim dictTeam As Object
+    Set dictTeam = CreateObject("Scripting.Dictionary")
+    Set dictTeam("byHatchuno") = CreateObject("Scripting.Dictionary")
+    dictTeam("totalNormal") = 0#
+    dictTeam("totalOt") = 0#
+    dictTeam("totalHoliday") = 0#
+    dictTeam("totalNotOrder") = 0#
+    dictTeam("totalFVN") = 0#
+    dictTeam("totalLeaveDays") = 0#
+    dictTeam("memberCount") = CLng(colEmpNos.Count)
+
+    Dim dictTeamHatch As Object
+    Set dictTeamHatch = dictTeam("byHatchuno")
+
+    ' 各社員のデータを合算
+    Dim v As Variant
+    Dim strEmpNo As String
+    Dim dictEmp As Object
+    Dim dictByHatch As Object
+    Dim hKey As Variant
+    
+    For Each v In colEmpNos
+        
+        strEmpNo = CStr(v)
+
+        If Not dictAgg.Exists(strEmpNo) Then GoTo NextEmp
+
+        Set dictEmp = dictAgg(strEmpNo)
+
+        ' 時間別合計
+        dictTeam("totalNormal") = dictTeam("totalNormal") + CDbl(dictEmp("totalNormal"))
+        dictTeam("totalOt") = dictTeam("totalOt") + CDbl(dictEmp("totalOt"))
+        dictTeam("totalHoliday") = dictTeam("totalHoliday") + CDbl(dictEmp("totalHoliday"))
+        dictTeam("totalNotOrder") = dictTeam("totalNotOrder") + CDbl(dictEmp("totalNotOrder"))
+        dictTeam("totalFVN") = dictTeam("totalFVN") + CDbl(dictEmp("totalFVN"))
+        dictTeam("totalLeaveDays") = dictTeam("totalLeaveDays") + CDbl(dictEmp("totalLeaveDays"))
+
+        ' 発注番号別の合算
+        Set dictByHatch = dictEmp("byHatchuno")
+
+        For Each hKey In dictByHatch.keys
+            If Not dictTeamHatch.Exists(hKey) Then
+                dictTeamHatch(hKey) = 0#
+            End If
+            dictTeamHatch(hKey) = dictTeamHatch(hKey) + CDbl(dictByHatch(hKey))
+        Next hKey
+NextEmp:
+    Next v
+
+    Set dictAgg(strTeamKey) = dictTeam
+End Sub
+
+
+'==============================================================================
+' Private: WriteTeamIncomeTable
+' 機能  : チーム集計の収入表 (合計行のみ、発注番号リストなし)
+'         SI lookup で 計上/未計上 を算出し dictAgg にチャート用値を格納
+' 戻り値: 最終行 (合計行)
+'==============================================================================
+Private Function WriteTeamIncomeTable( _
+        strTeamKey As String, _
+        lngHeaderRow As Long, _
+        dictAgg As Object, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As Long
+
+    '--- ヘッダー ---
+    With SA.Cells(lngHeaderRow, COL_NO)
+        .value = "収入"
+        .Font.Bold = True
+    End With
+
+    With SA
+        .Cells(lngHeaderRow, COL_LABEL).value = ""
+        .Cells(lngHeaderRow, COL_VAL1).value = ""
+        .Cells(lngHeaderRow, COL_VAL2).value = ""
+        .Cells(lngHeaderRow, COL_VAL3).value = ""
+        .Cells(lngHeaderRow, COL_VAL4).value = "実績工数"
+        .Cells(lngHeaderRow, COL_VAL5).value = "計上工数"
+        .Cells(lngHeaderRow, COL_VAL6).value = "未計上工数"
+    End With
+
+    Call ApplyHeaderFormat(lngHeaderRow, COL_NO, COL_VAL6)
+
+    '--- byHatchuno を loop して SI lookup → 合計算出 ---
+    Dim dblSumJisseki As Double
+    Dim dblSumKeijo As Double
+    Dim dblSumMiKeijo As Double
+
+    If dictAgg.Exists(strTeamKey) Then
+        Dim dictTeam As Object
+        Set dictTeam = dictAgg(strTeamKey)
+
+        Dim dictByHatch As Object
+        Set dictByHatch = dictTeam("byHatchuno")
+
+        Dim hKey As Variant
+        For Each hKey In dictByHatch.keys
+            Dim strHatchuno As String
+            strHatchuno = CStr(hKey)
+
+            Dim dblJissekiH As Double
+            dblJissekiH = CDbl(dictByHatch(strHatchuno))
+
+            ' SI から実績/計上 (team total) を取得
+            Dim dblOrderSI As Double
+            Dim dblJissekiSI As Double
+            Dim dblKeijoSI As Double
+            Dim bFound As Boolean
+            bFound = LookupSIValues(strHatchuno, dblOrderSI, dblJissekiSI, dblKeijoSI, dtFrom, dtTo)
+
+            ' 計上工数の算出
+            '   実績(チーム) × 計上(SI) / 実績(SI) ? 全社/サブチーム共通
+            Dim dblKeijoH As Double
+            If bFound And dblJissekiSI > 0 Then
+                dblKeijoH = dblJissekiH * dblKeijoSI / dblJissekiSI
+            Else
+                dblKeijoH = 0#
+            End If
+
+            ' 未計上 = SI にあるが実績(SI)=0
+            Dim dblMiKeijoH As Double
+            If bFound And dblJissekiSI = 0 Then
+                dblMiKeijoH = dblJissekiH
+            Else
+                dblMiKeijoH = 0#
+            End If
+
+            dblSumJisseki = dblSumJisseki + dblJissekiH
+            dblSumKeijo = dblSumKeijo + dblKeijoH
+            dblSumMiKeijo = dblSumMiKeijo + dblMiKeijoH
+        Next hKey
+    End If
+
+    ' チャート用に保存
+    If dictAgg.Exists(strTeamKey) Then
+        dictAgg(strTeamKey)("totalIncomeJisseki") = dblSumJisseki
+        dictAgg(strTeamKey)("totalIncomeKeijo") = dblSumKeijo
+        dictAgg(strTeamKey)("totalIncomeMiKeijo") = dblSumMiKeijo
+    End If
+
+    '--- 合計行 ---
+    Dim lngTotalRow As Long
+    lngTotalRow = lngHeaderRow + 1
+
+    With SA
+        With .Cells(lngTotalRow, COL_LABEL)
+            .value = "合計"
+            .Font.Bold = True
+            .HorizontalAlignment = xlCenter
+        End With
+
+        With .Cells(lngTotalRow, COL_VAL4)
+            .value = FormatKosu(dblSumJisseki)
+            .Font.Bold = True
+            .HorizontalAlignment = xlRight
+        End With
+
+        With .Cells(lngTotalRow, COL_VAL5)
+            .value = FormatKosu(dblSumKeijo)
+            .Font.Bold = True
+            .HorizontalAlignment = xlRight
+        End With
+
+        With .Cells(lngTotalRow, COL_VAL6)
+            .value = FormatKosu(dblSumMiKeijo)
+            .Font.Bold = True
+            .HorizontalAlignment = xlRight
+        End With
+    End With
+
+    Call ApplyBlockBorders(lngHeaderRow, lngTotalRow, COL_NO, COL_VAL6)
+
+    WriteTeamIncomeTable = lngTotalRow
+End Function
+
+
+'==============================================================================
+' Private: WriteMonthlyTeamBlock
+' 機能  : 1 チーム分の 収入+支出 表 + チャートを出力
+' 引数  :
+'   strTeamLabel  : 表示用チーム名 ("全社" / "配Gr " 等)
+'   strTeamKey    : dictAgg のキー
+'   intWorkingDays: 期間内の稼働日数 (1 人分)
+'   lngStartRow   : ブロック開始行
+'   dictAgg       : 集計 Dictionary (strTeamKey エントリ含む)
+' 戻り値: ブロック最終行の次
+'==============================================================================
+Private Function WriteMonthlyTeamBlock( _
+        strTeamLabel As String, _
+        strTeamKey As String, _
+        intWorkingDays As Integer, _
+        lngStartRow As Long, _
+        dictAgg As Object, _
+        dtFrom As Date, _
+        dtTo As Date, _
+        Optional ByVal dblTargetH As Double = 0 _
+    ) As Long
+
+    '--- ヘッダー行 ---
+    With SA.Cells(lngStartRow, COL_NO)
+        .value = strTeamLabel
+        .Font.Bold = True
+        .Font.Color = vbBlack
+        .Font.Size = 12
+    End With
+
+    ' 列幅
+    SA.Columns(COL_NO).ColumnWidth = 6
+    SA.Columns(COL_LABEL).ColumnWidth = 23
+    Dim col As Long
+    For col = COL_VAL1 To COL_VAL3
+        SA.Columns(col).ColumnWidth = 9
+    Next col
+    For col = COL_VAL4 To CHART_AREA_COL_START - 1
+        SA.Columns(col).ColumnWidth = 16
+    Next col
+    For col = CHART_AREA_COL_START To CHART_AREA_COL_END
+        SA.Columns(col).ColumnWidth = 7.5
+    Next col
+    For col = CHART_AREA_COL_END + 1 To CHART_MNPRINT_COL_END
+        SA.Columns(col).ColumnWidth = 7
+    Next col
+    
+
+    '--- 収入表 (チーム集計: 合計行のみ) ---
+    Dim lngIncomeEndRow As Long
+    lngIncomeEndRow = WriteTeamIncomeTable(strTeamKey, lngStartRow + 1, dictAgg, dtFrom, dtTo)
+
+    '--- 支出表 (既存関数を再利用、稼働日 × 人数) ---
+    Dim lngExpStartRow As Long
+    lngExpStartRow = lngIncomeEndRow + 3
+
+    Dim lngMemberCount As Long
+    lngMemberCount = CLng(dictAgg(strTeamKey)("memberCount"))
+
+    Dim lngExpEndRow As Long
+    lngExpEndRow = WriteExpenseTable( _
+        strTeamKey, _
+        CInt(intWorkingDays * lngMemberCount), _
+        lngExpStartRow, _
+        dictAgg _
+    )
+
+    '--- チャート ---
+    ' チーム版は1ブロックのみのため、データ書込み後に commonMax を取得して渡す
+    Dim commonMaxTeam As Double
+    commonMaxTeam = GetMonthlyCommonMax(SA, dblTargetH)
+
+    Call DrawMonthlyChart( _
+        lngStartRow + 1, _
+        CHART_TOP_COL, _
+        strTeamLabel, _
+        strTeamKey, _
+        dictAgg, _
+        commonMaxTeam, _
+        dtFrom, dtTo, _
+        dblTargetH _
+    )
+
+    WriteMonthlyTeamBlock = lngExpEndRow + 1
+End Function
+
+
+'==============================================================================
+' Public: ExportTeamMonthly
+' 機能  : チーム別 収入・支出 表 + チャートを SA に出力
+' 引数  :
+'   strTeamFilter : "全社" / "配Gr " / "制分Gr " / "開発Gr "
+'   dtFrom, dtTo  : 集計期間
+' 戻り値: True=成功
+'==============================================================================
+Public Function ExportTeamMonthly( _
+        strTeamFilter As String, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As Boolean
+
+    ExportTeamMonthly = False
+
+    ' 1. 対象社員番号を取得
+    Dim colEmpNos As Collection
+    Set colEmpNos = GetEmployeeNosByTeam(strTeamFilter)
+
+    If colEmpNos.Count = 0 Then
+        MsgBox "チームに社員が見つかりません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Function
+    End If
+
+    With SA
+        ' Step 1: シートクリア (ChartObject / TextBox / YrDetail Shape も含めて全削除)
+        Call ClearSheetAdmin
+
+        ' Step 2: 1 回の SP 呼び出しで全データを取得
+        Dim rs As ADODB.Recordset
+        Set rs = WorkLogs_GetByEmpsAndDateRange(colEmpNos, dtFrom, dtTo)
+
+        If rs Is Nothing Then
+            MsgBox "データ取得に失敗しました。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Exit Function
+        End If
+
+        ' Step 3: 社員別集計を構築
+        Dim dictAgg As Object
+        Set dictAgg = BuildAggregationDict(rs)
+        rs.Close
+        Set rs = Nothing
+
+        ' Step 4: チーム合算 (全社員 → 1 エントリに統合)
+        Dim strTeamKey As String
+        strTeamKey = "__TEAM__"
+        Call MergeTeamAggregation(dictAgg, colEmpNos, strTeamKey)
+
+        ' Step 5: タイトル行
+        Dim strTeamLabel As String
+        If strTeamFilter = "全社" Then
+            strTeamLabel = "全社"
+        Else
+            strTeamLabel = Trim(strTeamFilter)
+        End If
+
+        .Cells(1, 1).value = "FEV収支一覧_工数_(" & strTeamLabel & ")月別"
+        .Cells(1, 1).Font.Bold = True
+        .Cells(1, 1).Font.Size = 12
+        .Cells(1, 3).value = "集計期間 " & Format(dtFrom, "yyyy/mm/dd") & _
+                              " ～ " & Format(dtTo, "yyyy/mm/dd")
+
+        ' 7. チームブロック出力
+        Dim lngCurrentRow As Long
+        lngCurrentRow = 3
+
+        Dim intWorkingDays As Integer
+        intWorkingDays = CountWorkingDays(dtFrom, dtTo)
+
+        ' ★ 追加: 売上目標算出用（SD から取得）
+        Dim dblTargetTotal As Double
+        Dim dblUnitPrice   As Double
+        Dim lngActiveEmp   As Long
+        dblTargetTotal = val(CStr(SD.Cells(処理データ.R最初行, 処理データ.COL_TARGET_INCOME).value))
+        dblUnitPrice = val(CStr(SD.Cells(処理データ.R最初行, 処理データ.COL_UNIT_PRICE).value))
+        lngActiveEmp = 0
+        If dblTargetTotal > 0 And dblUnitPrice > 0 Then
+            lngActiveEmp = Employee_GetActiveCount()
+        End If
+
+        ' ★ 追加: チャート用 売上目標(H) = (全社目標 ÷ 単価 ÷ 社員人数) × チーム人数 × 集計月数
+        Dim dblTargetH As Double
+        dblTargetH = GetMonthlyTargetH(dtFrom, dtTo, dblTargetTotal, dblUnitPrice, _
+                                       lngActiveEmp, colEmpNos.Count)
+
+        Dim lngNextRow As Long
+        lngNextRow = WriteMonthlyTeamBlock( _
+            strTeamLabel, strTeamKey, intWorkingDays, _
+            lngCurrentRow, dictAgg, dtFrom, dtTo, dblTargetH _
+        )
+
+        ' ★ 追加: 売上目標・売上・達成率・稼働率の注記
+        Dim dblNoteKeijo   As Double
+        Dim dblNoteMiKeijo As Double
+        Dim dblNoteNormal  As Double
+        dblNoteKeijo = 0
+        dblNoteMiKeijo = 0
+        dblNoteNormal = 0
+        If dictAgg.Exists(strTeamKey) Then
+            dblNoteKeijo = CDbl(dictAgg(strTeamKey)("totalIncomeKeijo"))
+            dblNoteMiKeijo = CDbl(dictAgg(strTeamKey)("totalIncomeMiKeijo"))
+            dblNoteNormal = CDbl(dictAgg(strTeamKey)("totalNormal"))
+        End If
+        lngNextRow = WriteTargetIncomeNoteMonthly(lngNextRow - 1, _
+            dblNoteKeijo, dblNoteMiKeijo, dtFrom, dtTo, _
+            dblTargetTotal, dblUnitPrice, lngActiveEmp, colEmpNos.Count, dblNoteNormal)
+
+        ' 8. チャートエリア背景
+        .Range(.Cells(GAP_ROWS, CHART_AREA_COL_START), .Cells(lngNextRow + GAP_ROWS, CHART_AREA_COL_END)).Interior.Color = vbWhite
+
+        ' 8.5. 印刷範囲
+        .PageSetup.printArea = .Range(.Cells(1, 1), .Cells(lngNextRow + GAP_ROWS, CHART_MNPRINT_COL_END)).Address
+
+        ' 9. フォーカス
+        .Activate
+        .Cells(1, 1).Select
+
+    End With
+
+    ExportTeamMonthly = True
+End Function
+
+'==============================================================================
+' Chart右側TextBoxを自動Group化
+'==============================================================================
+Public Sub GroupChartAndRightTextBox( _
+    ByVal ws As Worksheet, _
+    Optional ByVal dblRightRange As Double = 100 _
+)
+
+    Dim chtObj As ChartObject
+    Dim shp As Shape
+
+    Dim arrGroup() As Variant
+    Dim lngCount As Long
+
+    Dim dblChartLeft As Double
+    Dim dblChartRight As Double
+    Dim dblChartTop As Double
+    Dim dblChartBottom As Double
+
+    Dim dblShapeCenterX As Double
+    Dim dblShapeCenterY As Double
+
+    For Each chtObj In ws.ChartObjects
+
+        dblChartLeft = chtObj.Left
+        dblChartRight = chtObj.Left + chtObj.Width
+
+        dblChartTop = chtObj.Top
+        dblChartBottom = chtObj.Top + chtObj.Height
+
+        lngCount = 0
+
+        ReDim arrGroup(0)
+
+        '------------------------------------------------------
+        ' Chart追加
+        '------------------------------------------------------
+        arrGroup(lngCount) = chtObj.NAME
+        lngCount = lngCount + 1
+
+        '------------------------------------------------------
+        ' 右側TextBox検索
+        '------------------------------------------------------
+        For Each shp In ws.Shapes
+
+            If shp.Type = msoTextBox Then
+
+                dblShapeCenterX = shp.Left + (shp.Width / 2)
+                dblShapeCenterY = shp.Top + (shp.Height / 2)
+
+                '----------------------------------------------
+                ' Chart右側範囲内
+                '----------------------------------------------
+                If dblShapeCenterX >= dblChartRight _
+                And dblShapeCenterX <= dblChartRight + dblRightRange _
+                And dblShapeCenterY >= dblChartTop _
+                And dblShapeCenterY <= dblChartBottom Then
+
+                    ReDim Preserve arrGroup(lngCount)
+
+                    arrGroup(lngCount) = shp.NAME
+
+                    lngCount = lngCount + 1
+
+                End If
+
+            End If
+
+        Next shp
+
+        '------------------------------------------------------
+        ' Group化
+        '------------------------------------------------------
+        If lngCount > 1 Then
+            Dim grpShp As Shape
+            Set grpShp = ws.Shapes.Range(arrGroup).Group
+            grpShp.Placement = xlFreeFloating
+        End If
+
+    Next chtObj
+
+End Sub
+
+
+'##############################################################################
+'#                                                                            #
+'#  cmdYearlyReport 用 ? 収入支出 (年別)                                     #
+'#  ExportEmployeeYearly                                                     #
+'#                                                                            #
+'##############################################################################
+
+
+'==============================================================================
+' Private: GetYearlyCommonMax
+' 機能  : SA の YR_COL_INCOME / YR_COL_EXPENSE から月別データ行の最大値を取得
+'         ※ 合計行はスキップ (月ラベル "yyyy-mm" の行のみ対象)
+'==============================================================================
+Private Function GetYearlyCommonMax() As Double
+
+    Dim lastRow As Long
+    lastRow = SA.Cells(SA.Rows.Count, YR_COL_MONTH).End(xlUp).row
+
+    Dim maxVal As Double
+    maxVal = 0
+
+    Dim r As Long
+    Dim v As Double
+    Dim strCell As String
+    For r = 1 To lastRow
+        strCell = CStr(SA.Cells(r, YR_COL_MONTH).value)
+
+        ' 月データ行のみ ("yyyy-mm" = 7文字, 5文字目が "-")
+        If Len(strCell) = 7 And Mid(strCell, 5, 1) = "-" Then
+            If IsNumeric(SA.Cells(r, YR_COL_INCOME).value) Then
+                v = CDbl(SA.Cells(r, YR_COL_INCOME).value)
+                ' FVN 表示時は FEV + FVN のスタック高さで計算
+                If IsNumeric(SA.Cells(r, YR_COL_INCOME_INT).value) Then
+                    v = v + CDbl(SA.Cells(r, YR_COL_INCOME_INT).value)
+                End If
+                ' 未計上工数を加算 (FEV+FVN の上に積み上がるため)
+                If IsNumeric(SA.Cells(r, YR_COL_MIKEIJO).value) Then
+                    v = v + CDbl(SA.Cells(r, YR_COL_MIKEIJO).value)
+                End If
+                If v > maxVal Then maxVal = v
+            End If
+            If IsNumeric(SA.Cells(r, YR_COL_EXPENSE).value) Then
+                v = CDbl(SA.Cells(r, YR_COL_EXPENSE).value)
+                If v > maxVal Then maxVal = v
+            End If
+        End If
+    Next r
+
+    ' 切り上げ (+10% buffer)
+    maxVal = maxVal * 1.1
+    If maxVal > 1000 Then
+        maxVal = WorksheetFunction.Ceiling(maxVal, 100)
+    ElseIf maxVal > 100 Then
+        maxVal = WorksheetFunction.Ceiling(maxVal, 50)
+    ElseIf maxVal > 0 Then
+        maxVal = WorksheetFunction.Ceiling(maxVal, 10)
+    End If
+
+    GetYearlyCommonMax = maxVal
+End Function
+
+
+'==============================================================================
+' Public: ExportEmployeeYearly
+' 機能  : 社員別 月別収入支出テーブル + 2-bar チャートを SA に出力
+' 引数  :
+'   colEmployeeNos : 社員番号の Collection
+'   dtFrom, dtTo   : 集計期間 (>= 2ヶ月)
+' 戻り値: True=成功
+'==============================================================================
+Public Function ExportEmployeeYearly( _
+        colEmployeeNos As Collection, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As Boolean
+
+    ExportEmployeeYearly = False
+
+    ' バリデーション
+    If colEmployeeNos Is Nothing Then Exit Function
+    If colEmployeeNos.Count = 0 Then
+        MsgBox "社員を選択してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Function
+    End If
+
+    With SA
+        ' Step 1: シートクリア (ChartObject / TextBox / YrDetail Shape も含めて全削除)
+        Call ClearSheetAdmin
+
+        ' Step 2: 1 回の SP 呼び出しで全データを取得
+        Dim rs As ADODB.Recordset
+        Set rs = WorkLogs_GetByEmpsAndDateRange(colEmployeeNos, dtFrom, dtTo)
+
+        If rs Is Nothing Then
+            MsgBox "データ取得に失敗しました。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Exit Function
+        End If
+
+        ' 月別集計 Dict を構築 (CSV 実際の締め日ベース)
+        Dim intStartDay As Integer
+        intStartDay = Day(dtFrom)
+
+        ' FEV締め日CSV から実際の締め日配列を取得
+        Dim arrLockDays() As Date
+        arrLockDays = GetLockDayArray()
+
+        Dim dictMonthly As Object
+        Set dictMonthly = BuildAggregationDictByMonth(rs, intStartDay, arrLockDays)
+        rs.Close
+        Set rs = Nothing
+
+        ' 月ラベル配列を生成
+        Dim arrMonths() As String
+        Dim lngMonthCount As Long
+        lngMonthCount = BuildMonthArray(dtFrom, dtTo, arrMonths, intStartDay)
+
+        ' タイトル行
+        .Cells(1, 1).value = "FEV収支一覧_工数_年別"
+        .Cells(1, 1).Font.Bold = True
+        .Cells(1, 1).Font.Size = 12
+        .Cells(1, 3).value = "集計期間 " & Format(dtFrom, "yyyy/mm/dd") & _
+                              " ～ " & Format(dtTo, "yyyy/mm/dd")
+
+        ' ============================================================
+        ' ★ Pass 1: 全社員のテーブルを SA に書き込む (チャート描画なし)
+        '           → 全員のデータが揃った状態で commonMax を算出するため
+        ' ============================================================
+        Dim lngCurrentRow As Long
+        lngCurrentRow = 3
+
+        Frm_Progress.Show vbModeless
+        DoEvents
+
+        Dim iCount As Long
+        Dim v As Variant
+        Dim strEmpNo As String
+        Dim lngNextRow As Long
+
+        ' 各社員のブロック開始行を記録 (Pass 2 のチャート描画で使用)
+        Dim lngRowMap() As Long
+        ReDim lngRowMap(1 To colEmployeeNos.Count)
+
+        For Each v In colEmployeeNos
+
+            strEmpNo = CStr(v)
+            iCount = iCount + 1
+            lngRowMap(iCount) = lngCurrentRow
+
+            lngNextRow = WriteYearlyEmployeeBlock( _
+                strEmpNo, lngCurrentRow, dictMonthly, _
+                arrMonths, lngMonthCount, dtFrom, dtTo, _
+                arrLockDays, iCount - 1)   ' 0-based インデックス (YrDetail ボタン命名用)
+            
+            lngCurrentRow = lngNextRow + YR_BLOCK_GAP
+
+            Call UpdateProgressbar(iCount, colEmployeeNos.Count * 2)
+        Next v
+
+        ' ============================================================
+        ' ★ Pass 2: 全データ書込み後に commonMax を 1回だけ算出し
+        '           全社員のチャートを同一 Y軸スケールで描画する
+        '           DrawYearlyChart を直接呼ぶ → テーブルデータの二重書き込みなし
+        '
+        '   lngHdrRow  = lngRowMap(i) + 2  (row0=team, row1=empName, row2=header)
+        '   lngTotalRow = lngHdrRow + lngMonthCount + 1
+        ' ============================================================
+        Dim dblCommonMax As Double
+        dblCommonMax = GetYearlyCommonMax()
+
+        ' 売上目標 per employee = 全社目標 ÷ アクティブ社員数
+        Dim dblTargetPerEmp As Double
+        Dim dblTargetTotal As Double
+        Dim dblUnitPrice   As Double
+        dblTargetPerEmp = 0
+        dblTargetTotal = val(CStr(SD.Cells(処理データ.R最初行, 処理データ.COL_TARGET_INCOME).value))
+        dblUnitPrice = val(CStr(SD.Cells(処理データ.R最初行, 処理データ.COL_UNIT_PRICE).value))
+        
+        If dblTargetTotal > 0 And dblUnitPrice > 0 Then
+            Dim lngActiveEmp As Long
+            lngActiveEmp = Employee_GetActiveCount()
+            If lngActiveEmp > 0 Then
+'                dblTargetPerEmp = (dblTargetTotal / dblUnitPrice) / lngActiveEmp
+                dblTargetPerEmp = CalcTargetH(dblTargetTotal, dblUnitPrice, lngActiveEmp, 1, 1)
+            End If
+        End If
+
+        Dim strEmpName As String
+        iCount = 0
+        For Each v In colEmployeeNos
+
+            strEmpNo = CStr(v)
+            iCount = iCount + 1
+
+            strEmpName = GetEmployeeNameFromExcel( _
+                m_dictEmployeeNamesVN2, 処理データ.OFFSET_NAMEVN2, strEmpNo)
+
+            Dim lngHdrRow As Long
+            Dim lngTotalRow As Long
+            lngHdrRow = lngRowMap(iCount) + 2
+            lngTotalRow = lngHdrRow + lngMonthCount + 1
+
+            Call DrawYearlyChart( _
+                strEmpName, lngHdrRow, lngTotalRow, lngMonthCount, arrMonths, _
+                iCount - 1, dblCommonMax, dblTargetPerEmp)
+                
+            ' 売上目標の計算根拠をテーブル下 2行に出力
+            ' lngNextRow を再計算（WriteYearlyEmployeeBlock の戻り値と同じロジック）
+            Dim lngChartRows As Long
+            lngChartRows = CLng(300# / SA.Rows(lngHdrRow + 1).RowHeight) + 1
+            Dim lngChartBottom As Long
+            lngChartBottom = lngHdrRow + lngChartRows
+            
+            ' 稼働率用: この社員の月別 Dictionary (データなしの場合は Nothing)
+            Dim dictEmpMonthsNote As Object
+            Set dictEmpMonthsNote = Nothing
+            If dictMonthly.Exists(strEmpNo) Then Set dictEmpMonthsNote = dictMonthly(strEmpNo)
+
+            Call WriteTargetIncomeNoteYearly(lngTotalRow, lngHdrRow, lngTotalRow, _
+                           dblTargetTotal, dblUnitPrice, lngActiveEmp, 1, _
+                           dictEmpMonthsNote, dtFrom, dtTo)
+                           
+            
+            Call UpdateProgressbar(colEmployeeNos.Count + iCount, colEmployeeNos.Count * 2)
+        Next v
+        
+        ' 年別チャートとTextBoxをGroup化
+        Call GroupYearlyChartAndLabels(SA)
+
+        ' 印刷範囲
+        .PageSetup.printArea = .Range(.Cells(1, 1), .Cells(lngCurrentRow, CHART_YRPRINT_COL_END)).Address
+
+        ' フォーカス
+        .Activate
+        .Cells(1, 1).Select
+
+        Unload Frm_Progress
+
+    End With
+
+    ExportEmployeeYearly = True
+
+End Function
+
+
+'==============================================================================
+' Private: BuildMonthArray
+' 機能  : dtFrom ~ dtTo の全月ラベル ("yyyy-mm") を配列に格納
+' 戻り値: 月数
+'==============================================================================
+Private Function BuildMonthArray( _
+        dtFrom As Date, _
+        dtTo As Date, _
+        ByRef arrMonths() As String, _
+        ByVal intStartDay As Integer _
+    ) As Long
+
+    ' ラベルは 給料計算期間 の終了月で決定
+    '   例: intStartDay=21, dtFrom=2025/12/21, dtTo=2026/12/20
+    '       → 最初の月 "2026-01" (12/21~01/20)
+    '       → 最後の月 "2026-12" (11/21~12/20)
+    '   intStartDay=1 (締め日なし) の場合は dtFrom の月から
+    Dim dtFirst As Date
+    If intStartDay > 1 Then
+        ' dtFrom が intStartDay 以降 → 翌月が最初のラベル
+        If Day(dtFrom) >= intStartDay Then
+            dtFirst = DateSerial(year(dtFrom), Month(dtFrom) + 1, 1)
+        Else
+            dtFirst = DateSerial(year(dtFrom), Month(dtFrom), 1)
+        End If
+    Else
+        dtFirst = DateSerial(year(dtFrom), Month(dtFrom), 1)
+    End If
+
+    Dim dtLast As Date
+    dtLast = DateSerial(year(dtTo), Month(dtTo), 1)
+
+    Dim lngCount As Long
+    lngCount = DateDiff("m", dtFirst, dtLast) + 1
+
+    ReDim arrMonths(0 To lngCount - 1)
+
+    Dim i As Long
+    Dim dtCur As Date
+    dtCur = dtFirst
+    For i = 0 To lngCount - 1
+        arrMonths(i) = Format(dtCur, "yyyy-mm")
+        dtCur = DateAdd("m", 1, dtCur)
+    Next i
+
+    BuildMonthArray = lngCount
+End Function
+
+
+'==============================================================================
+'==============================================================================
+' Private: GetActualCloseDay
+' 機能  : strYM ("yyyy-mm") の月に対応する実際の締め日を CSV 配列から返す
+'         見つからない場合は intFallback を返す
+' 引数  : strYM        対象月ラベル "yyyy-mm"
+'         arrLockDays  GetLockDayArray() の戻り値 (1-based, 昇順)
+'         intFallback  CSV にデータがない場合の代替値 (COL_LOCKDAY)
+'==============================================================================
+Private Function GetActualCloseDay( _
+        ByVal strYM As String, _
+        ByRef arrLockDays() As Date, _
+        ByVal intFallback As Integer _
+    ) As Integer
+
+    GetActualCloseDay = intFallback
+    If UBound(arrLockDays) < 1 Then Exit Function
+
+    Dim dtYm As Date
+    On Error Resume Next
+    dtYm = CDate(strYM & "-01")
+    If Err.Number <> 0 Then Err.Clear: Exit Function
+    On Error GoTo 0
+
+    Dim i As Long
+    For i = 1 To UBound(arrLockDays)
+        If year(arrLockDays(i)) = year(dtYm) And Month(arrLockDays(i)) = Month(dtYm) Then
+            GetActualCloseDay = Day(arrLockDays(i))
+            Exit Function
+        End If
+    Next i
+End Function
+
+' Private: BuildAggregationDictByMonth
+' 機能  : RS → dictMonthly[empNo][yyyy-mm] = dictEmpMonth
+'          dictEmpMonth 構造: byHatchuno, totalNormal, totalOt, totalHoliday,
+'                             totalNotOrder, totalLeaveDays
+'          ★ 休暇は同一 (社員, 日付) で 1 回のみ集計
+'==============================================================================
+Private Function BuildAggregationDictByMonth( _
+        rs As ADODB.Recordset, _
+        ByVal intStartDay As Integer, _
+        ByRef arrLockDays() As Date _
+    ) As Object
+
+    Dim dictMonthly As Object
+    Set dictMonthly = CreateObject("Scripting.Dictionary")
+
+    ' 休暇重複防止
+    Dim dictLeaveCounted As Object
+    Set dictLeaveCounted = CreateObject("Scripting.Dictionary")
+
+    Do While Not rs.EOF
+        Dim strEmpNo As String
+        Dim intWorkOt As Integer
+        Dim dblHours As Double
+        Dim strHatchuno As String
+
+        strEmpNo = CStr(rs("employee_no").value)
+        intWorkOt = CInt(rs("work_ot").value)
+        dblHours = CDbl(rs("work_hours").value)
+        strHatchuno = NzStr(rs("hatchuno").value)
+
+        ' 月キー: CSV 実際の締め日ベース
+        '   各月の実際の締め日を arrLockDays から取得して判定
+        '   day > closeDay → 翌月ラベル / day <= closeDay → 当月ラベル
+        Dim dtWorkTime As Date
+        dtWorkTime = CDate(rs("work_time").value)
+        Dim strWkYm As String
+        strWkYm = Format(dtWorkTime, "yyyy-mm")
+        Dim intWkClose As Integer
+        intWkClose = GetActualCloseDay(strWkYm, arrLockDays, intStartDay - 1)
+        Dim dtBucket As Date
+        If intWkClose > 0 And Day(dtWorkTime) > intWkClose Then
+            dtBucket = DateAdd("m", 1, dtWorkTime)
+        Else
+            dtBucket = dtWorkTime
+        End If
+        Dim strMonth As String
+        strMonth = Format(dtBucket, "yyyy-mm")
+
+        ' dictMonthly[empNo] 初期化
+        If Not dictMonthly.Exists(strEmpNo) Then
+            Set dictMonthly(strEmpNo) = CreateObject("Scripting.Dictionary")
+        End If
+        Dim dictEmpMonths As Object
+        Set dictEmpMonths = dictMonthly(strEmpNo)
+
+        ' dictEmpMonths[yyyy-mm] 初期化
+        If Not dictEmpMonths.Exists(strMonth) Then
+            Dim dictM As Object
+            Set dictM = CreateObject("Scripting.Dictionary")
+            Set dictM("byHatchuno") = CreateObject("Scripting.Dictionary")
+            dictM("totalNormal") = 0#
+            dictM("totalOt") = 0#
+            dictM("totalHoliday") = 0#
+            dictM("totalNotOrder") = 0#
+            dictM("totalLeaveDays") = 0#
+            Set dictEmpMonths(strMonth) = dictM
+        End If
+        Dim dictRef As Object
+        Set dictRef = dictEmpMonths(strMonth)
+
+        '--- 休暇集計 ---
+        Dim strDateKey As String
+        strDateKey = Format(dtWorkTime, "yyyy/mm/dd")
+        Dim strLeaveKey As String
+        strLeaveKey = strEmpNo & "|" & strDateKey
+
+        If Not dictLeaveCounted.Exists(strLeaveKey) Then
+            Dim bLeaveApproved As Boolean
+            bLeaveApproved = IIf(CBool(rs("leave_approved").value), True, False)
+
+            If bLeaveApproved Then
+                Dim varLeaveOfday As Variant
+                varLeaveOfday = rs("leave_ofday").value
+                If Not IsNull(varLeaveOfday) Then
+                    Select Case CInt(varLeaveOfday)
+                        Case 0:     dictRef("totalLeaveDays") = dictRef("totalLeaveDays") + 1#
+                        Case 1, 2:  dictRef("totalLeaveDays") = dictRef("totalLeaveDays") + 0.5
+                    End Select
+                End If
+            End If
+            dictLeaveCounted(strLeaveKey) = True
+        End If
+
+        '--- work_ot 別 + 発注番号 別の集計 ---
+        If intWorkOt >= 0 Then
+            Select Case intWorkOt
+                Case 0:  dictRef("totalNormal") = dictRef("totalNormal") + dblHours
+                Case 1:  dictRef("totalOt") = dictRef("totalOt") + dblHours
+                Case 2:  dictRef("totalHoliday") = dictRef("totalHoliday") + dblHours
+            End Select
+
+            If Len(Trim(strHatchuno)) > 0 Then
+                Dim dblWeightedHours As Double
+                Select Case intWorkOt
+                    Case 0:   dblWeightedHours = dblHours * COEF_NORMAL
+                    Case 1:   dblWeightedHours = dblHours * COEF_OT
+                    Case 2:   dblWeightedHours = dblHours * COEF_HOLIDAY
+                    Case Else: dblWeightedHours = dblHours
+                End Select
+
+                Dim dictByHatch As Object
+                Set dictByHatch = dictRef("byHatchuno")
+                If Not dictByHatch.Exists(strHatchuno) Then
+                    dictByHatch(strHatchuno) = 0#
+                End If
+                dictByHatch(strHatchuno) = dictByHatch(strHatchuno) + dblWeightedHours
+            Else
+                dictRef("totalNotOrder") = dictRef("totalNotOrder") + dblHours
+            End If
+        End If
+
+        rs.MoveNext
+    Loop
+
+    Set BuildAggregationDictByMonth = dictMonthly
+End Function
+
+
+'==============================================================================
+' Private: CalcMonthlyIncomeExpense
+' 機能  : 1 社員 × 1 ヶ月の dictRef → 収入/支出 各値を算出
+'
+' 【収入の計算方針】
+'   月別 (dictIncomeByMonth = Nothing):
+'     dictRef["byHatchuno"] を走査し、LookupSIValues で 完了確認日 IN [dtMF,dtMT]
+'     のものだけを計上。実績工数(個人) × 計上(SI) / 実績(SI) で収入計算。
+'
+'   年別 (dictIncomeByMonth が指定):
+'     収入は BuildIncomeByMonthDict で事前に 完了確認月 に正確に集約済み。
+'     dictRef の走査は 実績工数 (dblJisseki) の集計のみに使用する。
+'     計上/未計上/収入計 は dictIncomeByMonth から取得する。
+'
+' 【支出】月別/年別 共通: dictRef の totalNormal/Ot/Holiday に係数を掛ける。
+'==============================================================================
+Private Sub CalcMonthlyIncomeExpense( _
+        dictRef As Object, _
+        dtMonthFrom As Date, _
+        dtMonthTo As Date, _
+        ByRef dblJisseki As Double, _
+        ByRef dblKeijo As Double, _
+        ByRef dblMiKeijo As Double, _
+        ByRef dblIncome As Double, _
+        ByRef dblNormal As Double, _
+        ByRef dblNotOrder As Double, _
+        ByRef dblOt As Double, _
+        ByRef dblHoliday As Double, _
+        ByRef dblExpense As Double, _
+        ByRef dblIncomeInt As Double, _
+        Optional dictCumulHatch As Object = Nothing, _
+        Optional dictIncomeByMonth As Object = Nothing, _
+        Optional strMonth As String = "" _
+    )
+
+    dblJisseki = 0#:  dblKeijo = 0#:  dblMiKeijo = 0#:  dblIncome = 0#
+    dblNormal = 0#:   dblNotOrder = 0#: dblOt = 0#:     dblHoliday = 0#
+    dblExpense = 0#:  dblIncomeInt = 0#
+
+    If dictRef Is Nothing Then Exit Sub
+
+    '--- 支出 (給与係数適用) ---
+    Dim rawNormal As Double:    rawNormal = CDbl(dictRef("totalNormal"))
+    Dim rawNotOrder As Double:  rawNotOrder = CDbl(dictRef("totalNotOrder"))
+    Dim rawOt As Double:        rawOt = CDbl(dictRef("totalOt"))
+    Dim rawHoliday As Double:   rawHoliday = CDbl(dictRef("totalHoliday"))
+
+    dblNormal = (rawNormal - rawNotOrder) * COEF_NORMAL
+    dblNotOrder = rawNotOrder * COEF_NOTORDER
+    dblOt = rawOt * COEF_OT
+    dblHoliday = rawHoliday * COEF_HOLIDAY
+    dblExpense = dblNormal + dblNotOrder + dblOt + dblHoliday
+
+    '--- 実績工数: byHatchuno の合算 (月別/年別 共通) ---
+    Dim dictByH As Object
+    Set dictByH = dictRef("byHatchuno")
+    Dim hKey As Variant
+    For Each hKey In dictByH.keys
+        dblJisseki = dblJisseki + CDbl(dictByH(CStr(hKey)))
+    Next hKey
+
+    '--- 収入 ---
+    If Not dictIncomeByMonth Is Nothing And Len(strMonth) > 0 Then
+        ' 年別: BuildIncomeByMonthDict で事前集約済み → 完了確認月の値を取得
+        If dictIncomeByMonth.Exists(strMonth) Then
+            Dim dictIM As Object
+            Set dictIM = dictIncomeByMonth(strMonth)
+            dblKeijo = CDbl(dictIM("keijo"))
+            dblMiKeijo = CDbl(dictIM("mikeijo"))
+            dblIncomeInt = CDbl(dictIM("keijo_int"))
+        End If
+    Else
+        ' 月別: 当月 dtMF~dtMT 内に 完了確認日 があるものだけ計上
+        For Each hKey In dictByH.keys
+            Dim strH As String:  strH = CStr(hKey)
+            Dim dblJH As Double: dblJH = CDbl(dictByH(strH))
+
+            Dim dblOrderSI As Double, dblJissekiSI As Double, dblKeijoSI As Double
+            Dim bFound As Boolean
+            bFound = LookupSIValues(strH, dblOrderSI, dblJissekiSI, dblKeijoSI, dtMonthFrom, dtMonthTo)
+
+            ' 計上(個人) = 実績(個人) × 計上(SI) / 実績(SI)
+            Dim dblKH As Double
+            If bFound And dblJissekiSI > 0 Then
+                dblKH = dblJH * dblKeijoSI / dblJissekiSI
+            Else
+                dblKH = 0#
+            End If
+
+            ' 未計上: 完了確認日なし (計上(SI)=0)
+            Dim dblMKH As Double
+            If bFound And dblJissekiSI = 0 Then
+                dblMKH = dblJH
+            Else
+                dblMKH = 0#
+            End If
+
+            ' FVN → dblIncomeInt、FEV → dblKeijo
+            If Left(UCase(Trim(strH)), 4) = ORDERNUMBER_KEY2 & "-" Then
+                dblIncomeInt = dblIncomeInt + dblKH
+            Else
+                dblKeijo = dblKeijo + dblKH
+                dblMiKeijo = dblMiKeijo + dblMKH
+            End If
+        Next hKey
+    End If
+
+    '収入計 = 計上工数(FEV のみ)
+    dblIncome = dblKeijo
+
+End Sub
+
+
+'==============================================================================
+' Private: BuildIncomeByMonthDict
+' 機能  : 年別専用。dictCumulHatch (hatchuno→累計weighted_hours) を走査し、
+'          各 hatchuno の 完了確認日 が属する月ラベルに 収入 を集約する。
+'
+' 【解決する問題】
+'   work_log の bucket 月と 完了確認日の月 が異なる場合、
+'   CalcMonthlyIncomeExpense 内で dictRef を走査しても
+'   完了確認月の dictRef に hatchuno が存在しないため miss する。
+'   本関数は dictCumulHatch を直接走査することでこの問題を回避する。
+'
+' 引数  :
+'   dictCumulHatch : BuildCumulativeHatchunoDict の戻り値
+'                    { hatchuno → cumulative weighted_hours }
+'   dtFrom, dtTo   : 集計期間全体
+'   intStartDay    : 月開始日 (1=カレンダー月, 21=給料計算期間)
+'
+' 戻り値: Dictionary
+'   Key  : "yyyy-mm" (完了確認日が属する月ラベル)
+'   Value: Dictionary { "keijo" → Double, "mikeijo" → Double }
+'==============================================================================
+Private Function BuildIncomeByMonthDict( _
+        dictCumulHatch As Object, _
+        dtFrom As Date, _
+        dtTo As Date, _
+        intStartDay As Integer, _
+        ByRef arrLockDays() As Date, _
+        Optional ByVal blnZensha As Boolean = False _
+    ) As Object
+
+    Dim dictResult As Object
+    Set dictResult = CreateObject("Scripting.Dictionary")
+    Set BuildIncomeByMonthDict = dictResult
+
+    If dictCumulHatch Is Nothing Then Exit Function
+    If dictCumulHatch.Count = 0 Then Exit Function
+
+    Dim hKey As Variant
+    For Each hKey In dictCumulHatch.keys
+        Dim strH As String
+        strH = CStr(hKey)
+
+        Dim dblJHCumul As Double
+        dblJHCumul = CDbl(dictCumulHatch(strH))
+
+        Dim dblOrderSI As Double, dblJissekiSI As Double, dblKeijoSI As Double
+        Dim bFound As Boolean
+        bFound = LookupSIValues(strH, dblOrderSI, dblJissekiSI, dblKeijoSI, dtFrom, dtTo)
+
+        If Not bFound Then GoTo NextHatch
+
+        ' ★ FVN-*: 完了確認日 なし → 作業完了日 で bucket を決定
+        If Left(UCase(Trim(strH)), 4) = ORDERNUMBER_KEY2 & "-" Then
+            If dblJissekiSI > 0 And dblKeijoSI > 0 Then
+                ' 作業完了日 を SI から取得
+                Dim lngRowFVN As Long
+                lngRowFVN = GetRowByOrderNumber(SI, CInt(excelDic("発注番号")(0)), strH)
+                If lngRowFVN = 0 Then GoTo NextHatch
+
+                Dim dtFVNComplete As Date
+                On Error Resume Next
+                dtFVNComplete = CDate(SI.Cells(lngRowFVN, CInt(excelDic("作業完了日")(0))))
+                If Err.Number <> 0 Then Err.Clear: GoTo NextHatch
+                On Error GoTo 0
+
+                ' 集計期間内かチェック
+                If dtFVNComplete < dtFrom Or dtFVNComplete > dtTo Then GoTo NextHatch
+
+                ' 作業完了日 → 月ラベル (CSV 実際の締め日ベース)
+                Dim dtBucketFVN As Date
+                Dim strFvnYm As String
+                strFvnYm = Format(dtFVNComplete, "yyyy-mm")
+                Dim intFvnClose As Integer
+                intFvnClose = GetActualCloseDay(strFvnYm, arrLockDays, intStartDay - 1)
+                If intFvnClose > 0 And Day(dtFVNComplete) > intFvnClose Then
+                    dtBucketFVN = DateAdd("m", 1, dtFVNComplete)
+                Else
+                    dtBucketFVN = dtFVNComplete
+                End If
+                Dim strMonthFVN As String
+                strMonthFVN = Format(dtBucketFVN, "yyyy-mm")
+
+                If Not dictResult.Exists(strMonthFVN) Then
+                    Dim dictNewFVN As Object
+                    Set dictNewFVN = CreateObject("Scripting.Dictionary")
+                    dictNewFVN("keijo") = 0#
+                    dictNewFVN("mikeijo") = 0#
+                    dictNewFVN("keijo_int") = 0#
+                    Set dictResult(strMonthFVN) = dictNewFVN
+                End If
+                ' 全社: SI 計上工数をそのまま使用
+                ' sub-team / 個人: FEV と同方式 (cumul × keijo_SI / jisseki_SI)
+                '   FVN は LookupSIValues で jisseki=keijo のため
+                '   SI から 実績工数 を直接取得して按分
+                If blnZensha Then
+                    dictResult(strMonthFVN)("keijo_int") = _
+                        dictResult(strMonthFVN)("keijo_int") + dblKeijoSI
+                Else
+                    Dim dblJissekiFVN As Double
+                    On Error Resume Next
+                    dblJissekiFVN = CDbl(SI.Cells(lngRowFVN, CInt(excelDic("実績工数")(0))))
+                    If Err.Number <> 0 Then dblJissekiFVN = 0#: Err.Clear
+                    On Error GoTo 0
+                    If dblJissekiFVN > 0 Then
+                        dictResult(strMonthFVN)("keijo_int") = _
+                            dictResult(strMonthFVN)("keijo_int") + _
+                            dblJHCumul * dblKeijoSI / dblJissekiFVN
+                    End If
+                End If
+            End If
+            GoTo NextHatch
+        End If
+
+        ' ★ FEV-*: 完了確認日 → 月ラベルを決定
+        Dim lngRowSI As Long
+        lngRowSI = GetRowByOrderNumber(SI, CInt(excelDic("発注番号")(0)), strH)
+        If lngRowSI = 0 Then GoTo NextHatch
+
+        Dim dtKanryou As Date
+        On Error Resume Next
+        dtKanryou = CDate(SI.Cells(lngRowSI, CInt(excelDic("完了確認日")(0))))
+        If Err.Number <> 0 Then Err.Clear: GoTo NextHatch
+        On Error GoTo 0
+
+        If dtKanryou < dtFrom Or dtKanryou > dtTo Then GoTo NextHatch
+
+        Dim dtBucket As Date
+        Dim strKanYm As String
+        strKanYm = Format(dtKanryou, "yyyy-mm")
+        Dim intKanClose As Integer
+        intKanClose = GetActualCloseDay(strKanYm, arrLockDays, intStartDay - 1)
+        If intKanClose > 0 And Day(dtKanryou) > intKanClose Then
+            dtBucket = DateAdd("m", 1, dtKanryou)
+        Else
+            dtBucket = dtKanryou
+        End If
+        Dim strMonthLabel As String
+        strMonthLabel = Format(dtBucket, "yyyy-mm")
+
+        If Not dictResult.Exists(strMonthLabel) Then
+            Dim dictNew As Object
+            Set dictNew = CreateObject("Scripting.Dictionary")
+            dictNew("keijo") = 0#
+            dictNew("mikeijo") = 0#
+            dictNew("keijo_int") = 0#
+            Set dictResult(strMonthLabel) = dictNew
+        End If
+
+        Dim dictM As Object
+        Set dictM = dictResult(strMonthLabel)
+
+        ' 全社: SI 計上工数をそのまま使用 / チーム: jisseki_SI 比例配分
+        If dblJissekiSI > 0 Then
+            If blnZensha Then
+                dictM("keijo") = dictM("keijo") + dblKeijoSI
+            Else
+                dictM("keijo") = dictM("keijo") + dblJHCumul * dblKeijoSI / dblJissekiSI
+            End If
+        Else
+            dictM("mikeijo") = dictM("mikeijo") + dblJHCumul
+        End If
+
+NextHatch:
+    Next hKey
+
+End Function
+
+'==============================================================================
+' Private: BuildMiKeijoByWorkMonthDict
+' 機能  : dictAllMonths の byHatchuno を走査し、未計上工数 (FEV+FVN 合算) を
+'          作業月ラベル別に集計して返す
+'
+' 未計上の定義:
+'   FEV-*: LookupSIValues で dblJisseki = 0 (完了確認日なし / 集計期間外)
+'   FVN-*: LookupSIValues で dblKeijo = 0   (計上工数 = 0)
+'   ※ 期間チェックは集計期間 dtFrom ～ dtTo で行う
+'     (月別 WriteIncomeTable / BuildIncomeByMonthDict と同一定義)
+'
+' 引数  : dictAllMonths ? dictEmpMonths / dictTeamMonths
+'           { "yyyy-mm" → { "byHatchuno" → { hatchuno → weighted_hours }, ... } }
+'         dtFrom, dtTo  ? 集計期間 (LookupSIValues の 完了確認日 判定に使用)
+' 戻り値: Dictionary { "yyyy-mm" → Double (未計上 weighted hours 合計) }
+'==============================================================================
+Private Function BuildMiKeijoByWorkMonthDict( _
+        dictAllMonths As Object, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As Object
+
+    Dim dict As Object
+    Set dict = CreateObject("Scripting.Dictionary")
+    Set BuildMiKeijoByWorkMonthDict = dict
+
+    If dictAllMonths Is Nothing Then Exit Function
+    If dictAllMonths.Count = 0 Then Exit Function
+
+    On Error GoTo ErrHandle
+
+    Dim mKey As Variant
+    For Each mKey In dictAllMonths.keys
+        Dim strMon As String
+        strMon = CStr(mKey)
+
+        Dim dictM As Object
+        Set dictM = dictAllMonths(strMon)
+
+        Dim dictByH As Object
+        Set dictByH = dictM("byHatchuno")
+
+        Dim hKey As Variant
+        For Each hKey In dictByH.keys
+            Dim strH As String
+            strH = CStr(hKey)
+
+            Dim dblWHours As Double
+            dblWHours = CDbl(dictByH(strH))   ' 係数適用済み weighted hours
+
+            Dim dblOrd As Double, dblJisseki As Double, dblKeijo As Double
+            Dim bFound As Boolean
+            bFound = LookupSIValues(strH, dblOrd, dblJisseki, dblKeijo, dtFrom, dtTo)
+
+            If Not bFound Then GoTo NextHatchuno
+
+            Dim blnMiKeijo As Boolean
+            blnMiKeijo = False
+
+            If Left(UCase(Trim(strH)), 4) = ORDERNUMBER_KEY2 & "-" Then
+                ' FVN-*: 計上工数 = 0 → 未計上
+                blnMiKeijo = (dblKeijo = 0)
+            Else
+                ' FEV-*: 実績工数 = 0 (完了確認日なし / 集計期間外) → 未計上
+                blnMiKeijo = (dblJisseki = 0)
+            End If
+
+            If blnMiKeijo Then
+                If dict.Exists(strMon) Then
+                    dict(strMon) = CDbl(dict(strMon)) + dblWHours
+                Else
+                    dict.Add strMon, dblWHours
+                End If
+            End If
+
+NextHatchuno:
+        Next hKey
+    Next mKey
+
+    Set BuildMiKeijoByWorkMonthDict = dict
+    Exit Function
+
+ErrHandle:
+    Debug.Print "VBAエラー (BuildMiKeijoByWorkMonthDict): " & Err.Description
+End Function
+
+'==============================================================================
+' Private: BuildCumulativeHatchunoDict
+' 機能  : 全月の byHatchuno を合算し、発注番号 → 累計 weighted hours の Dict を返す
+'         年別レポートで、完了確認月に全期間の累計工数を集約するために使用
+' 引数  : dictAllMonths ? dictMonthly(empNo) or dictMonthly(teamKey)
+'                          { "yyyy-mm" → { "byHatchuno" → { hatchuno → hours }, ... } }
+' 戻り値: Dictionary { hatchuno → cumulative weighted hours (全月合計) }
+'==============================================================================
+Private Function BuildCumulativeHatchunoDict(dictAllMonths As Object) As Object
+    Dim dictCumul As Object
+    Set dictCumul = CreateObject("Scripting.Dictionary")
+
+    Dim mKey As Variant
+    For Each mKey In dictAllMonths.keys
+        Dim dictMonth As Object
+        Set dictMonth = dictAllMonths(mKey)
+
+        Dim dictByH As Object
+        Set dictByH = dictMonth("byHatchuno")
+
+        Dim hKey As Variant
+        For Each hKey In dictByH.keys
+            If Not dictCumul.Exists(hKey) Then
+                dictCumul(hKey) = 0#
+            End If
+            dictCumul(hKey) = dictCumul(hKey) + CDbl(dictByH(hKey))
+        Next hKey
+    Next mKey
+
+    Set BuildCumulativeHatchunoDict = dictCumul
+End Function
+
+
+'==============================================================================
+' Private: WriteYearlyEmployeeBlock
+' 機能  : 1 社員の月別テーブルを SA に出力する (Pass 1 専用)
+'         チャートは描画しない
+'         → Pass 2 で ExportEmployeeYearly が DrawYearlyChart を直接呼ぶ
+' 引数  :
+'   strEmpNo     : 社員番号
+'   lngStartRow  : このブロックの開始行 (team行)
+'   dictMonthly  : BuildAggregationDictByMonth の結果
+'   arrMonths    : 月ラベル配列 "yyyy-mm"
+'   lngMonthCount: 月数
+'   dtFrom/dtTo  : 集計期間
+'   lngEmpIndex  : 0-based インデックス → YrDetail ボタン命名に使用
+' 戻り値: チャート高さ推算込みのブロック下端行 + 1
+'         (Pass 2 の DrawYearlyChart と同じ高さ 300pt を 行高から換算)
+'==============================================================================
+Private Function WriteYearlyEmployeeBlock( _
+        strEmpNo As String, _
+        lngStartRow As Long, _
+        dictMonthly As Object, _
+        arrMonths() As String, _
+        lngMonthCount As Long, _
+        dtFrom As Date, _
+        dtTo As Date, _
+        ByRef arrLockDays() As Date, _
+        Optional ByVal lngEmpIndex As Long = 0 _
+    ) As Long
+
+    '----------------------------------------------------------
+    ' Step A: ヘッダー行  row0=チーム / row1=社員名 / row2=列ヘッダー
+    '----------------------------------------------------------
+    Dim strTeam As String
+    Dim strEmpName As String
+    strTeam = GetGroupNameByNo(strEmpNo)
+    strEmpName = GetEmployeeNameFromExcel(m_dictEmployeeNamesVN2, 処理データ.OFFSET_NAMEVN2, strEmpNo)
+
+    With SA.Cells(lngStartRow, YR_COL_MONTH)
+        .value = strTeam
+        .Font.Bold = True
+        .Font.Color = vbBlack
+    End With
+
+    Dim lngNameRow As Long
+    lngNameRow = lngStartRow + 1
+    With SA.Cells(lngNameRow, YR_COL_MONTH)
+        .value = strEmpName
+        .Font.Bold = True
+        .Font.Color = vbBlue
+    End With
+
+    '----------------------------------------------------------
+    ' Step B: テーブルヘッダー行
+    '----------------------------------------------------------
+    Dim lngHdrRow As Long
+    lngHdrRow = lngNameRow + 1
+
+    With SA
+        .Cells(lngHdrRow, YR_COL_MONTH).value = "月"
+        .Cells(lngHdrRow, YR_COL_JISSEKI).value = "実績工数"
+        .Cells(lngHdrRow, YR_COL_KEIJO).value = "計上工数"
+        .Cells(lngHdrRow, YR_COL_MIKEIJO).value = "未計上工数"
+        .Cells(lngHdrRow, YR_COL_INCOME_INT).value = "収入(FVN)"
+        .Cells(lngHdrRow, YR_COL_INCOME).value = "収入(FEV)"
+        .Cells(lngHdrRow, YR_COL_NORMAL).value = "定時"
+        .Cells(lngHdrRow, YR_COL_NOTORDER).value = "発注外"
+        .Cells(lngHdrRow, YR_COL_OT).value = "残業"
+        .Cells(lngHdrRow, YR_COL_HOLIDAY).value = "休日出勤"
+        .Cells(lngHdrRow, YR_COL_EXPENSE).value = "支出"
+    End With
+    Call ApplyHeaderFormat(lngHdrRow, YR_COL_MONTH, YR_COL_EXPENSE)
+
+    ' 列幅 (初回のみ実質反映)
+    SA.Columns(YR_COL_MONTH).ColumnWidth = 12
+    Dim col As Long
+    For col = YR_COL_JISSEKI To YR_COL_EXPENSE
+        SA.Columns(col).ColumnWidth = 11
+    Next col
+
+    '--- データ行 (月ごと) ---
+    Dim lngRow As Long
+    lngRow = lngHdrRow + 1
+
+    Dim dictEmpMonths As Object
+    If dictMonthly.Exists(strEmpNo) Then
+        Set dictEmpMonths = dictMonthly(strEmpNo)
+    Else
+        Set dictEmpMonths = CreateObject("Scripting.Dictionary")
+    End If
+
+    ' ★ 年別: 全月の byHatchuno 累計
+    Dim dictCumulHatch As Object
+    Set dictCumulHatch = BuildCumulativeHatchunoDict(dictEmpMonths)
+
+    ' ★ 年別: 完了確認月ベースで収入を事前集約
+    Dim intStartDay As Integer
+    intStartDay = Day(dtFrom)
+    Dim dictIncomeByMonth As Object
+    Set dictIncomeByMonth = BuildIncomeByMonthDict(dictCumulHatch, dtFrom, dtTo, intStartDay, arrLockDays)
+
+    ' ★ 年別: 作業月別 未計上工数 (FEV+FVN合算) を事前集約
+    Dim dictMiKeijoByWorkMonth As Object
+    Set dictMiKeijoByWorkMonth = BuildMiKeijoByWorkMonthDict(dictEmpMonths, dtFrom, dtTo)
+
+    ' 合計用
+    Dim dblSumJ As Double, dblSumK As Double, dblSumMK As Double
+    Dim dblSumI As Double, dblSumN As Double, dblSumNO As Double
+    Dim dblSumO As Double, dblSumH As Double, dblSumE As Double
+    Dim dblSumIInt As Double
+
+    Dim i As Long
+    For i = 0 To lngMonthCount - 1
+        Dim strMonth As String
+        strMonth = arrMonths(i)
+
+        Dim dtLabelMonth As Date
+        dtLabelMonth = CDate(strMonth & "-01")
+
+        Dim dtMF As Date, dtMT As Date
+        If intStartDay > 1 Then
+            ' CSV から当月・前月の実際の締め日を取得して境界を決定
+            Dim intActClose As Integer
+            intActClose = GetActualCloseDay(strMonth, arrLockDays, intStartDay - 1)
+            Dim strPrevYM As String
+            strPrevYM = Format(DateAdd("m", -1, dtLabelMonth), "yyyy-mm")
+            Dim intPrevClose As Integer
+            intPrevClose = GetActualCloseDay(strPrevYM, arrLockDays, intStartDay - 1)
+            dtMF = DateSerial(year(DateAdd("m", -1, dtLabelMonth)), _
+                              Month(DateAdd("m", -1, dtLabelMonth)), intPrevClose) + 1
+            dtMT = DateSerial(year(dtLabelMonth), Month(dtLabelMonth), intActClose)
+        Else
+            dtMF = dtLabelMonth
+            dtMT = DateSerial(year(dtLabelMonth), Month(dtLabelMonth) + 1, 0)
+        End If
+        If dtMF < dtFrom Then dtMF = dtFrom
+        If dtMT > dtTo Then dtMT = dtTo
+        If DEBUG_CLOSEDAY Then
+            Debug.Print "[社員年別] " & strEmpNo & " | " & strMonth & _
+                        " : " & Format(dtMF, "yyyy/mm/dd") & " ～ " & Format(dtMT, "yyyy/mm/dd")
+        End If
+
+        Dim dictRef As Object
+        Set dictRef = Nothing
+        If dictEmpMonths.Exists(strMonth) Then Set dictRef = dictEmpMonths(strMonth)
+
+        Dim dJ As Double, dK As Double, dMK As Double, dI As Double
+        Dim dN As Double, dNO As Double, dOt As Double, dH As Double, dE As Double
+        Dim dIInt As Double
+
+        If Not dictRef Is Nothing Then
+            Call CalcMonthlyIncomeExpense( _
+                dictRef, dtMF, dtMT, dJ, dK, dMK, dI, dN, dNO, dOt, dH, dE, dIInt, _
+                , dictIncomeByMonth, strMonth)
+        Else
+            dJ = 0#: dK = 0#: dMK = 0#: dI = 0#: dIInt = 0#
+            dN = 0#: dNO = 0#: dOt = 0#: dH = 0#: dE = 0#
+            If dictIncomeByMonth.Exists(strMonth) Then
+                Dim dictIME As Object
+                Set dictIME = dictIncomeByMonth(strMonth)
+                dK = CDbl(dictIME("keijo"))
+                dMK = CDbl(dictIME("mikeijo"))
+                dI = dK
+                dIInt = CDbl(dictIME("keijo_int"))
+            End If
+        End If
+
+        ' 未計上工数は作業月ベースで上書き (FEV+FVN合算)
+        dMK = IIf(dictMiKeijoByWorkMonth.Exists(strMonth), CDbl(dictMiKeijoByWorkMonth(strMonth)), 0#)
+
+        ' セル出力
+        With SA
+            .Cells(lngRow, YR_COL_MONTH).value = strMonth
+            .Cells(lngRow, YR_COL_JISSEKI).value = FormatKosu(dJ)
+            .Cells(lngRow, YR_COL_KEIJO).value = FormatKosu(dK)
+            .Cells(lngRow, YR_COL_MIKEIJO).value = FormatKosu(dMK)
+            .Cells(lngRow, YR_COL_INCOME_INT).value = FormatKosu(dIInt)
+            .Cells(lngRow, YR_COL_INCOME).value = FormatKosu(dI)
+            .Cells(lngRow, YR_COL_NORMAL).value = FormatKosu(dN)
+            .Cells(lngRow, YR_COL_NOTORDER).value = FormatKosu(dNO)
+            .Cells(lngRow, YR_COL_OT).value = FormatKosu(dOt)
+            .Cells(lngRow, YR_COL_HOLIDAY).value = FormatKosu(dH)
+            .Cells(lngRow, YR_COL_EXPENSE).value = FormatKosu(dE)
+
+            Dim c As Long
+            For c = YR_COL_JISSEKI To YR_COL_EXPENSE
+                .Cells(lngRow, c).HorizontalAlignment = xlRight
+            Next c
+            
+            .Cells(lngRow, YR_COL_MIKEIJO).Font.Color = DarkenColor(YR_CLR_MIKEIJO, 0.8)
+            .Cells(lngRow, YR_COL_INCOME_INT).Font.Color = DarkenColor(YR_CLR_INTERNAL, 0.8)
+            .Cells(lngRow, YR_COL_INCOME).Font.Color = vbBlue
+            .Cells(lngRow, YR_COL_EXPENSE).Font.Color = vbRed
+        End With
+        
+        If dK > 0 Or dIInt > 0 Then
+            Call AddYearlyDetailButton(lngRow, YR_COL_MONTH, strEmpNo, strMonth)
+        End If
+
+        dblSumJ = dblSumJ + dJ:        dblSumK = dblSumK + dK
+        dblSumMK = dblSumMK + dMK:     dblSumI = dblSumI + dI
+        dblSumN = dblSumN + dN:        dblSumNO = dblSumNO + dNO
+        dblSumO = dblSumO + dOt:       dblSumH = dblSumH + dH
+        dblSumE = dblSumE + dE:        dblSumIInt = dblSumIInt + dIInt
+
+        lngRow = lngRow + 1
+    Next i
+
+    '--- 合計行 ---
+    Dim lngTotalRow As Long
+    lngTotalRow = lngRow
+
+    With SA
+        .Cells(lngTotalRow, YR_COL_MONTH).value = "合計"
+        .Cells(lngTotalRow, YR_COL_MONTH).Font.Bold = True
+        .Cells(lngTotalRow, YR_COL_MONTH).HorizontalAlignment = xlCenter
+        .Cells(lngTotalRow, YR_COL_JISSEKI).value = FormatKosu(dblSumJ)
+        .Cells(lngTotalRow, YR_COL_KEIJO).value = FormatKosu(dblSumK)
+        .Cells(lngTotalRow, YR_COL_MIKEIJO).value = FormatKosu(dblSumMK)
+        .Cells(lngTotalRow, YR_COL_INCOME_INT).value = FormatKosu(dblSumIInt)
+        .Cells(lngTotalRow, YR_COL_INCOME).value = FormatKosu(dblSumI)
+        .Cells(lngTotalRow, YR_COL_NORMAL).value = FormatKosu(dblSumN)
+        .Cells(lngTotalRow, YR_COL_NOTORDER).value = FormatKosu(dblSumNO)
+        .Cells(lngTotalRow, YR_COL_OT).value = FormatKosu(dblSumO)
+        .Cells(lngTotalRow, YR_COL_HOLIDAY).value = FormatKosu(dblSumH)
+        .Cells(lngTotalRow, YR_COL_EXPENSE).value = FormatKosu(dblSumE)
+
+        Dim c2 As Long
+        For c2 = YR_COL_JISSEKI To YR_COL_EXPENSE
+            .Cells(lngTotalRow, c2).Font.Bold = True
+            .Cells(lngTotalRow, c2).HorizontalAlignment = xlRight
+        Next c2
+        
+        .Cells(lngTotalRow, YR_COL_MIKEIJO).Font.Color = DarkenColor(YR_CLR_MIKEIJO, 0.9)
+        .Cells(lngTotalRow, YR_COL_INCOME_INT).Font.Color = DarkenColor(YR_CLR_INTERNAL, 0.9)
+        .Cells(lngTotalRow, YR_COL_INCOME).Font.Color = vbBlue
+        .Cells(lngTotalRow, YR_COL_EXPENSE).Font.Color = vbRed
+    End With
+
+    Call ApplyBlockBorders(lngHdrRow, lngTotalRow, YR_COL_MONTH, YR_COL_EXPENSE)
+
+    '----------------------------------------------------------
+    ' Step F: 戻り値 = チャート高さ推算込みのブロック下端行 + 1
+    '----------------------------------------------------------
+    Dim lngChartRows As Long
+    On Error Resume Next
+    Dim dblRowH As Double
+    dblRowH = SA.Rows(lngHdrRow + 1).RowHeight
+    On Error GoTo 0
+    If dblRowH > 0 Then
+        lngChartRows = CLng(300# / dblRowH) + 1
+    Else
+        lngChartRows = 22
+    End If
+
+    Dim lngChartBottomRow As Long
+    lngChartBottomRow = lngHdrRow + lngChartRows
+
+    If lngChartBottomRow > lngTotalRow Then
+        WriteYearlyEmployeeBlock = lngChartBottomRow + 1
+    Else
+        WriteYearlyEmployeeBlock = lngTotalRow + 1
+    End If
+
+End Function
+
+
+'==============================================================================
+' Private: DrawYearlyChart
+' 機能  : 月別 2-bar チャート (収入計 / 支出計)
+'         DrawCompanyChart の 3-row-per-month テクニック使用
+' 引数  :
+'   lngEmpIndex : 0-based 社員インデックス
+'                 → tmp table の列オフセット = lngEmpIndex * YR_CHART_TMP_COLS_PER_EMP
+'                 → 社員ごとに異なる列を使うことで行方向の overlap を完全に排除
+' 戻り値: チャート下端のセル行番号
+'==============================================================================
+Private Function DrawYearlyChart( _
+        strTitle As String, _
+        lngHdrRow As Long, _
+        lngTotalRow As Long, _
+        lngMonthCount As Long, _
+        arrMonths() As String, _
+        Optional ByVal lngEmpIndex As Long = 0, _
+        Optional ByVal dblCommonMax As Double = 0, _
+        Optional ByVal dblTargetIncome As Double = 0 _
+    ) As Long
+
+    On Error GoTo ErrHandle
+
+    DrawYearlyChart = lngTotalRow
+
+    If lngMonthCount <= 0 Then Exit Function
+
+    Dim lngTmpCol As Long
+    lngTmpCol = YR_CHART_TMP_COL + lngEmpIndex * YR_CHART_TMP_COLS_PER_EMP
+
+    Dim lngTmpStart As Long
+    lngTmpStart = YR_CHART_TMP_ROW
+
+    ' 6列構成: category(+0)/FEV(+1)/FVN(+2)/未計上(+3)/支出(+4)/売上目標(+5)
+    Dim lngTmpCols As Long
+    lngTmpCols = 5
+
+    With SA
+        ' ヘッダー行
+        .Cells(lngTmpStart, lngTmpCol).value = ""
+        .Cells(lngTmpStart, lngTmpCol + 1).value = "収入(FEV)"
+        .Cells(lngTmpStart, lngTmpCol + 2).value = "収入(FVN)"
+        .Cells(lngTmpStart, lngTmpCol + 3).value = "未計上"
+        .Cells(lngTmpStart, lngTmpCol + 4).value = "支出"
+        .Cells(lngTmpStart, lngTmpCol + 5).value = "売上目標"
+
+        Dim i As Long
+        Dim lngSrcRow As Long, lngTmpRow As Long
+        Dim dblInc As Double, dblExp As Double, dblIncInt As Double
+        Dim dblMiKeijo As Double
+
+        For i = 0 To lngMonthCount - 1
+            lngSrcRow = lngHdrRow + 1 + i
+
+            dblInc = val(CStr(.Cells(lngSrcRow, YR_COL_INCOME).value))
+            dblExp = val(CStr(.Cells(lngSrcRow, YR_COL_EXPENSE).value))
+            dblIncInt = val(CStr(.Cells(lngSrcRow, YR_COL_INCOME_INT).value))
+            dblMiKeijo = val(CStr(.Cells(lngSrcRow, YR_COL_MIKEIJO).value))
+
+            ' ---- 収入行 ----
+            lngTmpRow = lngTmpStart + i * 3 + 1
+            .Cells(lngTmpRow, lngTmpCol).value = arrMonths(i)
+            .Cells(lngTmpRow, lngTmpCol + 1).value = dblInc
+            .Cells(lngTmpRow, lngTmpCol + 2).value = dblIncInt
+            .Cells(lngTmpRow, lngTmpCol + 3).value = dblMiKeijo
+            .Cells(lngTmpRow, lngTmpCol + 4).value = 0
+            .Cells(lngTmpRow, lngTmpCol + 5).value = IIf(dblTargetIncome > 0, dblTargetIncome, Empty)
+
+            ' ---- 支出行 ----
+            lngTmpRow = lngTmpStart + i * 3 + 2
+            .Cells(lngTmpRow, lngTmpCol).value = ""
+            .Cells(lngTmpRow, lngTmpCol + 1).value = Empty
+            .Cells(lngTmpRow, lngTmpCol + 2).value = 0
+            .Cells(lngTmpRow, lngTmpCol + 3).value = 0
+            .Cells(lngTmpRow, lngTmpCol + 4).value = dblExp
+            .Cells(lngTmpRow, lngTmpCol + 5).value = IIf(dblTargetIncome > 0, dblTargetIncome, Empty)
+
+            ' ---- スペーサー行 ----
+            lngTmpRow = lngTmpStart + i * 3 + 3
+            .Cells(lngTmpRow, lngTmpCol).value = ""
+            .Cells(lngTmpRow, lngTmpCol + 1).value = Empty
+            .Cells(lngTmpRow, lngTmpCol + 2).value = 0
+            .Cells(lngTmpRow, lngTmpCol + 3).value = 0
+            .Cells(lngTmpRow, lngTmpCol + 4).value = 0
+            .Cells(lngTmpRow, lngTmpCol + 5).value = IIf(dblTargetIncome > 0, dblTargetIncome, Empty)
+        Next i
+
+        ' 白文字で隠す (+0 ~ +5)
+        Dim lngTmpEnd As Long
+        lngTmpEnd = lngTmpStart + lngMonthCount * 3
+        .Range( _
+            .Cells(lngTmpStart, lngTmpCol), _
+            .Cells(lngTmpEnd, lngTmpCol + lngTmpCols) _
+        ).Font.Color = RGB(255, 255, 255)
+    End With
+
+    '--- データソース ---
+    Dim rngData As Range
+    Set rngData = SA.Range( _
+        SA.Cells(lngTmpStart, lngTmpCol), _
+        SA.Cells(lngTmpEnd, lngTmpCol + lngTmpCols))
+
+    '--- チャート貼付け位置 ---
+    Dim lngChartCol As Long
+    lngChartCol = YR_COL_EXPENSE + 2
+
+    Dim rngAnchor As Range
+    Set rngAnchor = SA.Cells(lngHdrRow, lngChartCol)
+
+    '--- サイズ ---
+    Dim dblChartW As Single
+    dblChartW = 60 * lngMonthCount + 120
+    If dblChartW < 400 Then dblChartW = 400
+    If dblChartW > 600 Then dblChartW = 600
+
+    '--- ChartObject 作成 ---
+    Dim chObj As ChartObject
+    Set chObj = SA.ChartObjects.Add( _
+        Left:=rngAnchor.Left, Top:=rngAnchor.Top, _
+        Width:=dblChartW, Height:=300)
+
+    '--- チャート設定 ---
+    With chObj.Chart
+        .ChartType = xlColumnStacked
+        .SetSourceData Source:=rngData
+        .PlotBy = xlColumns
+
+        ' タイトル
+        .HasTitle = True
+        With .ChartTitle
+            .Text = strTitle & " 収入支出(年別)"
+            .Font.NAME = "Meiryo UI"
+            .Font.Size = 11
+            .Font.Bold = True
+            .Font.Color = RGB(0, 0, 0)
+        End With
+
+        ' 凡例
+        .HasLegend = True
+        With .Legend
+            .Position = xlLegendPositionBottom
+            .Font.Size = 10
+        End With
+
+        ' X軸
+        With .Axes(xlCategory)
+            .TickLabels.Font.Size = 10
+            .TickLabels.Orientation = 0
+            .TickLabels.Font.Color = RGB(255, 255, 255)
+        End With
+
+        ' Y軸
+        With .Axes(xlValue)
+            .TickLabels.Font.Size = 10
+            .HasTitle = True
+            With .AxisTitle
+                .Text = "工数 (H)"
+                .Font.Size = 10
+                .Font.Bold = False
+            End With
+            .MinimumScale = 0
+            If dblCommonMax > 0 Then
+                .MaximumScale = dblCommonMax
+                .MajorUnit = dblCommonMax / 5
+            End If
+        End With
+
+        ' グリッド線
+        With .Axes(xlValue).MajorGridlines.Format.line
+            .ForeColor.RGB = RGB(220, 220, 220)
+            .Transparency = 0.5
+        End With
+
+        .ChartGroups(1).GapWidth = 30
+
+        ' sc(1): 収入(FEV)
+        With .SeriesCollection(1)
+            .ChartType = xlColumnStacked
+            .Format.Fill.Solid
+            .Format.Fill.ForeColor.RGB = YR_CLR_INCOME
+            .Format.line.Visible = msoFalse
+            .HasDataLabels = False
+        End With
+
+        ' sc(2): 収入(FVN)
+        If .SeriesCollection.Count >= 2 Then
+            With .SeriesCollection(2)
+                .ChartType = xlColumnStacked
+                .Format.Fill.Solid
+                .Format.Fill.ForeColor.RGB = YR_CLR_INTERNAL
+                .Format.line.Visible = msoFalse
+                .HasDataLabels = False
+            End With
+        End If
+
+        ' sc(3): 未計上
+        If .SeriesCollection.Count >= 3 Then
+            With .SeriesCollection(3)
+                .ChartType = xlColumnStacked
+                .Format.Fill.Solid
+                .Format.Fill.ForeColor.RGB = YR_CLR_MIKEIJO
+                .Format.line.Visible = msoFalse
+                .HasDataLabels = False
+            End With
+        End If
+
+        ' sc(4): 支出
+        If .SeriesCollection.Count >= 4 Then
+            With .SeriesCollection(4)
+                .ChartType = xlColumnStacked
+                .Format.Fill.Solid
+                .Format.Fill.ForeColor.RGB = YR_CLR_EXPENSE
+                .Format.line.Visible = msoFalse
+                .HasDataLabels = False
+            End With
+        End If
+
+        ' sc(5): 売上目標 (破線 ? dblTargetIncome > 0 の場合のみ)
+        If dblTargetIncome > 0 And .SeriesCollection.Count >= 5 Then
+            With .SeriesCollection(5)
+                .ChartType = xlLine
+                .AxisGroup = xlPrimary
+                .Format.line.ForeColor.RGB = CLR_TGT_INC
+                .Format.line.Weight = 1.5
+                .Format.line.DashStyle = msoLineDash
+                .MarkerStyle = xlMarkerStyleNone
+                .HasDataLabels = False
+            End With
+        End If
+
+        ' PlotArea 背景白
+        .PlotArea.Format.Fill.ForeColor.RGB = RGB(255, 255, 255)
+        .DisplayBlanksAs = xlNotPlotted
+
+    End With
+
+    '--- 合計ラベル + 月ラベル ---
+    Call DrawYearlySumLabels(chObj, lngHdrRow, lngMonthCount, lngEmpIndex)
+    Call DrawYearlyCategoryLabels(chObj, lngMonthCount, arrMonths)
+
+    '--- チャート下端の行番号を返す ---
+    Dim rngBottom As Range
+    Set rngBottom = chObj.BottomRightCell
+    DrawYearlyChart = rngBottom.row
+
+    Exit Function
+ErrHandle:
+    Debug.Print "VBAエラー (DrawYearlyChart): " & Err.Description & " (Line " & Erl & ")"
+End Function
+
+'==============================================================================
+' Private: DrawYearlySumLabels
+' 機能  : 各月の収入計/支出計の値を棒の上部に TextBox で表示
+'==============================================================================
+Private Sub DrawYearlySumLabels( _
+        chObj As ChartObject, _
+        lngHdrRow As Long, _
+        lngMonthCount As Long, _
+        ByVal lngEmpIndex As Long _
+    )
+
+    On Error GoTo ErrHandle
+
+    chObj.Activate
+    DoEvents
+
+    Dim cht As Chart
+    Set cht = chObj.Chart
+
+    Dim lngTotalRow As Long
+    lngTotalRow = lngHdrRow + lngMonthCount + 1
+
+    Dim blnShowMiKeijo As Boolean
+    blnShowMiKeijo = (val(CStr(SA.Cells(lngTotalRow, YR_COL_MIKEIJO).value)) > 0)
+
+    Dim dblPlotLeft As Double, dblPlotTop As Double
+    Dim dblPlotWidth As Double, dblPlotHeight As Double
+    dblPlotLeft = chObj.Left + cht.PlotArea.InsideLeft
+    dblPlotTop = chObj.Top + cht.PlotArea.InsideTop
+    dblPlotWidth = cht.PlotArea.InsideWidth
+    dblPlotHeight = cht.PlotArea.InsideHeight
+
+    Dim dblYMax As Double, dblYMin As Double
+    dblYMax = cht.Axes(xlValue).MaximumScale
+    dblYMin = cht.Axes(xlValue).MinimumScale
+
+    Dim lngTotalCat As Long
+    lngTotalCat = lngMonthCount * 3
+
+    Dim dblLblW As Double: dblLblW = 50
+    Dim dblLblH As Double: dblLblH = 16
+    Dim dblGap  As Double: dblGap = 1
+
+    ' ★ 追加: 1カテゴリ分の幅 (隣接判定に使用)
+    Dim dblOneCatWidth As Double
+    dblOneCatWidth = dblPlotWidth / lngTotalCat
+
+    Dim j As Long
+    Dim lngSrcRow As Long
+    Dim dblValFEV As Double, dblValFVN As Double
+    Dim dblValExp As Double, dblValMK As Double
+    Dim lngCatIdx As Long
+    Dim dblXCenter As Double, dblBarTop As Double
+    Dim shpLbl As Shape
+
+    For j = 1 To lngMonthCount
+        lngSrcRow = lngHdrRow + j
+
+        dblValFEV = val(CStr(SA.Cells(lngSrcRow, YR_COL_INCOME).value))
+        dblValFVN = val(CStr(SA.Cells(lngSrcRow, YR_COL_INCOME_INT).value))
+        dblValExp = val(CStr(SA.Cells(lngSrcRow, YR_COL_EXPENSE).value))
+        dblValMK = IIf(blnShowMiKeijo, val(CStr(SA.Cells(lngSrcRow, YR_COL_MIKEIJO).value)), 0)
+
+        If YR_SHOW_TOTAL_LABEL Then
+            Dim dblIncTotal As Double
+            dblIncTotal = dblValFEV + dblValFVN + dblValMK
+
+            ' --- 収入合計 label ---
+            If dblIncTotal > 0 Then
+                lngCatIdx = (j - 1) * 3 + 1
+                dblXCenter = dblPlotLeft + (lngCatIdx - 0.5) / lngTotalCat * dblPlotWidth
+                If dblYMax > dblYMin Then
+                    dblBarTop = dblPlotTop + (1 - (dblIncTotal - dblYMin) / (dblYMax - dblYMin)) * dblPlotHeight
+                Else
+                    dblBarTop = dblPlotTop
+                End If
+                Set shpLbl = SA.Shapes.AddTextbox( _
+                    msoTextOrientationHorizontal, _
+                    dblXCenter - dblLblW / 2, dblBarTop - dblLblH - dblGap, _
+                    dblLblW, dblLblH)
+                With shpLbl.TextFrame2
+                    .TextRange.Text = FormatKosu(dblIncTotal)
+                    .TextRange.Font.Size = 9
+                    .TextRange.Font.Bold = True
+                    .TextRange.Font.Fill.ForeColor.RGB = YR_CLR_INCOME
+                    .TextRange.ParagraphFormat.Alignment = msoAlignCenter
+                End With
+                shpLbl.NAME = "YrLbl_" & lngEmpIndex & "_" & j & "_I"  ' ★ 追加
+                shpLbl.line.Visible = msoFalse
+                shpLbl.Fill.Visible = msoFalse
+            End If
+
+            ' --- 支出合計 label ---
+            If dblValExp > 0 Then
+                lngCatIdx = (j - 1) * 3 + 2
+                dblXCenter = dblPlotLeft + (lngCatIdx - 0.5) / lngTotalCat * dblPlotWidth
+                If dblYMax > dblYMin Then
+                    dblBarTop = dblPlotTop + (1 - (dblValExp - dblYMin) / (dblYMax - dblYMin)) * dblPlotHeight
+                Else
+                    dblBarTop = dblPlotTop
+                End If
+                Set shpLbl = SA.Shapes.AddTextbox( _
+                    msoTextOrientationHorizontal, _
+                    dblXCenter - dblLblW / 2, dblBarTop - dblLblH - dblGap, _
+                    dblLblW, dblLblH)
+                With shpLbl.TextFrame2
+                    .TextRange.Text = FormatKosu(dblValExp)
+                    .TextRange.Font.Size = 9
+                    .TextRange.Font.Bold = True
+                    .TextRange.Font.Fill.ForeColor.RGB = YR_CLR_EXPENSE
+                    .TextRange.ParagraphFormat.Alignment = msoAlignCenter
+                End With
+                shpLbl.NAME = "YrLbl_" & lngEmpIndex & "_" & j & "_E"  ' ★ 追加
+                shpLbl.line.Visible = msoFalse
+                shpLbl.Fill.Visible = msoFalse
+            End If
+
+            GoTo NextMonth
+        End If
+
+        ' --- YR_SHOW_TOTAL_LABEL=False 時 (変更なし) ---
+        If dblValFEV > 0 Or dblValExp > 0 Then
+            lngCatIdx = (j - 1) * 3 + 1
+            dblXCenter = dblPlotLeft + (lngCatIdx - 0.5) / lngTotalCat * dblPlotWidth
+            If dblYMax > dblYMin Then
+                dblBarTop = dblPlotTop + (1 - (dblValFEV - dblYMin) / (dblYMax - dblYMin)) * dblPlotHeight
+            Else
+                dblBarTop = dblPlotTop
+            End If
+            Set shpLbl = SA.Shapes.AddTextbox( _
+                msoTextOrientationHorizontal, _
+                dblXCenter - dblLblW / 2, dblBarTop - dblLblH - dblGap, _
+                dblLblW, dblLblH)
+            With shpLbl.TextFrame2
+                .TextRange.Text = FormatKosu(dblValFEV)
+                .TextRange.Font.Size = 9
+                .TextRange.Font.Bold = True
+                .TextRange.Font.Fill.ForeColor.RGB = YR_CLR_INCOME
+                .TextRange.ParagraphFormat.Alignment = msoAlignCenter
+            End With
+            shpLbl.line.Visible = msoFalse
+            shpLbl.Fill.Visible = msoFalse
+        End If
+
+        If dblValFVN > 0 Then
+            Dim dblStackFVN As Double
+            dblStackFVN = dblValFEV + dblValFVN
+            lngCatIdx = (j - 1) * 3 + 1
+            dblXCenter = dblPlotLeft + (lngCatIdx - 0.5) / lngTotalCat * dblPlotWidth
+            If dblYMax > dblYMin Then
+                dblBarTop = dblPlotTop + (1 - (dblStackFVN - dblYMin) / (dblYMax - dblYMin)) * dblPlotHeight
+            Else
+                dblBarTop = dblPlotTop
+            End If
+            Set shpLbl = SA.Shapes.AddTextbox( _
+                msoTextOrientationHorizontal, _
+                dblXCenter - dblLblW / 2, dblBarTop - dblLblH - dblGap, _
+                dblLblW, dblLblH)
+            With shpLbl.TextFrame2
+                .TextRange.Text = FormatKosu(dblValFVN)
+                .TextRange.Font.Size = 9
+                .TextRange.Font.Bold = True
+                .TextRange.Font.Fill.ForeColor.RGB = YR_CLR_INTERNAL
+                .TextRange.ParagraphFormat.Alignment = msoAlignCenter
+            End With
+            shpLbl.line.Visible = msoFalse
+            shpLbl.Fill.Visible = msoFalse
+        End If
+
+        If blnShowMiKeijo And dblValMK > 0 Then
+            Dim dblStackMK As Double
+            dblStackMK = dblValFEV + dblValFVN + dblValMK
+            lngCatIdx = (j - 1) * 3 + 1
+            dblXCenter = dblPlotLeft + (lngCatIdx - 0.5) / lngTotalCat * dblPlotWidth
+            If dblYMax > dblYMin Then
+                dblBarTop = dblPlotTop + (1 - (dblStackMK - dblYMin) / (dblYMax - dblYMin)) * dblPlotHeight
+            Else
+                dblBarTop = dblPlotTop
+            End If
+            Set shpLbl = SA.Shapes.AddTextbox( _
+                msoTextOrientationHorizontal, _
+                dblXCenter - dblLblW / 2, dblBarTop - dblLblH - dblGap, _
+                dblLblW, dblLblH)
+            With shpLbl.TextFrame2
+                .TextRange.Text = FormatKosu(dblValMK)
+                .TextRange.Font.Size = 9
+                .TextRange.Font.Bold = True
+                .TextRange.Font.Fill.ForeColor.RGB = YR_CLR_MIKEIJO
+                .TextRange.ParagraphFormat.Alignment = msoAlignCenter
+            End With
+            shpLbl.line.Visible = msoFalse
+            shpLbl.Fill.Visible = msoFalse
+        End If
+
+        If dblValExp > 0 Then
+            lngCatIdx = (j - 1) * 3 + 2
+            dblXCenter = dblPlotLeft + (lngCatIdx - 0.5) / lngTotalCat * dblPlotWidth
+            If dblYMax > dblYMin Then
+                dblBarTop = dblPlotTop + (1 - (dblValExp - dblYMin) / (dblYMax - dblYMin)) * dblPlotHeight
+            Else
+                dblBarTop = dblPlotTop
+            End If
+            Set shpLbl = SA.Shapes.AddTextbox( _
+                msoTextOrientationHorizontal, _
+                dblXCenter - dblLblW / 2, dblBarTop - dblLblH - dblGap, _
+                dblLblW, dblLblH)
+            With shpLbl.TextFrame2
+                .TextRange.Text = FormatKosu(dblValExp)
+                .TextRange.Font.Size = 9
+                .TextRange.Font.Bold = True
+                .TextRange.Font.Fill.ForeColor.RGB = YR_CLR_EXPENSE
+                .TextRange.ParagraphFormat.Alignment = msoAlignCenter
+            End With
+            shpLbl.line.Visible = msoFalse
+            shpLbl.Fill.Visible = msoFalse
+        End If
+NextMonth:
+    Next j
+
+    If YR_SHOW_TOTAL_LABEL Then
+        Call ResolveLabelOverlaps(SA, "YrLbl_" & lngEmpIndex & "_", dblOneCatWidth)
+    End If
+
+    SA.Activate
+
+    Exit Sub
+ErrHandle:
+    Debug.Print "VBAエラー (DrawYearlySumLabels): " & Err.Description
+End Sub
+
+'==============================================================================
+' Private: DrawYearlyCategoryLabels
+' 機能  : X軸の月ラベルを TextBox で描画 (TickLabel 白文字の代替)
+'==============================================================================
+Private Sub DrawYearlyCategoryLabels( _
+        chObj As ChartObject, _
+        lngMonthCount As Long, _
+        arrMonths() As String _
+    )
+
+    On Error GoTo ErrHandle
+
+    Dim cht As Chart
+    Set cht = chObj.Chart
+
+    Dim dblPlotLeft As Double, dblPlotTop As Double
+    Dim dblPlotWidth As Double, dblPlotHeight As Double
+    dblPlotLeft = chObj.Left + cht.PlotArea.InsideLeft
+    dblPlotTop = chObj.Top + cht.PlotArea.InsideTop
+    dblPlotWidth = cht.PlotArea.InsideWidth
+    dblPlotHeight = cht.PlotArea.InsideHeight
+
+    ' Y=0 の位置
+    Dim dblYMax As Double, dblYMin As Double
+    dblYMax = cht.Axes(xlValue).MaximumScale
+    dblYMin = cht.Axes(xlValue).MinimumScale
+
+    Dim dblY0Pos As Double
+    If dblYMax > dblYMin Then
+        dblY0Pos = dblPlotTop + (1 - (0 - dblYMin) / (dblYMax - dblYMin)) * dblPlotHeight
+    Else
+        dblY0Pos = dblPlotTop + dblPlotHeight
+    End If
+
+    Dim dblMonthWidth As Double
+    dblMonthWidth = dblPlotWidth / lngMonthCount
+
+    Dim dblLblW As Double:  dblLblW = dblMonthWidth * 1.8
+    Dim dblLblH As Double:  dblLblH = 14
+    Dim dblLblTop As Double: dblLblTop = dblY0Pos + 3
+
+    Dim j As Long
+    Dim shpLbl As Shape
+
+    For j = 0 To lngMonthCount - 1
+        Dim dblXLeft As Double
+        dblXLeft = dblPlotLeft + j / lngMonthCount * dblPlotWidth
+
+        Set shpLbl = SA.Shapes.AddTextbox( _
+            msoTextOrientationHorizontal, _
+            dblXLeft, dblLblTop, dblLblW, dblLblH)
+
+        With shpLbl.TextFrame2
+            .TextRange.Text = arrMonths(j)
+            .TextRange.Font.Size = 10
+            .TextRange.Font.Bold = False
+            .TextRange.Font.Fill.ForeColor.RGB = RGB(0, 0, 0)
+            .TextRange.ParagraphFormat.Alignment = msoAlignLeft
+            .WordWrap = msoFalse
+            .AutoSize = msoAutoSizeNone
+        End With
+        shpLbl.line.Visible = msoFalse
+        shpLbl.Fill.Visible = msoFalse
+    Next j
+
+    Exit Sub
+ErrHandle:
+    Debug.Print "VBAエラー (DrawYearlyCategoryLabels): " & Err.Description
+End Sub
+
+'==============================================================================
+' Private: MergeTeamMonthlyAgg
+' 機能  : dictMonthly の全社員データを 1 つのチームキーに合算
+'         dictMonthly[strTeamKey][yyyy-mm] = 全社員合算の月別 Dict
+'==============================================================================
+Private Sub MergeTeamMonthlyAgg( _
+        dictMonthly As Object, _
+        colEmpNos As Collection, _
+        strTeamKey As String _
+    )
+
+    Dim dictTeamMonths As Object
+    Set dictTeamMonths = CreateObject("Scripting.Dictionary")
+
+    Dim v As Variant
+    For Each v In colEmpNos
+        Dim strEmpNo As String
+        strEmpNo = CStr(v)
+
+        If Not dictMonthly.Exists(strEmpNo) Then GoTo NextEmp
+
+        Dim dictEmpMonths As Object
+        Set dictEmpMonths = dictMonthly(strEmpNo)
+
+        ' 各月をループして合算
+        Dim mKey As Variant
+        For Each mKey In dictEmpMonths.keys
+            Dim strM As String
+            strM = CStr(mKey)
+
+            If Not dictTeamMonths.Exists(strM) Then
+                Dim dictNew As Object
+                Set dictNew = CreateObject("Scripting.Dictionary")
+                Set dictNew("byHatchuno") = CreateObject("Scripting.Dictionary")
+                dictNew("totalNormal") = 0#
+                dictNew("totalOt") = 0#
+                dictNew("totalHoliday") = 0#
+                dictNew("totalNotOrder") = 0#
+                dictNew("totalLeaveDays") = 0#
+                Set dictTeamMonths(strM) = dictNew
+            End If
+
+            Dim dictTeamM As Object
+            Set dictTeamM = dictTeamMonths(strM)
+
+            Dim dictEmpM As Object
+            Set dictEmpM = dictEmpMonths(strM)
+
+            ' 時間別合計
+            dictTeamM("totalNormal") = dictTeamM("totalNormal") + CDbl(dictEmpM("totalNormal"))
+            dictTeamM("totalOt") = dictTeamM("totalOt") + CDbl(dictEmpM("totalOt"))
+            dictTeamM("totalHoliday") = dictTeamM("totalHoliday") + CDbl(dictEmpM("totalHoliday"))
+            dictTeamM("totalNotOrder") = dictTeamM("totalNotOrder") + CDbl(dictEmpM("totalNotOrder"))
+            dictTeamM("totalLeaveDays") = dictTeamM("totalLeaveDays") + CDbl(dictEmpM("totalLeaveDays"))
+
+            ' 発注番号別
+            Dim dictEmpH As Object
+            Set dictEmpH = dictEmpM("byHatchuno")
+            Dim dictTeamH As Object
+            Set dictTeamH = dictTeamM("byHatchuno")
+
+            Dim hKey As Variant
+            For Each hKey In dictEmpH.keys
+                If Not dictTeamH.Exists(hKey) Then
+                    dictTeamH(hKey) = 0#
+                End If
+                dictTeamH(hKey) = dictTeamH(hKey) + CDbl(dictEmpH(hKey))
+            Next hKey
+
+        Next mKey
+NextEmp:
+    Next v
+
+    Set dictMonthly(strTeamKey) = dictTeamMonths
+End Sub
+
+
+'==============================================================================
+' Public: ExportTeamYearly
+' 機能  : チーム別 月別収入支出テーブル + 2-bar チャートを SA に出力
+'         全社員を合算して 1 ブロックで出力
+' 引数  :
+'   strTeamFilter : "全社" / "配Gr " / "制分Gr " / "開発Gr "
+'   dtFrom, dtTo  : 集計期間 (>= 2ヶ月)
+' 戻り値: True=成功
+'==============================================================================
+Public Function ExportTeamYearly( _
+        strTeamFilter As String, _
+        dtFrom As Date, _
+        dtTo As Date _
+    ) As Boolean
+
+    ExportTeamYearly = False
+
+    ' 対象社員番号を取得
+    Dim colEmpNos As Collection
+    Set colEmpNos = GetEmployeeNosByTeam(strTeamFilter)
+
+    If colEmpNos.Count = 0 Then
+        MsgBox "チームに社員が見つかりません。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Function
+    End If
+
+    With SA
+        ' Step 1: シートクリア (ChartObject / TextBox / YrDetail Shape も含めて全削除)
+        Call ClearSheetAdmin
+
+        ' Step 2: 1 回の SP 呼び出しで全データを取得
+        Dim rs As ADODB.Recordset
+        Set rs = WorkLogs_GetByEmpsAndDateRange(colEmpNos, dtFrom, dtTo)
+
+        If rs Is Nothing Then
+            MsgBox "データ取得に失敗しました。", vbCritical + vbOKOnly + vbSystemModal, "警告"
+            Exit Function
+        End If
+
+        ' 月別集計 Dict を構築 (CSV 実際の締め日ベース)
+        Dim intStartDay As Integer
+        intStartDay = Day(dtFrom)
+
+        ' FEV締め日CSV から実際の締め日配列を取得
+        Dim arrLockDays() As Date
+        arrLockDays = GetLockDayArray()
+
+        Dim dictMonthly As Object
+        Set dictMonthly = BuildAggregationDictByMonth(rs, intStartDay, arrLockDays)
+        rs.Close
+        Set rs = Nothing
+
+        ' チーム合算
+        Dim strTeamKey As String
+        strTeamKey = "__TEAM__"
+        Call MergeTeamMonthlyAgg(dictMonthly, colEmpNos, strTeamKey)
+
+        ' チーム表示名
+        Dim strTeamLabel As String
+        If strTeamFilter = "全社" Then
+            strTeamLabel = "全社"
+        Else
+            strTeamLabel = Trim(strTeamFilter)
+        End If
+
+        ' 月ラベル配列
+        Dim arrMonths() As String
+        Dim lngMonthCount As Long
+        lngMonthCount = BuildMonthArray(dtFrom, dtTo, arrMonths, intStartDay)
+
+        ' タイトル行
+        .Cells(1, 1).value = "FEV収支一覧_工数_(" & strTeamLabel & ")年別"
+        .Cells(1, 1).Font.Bold = True
+        .Cells(1, 1).Font.Size = 12
+        .Cells(1, 3).value = "集計期間 " & Format(dtFrom, "yyyy/mm/dd") & _
+                              " ～ " & Format(dtTo, "yyyy/mm/dd")
+
+        ' チームブロック出力
+        Dim blnZensha As Boolean
+        blnZensha = (strTeamFilter = "全社")
+
+        ' 売上目標 per team = (全社目標 ÷ アクティブ社員数) × チームメンバー数
+        Dim dblTargetPerTeam As Double
+        Dim dblTargetTotal As Double
+        Dim dblUnitPrice   As Double
+        dblTargetPerTeam = 0
+        dblTargetTotal = val(CStr(SD.Cells(処理データ.R最初行, 処理データ.COL_TARGET_INCOME).value))
+        dblUnitPrice = val(CStr(SD.Cells(処理データ.R最初行, 処理データ.COL_UNIT_PRICE).value))
+
+        If dblTargetTotal > 0 And dblUnitPrice > 0 Then
+            Dim lngActiveEmp As Long
+            lngActiveEmp = Employee_GetActiveCount()
+            If lngActiveEmp > 0 Then
+'                dblTargetPerTeam = (dblTargetTotal / dblUnitPrice / lngActiveEmp) * colEmpNos.Count
+                dblTargetPerTeam = CalcTargetH(dblTargetTotal, dblUnitPrice, lngActiveEmp, colEmpNos.Count, 1)
+            End If
+        End If
+
+        Call WriteYearlyTeamBlock( _
+            strTeamLabel, strTeamKey, 3, _
+            dictMonthly, arrMonths, lngMonthCount, dtFrom, dtTo, blnZensha, arrLockDays, _
+            dblTargetPerTeam, dblTargetTotal, dblUnitPrice, lngActiveEmp, colEmpNos.Count)
+        
+        ' 年別チャートとTextBoxをGroup化
+        Call GroupYearlyChartAndLabels(SA)
+
+        ' 印刷範囲
+        Dim lngTotalRowPrint As Long
+        lngTotalRowPrint = 30
+        
+        .PageSetup.printArea = .Range(.Cells(1, 1), .Cells(lngTotalRowPrint, CHART_YRPRINT_COL_END)).Address
+        
+        ' フォーカス
+        .Activate
+        .Cells(1, 1).Select
+
+    End With
+
+    ExportTeamYearly = True
+
+End Function
+
+
+'==============================================================================
+' Private: WriteYearlyTeamBlock
+' 機能  : 1 チーム分の月別テーブル + チャートを出力 (合算済)
+'==============================================================================
+Private Sub WriteYearlyTeamBlock( _
+        strTeamLabel As String, _
+        strTeamKey As String, _
+        lngStartRow As Long, _
+        dictMonthly As Object, _
+        arrMonths() As String, _
+        lngMonthCount As Long, _
+        dtFrom As Date, _
+        dtTo As Date, _
+        ByVal blnZensha As Boolean, _
+        ByRef arrLockDays() As Date, _
+        Optional ByVal dblTargetIncome As Double = 0, _
+        Optional ByVal dblTargetTotal As Double = 0, _
+        Optional ByVal dblUnitPrice As Double = 0, _
+        Optional ByVal lngActiveEmp As Long = 0, _
+        Optional ByVal lngMemberCount As Long = 0 _
+    )
+
+    '--- ヘッダー ---
+    With SA.Cells(lngStartRow, YR_COL_MONTH)
+        .value = strTeamLabel
+        .Font.Bold = True
+        .Font.Color = vbBlack
+        .Font.Size = 12
+    End With
+
+    '--- テーブルヘッダー ---
+    Dim lngHdrRow As Long
+    lngHdrRow = lngStartRow + 1
+
+    With SA
+        .Cells(lngHdrRow, YR_COL_MONTH).value = "月"
+        .Cells(lngHdrRow, YR_COL_JISSEKI).value = "実績工数"
+        .Cells(lngHdrRow, YR_COL_KEIJO).value = "計上工数"
+        .Cells(lngHdrRow, YR_COL_MIKEIJO).value = "未計上工数"
+        .Cells(lngHdrRow, YR_COL_INCOME_INT).value = "収入(FVN)"
+        .Cells(lngHdrRow, YR_COL_INCOME).value = "収入(FEV)"
+        .Cells(lngHdrRow, YR_COL_NORMAL).value = "定時"
+        .Cells(lngHdrRow, YR_COL_NOTORDER).value = "発注外"
+        .Cells(lngHdrRow, YR_COL_OT).value = "残業"
+        .Cells(lngHdrRow, YR_COL_HOLIDAY).value = "休日出勤"
+        .Cells(lngHdrRow, YR_COL_EXPENSE).value = "支出"
+    End With
+    Call ApplyHeaderFormat(lngHdrRow, YR_COL_MONTH, YR_COL_EXPENSE)
+
+    SA.Columns(YR_COL_MONTH).ColumnWidth = 12
+    Dim col As Long
+    For col = YR_COL_JISSEKI To YR_COL_EXPENSE
+        SA.Columns(col).ColumnWidth = 11
+    Next col
+
+    '--- データ行 ---
+    Dim lngRow As Long
+    lngRow = lngHdrRow + 1
+
+    Dim dictTeamMonths As Object
+    If dictMonthly.Exists(strTeamKey) Then
+        Set dictTeamMonths = dictMonthly(strTeamKey)
+    Else
+        Set dictTeamMonths = CreateObject("Scripting.Dictionary")
+    End If
+
+    ' ★ 年別: 全月の byHatchuno 累計
+    Dim dictCumulHatch As Object
+    Set dictCumulHatch = BuildCumulativeHatchunoDict(dictTeamMonths)
+
+    ' ★ 年別: 完了確認月ベースで収入を事前集約
+    Dim intStartDay As Integer
+    intStartDay = Day(dtFrom)
+    Dim dictIncomeByMonth As Object
+    Set dictIncomeByMonth = BuildIncomeByMonthDict(dictCumulHatch, dtFrom, dtTo, intStartDay, arrLockDays, blnZensha)
+
+    ' ★ 年別: 作業月別 未計上工数 (FEV+FVN合算) を事前集約
+    Dim dictMiKeijoByWorkMonth As Object
+    Set dictMiKeijoByWorkMonth = BuildMiKeijoByWorkMonthDict(dictTeamMonths, dtFrom, dtTo)
+
+    Dim dblSumJ As Double, dblSumK As Double, dblSumMK As Double
+    Dim dblSumI As Double, dblSumN As Double, dblSumNO As Double
+    Dim dblSumOt As Double, dblSumH As Double, dblSumE As Double
+    Dim dblSumIInt As Double
+
+    Dim i As Long
+    For i = 0 To lngMonthCount - 1
+        Dim strMonth As String
+        strMonth = arrMonths(i)
+
+        Dim dtLabelMonth As Date
+        dtLabelMonth = CDate(strMonth & "-01")
+
+        Dim dtMF As Date, dtMT As Date
+        If intStartDay > 1 Then
+            Dim intActClose2 As Integer
+            intActClose2 = GetActualCloseDay(strMonth, arrLockDays, intStartDay - 1)
+            Dim strPrevYm2 As String
+            strPrevYm2 = Format(DateAdd("m", -1, dtLabelMonth), "yyyy-mm")
+            Dim intPrevClose2 As Integer
+            intPrevClose2 = GetActualCloseDay(strPrevYm2, arrLockDays, intStartDay - 1)
+            dtMF = DateSerial(year(DateAdd("m", -1, dtLabelMonth)), _
+                              Month(DateAdd("m", -1, dtLabelMonth)), intPrevClose2) + 1
+            dtMT = DateSerial(year(dtLabelMonth), Month(dtLabelMonth), intActClose2)
+        Else
+            dtMF = dtLabelMonth
+            dtMT = DateSerial(year(dtLabelMonth), Month(dtLabelMonth) + 1, 0)
+        End If
+        If dtMF < dtFrom Then dtMF = dtFrom
+        If dtMT > dtTo Then dtMT = dtTo
+        If DEBUG_CLOSEDAY Then
+            Debug.Print "[チーム年別] " & strTeamLabel & " | " & strMonth & _
+                        " : " & Format(dtMF, "yyyy/mm/dd") & " ～ " & Format(dtMT, "yyyy/mm/dd")
+        End If
+
+        Dim dictRef As Object
+        Set dictRef = Nothing
+        If dictTeamMonths.Exists(strMonth) Then Set dictRef = dictTeamMonths(strMonth)
+
+        Dim dJ As Double, dK As Double, dMK As Double, dI As Double
+        Dim dN As Double, dNO As Double, dOt As Double, dH As Double, dE As Double
+        Dim dIInt As Double
+
+        If Not dictRef Is Nothing Then
+            Call CalcMonthlyIncomeExpense( _
+                dictRef, dtMF, dtMT, dJ, dK, dMK, dI, dN, dNO, dOt, dH, dE, dIInt, _
+                , dictIncomeByMonth, strMonth)
+        Else
+            dJ = 0#: dK = 0#: dMK = 0#: dI = 0#: dIInt = 0#
+            dN = 0#: dNO = 0#: dOt = 0#: dH = 0#: dE = 0#
+            If dictIncomeByMonth.Exists(strMonth) Then
+                Dim dictIMT As Object
+                Set dictIMT = dictIncomeByMonth(strMonth)
+                dK = CDbl(dictIMT("keijo"))
+                dMK = CDbl(dictIMT("mikeijo"))
+                dI = dK
+                dIInt = CDbl(dictIMT("keijo_int"))
+            End If
+        End If
+
+        ' 未計上工数は作業月ベースで上書き (FEV+FVN合算)
+        dMK = IIf(dictMiKeijoByWorkMonth.Exists(strMonth), CDbl(dictMiKeijoByWorkMonth(strMonth)), 0#)
+
+        With SA
+            .Cells(lngRow, YR_COL_MONTH).value = strMonth
+            .Cells(lngRow, YR_COL_JISSEKI).value = FormatKosu(dJ)
+            .Cells(lngRow, YR_COL_KEIJO).value = FormatKosu(dK)
+            .Cells(lngRow, YR_COL_MIKEIJO).value = FormatKosu(dMK)
+            .Cells(lngRow, YR_COL_INCOME_INT).value = FormatKosu(dIInt)
+            .Cells(lngRow, YR_COL_INCOME).value = FormatKosu(dI)
+            .Cells(lngRow, YR_COL_NORMAL).value = FormatKosu(dN)
+            .Cells(lngRow, YR_COL_NOTORDER).value = FormatKosu(dNO)
+            .Cells(lngRow, YR_COL_OT).value = FormatKosu(dOt)
+            .Cells(lngRow, YR_COL_HOLIDAY).value = FormatKosu(dH)
+            .Cells(lngRow, YR_COL_EXPENSE).value = FormatKosu(dE)
+
+            Dim c As Long
+            For c = YR_COL_JISSEKI To YR_COL_EXPENSE
+                .Cells(lngRow, c).HorizontalAlignment = xlRight
+            Next c
+            
+            .Cells(lngRow, YR_COL_MIKEIJO).Font.Color = DarkenColor(YR_CLR_MIKEIJO, 0.8)
+            .Cells(lngRow, YR_COL_INCOME_INT).Font.Color = DarkenColor(YR_CLR_INTERNAL, 0.8)
+            .Cells(lngRow, YR_COL_INCOME).Font.Color = vbBlue
+            .Cells(lngRow, YR_COL_EXPENSE).Font.Color = vbRed
+        End With
+        
+        dblSumJ = dblSumJ + dJ:      dblSumK = dblSumK + dK
+        dblSumMK = dblSumMK + dMK:   dblSumI = dblSumI + dI
+        dblSumN = dblSumN + dN:      dblSumNO = dblSumNO + dNO
+        dblSumOt = dblSumOt + dOt:   dblSumH = dblSumH + dH
+        dblSumE = dblSumE + dE:      dblSumIInt = dblSumIInt + dIInt
+
+        lngRow = lngRow + 1
+    Next i
+
+    '--- 合計行 ---
+    Dim lngTotalRow As Long
+    lngTotalRow = lngRow
+
+    With SA
+        .Cells(lngTotalRow, YR_COL_MONTH).value = "合計"
+        .Cells(lngTotalRow, YR_COL_MONTH).Font.Bold = True
+        .Cells(lngTotalRow, YR_COL_MONTH).HorizontalAlignment = xlCenter
+        .Cells(lngTotalRow, YR_COL_JISSEKI).value = FormatKosu(dblSumJ)
+        .Cells(lngTotalRow, YR_COL_KEIJO).value = FormatKosu(dblSumK)
+        .Cells(lngTotalRow, YR_COL_MIKEIJO).value = FormatKosu(dblSumMK)
+        .Cells(lngTotalRow, YR_COL_INCOME_INT).value = FormatKosu(dblSumIInt)
+        .Cells(lngTotalRow, YR_COL_INCOME).value = FormatKosu(dblSumI)
+        .Cells(lngTotalRow, YR_COL_NORMAL).value = FormatKosu(dblSumN)
+        .Cells(lngTotalRow, YR_COL_NOTORDER).value = FormatKosu(dblSumNO)
+        .Cells(lngTotalRow, YR_COL_OT).value = FormatKosu(dblSumOt)
+        .Cells(lngTotalRow, YR_COL_HOLIDAY).value = FormatKosu(dblSumH)
+        .Cells(lngTotalRow, YR_COL_EXPENSE).value = FormatKosu(dblSumE)
+
+        Dim c2 As Long
+        For c2 = YR_COL_JISSEKI To YR_COL_EXPENSE
+            .Cells(lngTotalRow, c2).Font.Bold = True
+            .Cells(lngTotalRow, c2).HorizontalAlignment = xlRight
+        Next c2
+        
+        .Cells(lngTotalRow, YR_COL_MIKEIJO).Font.Color = DarkenColor(YR_CLR_MIKEIJO, 0.9)
+        .Cells(lngTotalRow, YR_COL_INCOME_INT).Font.Color = DarkenColor(YR_CLR_INTERNAL, 0.9)
+        .Cells(lngTotalRow, YR_COL_INCOME).Font.Color = vbBlue
+        .Cells(lngTotalRow, YR_COL_EXPENSE).Font.Color = vbRed
+    End With
+
+    Call ApplyBlockBorders(lngHdrRow, lngTotalRow, YR_COL_MONTH, YR_COL_EXPENSE)
+
+    '--- チャート描画 ---
+    Call DrawYearlyChart(strTeamLabel, lngHdrRow, lngTotalRow, lngMonthCount, arrMonths, _
+                         0, 0, dblTargetIncome)
+                         
+    '--- 売上目標の計算根拠をテーブル下 2行に出力 ---
+        Call WriteTargetIncomeNoteYearly(lngTotalRow, lngHdrRow, lngTotalRow, _
+                           dblTargetTotal, dblUnitPrice, lngActiveEmp, lngMemberCount, _
+                           dictTeamMonths, dtFrom, dtTo)
+
+End Sub
+
+'==============================================================
+' 売上目標の計算根拠をテーブルの下 2行に出力する
+' 出力位置: lngAfterRow -8
+' 書式例:
+'   [社員] 売上目標 = 会社の売上目標(120.0H) ÷ 社員人数(10人) = 12.0H
+'   [チーム] 売上目標 = (会社の売上目標(120.0H) ÷ 社員人数(10人)) × チーム人数(3人) = 36.0H
+' ★ 各結果は小数第2位に四捨五入し、四捨五入後の値を次の計算に使用する
+' ★ 最終行に 稼働率（%）を追加 (月別と同一関数 BuildKashorituText で算出)
+'==============================================================
+Private Sub WriteTargetIncomeNoteYearly( _
+        lngAfterRow As Long, _
+        lngHdrRow As Long, _
+        lngTotalRow As Long, _
+        dblTargetTotal As Double, _
+        dblUnitPrice As Double, _
+        lngActiveEmp As Long, _
+        lngMemberCount As Long, _
+        dictMonths As Object, _
+        dtFrom As Date, _
+        dtTo As Date _
+    )
+    If dblTargetTotal <= 0 Or lngActiveEmp <= 0 Or dblUnitPrice <= 0 Then Exit Sub
+
+    Dim lngNoteRow As Long
+    lngNoteRow = lngAfterRow + 2
+
+    ' 最後に書き込んだ note 行 (稼働率の出力位置の決定に使用)
+    Dim lngLastNoteRow As Long
+    lngLastNoteRow = lngNoteRow
+
+    ' ① 売上目標 (H換算, 1ヶ月あたり)
+    Dim strFormula1 As String
+    Dim dblResult1  As Double
+    dblResult1 = CalcTargetH(dblTargetTotal, dblUnitPrice, lngActiveEmp, lngMemberCount, 1)
+
+    If lngMemberCount <= 1 Then
+        strFormula1 = "売上目標 = " & _
+                      "会社の売上目標(" & Format(dblTargetTotal, "#,##0") & "VND)" & _
+                      " ÷ 単価(" & Format(dblUnitPrice, "#,##0") & "VND/H)" & _
+                      " ÷ 社員(" & lngActiveEmp & "人)" & _
+                      " = " & Format(dblResult1, "0.00") & "H"
+    Else
+        strFormula1 = "売上目標 = " & _
+                      "[ 会社の売上目標(" & Format(dblTargetTotal, "#,##0") & "VND)" & _
+                      " ÷ 単価(" & Format(dblUnitPrice, "#,##0") & "VND/H)" & _
+                      " ÷ 社員(" & lngActiveEmp & "人) ]" & _
+                      " × チーム(" & lngMemberCount & "人)" & _
+                      " = " & Format(dblResult1, "0.00") & "H"
+    End If
+
+    With SA.Cells(lngLastNoteRow, YR_COL_MONTH)
+        .value = strFormula1
+        .Font.Size = 11
+        .Font.Color = RGB(100, 100, 100)
+    End With
+    lngLastNoteRow = lngLastNoteRow + 1
+
+    ' ② 月平均売上
+    ' 合計行から値を読み取る (小数第2位に四捨五入)
+    Dim dblMiKeijo  As Double
+    Dim dblIncFVN   As Double
+    Dim dblIncFEV   As Double
+    dblMiKeijo = Round2(val(CStr(SA.Cells(lngTotalRow, YR_COL_MIKEIJO).value)))
+    dblIncFVN = Round2(val(CStr(SA.Cells(lngTotalRow, YR_COL_INCOME_INT).value)))
+    dblIncFEV = Round2(val(CStr(SA.Cells(lngTotalRow, YR_COL_INCOME).value)))
+
+    ' 集計月数 = lngHdrRow+1 ～ lngTotalRow-1 のうち支出列 <> 0 の行数
+    Dim lngMonthsUsed As Long
+    lngMonthsUsed = 0
+    Dim r As Long
+    For r = lngHdrRow + 1 To lngTotalRow - 1
+        If val(CStr(SA.Cells(r, YR_COL_EXPENSE).value)) <> 0 Then
+            lngMonthsUsed = lngMonthsUsed + 1
+        End If
+    Next r
+
+    If lngMonthsUsed > 0 Then
+        ' 月平均売上: 合算値を先に四捨五入してから 集計月数 で除算する
+        Dim dblSumIncome As Double
+        dblSumIncome = Round2(dblMiKeijo + dblIncFVN + dblIncFEV)
+
+        Dim dblMonthlyAvg As Double
+        dblMonthlyAvg = Round2(dblSumIncome / lngMonthsUsed)
+
+        Dim strFormula2 As String
+        strFormula2 = "月平均売上 = " & _
+                      "[ 未計上(" & Format(dblMiKeijo, "0.00") & "H)" & _
+                      " + 収入(FVN)(" & Format(dblIncFVN, "0.00") & "H)" & _
+                      " + 収入(FEV)(" & Format(dblIncFEV, "0.00") & "H) ]" & _
+                      " = " & Format(dblSumIncome, "0.00") & "H" & _
+                      " ÷ 集計月数(" & lngMonthsUsed & "ヶ月)" & _
+                      " = " & Format(dblMonthlyAvg, "0.00") & "H"
+                      
+        With SA.Cells(lngLastNoteRow, YR_COL_MONTH)
+            .value = strFormula2
+            .Font.Size = 11
+            .Font.Color = RGB(100, 100, 100)
+        End With
+        lngLastNoteRow = lngLastNoteRow + 1
+        
+        ' ③ 達成率（%）＝ 月平均売上 ÷ 売上目標 (四捨五入後の値で計算)
+        If dblResult1 > 0 Then
+            Dim dblAchieveRate As Double
+            dblAchieveRate = Round2(dblMonthlyAvg / dblResult1 * 100)
+
+            Dim strFormula3 As String
+            strFormula3 = "達成率（%）＝ " & _
+                          "月平均売上(" & Format(dblMonthlyAvg, "0.00") & "H)" & _
+                          " ÷ 売上目標(" & Format(dblResult1, "0.00") & "H)" & _
+                          " = " & Format(dblAchieveRate, "0.00") & "%"
+
+            With SA.Cells(lngLastNoteRow, YR_COL_MONTH)
+                .value = strFormula3
+                .Font.Size = 11
+                .Font.Color = RGB(100, 100, 100)
+            End With
+            lngLastNoteRow = lngLastNoteRow + 1
+        End If
+    End If
+
+    ' ④ 稼働率（%）＝ 全員の実績工数 ÷ (人数 × 出勤日数 × 8時間)
+    '    月別と同一関数で算出 → 同じ期間・同じ人数・同じ実績工数なら同一結果
+    Dim strKashoritu As String
+    strKashoritu = BuildKashorituText(SumNormalHours(dictMonths), lngMemberCount, dtFrom, dtTo)
+    If Len(strKashoritu) > 0 Then
+        With SA.Cells(lngLastNoteRow, YR_COL_MONTH)
+            .value = strKashoritu
+            .Font.Size = 11
+            .Font.Color = RGB(100, 100, 100)
+        End With
+    End If
+
+End Sub
+
+'==============================================================
+' [月別] 売上目標の計算根拠・売上・達成率・稼働率をテーブルの下に出力する
+' 引数  : lngTableEndRow : 支出表の最終行
+'         dblIncomeKeijo / dblIncomeMiKeijo : 期間合計(H)
+'         lngMemberCount : 社員個人=1 / チーム=チーム人数
+'         dblNormalHours : 定時 + 発注外 の生時間 合計(H) (dictAgg の totalNormal)
+' 戻り値: 次に使える行番号（出力しなかった場合は lngTableEndRow + 1）
+' 出力  : lngTableEndRow + 2 ~ + 5
+'   売上目標 = 会社の売上目標 ÷ 単価 ÷ 社員人数 [× チーム人数] × 集計月数
+'   売上     = 計上工数 + 未計上工数
+'   達成率   = 売上 ÷ 売上目標
+'   稼働率   = 実績工数 ÷ (人数 × 出勤日数 × 8時間)  ※ 年別と同一関数
+' ★ 各結果は小数第2位に四捨五入し、四捨五入後の値を次の計算に使用する
+'==============================================================
+Private Function WriteTargetIncomeNoteMonthly( _
+        lngTableEndRow As Long, _
+        dblIncomeKeijo As Double, _
+        dblIncomeMiKeijo As Double, _
+        dtFrom As Date, _
+        dtTo As Date, _
+        dblTargetTotal As Double, _
+        dblUnitPrice As Double, _
+        lngActiveEmp As Long, _
+        lngMemberCount As Long, _
+        dblNormalHours As Double _
+    ) As Long
+
+    WriteTargetIncomeNoteMonthly = lngTableEndRow + 1
+    If dblTargetTotal <= 0 Or lngActiveEmp <= 0 Or dblUnitPrice <= 0 Then Exit Function
+
+    ' 集計月数（年別と同じ BuildMonthArray を使用）
+    Dim arrTmp() As String
+    Dim lngMonths As Long
+    lngMonths = BuildMonthArray(dtFrom, dtTo, arrTmp, Day(dtFrom))
+    If lngMonths < 1 Then lngMonths = 1
+
+    ' ① 売上目標 (H換算)
+    Dim dblTargetH As Double
+    dblTargetH = CalcTargetH(dblTargetTotal, dblUnitPrice, lngActiveEmp, lngMemberCount, lngMonths)
+    If dblTargetH <= 0 Then Exit Function
+
+    Dim strFormula1 As String
+    If lngMemberCount <= 1 Then
+        strFormula1 = "売上目標 = " & _
+                      "[ 会社の売上目標(" & Format(dblTargetTotal, "#,##0") & "VND)" & _
+                      " ÷ 単価(" & Format(dblUnitPrice, "#,##0") & "VND/H)" & _
+                      " ÷ 社員(" & lngActiveEmp & "人) ]" & _
+                      " × 集計月数(" & lngMonths & "ヶ月)" & _
+                      " = " & Format(dblTargetH, "0.00") & "H"
+    Else
+        strFormula1 = "売上目標 = " & _
+                      "[ 会社の売上目標(" & Format(dblTargetTotal, "#,##0") & "VND)" & _
+                      " ÷ 単価(" & Format(dblUnitPrice, "#,##0") & "VND/H)" & _
+                      " ÷ 社員(" & lngActiveEmp & "人) ]" & _
+                      " × チーム(" & lngMemberCount & "人)" & _
+                      " × 集計月数(" & lngMonths & "ヶ月)" & _
+                      " = " & Format(dblTargetH, "0.00") & "H"
+    End If
+    
+    ' ② 売上 = 計上工数 + 未計上工数 (各値を四捨五入してから合算)
+    Dim dblKeijo As Double
+    Dim dblMiKeijo As Double
+    Dim dblSales As Double
+    dblKeijo = Round2(dblIncomeKeijo)
+    dblMiKeijo = Round2(dblIncomeMiKeijo)
+    dblSales = Round2(dblKeijo + dblMiKeijo)
+
+    Dim strFormula2 As String
+    strFormula2 = "売上 = " & _
+                  "計上工数(" & Format(dblKeijo, "0.00") & "H)" & _
+                  " + 未計上工数(" & Format(dblMiKeijo, "0.00") & "H)" & _
+                  " = " & Format(dblSales, "0.00") & "H"
+
+    ' ③ 達成率（%）＝ 売上 ÷ 売上目標 (四捨五入後の値で計算)
+    Dim dblAchieveRate As Double
+    dblAchieveRate = Round2(dblSales / dblTargetH * 100)
+
+    Dim strFormula3 As String
+    strFormula3 = "達成率（%）＝ " & _
+                  "売上(" & Format(dblSales, "0.00") & "H)" & _
+                  " ÷ 売上目標(" & Format(dblTargetH, "0.00") & "H)" & _
+                  " = " & Format(dblAchieveRate, "0.00") & "%"
+
+    ' ④ 稼働率（%）＝ 全員の実績工数 ÷ (人数 × 出勤日数 × 8時間)
+    '    年別と同一関数で算出 → 同じ期間・同じ人数・同じ実績工数なら同一結果
+    Dim strKashoritu As String
+    strKashoritu = BuildKashorituText(dblNormalHours, lngMemberCount, dtFrom, dtTo)
+
+    Dim lngLines As Long
+    lngLines = 3
+    If Len(strKashoritu) > 0 Then lngLines = 4
+
+    Dim i As Long
+    Dim arrText(0 To 3) As String
+    arrText(0) = strFormula1
+    arrText(1) = strFormula2
+    arrText(2) = strFormula3
+    arrText(3) = strKashoritu
+
+    For i = 0 To lngLines - 1
+        With SA.Cells(lngTableEndRow + 2 + i, COL_NO)
+            .value = arrText(i)
+            .Font.Size = 11
+            .Font.Color = RGB(100, 100, 100)
+            .HorizontalAlignment = xlLeft
+        End With
+    Next i
+
+    WriteTargetIncomeNoteMonthly = lngTableEndRow + 2 + lngLines
+
+End Function
+
+'==============================================================================
+' チャート領域と重なるTextBox（年別SumLabel/CategoryLabel）をGroup化
+'   月別の GroupChartAndRightTextBox と異なり、チャート内側（上部・下部）の
+'   TextBox を対象とする
+'==============================================================================
+Public Sub GroupYearlyChartAndLabels(ByVal ws As Worksheet)
+
+    Dim chtObj As ChartObject
+    Dim shp As Shape
+    Dim arrGroup() As Variant
+    Dim lngCount As Long
+    Dim dblChartLeft As Double, dblChartRight As Double
+    Dim dblChartTop As Double, dblChartBottom As Double
+    Dim dblShapeCenterX As Double, dblShapeCenterY As Double
+
+    For Each chtObj In ws.ChartObjects
+
+        dblChartLeft = chtObj.Left
+        dblChartRight = chtObj.Left + chtObj.Width
+        dblChartTop = chtObj.Top
+        dblChartBottom = chtObj.Top + chtObj.Height
+
+        lngCount = 0
+        ReDim arrGroup(0)
+
+        ' チャート自身を追加
+        arrGroup(lngCount) = chtObj.NAME
+        lngCount = lngCount + 1
+
+        ' チャート領域と重なるTextBoxを収集
+        For Each shp In ws.Shapes
+            If shp.Type = msoTextBox Then
+                dblShapeCenterX = shp.Left + shp.Width / 2
+                dblShapeCenterY = shp.Top + shp.Height / 2
+
+                If dblShapeCenterX >= dblChartLeft _
+                And dblShapeCenterX <= dblChartRight _
+                And dblShapeCenterY >= dblChartTop _
+                And dblShapeCenterY <= dblChartBottom Then
+                    ReDim Preserve arrGroup(lngCount)
+                    arrGroup(lngCount) = shp.NAME
+                    lngCount = lngCount + 1
+                End If
+            End If
+        Next shp
+        
+        ' Group化
+        If lngCount > 1 Then
+            Dim grpShp As Shape
+            Set grpShp = ws.Shapes.Range(arrGroup).Group
+            grpShp.Placement = xlFreeFloating
+        End If
+
+    Next chtObj
+
+End Sub
+
+
+'==============================================================================
+' Private: AddYearlyDetailButton
+' 機能  : 月データ行の指定セルに Shape ボタンを配置する
+'         クリック時: YrDetailButton_Click (Sheet7) が Application.Caller で
+'                    shape 名から strEmpNo + strMonth を復元して呼び出す
+'
+' Shape 命名規則:
+'   "YrDetail_" & strEmpNo & "_" & strMonth
+'   例: "YrDetail_EMP001_2026-05"
+'   ※ strEmpNo が "_" を含む場合に Split で誤解析されないよう
+'     strMonth は常に "yyyy-mm" (7文字固定) → 末尾7文字で復元可能
+'
+' 引数:
+'   lngRow     : SA シート上の行番号
+'   lngCol     : SA シート上の列番号 (YR_COL_MONTH)
+'   strEmpNo   : 社員番号 (or "TEAM:xxx" for チームブロック)
+'   strMonth   : "yyyy-mm" 形式の月ラベル
+'==============================================================================
+Private Sub AddYearlyDetailButton( _
+        lngRow As Long, _
+        lngCol As Long, _
+        strEmpNo As String, _
+        strMonth As String _
+    )
+
+    On Error GoTo ErrHandle
+
+    Dim rng As Range
+    Set rng = SA.Cells(lngRow, lngCol)
+
+    ' セル内右端に小ボタンとして配置
+    Dim dblLeft   As Double: dblLeft = rng.Left + rng.Width - 26
+    Dim dblTop    As Double: dblTop = rng.Top + (rng.Height - 11) / 2
+    Dim dblWidth  As Double: dblWidth = 22
+    Dim dblHeight As Double: dblHeight = 11
+
+    ' 既存の同名 shape があれば削除 (再出力時の重複防止)
+    Dim strShapeName As String
+    strShapeName = "YrDetail_" & strEmpNo & "_" & strMonth
+
+    On Error Resume Next
+    SA.Shapes(strShapeName).Delete
+    On Error GoTo ErrHandle
+
+    ' Shape 作成 (角丸四角形)
+    Dim shp As Shape
+    Set shp = SA.Shapes.AddShape( _
+        msoShapeRoundedRectangle, _
+        dblLeft, dblTop, dblWidth, dblHeight)
+
+    With shp
+        .NAME = strShapeName
+
+        ' 見た目
+        .Fill.ForeColor.RGB = RGB(70, 130, 180)         ' Steel Blue
+        .Fill.Transparency = 0#
+        .line.ForeColor.RGB = RGB(50, 100, 150)
+        .line.Weight = 0.5
+
+        ' テキスト "?"
+        With .TextFrame2
+            .TextRange.Text = Chr(9654)                          ' ?
+            .TextRange.Font.Size = 7
+            .TextRange.Font.Bold = True
+            .TextRange.Font.Fill.ForeColor.RGB = RGB(255, 255, 255)
+            .TextRange.ParagraphFormat.Alignment = msoAlignCenter
+            .VerticalAnchor = msoAnchorMiddle
+            .MarginLeft = 0
+            .MarginRight = 0
+            .MarginTop = 0
+            .MarginBottom = 0
+        End With
+
+        ' クリック時に呼び出す Sub (Sheet7 の Public Sub)
+        .OnAction = "YrDetailButton_Click"
+    End With
+
+    Exit Sub
+
+ErrHandle:
+    Debug.Print "AddYearlyDetailButton エラー: " & Err.Description
+End Sub
+
+
+'==============================================================================
+' Public: ShowYearlyIncomeDetail
+' 機能  : Frm_IncomeDetail を開く (Sheet7.YrDetailButton_Click から呼ぶ)
+' 引数  :
+'   strEmpNo : 社員番号 (or "TEAM:xxx")
+'   strMonth : "yyyy-mm"
+'   dtFrom   : 集計期間 From (年別レポートで使用した期間)
+'   dtTo     : 集計期間 To
+'==============================================================================
+Public Sub ShowYearlyIncomeDetail( _
+        strEmpNo As String, _
+        strMonth As String, _
+        dtFrom As Date, _
+        dtTo As Date _
+    )
+
+    ' チームブロックは現時点では個人内訳非対応 → メッセージで案内
+    If Left(strEmpNo, 5) = "TEAM:" Then
+        MsgBox "チーム集計行の内訳表示は現在対応していません。" & vbCrLf & _
+               "個人別レポートからご確認ください。", _
+               vbInformation + vbSystemModal + vbOKOnly, "情報"
+        Exit Sub
+    End If
+
+    With Frm_IncomeDetail
+        .m_strEmpNo = strEmpNo
+        .m_strMonth = strMonth
+        .m_dtFrom = dtFrom
+        .m_dtTo = dtTo
+        .Show
+    End With
+
+End Sub
+
+'==============================================================================
+' Private Sub: ResolveLabelOverlaps
+' 機能  : SA シート上の strPrefix で始まる TextBox 同士の重なりを解消する
+'         判定: 中心X距離 ? 2カテゴリ幅 の隣接ペアのみ対象
+'               (_I/_E 同月、または _E 月j と _I 月j+1 の隣接)
+'         退避: Y方向に重なる場合、Top が小さい方 (上側) をさらに上へ退避
+' 引数  :
+'   ws           ? 対象 Worksheet (SA)
+'   strPrefix    ? 対象 Shape 名のプレフィックス (例: "YrLbl_0_")
+'   dblCatWidth  ? 1カテゴリ分の幅 (pt)
+'==============================================================================
+Private Sub ResolveLabelOverlaps( _
+        ws As Worksheet, _
+        strPrefix As String, _
+        dblCatWidth As Double _
+    )
+
+    On Error GoTo ErrHandle
+
+    ' --- ① strPrefix に一致する Shape を収集 ---
+    Dim arrShp() As Shape
+    Dim lngCount As Long
+    lngCount = 0
+
+    Dim shp As Shape
+    For Each shp In ws.Shapes
+        If Left(shp.NAME, Len(strPrefix)) = strPrefix Then
+            lngCount = lngCount + 1
+            ReDim Preserve arrShp(1 To lngCount)
+            Set arrShp(lngCount) = shp
+        End If
+    Next shp
+
+    If lngCount < 2 Then Exit Sub
+
+    ' --- ② 隣接ペアの重なり解消 ---
+    '     中心X距離 ? 2カテゴリ幅 → 隣接と判定
+    '     (_I/_E 同月: 距離1カテゴリ / _E月j と _I月j+1: 距離2カテゴリ)
+    Dim n As Long
+    Dim i As Long, k As Long
+    Dim SI As Shape, SK As Shape
+    Dim dblCenterI As Double, dblCenterK As Double
+    Dim blnAdjacent As Boolean
+    Dim blnOverlapY As Boolean
+    Dim blnMoved As Boolean
+
+    For n = 1 To OVERLAP_MAX_TRY
+        blnMoved = False
+
+        For i = 1 To lngCount
+            Set SI = arrShp(i)
+            dblCenterI = SI.Left + SI.Width / 2
+
+            For k = 1 To lngCount
+                If k = i Then GoTo NextK
+
+                Set SK = arrShp(k)
+                dblCenterK = SK.Left + SK.Width / 2
+
+                ' 隣接判定: 中心X距離 ? 2カテゴリ幅
+                blnAdjacent = (Abs(dblCenterI - dblCenterK) <= dblCatWidth * 2)
+                If Not blnAdjacent Then GoTo NextK
+
+                ' Y方向の重なり判定
+                blnOverlapY = (SI.Top < SK.Top + SK.Height) And _
+                              (SK.Top < SI.Top + SI.Height)
+                If Not blnOverlapY Then GoTo NextK
+
+                ' Top が小さい方 (上側) を上へ退避
+                If SI.Top < SK.Top Then
+                    SI.Top = SI.Top - OVERLAP_STEP_PT
+                Else
+                    SK.Top = SK.Top - OVERLAP_STEP_PT
+                End If
+                blnMoved = True
+NextK:
+            Next k
+        Next i
+
+        If Not blnMoved Then Exit For
+    Next n
+
+    Exit Sub
+
+ErrHandle:
+    Debug.Print "VBAエラー (ResolveLabelOverlaps / M_社員収支グラフ): " & Err.Description
+End Sub
+

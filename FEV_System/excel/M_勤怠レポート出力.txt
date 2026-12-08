@@ -1,0 +1,1058 @@
+﻿Option Explicit
+
+'==============================================================================
+' Module : M_AttendanceReport
+' 機能   : 勤怠レポート出力 (Sheet SA / 管理)
+'
+' エントリポイント:
+'   LoadAttendanceReport(colEmps, dtFrom, dtTo)
+'
+' 呼出フロー (Frm_5AttendanceReport.cmdAttendanceExport_Click から):
+'   Frm_5AttendanceReport → LoadAttendanceReport(colEmps, d1, d2)
+'                       ├─ SA.I3/K3 ← d1/d2 (期間書込)
+'                       ├─ DelTempAttendanceData
+'                       ├─ RP_COMMENT Named Range 再定義
+'                       ├─ CopyReportTitleBlocks(ST, SA)         ' タイトル + コメント列
+'                       ├─ CopyReportFormatBlocks(ST, SA, ReportAreaRows)
+'                       ├─ LoadAttendanceDataFromSQL(colEmps) → ST_ATTENDANCE (SQL データ)
+'                       ├─ AddReportData(ST, SA, colEmps)
+'                       └─ AdjustForPrintReport
+'
+' データフロー:
+'   SQL → ST_ATTENDANCE (Named Range: 勤務設定 cols A-F, row 5+)
+'   → AddReportData が ST_ATTENDANCE から読む
+'   → ST_AreaReportValue (BK-BT) に temp 書込 → SA に貼付
+'
+' 前提:
+'   - Sheet codename: ST (勤務設定), SA (管理)
+'   - Named ranges (ST 内): ST_ATTENDANCE, ST_AreaReportFormat, ST_AreaReportValue,
+'                            ST_AreaReportTitle, ST_COMMENT, ST_HOLIDAY
+'   - Named ranges (動的): RP_COMMENT (LoadAttendanceReport 内で作成)
+'   - FEV ヘルパー: GetConnection (Mod_DB), LastRowOnSheet,
+'                    FindRowInRangeExact, SetRowFontColorInNamedRange,
+'                    Application_ClearClipboard
+'
+' ST_ATTENDANCE 列構成 (SP_Attendance_GetByEmpsAndDateRange の出力順):
+'   col offset 0: device_name
+'   col offset 1: employee_no
+'   col offset 2: employee_name
+'   col offset 3: work_date
+'   col offset 4: time_in
+'   col offset 5: time_out
+'==============================================================================
+
+Public Const FirstRowReportSheet    As Long = 8
+Public Const MaxRowsPerReportPage   As Long = 81
+Public Const ReportFileName         As String = "BangChamCong"
+
+'------------------------------------------------------------------------------
+' Module レベル変数 (LoadAttendanceReport 内で初期化)
+'------------------------------------------------------------------------------
+Private m_EmployeeCount             As Long
+Private m_ReportAreaRows            As Long
+
+' ST_ATTENDANCE 列オフセット定数 (0-based, range 先頭列からの相対位置)
+'   変更時はここだけ修正すれば全コードに反映される
+Private Const ATT_OFF_DEVICE_NAME   As Long = 0  ' device_name
+Private Const ATT_OFF_EMPLOYEE_NO   As Long = 1  ' employee_no
+Private Const ATT_OFF_EMPLOYEE_NAME As Long = 2  ' employee_name
+Private Const ATT_OFF_WORK_DATE     As Long = 3  ' work_date
+Private Const ATT_OFF_TIME_IN       As Long = 4  ' time_in (出社)
+Private Const ATT_OFF_TIME_OUT      As Long = 5  ' time_out (退社)
+
+
+
+'==============================================================================
+' エントリポイント
+'==============================================================================
+Public Function LoadAttendanceReport( _
+    ByVal colEmps As Collection, _
+    ByVal dtFrom As Date, _
+    ByVal dtTo As Date _
+) As Boolean
+
+    ' --- 入力チェック ---
+    If colEmps Is Nothing Then Exit Function
+    If colEmps.Count = 0 Then Exit Function
+
+    ' --- パラメータ初期化 ---
+    m_EmployeeCount = colEmps.Count
+    m_ReportAreaRows = ST.Range("ST_AreaReportFormat").Rows.Count
+
+    ' --- 既存レポートを削除 ---
+    Call DelTempAttendanceData
+    
+    ': シートクリア
+    Call ClearSheetAdmin
+
+    ' --- RP_COMMENT Named Range を再定義 ---
+    '   (CopyReportTitleBlocks が ST_COMMENT を RP_COMMENT に貼付するため、先に作成)
+    On Error Resume Next
+    ThisWorkbook.Names("RP_COMMENT").Delete
+    On Error GoTo 0
+    ThisWorkbook.Names.Add NAME:="RP_COMMENT", _
+        RefersToR1C1:="=OFFSET(管理!R2C27,0,0,1,COUNTIF(管理!R2C27:R2C52,""<>"")+1)"
+
+
+    ' --- レポートフォーマット (枠) を社員数分コピー ---
+    Call CopyReportFormatBlocks(ST, SA, m_ReportAreaRows)
+    
+    ' --- タイトル + コメント列をコピー ---
+    Call CopyReportTitleBlocks(ST, SA)
+
+    ' --- SQL からデータを ST_ATTENDANCE に書込 ---
+    With SA
+        .Activate
+        .Cells(1, 1) = "勤怠レポート"
+        .Cells(1, 3) = "(集計期間 " & Format(dtFrom, "yyyy/mm/dd") & " ～ " & Format(dtTo, "yyyy/mm/dd") & ")"
+        .Range("I3").value = dtFrom
+        .Range("K3").value = dtTo
+        .Range("K4").value = Format(Now, "yyyy-mm-dd")
+        .Rows(管理.Rタイトル行).RowHeight = 47
+    End With
+
+    If LoadAttendanceDataFromSQL(colEmps) Then
+        ' --- データを埋める ---
+        Call AddReportData(ST, SA, colEmps)
+
+        ' --- 印刷整形 ---
+        Call AdjustForPrintReport
+
+        ' --- フォーカスを SA に移す ---
+        SA.Activate
+        ActiveWindow.FreezePanes = False
+        Range("C8").Select
+        ActiveWindow.FreezePanes = True
+        ActiveWindow.ScrollRow = 1
+        ActiveWindow.ScrollColumn = 1
+    End If
+    
+    LoadAttendanceReport = True
+
+End Function
+
+
+'==============================================================================
+' SQL からデータを取得し ST_ATTENDANCE に書込
+'   - 期間は SA.I3 / SA.K3 から読む
+'   - colEmps で社員番号を絞り込む
+'   - 戻り値: True = データあり / False = データなし or エラー
+'==============================================================================
+Private Function LoadAttendanceDataFromSQL(ByVal colEmps As Collection) As Boolean
+    Dim rs        As ADODB.Recordset
+    Dim startDate As Date
+    Dim endDate   As Date
+    Dim i         As Long
+
+    LoadAttendanceDataFromSQL = False
+
+    On Error GoTo ErrorHandler
+
+    ' --- 期間取得 ---
+    startDate = SA.Range("I3").value
+    endDate = SA.Range("K3").value
+
+    ' --- SP 呼出 ---
+    Set rs = Attendance_GetByEmpsAndDateRange(colEmps, startDate, endDate)
+    If rs Is Nothing Then Exit Function
+
+    ' --- ST_ATTENDANCE から先頭セル位置を取得 ---
+    Dim rngAtt As Range
+    Set rngAtt = ST.Range("ST_ATTENDANCE")
+
+    ' --- ヘッダー行 (ST_ATTENDANCE の直上行) に列名を書込 ---
+    Dim lngHeaderRow As Long
+    Dim lngFirstCol  As Long
+    lngHeaderRow = rngAtt.row - 1          ' ST_ATTENDANCE 先頭行の 1行上
+    lngFirstCol = rngAtt.Column            ' ST_ATTENDANCE 先頭列
+
+    For i = 0 To rs.Fields.Count - 1
+        ST.Cells(lngHeaderRow, lngFirstCol + i).value = rs.Fields(i).NAME
+        ST.Cells(lngHeaderRow, lngFirstCol + i).Font.Bold = True
+    Next i
+
+    ' --- ST_ATTENDANCE の先頭セルから Recordset を書込 ---
+    If Not rs.EOF Then
+        rngAtt.Cells(1, 1).CopyFromRecordset rs
+        LoadAttendanceDataFromSQL = True
+    Else
+        MsgBox "勤怠データがない！", vbOKOnly + vbExclamation + vbSystemModal, "注意"
+    End If
+
+    rs.Close
+    Set rs = Nothing
+    Exit Function
+
+ErrorHandler:
+    MsgBox "エラーが発生しました。" & vbCrLf & Err.Description, vbCritical + vbOKOnly + vbSystemModal, "警告"
+    On Error Resume Next
+    If Not rs Is Nothing Then
+        If rs.State = adStateOpen Then rs.Close
+        Set rs = Nothing
+    End If
+    LoadAttendanceDataFromSQL = False
+End Function
+
+
+'==============================================================================
+' 既存レポートデータ削除
+'   ST: ClearContents のみ (Delete 禁止 - 他 Named Range が壊れる)
+'   SA: タイトル領域 (A1:Z7) + レポート領域 (row 8 以降) を削除
+'==============================================================================
+Public Sub DelTempAttendanceData()
+
+    ' --- ST 内 temp 領域 (BK-BT) クリア ---
+    ST.Range("ST_AreaReportValue").ClearContents
+
+    ' --- ST_ATTENDANCE + ヘッダー行 クリア ---
+    ' 注意: Delete Shift:=xlUp は他 Named Range (O4-O9, S7-S12, ST_HOLIDAY,
+    '       ST_AreaReportFormat, ST_AreaReportValue 等) を壊すので使用禁止
+    Dim rngAtt As Range
+    Set rngAtt = ST.Range("ST_ATTENDANCE")
+
+    ' データ行 (ST_ATTENDANCE) をクリア
+    rngAtt.ClearContents
+
+    ' ヘッダー行 (ST_ATTENDANCE の直上行・同じ列幅) をクリア
+    ST.Range( _
+        ST.Cells(rngAtt.row - 1, rngAtt.Column), _
+        ST.Cells(rngAtt.row - 1, rngAtt.Column + rngAtt.Columns.Count - 1) _
+    ).ClearContents
+
+End Sub
+
+
+'==============================================================================
+' レポート印刷整形
+'==============================================================================
+Public Sub AdjustForPrintReport()
+    Call TrimEmptyReportRowsAndResetPrint(SA)
+    Call AdjustReportPageBreaks(SA, MaxRowsPerReportPage)
+End Sub
+
+
+'==============================================================================
+' タイトル + コメント列をコピー
+'   - ST_AreaReportTitle → SA.A2 (通常貼付 + 列幅も保持)
+'   - ST_COMMENT          → RP_COMMENT (Transpose 貼付、列を非表示)
+'==============================================================================
+Public Sub CopyReportTitleBlocks( _
+    ByVal srcSheet As Worksheet, _
+    ByVal tgtSheet As Worksheet _
+)
+    Dim srcRange As Range
+
+    With tgtSheet
+        .Activate
+        ActiveWindow.View = xlNormalView
+
+        ' --- タイトル領域を SA.A2 に貼付 (中身 + 書式) ---
+        Set srcRange = srcSheet.Range("ST_AreaReportTitle")
+        srcRange.Copy
+        .Range("A2").PasteSpecial Paste:=xlPasteAll
+        Application_ClearClipboard
+
+        ' --- 同じ範囲の列幅を貼付 (srcSheet の列幅を維持) ---
+        srcRange.Copy
+        .Range("A2").PasteSpecial Paste:=xlPasteColumnWidths
+        Application_ClearClipboard
+        
+        Dim afterCol As Long
+        afterCol = srcRange.Columns.Count + 1
+        .Range(.Cells(1, afterCol), .Cells(1, afterCol + 1)).EntireColumn.AutoFit
+
+        ' --- ST_COMMENT を RP_COMMENT に Transpose 貼付 ---
+        Set srcRange = srcSheet.Range("ST_COMMENT")
+        srcRange.Copy
+        .Range("RP_COMMENT").PasteSpecial _
+            Paste:=xlPasteAll, _
+            Operation:=xlNone, _
+            SkipBlanks:=False, _
+            Transpose:=True
+        Application_ClearClipboard
+
+        ' --- コメント列を非表示 ---
+        .Range("RP_COMMENT").Columns.EntireColumn.Hidden = True
+    End With
+End Sub
+
+'==============================================================================
+' レポートフォーマット (枠) を社員数分コピー
+'==============================================================================
+Public Sub CopyReportFormatBlocks( _
+    ByVal srcSheet As Worksheet, _
+    ByVal tgtSheet As Worksheet, _
+    ByVal blockRows As Long _
+)
+    Dim srcRange As Range
+    Dim tgtRange As Range
+    Dim i As Long
+
+    Set srcRange = srcSheet.Range("ST_AreaReportFormat")    ' 60 rows
+
+    For i = 1 To m_EmployeeCount
+        Set tgtRange = tgtSheet.Cells(FirstRowReportSheet + (i - 1) * blockRows, 2)
+        srcRange.Copy
+        tgtRange.PasteSpecial Paste:=xlPasteAll
+        Application_ClearClipboard
+    Next i
+End Sub
+
+
+'==============================================================================
+' 空行削除 + PrintArea / PrintTitleRows 再設定
+'==============================================================================
+Public Sub TrimEmptyReportRowsAndResetPrint(ByVal tgtSheet As Worksheet)
+    Dim lastUsedRow As Long
+    Dim r           As Long
+
+    lastUsedRow = tgtSheet.Cells(tgtSheet.Rows.Count, "L").End(xlUp).row
+
+    For r = lastUsedRow To FirstRowReportSheet Step -1
+        If Trim(tgtSheet.Cells(r, "B").value) = "" _
+           And Trim(tgtSheet.Cells(r, "L").value) = "" Then
+            tgtSheet.Rows(r).Delete
+        End If
+    Next r
+
+    lastUsedRow = tgtSheet.Cells(tgtSheet.Rows.Count, "L").End(xlUp).row
+
+    tgtSheet.PageSetup.printArea = "$A$2:$M$" & lastUsedRow
+    tgtSheet.PageSetup.PrintTitleRows = "$" & (FirstRowReportSheet - 2) & ":$" & (FirstRowReportSheet - 1)
+End Sub
+
+
+'==============================================================================
+' 改ページ調整
+'==============================================================================
+Public Sub AdjustReportPageBreaks( _
+    ByVal tgtSheet As Worksheet, _
+    ByVal MaxRowsPerPage As Long _
+)
+    Dim r                   As Long
+    Dim lastUsedRow         As Long
+    Dim blockStartRow       As Long
+    Dim blockEndRow         As Long
+    Dim blockRowCount       As Long
+    Dim currentPageRowCount As Long
+
+    With tgtSheet
+        .Activate
+        ActiveWindow.View = xlPageBreakPreview
+        .ResetAllPageBreaks
+
+        lastUsedRow = .Cells(.Rows.Count, "L").End(xlUp).row
+
+        currentPageRowCount = 0
+        r = FirstRowReportSheet
+
+        Do While r <= lastUsedRow
+
+            If Trim(.Cells(r, "B").value) <> "" Then
+
+                blockStartRow = r
+                blockEndRow = r
+
+                ' ブロック終端を検出
+                Do While blockEndRow < lastUsedRow
+                    If Len(.Cells(blockEndRow, "L").value) > 0 _
+                       And Len(.Cells(blockEndRow + 1, "L").value) = 0 Then
+                        Exit Do
+                    End If
+                    blockEndRow = blockEndRow + 1
+                Loop
+
+                blockRowCount = blockEndRow - blockStartRow + 1
+
+                If currentPageRowCount + blockRowCount > MaxRowsPerPage Then
+                    .HPageBreaks.Add Before:=.Rows(blockStartRow)
+                    currentPageRowCount = blockRowCount
+                Else
+                    currentPageRowCount = currentPageRowCount + blockRowCount
+                End If
+
+                r = blockEndRow + 1
+            Else
+                r = r + 1
+            End If
+
+        Loop
+
+        .HPageBreaks.Add Before:=.Rows(lastUsedRow + 1)
+
+        Call ResetValidation_Comment(.Range("$K$" & FirstRowReportSheet & ":$K$" & lastUsedRow))
+
+        ActiveWindow.View = xlNormalView
+    End With
+End Sub
+
+
+'==============================================================================
+' コメント列の入力規則を設定
+'==============================================================================
+Public Sub ResetValidation_Comment(ByVal rng As Range)
+    With rng.Validation
+        .Delete
+        .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, _
+             Operator:=xlBetween, Formula1:="=" & "RP_COMMENT"
+        .IgnoreBlank = True
+        .InCellDropdown = True
+        .InputTitle = ""
+        .ErrorTitle = ""
+        .InputMessage = ""
+        .ErrorMessage = ""
+        .IMEMode = xlIMEModeNoControl
+        .ShowInput = True
+        .ShowError = False
+    End With
+End Sub
+
+
+'==============================================================================
+' レポートデータ生成
+'   - ST_ATTENDANCE から SQL データを読む
+'   - colEmps の社員を順にループ (UI 選択順)
+'   - 各社員のデータを temp 領域 (ST_AreaReportValue) に書き
+'   - tgtSheetName (SA) に貼付
+'==============================================================================
+Public Sub AddReportData( _
+    ByVal srcSheetName As Worksheet, _
+    ByVal tgtSheetName As Worksheet, _
+    ByVal colEmps As Collection _
+)
+    Dim srcLastRow As Long, srcFirstRow As Long, srcDate As String
+    Dim tgtLastRow As Long, tgtDate As String
+    Dim tmpLastRow As Long, tmpFirstRow As Long
+    Dim tgtRange As Range, tempRange As Range
+    Dim d As Date
+    Dim startDate As Date, endDate As Date
+    Dim employee_no As String, employee_name As String
+    Dim i As Long, j As Long
+    Dim imember As Long
+    Dim v As Variant
+    Dim strTimeIn As Date, strTimeOut As Date
+    Dim paraStdIn As Date, paraStdOut As Date
+    Dim paraBreakStart As Date, paraBreakEnd As Date
+    
+    Dim bValidIn  As Boolean, bValidOut As Boolean
+    Dim strNote, strStatus
+    Dim paraAllowLateMin, paraAllowEarlyMin
+    Dim paraHoliday, paraLate, paraEarly, paraLateEarly, paraFailure
+    
+    Dim lateMin As Double, earlyMin As Double
+    Dim arrData As Variant
+    Dim keyHoliday As String
+    Dim dblOtTime As Double
+
+    ' --- 既存レポート領域 (SA) のデータをクリア (枠は残す) ---
+    tgtLastRow = LastRowOnSheet(tgtSheetName, 12, 12)
+    If tgtLastRow > FirstRowReportSheet Then
+        Set tgtRange = tgtSheetName.Range("$A$" & FirstRowReportSheet & ":$K$" & tgtLastRow)
+        tgtRange.ClearContents
+    End If
+
+    ' --- ST_ATTENDANCE から先頭行・先頭列・最終行を取得 ---
+    Dim rngAtt As Range
+    Set rngAtt = ST.Range("ST_ATTENDANCE")
+
+    Dim lngAttFirstCol  As Long
+    Dim lngAttFirstRow  As Long
+    lngAttFirstCol = rngAtt.Column          ' ST_ATTENDANCE 先頭列 (絶対)
+    lngAttFirstRow = rngAtt.row             ' ST_ATTENDANCE 先頭行 (絶対) = データ開始行
+    srcLastRow = lngAttFirstRow + rngAtt.Rows.Count - 1
+    srcFirstRow = lngAttFirstRow
+
+    If srcLastRow < srcFirstRow Then Exit Sub
+
+    ' --- 期間取得 (SA.I3 / K3) ---
+    startDate = SA.Range("I3").value
+    endDate = SA.Range("K3").value
+
+    With ST
+        ' --- パラメータ読込 ---
+        Call GetCellAsDate(.Range("O4").value, paraStdIn)
+        Call GetCellAsDate(.Range("O5").value, paraStdOut)
+        paraAllowLateMin = .Range("O6").value
+        paraAllowEarlyMin = .Range("O7").value
+        Call GetCellAsDate(.Range("O8").value, paraBreakStart)
+        Call GetCellAsDate(.Range("O9").value, paraBreakEnd)
+        
+        paraHoliday = .Range("S8").value
+        paraLate = .Range("S10").value
+        paraEarly = .Range("S11").value
+        paraLateEarly = .Range("S12").value
+        paraFailure = .Range("S13").value
+        
+        keyHoliday = Left(paraHoliday, 2)
+        
+        Frm_Progress.Show vbModeless
+        DoEvents
+    
+        ' --- 社員別ループ (UI 選択順) ---
+        Dim iCount As Long
+        imember = 0
+        For Each v In colEmps
+            employee_no = CStr(v)
+
+            ' --- ST_ATTENDANCE から名前を検索 ---
+            employee_name = LookupEmployeeNameFromSheet( _
+                srcSheetName, employee_no, srcFirstRow, srcLastRow, lngAttFirstCol)
+
+            ' --- temp 領域をクリア ---
+            Set tempRange = .Range("ST_AreaReportValue")
+            tempRange.ClearContents
+
+            ' --- 日付列を生成 ---
+            tmpFirstRow = 3
+            tmpLastRow = tmpFirstRow
+            For d = startDate To endDate
+                If FindRowInRangeExact(Range("ST_HOLIDAY"), DateValue(d)) > 0 Then
+                    .Cells(tmpLastRow, 72).value = keyHoliday    ' 他列 (BT) に休日マーク
+                End If
+                .Cells(tmpLastRow, 64).value = d                 ' 日付列 (BL)
+                .Cells(tmpLastRow, 64).NumberFormat = "yyyy-mm-dd"
+                tmpLastRow = tmpLastRow + 1
+            Next d
+
+            ' --- 勤怠データを埋める ---
+            '   ST_ATTENDANCE 列オフセット (lngAttFirstCol 基点):
+            '     +ATT_OFF_EMPLOYEE_NO   : employee_no
+            '     +ATT_OFF_WORK_DATE     : work_date
+            '     +ATT_OFF_TIME_IN       : time_in  (出社)
+            '     +ATT_OFF_TIME_OUT      : time_out (退社)
+            For j = tmpFirstRow To tmpLastRow - 1 Step 1
+                strStatus = ""
+                bValidIn = False
+                bValidOut = False
+                strTimeIn = CDate(0)
+                strTimeOut = CDate(0)
+
+                ' ST_ATTENDANCE から該当日のデータを探す
+                For i = srcFirstRow To srcLastRow Step 1
+                    If StrConv(srcSheetName.Cells(i, lngAttFirstCol + ATT_OFF_EMPLOYEE_NO).value, vbNarrow) _
+                       Like StrConv(employee_no, vbNarrow) Then
+
+                        srcDate = srcSheetName.Cells(i, lngAttFirstCol + ATT_OFF_WORK_DATE).value
+                        tgtDate = .Cells(j, 64).value
+                        If Len(srcDate) > 0 And Len(tgtDate) > 0 Then
+                            If CLng(DateValue(srcDate)) = CLng(DateValue(tgtDate)) Then
+                                .Cells(j, 63).value = employee_name
+                                .Cells(j, 65).value = srcSheetName.Cells(i, lngAttFirstCol + ATT_OFF_TIME_IN).value   ' 出社
+                                .Cells(j, 66).value = srcSheetName.Cells(i, lngAttFirstCol + ATT_OFF_TIME_OUT).value  ' 退社
+                                If .Cells(j, 72).value = keyHoliday Then
+                                    .Cells(j, 72).value = paraHoliday    ' <休日出勤>
+                                End If
+                                Exit For
+                            End If
+                        End If
+                    End If
+                Next i
+
+                ' データがない日 → 名前だけ書く (枠を出すため)
+                If Len(.Cells(j, 63).value) = 0 _
+                   And Len(.Cells(j, 64).value) > 0 _
+                   And .Cells(j, 72).value <> keyHoliday Then
+                    .Cells(j, 63).value = employee_name
+                End If
+
+                ' --- 計算 ---
+                If Len(.Cells(j, 63).value) > 0 Then
+
+                    bValidIn = GetCellAsDate(.Cells(j, 65).value, strTimeIn)
+                    bValidOut = GetCellAsDate(.Cells(j, 66).value, strTimeOut)
+                    strNote = .Cells(j, 72).value
+
+                    ' TimeIn/TimeOut が同一時刻 → どちらかだけ採用
+                    If bValidIn And bValidOut Then
+                        strStatus = CheckInOutByTime(strTimeIn, strTimeOut)
+                    End If
+                    If strStatus = "IN_ONLY" Then
+                        .Cells(j, 66).ClearContents
+                        bValidOut = False
+                    ElseIf strStatus = "OUT_ONLY" Then
+                        .Cells(j, 65).ClearContents
+                        bValidIn = False
+                    Else
+                    
+                        ' 休日出勤でない場合 → 遅刻/早退チェック
+                        If InStr(strNote, keyHoliday) = 0 Then
+                            If bValidIn And bValidOut Then
+                                strStatus = CheckLateEarly(strTimeIn, strTimeOut, _
+                                                       paraStdIn, paraStdOut, _
+                                                       paraAllowLateMin, paraAllowEarlyMin, _
+                                                       lateMin, earlyMin)
+                                If strStatus = "IN_LATE" Then
+                                    Call AddStringToCell(paraLate, .Cells(j, 72))    ' <遅刻>
+                                    .Cells(j, 67).value = lateMin
+                                ElseIf strStatus = "OUT_EARLY" Then
+                                    Call AddStringToCell(paraEarly, .Cells(j, 72))   ' <早退>
+                                    .Cells(j, 68).value = earlyMin
+                                ElseIf strStatus = "IN_LATE_OUT_EARLY" Then
+                                    Call AddStringToCell(paraLateEarly, .Cells(j, 72))   ' <遅刻_早退>
+                                    .Cells(j, 67).value = lateMin
+                                    .Cells(j, 68).value = earlyMin
+                                End If
+                            End If
+                        End If
+                        
+                    End If
+                    
+                    ' --- 勤務時間 / 残業時間 ---
+                    If bValidIn And bValidOut Then
+                    
+                        If InStr(strNote, paraHoliday) > 0 Then    ' <休日出勤>
+                            .Cells(j, 70).value = CalcWorkingTimeInHoliday( _
+                                                    strTimeIn, strTimeOut, _
+                                                    paraStdIn, paraBreakStart, paraBreakEnd)
+                        Else
+                            .Cells(j, 69).value = CalcWorkingTime( _
+                                                    strTimeIn, strTimeOut, _
+                                                    paraStdIn, paraStdOut, _
+                                                    paraBreakStart, paraBreakEnd)
+                            dblOtTime = CalcOvertime(strTimeIn, strTimeOut, paraStdIn, paraStdOut)
+                            If dblOtTime <> 0 Then .Cells(j, 70).value = dblOtTime
+                        End If
+                        
+                    Else
+                    
+                        ' 未来日はスキップ → 打刻漏れ対象外
+                        If DateValue(.Cells(j, 64).value) < Date Then
+                            Call AddStringToCell(paraFailure, .Cells(j, 72))    ' <打刻漏れ>
+                        Else
+                            Call AddStringToCell("NULL", .Cells(j, 72))         ' <未来日>
+                        End If
+                        
+                    End If
+                    
+                End If
+                
+            Next j
+
+            ' --- temp 領域から SA に貼付 ---
+            tempRange.Font.NAME = "Arial"
+            arrData = GetRows_FirstColNotEmpty_ToArray(tempRange)
+            imember = imember + 1
+            Set tgtRange = tgtSheetName.Cells( _
+                FirstRowReportSheet + (imember - 1) * m_ReportAreaRows, 2)
+            Call PasteArray_ToRange(tgtRange, arrData)
+
+            Application_ClearClipboard
+            
+            iCount = iCount + 1
+            Call UpdateProgressbar(iCount, colEmps.Count)
+
+        Next v
+
+        ' --- 休日出勤行を赤字にする ---
+        tgtLastRow = LastRowOnSheet(tgtSheetName, 12, 12)
+        If tgtLastRow > FirstRowReportSheet Then
+            Set tgtRange = tgtSheetName.Range("$A$" & FirstRowReportSheet & ":$K$" & tgtLastRow)
+
+            For j = FirstRowReportSheet To tgtLastRow Step 1
+                strNote = tgtSheetName.Range("K" & j).value
+                If InStr(strNote, paraHoliday) > 0 Then    ' <休日出勤>
+                    Call SetRowFontColorInNamedRange(tgtRange, j - FirstRowReportSheet + 1, vbRed)
+                End If
+            Next j
+        End If
+        
+        Unload Frm_Progress
+
+    End With
+    
+End Sub
+
+
+'==============================================================================
+' ST_ATTENDANCE から employee_no に該当する employee_name を取得
+' 引数:
+'   srcSheetName  : ST シート
+'   employee_no   : 検索対象の社員番号
+'   srcFirstRow   : ST_ATTENDANCE の先頭行 (絶対行番号)
+'   srcLastRow    : ST_ATTENDANCE の最終行 (絶対行番号)
+'   lngAttFirstCol: ST_ATTENDANCE の先頭列 (絶対列番号)
+'==============================================================================
+Private Function LookupEmployeeNameFromSheet( _
+    ByVal srcSheetName As Worksheet, _
+    ByVal employee_no As String, _
+    ByVal srcFirstRow As Long, _
+    ByVal srcLastRow As Long, _
+    ByVal lngAttFirstCol As Long _
+) As String
+
+    Dim i As Long
+
+    LookupEmployeeNameFromSheet = ""
+
+    For i = srcFirstRow To srcLastRow
+        If StrConv(srcSheetName.Cells(i, lngAttFirstCol + ATT_OFF_EMPLOYEE_NO).value, vbNarrow) _
+           Like StrConv(employee_no, vbNarrow) Then
+            LookupEmployeeNameFromSheet = CStr( _
+                srcSheetName.Cells(i, lngAttFirstCol + ATT_OFF_EMPLOYEE_NAME).value)
+            Exit Function
+        End If
+    Next i
+End Function
+
+'==============================================================================
+' セルに文字列を追加 (既存があれば "_" で連結)
+'==============================================================================
+Public Sub AddStringToCell(ByVal strText As String, ByVal rngCells As Range)
+    If Len(rngCells.Text) > 0 Then
+        rngCells.value = rngCells.value & "_" & strText
+    Else
+        rngCells.value = strText
+    End If
+End Sub
+
+'==============================================================
+' 関数名  : GetCellAsDate
+' 機能    : セルの値を安全に Date 型へ変換する
+'           空・Null・変換不可 → bValid = False
+' 引数    :
+'   v      : セルの値 (Variant)
+'   dtOut  : 変換結果 (ByRef)
+' 戻り値  : True=変換成功 / False=変換不可
+'==============================================================
+Public Function GetCellAsDate(ByVal v As Variant, ByRef dtOut As Date) As Boolean
+
+    GetCellAsDate = False
+
+    If IsEmpty(v) Or IsNull(v) Then Exit Function
+    If VarType(v) = vbString And Trim(CStr(v)) = "" Then Exit Function
+    If Not IsDate(v) And Not IsNumeric(v) Then Exit Function
+
+    On Error Resume Next
+    dtOut = CDate(v)
+    If Err.Number <> 0 Then
+        Err.Clear
+        Exit Function
+    End If
+    On Error GoTo 0
+
+    GetCellAsDate = True
+
+End Function
+
+'==============================================================
+' 関数名  : CheckInOutByTime
+' 機能    : timeIn / timeOut の値から片方のみ入力かを判定
+' 引数    :
+'   timeIn  : 出勤時刻
+'   timeOut : 退勤時刻
+' 戻り値  : "IN_ONLY" / "OUT_ONLY" / "" (両方入力済 or 判定不可)
+' TimeIn と TimeOut が同一時刻の場合の判定
+'   12:00 より前 → IN_ONLY
+'   12:00 以降   → OUT_ONLY
+'==============================================================
+Public Function CheckInOutByTime( _
+    ByVal timeIn As Date, _
+    ByVal timeOut As Date _
+) As String
+
+    CheckInOutByTime = ""
+
+    If CLng(timeIn) <> CLng(timeOut) Or _
+       TimeValue(timeIn) <> TimeValue(timeOut) Then
+        Exit Function
+    End If
+
+    Dim t As Double
+    t = TimeValue(timeIn)
+    If t < TimeSerial(12, 0, 0) Then
+        CheckInOutByTime = "IN_ONLY"
+    Else
+        CheckInOutByTime = "OUT_ONLY"
+    End If
+
+End Function
+
+
+'==============================================================
+' 関数名  : CheckLateEarly
+' 機能    : 遅刻・早退を判定し、時間を返す
+' 引数    :
+'   timeIn       : 出勤時刻
+'   timeOut      : 退勤時刻
+'   stdInTime    : 定時出勤時刻
+'   stdOutTime   : 定時退勤時刻
+'   allowLateMin : 遅刻許容分数
+'   allowEarlyMin: 早退許容分数
+'   lateTime     : 遅刻時間 (ByRef, 単位: 日 / 1440 分の 1)
+'   earlyTime    : 早退時間 (ByRef, 単位: 日 / 1440 分の 1)
+' 戻り値  : "IN_LATE" / "OUT_EARLY" / "IN_LATE_OUT_EARLY" / ""
+' 使用例  : s = CheckLateEarly(dtIn, dtOut, dtStdIn, dtStdOut, 5, 5, lt, et)
+'==============================================================
+Public Function CheckLateEarly( _
+    ByVal timeIn As Date, _
+    ByVal timeOut As Date, _
+    ByVal stdInTime As Date, _
+    ByVal stdOutTime As Date, _
+    ByVal allowLateMin As Long, _
+    ByVal allowEarlyMin As Long, _
+    ByRef lateTime As Double, _
+    ByRef earlyTime As Double _
+) As String
+
+    lateTime = 0#
+    earlyTime = 0#
+    CheckLateEarly = ""
+
+    Dim stdIn  As Double
+    Dim stdOut As Double
+    stdIn = TimeValue(stdInTime)
+    stdOut = TimeValue(stdOutTime)
+
+    ' === 遅刻チェック (分未満切捨て) ===
+    If TimeValue(timeIn) > stdIn Then
+        Dim lateMinutes As Long
+        lateMinutes = Int((TimeValue(timeIn) - stdIn) * 86400 / 60)
+        If lateMinutes > allowLateMin Then
+            lateTime = lateMinutes / 1440
+        End If
+    End If
+
+    ' === 早退チェック (分未満切捨て) ===
+    If TimeValue(timeOut) < stdOut Then
+        Dim earlyMinutes As Long
+        earlyMinutes = Int((stdOut - TimeValue(timeOut)) * 86400 / 60)
+        If earlyMinutes > allowEarlyMin Then
+            earlyTime = earlyMinutes / 1440
+        End If
+    End If
+
+    ' === 結果 ===
+    If lateTime > 0 And earlyTime > 0 Then
+        CheckLateEarly = "IN_LATE_OUT_EARLY"
+    ElseIf lateTime > 0 Then
+        CheckLateEarly = "IN_LATE"
+    ElseIf earlyTime > 0 Then
+        CheckLateEarly = "OUT_EARLY"
+    End If
+
+End Function
+
+
+'==============================================================================
+' 勤務時間計算 (定時時間内 / 休憩除外)
+'==============================================================================
+Public Function CalcWorkingTime( _
+    ByVal timeIn As Date, _
+    ByVal timeOut As Date, _
+    ByVal stdInTime As Date, _
+    ByVal stdOutTime As Date, _
+    ByVal breakStart As Variant, _
+    ByVal breakEnd As Variant _
+) As Double
+
+    Dim actualStart  As Double
+    Dim workEnd      As Double
+    Dim stdIn        As Double
+    Dim stdOut       As Double
+    Dim bStart       As Double
+    Dim bEnd         As Double
+    Dim breakTime    As Double
+    Dim overlapStart As Double
+    Dim overlapEnd   As Double
+
+    CalcWorkingTime = 0#
+
+    ' === TimeIn / TimeOut 読込 & 切り捨て ===
+    actualStart = RoundTimeToMinute(TimeValue(timeIn))
+    workEnd = RoundTimeToMinute(TimeValue(timeOut))
+
+    ' === 定時時間 ===
+    stdIn = TimeValue(stdInTime)
+    stdOut = TimeValue(stdOutTime)
+
+    ' === 定時範囲にクランプ ===
+    If actualStart < stdIn Then actualStart = stdIn
+    If workEnd > stdOut Then workEnd = stdOut
+    If workEnd <= actualStart Then Exit Function
+
+    CalcWorkingTime = workEnd - actualStart
+
+    ' === 休憩時間を引く ===
+    breakTime = 0#
+
+    Dim dtBS As Date
+    Dim dtBE As Date
+    If GetCellAsDate(breakStart, dtBS) Then
+        bStart = TimeValue(dtBS)
+    Else
+        bStart = -1
+    End If
+
+    If GetCellAsDate(breakEnd, dtBE) Then
+        bEnd = TimeValue(dtBE)
+    Else
+        bEnd = -1
+    End If
+
+    If bStart >= 0 And bEnd >= 0 And bEnd > bStart Then
+        overlapStart = IIf(actualStart > bStart, actualStart, bStart)
+        overlapEnd = IIf(workEnd < bEnd, workEnd, bEnd)
+        If overlapEnd > overlapStart Then
+            breakTime = overlapEnd - overlapStart
+        End If
+    End If
+
+    CalcWorkingTime = CalcWorkingTime - breakTime
+    If CalcWorkingTime < 0 Then CalcWorkingTime = 0
+
+End Function
+
+
+'==============================================================================
+' 休日勤務時間計算 (定時終了無視 / 休憩除外)
+'==============================================================================
+Public Function CalcWorkingTimeInHoliday( _
+    ByVal timeIn As Date, _
+    ByVal timeOut As Date, _
+    ByVal stdInTime As Date, _
+    ByVal breakStart As Variant, _
+    ByVal breakEnd As Variant _
+) As Double
+
+    Dim actualStart  As Double
+    Dim workEnd      As Double
+    Dim stdIn        As Double
+    Dim bStart       As Double
+    Dim bEnd         As Double
+    Dim breakTime    As Double
+    Dim overlapStart As Double
+    Dim overlapEnd   As Double
+
+    CalcWorkingTimeInHoliday = 0#
+
+    ' === TimeIn / TimeOut 読込 & 切り捨て ===
+    actualStart = RoundTimeToMinute(TimeValue(timeIn))
+    workEnd = RoundTimeToMinute(TimeValue(timeOut))
+
+    ' === 定時時間 ===
+    stdIn = TimeValue(stdInTime)
+
+    If actualStart < stdIn Then actualStart = stdIn
+    If workEnd <= actualStart Then Exit Function
+
+    CalcWorkingTimeInHoliday = workEnd - actualStart
+
+    ' === 休憩除外 ===
+    breakTime = 0#
+
+    Dim dtBS As Date
+    Dim dtBE As Date
+    If GetCellAsDate(breakStart, dtBS) Then
+        bStart = TimeValue(dtBS)
+    Else
+        bStart = -1
+    End If
+
+    If GetCellAsDate(breakEnd, dtBE) Then
+        bEnd = TimeValue(dtBE)
+    Else
+        bEnd = -1
+    End If
+
+    If bStart >= 0 And bEnd >= 0 And bEnd > bStart Then
+        overlapStart = IIf(actualStart > bStart, actualStart, bStart)
+        overlapEnd = IIf(workEnd < bEnd, workEnd, bEnd)
+        If overlapEnd > overlapStart Then
+            breakTime = overlapEnd - overlapStart
+        End If
+    End If
+
+    CalcWorkingTimeInHoliday = CalcWorkingTimeInHoliday - breakTime
+    If CalcWorkingTimeInHoliday < 0 Then CalcWorkingTimeInHoliday = 0
+
+End Function
+
+
+'==============================================================================
+' 残業時間計算 (1時間以上のみ)
+'==============================================================================
+Public Function CalcOvertime( _
+    ByVal timeIn As Date, _
+    ByVal timeOut As Date, _
+    ByVal stdInTime As Date, _
+    ByVal stdOutTime As Date _
+) As Double
+
+    Dim workEnd As Double
+    Dim stdOut  As Double
+    Dim otTime  As Double
+
+    CalcOvertime = 0#
+
+    workEnd = TimeValue(timeOut)
+    stdOut = TimeValue(stdOutTime)
+
+    If workEnd <= stdOut Then Exit Function
+
+    otTime = workEnd - stdOut
+
+    ' 1時間未満の残業は計上しない
+    If otTime < TimeSerial(1, 0, 0) Then
+        CalcOvertime = 0#
+    Else
+        CalcOvertime = otTime
+    End If
+
+End Function
+
+'==============================================================================
+' 時刻を分単位に切り捨て
+'==============================================================================
+Private Function RoundTimeToMinute(ByVal t As Double) As Double
+    RoundTimeToMinute = Int(t * 1440) / 1440
+End Function
+
+
+'==============================================================================
+' Range → 配列 (1列目が空でない行のみ)
+'==============================================================================
+Private Function GetRows_FirstColNotEmpty_ToArray(ByVal rngCopy As Range) As Variant
+    Dim arrSrc As Variant
+    Dim arrTmp() As Variant
+    Dim arrOut() As Variant
+    Dim i As Long, j As Long
+    Dim outRow As Long
+    Dim colCount As Long
+
+    arrSrc = rngCopy.value
+    colCount = UBound(arrSrc, 2)
+    ReDim arrTmp(1 To UBound(arrSrc, 1), 1 To colCount)
+
+    outRow = 0
+    For i = 1 To UBound(arrSrc, 1)
+        If Trim(arrSrc(i, 1) & "") <> "" Then
+            outRow = outRow + 1
+            For j = 1 To colCount
+                arrTmp(outRow, j) = arrSrc(i, j)
+            Next j
+        End If
+    Next i
+
+    If outRow = 0 Then
+        GetRows_FirstColNotEmpty_ToArray = Empty
+        Exit Function
+    End If
+
+    ReDim arrOut(1 To outRow, 1 To colCount)
+    For i = 1 To outRow
+        For j = 1 To colCount
+            arrOut(i, j) = arrTmp(i, j)
+        Next j
+    Next i
+
+    GetRows_FirstColNotEmpty_ToArray = arrOut
+End Function
+
+
+'==============================================================================
+' 配列を Range に貼付
+'==============================================================================
+Private Sub PasteArray_ToRange(ByVal rngPaste As Range, ByVal arrData As Variant)
+    If IsEmpty(arrData) Then Exit Sub
+    rngPaste.Resize(UBound(arrData, 1), UBound(arrData, 2)).value = arrData
+End Sub

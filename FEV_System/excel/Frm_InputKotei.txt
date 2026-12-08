@@ -1,0 +1,1085 @@
+﻿Option Explicit
+
+Private k As Boolean
+Private m_Group As String          ' UserForm_Activate で確定したグループを保持
+Private m_strCrossCol12 As String  ' chkAllMember=True 時の cross-team パーツ ("配:トゥアン|制分:ビン" 形式)
+Private m_blnActivating As Boolean ' UserForm_Activate 中は True → lbxName_Change を抑制
+
+Private Sub chkJointTeam_Click()
+    ' UserForm_Activate 中は処理しない（value 代入でイベントが発火するのを防ぐ）
+    If m_blnActivating Then Exit Sub
+    If chkJointTeam.value Then
+        ' chkAllMember は同時 True にしない
+        chkAllMember.value = False
+    End If
+End Sub
+
+Private Sub Frame3_Click()
+    lbxName.Visible = False
+End Sub
+
+Private Sub ListView1_Click()
+    lbxName.Visible = False
+End Sub
+
+Public Sub ListView1_ColumnClick(ByVal ColumnHeader As MSComctlLib.ColumnHeader)
+    With ListView1
+        If .SortKey <> ColumnHeader.Index - 1 Then
+            .SortKey = ColumnHeader.Index - 1
+            .SortOrder = lvwAscending
+        Else
+            If .SortOrder = lvwAscending Then
+                .SortOrder = lvwDescending
+            Else
+                .SortOrder = lvwAscending
+            End If
+        End If
+        .Sorted = True
+    End With
+End Sub
+
+Private Sub ListView1_ItemClick(ByVal Item As MSComctlLib.ListItem)
+    If opbAdd Then Call opbEdit_Click
+    If opbEdit Or opbDel Then
+        With ListView1
+            cmbStatus.value = .SelectedItem.SubItems(1)
+            dtpStart.value = .SelectedItem.SubItems(2)
+            dtpEnd.value = .SelectedItem.SubItems(3)
+            .SelectedItem.EnsureVisible
+        End With
+    End If
+End Sub
+
+Private Sub ListView1_KeyDown(KeyCode As Integer, ByVal Shift As Integer)
+    Dim flgRemove As Boolean
+    Dim i As Long, num As Long
+    If KeyCode = vbKeyDelete Then
+        flgRemove = False
+        With ListView1.ListItems
+            For i = .Count To 1 Step -1
+                If .Item(i).Selected Then
+                    .Remove (i)
+                    flgRemove = True
+                Else
+                    .Item(i).Text = IIf(flgRemove = True, i, i - 1)
+                End If
+            Next
+        End With
+        num = ListView1.ListItems.Count
+        If num > 0 Then
+            ListView1.ListItems(num).Selected = True
+            ListView1.ListItems(num).EnsureVisible
+        End If
+        Call ListViewSort(ListView1, 4)
+    End If
+End Sub
+
+Private Sub btFit_Click()
+    Call ListviewRemoveCharacter(ListView1, 1, "中断")
+    Call ListviewFillCharacter(ListView1, "中断")
+End Sub
+
+Private Sub btStatus_Click()
+    Dim STUS As String, std As Date, edd As Date
+    Dim Val1 As String
+    Dim i As Long, num As Long
+    Dim AddItems As ListItem, L_Item As ListItem
+    Dim flgExists As Boolean
+    Dim flgRemove As Boolean
+    STUS = cmbStatus.value
+    std = dtpStart.value
+    edd = dtpEnd.value
+    If cmbStatus.value = "" Or dtpStart.value = "" Or dtpEnd.value = "" Then
+        Exit Sub
+    End If
+    With ListView1
+        If opbDel Then
+            flgRemove = False
+            With .ListItems
+                For i = .Count To 1 Step -1
+                    If .Item(i).Selected Then
+                        .Remove (i)
+                        flgRemove = True
+                    Else
+                        .Item(i).Text = IIf(flgRemove = True, i, i - 1)
+                    End If
+                Next
+            End With
+            num = .ListItems.Count
+            If num > 0 Then
+                .ListItems(num).Selected = True
+                .ListItems(num).EnsureVisible
+            End If
+        Else
+            For Each L_Item In .ListItems
+                Val1 = L_Item.SubItems(1)
+                If CStr(Val1) = CStr(STUS) And CStr(Val1) <> "中断" Then
+                    flgExists = True
+                    Exit For
+                End If
+            Next
+            If std < txtStartDay.value Or txtEndDay.value < edd Or std > edd Then
+                MsgBox STUS & ": 予定開始日、予定終了日を再確認してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+            Else
+                If opbAdd Then
+                    If flgExists Then
+                        MsgBox STUS & ": この値が既に存在しています。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+                    Else
+                        num = .ListItems.Count + 1
+                        Set AddItems = .ListItems.Add(, , num)
+                        .ListItems(num).Checked = True
+                        Call AddItems.ListSubItems.Add(key:="ColumnStatus", Text:=STUS)
+                        Call AddItems.ListSubItems.Add(key:="ColumnSTD", Text:=std)
+                        Call AddItems.ListSubItems.Add(key:="ColumnEDD", Text:=edd)
+                        Call AddItems.ListSubItems.Add(key:="ColumnSORT", Text:=std & edd)
+                    End If
+                 ElseIf opbEdit Then
+                    .SelectedItem.SubItems(1) = STUS
+                    .SelectedItem.SubItems(2) = std
+                    .SelectedItem.SubItems(3) = edd
+                    .SelectedItem.SubItems(4) = std & edd
+                 End If
+            End If
+        End If
+    End With
+    Call ListViewSort(ListView1, 4)
+End Sub
+
+Private Sub btClear_Click()
+    ListView1.ListItems.Clear
+    Call opbAdd_Click
+End Sub
+
+Private Sub cmdInputKotei_Click()
+    
+    OptimizeCode_Begin
+
+    Dim listItm As ListItem
+    Dim contentStr As String, ottimeStr As String
+    Dim s As Long, S1 As Long, c As Long
+    Dim STAD As Date, ENDD As Date
+    Dim y As Long, i As Long
+    Dim YS As String, YE As String
+    Dim ORDERNUM As String
+    Dim strReplace As String
+    Dim foundRng As Range
+    Dim fullRangeName As String
+    Dim Group As String
+    Dim blnJoint As Boolean
+    
+        
+    If Len(TxtbName.value) = 0 Then
+        MsgBox "完全な情報を入力してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Call SafeSetFocus(TxtbName)
+        Exit Sub
+    ElseIf Len(txtStartDay.value) = 0 Then
+        MsgBox "完全な情報を入力してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Call SafeSetFocus(txtStartDay)
+        Exit Sub
+    ElseIf Len(txtEndDay.value) = 0 Then
+        MsgBox "完全な情報を入力してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Call SafeSetFocus(txtEndDay)
+        Exit Sub
+    End If
+    
+    OptimizeCode_Begin
+
+    y = ActiveCell.row
+    ORDERNUM = Trim(Label25.Caption)
+    STAD = txtStartDay.value
+    ENDD = txtEndDay.value
+    
+    If STAD > ENDD Then
+        MsgBox "予定開始日、予定終了日を再確認してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+        Exit Sub
+    End If
+    
+    If ListView1.ListItems.Count > 0 Then
+        'STAD > firstRow_Col2 or ENDD < lastRow_Col3
+        If STAD > ListView1.ListItems(1).SubItems(2) Or ENDD < ListView1.ListItems(ListView1.ListItems.Count).SubItems(3) Then
+            MsgBox "作業進捗日が予定期間外です。" & vbCrLf & "この作業の予定開始日、予定終了日を再確認してください。", vbExclamation + vbOKOnly + vbSystemModal, "注意"
+            Exit Sub
+        End If
+    End If
+
+    ' UserForm_Activate で確定済みのグループを使用（ActiveCell の変化に影響されない）
+    Group = m_Group
+    If Len(Group) = 0 Then Group = GetGroupByRow(Yfind)  ' フォールバック
+    blnJoint = chkJointTeam.Visible And chkJointTeam.value
+    Dim blnSupport As Boolean
+    blnSupport = chkAllMember.value  ' chkJointTeam と同時 True にはならない
+
+    ' 配制分 → 1チームへの変更確認（開くときTrue、保存時Falseの場合のみ）
+    If chkJointTeam.Visible And IsHaiSeibunOrder(Yfind) And Not blnJoint And Not blnSupport Then
+        Dim strOtherTeam As String
+        If InStr(Group, "制分") > 0 Then
+            strOtherTeam = "配Gr"
+        Else
+            strOtherTeam = "制分Gr"
+        End If
+        Dim msg As String
+        msg = strOtherTeam & " の担当者・予定日・作業進捗が削除されます。" & vbCrLf & "よろしいでしょうか？"
+        If MsgBox(msg, vbExclamation + vbOKCancel + vbSystemModal, "注意") <> vbOK Then
+            OptimizeCode_End
+            Exit Sub
+        End If
+    End If
+
+    If InStr(Group, "制分") > 0 Then
+        fullRangeName = "SP_STATUSSEIBUN"
+    ElseIf InStr(Group, "配") > 0 Then
+        fullRangeName = "SP_STATUSHAI"
+    ElseIf InStr(Group, "開発") > 0 Then
+        fullRangeName = "SP_STATUSKAIHATSU"
+    End If
+    
+    '工程表示を作成
+    s = ENDD - Cells(工程表.Rタイトル行, 工程表.X件名).value + 工程表.X件名 '完了日
+    If s < 工程表.X日付最初 Then
+        s = 工程表.X日付最初
+        c = COLOR_GANTT_PASSED
+    ElseIf s < 工程表.X件名 Then
+        c = COLOR_GANTT_PASSED
+    Else
+        c = COLOR_GANTT_RUNNING
+    End If
+    S1 = STAD - ENDD + s   '開始日
+    If S1 < 工程表.X日付最初 Then S1 = 工程表.X日付最初
+    If s > 工程表.X工数表最後 Then s = 工程表.X工数表最後
+    Range(Cells(y, S1), Cells(y, s)).Select
+    With Selection.Interior
+        .Color = c
+        .TintAndShade = 0.1
+        .Pattern = xlSolid
+    End With
+    ' 作業進捗文字列を組み立てる
+    If ListView1.ListItems.Count > 0 Then
+        Call ListviewRemoveCharacter(ListView1, 1, "中断")
+        Call ListviewFillCharacter(ListView1, "中断")
+        For Each listItm In ListView1.ListItems
+            With listItm.ListSubItems
+                If Len(contentStr) <> 0 Then contentStr = contentStr & "_"
+                Set foundRng = SP.Range(SP.Range(fullRangeName).Address(RowAbsolute:=True, ColumnAbsolute:=True)).Find(CStr(.Item(1)))
+                strReplace = foundRng.Offset(0, 1).value
+                contentStr = contentStr & strReplace & "," & .Item(2) & "," & .Item(3)
+            End With
+        Next
+    End If
+
+    Dim strNewName As String
+    If blnJoint Then
+        ' ========================================================
+        ' 配制分モード：SetTeamValue で当該チームのみ更新
+        ' ========================================================
+        SI.Cells(Yfind, 6).value = "配制分"
+        SI.Cells(Yfind, 13).value = SetTeamValue(CStr(SI.Cells(Yfind, 13).value), Group, CStr(STAD))
+        SI.Cells(Yfind, 14).value = SetTeamValue(CStr(SI.Cells(Yfind, 14).value), Group, CStr(ENDD))
+        strNewName = SetTeamValue(CStr(SI.Cells(Yfind, 12).value), Group, TxtbName.value)
+        If SI.Cells(Yfind, 12).value <> strNewName Then SI.Cells(Yfind, 12).value = strNewName
+        ' ListView空の場合はcol20を更新しない（相手チームのデータを保持するため）
+        If ListView1.ListItems.Count > 0 Then
+            SI.Cells(Yfind, 20).value = SetTeamValue(CStr(SI.Cells(Yfind, 20).value), Group, contentStr)
+        End If
+    ElseIf blnSupport Then
+        ' ========================================================
+        ' Support Team Mode：owner member + cross-team を col12 に書き込む
+        ' col13/14/20 は owner チームの値をそのまま書き込む（cross-team は共有）
+        ' col6 は変更しない（Q2確認済み）
+        ' ========================================================
+        ' TxtbName から owner-team member のみ抽出
+        Dim strOwnerMembers As String
+        strOwnerMembers = GetOwnerMembersFromTxtbName(TxtbName.value, Group)
+        ' col12 を Support format で組み立て
+        strNewName = BuildSupportCol12(Group, strOwnerMembers, m_strCrossCol12)
+        If SI.Cells(Yfind, 12).value <> strNewName Then SI.Cells(Yfind, 12).value = strNewName
+        ' col13/14：owner の予定日をそのまま書き込む
+        SI.Cells(Yfind, 13).value = CStr(STAD)
+        SI.Cells(Yfind, 14).value = CStr(ENDD)
+        ' col20：owner の進捗をそのまま書き込む
+        If ListView1.ListItems.Count > 0 Then
+            SI.Cells(Yfind, 20).value = contentStr
+        Else
+            SI.Cells(Yfind, 20).value = ""
+        End If
+    Else
+        ' ========================================================
+        ' 1チームモード："|" を除去してシンプルな値に戻す
+        ' ========================================================
+        If InStr(Group, "制分") > 0 Then
+            SI.Cells(Yfind, 6).value = "制分"
+        ElseIf InStr(Group, "配") > 0 Then
+            SI.Cells(Yfind, 6).value = "配"
+        End If
+        SI.Cells(Yfind, 12).value = TxtbName.value
+        SI.Cells(Yfind, 13).value = CStr(STAD)
+        SI.Cells(Yfind, 14).value = CStr(ENDD)
+        ' 1チームはListView空でもcol20をクリアする
+        If ListView1.ListItems.Count > 0 Then
+            SI.Cells(Yfind, 20).value = contentStr
+        Else
+            SI.Cells(Yfind, 20).value = ""
+        End If
+    End If
+    
+    Unload Frm_InputKotei
+    
+    '工程表シートのロード
+    Call RUNKOTEI
+    
+    y = FindKoteiRow(Yfind, y)
+    Range(Cells(y, S1), Cells(y, s)).Select
+    ActiveWindow.ScrollColumn = 19
+    
+    OptimizeCode_End
+    
+End Sub
+
+Private Sub cmdCancel_Click()
+    Unload Frm_InputKotei
+End Sub
+
+Private Sub opbDel_Click()
+    opbDel.value = True
+    btStatus.Caption = "削除"
+    cmbStatus.Enabled = False
+    dtpStart.Enabled = False
+    dtpEnd.Enabled = False
+End Sub
+
+Private Sub opbEdit_Click()
+    opbEdit.value = True
+    btStatus.Caption = "編集"
+    cmbStatus.Enabled = True
+    dtpStart.Enabled = True
+    dtpEnd.Enabled = True
+End Sub
+
+Private Sub opbAdd_Click()
+    opbAdd.value = True
+    btStatus.Caption = "追加"
+    cmbStatus.value = ""
+    cmbStatus.Enabled = True
+    dtpStart.Enabled = True
+    dtpEnd.Enabled = True
+End Sub
+
+Private Sub UserForm_Initialize()
+    Call CenterFormOnExcelWindow(Me, 0, 0)
+    
+    With ListView1
+        .ListItems.Clear
+        .View = lvwReport
+        .MultiSelect = False
+        .FullRowSelect = True
+        .HideSelection = False
+        .Gridlines = True
+        .LabelEdit = lvwManual
+        .ColumnHeaders.Add , key:="No", Text:="No", Width:=0
+        .ColumnHeaders.Add , key:="ColumnStatus", Text:="作業", Width:=0.329 * .Width
+        .ColumnHeaders.Add , key:="ColumnSTD", Text:="開始日", Width:=0.329 * .Width
+        .ColumnHeaders.Add , key:="ColumnEDD", Text:="完了日", Width:=0.329 * .Width
+        .ColumnHeaders.Add , key:="ColumnSORT", Text:="ソート", Width:=0
+    End With
+End Sub
+
+Private Sub UserForm_Activate()
+    m_blnActivating = True   ' lbxName_Change を抑制
+
+    Dim STATUS, iStatus
+    Dim otTime, iOttime
+    Dim STARTD As Date
+    Dim ENDD As Date
+    Dim today As String
+    Dim i As Long
+    Dim IsItem As ListItem
+    Dim Group As String
+    Dim strReplace As String
+    Dim shortRangeName As String
+    Dim foundRng As Range
+    Dim sArray
+    
+    ' 配制分の場合、SK の X担当 列からクリックされた行の team を特定する
+    If IsHaiSeibunOrder(Yfind) Then
+        ' セルが結合されている場合、MergeArea の先頭セルから値を取得する
+        Group = GetGroupFromSKRow(SK, ActiveCell.row)
+    Else
+        Group = GetGroupByRow(Yfind)
+    End If
+    m_Group = Group  ' cmdInputKotei_Click で再利用（ActiveCell 変化の影響を受けない）
+
+    ' col12 の prefix 構成からモードを判定して chkJointTeam / chkAllMember を設定
+    ' Join    : "配:" と "制分:" の両方あり、かつ "開発:" なし → 設計内 2チーム協働
+    ' Support : "開発:" あり、かつ "配:" または "制分:" あり  → サイド跨ぎ支援
+    ' 1-team  : 上記以外
+    Dim strCol12Raw As String
+    strCol12Raw = CStr(SI.Cells(Yfind, 12).value)
+    Dim blnHasHai    As Boolean
+    Dim blnHasSeibun As Boolean
+    Dim blnHasDev    As Boolean
+    blnHasHai = HasCol12Prefix(strCol12Raw, "配")
+    blnHasSeibun = HasCol12Prefix(strCol12Raw, "制分")
+    blnHasDev = HasCol12Prefix(strCol12Raw, "開発")
+
+    Dim blnIsJoin    As Boolean
+    Dim blnIsSupport As Boolean
+    blnIsJoin = (blnHasHai And blnHasSeibun And Not blnHasDev)
+    blnIsSupport = (blnHasDev And (blnHasHai Or blnHasSeibun))
+
+    ' chkJointTeam：開発Gr は非表示、設計サイドのみ表示
+    If InStr(Group, "開発") > 0 Then
+        chkJointTeam.Visible = False
+        chkJointTeam.value = False
+    Else
+        chkJointTeam.Visible = True
+        chkJointTeam.value = blnIsJoin
+    End If
+
+    ' chkAllMember：Support mode のみ True（Join / 1-team は False）
+    chkAllMember.value = blnIsSupport
+
+    ' cross-team パーツを復元（モジュール変数に保持）
+    m_strCrossCol12 = ""
+    If blnIsSupport Then
+        Dim arrCross() As String
+        arrCross = GetCrossTeamEntries(strCol12Raw, Group)
+        Dim iCr As Long
+        For iCr = 0 To UBound(arrCross)
+            ' "グループ名|メンバー名" → "prefix:メンバー名" に変換
+            Dim posP As Long
+            posP = InStr(arrCross(iCr), "|")
+            If posP > 0 Then
+                Dim strCrossGrp As String
+                Dim strCrossMbr As String
+                strCrossGrp = Left(arrCross(iCr), posP - 1)
+                strCrossMbr = Mid(arrCross(iCr), posP + 1)
+                Dim strCrossPfx As String
+                strCrossPfx = GetTeamPrefix(strCrossGrp)
+                If Len(m_strCrossCol12) > 0 Then m_strCrossCol12 = m_strCrossCol12 & "|"
+                m_strCrossCol12 = m_strCrossCol12 & strCrossPfx & ":" & strCrossMbr
+            End If
+        Next iCr
+    End If
+
+    ' "制分" を "配" より先にチェックする（"制分" に "配" は含まれないが念のため）
+    If InStr(Group, "制分") > 0 Then
+        cmbStatus.RowSource = "SP_STATUSSEIBUN"
+        shortRangeName = "SP_STATUSsb"
+    ElseIf InStr(Group, "配") > 0 Then
+        cmbStatus.RowSource = "SP_STATUSHAI"
+        shortRangeName = "SP_STATUSh"
+    ElseIf InStr(Group, "開発") > 0 Then
+        cmbStatus.RowSource = "SP_STATUSKAIHATSU"
+        shortRangeName = "SP_STATUSkh"
+    End If
+
+    ' lbxName をロードする（全員表示 or 自チームのみ）
+    If blnIsSupport Then
+        Call LoadAllMembersToLbx(Group)
+    Else
+        Call LoadOwnerMembersToLbx(Group)
+    End If
+
+    ' 担当者の選択を復元
+    ' Support mode: ownerGroup の担当者 + cross-team member を選択
+    Dim strTeamName As String
+    strTeamName = GetTeamValue(strCol12Raw, Group)
+    ' "|" なし（1チームモード）の場合は strCol12Raw そのまま
+    If InStr(strCol12Raw, "|") = 0 Then strTeamName = strCol12Raw
+
+    With lbxName
+        .Visible = False
+        For i = 0 To .ListCount - 1
+            Dim strItem As String
+            strItem = .List(i)
+            ' "[配] " などのプレフィックスを除去して名前だけ比較
+            Dim strItemName As String
+            strItemName = GetLbxItemName(strItem)
+            If Len(Trim(strItemName)) > 0 And IsNameInPlusList(strItemName, strTeamName) Then
+                .Selected(i) = True
+            ElseIf blnIsSupport And IsNameInCrossCol12(strItemName, m_strCrossCol12) Then
+                .Selected(i) = True
+            End If
+        Next i
+    End With
+
+    TxtbName.value = BuildTxtbNameFromLbx()
+    
+    Label7.Caption = "(" & Group & ")"
+    Label25.Caption = SI.Cells(Yfind, 16)
+    Label3.Caption = SI.Cells(Yfind, 4)
+    Label4.Caption = SI.Cells(Yfind, 5)
+    Label5.Caption = SI.Cells(Yfind, 3)
+    Label6.Caption = SI.Cells(Yfind, 11)
+
+    If InStr(SI.Cells(Yfind, 19), "厳守") > 0 Then
+        Label8.Caption = SI.Cells(Yfind, 7) & vbCrLf & "<" & SI.Cells(Yfind, 19) & ">"
+        Label8.ForeColor = vbRed
+        Label21.ForeColor = vbRed
+    Else
+        Label8.Caption = SI.Cells(Yfind, 7)
+        Label8.ForeColor = vbBlack
+        Label21.ForeColor = vbBlack
+    End If
+    Label9.Caption = SI.Cells(Yfind, 9)
+    today = Format(year(Date) & "/" & Month(Date) & "/" & Day(Date), "yyyy/mm/dd")
+    
+    ' 配制分：当該チームの予定日を取得
+    Dim strTeamSTAD As String, strTeamENDD As String
+    strTeamSTAD = GetTeamValue(CStr(SI.Cells(Yfind, 13).value), Group)
+    strTeamENDD = GetTeamValue(CStr(SI.Cells(Yfind, 14).value), Group)
+
+    If IsDate(strTeamSTAD) And IsDate(strTeamENDD) Then
+        STARTD = CDate(strTeamSTAD)
+        ENDD = CDate(strTeamENDD)
+        txtStartDay.value = Format(year(STARTD) & "/" & Month(STARTD) & "/" & Day(STARTD), "yyyy/mm/dd")
+        txtEndDay.value = Format(year(ENDD) & "/" & Month(ENDD) & "/" & Day(ENDD), "yyyy/mm/dd")
+    Else
+        txtStartDay.value = today
+        txtEndDay.value = today
+    End If
+    
+    dtpStart.value = today
+    dtpEnd.value = today
+    
+    '作業進捗の抽出
+    ' 配制分：当該チームの進捗文字列のみ取得
+    Dim strTeamProg As String
+    strTeamProg = GetTeamValue(CStr(SI.Cells(Yfind, 20).value), Group)
+
+    With ListView1
+        .ListItems.Clear
+        If Len(strTeamProg) > 0 Then
+            STATUS = Split(strTeamProg, "_")
+            For i = 0 To UBound(STATUS)
+                iStatus = Split(STATUS(i), ",")
+                If UBound(iStatus) < 2 Then GoTo NextStatus_Activate
+                Set IsItem = .ListItems.Add(, , i + 1)
+
+                Set foundRng = SP.Range(SP.Range(shortRangeName).Address(RowAbsolute:=True, ColumnAbsolute:=True)).Find(CStr(iStatus(0)))
+
+                strReplace = foundRng.Offset(0, -1).value
+                Call IsItem.ListSubItems.Add(key:="ColumnStatus", Text:=strReplace)
+                Call IsItem.ListSubItems.Add(key:="ColumnSTD", Text:=iStatus(1))
+                Call IsItem.ListSubItems.Add(key:="ColumnEDD", Text:=iStatus(2))
+                Call IsItem.ListSubItems.Add(key:="ColumnSORT", Text:=iStatus(1) & iStatus(2))
+NextStatus_Activate:
+            Next i
+        End If
+    End With
+    
+    Call opbAdd_Click
+    cmbStatus.value = ""
+    Call ListViewSort(ListView1, 4)
+
+    m_blnActivating = False  ' lbxName_Change 抑制を解除
+
+End Sub
+
+Private Sub cmdShowListName_Click()
+    With lbxName
+        If .Visible Then
+            .Visible = False
+        Else
+            .Visible = True
+        End If
+    End With
+End Sub
+
+'==============================================================
+' chkAllMember チェック切替
+'==============================================================
+Private Sub chkAllMember_Click()
+    ' UserForm_Activate 中は処理しない（value 代入でイベントが発火するのを防ぐ）
+    If m_blnActivating Then Exit Sub
+
+    Dim Group As String
+    Group = m_Group
+    If Len(Group) = 0 Then Group = GetGroupByRow(Yfind)
+
+    If chkAllMember.value Then
+        ' ---- 全員表示 ON ----
+        ' chkJointTeam は同時 True にしない
+        chkJointTeam.value = False
+        
+        ' 現在の owner 選択を保持して全員リストを読み込む
+        Dim strCurrentOwner As String
+        strCurrentOwner = TxtbName.value
+        m_strCrossCol12 = ""  ' cross-team をリセット
+        Call LoadAllMembersToLbx(Group)
+        ' owner member の選択を復元（完全一致で判定 ? 部分一致誤マッチ防止）
+        With lbxName
+            .Visible = False
+            Dim i As Long
+            For i = 0 To .ListCount - 1
+                Dim strItemName As String
+                strItemName = GetLbxItemName(.List(i))
+                If Len(Trim(strItemName)) > 0 And IsNameInPlusList(strItemName, strCurrentOwner) Then
+                    .Selected(i) = True
+                End If
+            Next i
+        End With
+        TxtbName.value = BuildTxtbNameFromLbx()
+    Else
+        ' ---- 全員表示 OFF ----
+        ' ① m_strCrossCol12 をリセットする前に owner member を抽出する
+        Dim strOwnerOnly As String
+        strOwnerOnly = GetOwnerMembersFromTxtbName(TxtbName.value, Group)
+
+        ' ② cross-team パーツをクリアして owner-only リストに切り替え
+        m_strCrossCol12 = ""
+        m_blnActivating = True   ' LoadOwnerMembersToLbx 中の lbxName_Change を抑制
+        Call LoadOwnerMembersToLbx(Group)
+        m_blnActivating = False
+
+        ' ③ owner member のみ再選択（完全一致で判定 ? 部分一致誤マッチ防止）
+        With lbxName
+            .Visible = False
+            For i = 0 To .ListCount - 1
+                .Selected(i) = IsNameInPlusList(.List(i), strOwnerOnly)
+            Next i
+        End With
+
+        ' ④ TxtbName を owner member のみに更新
+        TxtbName.value = strOwnerOnly
+    End If
+End Sub
+
+'==============================================================
+' lbxName に owner チームのメンバーのみを読み込む（通常モード）
+'==============================================================
+Private Sub LoadOwnerMembersToLbx(Group As String)
+    With lbxName
+        .RowSource = ""
+        .Clear
+        If InStr(Group, "制分") > 0 Then
+            .RowSource = "SD_SEIBUN"
+        ElseIf InStr(Group, "配") > 0 Then
+            .RowSource = "SD_HAI"
+        ElseIf InStr(Group, "開発") > 0 Then
+            .RowSource = "SD_KAIHATSU"
+        End If
+    End With
+End Sub
+
+'==============================================================
+' lbxName に全メンバー（3チーム）を読み込む（全員表示モード）
+' owner チームのメンバーを先に、cross-team を後に追加
+' lbxName は RowSource を使わず AddItem で手動追加
+' cross-team member の前景色は vbRed で視覚的に区別
+'==============================================================
+Private Sub LoadAllMembersToLbx(Group As String)
+    Dim cfg As Object
+    Dim rngMbr As Range
+    Dim rCell As Range
+    Dim strMbr As String
+
+    Set cfg = GetGroupConfig()
+
+    With lbxName
+        .RowSource = ""
+        .Clear
+
+        ' ① owner チームを先に追加（通常色）
+        If cfg.Exists(Group) Then
+            On Error Resume Next
+            Set rngMbr = ThisWorkbook.Names(cfg(Group)).RefersToRange
+            On Error GoTo 0
+            If Not rngMbr Is Nothing Then
+                For Each rCell In rngMbr.Cells
+                    strMbr = Trim(CStr(rCell.value))
+                    If Len(strMbr) > 0 Then .AddItem strMbr
+                Next rCell
+            End If
+        End If
+
+        ' ② cross-team（他チーム）を後に追加
+        ' lbxName は ForeColor を行単位で変えられないため
+        ' アイテム名に "[配] " などのプレフィックスを付けて識別
+        Dim varKey As Variant
+        For Each varKey In cfg.keys
+            If CStr(varKey) <> Group Then
+                Set rngMbr = Nothing
+                On Error Resume Next
+                Set rngMbr = ThisWorkbook.Names(cfg(CStr(varKey))).RefersToRange
+                On Error GoTo 0
+                If Not rngMbr Is Nothing Then
+                    Dim strPfx As String
+                    strPfx = "[" & Trim(GetTeamPrefix(CStr(varKey))) & "] "
+                    For Each rCell In rngMbr.Cells
+                        strMbr = Trim(CStr(rCell.value))
+                        If Len(strMbr) > 0 Then .AddItem strPfx & strMbr
+                    Next rCell
+                End If
+            End If
+        Next varKey
+    End With
+
+    Set cfg = Nothing
+End Sub
+
+'==============================================================
+' lbxName のアイテム文字列から実際のメンバー名を取得する
+' "[配] トゥアン(V)" → "トゥアン(V)"
+' "トゥン" → "トゥン"
+'==============================================================
+Private Function GetLbxItemName(strItem As String) As String
+    Dim posClose As Long
+    posClose = InStr(strItem, "] ")
+    If posClose > 0 Then
+        GetLbxItemName = Trim(Mid(strItem, posClose + 2))
+    Else
+        GetLbxItemName = Trim(strItem)
+    End If
+End Function
+
+'==============================================================
+' lbxName のアイテム文字列からグループ名を取得する
+' "[配] トゥアン(V)" → "配Gr " / "トゥン" → "" (owner)
+'==============================================================
+Private Function GetLbxItemGroup(strItem As String) As String
+    Dim posOpen As Long
+    Dim posClose As Long
+    posOpen = InStr(strItem, "[")
+    posClose = InStr(strItem, "]")
+    If posOpen > 0 And posClose > posOpen Then
+        Dim strPfx As String
+        strPfx = Mid(strItem, posOpen + 1, posClose - posOpen - 1)
+        Select Case strPfx
+            Case "配":   GetLbxItemGroup = HAI_GROUP_NAME
+            Case "制分": GetLbxItemGroup = SEIBUN_GROUP_NAME
+            Case "開発": GetLbxItemGroup = DEV_GROUP_NAME
+            Case Else:   GetLbxItemGroup = ""
+        End Select
+    Else
+        GetLbxItemGroup = ""  ' owner チームのメンバー
+    End If
+End Function
+
+'==============================================================
+' lbxName の現在選択から TxtbName 用テキストを組み立てる
+' owner-team member を先頭に、cross-team member を末尾に連結
+'==============================================================
+Private Function BuildTxtbNameFromLbx() As String
+    Dim Group As String
+    Group = m_Group
+
+    Dim strOwner As String
+    Dim strCross As String
+    Dim i As Long
+
+    With lbxName
+        For i = 0 To .ListCount - 1
+            If .Selected(i) Then
+                Dim strItemGrp As String
+                strItemGrp = GetLbxItemGroup(.List(i))
+                Dim strItemNm As String
+                strItemNm = GetLbxItemName(.List(i))
+                If Len(strItemGrp) = 0 Or strItemGrp = Group Then
+                    ' owner チームメンバー
+                    If Len(strOwner) > 0 Then strOwner = strOwner & " + "
+                    strOwner = strOwner & strItemNm
+                Else
+                    ' cross-team メンバー
+                    If Len(strCross) > 0 Then strCross = strCross & " + "
+                    strCross = strCross & strItemNm
+                End If
+            End If
+        Next i
+    End With
+
+    If Len(strCross) > 0 Then
+        BuildTxtbNameFromLbx = strOwner & " + " & strCross
+    Else
+        BuildTxtbNameFromLbx = strOwner
+    End If
+End Function
+
+'==============================================================
+' lbxName の現在選択から m_strCrossCol12 を再構築する
+' 戻り値例: "配:トゥアン(V)|制分:ビン"
+'==============================================================
+Private Function BuildCrossCol12FromLbx() As String
+    Dim strResult As String
+    Dim i As Long
+    ' グループ別に member を収集する辞書
+    Dim dictCross As Object
+    Set dictCross = CreateObject("Scripting.Dictionary")
+    dictCross.CompareMode = 1
+
+    With lbxName
+        For i = 0 To .ListCount - 1
+            If .Selected(i) Then
+                Dim strItemGrp As String
+                strItemGrp = GetLbxItemGroup(.List(i))
+                If Len(strItemGrp) > 0 And strItemGrp <> m_Group Then
+                    Dim strItemNm As String
+                    strItemNm = GetLbxItemName(.List(i))
+                    Dim strPfx As String
+                    strPfx = GetTeamPrefix(strItemGrp)
+                    If dictCross.Exists(strPfx) Then
+                        dictCross(strPfx) = dictCross(strPfx) & " + " & strItemNm
+                    Else
+                        dictCross(strPfx) = strItemNm
+                    End If
+                End If
+            End If
+        Next i
+    End With
+
+    Dim varKey As Variant
+    For Each varKey In dictCross.keys
+        If Len(strResult) > 0 Then strResult = strResult & "|"
+        strResult = strResult & CStr(varKey) & ":" & dictCross(CStr(varKey))
+    Next varKey
+
+    Set dictCross = Nothing
+    BuildCrossCol12FromLbx = strResult
+End Function
+
+'==============================================================
+' TxtbName から owner チームの member のみ抽出する
+' Support mode で save する際に owner part だけを取り出す
+' "トゥン + トゥアン(V)" の場合、トゥアン(V) が cross なら除去
+'==============================================================
+Private Function GetOwnerMembersFromTxtbName(strTxtb As String, Group As String) As String
+    ' m_strCrossCol12 が空なら全員 owner → そのまま返す
+    If Len(m_strCrossCol12) = 0 Then
+        GetOwnerMembersFromTxtbName = strTxtb
+        Exit Function
+    End If
+
+    Dim arrNames() As String
+    arrNames = Split(strTxtb, "+")
+    Dim strOwner As String
+    Dim i As Long
+
+    ' cross-team member の名前リストを辞書化
+    Dim dictCross As Object
+    Set dictCross = CreateObject("Scripting.Dictionary")
+    dictCross.CompareMode = 1
+    If Len(m_strCrossCol12) > 0 Then
+        Dim arrParts() As String
+        arrParts = Split(m_strCrossCol12, "|")
+        Dim j As Long
+        For j = 0 To UBound(arrParts)
+            Dim posC As Long
+            posC = InStr(arrParts(j), ":")
+            If posC > 0 Then
+                Dim strMembers As String
+                strMembers = Mid(arrParts(j), posC + 1)
+                Dim arrMbrs() As String
+                arrMbrs = Split(strMembers, "+")
+                Dim m As Long
+                For m = 0 To UBound(arrMbrs)
+                    dictCross(Trim(arrMbrs(m))) = True
+                Next m
+            End If
+        Next j
+    End If
+
+    For i = 0 To UBound(arrNames)
+        Dim strN As String
+        strN = Trim(arrNames(i))
+        If Not dictCross.Exists(strN) Then
+            If Len(strOwner) > 0 Then strOwner = strOwner & " + "
+            strOwner = strOwner & strN
+        End If
+    Next i
+
+    Set dictCross = Nothing
+    GetOwnerMembersFromTxtbName = Trim(strOwner)
+End Function
+
+'==============================================================
+' col12 文字列に指定 prefix が含まれるかを判定する
+' "|" で分割し "prefix:" で始まるパートが存在するか確認する
+' 例: HasCol12Prefix("配:田中|制分:アン", "配")   → True
+'     HasCol12Prefix("配:田中|制分:アン", "開発") → False
+'     HasCol12Prefix("トゥン + シ", "配")          → False ("|" なし)
+'==============================================================
+Private Function HasCol12Prefix(strCol12 As String, strPrefix As String) As Boolean
+    If InStr(strCol12, "|") = 0 Then Exit Function   ' "|" なし → 即 False
+    Dim arrParts() As String
+    Dim i As Long
+    arrParts = Split(strCol12, "|")
+    For i = 0 To UBound(arrParts)
+        If Left(Trim(arrParts(i)), Len(strPrefix) + 1) = strPrefix & ":" Then
+            HasCol12Prefix = True
+            Exit Function
+        End If
+    Next i
+End Function
+
+'==============================================================
+' "名前 + 名前2 + ..." 形式のリストに strName が完全一致で
+' 含まれるかを判定する
+' Like "*name*" の部分一致誤マッチを防ぐ
+' 例: "トゥアン(V)" のリストに "トゥアン" は含まれない → False
+'==============================================================
+Private Function IsNameInPlusList(strName As String, strList As String) As Boolean
+    Dim arrParts() As String
+    Dim i As Long
+    If Len(Trim(strList)) = 0 Then Exit Function
+    arrParts = Split(strList, "+")
+    For i = 0 To UBound(arrParts)
+        If Trim(arrParts(i)) = Trim(strName) Then
+            IsNameInPlusList = True
+            Exit Function
+        End If
+    Next i
+End Function
+
+'==============================================================
+' "配:トゥアン(V)|制分:ビン" 形式の m_strCrossCol12 に
+' strName が完全一致で含まれるかを判定する
+' Like "*name*" の部分一致誤マッチを防ぐ
+'==============================================================
+Private Function IsNameInCrossCol12(strName As String, strCrossCol12 As String) As Boolean
+    If Len(Trim(strCrossCol12)) = 0 Then Exit Function
+    Dim arrParts() As String
+    arrParts = Split(strCrossCol12, "|")
+    Dim i As Long
+    For i = 0 To UBound(arrParts)
+        Dim posC As Long
+        posC = InStr(arrParts(i), ":")
+        If posC > 0 Then
+            Dim strMembers As String
+            strMembers = Mid(arrParts(i), posC + 1)
+            Dim arrMbrs() As String
+            arrMbrs = Split(strMembers, "+")
+            Dim j As Long
+            For j = 0 To UBound(arrMbrs)
+                If Trim(arrMbrs(j)) = Trim(strName) Then
+                    IsNameInCrossCol12 = True
+                    Exit Function
+                End If
+            Next j
+        End If
+    Next i
+End Function
+
+Private Sub lbxName_MouseDown(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal y As Single)
+    k = lbxName.Selected(0)
+End Sub
+
+Private Sub lbxName_Change()
+    ' UserForm_Activate 中（ロード・選択復元中）は処理しない
+    If m_blnActivating Then Exit Sub
+
+    Dim i As Integer
+
+    With lbxName
+        If Not chkAllMember.value Then
+            ' ============================================================
+            ' 通常モード（1チーム or 配制分）
+            ' 選択中の全アイテムを " + " で結合して TxtbName に反映
+            ' ============================================================
+            Dim strNormal As String
+            For i = 0 To .ListCount - 1
+                If .Selected(i) Then
+                    If Len(strNormal) > 0 Then strNormal = strNormal & " + "
+                    strNormal = strNormal & .List(i)
+                End If
+            Next i
+            TxtbName.Text = Trim(strNormal)
+        Else
+            ' ============================================================
+            ' Support Team Mode（全員表示）
+            ' owner-team member → TxtbName 先頭
+            ' cross-team member → TxtbName 末尾（" + " 連結）
+            ' m_strCrossCol12 を再構築
+            ' ============================================================
+            TxtbName.Text = BuildTxtbNameFromLbx()
+            m_strCrossCol12 = BuildCrossCol12FromLbx()
+        End If
+    End With
+End Sub
+
+Private Sub UserForm_Click()
+    lbxName.Visible = False
+End Sub
+
+Private Sub ListViewSort(objListView As ListView, columnIndex As Integer)
+    With objListView
+        .SortKey = columnIndex
+        .SortOrder = lvwAscending
+        .Sorted = True
+    End With
+End Sub
+
+Private Sub ListviewRemoveCharacter(objListView As ListView, columnIndex As Integer, strCharacter As String)
+    Dim i As Long
+    For i = objListView.ListItems.Count To 1 Step -1
+        If CStr(objListView.ListItems(i).SubItems(columnIndex)) = strCharacter Then
+            objListView.ListItems.Remove (i)
+        End If
+    Next
+End Sub
+
+Private Sub ListviewFillCharacter(objListView As ListView, strCharacter As String)
+    Dim AddItems As ListItem
+    Dim stdWork As Date, eddWork As Date
+    Dim stdbelowwork As Date, eddabovework As Date
+    Dim std As Date, edd As Date
+    Dim strDate
+    Dim nDays As Long, i As Long, num As Long
+    Dim arrTemp() As String
+    Dim CountAdd As Long
+    Dim FlgAdd As Boolean
+    With objListView
+        Call ListViewSort(objListView, 4)
+        For i = 1 To .ListItems.Count + 1
+            FlgAdd = False
+            If i = 1 Then
+                stdWork = DateValue(txtStartDay.value)
+                stdbelowwork = DateValue(.ListItems(i).SubItems(2))
+                nDays = DateDiff("d", stdWork, stdbelowwork)
+                std = stdWork
+                edd = DateValue(DateAdd("d", -1, stdbelowwork))
+                If nDays >= 1 Then FlgAdd = True
+            ElseIf i = .ListItems.Count + 1 Then
+                eddabovework = DateValue(.ListItems(i - 1).SubItems(3))
+                eddWork = DateValue(txtEndDay.value)
+                nDays = DateDiff("d", eddabovework, eddWork)
+                std = DateValue(DateAdd("d", 1, eddabovework))
+                edd = eddWork
+                If nDays >= 1 Then FlgAdd = True
+            Else
+                eddabovework = DateValue(.ListItems(i - 1).SubItems(3))
+                stdbelowwork = DateValue(.ListItems(i).SubItems(2))
+                nDays = DateDiff("d", eddabovework, stdbelowwork)
+                std = DateValue(DateAdd("d", 1, eddabovework))
+                edd = DateValue(DateAdd("d", -1, stdbelowwork))
+                If nDays > 1 Then FlgAdd = True
+            End If
+            If FlgAdd Then
+                ReDim Preserve arrTemp(CountAdd)
+                arrTemp(CountAdd) = std & "_" & edd
+                CountAdd = CountAdd + 1
+            End If
+        Next i
+        
+        If CountAdd > 0 Then
+            num = .ListItems.Count
+            For i = 0 To UBound(arrTemp)
+                num = num + 1
+                strDate = Split(arrTemp(i), "_")
+                Set AddItems = .ListItems.Add(, , num)
+                .ListItems(num).Checked = True
+                Call AddItems.ListSubItems.Add(key:="ColumnStatus", Text:=strCharacter)
+                Call AddItems.ListSubItems.Add(key:="ColumnSTD", Text:=DateValue(strDate(0)))
+                Call AddItems.ListSubItems.Add(key:="ColumnEDD", Text:=DateValue(strDate(1)))
+                Call AddItems.ListSubItems.Add(key:="ColumnSORT", Text:=DateValue(strDate(0)) & DateValue(strDate(1)))
+            Next i
+        End If
+    End With
+End Sub
+
+Private Function ListviewSum(objListView As ListView, columnIndex As Integer) As Double
+    Dim i As Long
+    Dim Sum As Double
+    For i = objListView.ListItems.Count To 1 Step -1
+        Sum = Sum + CDbl(objListView.ListItems(i).SubItems(columnIndex))
+    Next
+    ListviewSum = Sum
+End Function
