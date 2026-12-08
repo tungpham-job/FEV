@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Phương án C</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.85}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;white-space:nowrap}
+
+</style>
+</helmet>
+<div style="width: 1200px; height: 760px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; padding: 18px 22px; background: #eef1f0; color: #17211f; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px">
+  <div style="display: flex; align-items: center; gap: 12px"><h1 style="margin: 0; font-size: 18px">VbaSync</h1><span style="color: #4b5563">Đồng bộ code VBA</span><div style="flex: 1"></div><button type="button" style="height: 34px; padding: 0 14px; font: inherit; border-radius: 6px; background: #143d36; color: #ffffff; border: 1px solid #143d36; ">Excel</button><button type="button" style="height: 34px; padding: 0 14px; font: inherit; border-radius: 6px; background: #ffffff; color: #1b2230; border: 1px solid #c9d0da; ">CAD</button><button type="button" style="height: 34px; padding: 0 14px; font: inherit; border-radius: 6px; background: #ffffff; color: #1b2230; border: 1px solid #c9d0da; ">Cài đặt</button></div>
+  <div style="display: flex; gap: 12px; align-items: stretch">
+    <div style="position: relative; flex: 1; min-width: 0; background: #ffffff; border: 1px solid #d9dee5; border-top: 4px solid #1b7a4a; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; gap: 12px"><div style="flex: 1; min-width: 0"><div style="font-size: 12px; color: #4b5563">File VBA</div><div style="font-size: 16px; font-weight: 600">Attendance.xlsm</div><div style="font-size: 12px; color: #4b5563">D:\FEV\Tools</div></div><button type="button" onClick="{{ toggleFile }}" style="height: 34px; padding: 0 12px; font: inherit; border-radius: 6px; background: #ffffff; color: #1b2230; border: 1px solid #c9d0da; ">Đổi ▾</button><sc-if value="{{ menuFile }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; right: 10px; top: 62px; z-index: 5; min-width: 280px; display: flex; flex-direction: column; background: #ffffff; border: 1px solid #9aa1ab; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18)"><div style="padding: 6px 12px; font-size: 12px; color: #4b5563; border-bottom: 1px solid #e2e6ec">Gần đây</div><button type="button" onClick="{{ closeMenu }}" style="text-align: left; padding: 8px 12px; border: 0; background: transparent; font: inherit">D:\FEV\Tools\Attendance.xlsm</button><button type="button" onClick="{{ closeMenu }}" style="text-align: left; padding: 8px 12px; border: 0; background: transparent; font: inherit">D:\FEV\Tools\Report.xlam</button><button type="button" onClick="{{ closeMenu }}" style="text-align: left; padding: 8px 12px; border: 0; border-top: 1px solid #e2e6ec; background: transparent; font: inherit; font-weight: 600">Chọn khác...</button></div></sc-if></div>
+    <div style="display: flex; flex-direction: column; justify-content: center; gap: 8px; width: 150px"><button type="button" style="height: 34px; padding: 0 14px; font: inherit; border-radius: 6px; background: #0b5cad; color: #ffffff; border: 1px solid #0b5cad; font-weight: 600">Export →</button><button type="button" disabled="{{ noSel }}" style="opacity: {{ impOpacity }}; height: 34px; padding: 0 14px; font: inherit; border-radius: 6px; background: #9a4b00; color: #ffffff; border: 1px solid #9a4b00; font-weight: 600">← Import ({{ count }})</button></div>
+    <div style="position: relative; flex: 1; min-width: 0; background: #ffffff; border: 1px solid #d9dee5; border-top: 4px solid #0b5cad; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; gap: 12px"><div style="flex: 1; min-width: 0"><div style="font-size: 12px; color: #4b5563">Thư mục code</div><div style="font-size: 16px; font-weight: 600">src\Attendance</div><div style="font-size: 12px; color: #4b5563">D:\FEV\Tools\src\Attendance</div></div><button type="button" onClick="{{ openDir }}" style="height: 34px; padding: 0 12px; font: inherit; border-radius: 6px; background: #ffffff; color: #1b2230; border: 1px solid #c9d0da; ">Mở</button><button type="button" onClick="{{ toggleDir }}" style="height: 34px; padding: 0 12px; font: inherit; border-radius: 6px; background: #ffffff; color: #1b2230; border: 1px solid #c9d0da; ">Đổi ▾</button><sc-if value="{{ menuDir }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; right: 10px; top: 62px; z-index: 5; min-width: 280px; display: flex; flex-direction: column; background: #ffffff; border: 1px solid #9aa1ab; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18)"><div style="padding: 6px 12px; font-size: 12px; color: #4b5563; border-bottom: 1px solid #e2e6ec">Gần đây</div><button type="button" onClick="{{ closeMenu }}" style="text-align: left; padding: 8px 12px; border: 0; background: transparent; font: inherit">D:\FEV\Tools\src\Attendance</button><button type="button" onClick="{{ closeMenu }}" style="text-align: left; padding: 8px 12px; border: 0; background: transparent; font: inherit">D:\FEV\Tools\src\Report</button><button type="button" onClick="{{ closeMenu }}" style="text-align: left; padding: 8px 12px; border: 0; border-top: 1px solid #e2e6ec; background: transparent; font: inherit; font-weight: 600">Chọn khác...</button></div></sc-if></div>
+  </div>
+  <div style="padding: 10px 14px; background: #fde3e5; border: 1px solid #e5a5aa; border-radius: 8px; color: #7d0f18; display: flex; align-items: center; gap: 10px"><span style="flex: 1"><strong>1 file xung đột:</strong> Mod_Chart.bas đã sửa ở cả hai bên. Hãy so sánh trước khi import</span><a href="CompareC.dc.html" style="font-weight: 600">So sánh ngay</a></div>
+  <div style="display: flex; gap: 8px; align-items: center"><button type="button" onClick="{{ selChanged }}" style="height: 34px; padding: 0 14px; font: inherit; border-radius: 6px; background: #ffffff; color: #1b2230; border: 1px solid #c9d0da; ">Chọn file đã sửa</button><button type="button" onClick="{{ selAll }}" style="height: 34px; padding: 0 14px; font: inherit; border-radius: 6px; background: #ffffff; color: #1b2230; border: 1px solid #c9d0da; ">Chọn tất cả</button><button type="button" onClick="{{ selNone }}" style="height: 34px; padding: 0 14px; font: inherit; border-radius: 6px; background: #ffffff; color: #1b2230; border: 1px solid #c9d0da; ">Bỏ chọn</button><div style="flex: 1"></div><button type="button" onClick="{{ refresh }}" style="height: 34px; padding: 0 14px; font: inherit; border-radius: 6px; background: #ffffff; color: #1b2230; border: 1px solid #c9d0da; ">⟳ Làm mới</button><input type="text" aria-label="Tìm file" placeholder="Tìm tên file..." style="height: 32px; width: 200px; padding: 0 10px; border: 1px solid #c9d0da; border-radius: 6px; font: inherit"><sc-if value="{{ canDiff }}" hint-placeholder-val="{{ true }}"><a href="CompareC.dc.html" style="display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border: 1px solid #c9d0da; border-radius: 6px; background: #ffffff; text-decoration: none">Xem khác biệt</a></sc-if><sc-if value="{{ noDiff }}" hint-placeholder-val="{{ false }}"><button type="button" disabled="{{ true }}" style="height: 34px; padding: 0 14px; font: inherit; border-radius: 6px; background: #e3e6ea; color: #6b7280; border: 1px solid #c9d0da">Xem khác biệt</button></sc-if></div>
+  <div style="flex: 1; min-height: 0; overflow: auto; background: #ffffff; border: 1px solid #d9dee5; border-radius: 8px"><table>
+  <thead><tr><th style="padding: 9px 12px; border-bottom: 1px solid #edf0f4; font-weight: 600; font-size: 12px; color: #4b5563">Chọn</th><th style="padding: 9px 12px; border-bottom: 1px solid #edf0f4; font-weight: 600; font-size: 12px; color: #4b5563">Tên file</th><th style="padding: 9px 12px; border-bottom: 1px solid #edf0f4; font-weight: 600; font-size: 12px; color: #4b5563">Loại</th><th style="padding: 9px 12px; border-bottom: 1px solid #edf0f4; font-weight: 600; font-size: 12px; color: #4b5563">Trạng thái</th><th style="padding: 9px 12px; border-bottom: 1px solid #edf0f4; font-weight: 600; font-size: 12px; color: #4b5563">Sửa lúc</th><th style="padding: 9px 12px; border-bottom: 1px solid #edf0f4; font-weight: 600; font-size: 12px; color: #4b5563">Dòng</th></tr></thead>
+  <tbody>
+    <sc-for list="{{ rows }}" as="r" hint-placeholder-count="7">
+      <tr style="background: {{ r.rowBg }}">
+        <td style="padding: 11px 12px; border-bottom: 1px solid #edf0f4"><input type="checkbox" aria-label="{{ r.name }}" checked="{{ r.on }}" onChange="{{ r.toggle }}" style="width: 16px; height: 16px"></td>
+        <td style="padding: 11px 12px; border-bottom: 1px solid #edf0f4"><button type="button" onClick="{{ r.open }}" style="border: 0; background: transparent; padding: 0; font: inherit; font-weight: 600; color: inherit">{{ r.name }}</button></td>
+        <td style="padding: 11px 12px; border-bottom: 1px solid #edf0f4">{{ r.type }}</td>
+        <td style="padding: 11px 12px; border-bottom: 1px solid #edf0f4"><span style="display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; color: {{ r.fg }}; background: {{ r.bg }}">{{ r.status }}</span></td>
+        <td style="padding: 11px 12px; border-bottom: 1px solid #edf0f4">{{ r.time }}</td>
+        <td style="padding: 11px 12px; border-bottom: 1px solid #edf0f4">{{ r.lines }}</td>
+      </tr>
+    </sc-for>
+  </tbody>
+</table></div>
+  <div style="display: flex; gap: 12px; align-items: center; color: #4b5563"><span style="display: flex; gap: 14px; white-space: nowrap"><span>Tất cả: <strong>7</strong></span><span style="color: #8a4300">Đã sửa: <strong>2</strong></span><span style="color: #0a4f96">Mới: <strong>1</strong></span><span style="color: #a1131f">Xung đột: <strong>1</strong></span></span><span aria-hidden="true">|</span><span style="flex: 1">{{ msg }}</span><label style="display: flex; gap: 6px; align-items: center"><input type="checkbox" checked="{{ true }}"> Backup trước khi import</label><button type="button" style="height: 34px; padding: 0 14px; font: inherit; border-radius: 6px; background: #ffffff; color: #1b2230; border: 1px solid #c9d0da; ">Khôi phục backup</button><button type="button" style="height: 34px; padding: 0 14px; font: inherit; border-radius: 6px; background: #ffffff; color: #1b2230; border: 1px solid #c9d0da; ">Xem log</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":760}}'>
+class Component extends DCLogic {
+  state = { menu: '', sel: { 0: true, 1: true }, cur: 0, msg: 'Sẵn sàng · Export lần cuối 12:30' };
+  renderVals() {
+    const C = {"mod": ["#8a4300", "#fdefd9"], "new": ["#0a4f96", "#e1eefb"], "bad": ["#a1131f", "#fde3e5"], "same": ["#4b5563", "#eef0f3"], "row": "#f0f6fd"};
+    const data = [
+      ['H_ロボコピー.bas', 'Module', 'Đã sửa', 'mod', '12:40', 214],
+      ['clsDb.cls', 'Class', 'Đã sửa', 'mod', '12:38', 156],
+      ['Mod_New.bas', 'Module', 'Mới', 'new', '12:20', 42],
+      ['Mod_Chart.bas', 'Module', 'Xung đột', 'bad', '12:35', 388],
+      ['frmMain.frm', 'UserForm', 'Không đổi', 'same', '12:30', 97],
+      ['ThisWorkbook.cls', 'Document', 'Không đổi', 'same', '12:30', 25],
+      ['Sheet1.cls', 'Document', 'Không đổi', 'same', '12:30', 11]
+    ];
+    const sel = this.state.sel, cur = this.state.cur;
+    const rows = data.map((d, i) => ({
+      name: d[0], type: d[1], status: d[2], time: d[4], lines: d[5],
+      fg: C[d[3]][0], bg: C[d[3]][1], on: !!sel[i],
+      rowBg: cur === i ? C.row : 'transparent',
+      toggle: () => this.setState({ sel: { ...sel, [i]: !sel[i] } }),
+      open: () => this.setState({ cur: i })
+    }));
+    const pick = (fn) => () => {
+      const n = {};
+      data.forEach((d, i) => { n[i] = fn(d); });
+      this.setState({ sel: n });
+    };
+    const ticked = Object.values(sel).filter(Boolean).length;
+    const canDiff = data[cur][3] !== 'same';
+    const toggle = (m) => () => this.setState({ menu: this.state.menu === m ? '' : m });
+    return { rows, msg: this.state.msg,
+      menuFile: this.state.menu === 'file', menuDir: this.state.menu === 'dir',
+      toggleFile: toggle('file'), toggleDir: toggle('dir'),
+      closeMenu: () => this.setState({ menu: '' }),
+      openDir: () => this.setState({ msg: 'Đã mở thư mục code' }),
+      noSel: ticked === 0, impOpacity: ticked === 0 ? 0.45 : 1,
+      canDiff, noDiff: !canDiff,
+      refresh: () => this.setState({ msg: 'Đã làm mới danh sách' }),
+      selChanged: pick((d) => d[3] === 'mod' || d[3] === 'new'),
+      selAll: pick(() => true),
+      selNone: pick(() => false),
+      count: Object.values(sel).filter(Boolean).length, curName: data[cur][0], curStatus: data[cur][2] };
+  }
+}
+</script>
+</body>
+</html>
