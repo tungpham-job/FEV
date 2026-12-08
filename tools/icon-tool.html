@@ -770,9 +770,13 @@ h1,h2{margin:0}
       drawIcon(c.getContext('2d'), px, 0);
     });
   }
+  function dprK() {
+    try { if (window.matchMedia('(pointer: coarse)').matches) return 1; } catch (err) {}
+    return window.devicePixelRatio || 1;
+  }
   function sizeTiles() {
     Array.prototype.forEach.call(document.querySelectorAll('.tile canvas'), function (c) {
-      var px = Number(c.getAttribute('data-px')); c.style.width = c.style.height = (px / (UZ * vpK())) + 'px';
+      var px = Number(c.getAttribute('data-px')); c.style.width = c.style.height = (px / (UZ * vpK() * dprK())) + 'px';
     });
   }
   function redrawAll() { renderBoard(); renderTiles(); }
