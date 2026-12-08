@@ -41,7 +41,7 @@ h1,h2{margin:0}
 .langs button[aria-pressed="true"]{border-color:var(--acc);background:#E8F0FE}
 .main{flex:1 1 0;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;align-content:flex-start}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
-.leftcol{flex:0 1 max(340px,min(calc(min(460px,max(150px,var(--vh,100vh) - 400px)) + 62px),calc(100% - 496px)));min-width:0;display:flex;flex-direction:column;gap:12px}
+.leftcol{flex:0 1 max(340px,calc(var(--pvw,0px) + 34px),min(calc(min(460px,max(150px,var(--vh,100vh) - 400px - var(--pvx,0px))) + 62px),calc(100% - 496px)));min-width:0;display:flex;flex-direction:column;gap:12px}
 .left{flex:0 0 auto;position:sticky;top:0;z-index:1;min-width:0;padding:16px;gap:12px}
 .right{flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:12px;align-self:stretch}
 .card h2,.ttl{font-size:calc(16px*var(--fs));font-weight:700}
@@ -49,7 +49,7 @@ h1,h2{margin:0}
 .inl{display:flex;align-items:center;gap:10px}
 .between{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
 .stage{display:flex;justify-content:center;padding:14px;border-radius:10px;background:repeating-conic-gradient(#E9ECF1 0% 25%,#F7F8FA 0% 50%) 0 0/16px 16px}
-#board{width:min(100%,calc(var(--vh,100vh) - 400px));min-width:150px;max-width:460px;aspect-ratio:1/1;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+#board{width:min(100%,calc(var(--vh,100vh) - 400px - var(--pvx,0px)));min-width:150px;max-width:460px;aspect-ratio:1/1;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 #board canvas{display:block;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
 .tiles{display:flex;align-items:flex-end;gap:20px}
 .tile{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:calc(13px*var(--fs));color:var(--mut)}
@@ -170,14 +170,14 @@ h1,h2{margin:0}
 .sl strong{width:calc(44px*var(--fs));text-align:right;color:var(--ink)}
 .link{width:44px;height:44px;flex:none;border-radius:8px;display:flex;align-items:center;justify-content:center;border:1px solid var(--bd);background:#fff;color:var(--mut)}
 .link[aria-pressed="true"]{border-color:var(--acc);background:#E8F0FE;color:var(--acc)}
-#prevCard{margin-top:auto}
+#prevCard,.export{margin-top:auto}
 .export,#prevCard{position:sticky;bottom:0;z-index:1;box-shadow:0 -6px 12px -6px rgba(0,0,0,.12)}
 .exrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end}
 .exrow h2{margin:0 8px 12px 0}
 .exrow .field{flex:0 1 170px}
 .exrow .field.res{flex:0 1 190px}
 #prevCard,.export{padding:8px 16px;justify-content:center}
-#prevCard .divider{flex-direction:row;align-items:center;justify-content:space-between;gap:16px}
+#prevCard .divider{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
 #prevCard .tiles{align-items:flex-end;gap:24px}
 #prevCard .tile{flex-direction:row;align-items:flex-end;gap:5px}
 #prevCard .tile span,.exrow .field span{white-space:nowrap}
@@ -553,7 +553,7 @@ h1,h2{margin:0}
   var L = {
     vi: {
       title: 'Công cụ vẽ Icon', fsAria: 'Cỡ chữ', fsTitle: 'Cỡ chữ', fsL0: 'Nhỏ', fsL1: 'Vừa', fsL2: 'Lớn', subtitle: 'Tạo icon, xuất ra PNG/ICO/BMP', langGroup: 'Ngôn ngữ giao diện',
-      board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm.', posTitle: 'Vị trí trong ô đang chọn', objX: 'Trái ⇄ Phải', objY: 'Trên ⇅ Dưới', posReset: 'Đặt lại về giữa ô', previewTitle: 'Preview icon', prevScaled: '(hiển thị thu nhỏ 64px)', sharpTitle: 'Làm nét', shSnap: 'Căn lưới pixel - giảm độ mờ ở mép chữ', shBold: 'Tự tăng độ đậm nét chữ',
+      board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm.', posTitle: 'Vị trí trong ô đang chọn', objX: 'Trái ⇄ Phải', objY: 'Trên ⇅ Dưới', posReset: 'Đặt lại về giữa ô', previewTitle: 'Preview icon', sharpTitle: 'Làm nét', shSnap: 'Căn lưới pixel - giảm độ mờ ở mép chữ', shBold: 'Tự tăng độ đậm nét chữ',
       sec1: '1. Bố cục và kiểu nhập', layLbl: 'Bố cục lưới', row: 'hàng', col: 'cột',
       modes: ['Nhập chữ', 'Ảnh PNG'], typingInto: 'Đang nhập vào:', cellN: 'Ô số ', cellLabel: 'Ô nhập ',
       keyLbl: 'Chữ (tối đa 6 ký tự) sẽ được đặt vào ô đang chọn.', pickImg: 'Chọn file…', del: 'Xóa',
@@ -581,7 +581,7 @@ h1,h2{margin:0}
     },
     ja: {
       title: 'アイコン作成ツール', fsAria: '文字サイズ', fsTitle: '文字サイズ', fsL0: '小', fsL1: '標準', fsL2: '大', subtitle: 'アイコンを作成し、PNG/ICO/BMP で出力', langGroup: '表示言語',
-      board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。', posTitle: '選択中の枠内の位置', objX: '左 ⇄ 右', objY: '上 ⇅ 下', posReset: '中央に戻す', previewTitle: '実寸プレビュー', prevScaled: '（64pxに縮小表示）', sharpTitle: 'シャープ化', shSnap: 'ピクセルグリッドに合わせる（文字の縁のにじみを軽減）', shBold: '文字の線を自動で太くする',
+      board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。', posTitle: '選択中の枠内の位置', objX: '左 ⇄ 右', objY: '上 ⇅ 下', posReset: '中央に戻す', previewTitle: '実寸プレビュー', sharpTitle: 'シャープ化', shSnap: 'ピクセルグリッドに合わせる（文字の縁のにじみを軽減）', shBold: '文字の線を自動で太くする',
       sec1: '1. レイアウトと入力方法', layLbl: 'グリッド', row: '行', col: '列',
       modes: ['文字入力', 'PNG画像'], typingInto: '入力先：', cellN: '枠 ', cellLabel: '入力枠 ',
       keyLbl: '文字（最大6文字）が選択中の枠に配置されます。', pickImg: 'ファイルを選択…', del: '削除',
@@ -803,8 +803,8 @@ h1,h2{margin:0}
       box.innerHTML = '';
       list.forEach(function (n) {
         var d = document.createElement('div'), c = document.createElement('canvas'), sp = document.createElement('span');
-        d.className = 'tile'; c.setAttribute('data-px', String(n)); c.setAttribute('data-disp', String(Math.min(n, 64)));
-        sp.textContent = n + '×' + n + (n > 64 ? ' ' + T().prevScaled : '');
+        d.className = 'tile'; c.setAttribute('data-px', String(n));
+        sp.textContent = n + '×' + n;
         d.appendChild(c); d.appendChild(sp); box.appendChild(d);
       });
       box.setAttribute('data-sig', sig);
@@ -823,8 +823,15 @@ h1,h2{margin:0}
   }
   function sizeTiles() {
     Array.prototype.forEach.call(document.querySelectorAll('.tile canvas'), function (c) {
-      var px = Number(c.getAttribute('data-disp') || c.getAttribute('data-px')); c.style.width = c.style.height = (px / (UZ * vpK() * dprK())) + 'px';
+      var px = Number(c.getAttribute('data-px')); c.style.width = c.style.height = (px / (UZ * vpK() * dprK())) + 'px';
     });
+    var cs = document.querySelectorAll('.tile canvas'), tw = 0, th = 0, k = 0, de = document.documentElement;
+    Array.prototype.forEach.call(cs, function (c) {
+      var w = Number(c.getAttribute('data-px')) / (UZ * vpK() * dprK());
+      tw += w + 64; th = Math.max(th, w); k++;
+    });
+    de.style.setProperty('--pvw', (tw + 24 * Math.max(0, k - 1)) + 'px');
+    de.style.setProperty('--pvx', Math.max(0, th - 60) + 'px');
   }
   function redrawAll() { renderBoard(); renderTiles(); }
 
@@ -1444,8 +1451,7 @@ h1,h2{margin:0}
   function syncPrevH() {
     var pc = $('prevCard'), ex = document.querySelector('.export'); pc.style.minHeight = ''; ex.style.minHeight = '';
     if (ex.getBoundingClientRect().left >= pc.getBoundingClientRect().right - 1) {
-      var h = Math.max(pc.offsetHeight, ex.offsetHeight) + 'px';
-      pc.style.minHeight = h; ex.style.minHeight = h;
+      pc.style.minHeight = ex.offsetHeight + 'px';
     }
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(syncPrevH).observe(document.querySelector('.export'));
