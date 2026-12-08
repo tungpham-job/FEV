@@ -315,11 +315,7 @@ h1,h2{margin:0}
     <div class="card" id="prevCard">
       <div class="divider" style="border-top:0;padding-top:0">
         <div class="ttl" data-i18n="previewTitle"></div>
-        <div class="tiles">
-          <div class="tile"><canvas data-px="16"></canvas><span>16×16</span></div>
-          <div class="tile"><canvas data-px="32"></canvas><span>32×32</span></div>
-          <div class="tile"><canvas data-px="48"></canvas><span>48×48</span></div>
-        </div>
+        <div class="tiles" id="tiles"></div>
       </div>
     </div>
     </section>
@@ -557,7 +553,7 @@ h1,h2{margin:0}
   var L = {
     vi: {
       title: 'Công cụ vẽ Icon', fsAria: 'Cỡ chữ', fsTitle: 'Cỡ chữ', fsL0: 'Nhỏ', fsL1: 'Vừa', fsL2: 'Lớn', subtitle: 'Tạo icon, xuất ra PNG/ICO/BMP', langGroup: 'Ngôn ngữ giao diện',
-      board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm.', posTitle: 'Vị trí trong ô đang chọn', objX: 'Trái ⇄ Phải', objY: 'Trên ⇅ Dưới', posReset: 'Đặt lại về giữa ô', previewTitle: 'Preview icon', sharpTitle: 'Làm nét', shSnap: 'Căn lưới pixel - giảm độ mờ ở mép chữ', shBold: 'Tự tăng độ đậm nét chữ',
+      board: 'Ô nền', hint: 'Bấm vào một ô nhập để chọn. Ô đang chọn có viền xanh đậm.', posTitle: 'Vị trí trong ô đang chọn', objX: 'Trái ⇄ Phải', objY: 'Trên ⇅ Dưới', posReset: 'Đặt lại về giữa ô', previewTitle: 'Preview icon', prevScaled: '(hiển thị thu nhỏ 64px)', sharpTitle: 'Làm nét', shSnap: 'Căn lưới pixel - giảm độ mờ ở mép chữ', shBold: 'Tự tăng độ đậm nét chữ',
       sec1: '1. Bố cục và kiểu nhập', layLbl: 'Bố cục lưới', row: 'hàng', col: 'cột',
       modes: ['Nhập chữ', 'Ảnh PNG'], typingInto: 'Đang nhập vào:', cellN: 'Ô số ', cellLabel: 'Ô nhập ',
       keyLbl: 'Chữ (tối đa 6 ký tự) sẽ được đặt vào ô đang chọn.', pickImg: 'Chọn file…', del: 'Xóa',
@@ -585,7 +581,7 @@ h1,h2{margin:0}
     },
     ja: {
       title: 'アイコン作成ツール', fsAria: '文字サイズ', fsTitle: '文字サイズ', fsL0: '小', fsL1: '標準', fsL2: '大', subtitle: 'アイコンを作成し、PNG/ICO/BMP で出力', langGroup: '表示言語',
-      board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。', posTitle: '選択中の枠内の位置', objX: '左 ⇄ 右', objY: '上 ⇅ 下', posReset: '中央に戻す', previewTitle: '実寸プレビュー', sharpTitle: 'シャープ化', shSnap: 'ピクセルグリッドに合わせる（文字の縁のにじみを軽減）', shBold: '文字の線を自動で太くする',
+      board: 'ベース枠', hint: '入力枠をクリックして選択します。選択中の枠は濃い青の枠線で表示されます。', posTitle: '選択中の枠内の位置', objX: '左 ⇄ 右', objY: '上 ⇅ 下', posReset: '中央に戻す', previewTitle: '実寸プレビュー', prevScaled: '（64pxに縮小表示）', sharpTitle: 'シャープ化', shSnap: 'ピクセルグリッドに合わせる（文字の縁のにじみを軽減）', shBold: '文字の線を自動で太くする',
       sec1: '1. レイアウトと入力方法', layLbl: 'グリッド', row: '行', col: '列',
       modes: ['文字入力', 'PNG画像'], typingInto: '入力先：', cellN: '枠 ', cellLabel: '入力枠 ',
       keyLbl: '文字（最大6文字）が選択中の枠に配置されます。', pickImg: 'ファイルを選択…', del: '削除',
@@ -800,6 +796,20 @@ h1,h2{margin:0}
     drawIcon(cv.getContext('2d'), w, dpr);
   }
   function renderTiles() {
+    var box = $('tiles'), list = [st.res], sig;
+    if (st.res < 32) list.push(48);
+    sig = list.join(',') + ':' + st.lang;
+    if (box.getAttribute('data-sig') !== sig) {
+      box.innerHTML = '';
+      list.forEach(function (n) {
+        var d = document.createElement('div'), c = document.createElement('canvas'), sp = document.createElement('span');
+        d.className = 'tile'; c.setAttribute('data-px', String(n)); c.setAttribute('data-disp', String(Math.min(n, 64)));
+        sp.textContent = n + '×' + n + (n > 64 ? ' ' + T().prevScaled : '');
+        d.appendChild(c); d.appendChild(sp); box.appendChild(d);
+      });
+      box.setAttribute('data-sig', sig);
+      sizeTiles();
+    }
     var cvs = document.querySelectorAll('.tile canvas');
     Array.prototype.forEach.call(cvs, function (c) {
       var px = Number(c.getAttribute('data-px'));
@@ -813,7 +823,7 @@ h1,h2{margin:0}
   }
   function sizeTiles() {
     Array.prototype.forEach.call(document.querySelectorAll('.tile canvas'), function (c) {
-      var px = Number(c.getAttribute('data-px')); c.style.width = c.style.height = (px / (UZ * vpK() * dprK())) + 'px';
+      var px = Number(c.getAttribute('data-disp') || c.getAttribute('data-px')); c.style.width = c.style.height = (px / (UZ * vpK() * dprK())) + 'px';
     });
   }
   function redrawAll() { renderBoard(); renderTiles(); }
@@ -1385,12 +1395,18 @@ h1,h2{margin:0}
         if (Math.abs(ns - s) < 0.004) break;
         s = ns; setZ(s);
       }
+      for (i = 0; i < 6 && s > 0.6 && m.scrollHeight - m.clientHeight > 0; i++) {
+        s = Math.max(0.6, s * (1 - (m.scrollHeight - m.clientHeight + 1) / Math.max(m.clientHeight, 300)));
+        setZ(s);
+      }
     }
     renderBoard(); syncPrevH(); if (pend) syncCtlH();
-    if (!extra) {
-      var ex = Math.max(de.scrollHeight - de.clientHeight, m.scrollHeight - m.clientHeight);
-      if (ex > 0 && ex <= 30) fitUI(ex + 1);
+    for (i = 0; i < 4 && window.innerWidth >= 900 && s > 0.6 && m.scrollHeight - m.clientHeight > 0; i++) {
+      s = Math.max(0.6, s * (1 - (m.scrollHeight - m.clientHeight + 1) / Math.max(m.clientHeight, 300)));
+      setZ(s); renderBoard(); syncPrevH();
     }
+    var ex = Math.max(de.scrollHeight - de.clientHeight, m.scrollHeight - m.clientHeight);
+    if (ex > 0 && ex <= 30 && extra < 8) fitUI(extra + ex + 1);
   }
   window.addEventListener('resize', fitUI);
 
@@ -1438,6 +1454,7 @@ h1,h2{margin:0}
   applyI18n();
   applyFs();
   update();
+  fitUI();
 
   /* ---------- cảnh báo khi rời trang để không mất nội dung đang sửa ---------- */
   function stateSig() {
