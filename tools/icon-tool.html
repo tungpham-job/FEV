@@ -89,6 +89,8 @@ h1,h2{margin:0}
 .sws{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .sw{width:30px;height:30px;border-radius:8px;padding:0;border:1px solid var(--bd)}
 .sw[aria-pressed="true"]{border:3px solid var(--ink)}
+.sw.none{background:linear-gradient(to top right,transparent calc(50% - 1px),#E5484D calc(50% - 1px),#E5484D calc(50% + 1px),transparent calc(50% + 1px)),repeating-conic-gradient(#D5D9E0 0% 25%,#fff 0% 50%) 0 0/10px 10px}
+#tiles canvas{background:repeating-conic-gradient(#E3E6EC 0% 25%,#fff 0% 50%) 0 0/8px 8px}
 .sw:disabled{opacity:.35}
 .pip{width:30px;height:30px;border-radius:8px;border:1px solid var(--bd);background:#fff;color:var(--ink);display:flex;align-items:center;justify-content:center;padding:0}
 .pip:disabled{opacity:.4}
@@ -540,7 +542,7 @@ h1,h2{margin:0}
 (function () {
   'use strict';
 
-  var BG = ['#000000', '#FFFFFF', '#FFF200', '#67FF1C', '#0C28FF', '#74FFFF', '#FF0000', '#F1981C', '#FFCA18', '#21396F', '#FF0DFF', '#FFCEDD', '#C2C2C2', '#6BC6FF', '#9D95FF'];
+  var BG = ['#000000', '#FFFFFF', '#FFF200', '#67FF1C', '#0C28FF', '#74FFFF', '#FF0000', '#F1981C', '#FFCA18', '#21396F', '#FF0DFF', '#FFCEDD', '#C2C2C2', '#6BC6FF', '#9D95FF', 'transparent'];
   var FG = ['#000000', '#FFFFFF', '#FFF200', '#67FF1C', '#0C28FF', '#FF0000', '#FF7F27', '#FFCA18', '#3F48CC'];
   var RES = [16, 24, 32, 48, 64, 128, 256];
   var FONT = "'Segoe UI','Yu Gothic UI','Meiryo','Hiragino Sans','Noto Sans JP',Arial,sans-serif";
@@ -571,7 +573,7 @@ h1,h2{margin:0}
       sizeLbl: 'Kích thước trong ô đang chọn', fullW: 'Full ngang', szReset: 'Đặt lại kích thước 70%', fullH: 'Full dọc', qCustom: 'Tùy chỉnh', posHint: 'Bấm điểm để canh trái, phải, trên, dưới, góc hoặc giữa ô.', an: ['Góc trên trái', 'Trên', 'Góc trên phải', 'Trái', 'Giữa', 'Phải', 'Góc dưới trái', 'Dưới', 'Góc dưới phải'], allLbl: 'Thu phóng tất cả ô nhập', gsReset: 'Đặt lại 100%', wLbl: 'Ngang', hLbl: 'Dọc', linkLbl: 'Khóa tỉ lệ ngang/dọc', fgLocked: '(Không áp dụng cho ảnh)',
       sec4: '3. Xuất file', fmtLbl: 'Loại file', resLbl: 'Độ phân giải', export: 'Xuất file', done: 'Đã xuất file ', fail: 'Không xuất được file. Vui lòng thử lại.',
       grid: function (r, c, n) { return r + ' hàng × ' + c + ' cột = ' + n + ' ô nhập'; },
-      bgNames: ['Đen', 'Trắng', 'Vàng', 'Xanh lá', 'Xanh Blue', 'Xanh lơ', 'Đỏ', 'Cam', 'Vàng cam', 'Xanh navy', 'Hồng tím', 'Hồng nhạt', 'Xám', 'Xanh da trời', 'Tím nhạt'],
+      bgNames: ['Đen', 'Trắng', 'Vàng', 'Xanh lá', 'Xanh Blue', 'Xanh lơ', 'Đỏ', 'Cam', 'Vàng cam', 'Xanh navy', 'Hồng tím', 'Hồng nhạt', 'Xám', 'Xanh da trời', 'Tím nhạt', 'Không có màu nền'],
       fgNames: ['Đen', 'Trắng', 'Vàng', 'Xanh lá', 'Xanh Blue', 'Đỏ', 'Cam', 'Vàng cam', 'Xanh chàm']
     },
     ja: {
@@ -599,7 +601,7 @@ h1,h2{margin:0}
       sizeLbl: '選択中の枠内のサイズ', fullW: '横いっぱい', szReset: 'サイズを70%に戻す', fullH: '縦いっぱい', qCustom: 'カスタム', posHint: 'ポイントをクリックして、左・右・上・下・角・中央に配置します。', an: ['左上', '上', '右上', '左', '中央', '右', '左下', '下', '右下'], allLbl: 'すべての入力枠を拡大縮小', gsReset: '100%に戻す', wLbl: '横', hLbl: '縦', linkLbl: '縦横比を固定', fgLocked: '（画像には適用されません）',
       sec4: '3. ファイル出力', fmtLbl: 'ファイル形式', resLbl: '解像度', export: 'ファイル出力', done: 'ファイルを出力しました：', fail: 'ファイルを出力できませんでした。もう一度お試しください。',
       grid: function (r, c, n) { return r + '行 × ' + c + '列 = ' + n + '枠'; },
-      bgNames: ['黒', '白', '黄色', '緑', '青', '水色', '赤', 'オレンジ', '山吹色', '紺', 'マゼンタ', '薄いピンク', 'グレー', '空色', '薄紫'],
+      bgNames: ['黒', '白', '黄色', '緑', '青', '水色', '赤', 'オレンジ', '山吹色', '紺', 'マゼンタ', '薄いピンク', 'グレー', '空色', '薄紫', '背景なし'],
       fgNames: ['黒', '白', '黄色', '緑', '青', '赤', 'オレンジ', '山吹色', '藍色']
     }
   };
@@ -709,8 +711,7 @@ h1,h2{margin:0}
     var shp = !dpr && st.res <= 24, snap = shp && st.shSnap, cw0 = cw, ch0 = ch;
     ctx.save();
     ctx.clearRect(0, 0, S, S);
-    ctx.fillStyle = st.bg;
-    ctx.fillRect(0, 0, S, S);
+    if (st.bg !== 'transparent') { ctx.fillStyle = st.bg; ctx.fillRect(0, 0, S, S); }
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     for (i = 0; i < n; i++) {
@@ -842,7 +843,7 @@ h1,h2{margin:0}
     box.innerHTML = '';
     colors.forEach(function (hex, i) {
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'sw'; b.style.background = hex;
+      b.type = 'button'; b.className = 'sw' + (hex === 'transparent' ? ' none' : ''); if (hex !== 'transparent') b.style.background = hex;
       b.setAttribute('aria-label', names[i]); b.title = names[i];
       b.setAttribute('aria-pressed', st[key].toLowerCase() === hex.toLowerCase() ? 'true' : 'false');
       b.disabled = !!locked;
@@ -902,7 +903,7 @@ h1,h2{margin:0}
 
     renderSwatches($('bgSw'), BG, t.bgNames, 'bg', false);
     renderSwatches($('fgSw'), FG, t.fgNames, 'fg', isImg);
-    $('bgColor').value = st.bg.toLowerCase(); $('fgColor').value = st.fg.toLowerCase();
+    if (st.bg !== 'transparent') $('bgColor').value = st.bg.toLowerCase(); $('fgColor').value = st.fg.toLowerCase();
     $('boldOn').checked = st.bold; $('boldLv').value = st.boldLv; $('boldLv').disabled = !st.bold; $('boldReset').disabled = !st.bold; $('boldLvv').parentNode.classList.toggle('off', !st.bold);
     $('boldLvv').textContent = st.boldLv + '%';
     $('fgColor').disabled = isImg; $('fgPip').disabled = isImg || !hasPip; $('bgPip').disabled = !hasPip;
@@ -1126,7 +1127,7 @@ h1,h2{margin:0}
     p.tab = p.opm === 'crop' ? 'crop' : 'color';
     p.erase = p.opm === 'erase'; p.move = p.opm === 'move'; p.pick = p.opm === 'remove' || p.opm === 'bright';
     vp.style.width = vp.style.height = p.vp + 'px';
-    vp.style.background = $('onBg').checked ? st.bg : '';
+    vp.style.background = ($('onBg').checked && st.bg !== 'transparent') ? st.bg : '';
     $('cropHelp').style.width = p.vp + 'px';
     var fszw = Math.round(p.fw * p.fz), fszh = Math.round(p.fh * p.fz);
     fr.style.left = Math.round((p.vp - fszw) / 2) + 'px'; fr.style.top = Math.round((p.vp - fszh) / 2) + 'px'; fr.style.width = fszw + 'px'; fr.style.height = fszh + 'px';
@@ -1342,7 +1343,8 @@ h1,h2{margin:0}
       o = 54 + (h - 1 - y) * rowSize;
       for (x = 0; x < w; x++) {
         s = (y * w + x) * 4;
-        u8[o++] = data[s + 2]; u8[o++] = data[s + 1]; u8[o++] = data[s];
+        var al = data[s + 3] / 255;
+        u8[o++] = Math.round(data[s + 2] * al + 255 * (1 - al)); u8[o++] = Math.round(data[s + 1] * al + 255 * (1 - al)); u8[o++] = Math.round(data[s] * al + 255 * (1 - al));
       }
     }
     return new Blob([buf], { type: 'image/bmp' });
