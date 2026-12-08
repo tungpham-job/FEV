@@ -2,9 +2,11 @@
 Imports System.Drawing.Drawing2D
 Imports System.IO
 Imports System.Runtime.InteropServices
+Imports System.Threading
 Imports System.Windows.Forms
 Imports VbaSync.Controls
 Imports VbaSync.Core
+Imports VbaSync.Hosts
 
 Namespace Forms
 
@@ -23,6 +25,10 @@ Namespace Forms
         Private _current As FileEntry
         Private _excelMode As Boolean = True
         Private _rebuilding As Boolean
+        Private _filePath As String = ""
+        Private _dirPath As String = ""
+        Private _recent As RecentList
+        Private _busy As Boolean
 
         ' Header
         Private _btnExcel As RoundButton
@@ -191,11 +197,8 @@ Namespace Forms
             AddHandler _btnFileChange.Click, Sub() ShowRecentMenu(_fileMenu, _btnFileChange, True)
             AddHandler _btnDirChange.Click, Sub() ShowRecentMenu(_dirMenu, _btnDirChange, False)
             AddHandler _btnDirOpen.Click, AddressOf OnOpenDir
-            AddHandler _btnExport.Click, Sub() SetMessage("Export chưa làm (giai đoạn 2)")
+            AddHandler _btnExport.Click, Sub() StartExport()
             AddHandler _btnImport.Click, Sub() SetMessage("Import chưa làm (giai đoạn 4)")
-
-            BuildRecentMenu(_fileMenu, {"D:\FEV\Tools\Attendance.xlsm", "D:\FEV\Tools\Report.xlam"}, True)
-            BuildRecentMenu(_dirMenu, {"D:\FEV\Tools\src\Attendance", "D:\FEV\Tools\src\Report"}, False)
             Return t
         End Function
 
@@ -278,6 +281,7 @@ Namespace Forms
             AddHandler _btnSelAll.Click, Sub() ApplyCheck(Function(en) True)
             AddHandler _btnSelNone.Click, Sub() ApplyCheck(Function(en) False)
             AddHandler _btnRefresh.Click, Sub()
+                                              If _dirPath.Length > 0 Then _entries = ExportService.LoadEntries(_dirPath)
                                               RefreshGrid()
                                               SetMessage("Đã làm mới danh sách")
                                           End Sub
@@ -392,7 +396,7 @@ Namespace Forms
             t.Controls.Add(_btnLog, 5, 0)
 
             AddHandler _btnRestore.Click, Sub() SetMessage("Khôi phục backup chưa làm (giai đoạn 4)")
-            AddHandler _btnLog.Click, Sub() SetMessage("Xem log chưa làm")
+            AddHandler _btnLog.Click, Sub() OpenLog()
             Return t
         End Function
 
@@ -407,9 +411,9 @@ Namespace Forms
 
 #End Region
 
-#Region "Menu Gần đây"
+#Region "Menu Gần đây và chọn file"
 
-        Private Sub BuildRecentMenu(menu As ContextMenuStrip, items As String(), isFile As Boolean)
+        Private Sub BuildRecentMenu(menu As ContextMenuStrip, items As IEnumerable(Of String), isFile As Boolean)
             menu.Items.Clear()
             Dim header As New ToolStripMenuItem("Gần đây") With {.Enabled = False}
             menu.Items.Add(header)
@@ -422,34 +426,219 @@ Namespace Forms
             Next
             menu.Items.Add(New ToolStripSeparator())
             Dim other As New ToolStripMenuItem("Chọn khác...") With {.Font = New Font(menu.Font, FontStyle.Bold)}
-            AddHandler other.Click, Sub() SetMessage("Hộp thoại chọn chưa làm (dữ liệu giả)")
+            AddHandler other.Click, Sub() If isFile Then ChooseFile() Else ChooseDir()
             menu.Items.Add(other)
             menu.MinimumSize = New Size(280, 0)
         End Sub
 
         Private Sub ShowRecentMenu(menu As ContextMenuStrip, anchor As Control, isFile As Boolean)
+            If _busy Then Return
+            Dim items As IEnumerable(Of String) =
+                If(isFile, _recent.Pairs.Select(Function(p) p.File), _recent.Pairs.Select(Function(p) p.Dir)).Distinct()
+            BuildRecentMenu(menu, items, isFile)
             menu.Show(anchor, New Point(anchor.Width - Math.Max(menu.Width, 280), anchor.Height + 4))
         End Sub
 
         Private Sub PickRecent(path As String, isFile As Boolean)
             If isFile Then
-                SetFileCard(path)
+                Dim pair As RecentPair = _recent.FindByFile(path)
+                _filePath = path
+                _dirPath = If(pair IsNot Nothing, pair.Dir, DefaultDirFor(path))
             Else
-                SetDirCard(path)
+                _dirPath = path
             End If
-            SetMessage("Đã chọn " & path & " (dữ liệu giả)")
+            ApplyPaths()
         End Sub
 
+        Private Shared Function DefaultDirFor(filePath As String) As String
+            Return IO.Path.Combine(IO.Path.GetDirectoryName(filePath), "src", IO.Path.GetFileNameWithoutExtension(filePath))
+        End Function
+
+        Private Sub ChooseFile()
+            Using dlg As New OpenFileDialog() With {
+                .Title = "Chọn file VBA", .Filter = "File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|Tất cả file|*.*"
+            }
+                If _filePath.Length > 0 Then dlg.InitialDirectory = IO.Path.GetDirectoryName(_filePath)
+                If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
+                Dim pair As RecentPair = _recent.FindByFile(dlg.FileName)
+                _filePath = dlg.FileName
+                _dirPath = If(pair IsNot Nothing, pair.Dir, DefaultDirFor(dlg.FileName))
+                ApplyPaths()
+            End Using
+        End Sub
+
+        Private Sub ChooseDir()
+            Using dlg As New FolderBrowserDialog() With {.Description = "Chọn thư mục code", .ShowNewFolderButton = True}
+                If _dirPath.Length > 0 AndAlso Directory.Exists(_dirPath) Then dlg.SelectedPath = _dirPath
+                If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
+                _dirPath = dlg.SelectedPath
+                ApplyPaths()
+            End Using
+        End Sub
+
+        Private Sub ApplyPaths()
+            SetFileCard(_filePath)
+            SetDirCard(_dirPath)
+            _entries = ExportService.LoadEntries(_dirPath)
+            _current = Nothing
+            RefreshGrid()
+            Dim m As Manifest = If(_dirPath.Length > 0, Manifest.Load(_dirPath), Nothing)
+            If m IsNot Nothing Then
+                SetMessage("Sẵn sàng · Export lần cuối " & FormatTime(m.ExportedAt))
+            ElseIf _filePath.Length > 0 Then
+                SetMessage("Sẵn sàng · Chưa export lần nào")
+            Else
+                SetMessage("Chưa chọn file VBA")
+            End If
+        End Sub
+
+        Private Shared Function FormatTime(stamp As String) As String
+            Dim d As DateTime
+            If DateTime.TryParse(stamp, d) Then Return d.ToString("HH:mm")
+            Return "?"
+        End Function
+
         Private Sub SetFileCard(path As String)
-            _cardFile.Title = IO.Path.GetFileName(path)
-            _cardFile.SubPath = IO.Path.GetDirectoryName(path)
+            If path.Length = 0 Then
+                _cardFile.Title = "Chưa chọn file"
+                _cardFile.SubPath = ""
+            Else
+                _cardFile.Title = IO.Path.GetFileName(path)
+                _cardFile.SubPath = IO.Path.GetDirectoryName(path)
+            End If
         End Sub
 
         Private Sub SetDirCard(path As String)
+            If path.Length = 0 Then
+                _cardDir.Title = "Chưa chọn thư mục"
+                _cardDir.SubPath = ""
+                Return
+            End If
             Dim parts As String() = path.TrimEnd("\"c).Split("\"c)
             Dim n As Integer = parts.Length
             _cardDir.Title = If(n >= 2, parts(n - 2) & "\" & parts(n - 1), path)
             _cardDir.SubPath = path
+        End Sub
+
+#End Region
+
+#Region "Export"
+
+        Private Sub SetBusy(busy As Boolean)
+            _busy = busy
+            _btnExport.Enabled = Not busy
+            _btnFileChange.Enabled = Not busy
+            _btnDirChange.Enabled = Not busy
+            _btnExcel.Enabled = Not busy
+            _btnCad.Enabled = Not busy
+            Cursor = If(busy, Cursors.AppStarting, Cursors.Default)
+        End Sub
+
+        Private Sub StartExport()
+            If _busy Then Return
+            If Not _excelMode Then
+                SetMessage("CAD chưa làm (giai đoạn 6)")
+                Return
+            End If
+            If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
+                SetMessage("Hãy chọn file VBA và thư mục code trước")
+                Return
+            End If
+            Dim ext As String = IO.Path.GetExtension(_filePath).ToLowerInvariant()
+            If ext <> ".xlsm" AndAlso ext <> ".xlam" Then
+                SetMessage("Chỉ hỗ trợ file .xlsm và .xlam")
+                Return
+            End If
+
+            Dim file As String = _filePath
+            Dim outDir As String = _dirPath
+            Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "export_" & Guid.NewGuid().ToString("N"))
+
+            SetBusy(True)
+            SetMessage("Đang export")
+            AppData.Log("Export bắt đầu: " & file & " -> " & outDir)
+
+            Dim worker As New Thread(
+                Sub()
+                    Dim comps As List(Of ExportedComponent) = Nothing
+                    Dim errText As String = Nothing
+                    Try
+                        comps = New ExcelHost().Export(file, tempDir, Sub(msg) PostToUi(Sub() SetMessage(msg)))
+                    Catch ex As HostException
+                        errText = ex.Message
+                    Catch ex As Exception
+                        errText = "Lỗi không mong đợi: " & ex.Message
+                        AppData.Log(ex.ToString())
+                    End Try
+                    PostToUi(Sub() FinishExport(file, outDir, tempDir, comps, errText))
+                End Sub)
+            worker.SetApartmentState(ApartmentState.STA)
+            worker.IsBackground = False
+            worker.Start()
+        End Sub
+
+        Private Sub PostToUi(action As Action)
+            If IsDisposed OrElse Not IsHandleCreated Then Return
+            BeginInvoke(action)
+        End Sub
+
+        Private Sub FinishExport(file As String, outDir As String, tempDir As String,
+                                 comps As List(Of ExportedComponent), errText As String)
+            Try
+                If errText IsNot Nothing Then
+                    AppData.Log("Export thất bại: " & errText.Replace(vbCrLf, " "))
+                    SetMessage("Export thất bại")
+                    MessageBox.Show(Me, errText, "Export thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                    Return
+                End If
+
+                Dim plan As ExportService.Plan = ExportService.Prepare(file, tempDir, outDir, comps)
+                If plan.Overwrites.Count > 0 Then
+                    Dim shown As IEnumerable(Of String) = plan.Overwrites.Take(10)
+                    Dim more As String = If(plan.Overwrites.Count > 10, vbCrLf & "... và " & (plan.Overwrites.Count - 10) & " file khác", "")
+                    Dim ask As DialogResult = MessageBox.Show(Me,
+                        "Các file sau trong thư mục code đã bị sửa và sẽ bị ghi đè bằng code trong file VBA:" & vbCrLf & vbCrLf &
+                        String.Join(vbCrLf, shown) & more & vbCrLf & vbCrLf & "Tiếp tục export?",
+                        "Xác nhận ghi đè", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)
+                    If ask <> DialogResult.Yes Then
+                        AppData.Log("Export bị hủy vì không đồng ý ghi đè")
+                        SetMessage("Đã hủy export")
+                        Return
+                    End If
+                End If
+
+                ExportService.Commit(plan)
+                _recent.Add(file, outDir)
+                _entries = ExportService.LoadEntries(outDir)
+                _current = Nothing
+                RefreshGrid()
+                SetMessage("Đã export " & comps.Count & " component lúc " & DateTime.Now.ToString("HH:mm"))
+                AppData.Log("Export xong: " & comps.Count & " component, ghi đè " & plan.Overwrites.Count & " file")
+            Catch ex As Exception
+                AppData.Log(ex.ToString())
+                SetMessage("Export thất bại")
+                MessageBox.Show(Me, "Không ghi được vào thư mục code:" & vbCrLf & ex.Message, "Export thất bại",
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Finally
+                ExportService.CleanTemp(tempDir)
+                SetBusy(False)
+            End Try
+        End Sub
+
+        Private Sub OpenLog()
+            If File.Exists(AppData.LogPath) Then
+                Process.Start("notepad.exe", """" & AppData.LogPath & """")
+            Else
+                SetMessage("Chưa có log")
+            End If
+        End Sub
+
+        Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
+            If _busy Then
+                e.Cancel = True
+                SetMessage("Đang export, vui lòng đợi xong rồi đóng")
+            End If
+            MyBase.OnFormClosing(e)
         End Sub
 
 #End Region
@@ -464,12 +653,12 @@ Namespace Forms
             _current = Nothing
 
             If excel Then
-                _entries = SampleData.Create()
-                _current = _entries(0)
-                SetFileCard("D:\FEV\Tools\Attendance.xlsm")
-                SetDirCard("D:\FEV\Tools\src\Attendance")
-                RefreshGrid()
-                SetMessage("Sẵn sàng · Export lần cuối 12:30")
+                If _recent Is Nothing Then _recent = RecentList.Load()
+                If _filePath.Length = 0 AndAlso _recent.Pairs.Count > 0 Then
+                    _filePath = _recent.Pairs(0).File
+                    _dirPath = _recent.Pairs(0).Dir
+                End If
+                ApplyPaths()
             Else
                 _entries = New List(Of FileEntry)()
                 _cardFile.Title = "Chưa chọn file"
@@ -480,6 +669,7 @@ Namespace Forms
                 SetMessage("CAD chưa làm (giai đoạn 6)")
             End If
         End Sub
+
 
         Private Function Matches(entry As FileEntry) As Boolean
             Dim q As String = _txtSearch.Text.Trim()
