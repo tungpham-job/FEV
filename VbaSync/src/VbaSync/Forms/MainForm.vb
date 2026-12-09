@@ -556,6 +556,8 @@ Namespace Forms
             _btnCad.Enabled = Not busy
             _btnRestore.Enabled = Not busy
             Cursor = If(busy, Cursors.AppStarting, Cursors.Default)
+            ' Phím Enter gửi tới cửa sổ này (lúc nhập mật khẩu) sẽ kích hoạt nút đang có focus, ví dụ nút Mở
+            If busy Then ActiveControl = _grid
             If busy Then _btnImport.Enabled = False Else UpdateSummary()
             ShowMessage()
         End Sub
