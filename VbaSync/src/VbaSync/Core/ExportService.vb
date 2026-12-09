@@ -73,19 +73,52 @@ Namespace Core
             End Try
         End Sub
 
-        ''' <summary>Danh sách file cho màn hình chính, đọc từ manifest. Giai đoạn 2 chưa tính trạng thái nên đều là Không đổi.</summary>
+        Private Shared ReadOnly CodeExtensions As String() = {".bas", ".cls", ".frm"}
+
+        ''' <summary>
+        ''' Danh sách file cho màn hình chính: so file trong thư mục với hash trong manifest.
+        ''' Không đổi (hash giống), Đã sửa (hash khác), Mới (có trong thư mục, chưa có trong manifest),
+        ''' Đã xóa (có trong manifest, mất trong thư mục).
+ ''' Không so với code trong Excel (đã thử hash vbaProject.bin nhưng đổi sau mỗi lần lưu file nên bỏ),
+        ''' nên không có Xung đột và Cần export lại.
+        ''' </summary>
         Public Shared Function LoadEntries(dir As String) As List(Of FileEntry)
             Dim list As New List(Of FileEntry)()
             Dim m As Manifest = Manifest.Load(dir)
             If m Is Nothing Then Return list
+
+            Dim known As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
             For Each e As ManifestEntry In m.Entries
+                known.Add(e.File)
                 Dim p As String = Path.Combine(dir, e.File)
-                If Not File.Exists(p) Then Continue For
-                list.Add(New FileEntry With {
-                    .Name = e.File, .TypeName = e.TypeName, .Status = FileStatus.Unchanged,
-                    .ModifiedAt = File.GetLastWriteTime(p).ToString("HH:mm"), .Lines = e.Lines
-                })
+                Dim en As New FileEntry With {.Name = e.File, .TypeName = e.TypeName, .Lines = e.Lines}
+                If Not File.Exists(p) Then
+                    en.Status = FileStatus.Deleted
+                    en.ModifiedAt = "—"
+                Else
+                    Dim text As String = Normalizer.ReadNormalized(p)
+                    en.Lines = Normalizer.CountLines(text)
+                    en.ModifiedAt = File.GetLastWriteTime(p).ToString("HH:mm")
+                    en.Status = If(String.Equals(Normalizer.HashText(text), e.Sha256, StringComparison.OrdinalIgnoreCase),
+                                   FileStatus.Unchanged, FileStatus.Modified)
+                End If
+                list.Add(en)
             Next
+
+            If Directory.Exists(dir) Then
+                For Each p As String In Directory.GetFiles(dir).OrderBy(Function(x) x, StringComparer.OrdinalIgnoreCase)
+                    Dim name As String = Path.GetFileName(p)
+                    If known.Contains(name) Then Continue For
+                    Dim ext As String = Path.GetExtension(p).ToLowerInvariant()
+                    If Array.IndexOf(CodeExtensions, ext) < 0 Then Continue For
+                    Dim text As String = Normalizer.ReadNormalized(p)
+                    list.Add(New FileEntry With {
+                        .Name = name, .Status = FileStatus.NewFile,
+                        .TypeName = If(ext = ".bas", "Module", If(ext = ".frm", "UserForm", "Class")),
+                        .ModifiedAt = File.GetLastWriteTime(p).ToString("HH:mm"), .Lines = Normalizer.CountLines(text)
+                    })
+                Next
+            End If
             Return list
         End Function
     End Class

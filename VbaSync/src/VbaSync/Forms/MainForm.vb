@@ -770,7 +770,6 @@ Namespace Forms
             _cntNew.Text = _entries.Where(Function(x) x.Status = FileStatus.NewFile).Count().ToString()
             Dim conflicts As List(Of FileEntry) = _entries.Where(Function(x) x.Status = FileStatus.Conflict).ToList()
             _cntBad.Text = conflicts.Count.ToString()
-
             Dim ticked As Integer = _entries.Where(Function(x) x.Checked).Count()
             _btnImport.Text = "← Import (" & ticked & ")"
             _btnImport.Enabled = ticked > 0

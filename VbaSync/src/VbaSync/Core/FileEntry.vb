@@ -9,6 +9,8 @@ Namespace Core
         Conflict
         ' Giai đoạn 3 mới quyết định màu và cách hiển thị, giai đoạn 1 chưa dùng
         NeedExport
+        ''' <summary>Có trong manifest nhưng file đã mất khỏi thư mục code.</summary>
+        Deleted
     End Enum
 
     Public Class FileEntry
@@ -37,6 +39,7 @@ Namespace Core
                 Case FileStatus.NewFile : Return NewFile
                 Case FileStatus.Conflict : Return Conflict
                 Case FileStatus.NeedExport : Return NeedExport
+                Case FileStatus.Deleted : Return Deleted
                 Case Else : Return Unchanged
             End Select
         End Function
@@ -45,6 +48,7 @@ Namespace Core
         Private Shared ReadOnly Modified As New StatusStyle("Đã sửa", "#8A4300", "#FDEFD9")
         Private Shared ReadOnly NewFile As New StatusStyle("Mới", "#0A4F96", "#E1EEFB")
         Private Shared ReadOnly Conflict As New StatusStyle("Xung đột", "#A1131F", "#FDE3E5")
+        Private Shared ReadOnly Deleted As New StatusStyle("Đã xóa", "#6B7280", "#E5E7EB")
         ' Màu tạm, chờ quyết định ở giai đoạn 3
         Private Shared ReadOnly NeedExport As New StatusStyle("Cần export lại", "#5B2A86", "#EFE6FA")
     End Class
