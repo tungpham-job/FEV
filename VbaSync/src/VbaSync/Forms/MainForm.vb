@@ -624,7 +624,7 @@ Namespace Forms
                 If errText IsNot Nothing Then
                     AppData.Log("Export thất bại: " & errText.Replace(vbCrLf, " "))
                     SetMessage("Export thất bại")
-                    MessageBox.Show(Me, errText, "Export thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                    MessageDialog.Show(Me, errText, "Export thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     Return
                 End If
 
@@ -632,7 +632,7 @@ Namespace Forms
                 If plan.Overwrites.Count > 0 Then
                     Dim shown As IEnumerable(Of String) = plan.Overwrites.Take(10)
                     Dim more As String = If(plan.Overwrites.Count > 10, vbCrLf & "... và " & (plan.Overwrites.Count - 10) & " file khác", "")
-                    Dim ask As DialogResult = MessageBox.Show(Me,
+                    Dim ask As DialogResult = MessageDialog.Show(Me,
                         "Các file sau trong thư mục code đã bị sửa và sẽ bị ghi đè bằng code trong file VBA:" & vbCrLf & vbCrLf &
                         String.Join(vbCrLf, shown) & more & vbCrLf & vbCrLf & "Tiếp tục export?",
                         "Xác nhận ghi đè", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)
@@ -653,7 +653,7 @@ Namespace Forms
             Catch ex As Exception
                 AppData.Log(ex.ToString())
                 SetMessage("Export thất bại")
-                MessageBox.Show(Me, "Không ghi được vào thư mục code:" & vbCrLf & ex.Message, "Export thất bại",
+                MessageDialog.Show(Me, "Không ghi được vào thư mục code:" & vbCrLf & ex.Message, "Export thất bại",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Finally
                 ExportService.CleanTemp(tempDir)
@@ -689,7 +689,7 @@ Namespace Forms
             Catch ex As Exception
                 AppData.Log(ex.ToString())
                 SetMessage("Import thất bại")
-                MessageBox.Show(Me, "Không đọc được file trong thư mục code:" & vbCrLf & ex.Message, "Import thất bại",
+                MessageDialog.Show(Me, "Không đọc được file trong thư mục code:" & vbCrLf & ex.Message, "Import thất bại",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning)
                 ExportService.CleanTemp(tempDir)
                 Return
@@ -758,7 +758,7 @@ Namespace Forms
             sb.AppendLine().AppendLine(If(doBackup, "File VBA sẽ được backup trước khi import.", "Không backup (đang tắt tùy chọn Backup)."))
             sb.Append("Tiếp tục?")
 
-            Return MessageBox.Show(Me, sb.ToString(), "Xác nhận import", MessageBoxButtons.YesNo,
+            Return MessageDialog.Show(Me, sb.ToString(), "Xác nhận import", MessageBoxButtons.YesNo,
                                    If(plan.Lossy.Count > 0, MessageBoxIcon.Warning, MessageBoxIcon.Question),
                                    MessageBoxDefaultButton.Button2) = DialogResult.Yes
         End Function
@@ -769,7 +769,7 @@ Namespace Forms
                 If errText IsNot Nothing Then
                     AppData.Log("Import thất bại: " & errText.Replace(vbCrLf, " "))
                     SetMessage("Import thất bại")
-                    MessageBox.Show(Me, errText & vbCrLf & vbCrLf & "File VBA gốc chưa bị thay đổi.", "Import thất bại",
+                    MessageDialog.Show(Me, errText & vbCrLf & vbCrLf & "File VBA gốc chưa bị thay đổi.", "Import thất bại",
                                     MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     Return
                 End If
@@ -777,7 +777,7 @@ Namespace Forms
                 If modified Is Nothing OrElse Not IO.File.Exists(modified) OrElse New FileInfo(modified).Length = 0 Then
                     AppData.Log("Import thất bại: không có bản sao đã lưu")
                     SetMessage("Import thất bại")
-                    MessageBox.Show(Me, "Không tạo được bản sao đã import." & vbCrLf & "File VBA gốc chưa bị thay đổi.",
+                    MessageDialog.Show(Me, "Không tạo được bản sao đã import." & vbCrLf & "File VBA gốc chưa bị thay đổi.",
                                     "Import thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     Return
                 End If
@@ -787,7 +787,7 @@ Namespace Forms
                 Catch ex As Exception
                     AppData.Log("Không ghi đè file gốc: " & ex.Message)
                     SetMessage("Import thất bại")
-                    MessageBox.Show(Me, "Không ghi được vào file VBA (đang mở ở chương trình khác?):" & vbCrLf & ex.Message,
+                    MessageDialog.Show(Me, "Không ghi được vào file VBA (đang mở ở chương trình khác?):" & vbCrLf & ex.Message,
                                     "Import thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     Return
                 End Try
@@ -807,7 +807,7 @@ Namespace Forms
             Catch ex As Exception
                 AppData.Log(ex.ToString())
                 SetMessage("Import thất bại")
-                MessageBox.Show(Me, "Lỗi sau khi import:" & vbCrLf & ex.Message, "Import thất bại",
+                MessageDialog.Show(Me, "Lỗi sau khi import:" & vbCrLf & ex.Message, "Import thất bại",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Finally
                 ExportService.CleanTemp(tempDir)
@@ -837,7 +837,7 @@ Namespace Forms
             Dim target As String = _filePath
             Dim names As String = If(String.Equals(chosen.FileName, IO.Path.GetFileName(target), StringComparison.OrdinalIgnoreCase),
                                      "", vbCrLf & "Lưu ý: bản backup là file " & chosen.FileName & ", sẽ ghi đè lên " & IO.Path.GetFileName(target) & ".")
-            Dim ask As DialogResult = MessageBox.Show(Me,
+            Dim ask As DialogResult = MessageDialog.Show(Me,
                 "Ghi đè " & target & " bằng bản backup lúc " & chosen.Time.ToString("yyyy-MM-dd HH:mm:ss") & "?" & vbCrLf & vbCrLf &
                 "Trạng thái hiện tại của file sẽ được backup trước, nên vẫn quay lại được." & names,
                 "Xác nhận khôi phục", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)
@@ -856,7 +856,7 @@ Namespace Forms
             Catch ex As Exception
                 AppData.Log(ex.ToString())
                 SetMessage("Khôi phục thất bại")
-                MessageBox.Show(Me, "Không khôi phục được (file đang mở ở chương trình khác?):" & vbCrLf & ex.Message,
+                MessageDialog.Show(Me, "Không khôi phục được (file đang mở ở chương trình khác?):" & vbCrLf & ex.Message,
                                 "Khôi phục thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             End Try
         End Sub
