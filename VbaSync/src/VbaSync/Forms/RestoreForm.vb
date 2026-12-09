@@ -17,7 +17,7 @@ Namespace Forms
             Text = "Khôi phục backup"
             Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
-            Font = New Font("Arial", 9.75F)
+            Font = New Font(Loc.FontName, 9.75F)
             BackColor = Palette.Bg
             ForeColor = Palette.Ink
             FormBorderStyle = FormBorderStyle.FixedDialog
@@ -30,7 +30,7 @@ Namespace Forms
 
             Dim title As New Label() With {
                 .Text = "Chọn bản backup để khôi phục", .AutoSize = True, .Location = New Point(22, 18),
-                .Font = New Font("Arial", 12.0F, FontStyle.Bold)
+                .Font = New Font(Loc.FontName, 12.0F, FontStyle.Bold)
             }
 
             _list.View = View.Details
@@ -62,6 +62,10 @@ Namespace Forms
             AddHandler _list.DoubleClick, Sub() Accept()
 
             Controls.AddRange(New Control() {title, _list, _ok, cancel})
+            Loc.Apply(Me)
+            For Each col As ColumnHeader In _list.Columns
+                col.Text = Loc.T(col.Text)
+            Next
         End Sub
 
         Private Sub Accept()

@@ -21,10 +21,10 @@ Namespace Controls
                      ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or
                      ControlStyles.Selectable Or ControlStyles.SupportsTransparentBackColor, True)
             BackColor = Color.Transparent
-            Font = New Font("Arial", 9.75F)
+            Font = New Font(Core.Loc.FontName, 9.75F)
             TabStop = True
             Margin = New Padding(0)
-            _caption = caption
+            _caption = Core.Loc.T(caption)
             Me.AccentColor = foreColor
             Me.SelectedBack = selectedBack
             Size = GetPreferredSize(Size.Empty)

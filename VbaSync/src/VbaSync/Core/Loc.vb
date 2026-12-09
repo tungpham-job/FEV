@@ -1,0 +1,434 @@
+﻿Imports System.Drawing
+Imports System.Text
+Imports System.Text.RegularExpressions
+Imports System.Windows.Forms
+
+Namespace Core
+
+    ''' <summary>
+    ''' Dịch giao diện sang tiếng Nhật. Mã nguồn vẫn viết bằng tiếng Việt; chuỗi được dịch ở nơi hiển thị.
+    ''' Bảng dịch: khóa là câu tiếng Việt, {0} {1}... là phần thay đổi (tên file, số lượng...).
+    ''' Dịch từng dòng; nếu cả dòng không khớp thì thử tách theo " · " rồi theo câu (". ").
+    ''' </summary>
+    Public Module Loc
+
+        Private _ja As Boolean?
+
+        ' Chốt ngôn ngữ lúc khởi động: đổi ngôn ngữ trong Cài đặt chỉ có hiệu lực sau khi mở lại, giao diện không bị lẫn hai thứ tiếng
+        Public ReadOnly Property IsJa As Boolean
+            Get
+                If Not _ja.HasValue Then _ja = (AppSettings.Current.Language = "ja")
+                Return _ja.Value
+            End Get
+        End Property
+
+        Private _fontName As String
+
+        ''' <summary>Font giao diện: Arial cho tiếng Việt, font tiếng Nhật của Windows cho tiếng Nhật.</summary>
+        Public ReadOnly Property FontName As String
+            Get
+                If _fontName Is Nothing Then
+                    _fontName = "Arial"
+                    If IsJa Then
+                        For Each name As String In {"Yu Gothic UI", "Meiryo UI", "MS UI Gothic"}
+                            If FontFamily.Families.Any(Function(f) f.Name = name) Then
+                                _fontName = name
+                                Exit For
+                            End If
+                        Next
+                    End If
+                End If
+                Return _fontName
+            End Get
+        End Property
+
+        Private Class Pattern
+            Public Rx As Regex
+            Public Ja As String
+            Public Weight As Integer
+        End Class
+
+        Private ReadOnly _exact As New Dictionary(Of String, String)(StringComparer.Ordinal)
+        Private ReadOnly _patterns As New List(Of Pattern)
+        Private ReadOnly _cache As New Dictionary(Of String, String)(StringComparer.Ordinal)
+        Private _loaded As Boolean
+
+        ''' <summary>Dịch một chuỗi (có thể nhiều dòng). Tiếng Việt hoặc chuỗi không có trong bảng thì giữ nguyên.</summary>
+        Public Function T(s As String) As String
+            If String.IsNullOrEmpty(s) OrElse Not IsJa Then Return s
+            EnsureLoaded()
+            Dim hit As String = Nothing
+            If _cache.TryGetValue(s, hit) Then Return hit
+            Dim lines As String() = s.Replace(vbCrLf, vbLf).Split(ControlChars.Lf)
+            For i As Integer = 0 To lines.Length - 1
+                lines(i) = TLine(lines(i))
+            Next
+            hit = String.Join(vbCrLf, lines)
+            _cache(s) = hit
+            Return hit
+        End Function
+
+        ''' <summary>Dịch tất cả Label, CheckBox, nút, tiêu đề form và tiêu đề cột bảng trong cây control (gọi một lần sau khi dựng giao diện).</summary>
+        Public Sub Apply(root As Control)
+            If Not IsJa Then Return
+            If TypeOf root Is Form OrElse TypeOf root Is Label OrElse TypeOf root Is ButtonBase Then
+                root.Text = T(root.Text)
+            End If
+            Dim grid As DataGridView = TryCast(root, DataGridView)
+            If grid IsNot Nothing Then
+                For Each col As DataGridViewColumn In grid.Columns
+                    col.HeaderText = T(col.HeaderText)
+                Next
+            End If
+            For Each c As Control In root.Controls
+                Apply(c)
+            Next
+        End Sub
+
+        Private Function TLine(line As String) As String
+            Dim core As String = line.Trim()
+            If core.Length = 0 Then Return line
+            Dim lead As String = line.Substring(0, line.Length - line.TrimStart().Length)
+
+            Dim r As String = Match(core)
+            If r Is Nothing AndAlso core.Contains(" · ") Then
+                Dim parts As String() = core.Split(New String() {" · "}, StringSplitOptions.None)
+                Dim any As Boolean = False
+                For i As Integer = 0 To parts.Length - 1
+                    Dim m As String = Match(parts(i))
+                    If m Is Nothing Then m = BySentence(parts(i))
+                    If m IsNot Nothing Then parts(i) = m : any = True
+                Next
+                If any Then r = String.Join(" · ", parts)
+            End If
+            If r Is Nothing Then r = BySentence(core)
+            If r Is Nothing Then Return line
+            Return lead & r
+        End Function
+
+        ' Dòng gồm nhiều câu: dịch từng câu, câu nào không có trong bảng thì giữ nguyên
+        Private Function BySentence(core As String) As String
+            Dim sentences As String() = Regex.Split(core, "(?<=\.) (?=\p{Lu})")
+            If sentences.Length < 2 Then Return Nothing
+            Dim any As Boolean = False
+            For i As Integer = 0 To sentences.Length - 1
+                Dim m As String = Match(sentences(i))
+                If m IsNot Nothing Then sentences(i) = m : any = True
+            Next
+            If Not any Then Return Nothing
+            Return String.Concat(sentences)
+        End Function
+
+        Private Function Match(core As String) As String
+            Dim ja As String = Nothing
+            If _exact.TryGetValue(core, ja) Then Return ja
+            For Each p As Pattern In _patterns
+                Dim m As System.Text.RegularExpressions.Match = p.Rx.Match(core)
+                If Not m.Success Then Continue For
+                Dim res As String = p.Ja
+                For g As Integer = 1 To m.Groups.Count - 1
+                    res = res.Replace("{" & (g - 1) & "}", TLine(m.Groups(g).Value))
+                Next
+                Return res
+            Next
+            Return Nothing
+        End Function
+
+        Private Sub Add(vi As String, ja As String)
+            If vi.Contains("{0}") Then
+                Dim sb As New StringBuilder("^")
+                Dim weight As Integer = 0
+                Dim pos As Integer = 0
+                Dim holes As MatchCollection = Regex.Matches(vi, "\{\d\}")
+                For Each h As System.Text.RegularExpressions.Match In holes
+                    Dim lit As String = vi.Substring(pos, h.Index - pos)
+                    sb.Append(Regex.Escape(lit))
+                    weight += lit.Length
+                    ' Phần thay đổi không được chứa " · " để dòng dạng "Lines: n · ..." còn được tách theo từng đoạn
+                    sb.Append(If(h.Index + h.Length = vi.Length, "((?:(?! · ).)+)", "((?:(?! · ).)+?)"))
+                    pos = h.Index + h.Length
+                Next
+                Dim tail As String = vi.Substring(pos)
+                sb.Append(Regex.Escape(tail)).Append("$")
+                weight += tail.Length
+                _patterns.Add(New Pattern With {.Rx = New Regex(sb.ToString(), RegexOptions.Singleline), .Ja = ja, .Weight = weight})
+            Else
+                _exact(vi) = ja
+            End If
+        End Sub
+
+        Private Sub EnsureLoaded()
+            If _loaded Then Return
+            _loaded = True
+            Load()
+            _patterns.Sort(Function(a, b) b.Weight.CompareTo(a.Weight))
+        End Sub
+
+        Private Sub Load()
+            ' ===== Cửa sổ chính =====
+            Add("Đồng bộ code Excel VBA", "Excel VBA コード同期")
+            Add("Đồng bộ code CAD VBA", "CAD VBA コード同期")
+            Add("Cài đặt", "設定")
+            Add("Setting", "設定")
+            Add("File VBA", "VBAファイル")
+            Add("Thư mục code", "コードフォルダー")
+            Add("Đổi ▼", "変更 ▼")
+            Add("Mở", "開く")
+            Add("Export →", "エクスポート →")
+            Add("← Import ({0})", "← インポート ({0})")
+            Add("So sánh ngay", "今すぐ比較")
+            Add("Chọn file đã sửa", "変更済みを選択")
+            Add("Chọn tất cả", "すべて選択")
+            Add("Bỏ chọn", "選択解除")
+            Add("Làm mới", "更新")
+            Add("Xem khác biệt", "差分を表示")
+            Add("Tìm tên file...", "ファイル名を検索...")
+            Add("Tất cả", "すべて")
+            Add("Đã sửa", "変更済み")
+            Add("Mới", "新規")
+            Add("Xung đột", "競合")
+            Add("Không đổi", "変更なし")
+            Add("Đã xóa", "削除済み")
+            Add("Cần export lại", "要エクスポート")
+            Add("Chọn", "選択")
+            Add("Tên file", "ファイル名")
+            Add("Loại", "種類")
+            Add("Trạng thái", "状態")
+            Add("Sửa lúc", "更新日時")
+            Add("Dòng", "行数")
+            Add("Khác", "その他")
+            Add("Không có file nào phù hợp", "該当するファイルがありません")
+            Add("Backup trước khi import", "インポート前にバックアップ")
+            Add("Khôi phục backup", "バックアップから復元")
+            Add("Xem log", "ログを表示")
+            Add("Gần đây", "最近使用")
+            Add("Chọn khác...", "その他を選択...")
+            Add("Chọn file VBA", "VBAファイルを選択")
+            Add("Chọn thư mục code", "コードフォルダーを選択")
+            Add("File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|Tất cả file|*.*", "VBA付きExcelファイル (*.xlsm;*.xlam)|*.xlsm;*.xlam|すべてのファイル|*.*")
+            Add("File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*", "CADのVBAファイル (*.dvb)|*.dvb|すべてのファイル|*.*")
+            Add("Chưa chọn file", "ファイル未選択")
+            Add("Chưa chọn thư mục", "フォルダー未選択")
+            Add("Đã làm mới danh sách", "一覧を更新しました")
+            Add("Sẵn sàng", "準備完了")
+            Add("Export lần cuối {0}", "前回のエクスポート {0}")
+            Add("Chưa export lần nào", "エクスポート履歴なし")
+            Add("Chưa chọn file VBA", "VBAファイルが未選択です")
+            Add("Hãy chọn file VBA và thư mục code trước", "先にVBAファイルとコードフォルダーを選択してください")
+            Add("Chỉ hỗ trợ file .xlsm và .xlam", ".xlsm と .xlam のみ対応しています")
+            Add("Chế độ CAD chỉ hỗ trợ file .dvb", "CADモードは .dvb のみ対応しています")
+            Add("Đang export", "エクスポート中")
+            Add("Đang import", "インポート中")
+            Add("Đang backup", "バックアップ中")
+            Add("Lỗi không mong đợi: {0}", "予期しないエラー：{0}")
+            Add("Export thất bại", "エクスポートに失敗しました")
+            Add("Import thất bại", "インポートに失敗しました")
+            Add("Khôi phục thất bại", "復元に失敗しました")
+            Add("... và {0} file khác", "… 他 {0} 件")
+            Add("Các file sau trong thư mục code đã bị sửa và sẽ bị ghi đè bằng code trong file VBA:", "コードフォルダー内の次のファイルは変更されており、VBAファイルのコードで上書きされます：")
+            Add("Tiếp tục export?", "エクスポートを続行しますか？")
+            Add("Xác nhận ghi đè", "上書きの確認")
+            Add("Đã hủy export", "エクスポートを中止しました")
+            Add("Đã export {0} component lúc {1}", "{0} 個のコンポーネントをエクスポートしました（{1}）")
+            Add("Không ghi được vào thư mục code:", "コードフォルダーに書き込めません：")
+            Add("Không đọc được file trong thư mục code:", "コードフォルダー内のファイルを読み込めません：")
+            Add("Import dừng, có file không hợp lệ", "インポートを中止しました（無効なファイルあり）")
+            Add("Không import được vì có file không hợp lệ (file VBA gốc chưa bị thay đổi):", "無効なファイルがあるためインポートできません（元のVBAファイルは変更されていません）：")
+            Add("Import dừng", "インポートを中止")
+            Add("Không có file nào để import", "インポートするファイルがありません")
+            Add("Đã hủy import", "インポートを中止しました")
+            Add("Import {0} file vào {1}:", "{0} 件のファイルを {1} にインポートします：")
+            Add("Bỏ qua (file đã xóa trong thư mục code): {0}", "スキップ（コードフォルダーで削除済み）：{0}")
+            Add("Cảnh báo: các ký tự sau không lưu được trong CP932 (VBA tiếng Nhật), sẽ bị thay bằng dấu ?", "警告：次の文字はCP932（日本語VBA）で保存できないため「?」に置き換えられます")
+            Add("File VBA sẽ được backup trước khi import.", "インポート前にVBAファイルをバックアップします。")
+            Add("Không backup (đang tắt tùy chọn Backup).", "バックアップしません（バックアップのオプションがオフです）。")
+            Add("Tiếp tục?", "続行しますか？")
+            Add("Xác nhận import", "インポートの確認")
+            Add("File VBA gốc chưa bị thay đổi.", "元のVBAファイルは変更されていません。")
+            Add("Không tạo được bản sao đã import.", "インポート済みのコピーを作成できません。")
+            Add("Không ghi được vào file VBA (đang mở ở chương trình khác?):", "VBAファイルに書き込めません（他のプログラムで開いていませんか？）：")
+            Add("Đã import {0} file lúc {1} (đã backup)", "{0} 件のファイルをインポートしました（{1}・バックアップ済み）")
+            Add("Đã import {0} file lúc {1}", "{0} 件のファイルをインポートしました（{1}）")
+            Add("Lỗi sau khi import:", "インポート後にエラーが発生しました：")
+            Add("Chưa có bản backup nào", "バックアップがありません")
+            Add("Lưu ý: bản backup là file {0}, sẽ ghi đè lên {1}.", "注意：バックアップは {0} です。{1} に上書きされます。")
+            Add("Ghi đè {0} bằng bản backup lúc {1}?", "{0} をバックアップ（{1}）で上書きしますか？")
+            Add("Trạng thái hiện tại của file sẽ được backup trước, nên vẫn quay lại được.", "現在のファイルは先にバックアップされるため、元に戻せます。")
+            Add("Xác nhận khôi phục", "復元の確認")
+            Add("Đã hủy khôi phục", "復元を中止しました")
+            Add("Đang gỡ project khỏi BricsCAD", "BricsCADからプロジェクトを解除中")
+            Add("Đã khôi phục backup lúc {0} ngày {1}", "バックアップを復元しました（{1} {0}）")
+            Add("Không khôi phục được (file đang mở ở chương trình khác?):", "復元できません（他のプログラムで開いていませんか？）：")
+            Add("Đã gỡ project khỏi BricsCAD nhưng không nạp lại được:", "BricsCADからプロジェクトを解除しましたが、再読み込みできません：")
+            Add("Hãy nạp lại file .dvb bằng lệnh VBALOAD.", ".dvb ファイルを VBALOAD コマンドで読み込み直してください。")
+            Add("Nạp lại project", "プロジェクトの再読み込み")
+            Add("Chưa có log", "ログがありません")
+            Add("Đang xử lý, vui lòng đợi xong rồi đóng", "処理中です。完了してから閉じてください")
+            Add("{0} file xung đột:", "競合ファイル {0} 件：")
+            Add("{0} đã sửa ở cả hai bên. Hãy so sánh trước khi import", "{0} は両方で変更されています。インポート前に比較してください")
+            Add("Đã mở thư mục code", "コードフォルダーを開きました")
+            Add("Thư mục chưa tồn tại (dữ liệu giả)", "フォルダーが存在しません")
+            Add("Đã lưu cài đặt", "設定を保存しました")
+            Add("Thay đổi giao diện sẽ được áp dụng khi mở lại VbaSync", "画面の変更はVbaSyncを再起動すると反映されます")
+            Add("Cần khởi động lại VbaSync để áp dụng thay đổi giao diện.", "変更を反映するには、VbaSyncの再起動が必要です。")
+            Add("Khởi động lại ngay?", "今すぐ再起動しますか？")
+            Add("Không khởi động lại được: {0}", "再起動できません：{0}")
+            Add("{0} file đã tick đang bị bộ lọc ẩn", "チェック済みの {0} 件がフィルターで非表示です")
+            Add("Có", "はい")
+            Add("Không", "いいえ")
+
+            ' ===== Cửa sổ so sánh =====
+            Add("Compare", "比較")
+            Add("Đầu", "先頭")
+            Add("Trước", "前へ")
+            Add("Sau", "次へ")
+            Add("Cuối", "末尾")
+            Add("Chỉ hiện dòng khác", "差分行のみ表示")
+            Add("‹ File trước", "‹ 前のファイル")
+            Add("File sau ›", "次のファイル ›")
+            Add("Cũ · code trong file VBA", "旧 · VBAファイル内のコード")
+            Add("Cũ · code trong file VBA (đọc lúc {0})", "旧 · VBAファイル内のコード（{0} 読み込み）")
+            Add("Cũ · bản lưu lúc {0}", "旧 · {0} 保存分")
+            Add("Mới · file trong thư mục code", "新 · コードフォルダー内のファイル")
+            Add("Thêm", "追加")
+            Add("Xóa", "削除")
+            Add("Copy", "コピー")
+            Add("File {0} / {1}", "ファイル {0} / {1}")
+            Add("Lines: {0}", "{0} 行")
+            Add("Không có trong file VBA", "VBAファイルにありません")
+            Add("Không có file", "ファイルなし")
+            Add("Không đọc được", "読み込めません")
+            Add("Xuống dòng lẫn lộn", "改行コード混在")
+            Add("Đang đọc file VBA, vui lòng đợi xong rồi đóng", "VBAファイルを読み込み中です。完了してから閉じてください")
+            Add("Đang đọc code trong file VBA", "VBAファイルのコードを読み込み中")
+            Add("Không đọc được file VBA", "VBAファイルを読み込めません")
+            Add("Làm mới thất bại", "更新に失敗しました")
+            Add("File đã xóa khỏi thư mục code, import sẽ bỏ qua", "コードフォルダーから削除済みのファイルです。インポートではスキップされます")
+            Add("File chưa có trong file VBA, import sẽ thêm mới", "VBAファイルにないファイルです。インポートで新規追加されます")
+            Add("Hai bên giống nhau", "両方とも同じ内容です")
+            Add("File này đang được chọn để import", "このファイルはインポート対象です")
+            Add("File này không chọn để import", "このファイルはインポート対象外です")
+            Add("File không có trong thư mục code", "コードフォルダーにファイルがありません")
+            Add("Không mở được file, máy chưa có ứng dụng mặc định cho loại này", "ファイルを開けません。この種類の既定のアプリがありません")
+
+            ' ===== Cài đặt =====
+            Add("Chung", "一般")
+            Add("Màu code", "コードの色")
+            Add("Khôi phục mặc định", "既定に戻す")
+            Add("Lưu", "保存")
+            Add("Hủy", "キャンセル")
+            Add("Tone màu ứng dụng", "テーマ")
+            Add("Sáng", "ライト")
+            Add("Tối", "ダーク")
+            Add("Ngôn ngữ ứng dụng", "言語")
+            Add("Số bản backup giữ lại", "バックアップの保持数")
+            Add("Bộ màu có sẵn", "配色セット")
+            Add("Thành phần của code", "コードの要素")
+            Add("Màu chữ", "文字色")
+            Add("Màu nền", "背景色")
+            Add("In đậm", "太字")
+            Add("In nghiêng", "斜体")
+            Add("Đặt lại thành phần này", "この要素を初期化")
+            Add("Font chữ code", "コードのフォント")
+            Add("Cỡ chữ", "文字サイズ")
+            Add("Xem trước", "プレビュー")
+            Add("Màu trình bày code trong cửa sổ Compare", "比較画面でのコード表示色")
+            Add("Tùy chọn chung", "全般設定")
+            Add("Không áp dụng", "なし")
+            Add("Trắng (mặc định)", "白（既定）")
+            Add("Chọn màu...", "色を選択...")
+            Add("Tùy chỉnh", "カスタム")
+            Add("Theo nền khung code", "コード背景に合わせる")
+            Add("Văn bản thường", "通常テキスト")
+            Add("Từ khóa (Sub, If, Dim…)", "キーワード（Sub, If, Dim…）")
+            Add("Chú thích ( ' … )", "コメント（' …）")
+            Add("Chuỗi ký tự ( ""…"" )", "文字列（""…""）")
+            Add("Số", "数値")
+            Add("Chỉ thị ( #If, Attribute )", "ディレクティブ（#If, Attribute）")
+            Add("Nền khung code", "コード背景")
+            Add("Giống VBA Editor (mặc định)", "VBAエディター準拠（既定）")
+            Add("Giống VS Code (mặc định)", "VS Code 準拠（既定）")
+            Add("Đưa mọi cài đặt (tone màu, ngôn ngữ, màu code, font, số bản backup) về mặc định?", "すべての設定（テーマ、言語、コードの色、フォント、バックアップ保持数）を既定に戻しますか？")
+            Add("Thay đổi chỉ có hiệu lực sau khi bấm Lưu.", "変更は［保存］を押すと反映されます。")
+
+            ' ===== Mật khẩu, khôi phục =====
+            Add("Project VBA đang khóa", "VBAプロジェクトがロックされています")
+            Add("Nhập mật khẩu project VBA", "VBAプロジェクトのパスワードを入力")
+            Add("Mật khẩu chỉ dùng một lần để mở khóa khi export hoặc import, không được lưu lại.", "パスワードはエクスポート／インポート時のロック解除にのみ使用し、保存されません。")
+            Add("File: {0}", "ファイル：{0}")
+            Add("Mật khẩu", "パスワード")
+            Add("Hiện mật khẩu", "パスワードを表示")
+            Add("Mật khẩu chưa đúng, thử lại (lần {0}/{1})", "パスワードが違います。もう一度入力してください（{0}/{1} 回目）")
+            Add("Chọn bản backup để khôi phục", "復元するバックアップを選択")
+            Add("Thời điểm", "日時")
+            Add("File", "ファイル")
+            Add("Kích thước", "サイズ")
+            Add("Khôi phục", "復元")
+
+            ' ===== Lỗi từ Excel / BricsCAD / dịch vụ import =====
+            Add("Không tìm thấy file: {0}", "ファイルが見つかりません：{0}")
+            Add("Lỗi khi export: {0}", "エクスポート中にエラーが発生しました：{0}")
+            Add("Lỗi khi import: {0}", "インポート中にエラーが発生しました：{0}")
+            Add("Đang export {0} ({1}/{2})", "{0} をエクスポート中（{1}/{2}）")
+            Add("Đang import {0} ({1}/{2})", "{0} をインポート中（{1}/{2}）")
+            Add("Đang lưu", "保存中")
+            Add("Không còn file backup: {0}", "バックアップファイルが見つかりません：{0}")
+
+            Add("BricsCAD đang mở nhưng chưa cho điều khiển từ bên ngoài (đang bận, hoặc đang chạy bằng quyền khác với VbaSync).", "BricsCADは起動していますが、外部から操作できません（処理中、またはVbaSyncと異なる権限で実行中）。")
+            Add("Hãy đợi BricsCAD xong việc đang làm rồi thử lại.", "BricsCADの処理が完了してから、もう一度お試しください。")
+            Add("Đang mở BricsCAD (có thể mất một lúc)", "BricsCADを起動中（時間がかかる場合があります）")
+            Add("Không mở được BricsCAD:", "BricsCADを起動できません：")
+            Add("BricsCAD đã tắt ngay sau khi mở. Hãy thử mở BricsCAD bằng tay rồi thử lại.", "BricsCADが起動直後に終了しました。手動でBricsCADを起動してから、もう一度お試しください。")
+            Add("Đang đợi BricsCAD khởi động ({0}s)", "BricsCADの起動を待機中（{0}秒）")
+            Add("Đã mở BricsCAD nhưng sau {0} giây vẫn chưa điều khiển được. Hãy kiểm tra BricsCAD rồi thử lại.", "BricsCADを起動しましたが、{0}秒経っても操作できません。BricsCADの状態を確認して、もう一度お試しください。")
+            Add("Không tìm thấy BricsCAD đã cài trên máy này (không có khai báo {0}). Hãy mở BricsCAD bằng tay rồi thử lại.", "このPCにインストールされたBricsCADが見つかりません（{0} の登録がありません）。手動でBricsCADを起動してから、もう一度お試しください。")
+            Add("Đang nạp project vào BricsCAD", "BricsCADにプロジェクトを読み込み中")
+            Add("BricsCAD không nạp được file {0}:", "BricsCADが {0} を読み込めません：")
+            Add("Đã nạp {0} nhưng không thấy project trong BricsCAD", "{0} を読み込みましたが、BricsCAD内にプロジェクトが見つかりません")
+            Add("Project VBA trong file .dvb đang khóa bằng mật khẩu, chưa hỗ trợ project khóa của CAD", ".dvb 内のVBAプロジェクトはパスワードでロックされています。CADのロック済みプロジェクトは未対応です")
+            Add("Không truy cập được project VBA trong BricsCAD:", "BricsCAD内のVBAプロジェクトにアクセスできません：")
+            Add("Project trong BricsCAD có thay đổi chưa lưu, import lúc này sẽ lẫn với thay đổi đó.", "BricsCAD内のプロジェクトに未保存の変更があります。今インポートすると、その変更と混在します。")
+            Add("Hãy lưu (hoặc bỏ) thay đổi trong VBA IDE rồi thử lại. File .dvb chưa bị thay đổi.", "VBA IDEで変更を保存（または破棄）してから、もう一度お試しください。.dvb ファイルは変更されていません。")
+            Add("Code trong BricsCAD có thể đã bị sửa một phần nhưng chưa lưu vào file .dvb. Đừng lưu project trong VBA IDE; hãy nạp lại file .dvb hoặc dùng Khôi phục backup.", "BricsCAD内のコードは一部変更されている可能性がありますが、.dvb ファイルには保存されていません。VBA IDEでプロジェクトを保存せず、.dvb ファイルを読み込み直すか、バックアップから復元してください。")
+            Add("Không tìm thấy lệnh Save của VBA IDE trong BricsCAD nên chưa lưu được file .dvb.", "BricsCADのVBA IDEに保存コマンドが見つからず、.dvb ファイルを保存できません。")
+            Add("Hãy bấm Save trong VBA IDE.", "VBA IDEで［保存］を押してください。")
+            Add("Lệnh Save của VBA IDE đang trỏ tới project khác ({0}) nên không lưu để tránh ghi nhầm file.", "VBA IDEの保存コマンドが別のプロジェクト（{0}）を指しているため、誤って上書きしないよう保存しませんでした。")
+            Add("Hãy chọn project {0} trong VBA IDE rồi bấm Save.", "VBA IDEでプロジェクト {0} を選択してから［保存］を押してください。")
+            Add("BricsCAD chưa xác nhận đã lưu file .dvb sau {0} giây.", "BricsCADが {0} 秒経っても .dvb ファイルの保存を確認しません。")
+            Add("BricsCAD không gỡ được project để khôi phục (đóng form/cửa sổ code của project rồi thử lại):", "復元のためにBricsCADからプロジェクトを解除できません（プロジェクトのフォーム／コードウィンドウを閉じてから、もう一度お試しください）：")
+
+            Add("Đang mở Excel", "Excelを起動中")
+            Add("Đang đóng Excel", "Excelを終了中")
+            Add("Đang mở file (chỉ đọc)", "ファイルを開いています（読み取り専用）")
+            Add("Đang mở bản sao tạm của file", "ファイルの一時コピーを開いています")
+            Add("Không khởi tạo được Excel.", "Excelを起動できません。")
+            Add("Máy đã cài Excel chưa?", "Excelはインストールされていますか？")
+            Add("Không mở được file bằng Excel (file hỏng, hoặc đặt mật khẩu mở file).", "Excelでファイルを開けません（ファイルが破損しているか、パスワードが設定されています）。")
+            Add("Chưa cho phép truy cập project VBA từ bên ngoài.", "VBAプロジェクトへの外部からのアクセスが許可されていません。")
+            Add("Trong Excel: File > Options > Trust Center > Trust Center Settings > Macro Settings, bật 'Trust access to the VBA project object model', rồi thử lại.", "Excelで［ファイル］＞［オプション］＞［トラスト センター］＞［トラスト センターの設定］＞［マクロの設定］を開き、「VBA プロジェクト オブジェクト モデルへのアクセスを信頼する」をオンにしてから、もう一度お試しください。")
+            Add("Project VBA đang khóa bằng mật khẩu nên không export được.", "VBAプロジェクトがパスワードでロックされているため、エクスポートできません。")
+            Add("Project VBA đang khóa bằng mật khẩu nên không import được.", "VBAプロジェクトがパスワードでロックされているため、インポートできません。")
+            Add("Mở khóa trong VBA IDE (Tools > VBAProject Properties > Protection), lưu thành bản sao rồi thử lại.", "VBA IDEでロックを解除し（ツール＞VBAProjectのプロパティ＞保護）、コピーとして保存してから、もう一度お試しください。")
+            Add("Trong file VBA không có {0} nên không thay được nội dung", "VBAファイルに {0} がないため、内容を置き換えられません")
+            Add("{0} là Document trong file VBA nên không import như module", "{0} はVBAファイル内のドキュメントのため、モジュールとしてインポートできません")
+            Add("Excel không import được {0}:", "Excelが {0} をインポートできません：")
+            Add("Import {0} ra tên {1} thay vì {2} (kiểm tra dòng Attribute VB_Name trong file)", "{0} をインポートした結果、名前が {2} ではなく {1} になりました（ファイル内の Attribute VB_Name の行を確認してください）")
+            Add("Chi tiết từ VBE:", "VBEの詳細：")
+            Add("Project VBA đang khóa, chờ nhập mật khẩu", "VBAプロジェクトがロックされています。パスワード入力待ち")
+            Add("Đã hủy: project VBA đang khóa và chưa nhập mật khẩu", "中止しました：VBAプロジェクトがロックされており、パスワードが未入力です")
+            Add("Đang mở khóa project, vui lòng không thao tác bàn phím và chuột", "プロジェクトのロックを解除中です。キーボードとマウスを操作しないでください")
+            Add("Không điều khiển được hộp thoại mật khẩu của Excel (không thấy hộp thoại, hoặc gõ phím không vào).", "Excelのパスワード入力画面を操作できません（画面が見つからないか、キー入力が届きません）。")
+            Add("Hãy mở khóa thủ công trong VBA IDE (Tools > VBAProject Properties > Protection), lưu thành bản sao rồi thử lại.", "VBA IDEで手動でロックを解除し（ツール＞VBAProjectのプロパティ＞保護）、コピーとして保存してから、もう一度お試しください。")
+            Add("Nhập sai mật khẩu {0} lần, đã dừng", "パスワードを {0} 回間違えたため、中止しました")
+            Add("File đang được mở ở chương trình khác (thường là Excel).", "ファイルが他のプログラム（通常はExcel）で開かれています。")
+            Add("Hãy đóng file rồi thử lại.", "ファイルを閉じてから、もう一度お試しください。")
+
+            Add("{0}: tên không hợp lệ làm tên component VBA (phải bắt đầu bằng chữ, chỉ gồm chữ, số, dấu _, tối đa 31 ký tự; không có khoảng trắng hay dấu -). Nếu đây là bản sao file (kiểu ""- コピー""), hãy đổi tên hoặc xóa file",
+                "{0}：VBAコンポーネント名として無効です（先頭は文字、使用できるのは文字・数字・「_」のみ、31文字以内、空白や「-」は使用不可）。ファイルのコピー（例：「- コピー」）の場合は、名前を変更するか削除してください")
+            Add("{0}: tên file là ""{1}"" nhưng trong file ghi Attribute VB_Name = ""{2}"". Hãy đổi tên file thành {3} hoặc sửa dòng Attribute cho khớp",
+                "{0}：ファイル名は「{1}」ですが、ファイル内の Attribute VB_Name は「{2}」です。ファイル名を {3} に変更するか、Attribute の行を修正して一致させてください")
+        End Sub
+
+    End Module
+
+End Namespace

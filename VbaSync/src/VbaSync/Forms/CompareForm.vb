@@ -59,7 +59,7 @@ Namespace Forms
             Text = "Compare"
             Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
-            Font = New Font("Arial", 9.75F)
+            Font = New Font(Loc.FontName, 9.75F)
             BackColor = Palette.Bg
             ForeColor = Palette.Ink
             ClientSize = New Size(1280, 760)
@@ -69,6 +69,7 @@ Namespace Forms
             Padding = New Padding(22, 18, 22, 18)
 
             BuildUi()
+            Loc.Apply(Me)
             Dim accent As Color = If(excel, Palette.Green, Palette.Blue)
             _cardOld.AccentColor = accent
             Palette.Skin(Me)
@@ -89,7 +90,7 @@ Namespace Forms
                 .Text = text, .ForeColor = color, .AutoSize = True, .BackColor = Color.Transparent,
                 .Margin = New Padding(0), .Anchor = AnchorStyles.Left
             }
-            l.Font = New Font("Arial", size, If(bold, FontStyle.Bold, FontStyle.Regular))
+            l.Font = New Font(Loc.FontName, size, If(bold, FontStyle.Bold, FontStyle.Regular))
             Return l
         End Function
 
@@ -144,7 +145,7 @@ Namespace Forms
             _lblHunk.Margin = New Padding(6, 8, 18, 0)
             _chkOnly = New CheckBox() With {
                 .Text = "Chỉ hiện dòng khác", .AutoSize = True, .BackColor = Color.Transparent,
-                .Margin = New Padding(0, 7, 0, 0), .Font = New Font("Arial", 9.75F)
+                .Margin = New Padding(0, 7, 0, 0), .Font = New Font(Loc.FontName, 9.75F)
             }
             For Each b As RoundButton In {_btnFirst, _btnPrev, _btnNext, _btnLast}
                 b.Margin = New Padding(0, 0, 8, 0)
@@ -263,7 +264,7 @@ Namespace Forms
 #End Region
 
         Private Sub SetMessage(text As String, Optional alert As Boolean = False)
-            _lblMsg.Text = text
+            _lblMsg.Text = Loc.T(text)
             _lblMsg.ForeColor = If(alert, MsgRed, MsgGreen)
         End Sub
 
@@ -454,10 +455,10 @@ Namespace Forms
             _legMod.Count = res.ModifiedCount
             _legAdd.Count = res.AddedCount
             _legDel.Count = res.DeletedCount
-            _view.SetInfo(If(hasOld, "Lines: " & res.Rows.Where(Function(r) r.OldNo > 0).Count() & " · " & OldFormat, "Không có trong file VBA"),
-                          If(hasNew, "Lines: " & res.Rows.Where(Function(r) r.NewNo > 0).Count() & " · " & newFormat, newFormat))
+            _view.SetInfo(Loc.T(If(hasOld, "Lines: " & res.Rows.Where(Function(r) r.OldNo > 0).Count() & " · " & OldFormat, "Không có trong file VBA")),
+                          Loc.T(If(hasNew, "Lines: " & res.Rows.Where(Function(r) r.NewNo > 0).Count() & " · " & newFormat, newFormat)))
 
-            _lblPos.Text = "File " & (_index + 1) & " / " & _list.Count
+            _lblPos.Text = Loc.T("File " & (_index + 1) & " / " & _list.Count)
             UpdateNavState()
             UpdateHunkInfo()
 

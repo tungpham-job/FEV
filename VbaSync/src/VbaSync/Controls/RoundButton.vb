@@ -81,7 +81,7 @@ Namespace Controls
 
         Public Overrides Function GetPreferredSize(proposedSize As Size) As Size
             Using f As Font = TextFont()
-                Dim w As Integer = MeasureText(Text, f)
+                Dim w As Integer = MeasureText(Core.Loc.T(Text), f)
                 If _symbol.Length > 0 Then
                     Using sf As Font = SymbolFont()
                         w += MeasureText(_symbol, sf) + If(Text.Length > 0, SymbolGap, 0)
@@ -161,20 +161,20 @@ Namespace Controls
 
             Using f As Font = TextFont()
                 If _symbol.Length = 0 Then
-                    TextRenderer.DrawText(e.Graphics, Text, f, ClientRectangle, fore,
+                    TextRenderer.DrawText(e.Graphics, Core.Loc.T(Text), f, ClientRectangle, fore,
                                           TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or
                                           TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding Or
                                           TextFormatFlags.EndEllipsis)
                 Else
                     Dim wSym As Integer = MeasureText(_symbol, SymbolFont())
-                    Dim wTxt As Integer = MeasureText(Text, f)
+                    Dim wTxt As Integer = MeasureText(Core.Loc.T(Text), f)
                     Dim gap As Integer = If(Text.Length > 0, SymbolGap, 0)
                     Dim x As Integer = (Width - (wSym + gap + wTxt)) \ 2
                     Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding
                     Using sf As Font = SymbolFont()
                         TextRenderer.DrawText(e.Graphics, _symbol, sf, New Rectangle(x, 0, wSym + 2, Height), fore, flags)
                     End Using
-                    TextRenderer.DrawText(e.Graphics, Text, f, New Rectangle(x + wSym + gap, 0, wTxt + 2, Height), fore, flags)
+                    TextRenderer.DrawText(e.Graphics, Core.Loc.T(Text), f, New Rectangle(x + wSym + gap, 0, wTxt + 2, Height), fore, flags)
                 End If
             End Using
 

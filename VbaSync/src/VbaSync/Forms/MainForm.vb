@@ -80,7 +80,7 @@ Namespace Forms
             Text = "VbaSync"
             Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
-            Font = New Font("Arial", 9.75F)
+            Font = New Font(Loc.FontName, 9.75F)
             BackColor = Palette.Bg
             ForeColor = Palette.Ink
             ClientSize = New Size(1200, 760)
@@ -89,6 +89,7 @@ Namespace Forms
             Padding = New Padding(22, 18, 22, 18)
 
             BuildUi()
+            Loc.Apply(Me)
 
             Palette.SkinMenu(_fileMenu)
 
@@ -116,7 +117,7 @@ Namespace Forms
                 .Text = text, .ForeColor = color, .AutoSize = True, .BackColor = Color.Transparent,
                 .Margin = New Padding(0), .Anchor = AnchorStyles.Left
             }
-            l.Font = New Font("Arial", size, If(bold, FontStyle.Bold, FontStyle.Regular))
+            l.Font = New Font(Loc.FontName, size, If(bold, FontStyle.Bold, FontStyle.Regular))
             Return l
         End Function
 
@@ -174,7 +175,7 @@ Namespace Forms
                 _btnSettings.SymbolText = ChrW(&H2699)
             End If
             _btnSettings.Size = New Size(34, 34)
-            _tips.SetToolTip(_btnSettings, "Cài đặt")
+            _tips.SetToolTip(_btnSettings, Loc.T("Cài đặt"))
             For Each b As RoundButton In {_btnExcel, _btnCad, _btnSettings}
                 b.Anchor = AnchorStyles.Right
             Next
@@ -261,7 +262,7 @@ Namespace Forms
                 .Text = "So sánh ngay", .AutoSize = True, .BackColor = Color.Transparent,
                 .LinkColor = red, .ActiveLinkColor = red, .VisitedLinkColor = red,
                 .LinkBehavior = LinkBehavior.AlwaysUnderline, .Anchor = AnchorStyles.Right,
-                .Margin = New Padding(0), .Font = New Font("Arial", 9.75F, FontStyle.Bold)
+                .Margin = New Padding(0), .Font = New Font(Loc.FontName, 9.75F, FontStyle.Bold)
             }
             t.Controls.Add(_alertTitle, 0, 0)
             t.Controls.Add(_alertText, 1, 0)
@@ -316,7 +317,7 @@ Namespace Forms
             _txtSearch = New TextBox() With {.BorderStyle = BorderStyle.None, .BackColor = Palette.Surface, .ForeColor = Palette.Ink}
             box.Controls.Add(_txtSearch)
             AddHandler box.Resize, Sub() _txtSearch.SetBounds(10, (box.Height - _txtSearch.Height) \ 2, box.Width - 20, _txtSearch.Height)
-            AddHandler _txtSearch.HandleCreated, Sub() SendMessage(_txtSearch.Handle, EM_SETCUEBANNER, New IntPtr(1), "Tìm tên file...")
+            AddHandler _txtSearch.HandleCreated, Sub() SendMessage(_txtSearch.Handle, EM_SETCUEBANNER, New IntPtr(1), Loc.T("Tìm tên file..."))
             _txtSearch.SetBounds(10, (34 - _txtSearch.Height) \ 2, 180, _txtSearch.Height)
 
             Dim left As New FlowLayoutPanel() With {
@@ -381,7 +382,7 @@ Namespace Forms
             With _grid.ColumnHeadersDefaultCellStyle
                 .BackColor = Palette.Surface : .ForeColor = Palette.Muted
                 .SelectionBackColor = Palette.Surface : .SelectionForeColor = Palette.Muted
-                .Font = New Font("Arial", 9.0F, FontStyle.Bold)
+                .Font = New Font(Loc.FontName, 9.0F, FontStyle.Bold)
                 .Padding = pad : .Alignment = DataGridViewContentAlignment.MiddleLeft
             End With
             With _grid.DefaultCellStyle
@@ -392,7 +393,7 @@ Namespace Forms
 
             Dim chk As New DataGridViewCheckBoxColumn() With {.HeaderText = "Chọn", .MinimumWidth = 60}
             Dim colName As New DataGridViewTextBoxColumn() With {.HeaderText = "Tên file", .ReadOnly = True}
-            colName.DefaultCellStyle.Font = New Font("Arial", 9.75F, FontStyle.Bold)
+            colName.DefaultCellStyle.Font = New Font(Loc.FontName, 9.75F, FontStyle.Bold)
             Dim colType As New DataGridViewTextBoxColumn() With {.HeaderText = "Loại", .ReadOnly = True}
             Dim colStatus As New DataGridViewTextBoxColumn() With {.HeaderText = "Trạng thái", .ReadOnly = True}
             Dim colTime As New DataGridViewTextBoxColumn() With {.HeaderText = "Sửa lúc", .ReadOnly = True}
@@ -464,8 +465,8 @@ Namespace Forms
 
         Private Sub BuildRecentMenu(menu As ContextMenuStrip, items As IEnumerable(Of String), isFile As Boolean)
             menu.Items.Clear()
-            menu.Font = New Font("Arial", 9.75F)
-            Dim header As New ToolStripMenuItem("Gần đây") With {.Enabled = False}
+            menu.Font = New Font(Loc.FontName, 9.75F)
+            Dim header As New ToolStripMenuItem(Loc.T("Gần đây")) With {.Enabled = False}
             menu.Items.Add(header)
             menu.Items.Add(New ToolStripSeparator())
             For Each path As String In items
@@ -475,7 +476,7 @@ Namespace Forms
                 menu.Items.Add(it)
             Next
             menu.Items.Add(New ToolStripSeparator())
-            Dim other As New ToolStripMenuItem("Chọn khác...") With {.Font = New Font(menu.Font, FontStyle.Bold)}
+            Dim other As New ToolStripMenuItem(Loc.T("Chọn khác...")) With {.Font = New Font(menu.Font, FontStyle.Bold)}
             AddHandler other.Click, Sub() If isFile Then ChooseFile() Else ChooseDir()
             menu.Items.Add(other)
             menu.MinimumSize = New Size(280, 0)
@@ -506,8 +507,8 @@ Namespace Forms
 
         Private Sub ChooseFile()
             Using dlg As New OpenFileDialog() With {
-                .Title = "Chọn file VBA",
-                .Filter = If(_excelMode, "File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|Tất cả file|*.*", "File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*")
+                .Title = Loc.T("Chọn file VBA"),
+                .Filter = Loc.T(If(_excelMode, "File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|Tất cả file|*.*", "File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*"))
             }
                 If _filePath.Length > 0 Then dlg.InitialDirectory = IO.Path.GetDirectoryName(_filePath)
                 If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
@@ -519,7 +520,7 @@ Namespace Forms
         End Sub
 
         Private Sub ChooseDir()
-            Using dlg As New FolderBrowserDialog() With {.Description = "Chọn thư mục code", .ShowNewFolderButton = True}
+            Using dlg As New FolderBrowserDialog() With {.Description = Loc.T("Chọn thư mục code"), .ShowNewFolderButton = True}
                 If _dirPath.Length > 0 AndAlso Directory.Exists(_dirPath) Then dlg.SelectedPath = _dirPath
                 If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
                 _dirPath = dlg.SelectedPath
@@ -967,7 +968,7 @@ Namespace Forms
             _filePath = If(excel, _excelFile, _cadFile)
             _dirPath = If(excel, _excelDir, _cadDir)
 
-            _lblTitle.Text = If(excel, "Đồng bộ code Excel VBA", "Đồng bộ code CAD VBA")
+            _lblTitle.Text = Loc.T(If(excel, "Đồng bộ code Excel VBA", "Đồng bộ code CAD VBA"))
             _btnExcel.Kind = If(excel, ButtonKind.Dark, ButtonKind.Normal)
             _btnCad.Kind = If(excel, ButtonKind.Normal, ButtonKind.Dark)
             _cardFile.AccentColor = If(excel, Palette.Green, Palette.Blue)
@@ -1089,9 +1090,9 @@ Namespace Forms
 
             _alert.Visible = conflicts.Count > 0
             If conflicts.Count > 0 Then
-                _alertTitle.Text = conflicts.Count & " file xung đột:"
-                _alertText.Text = String.Join(", ", conflicts.Select(Function(x) x.Name)) &
-                                  " đã sửa ở cả hai bên. Hãy so sánh trước khi import"
+                _alertTitle.Text = Loc.T(conflicts.Count & " file xung đột:")
+                _alertText.Text = Loc.T(String.Join(", ", conflicts.Select(Function(x) x.Name)) &
+                                        " đã sửa ở cả hai bên. Hãy so sánh trước khi import")
             End If
         End Sub
 
@@ -1139,16 +1140,17 @@ Namespace Forms
 
         Private Sub OpenSettings()
             Dim oldTheme As String = AppSettings.Current.Theme
+            Dim oldLang As String = AppSettings.Current.Language
             Using dlg As New SettingsForm()
                 If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
             End Using
             SetMessage("Đã lưu cài đặt")
-            If AppSettings.Current.Theme = oldTheme Then Return
+            If AppSettings.Current.Theme = oldTheme AndAlso AppSettings.Current.Language = oldLang Then Return
             If _busy Then
-                SetMessage("Tone màu mới sẽ được áp dụng khi mở lại VbaSync", True)
+                SetMessage("Thay đổi giao diện sẽ được áp dụng khi mở lại VbaSync", True)
                 Return
             End If
-            If MessageDialog.Show(Me, "Tone màu mới cần khởi động lại VbaSync để áp dụng." & vbCrLf & "Khởi động lại ngay?", "Setting",
+            If MessageDialog.Show(Me, "Cần khởi động lại VbaSync để áp dụng thay đổi giao diện." & vbCrLf & "Khởi động lại ngay?", "Setting",
                                   MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return
             Try
                 Dim args As String = If(_excelMode, "", "/cad")
@@ -1160,7 +1162,7 @@ Namespace Forms
         End Sub
 
         Private Sub SetMessage(text As String, Optional alert As Boolean = False)
-            _msgBase = text
+            _msgBase = Loc.T(text)
             _msgAlert = alert
             ShowMessage()
         End Sub
@@ -1168,7 +1170,7 @@ Namespace Forms
         ' Có file đã tick bị ẩn thì báo thay cho thông báo thường (trừ lúc đang export)
         Private Sub ShowMessage()
             If _hiddenTicked > 0 AndAlso Not _busy Then
-                _lblMsg.Text = _hiddenTicked & " file đã tick đang bị bộ lọc ẩn"
+                _lblMsg.Text = Loc.T(_hiddenTicked & " file đã tick đang bị bộ lọc ẩn")
                 _lblMsg.ForeColor = MsgRed
             Else
                 _lblMsg.Text = _msgBase
@@ -1242,7 +1244,7 @@ Namespace Forms
                 End Using
 
                 Dim st As StatusStyle = StatusStyle.Of(en.Status)
-                Using f As New Font("Arial", 9.0F, FontStyle.Bold)
+                Using f As New Font(Loc.FontName, 9.0F, FontStyle.Bold)
                     Dim flags As TextFormatFlags = TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine
                     Dim tw As Integer = TextRenderer.MeasureText(e.Graphics, st.Text, f, Size.Empty, flags).Width
                     Dim w As Integer = tw + 20

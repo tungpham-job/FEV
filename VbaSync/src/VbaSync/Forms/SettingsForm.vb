@@ -54,7 +54,7 @@ Namespace Forms
             Text = "Setting"
             Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
-            Font = New Font("Arial", 9.75F)
+            Font = New Font(Loc.FontName, 9.75F)
             BackColor = Palette.Bg
             ForeColor = Palette.Ink
             FormBorderStyle = FormBorderStyle.FixedDialog
@@ -65,6 +65,7 @@ Namespace Forms
             ClientSize = New Size(860, 600)
 
             BuildUi()
+            Loc.Apply(Me)
             Palette.Skin(Me)
             ShowTab(False)
             _list.SelectedIndex = Array.IndexOf(AppSettings.Keys, _key)
@@ -79,7 +80,7 @@ Namespace Forms
                 .Text = text, .AutoSize = True, .Location = New Point(x, y), .BackColor = Color.Transparent,
                 .ForeColor = If(color.IsEmpty, Palette.Ink, color)
             }
-            l.Font = New Font("Arial", size, If(bold, FontStyle.Bold, FontStyle.Regular))
+            l.Font = New Font(Loc.FontName, size, If(bold, FontStyle.Bold, FontStyle.Regular))
             Return l
         End Function
 
@@ -135,7 +136,7 @@ Namespace Forms
 
         Private Function NewToggle(kind As ToggleKind, x As Integer, y As Integer, tip As String) As IconToggle
             Dim t As New IconToggle(kind) With {.Location = New Point(x, y), .Size = New Size(54, 38)}
-            _tips.SetToolTip(t, tip)
+            _tips.SetToolTip(t, Loc.T(tip))
             _pageGeneral.Controls.Add(t)
             Return t
         End Function
@@ -169,7 +170,7 @@ Namespace Forms
                                           End Using
                                       End Using
                                   End Sub
-            _numKeep = New NumericUpDown() With {.Minimum = 1, .Maximum = 50, .BorderStyle = BorderStyle.None, .Font = New Font("Arial", 10.5F), .Width = 100,
+            _numKeep = New NumericUpDown() With {.Minimum = 1, .Maximum = 50, .BorderStyle = BorderStyle.None, .Font = New Font(Loc.FontName, 10.5F), .Width = 100,
                 .BackColor = Palette.Surface, .ForeColor = Palette.Ink}
             _numKeep.Location = New Point(8, (box.Height - _numKeep.Height) \ 2)
             box.Controls.Add(_numKeep)
@@ -250,7 +251,7 @@ Namespace Forms
             _pageGeneral.Visible = Not color
             _btnTabColor.Selected = color
             _btnTabGeneral.Selected = Not color
-            _lblSub.Text = If(color, "Màu trình bày code trong cửa sổ Compare", "Tùy chọn chung")
+            _lblSub.Text = Loc.T(If(color, "Màu trình bày code trong cửa sổ Compare", "Tùy chọn chung"))
         End Sub
 
 #End Region
@@ -277,8 +278,8 @@ Namespace Forms
             Using p As New Pen(Palette.BtnBorder)
                 g.DrawRectangle(p, e.Bounds.Left + 10, sy, 15, 15)
             End Using
-            Using f As New Font("Arial", 9.75F, If(sel, FontStyle.Bold, FontStyle.Regular))
-                TextRenderer.DrawText(g, Names(key), f, New Rectangle(e.Bounds.Left + 34, e.Bounds.Top, e.Bounds.Width - 38, e.Bounds.Height), Palette.Ink,
+            Using f As New Font(Loc.FontName, 9.75F, If(sel, FontStyle.Bold, FontStyle.Regular))
+                TextRenderer.DrawText(g, Loc.T(Names(key)), f, New Rectangle(e.Bounds.Left + 34, e.Bounds.Top, e.Bounds.Width - 38, e.Bounds.Height), Palette.Ink,
                                       TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis)
             End Using
         End Sub
@@ -359,17 +360,17 @@ Namespace Forms
             Dim menu As New ContextMenuStrip() With {.Font = Font}
             Palette.SkinMenu(menu)
             If Not isBg Then
-                menu.Items.Add(AutoBack, Nothing, Sub()
+                menu.Items.Add(Loc.T(AutoBack), Nothing, Sub()
                                                       st.Back = ""
                                                       RefreshAll()
                                                   End Sub)
             Else
-                menu.Items.Add("Trắng (mặc định)", Nothing, Sub()
+                menu.Items.Add(Loc.T("Trắng (mặc định)"), Nothing, Sub()
                                                                 st.Back = "#FFFFFF"
                                                                 RefreshAll()
                                                             End Sub)
             End If
-            menu.Items.Add("Chọn màu...", Nothing, Sub()
+            menu.Items.Add(Loc.T("Chọn màu..."), Nothing, Sub()
                                                        Dim c As Color
                                                        If PickColor(AppSettings.ParseColor(st.Back, Color.White), c) Then
                                                            st.Back = AppSettings.ToHex(c)
@@ -395,7 +396,7 @@ Namespace Forms
         Private Sub ChoosePreset()
             Dim menu As New ContextMenuStrip() With {.Font = Font}
             Palette.SkinMenu(menu)
-            menu.Items.Add(_work.PresetName, Nothing, Sub()
+            menu.Items.Add(Loc.T(_work.PresetName), Nothing, Sub()
                                                    _work.ResetStyles()
                                                    RefreshAll()
                                                End Sub)
@@ -593,8 +594,8 @@ Namespace Forms
                     End Using
                 End Using
             End If
-            Using f As New Font("Arial", 9.75F, If(_selected, FontStyle.Bold, FontStyle.Regular))
-                TextRenderer.DrawText(g, Text, f, New Rectangle(14, 0, Width - 20, Height), If(_selected, Palette.Ink, Palette.Muted),
+            Using f As New Font(Loc.FontName, 9.75F, If(_selected, FontStyle.Bold, FontStyle.Regular))
+                TextRenderer.DrawText(g, Loc.T(Text), f, New Rectangle(14, 0, Width - 20, Height), If(_selected, Palette.Ink, Palette.Muted),
                                       TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
             End Using
         End Sub

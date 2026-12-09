@@ -68,8 +68,8 @@ Namespace Controls
                 End Using
             End Using
 
-            Dim label As String = If(_checked, "Chọn", "Bỏ chọn")
-            Using f As New Font("Arial", 9.75F, FontStyle.Bold)
+            Dim label As String = If(Core.Loc.IsJa, If(_checked, "対象", "対象外"), If(_checked, "Chọn", "Bỏ chọn"))
+            Using f As New Font(Core.Loc.FontName, 9.75F, FontStyle.Bold)
                 Dim tw As Integer = TextRenderer.MeasureText(label, f, Size.Empty, TextFormatFlags.NoPadding).Width
                 Const d As Integer = 18, gap As Integer = 8
                 Dim x As Integer = (Width - (d + gap + tw)) \ 2

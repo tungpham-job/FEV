@@ -15,7 +15,7 @@ Namespace Controls
             "' 関数名 : テスト",
             "Function Hello() As String",
             "    Dim n As Long : n = 42",
-            "    Hello = ""こんにちは"" ' chú thích",
+            "    Hello = ""こんにちは"" ' " & If(Core.Loc.IsJa, "コメント", "chú thích"),
             "End Function"
         }
 

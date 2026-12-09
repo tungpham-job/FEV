@@ -64,7 +64,7 @@ Namespace Controls
                 End Using
                 x += 24
             End If
-            TextRenderer.DrawText(g, Text, Font, New Rectangle(x, 0, Width - x - 26, Height), fore,
+            TextRenderer.DrawText(g, Core.Loc.T(Text), Font, New Rectangle(x, 0, Width - x - 26, Height), fore,
                                   TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or
                                   TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine)
             Using f As New Font("Segoe UI Symbol", 8.0F)

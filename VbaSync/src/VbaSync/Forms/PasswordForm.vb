@@ -17,7 +17,7 @@ Namespace Forms
             Text = "Project VBA đang khóa"
             Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
-            Font = New Font("Arial", 9.75F)
+            Font = New Font(Loc.FontName, 9.75F)
             BackColor = Palette.Bg
             ForeColor = Palette.Ink
             FormBorderStyle = FormBorderStyle.FixedDialog
@@ -30,7 +30,7 @@ Namespace Forms
 
             Dim title As New Label() With {
                 .Text = "Nhập mật khẩu project VBA", .AutoSize = True, .Location = New Point(22, 18),
-                .Font = New Font("Arial", 12.0F, FontStyle.Bold)
+                .Font = New Font(Loc.FontName, 12.0F, FontStyle.Bold)
             }
             Dim info As New Label() With {
                 .Text = "File: " & fileName & vbCrLf &
@@ -76,6 +76,7 @@ Namespace Forms
                 End Sub
 
             Controls.AddRange(New Control() {title, info, lbl, _txt, _chkShow, retry, ok, cancel})
+            Loc.Apply(Me)
         End Sub
 
         Private Sub Accept()

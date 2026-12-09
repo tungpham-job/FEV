@@ -27,7 +27,7 @@ Namespace Core
         Public ReadOnly Back As Color
 
         Private Sub New(text As String, fore As String, back As String, foreDark As String, backDark As String)
-            Me.Text = text
+            Me.Text = Loc.T(text)
             Dim dark As Boolean = AppSettings.Current.IsDark
             Me.Fore = ColorTranslator.FromHtml(If(dark, foreDark, fore))
             Me.Back = ColorTranslator.FromHtml(If(dark, backDark, back))

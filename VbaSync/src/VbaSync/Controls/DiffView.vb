@@ -41,7 +41,7 @@ Namespace Controls
         Private _bg As Color = Palette.Surface
         Private ReadOnly _styles As New Dictionary(Of TokenKind, TokenStyle)
         Private _icon As New Font("Segoe UI Symbol", 8.5F)
-        Private ReadOnly _info As New Font("Arial", 9.0F)
+        Private ReadOnly _info As New Font(Loc.FontName, 9.0F)
         Private _oldInfo As String = ""
         Private _newInfo As String = ""
 
@@ -54,8 +54,8 @@ Namespace Controls
         Private _dragging As Boolean
         Private _lastSide As Integer
         Private ReadOnly _menu As New ContextMenuStrip()
-        Private ReadOnly _miCopy As New ToolStripMenuItem("Copy")
-        Private ReadOnly _miAll As New ToolStripMenuItem("Chọn tất cả")
+        Private ReadOnly _miCopy As New ToolStripMenuItem(Loc.T("Copy"))
+        Private ReadOnly _miAll As New ToolStripMenuItem(Loc.T("Chọn tất cả"))
         Private _rows As List(Of DiffRow) = New List(Of DiffRow)
         Private _hunks As List(Of DiffHunk) = New List(Of DiffHunk)
         Private ReadOnly _vis As New List(Of Integer)
@@ -78,7 +78,7 @@ Namespace Controls
             AddHandler _vbar.ValueChanged, Sub() OnScrolled()
             AddHandler _hbar.ValueChanged, Sub() OnScrolled()
 
-            _menu.Font = New Font("Arial", 9.75F)
+            _menu.Font = New Font(Loc.FontName, 9.75F)
             _miCopy.ShortcutKeyDisplayString = "Ctrl+C"
             _miAll.ShortcutKeyDisplayString = "Ctrl+A"
             _menu.Items.Add(_miCopy)
@@ -788,7 +788,7 @@ Namespace Controls
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g As Graphics = e.Graphics
             g.Clear(Palette.Surface)
-            Using f As New Font("Arial", 9.0F)
+            Using f As New Font(Loc.FontName, 9.0F)
                 TextRenderer.DrawText(g, "Compare", f, New Point(8, 8), Palette.Ink)
                 TextRenderer.DrawText(g, "NavBar", f, New Point(8, 24), Palette.Ink)
             End Using
@@ -884,8 +884,8 @@ Namespace Controls
             End Get
             Set(value As Integer)
                 _count = value
-                Text = _label & ": " & value & " dòng"
-                Using f As New Font("Arial", 9.75F)
+                Text = If(Loc.IsJa, Loc.T(_label) & "：" & value & " 行", _label & ": " & value & " dòng")
+                Using f As New Font(Loc.FontName, 9.75F)
                     Width = 26 + TextRenderer.MeasureText(Text, f, Size.Empty, TextFormatFlags.NoPadding).Width + 4
                 End Using
                 Invalidate()
@@ -904,7 +904,7 @@ Namespace Controls
                 TextRenderer.DrawText(g, _glyph, f, New Rectangle(0, 2, 16, 16), _edge,
                                       TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
             End Using
-            Using f As New Font("Arial", 9.75F)
+            Using f As New Font(Loc.FontName, 9.75F)
                 TextRenderer.DrawText(g, Text, f, New Rectangle(24, 0, Width - 24, Height), Palette.Muted,
                                       TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
             End Using

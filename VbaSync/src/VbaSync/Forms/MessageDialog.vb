@@ -18,7 +18,7 @@ Namespace Forms
                                     Optional buttons As MessageBoxButtons = MessageBoxButtons.OK,
                                     Optional icon As MessageBoxIcon = MessageBoxIcon.None,
                                     Optional defaultButton As MessageBoxDefaultButton = MessageBoxDefaultButton.Button1) As DialogResult
-            Using dlg As New MessageDialog(text, caption, buttons, icon, defaultButton)
+            Using dlg As New MessageDialog(Loc.T(text), Loc.T(caption), buttons, icon, defaultButton)
                 Return dlg.ShowDialog(owner)
             End Using
         End Function
@@ -28,7 +28,7 @@ Namespace Forms
             Me.Text = caption
             Me.Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
-            Font = New Font("Arial", 9.75F)
+            Font = New Font(Loc.FontName, 9.75F)
             BackColor = Palette.Surface
             ForeColor = Palette.Ink
             FormBorderStyle = FormBorderStyle.FixedDialog
