@@ -155,9 +155,16 @@ Namespace Forms
             _btnExcel = NewButton("Excel", ButtonKind.Dark)
             _btnCad = NewButton("CAD")
             _btnSettings = NewButton("")
-            _btnSettings.SymbolText = ChrW(&H2699)
-            _btnSettings.PadX = 9
-            _btnSettings.Size = _btnSettings.GetPreferredSize(Size.Empty)
+            ' Biểu tượng Settings của Windows 10/11; máy không có font thì dùng bánh răng thường
+            If FontFamily.Families.Any(Function(f) f.Name = "Segoe MDL2 Assets") Then
+                _btnSettings.SymbolFamily = "Segoe MDL2 Assets"
+                _btnSettings.SymbolSize = 13.5F
+                _btnSettings.SymbolText = ChrW(&HE713)
+            Else
+                _btnSettings.SymbolSize = 16.0F
+                _btnSettings.SymbolText = ChrW(&H2699)
+            End If
+            _btnSettings.Size = New Size(34, 34)
             _tips.SetToolTip(_btnSettings, "Cài đặt")
             For Each b As RoundButton In {_btnExcel, _btnCad, _btnSettings}
                 b.Anchor = AnchorStyles.Right

@@ -67,8 +67,12 @@ Namespace Controls
             End Set
         End Property
 
+        ''' <summary>Font và cỡ (pt) riêng cho ký hiệu; để trống / 0 thì dùng Segoe UI Symbol theo cỡ chữ.</summary>
+        Public Property SymbolFamily As String = "Segoe UI Symbol"
+        Public Property SymbolSize As Single = 0
+
         Private Function SymbolFont() As Font
-            Return New Font("Segoe UI Symbol", Font.Size * 1.4F)
+            Return New Font(SymbolFamily, If(SymbolSize > 0, SymbolSize, Font.Size * 1.4F))
         End Function
 
         Private Shared Function MeasureText(s As String, f As Font) As Integer
