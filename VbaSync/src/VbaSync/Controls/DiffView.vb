@@ -19,6 +19,8 @@ Namespace Controls
         Public Const IconAdd As String = "✚"
         Public Const IconDel As String = "▬"
         Public Const IconMov As String = "⇄"
+        Public ReadOnly HitBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#6B5B13", "#FFE98A"))
+        Public ReadOnly HitCurBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#B36A00", "#FFB347"))
     End Module
 
     ''' <summary>Hai khung code cạnh nhau, vẽ tay: số dòng, icon, dòng đệm, cuộn chung.</summary>
@@ -197,6 +199,7 @@ Namespace Controls
             _hbar.Value = 0
             _vbar.Value = 0
             _selSide = -1
+            If _sText.Length > 0 Then RebuildHits(False)
             _cur = If(_hunks.Count > 0, 0, -1)
             If _cur >= 0 Then ScrollToRow(_hunks(0).First - 3, False)
             RaiseEvent CurrentChanged(Me, EventArgs.Empty)
@@ -208,6 +211,7 @@ Namespace Controls
                 If Not _onlyDiff OrElse _rows(i).Kind <> RowKind.Same Then _vis.Add(i)
             Next
             UpdateBars()
+            If _sText.Length > 0 Then RebuildHits(False)
             Invalidate()
         End Sub
 
@@ -596,6 +600,146 @@ Namespace Controls
 
 #End Region
 
+#Region "Tìm kiếm"
+
+        Private Structure Hit
+            Public Row As Integer
+            Public Side As Integer
+            Public Start As Integer
+            Public Length As Integer
+        End Structure
+
+        Private ReadOnly _hits As New List(Of Hit)
+        Private ReadOnly _hitMap As New Dictionary(Of Integer, List(Of Integer))
+        Private _hitCur As Integer = -1
+        Private _sText As String = ""
+        Private _sCase As Boolean
+        Private _sWhole As Boolean
+        Private _sSide As Integer
+
+        Public Event SearchChanged As EventHandler
+
+        Public ReadOnly Property HitCount As Integer
+            Get
+                Return _hits.Count
+            End Get
+        End Property
+
+        Public ReadOnly Property HitIndex As Integer
+            Get
+                Return _hitCur
+            End Get
+        End Property
+
+        ''' <summary>Chữ đang bôi đen trong khung code (rỗng nếu không có).</summary>
+        Public Function GetSelectedText() As String
+            Return SelectedText()
+        End Function
+
+        ''' <summary>Tìm text trong khung Cũ/Mới; side: 0 = cả hai, 1 = Cũ, 2 = Mới. Kết quả được tô và cuộn tới kết quả đầu tiên từ vị trí đang xem.</summary>
+        Public Sub SetSearch(text As String, matchCase As Boolean, wholeWord As Boolean, side As Integer)
+            _sText = If(text, "")
+            _sCase = matchCase
+            _sWhole = wholeWord
+            _sSide = side
+            RebuildHits(True)
+        End Sub
+
+        Public Sub ClearSearch()
+            _sText = ""
+            RebuildHits(False)
+        End Sub
+
+        Private Sub RebuildHits(jump As Boolean)
+            _hits.Clear()
+            _hitMap.Clear()
+            _hitCur = -1
+            If _sText.Length > 0 Then
+                Dim cmp As StringComparison = If(_sCase, StringComparison.Ordinal, StringComparison.OrdinalIgnoreCase)
+                For Each rowIdx As Integer In _vis
+                    Dim r As DiffRow = _rows(rowIdx)
+                    For side As Integer = 0 To 1
+                        If (_sSide = 1 AndAlso side = 1) OrElse (_sSide = 2 AndAlso side = 0) Then Continue For
+                        If IsPad(side, r) Then Continue For
+                        Dim line As String = Disp(If(side = 0, r.OldText, r.NewText))
+                        Dim p As Integer = line.IndexOf(_sText, 0, cmp)
+                        Do While p >= 0
+                            Dim ok As Boolean = True
+                            If _sWhole Then
+                                If p > 0 AndAlso IsWordChar(line(p - 1)) Then ok = False
+                                Dim e As Integer = p + _sText.Length
+                                If e < line.Length AndAlso IsWordChar(line(e)) Then ok = False
+                            End If
+                            If ok Then
+                                Dim key As Integer = rowIdx * 2 + side
+                                Dim lst As List(Of Integer) = Nothing
+                                If Not _hitMap.TryGetValue(key, lst) Then
+                                    lst = New List(Of Integer)()
+                                    _hitMap(key) = lst
+                                End If
+                                lst.Add(_hits.Count)
+                                _hits.Add(New Hit With {.Row = rowIdx, .Side = side, .Start = p, .Length = _sText.Length})
+                            End If
+                            p = line.IndexOf(_sText, p + _sText.Length, cmp)
+                        Loop
+                    Next
+                Next
+                If _hits.Count > 0 Then
+                    _hitCur = 0
+                    If jump Then
+                        Dim top As Integer = TopRow
+                        For i As Integer = 0 To _hits.Count - 1
+                            If _hits(i).Row >= top Then
+                                _hitCur = i
+                                Exit For
+                            End If
+                        Next
+                        RevealHit()
+                    End If
+                End If
+            End If
+            Invalidate()
+            RaiseEvent SearchChanged(Me, EventArgs.Empty)
+        End Sub
+
+        ''' <summary>Sang kết quả sau (delta = 1) hoặc trước (-1); wrap cho phép quay vòng. Trả về False nếu không đi được.</summary>
+        Public Function MoveHit(delta As Integer, wrap As Boolean) As Boolean
+            If _hits.Count = 0 Then Return False
+            Dim n As Integer
+            If _hitCur < 0 Then
+                n = If(delta > 0, 0, _hits.Count - 1)
+            Else
+                n = _hitCur + delta
+                If n >= _hits.Count Then
+                    If Not wrap Then Return False
+                    n = 0
+                ElseIf n < 0 Then
+                    If Not wrap Then Return False
+                    n = _hits.Count - 1
+                End If
+            End If
+            _hitCur = n
+            RevealHit()
+            Invalidate()
+            RaiseEvent SearchChanged(Me, EventArgs.Empty)
+            Return True
+        End Function
+
+        Private Sub RevealHit()
+            If _hitCur < 0 OrElse _hitCur >= _hits.Count Then Return
+            Dim h As Hit = _hits(_hitCur)
+            Dim idx As Integer = _vis.BinarySearch(h.Row)
+            If idx < 0 Then Return
+            If idx < _vbar.Value OrElse idx > _vbar.Value + PageRows - 1 Then _vbar.Value = Clamp(_vbar, idx - PageRows \ 2)
+            Dim r As DiffRow = _rows(h.Row)
+            Dim line As String = Disp(If(h.Side = 0, r.OldText, r.NewText))
+            Dim x0 As Integer = TextW(line.Substring(0, h.Start))
+            Dim x1 As Integer = TextW(line.Substring(0, Math.Min(line.Length, h.Start + h.Length)))
+            If x0 < _hbar.Value OrElse x1 > _hbar.Value + TextRegionWidth - 8 Then _hbar.Value = Clamp(_hbar, Math.Max(0, x0 - 60))
+        End Sub
+
+#End Region
+
 #Region "Vẽ"
 
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
@@ -620,8 +764,8 @@ Namespace Controls
                 Dim row As DiffRow = _rows(rowIdx)
                 Dim y As Integer = 1 + HeaderH + i * RowH
                 Dim isCur As Boolean = hasCur AndAlso rowIdx >= _hunks(_cur).First AndAlso rowIdx <= _hunks(_cur).Last
-                DrawPane(g, row, 0, 1, pw, y, isCur)
-                DrawPane(g, row, 1, rightX, pw, y, isCur)
+                DrawPane(g, row, 0, 1, pw, y, isCur, rowIdx)
+                DrawPane(g, row, 1, rightX, pw, y, isCur, rowIdx)
                 DrawSelection(g, rowIdx, row, 0, 1, pw, y)
                 DrawSelection(g, rowIdx, row, 1, rightX, pw, y)
                 ' Chế độ chỉ hiện dòng khác: vạch ngăn giữa các đoạn không liền nhau
@@ -686,7 +830,7 @@ Namespace Controls
             End If
         End Sub
 
-        Private Sub DrawPane(g As Graphics, row As DiffRow, side As Integer, x As Integer, w As Integer, y As Integer, isCur As Boolean)
+        Private Sub DrawPane(g As Graphics, row As DiffRow, side As Integer, x As Integer, w As Integer, y As Integer, isCur As Boolean, rowIdx As Integer)
             Dim kind As RowKind = row.Kind
             Dim pad As Boolean = (side = 0 AndAlso kind = RowKind.Added) OrElse (side = 1 AndAlso kind = RowKind.Deleted) OrElse
                                  (side = 0 AndAlso row.OldNo = 0) OrElse (side = 1 AndAlso row.NewNo = 0)
@@ -743,6 +887,17 @@ Namespace Controls
                                 g.FillRectangle(b, tx + x0, y, TextW(done) - x0, RowH)
                             End Using
                         End If
+                    Next
+                End If
+                Dim hitList As List(Of Integer) = Nothing
+                If _hits.Count > 0 AndAlso _hitMap.TryGetValue(rowIdx * 2 + side, hitList) Then
+                    Dim dl As String = Disp(text)
+                    For Each hi As Integer In hitList
+                        Dim hx0 As Integer = TextW(dl.Substring(0, _hits(hi).Start))
+                        Dim hx1 As Integer = TextW(dl.Substring(0, _hits(hi).Start + _hits(hi).Length))
+                        Using b As New SolidBrush(If(hi = _hitCur, DiffColors.HitCurBack, DiffColors.HitBack))
+                            g.FillRectangle(b, tx + hx0, y, Math.Max(2, hx1 - hx0), RowH)
+                        End Using
                     Next
                 End If
                 If text.Length > 0 Then DrawColored(g, Disp(text), tx, y)

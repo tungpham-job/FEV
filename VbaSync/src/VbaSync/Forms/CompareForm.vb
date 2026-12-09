@@ -141,17 +141,18 @@ Namespace Forms
 
         Private Sub BuildUi()
             Dim root As New TableLayoutPanel() With {
-                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 5, .BackColor = Color.Transparent
+                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 6, .BackColor = Color.Transparent
             }
             root.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-            For i As Integer = 0 To 4
+            For i As Integer = 0 To 5
                 root.RowStyles.Add(If(i = 3, New RowStyle(SizeType.Percent, 100), New RowStyle(SizeType.AutoSize)))
             Next
             root.Controls.Add(BuildTopBar(), 0, 0)
             root.Controls.Add(BuildIgnoreBar(), 0, 1)
             root.Controls.Add(BuildCards(), 0, 2)
             root.Controls.Add(BuildBody(), 0, 3)
-            root.Controls.Add(BuildFooter(), 0, 4)
+            root.Controls.Add(BuildFindBar(), 0, 4)
+            root.Controls.Add(BuildFooter(), 0, 5)
             Controls.Add(root)
         End Sub
 
@@ -289,6 +290,142 @@ Namespace Forms
             If res.Hunks.Count = 0 AndAlso IgnoreOptions().Any AndAlso _lastOld <> _lastNew Then Return "Giống nhau khi bỏ qua các mục đã chọn"
             Return ""
         End Function
+
+        Private _findBar As Panel
+        Private _cmbFind As ComboBox
+        Private _lblHit As Label
+        Private _chkWhole As CheckBox
+        Private _chkMatchCase As CheckBox
+        Private _chkWrap As CheckBox
+        Private _cmbSide As ComboBox
+        Private ReadOnly _findHistory As New List(Of String)()
+        Private _findBusy As Boolean
+
+        ''' <summary>Thanh Find 1 hàng dọc theo cạnh dưới khung code; chỉ nút ✕ mới tắt. Lịch sử chỉ nhớ trong cửa sổ này.</summary>
+        Private Function BuildFindBar() As Control
+            _findBar = New Panel() With {
+                .Dock = DockStyle.Fill, .Height = 44, .Visible = False, .BackColor = Palette.Surface,
+                .Margin = New Padding(0, 0, 0, 10)
+            }
+            AddHandler _findBar.Paint, Sub(sender As Object, e As PaintEventArgs)
+                                           Using pen As New Pen(Palette.Line)
+                                               e.Graphics.DrawRectangle(pen, 0, 0, _findBar.Width - 1, _findBar.Height - 1)
+                                           End Using
+                                       End Sub
+
+            Dim btnClose As New Button() With {
+                .Text = "✕", .FlatStyle = FlatStyle.Flat, .Width = 36, .Height = 28, .Dock = DockStyle.Right,
+                .ForeColor = Color.FromArgb(211, 47, 47), .Font = New Font("Segoe UI Symbol", 10.0F, FontStyle.Bold),
+                .BackColor = Palette.Surface, .TabStop = False, .Cursor = Cursors.Hand
+            }
+            btnClose.FlatAppearance.BorderSize = 0
+            AddHandler btnClose.Click, Sub() CloseFind()
+
+            Dim flow As New FlowLayoutPanel() With {
+                .Dock = DockStyle.Fill, .WrapContents = False, .BackColor = Color.Transparent,
+                .Padding = New Padding(12, 8, 0, 0)
+            }
+            Dim title As Label = NewLabel("Find", Palette.Ink, 9.75F, True)
+            title.Margin = New Padding(0, 5, 10, 0)
+
+            _cmbFind = New ComboBox() With {.Width = 210, .DropDownStyle = ComboBoxStyle.DropDown, .Margin = New Padding(0, 1, 8, 0), .MaxDropDownItems = 10}
+            _lblHit = NewLabel("0 / 0", Palette.Muted)
+            _lblHit.Margin = New Padding(2, 5, 8, 0)
+            Dim up As RoundButton = NewButton("", symbol:="▲")
+            Dim down As RoundButton = NewButton("", symbol:="▼")
+            For Each b As RoundButton In {up, down}
+                b.Size = New Size(34, 28)
+                b.Margin = New Padding(0, 0, 4, 0)
+            Next
+            _chkWhole = NewFindCheck("Từ nguyên vẹn")
+            _chkMatchCase = NewFindCheck("Phân biệt hoa thường")
+            _chkWrap = NewFindCheck("Vòng lại")
+            _chkWhole.Margin = New Padding(14, 5, 0, 0)
+            _cmbSide = New ComboBox() With {.Width = 96, .DropDownStyle = ComboBoxStyle.DropDownList, .Margin = New Padding(14, 1, 0, 0)}
+            _cmbSide.Items.AddRange(New Object() {Loc.T("Cả hai"), Loc.T("Cũ"), Loc.T("Mới")})
+            _cmbSide.SelectedIndex = 0
+
+            flow.Controls.AddRange(New Control() {title, _cmbFind, _lblHit, up, down, _chkWhole, _chkMatchCase, _chkWrap, _cmbSide})
+            _findBar.Controls.Add(flow)
+            _findBar.Controls.Add(btnClose)
+
+            AddHandler _cmbFind.TextChanged, Sub() RunFind()
+            AddHandler _cmbFind.SelectedIndexChanged, Sub() RunFind()
+            AddHandler _cmbFind.KeyDown, Sub(sender As Object, e As KeyEventArgs)
+                                             If e.KeyCode = Keys.Enter Then
+                                                 e.Handled = True
+                                                 e.SuppressKeyPress = True
+                                                 StepFind(If(e.Shift, -1, 1))
+                                             End If
+                                         End Sub
+            AddHandler up.Click, Sub() StepFind(-1)
+            AddHandler down.Click, Sub() StepFind(1)
+            For Each c As CheckBox In {_chkWhole, _chkMatchCase}
+                AddHandler c.CheckedChanged, Sub() RunFind()
+            Next
+            AddHandler _cmbSide.SelectedIndexChanged, Sub() RunFind()
+            AddHandler _view.SearchChanged, Sub() UpdateHitLabel()
+            Return _findBar
+        End Function
+
+        Private Function NewFindCheck(text As String) As CheckBox
+            Return New CheckBox() With {
+                .Text = Loc.T(text), .AutoSize = True, .BackColor = Color.Transparent,
+                .Margin = New Padding(10, 5, 0, 0), .Font = New Font(Loc.FontName, 9.75F)
+            }
+        End Function
+
+        Private Sub ShowFind()
+            If _busy Then Return
+            _findBar.Visible = True
+            Dim sel As String = _view.GetSelectedText()
+            If sel.Length > 0 AndAlso sel.IndexOf(vbLf) < 0 AndAlso sel.IndexOf(vbCr) < 0 Then _cmbFind.Text = sel
+            _cmbFind.Focus()
+            _cmbFind.SelectAll()
+            RunFind()
+        End Sub
+
+        Private Sub CloseFind()
+            RememberFind()
+            _view.ClearSearch()
+            _findBar.Visible = False
+            _view.Focus()
+        End Sub
+
+        Private Sub RunFind()
+            If _findBusy OrElse _findBar Is Nothing OrElse Not _findBar.Visible Then Return
+            _view.SetSearch(_cmbFind.Text, _chkMatchCase.Checked, _chkWhole.Checked, _cmbSide.SelectedIndex)
+            If _cmbFind.Text.Length > 0 AndAlso _view.HitCount = 0 Then SetMessage("Không tìm thấy", True)
+        End Sub
+
+        Private Sub RememberFind()
+            Dim t As String = _cmbFind.Text.Trim()
+            If t.Length = 0 Then Return
+            _findBusy = True
+            Dim keep As String = _cmbFind.Text
+            _findHistory.RemoveAll(Function(x) String.Equals(x, t, StringComparison.OrdinalIgnoreCase))
+            _findHistory.Insert(0, t)
+            If _findHistory.Count > 20 Then _findHistory.RemoveRange(20, _findHistory.Count - 20)
+            _cmbFind.Items.Clear()
+            _cmbFind.Items.AddRange(_findHistory.Cast(Of Object).ToArray())
+            _cmbFind.Text = keep
+            _findBusy = False
+        End Sub
+
+        Private Sub StepFind(delta As Integer)
+            RememberFind()
+            If _cmbFind.Text.Length = 0 Then Return
+            If _view.HitCount = 0 Then
+                RunFind()
+                Return
+            End If
+            If Not _view.MoveHit(delta, _chkWrap.Checked) Then SetMessage(If(delta > 0, "Đã đến kết quả cuối", "Đã đến kết quả đầu"), True)
+        End Sub
+
+        Private Sub UpdateHitLabel()
+            If _lblHit Is Nothing Then Return
+            _lblHit.Text = If(_view.HitCount = 0, "0 / 0", (_view.HitIndex + 1) & " / " & _view.HitCount)
+        End Sub
 
         ''' <summary>Thẻ Cũ và Mới đặt đúng vị trí, độ rộng của hai khung code bên dưới; nút chọn nằm trên cột NavBar.</summary>
         Private Function BuildCards() As Control
@@ -671,6 +808,9 @@ Namespace Forms
             Select Case keyData
                 Case Keys.Escape
                     If Not _busy Then Close()
+                    Return True
+                Case Keys.Control Or Keys.F
+                    ShowFind()
                     Return True
                 Case Keys.F3
                     If Not _busy Then _view.GoNext()
