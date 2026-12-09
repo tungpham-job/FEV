@@ -296,7 +296,7 @@ Namespace Hosts
                             "lưu thành bản sao rồi thử lại.")
                 End Select
             Next
-            Throw New HostException("Nhập sai mật khẩu " & MaxPasswordTries & " lần, đã dừng export")
+            Throw New HostException("Nhập sai mật khẩu " & MaxPasswordTries & " lần, đã dừng")
         End Sub
 
         ''' <summary>File đang được mở nơi khác (thường là Excel của người dùng) thì không export.</summary>

@@ -33,7 +33,7 @@ Namespace Forms
             }
             Dim info As New Label() With {
                 .Text = "File: " & fileName & vbCrLf &
-                        "Mật khẩu chỉ dùng một lần để mở khóa khi export, không được lưu lại.",
+                        "Mật khẩu chỉ dùng một lần để mở khóa khi export hoặc import, không được lưu lại.",
                 .Location = New Point(22, 50), .Size = New Size(416, 40), .ForeColor = Palette.Muted
             }
             Dim lbl As New Label() With {.Text = "Mật khẩu", .AutoSize = True, .Location = New Point(22, 100)}

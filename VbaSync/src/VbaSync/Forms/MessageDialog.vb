@@ -42,19 +42,20 @@ Namespace Forms
             Dim textLeft As Integer = 24 + If(ico IsNot Nothing, 32 + 16, 0)
             Dim textWidth As Integer = 420 - textLeft + 24
 
+            ' TextBoxControl để đường dẫn dài không có khoảng trắng cũng được tính là ngắt xuống dòng, khớp với cách Label vẽ
             Dim measured As Size = TextRenderer.MeasureText(text, Font, New Size(textWidth, Integer.MaxValue),
-                                                            TextFormatFlags.WordBreak Or TextFormatFlags.NoPadding)
-            Dim textHeight As Integer = Math.Max(measured.Height, 32)
+                                                            TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix Or TextFormatFlags.TextBoxControl)
+            Dim lbl As New Label() With {
+                .Text = text, .AutoSize = False, .Location = New Point(0, 0), .UseCompatibleTextRendering = False, .BackColor = Color.White
+            }
+            Dim textHeight As Integer = Math.Max(measured.Height + 6, 32)
             Dim visibleHeight As Integer = Math.Min(textHeight, MaxTextHeight)
 
             Dim body As New Panel() With {
                 .Location = New Point(textLeft, 24), .Size = New Size(textWidth + 20, visibleHeight),
                 .AutoScroll = textHeight > MaxTextHeight, .BackColor = Color.White
             }
-            Dim lbl As New Label() With {
-                .Text = text, .Location = New Point(0, 0), .Size = New Size(textWidth, textHeight),
-                .UseCompatibleTextRendering = False, .BackColor = Color.White
-            }
+            lbl.Size = New Size(textWidth, textHeight)
             body.Controls.Add(lbl)
             Controls.Add(body)
 
@@ -110,16 +111,17 @@ Namespace Forms
             End Select
         End Function
 
-        Protected Overrides Sub OnKeyDown(e As KeyEventArgs)
-            If e.KeyCode = Keys.Enter Then
-                e.SuppressKeyPress = True
+        ' Bắt phím ở mức form để nút đang có focus không nuốt phím Enter
+        Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+            If keyData = Keys.Enter Then
                 DialogResult = _defaultResult
-            ElseIf e.KeyCode = Keys.Escape Then
-                e.SuppressKeyPress = True
+                Return True
+            ElseIf keyData = Keys.Escape Then
                 DialogResult = _noAction
+                Return True
             End If
-            MyBase.OnKeyDown(e)
-        End Sub
+            Return MyBase.ProcessCmdKey(msg, keyData)
+        End Function
     End Class
 
 End Namespace

@@ -82,7 +82,12 @@ Namespace Core
             If Not File.Exists(src) Then Throw New IOException("Không còn file backup: " & src)
 
             Dim safety As String = Nothing
-            If File.Exists(targetFile) Then safety = Create(dir, targetFile, Integer.MaxValue)
+            If File.Exists(targetFile) Then
+                ' File đang mở thì dừng ngay, tránh tạo backup an toàn thừa
+                Using fs As New FileStream(targetFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None)
+                End Using
+                safety = Create(dir, targetFile, Integer.MaxValue)
+            End If
 
             File.Copy(src, targetFile, True)
             Dim bm As String = Path.Combine(info.Folder, Manifest.FileName)
