@@ -38,4 +38,92 @@ Namespace Forms
         End Function
     End Class
 
+    ''' <summary>Dựng báo cáo gộp từ các dòng đang chọn ở màn hình chính (dùng các ô Bỏ qua đã lưu).</summary>
+    Friend NotInheritable Class ReportFactory
+        Private Sub New()
+        End Sub
+
+        Public Shared Function SavedOptions() As DiffOptions
+            Dim s As AppSettings = AppSettings.Current
+            Return New DiffOptions With {.IgnoreSpace = s.IgnoreSpace, .IgnoreCase = s.IgnoreCase, .IgnoreBlank = s.IgnoreBlank}
+        End Function
+
+        Private Shared Function WrittenAt(path As String) As DateTime?
+            Try
+                If File.Exists(path) Then Return File.GetLastWriteTime(path)
+            Catch ex As Exception
+                AppData.Log("Không đọc được LastWriteTime của " & path & ": " & ex.Message)
+            End Try
+            Return Nothing
+        End Function
+
+        Private Shared Function Count(r As DiffResult, old As Boolean) As Integer
+            Dim n As Integer = 0
+            For Each row As DiffRow In r.Rows
+                If (old AndAlso row.OldNo > 0) OrElse (Not old AndAlso row.NewNo > 0) Then n += 1
+            Next
+            Return n
+        End Function
+
+        ''' <summary>Tab Compare: các component đã chọn (mất thứ tự chọn, giữ thứ tự danh sách).</summary>
+        Public Shared Function ForCompare(items As IEnumerable(Of CompareItem), fileA As String, fileB As String) As String
+            Dim opt As DiffOptions = SavedOptions()
+            Dim files As New List(Of ReportFile)()
+            For Each it As CompareItem In items
+                files.Add(New ReportFile With {
+                    .Name = it.Name, .TypeName = it.TypeName, .LinesA = it.LinesA, .LinesB = it.LinesB,
+                    .StatusNote = If(it.Status = CmpStatus.OnlyA, "Chỉ có ở A", If(it.Status = CmpStatus.OnlyB, "Chỉ có ở B", "")),
+                    .Result = DiffEngine.Compare(it.TextA, it.TextB, opt)
+                })
+            Next
+            Dim info As New ReportInfo With {
+                .NameA = Path.GetFileName(fileA), .DirA = Path.GetDirectoryName(fileA), .TimeA = WrittenAt(fileA),
+                .NameB = Path.GetFileName(fileB), .DirB = Path.GetDirectoryName(fileB), .TimeB = WrittenAt(fileB),
+                .IgnoreNote = ReportBuilder.DescribeIgnore(opt)
+            }
+            Return ReportBuilder.Build(info, files)
+        End Function
+
+        ''' <summary>Tab Sync: Cũ lấy từ bản lưu .vbasync_base, Mới là file trong thư mục code. Trả về Nothing và err nếu chưa có bản lưu.</summary>
+        Public Shared Function ForSync(entries As IEnumerable(Of FileEntry), filePath As String, dirPath As String, ByRef err As String) As String
+            If Not SnapshotStore.HasAny(dirPath) Then
+                err = "Chưa có bản lưu code trong file VBA, hãy Export hoặc mở so sánh một lần trước"
+                Return Nothing
+            End If
+            Dim snap As Dictionary(Of String, SnapshotFile) = SnapshotStore.ReadAll(dirPath)
+            Dim opt As DiffOptions = SavedOptions()
+            Dim files As New List(Of ReportFile)()
+            For Each en As FileEntry In entries
+                Dim oldText As String = ""
+                Dim sf As SnapshotFile = Nothing
+                Dim hasOld As Boolean = snap.TryGetValue(en.Name, sf)
+                If hasOld Then oldText = sf.Text
+                Dim newPath As String = Path.Combine(dirPath, en.Name)
+                Dim newText As String = ""
+                Dim hasNew As Boolean = File.Exists(newPath)
+                If hasNew Then
+                    Try
+                        newText = Normalizer.ReadNormalized(newPath)
+                    Catch ex As Exception
+                        hasNew = False
+                        AppData.Log("Báo cáo: không đọc được " & newPath & ": " & ex.Message)
+                    End Try
+                End If
+                Dim res As DiffResult = DiffEngine.Compare(oldText, newText, opt)
+                files.Add(New ReportFile With {
+                    .Name = en.Name, .TypeName = en.TypeName, .Result = res,
+                    .LinesA = Count(res, True), .LinesB = Count(res, False),
+                    .WrittenB = If(hasNew, WrittenAt(newPath), CType(Nothing, DateTime?)),
+                    .StatusNote = If(Not hasNew, "Không có file", If(Not hasOld, "Không có trong file VBA", ""))
+                })
+            Next
+            Dim info As New ReportInfo With {
+                .CaptionA = "Cũ · code trong file VBA", .NameA = Path.GetFileName(filePath), .DirA = Path.GetDirectoryName(filePath), .TimeA = WrittenAt(filePath),
+                .CaptionB = "Mới · file trong thư mục code", .NameB = Path.GetFileName(dirPath.TrimEnd("\"c, "/"c)), .DirB = Path.GetDirectoryName(dirPath.TrimEnd("\"c, "/"c)),
+                .IgnoreNote = ReportBuilder.DescribeIgnore(opt)
+            }
+            Return ReportBuilder.Build(info, files)
+        End Function
+    End Class
+
 End Namespace

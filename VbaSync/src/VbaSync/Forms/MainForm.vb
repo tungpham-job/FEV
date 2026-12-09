@@ -53,6 +53,7 @@ Namespace Forms
         Private _btnRefresh As RoundButton
         Private _txtSearch As TextBox
         Private _btnDiff As RoundButton
+        Private _btnReport As RoundButton
         Private _grid As DataGridView
         Private _fAll As FilterButton
         Private _fMod As FilterButton
@@ -380,6 +381,12 @@ Namespace Forms
             left.Controls.Add(_btnRefresh)
             left.Controls.Add(box)
             left.Controls.Add(_btnDiff)
+            _btnReport = NewButton("Xuất HTML (00)")
+            Dim repSize As Size = _btnReport.Size
+            _btnReport.Text = "Xuất HTML (0)"
+            _btnReport.Size = repSize
+            _btnReport.Margin = New Padding(8, 0, 0, 0)
+            left.Controls.Add(_btnReport)
 
             _fAll = New FilterButton("Tất cả", Palette.Ink, Palette.DisabledBack)
             _fMod = New FilterButton("Đã sửa", StatusStyle.Of(FileStatus.Modified).Fore, StatusStyle.Of(FileStatus.Modified).Back)
@@ -407,6 +414,7 @@ Namespace Forms
                                               SetMessage("Đã làm mới danh sách")
                                           End Sub
             AddHandler _btnDiff.Click, Sub() OpenCompare()
+            AddHandler _btnReport.Click, Sub() ExportReport()
             AddHandler _txtSearch.TextChanged, Sub() RefreshGrid()
             Return t
         End Function
@@ -419,7 +427,7 @@ Namespace Forms
                 .AllowUserToAddRows = False, .AllowUserToDeleteRows = False,
                 .AllowUserToResizeRows = False, .AllowUserToResizeColumns = False,
                 .AllowUserToOrderColumns = False,
-                .RowHeadersVisible = False, .MultiSelect = False,
+                .RowHeadersVisible = False, .MultiSelect = True,
                 .SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 .BorderStyle = BorderStyle.None, .BackgroundColor = Palette.Surface,
                 .CellBorderStyle = DataGridViewCellBorderStyle.None,
@@ -1192,6 +1200,9 @@ Namespace Forms
             _btnDiff.Enabled = canDiff
             _btnDiff.Kind = If(canDiff, ButtonKind.Dark, ButtonKind.Normal)
             _btnDiff.BoldText = canDiff
+            Dim nRep As Integer = If(_busy, 0, SelectedForReport().Count)
+            _btnReport.Text = "Xuất HTML (" & nRep & ")"
+            _btnReport.Enabled = nRep > 0
 
             _alert.Visible = conflicts.Count > 0
             If conflicts.Count > 0 Then
@@ -1206,6 +1217,41 @@ Namespace Forms
                 If Matches(en) Then en.Checked = predicate(en)
             Next
             RefreshGrid()
+        End Sub
+
+        ''' <summary>Các file khác Không đổi đang được chọn (Ctrl/Shift + click), theo thứ tự danh sách.</summary>
+        Private Function SelectedForReport() As List(Of FileEntry)
+            Dim picked As New HashSet(Of FileEntry)()
+            For Each row As DataGridViewRow In _grid.SelectedRows
+                Dim en As FileEntry = TryCast(row.Tag, FileEntry)
+                If en IsNot Nothing AndAlso en.Status <> FileStatus.Unchanged Then picked.Add(en)
+            Next
+            Return _entries.Where(Function(x) picked.Contains(x)).ToList()
+        End Function
+
+        ''' <summary>Xuất các file đang chọn thành một báo cáo HTML có mục lục.</summary>
+        Private Sub ExportReport()
+            If _busy Then Return
+            Dim chosen As List(Of FileEntry) = SelectedForReport()
+            If chosen.Count = 0 Then Return
+            If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
+                SetMessage("Hãy chọn file VBA và thư mục code trước", True)
+                Return
+            End If
+            Dim err As String = Nothing
+            Dim html As String
+            Cursor = Cursors.WaitCursor
+            Try
+                html = ReportFactory.ForSync(chosen, _filePath, _dirPath, err)
+            Finally
+                Cursor = Cursors.Default
+            End Try
+            If html Is Nothing Then
+                SetMessage(err, True)
+                Return
+            End If
+            Dim saved As String = ReportSaver.Save(Me, Path.GetFileNameWithoutExtension(_filePath), html)
+            If saved IsNot Nothing Then SetMessage("Đã xuất báo cáo: " & saved)
         End Sub
 
         Private Sub OpenCompare()

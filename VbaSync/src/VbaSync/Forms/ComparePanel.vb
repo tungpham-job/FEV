@@ -148,7 +148,7 @@ Namespace Forms
                 .AllowUserToAddRows = False, .AllowUserToDeleteRows = False,
                 .AllowUserToResizeRows = False, .AllowUserToResizeColumns = False,
                 .AllowUserToOrderColumns = False, .ReadOnly = True,
-                .RowHeadersVisible = False, .MultiSelect = False,
+                .RowHeadersVisible = False, .MultiSelect = True,
                 .SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 .BorderStyle = BorderStyle.None, .BackgroundColor = Palette.Surface,
                 .CellBorderStyle = DataGridViewCellBorderStyle.None,
@@ -216,7 +216,10 @@ Namespace Forms
             }
             left.Controls.Add(box)
             left.Controls.Add(_btnDiff)
-            _btnExport = NewButton("Xuất HTML")
+            _btnExport = NewButton("Xuất HTML (00)")
+            Dim expSize As Size = _btnExport.Size
+            _btnExport.Text = "Xuất HTML (0)"
+            _btnExport.Size = expSize
             _btnExport.Margin = New Padding(8, 0, 0, 0)
             left.Controls.Add(_btnExport)
 
@@ -329,7 +332,9 @@ Namespace Forms
             _btnDiff.Enabled = canDiff
             _btnDiff.Kind = If(canDiff, ButtonKind.Dark, ButtonKind.Normal)
             _btnDiff.BoldText = canDiff
-            _btnExport.Enabled = Not _busy AndAlso _items.Any(Function(x) x.Status <> CmpStatus.Same)
+            Dim nSel As Integer = If(_busy, 0, SelectedForReport().Count)
+            _btnExport.Text = "Xuất HTML (" & nSel & ")"
+            _btnExport.Enabled = nSel > 0
         End Sub
 
         Private Sub SetMessage(text As String, Optional alert As Boolean = False)
@@ -619,45 +624,31 @@ Namespace Forms
             e.Handled = True
         End Sub
 
-        Private Shared Function WrittenAt(path As String) As DateTime?
-            Try
-                If IO.File.Exists(path) Then Return IO.File.GetLastWriteTime(path)
-            Catch ex As Exception
-                AppData.Log("Không đọc được LastWriteTime của " & path & ": " & ex.Message)
-            End Try
-            Return Nothing
+        ''' <summary>Các component khác Giống đang được chọn (Ctrl/Shift + click), theo thứ tự danh sách.</summary>
+        Private Function SelectedForReport() As List(Of CompareItem)
+            Dim picked As New HashSet(Of CompareItem)()
+            For Each row As DataGridViewRow In _grid.SelectedRows
+                Dim it As CompareItem = TryCast(row.Tag, CompareItem)
+                If it IsNot Nothing AndAlso it.Status <> CmpStatus.Same Then picked.Add(it)
+            Next
+            Return _items.Where(Function(x) picked.Contains(x)).ToList()
         End Function
 
-        ''' <summary>Xuất mọi component khác nhau thành một báo cáo HTML (dùng các ô Bỏ qua đã lưu).</summary>
+        ''' <summary>Xuất các component đang chọn thành một báo cáo HTML có mục lục (dùng các ô Bỏ qua đã lưu).</summary>
         Private Sub ExportReport()
-            If _busy OrElse _items.Count = 0 Then Return
-            Dim s As AppSettings = AppSettings.Current
-            Dim opt As New DiffOptions With {.IgnoreSpace = s.IgnoreSpace, .IgnoreCase = s.IgnoreCase, .IgnoreBlank = s.IgnoreBlank}
+            If _busy Then Return
+            Dim chosen As List(Of CompareItem) = SelectedForReport()
+            If chosen.Count = 0 Then Return
             Dim html As String
             Cursor = Cursors.WaitCursor
             Try
-                Dim files As New List(Of ReportFile)()
-                For Each it As CompareItem In _items
-                    If it.Status = CmpStatus.Same Then Continue For
-                    files.Add(New ReportFile With {
-                        .Name = it.Name, .TypeName = it.TypeName, .LinesA = it.LinesA, .LinesB = it.LinesB,
-                        .StatusNote = If(it.Status = CmpStatus.OnlyA, "Chỉ có ở A", If(it.Status = CmpStatus.OnlyB, "Chỉ có ở B", "")),
-                        .Result = DiffEngine.Compare(it.TextA, it.TextB, opt)
-                    })
-                Next
-                Dim info As New ReportInfo With {
-                    .NameA = IO.Path.GetFileName(_fileA), .DirA = IO.Path.GetDirectoryName(_fileA), .TimeA = WrittenAt(_fileA),
-                    .NameB = IO.Path.GetFileName(_fileB), .DirB = IO.Path.GetDirectoryName(_fileB), .TimeB = WrittenAt(_fileB),
-                    .IgnoreNote = ReportBuilder.DescribeIgnore(opt)
-                }
-                html = ReportBuilder.Build(info, files)
+                html = ReportFactory.ForCompare(chosen, _fileA, _fileB)
             Finally
                 Cursor = Cursors.Default
             End Try
             Dim saved As String = ReportSaver.Save(FindForm(), IO.Path.GetFileNameWithoutExtension(_fileA), html)
             If saved IsNot Nothing Then SetMessage("Đã xuất báo cáo: " & saved)
         End Sub
-
         Private Sub OpenDiff()
             If _busy OrElse _current Is Nothing OrElse _current.Status = CmpStatus.Same Then Return
             Using dlg As New CompareForm(_items, _current, _fileA, _fileB, Not CompareService.IsCad(_fileA))

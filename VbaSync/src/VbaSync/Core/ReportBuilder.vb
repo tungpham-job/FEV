@@ -11,6 +11,8 @@ Namespace Core
         Public Property StatusNote As String = ""
         Public Property LinesA As Integer
         Public Property LinesB As Integer
+        ''' <summary>LastWriteTime của file bên Mới, chỉ ghi khi báo cáo gộp nhiều file không có thẻ File riêng cho từng file.</summary>
+        Public Property WrittenB As DateTime? = Nothing
         Public Property Result As DiffResult
     End Class
 
@@ -112,7 +114,8 @@ Namespace Core
         Private Shared Sub AppendCard(sb As StringBuilder, caption As String, name As String, dir As String, written As DateTime?)
             sb.Append("<div class=""f""><small>").Append(T(caption)).Append("</small><b>").Append(E(name)).Append("</b>")
             sb.Append("<div class=""p"">").Append(E(dir)).Append("</div>")
-            sb.Append("<div class=""p"">LastWriteTime:  ").Append(Stamp(written)).AppendLine("</div></div>")
+            If written.HasValue Then sb.Append("<div class=""p"">LastWriteTime:  ").Append(Stamp(written)).Append("</div>")
+            sb.AppendLine("</div>")
         End Sub
 
         Private Shared Function Summary(rf As ReportFile) As String
@@ -135,6 +138,7 @@ Namespace Core
             bits.Add(Loc.T("A " & rf.LinesA & " dòng"))
             bits.Add(Loc.T("B " & rf.LinesB & " dòng"))
             If rf.StatusNote.Length > 0 Then bits.Add(Loc.T(rf.StatusNote))
+            If rf.WrittenB.HasValue Then bits.Add("LastWriteTime:  " & Stamp(rf.WrittenB))
             sb.Append(E(String.Join(" · ", bits))).AppendLine("</small></h2>")
 
             Dim rows As List(Of DiffRow) = If(rf.Result Is Nothing, New List(Of DiffRow)(), rf.Result.Rows)
