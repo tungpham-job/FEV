@@ -71,6 +71,20 @@ Namespace Controls
         Public Property SymbolFamily As String = "Segoe UI Symbol"
         Public Property SymbolSize As Single = 0
 
+        Private _arrow As Integer
+        Private Const ArrowW As Integer = 9, ArrowH As Integer = 11, ArrowGap As Integer = 8
+
+        ''' <summary>Tam giác đặc cạnh chữ: 1 = quay phải, đứng sau chữ; -1 = quay trái, đứng trước chữ; 0 = không có.</summary>
+        Public Property Arrow As Integer
+            Get
+                Return _arrow
+            End Get
+            Set(value As Integer)
+                _arrow = Math.Sign(value)
+                Invalidate()
+            End Set
+        End Property
+
         Private Function SymbolFont() As Font
             Return New Font(SymbolFamily, If(SymbolSize > 0, SymbolSize, Font.Size * 1.4F))
         End Function
@@ -87,6 +101,7 @@ Namespace Controls
                         w += MeasureText(_symbol, sf) + If(Text.Length > 0, SymbolGap, 0)
                     End Using
                 End If
+                If _arrow <> 0 Then w += ArrowW + ArrowGap
                 Return New Size(w + PadX * 2 + 2, 34)
             End Using
         End Function
@@ -160,7 +175,22 @@ Namespace Controls
             End If
 
             Using f As Font = TextFont()
-                If _symbol.Length = 0 Then
+                If _arrow <> 0 AndAlso _symbol.Length = 0 Then
+                    Dim txt As String = Core.Loc.T(Text)
+                    Dim wTxt As Integer = MeasureText(txt, f)
+                    Dim x As Integer = (Width - (wTxt + ArrowGap + ArrowW)) \ 2
+                    Dim tx As Integer = If(_arrow > 0, x, x + ArrowW + ArrowGap)
+                    Dim ax As Single = If(_arrow > 0, x + wTxt + ArrowGap, x)
+                    Dim ay As Single = (Height - ArrowH) / 2.0F
+                    TextRenderer.DrawText(e.Graphics, txt, f, New Rectangle(tx, 0, wTxt + 2, Height), fore,
+                                          TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding)
+                    Dim tri As PointF() = If(_arrow > 0,
+                        {New PointF(ax, ay), New PointF(ax + ArrowW, ay + ArrowH / 2.0F), New PointF(ax, ay + ArrowH)},
+                        {New PointF(ax + ArrowW, ay), New PointF(ax, ay + ArrowH / 2.0F), New PointF(ax + ArrowW, ay + ArrowH)})
+                    Using b As New SolidBrush(fore)
+                        e.Graphics.FillPolygon(b, tri)
+                    End Using
+                ElseIf _symbol.Length = 0 Then
                     TextRenderer.DrawText(e.Graphics, Core.Loc.T(Text), f, ClientRectangle, fore,
                                           TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or
                                           TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding Or

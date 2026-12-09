@@ -209,8 +209,10 @@ Namespace Forms
             _cardDir.AddButton(_btnDirChange)
 
             Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 82, .BackColor = Color.Transparent}
-            _btnExport = NewButton("Export →", ButtonKind.Orange, True)
-            _btnImport = NewButton("← Import (0)", ButtonKind.Green, True)
+            _btnExport = NewButton("Export", ButtonKind.Orange, True)
+            _btnExport.Arrow = 1
+            _btnImport = NewButton("Import (0)", ButtonKind.Green, True)
+            _btnImport.Arrow = -1
             mid.Controls.Add(_btnExport)
             mid.Controls.Add(_btnImport)
             Dim centerButtons As Action =
@@ -307,7 +309,12 @@ Namespace Forms
 
             _btnRefresh = NewButton("Làm mới")
             _btnRefresh.SymbolText = "↻"
-            _btnDiff = NewButton("Xem khác biệt")
+            _btnDiff = NewButton("Xem khác biệt", ButtonKind.Dark, True)
+            ' Chừa sẵn độ rộng cho chữ đậm lúc nút nổi bật, để nút không đổi kích thước khi bật/tắt
+            Dim diffSize As Size = _btnDiff.Size
+            _btnDiff.Kind = ButtonKind.Normal
+            _btnDiff.BoldText = False
+            _btnDiff.Size = diffSize
             _btnRefresh.Margin = New Padding(0, 0, 8, 0)
 
             Dim box As New RoundPanel() With {
@@ -1083,10 +1090,13 @@ Namespace Forms
             _hiddenTicked = _entries.Where(Function(x) x.Checked AndAlso Not Matches(x)).Count()
             ShowMessage()
             Dim ticked As Integer = _entries.Where(Function(x) x.Checked).Count()
-            _btnImport.Text = "← Import (" & ticked & ")"
+            _btnImport.Text = "Import (" & ticked & ")"
             _btnImport.Enabled = ticked > 0
 
-            _btnDiff.Enabled = _current IsNot Nothing AndAlso _current.Status <> FileStatus.Unchanged
+            Dim canDiff As Boolean = _current IsNot Nothing AndAlso _current.Status <> FileStatus.Unchanged
+            _btnDiff.Enabled = canDiff
+            _btnDiff.Kind = If(canDiff, ButtonKind.Dark, ButtonKind.Normal)
+            _btnDiff.BoldText = canDiff
 
             _alert.Visible = conflicts.Count > 0
             If conflicts.Count > 0 Then
