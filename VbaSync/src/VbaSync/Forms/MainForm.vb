@@ -49,10 +49,14 @@ Namespace Forms
         Private _txtSearch As TextBox
         Private _btnDiff As RoundButton
         Private _grid As DataGridView
-        Private _cntAll As Label
-        Private _cntMod As Label
-        Private _cntNew As Label
-        Private _cntBad As Label
+        Private _fAll As FilterButton
+        Private _fMod As FilterButton
+        Private _fNew As FilterButton
+        Private _fBad As FilterButton
+        Private _filter As FileStatus?
+        Private _lblEmpty As Label
+        Private _msgBase As String = ""
+        Private _hiddenTicked As Integer
         Private _lblMsg As Label
         Private _chkBackup As CheckBox
         Private _btnRestore As RoundButton
@@ -63,6 +67,7 @@ Namespace Forms
 
         Public Sub New()
             Text = "VbaSync"
+            Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
             Font = New Font("Arial", 9.75F)
             BackColor = Palette.Bg
@@ -107,10 +112,10 @@ Namespace Forms
 
         Private Sub BuildUi()
             Dim root As New TableLayoutPanel() With {
-                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 6, .BackColor = Color.Transparent
+                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 7, .BackColor = Color.Transparent
             }
             root.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-            For i As Integer = 0 To 5
+            For i As Integer = 0 To 6
                 root.RowStyles.Add(If(i = 4, New RowStyle(SizeType.Percent, 100), New RowStyle(SizeType.AutoSize)))
             Next
             root.Controls.Add(BuildHeader(), 0, 0)
@@ -118,7 +123,8 @@ Namespace Forms
             root.Controls.Add(BuildAlert(), 0, 2)
             root.Controls.Add(BuildToolbar(), 0, 3)
             root.Controls.Add(BuildGrid(), 0, 4)
-            root.Controls.Add(BuildFooter(), 0, 5)
+            root.Controls.Add(BuildFilterRow(), 0, 5)
+            root.Controls.Add(BuildFooter(), 0, 6)
             Controls.Add(root)
         End Sub
 
@@ -239,23 +245,39 @@ Namespace Forms
         End Function
 
         Private Function BuildToolbar() As Control
-            Dim t As TableLayoutPanel = NewTable(7)
+            Dim t As TableLayoutPanel = NewTable(4)
             t.Margin = New Padding(0, 0, 0, 14)
-            For i As Integer = 0 To 6
-                If i = 3 Then
-                    t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-                Else
-                    t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
-                End If
+            For i As Integer = 0 To 3
+                t.ColumnStyles.Add(New ColumnStyle(If(i = 3, SizeType.Percent, SizeType.AutoSize), If(i = 3, 100.0F, 0.0F)))
             Next
 
             _btnSelChanged = NewButton("Chọn file đã sửa")
             _btnSelAll = NewButton("Chọn tất cả")
             _btnSelNone = NewButton("Bỏ chọn")
-            _btnRefresh = NewButton("Làm mới")
-            _btnDiff = NewButton("Xem khác biệt")
             _btnSelChanged.Margin = New Padding(0, 0, 8, 0)
             _btnSelAll.Margin = New Padding(0, 0, 8, 0)
+
+            t.Controls.Add(_btnSelChanged, 0, 0)
+            t.Controls.Add(_btnSelAll, 1, 0)
+            t.Controls.Add(_btnSelNone, 2, 0)
+
+            AddHandler _btnSelChanged.Click, Sub() ApplyCheck(Function(en) en.Status = FileStatus.Modified OrElse en.Status = FileStatus.NewFile)
+            AddHandler _btnSelAll.Click, Sub() ApplyCheck(Function(en) True)
+            AddHandler _btnSelNone.Click, Sub() ClearAllChecks()
+            Return t
+        End Function
+
+        ''' <summary>Hàng dưới danh sách: Làm mới, ô tìm, Xem khác biệt (trái) và 4 nút lọc trạng thái (phải).</summary>
+        Private Function BuildFilterRow() As Control
+            Dim t As TableLayoutPanel = NewTable(3)
+            t.Margin = New Padding(0, 0, 0, 14)
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+
+            _btnRefresh = NewButton("Làm mới")
+            _btnRefresh.SymbolText = "↻"
+            _btnDiff = NewButton("Xem khác biệt")
             _btnRefresh.Margin = New Padding(0, 0, 8, 0)
 
             Dim box As New RoundPanel() With {
@@ -268,18 +290,36 @@ Namespace Forms
             AddHandler _txtSearch.HandleCreated, Sub() SendMessage(_txtSearch.Handle, EM_SETCUEBANNER, New IntPtr(1), "Tìm tên file...")
             _txtSearch.SetBounds(10, (34 - _txtSearch.Height) \ 2, 180, _txtSearch.Height)
 
-            t.Controls.Add(_btnSelChanged, 0, 0)
-            t.Controls.Add(_btnSelAll, 1, 0)
-            t.Controls.Add(_btnSelNone, 2, 0)
-            t.Controls.Add(_btnRefresh, 4, 0)
-            t.Controls.Add(box, 5, 0)
-            t.Controls.Add(_btnDiff, 6, 0)
+            Dim left As New FlowLayoutPanel() With {
+                .AutoSize = True, .WrapContents = False, .BackColor = Color.Transparent,
+                .Margin = New Padding(0), .Anchor = AnchorStyles.Left
+            }
+            left.Controls.Add(_btnRefresh)
+            left.Controls.Add(box)
+            left.Controls.Add(_btnDiff)
 
-            AddHandler _btnSelChanged.Click, Sub() ApplyCheck(Function(en) en.Status = FileStatus.Modified OrElse en.Status = FileStatus.NewFile)
-            AddHandler _btnSelAll.Click, Sub() ApplyCheck(Function(en) True)
-            AddHandler _btnSelNone.Click, Sub() ApplyCheck(Function(en) False)
+            _fAll = New FilterButton("Tất cả", ColorTranslator.FromHtml("#17211F"), ColorTranslator.FromHtml("#E3E6EA"))
+            _fMod = New FilterButton("Đã sửa", StatusStyle.Of(FileStatus.Modified).Fore, StatusStyle.Of(FileStatus.Modified).Back)
+            _fNew = New FilterButton("Mới", StatusStyle.Of(FileStatus.NewFile).Fore, StatusStyle.Of(FileStatus.NewFile).Back)
+            _fBad = New FilterButton("Xung đột", StatusStyle.Of(FileStatus.Conflict).Fore, StatusStyle.Of(FileStatus.Conflict).Back)
+            Dim right As New FlowLayoutPanel() With {
+                .AutoSize = True, .WrapContents = False, .BackColor = Color.Transparent,
+                .Margin = New Padding(0), .Anchor = AnchorStyles.Right
+            }
+            For Each fb As FilterButton In {_fAll, _fMod, _fNew, _fBad}
+                If fb IsNot _fAll Then fb.Margin = New Padding(8, 0, 0, 0)
+                right.Controls.Add(fb)
+            Next
+
+            t.Controls.Add(left, 0, 0)
+            t.Controls.Add(right, 2, 0)
+
+            AddHandler _fAll.Click, Sub() SetFilter(Nothing)
+            AddHandler _fMod.Click, Sub() SetFilter(FileStatus.Modified)
+            AddHandler _fNew.Click, Sub() SetFilter(FileStatus.NewFile)
+            AddHandler _fBad.Click, Sub() SetFilter(FileStatus.Conflict)
             AddHandler _btnRefresh.Click, Sub()
-                                              If _dirPath.Length > 0 Then _entries = ExportService.LoadEntries(_dirPath)
+                                              If _dirPath.Length > 0 Then _entries = LoadKeepingTicks(_dirPath)
                                               RefreshGrid()
                                               SetMessage("Đã làm mới danh sách")
                                           End Sub
@@ -287,7 +327,6 @@ Namespace Forms
             AddHandler _txtSearch.TextChanged, Sub() RefreshGrid()
             Return t
         End Function
-
         Private Function BuildGrid() As Control
             Dim host As New RoundPanel() With {
                 .Dock = DockStyle.Fill, .Padding = New Padding(4), .Margin = New Padding(0, 0, 0, 14)
@@ -335,6 +374,13 @@ Namespace Forms
 
             host.Controls.Add(_grid)
 
+            _lblEmpty = New Label() With {
+                .Text = "Không có file nào phù hợp", .ForeColor = Palette.Muted, .BackColor = Color.White,
+                .TextAlign = ContentAlignment.MiddleCenter, .Visible = False
+            }
+            _grid.Controls.Add(_lblEmpty)
+            AddHandler _grid.SizeChanged, Sub() _lblEmpty.SetBounds(0, _grid.ColumnHeadersHeight, _grid.Width, Math.Max(0, _grid.Height - _grid.ColumnHeadersHeight))
+
             AddHandler _grid.CurrentCellDirtyStateChanged,
                 Sub()
                     If _grid.IsCurrentCellDirty AndAlso _grid.CurrentCell IsNot Nothing AndAlso _grid.CurrentCell.ColumnIndex = 0 Then
@@ -352,28 +398,12 @@ Namespace Forms
         End Function
 
         Private Function BuildFooter() As Control
-            Dim t As TableLayoutPanel = NewTable(6)
+            Dim t As TableLayoutPanel = NewTable(4)
             t.Margin = New Padding(0)
-            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
-            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
             For i As Integer = 1 To 3
                 t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
             Next
-
-            Dim counts As New FlowLayoutPanel() With {
-                .AutoSize = True, .WrapContents = False, .BackColor = Color.Transparent,
-                .Margin = New Padding(0), .Anchor = AnchorStyles.Left
-            }
-            _cntAll = AddCount(counts, "Tất cả: ", Palette.Muted)
-            _cntMod = AddCount(counts, "Đã sửa: ", ColorTranslator.FromHtml("#8A4300"))
-            _cntNew = AddCount(counts, "Mới: ", ColorTranslator.FromHtml("#0A4F96"))
-            _cntBad = AddCount(counts, "Xung đột: ", ColorTranslator.FromHtml("#A1131F"))
-            t.Controls.Add(counts, 0, 0)
-
-            Dim sep As Label = NewLabel("|", Palette.Muted)
-            sep.Margin = New Padding(12, 0, 12, 0)
-            t.Controls.Add(sep, 1, 0)
 
             _lblMsg = NewLabel("", Palette.Muted)
             _lblMsg.AutoSize = False
@@ -381,7 +411,7 @@ Namespace Forms
             _lblMsg.AutoEllipsis = True
             _lblMsg.TextAlign = ContentAlignment.MiddleLeft
             _lblMsg.Anchor = AnchorStyles.Left Or AnchorStyles.Right
-            t.Controls.Add(_lblMsg, 2, 0)
+            t.Controls.Add(_lblMsg, 0, 0)
 
             _chkBackup = New CheckBox() With {
                 .Text = "Backup trước khi import", .Checked = True, .AutoSize = True,
@@ -391,24 +421,14 @@ Namespace Forms
             _btnRestore = NewButton("Khôi phục backup")
             _btnRestore.Margin = New Padding(0, 0, 12, 0)
             _btnLog = NewButton("Xem log")
-            t.Controls.Add(_chkBackup, 3, 0)
-            t.Controls.Add(_btnRestore, 4, 0)
-            t.Controls.Add(_btnLog, 5, 0)
+            t.Controls.Add(_chkBackup, 1, 0)
+            t.Controls.Add(_btnRestore, 2, 0)
+            t.Controls.Add(_btnLog, 3, 0)
 
             AddHandler _btnRestore.Click, Sub() SetMessage("Khôi phục backup chưa làm (giai đoạn 4)")
             AddHandler _btnLog.Click, Sub() OpenLog()
             Return t
         End Function
-
-        Private Shared Function AddCount(host As FlowLayoutPanel, caption As String, color As Color) As Label
-            Dim cap As Label = NewLabel(caption, color)
-            Dim num As Label = NewLabel("0", color, 9.75F, True)
-            num.Margin = New Padding(0, 0, 14, 0)
-            host.Controls.Add(cap)
-            host.Controls.Add(num)
-            Return num
-        End Function
-
 #End Region
 
 #Region "Menu Gần đây và chọn file"
@@ -480,6 +500,8 @@ Namespace Forms
         Private Sub ApplyPaths()
             SetFileCard(_filePath)
             SetDirCard(_dirPath)
+            _filter = Nothing
+            _txtSearch.Text = ""
             _entries = ExportService.LoadEntries(_dirPath)
             _current = Nothing
             RefreshGrid()
@@ -533,6 +555,7 @@ Namespace Forms
             _btnExcel.Enabled = Not busy
             _btnCad.Enabled = Not busy
             Cursor = If(busy, Cursors.AppStarting, Cursors.Default)
+            ShowMessage()
         End Sub
 
         Private Sub StartExport()
@@ -620,7 +643,7 @@ Namespace Forms
 
                 ExportService.Commit(plan)
                 _recent.Add(file, outDir)
-                _entries = ExportService.LoadEntries(outDir)
+                _entries = LoadKeepingTicks(outDir)
                 _current = Nothing
                 RefreshGrid()
                 SetMessage("Đã export " & comps.Count & " component lúc " & DateTime.Now.ToString("HH:mm"))
@@ -675,6 +698,7 @@ Namespace Forms
             _btnExport.Kind = ButtonKind.Orange
             _btnImport.Kind = If(excel, ButtonKind.Green, ButtonKind.Blue)
             _txtSearch.Text = ""
+            _filter = Nothing
             _current = Nothing
 
             If excel Then
@@ -697,11 +721,37 @@ Namespace Forms
 
 
         Private Function Matches(entry As FileEntry) As Boolean
+            If _filter.HasValue AndAlso entry.Status <> _filter.Value Then Return False
             Dim q As String = _txtSearch.Text.Trim()
             Return q.Length = 0 OrElse entry.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0
         End Function
 
+        Private Sub SetFilter(status As FileStatus?)
+            _filter = status
+            RefreshGrid()
+        End Sub
+
+        Private Sub ClearAllChecks()
+            For Each en As FileEntry In _entries
+                en.Checked = False
+            Next
+            RefreshGrid()
+        End Sub
+
+        ''' <summary>Đọc lại danh sách nhưng giữ dấu tick của các file vẫn còn.</summary>
+        Private Function LoadKeepingTicks(dir As String) As List(Of FileEntry)
+            Dim ticked As New HashSet(Of String)(_entries.Where(Function(x) x.Checked).Select(Function(x) x.Name),
+                                                 StringComparer.OrdinalIgnoreCase)
+            Dim list As List(Of FileEntry) = ExportService.LoadEntries(dir)
+            For Each en As FileEntry In list
+                en.Checked = ticked.Contains(en.Name)
+            Next
+            Return list
+        End Function
+
         Private Sub RefreshGrid()
+            ' Bộ lọc đang chọn không còn file nào thì về Tất cả
+            If _filter.HasValue AndAlso Not _entries.Any(Function(x) x.Status = _filter.Value) Then _filter = Nothing
             _rebuilding = True
             Try
                 _grid.Rows.Clear()
@@ -730,6 +780,7 @@ Namespace Forms
                 _rebuilding = False
             End Try
             ResetColumnWeights()
+            _lblEmpty.Visible = _entries.Count > 0 AndAlso _grid.Rows.Count = 0
             UpdateSummary()
         End Sub
 
@@ -750,11 +801,21 @@ Namespace Forms
         End Sub
 
         Private Sub UpdateSummary()
-            _cntAll.Text = _entries.Count.ToString()
-            _cntMod.Text = _entries.Where(Function(x) x.Status = FileStatus.Modified).Count().ToString()
-            _cntNew.Text = _entries.Where(Function(x) x.Status = FileStatus.NewFile).Count().ToString()
             Dim conflicts As List(Of FileEntry) = _entries.Where(Function(x) x.Status = FileStatus.Conflict).ToList()
-            _cntBad.Text = conflicts.Count.ToString()
+            _fAll.Count = _entries.Count
+            _fMod.Count = _entries.Where(Function(x) x.Status = FileStatus.Modified).Count()
+            _fNew.Count = _entries.Where(Function(x) x.Status = FileStatus.NewFile).Count()
+            _fBad.Count = conflicts.Count
+            _fMod.Enabled = _fMod.Count > 0
+            _fNew.Enabled = _fNew.Count > 0
+            _fBad.Enabled = _fBad.Count > 0
+            _fAll.Selected = Not _filter.HasValue
+            _fMod.Selected = _filter.HasValue AndAlso _filter.Value = FileStatus.Modified
+            _fNew.Selected = _filter.HasValue AndAlso _filter.Value = FileStatus.NewFile
+            _fBad.Selected = _filter.HasValue AndAlso _filter.Value = FileStatus.Conflict
+
+            _hiddenTicked = _entries.Where(Function(x) x.Checked AndAlso Not Matches(x)).Count()
+            ShowMessage()
             Dim ticked As Integer = _entries.Where(Function(x) x.Checked).Count()
             _btnImport.Text = "← Import (" & ticked & ")"
             _btnImport.Enabled = ticked > 0
@@ -792,7 +853,17 @@ Namespace Forms
         End Sub
 
         Private Sub SetMessage(text As String)
-            _lblMsg.Text = text
+            _msgBase = text
+            ShowMessage()
+        End Sub
+
+        ' Có file đã tick bị ẩn thì báo thay cho thông báo thường (trừ lúc đang export)
+        Private Sub ShowMessage()
+            If _hiddenTicked > 0 AndAlso Not _busy Then
+                _lblMsg.Text = _hiddenTicked & " file đã tick đang bị bộ lọc ẩn"
+            Else
+                _lblMsg.Text = _msgBase
+            End If
         End Sub
 
         Private Sub OnGridCellValueChanged(sender As Object, e As DataGridViewCellEventArgs)

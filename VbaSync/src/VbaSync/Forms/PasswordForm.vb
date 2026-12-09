@@ -1,6 +1,7 @@
 ﻿Imports System.Drawing
 Imports System.Windows.Forms
 Imports VbaSync.Controls
+Imports VbaSync.Core
 
 Namespace Forms
 
@@ -14,6 +15,7 @@ Namespace Forms
 
         Public Sub New(fileName As String, attempt As Integer, maxAttempts As Integer)
             Text = "Project VBA đang khóa"
+            Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
             Font = New Font("Arial", 9.75F)
             BackColor = Palette.Bg

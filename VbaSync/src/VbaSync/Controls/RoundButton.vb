@@ -52,10 +52,37 @@ Namespace Controls
 
         Public Property PadX As Integer = 14
 
+        Private _symbol As String = ""
+        Private Const SymbolGap As Integer = 5
+
+        ''' <summary>Ký hiệu đứng trước chữ, vẽ bằng Segoe UI Symbol vì Arial không có (ví dụ ↻).</summary>
+        Public Property SymbolText As String
+            Get
+                Return _symbol
+            End Get
+            Set(value As String)
+                _symbol = If(value, "")
+                Size = GetPreferredSize(Size.Empty)
+                Invalidate()
+            End Set
+        End Property
+
+        Private Function SymbolFont() As Font
+            Return New Font("Segoe UI Symbol", Font.Size * 1.4F)
+        End Function
+
+        Private Shared Function MeasureText(s As String, f As Font) As Integer
+            Return TextRenderer.MeasureText(s, f, Size.Empty, TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine).Width
+        End Function
+
         Public Overrides Function GetPreferredSize(proposedSize As Size) As Size
             Using f As Font = TextFont()
-                Dim w As Integer = TextRenderer.MeasureText(Text, f, Size.Empty,
-                                                            TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine).Width
+                Dim w As Integer = MeasureText(Text, f)
+                If _symbol.Length > 0 Then
+                    Using sf As Font = SymbolFont()
+                        w += MeasureText(_symbol, sf) + SymbolGap
+                    End Using
+                End If
                 Return New Size(w + PadX * 2 + 2, 34)
             End Using
         End Function
@@ -110,10 +137,21 @@ Namespace Controls
             End Using
 
             Using f As Font = TextFont()
-                TextRenderer.DrawText(e.Graphics, Text, f, ClientRectangle, fore,
-                                      TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or
-                                      TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding Or
-                                      TextFormatFlags.EndEllipsis)
+                If _symbol.Length = 0 Then
+                    TextRenderer.DrawText(e.Graphics, Text, f, ClientRectangle, fore,
+                                          TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or
+                                          TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding Or
+                                          TextFormatFlags.EndEllipsis)
+                Else
+                    Dim wSym As Integer = MeasureText(_symbol, SymbolFont())
+                    Dim wTxt As Integer = MeasureText(Text, f)
+                    Dim x As Integer = (Width - (wSym + SymbolGap + wTxt)) \ 2
+                    Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding
+                    Using sf As Font = SymbolFont()
+                        TextRenderer.DrawText(e.Graphics, _symbol, sf, New Rectangle(x, 0, wSym + 2, Height), fore, flags)
+                    End Using
+                    TextRenderer.DrawText(e.Graphics, Text, f, New Rectangle(x + wSym + SymbolGap, 0, wTxt + 2, Height), fore, flags)
+                End If
             End Using
 
             If Focused AndAlso ShowFocusCues Then

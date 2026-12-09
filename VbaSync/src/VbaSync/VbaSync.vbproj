@@ -11,12 +11,17 @@
     <OptionStrict>On</OptionStrict>
     <OptionInfer>On</OptionInfer>
     <LangVersion>latest</LangVersion>
+    <ApplicationIcon>Resources\VbaSync.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\VbaSync.ico" LogicalName="VbaSync.ico" />
   </ItemGroup>
 
 </Project>
