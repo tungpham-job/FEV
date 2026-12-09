@@ -64,7 +64,7 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 | Có trong manifest, mất trong thư mục | | Đã xóa | xám |
 
 - Giai đoạn 3 chỉ so thư mục với manifest. Không đọc code trong Excel/CAD để phát hiện thay đổi (hash vbaProject.bin đổi sau mỗi lần lưu nên báo sai), nên không có trạng thái "Cần export lại" và "Xung đột" chưa được phát hiện (nút lọc Xung đột luôn 0).
-- `Chọn file đã sửa` chọn Đã sửa và Mới, không chọn Xung đột.
+- `Chọn file đã sửa` chỉ chọn Đã sửa (không chọn Mới vì import file mới dễ lỗi, không chọn Xung đột).
 - Component bị xóa trong thư mục: hiện dòng cảnh báo "Đã xóa", không tự xóa trong Excel/CAD.
 - Chuẩn hóa xuống dòng và dòng trống thừa (đầu code `.frm`, cuối file) trước khi tính SHA256.
 

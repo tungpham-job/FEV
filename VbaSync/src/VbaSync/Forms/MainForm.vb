@@ -263,7 +263,7 @@ Namespace Forms
             t.Controls.Add(_btnSelAll, 1, 0)
             t.Controls.Add(_btnSelNone, 2, 0)
 
-            AddHandler _btnSelChanged.Click, Sub() ApplyCheck(Function(en) en.Status = FileStatus.Modified OrElse en.Status = FileStatus.NewFile)
+            AddHandler _btnSelChanged.Click, Sub() ApplyCheck(Function(en) en.Status = FileStatus.Modified)
             AddHandler _btnSelAll.Click, Sub() ApplyCheck(Function(en) True)
             AddHandler _btnSelNone.Click, Sub() ClearAllChecks()
             Return t
