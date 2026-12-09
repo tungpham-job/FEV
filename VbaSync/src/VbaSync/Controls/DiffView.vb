@@ -8,8 +8,8 @@ Namespace Controls
         Public ReadOnly ModBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#1F3A5C", "#CCE5FF"))
         Public ReadOnly ModInner As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#2F5F96", "#8CC4F5"))
         Public ReadOnly AddBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#1D4A2B", "#D8FBD8"))
-        Public ReadOnly MovBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#4F4414", "#FFF1B8"))
-        Public ReadOnly MovIcon As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#E6C84A", "#9A7B00"))
+        Public ReadOnly MovBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#3B2A5C", "#E9DDFB"))
+        Public ReadOnly MovIcon As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#B79CF0", "#6B3FB0"))
         Public ReadOnly DelBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#5A2428", "#FFD9D9"))
         Public ReadOnly PadBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#2B2F31", "#E0E0E0"))
         Public ReadOnly ModIcon As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#6FB3FF", "#1565C0"))
@@ -619,6 +619,13 @@ Namespace Controls
 
         Public Event SearchChanged As EventHandler
 
+        ''' <summary>Duyệt các kết quả tìm kiếm: (chỉ số hàng, bên 0 = Cũ / 1 = Mới, là kết quả hiện tại). Dùng cho NavBar.</summary>
+        Public Sub ForEachHit(action As Action(Of Integer, Integer, Boolean))
+            For i As Integer = 0 To _hits.Count - 1
+                action(_hits(i).Row, _hits(i).Side, i = _hitCur)
+            Next
+        End Sub
+
         Public ReadOnly Property HitCount As Integer
             Get
                 Return _hits.Count
@@ -940,6 +947,7 @@ Namespace Controls
             Width = 100
             AddHandler _view.ViewScrolled, Sub() Invalidate()
             AddHandler _view.CurrentChanged, Sub() Invalidate()
+            AddHandler _view.SearchChanged, Sub() Invalidate()
         End Sub
 
         Private Function MapRect() As Rectangle
@@ -974,7 +982,7 @@ Namespace Controls
                     Select Case k
                         Case RowKind.Modified : left = ColorTranslator.FromHtml(If(Palette.IsDark, "#3D6FA8", "#9CCBF7")) : right = left
                         Case RowKind.Moved
-                            Dim mv As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#A08A2A", "#F0D870"))
+                            Dim mv As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#7C5FB8", "#C8A9F0"))
                             If rows(i).OldNo > 0 Then left = mv : right = PadMap Else left = PadMap : right = mv
                         Case RowKind.Added : left = PadMap : right = ColorTranslator.FromHtml(If(Palette.IsDark, "#3D8A56", "#9ADB9A"))
                         Case Else : left = ColorTranslator.FromHtml(If(Palette.IsDark, "#A84A50", "#F4A9A9")) : right = PadMap
@@ -986,6 +994,19 @@ Namespace Controls
                         g.FillRectangle(b, m.X + colW + 6, y0, colW, h)
                     End Using
                 Next
+
+                Dim hitBack As Color = ColorTranslator.FromHtml("#FFD43B")
+                Dim hitCur As Color = ColorTranslator.FromHtml("#FF9F1C")
+                Dim colWidth As Integer = colW
+                Dim mm As Rectangle = m
+                _view.ForEachHit(Sub(rowIdx As Integer, side As Integer, isCurHit As Boolean)
+                                     Dim hy As Integer = mm.Y + CInt(CLng(rowIdx) * mm.Height \ n)
+                                     Dim hh As Integer = If(isCurHit, 4, 3)
+                                     Dim hx As Integer = mm.X + If(side = 0, 0, colWidth + 6)
+                                     Using b As New SolidBrush(If(isCurHit, hitCur, hitBack))
+                                         g.FillRectangle(b, hx, hy, colWidth, hh)
+                                     End Using
+                                 End Sub)
 
                 Dim vy0 As Integer = m.Y + CInt(CLng(_view.TopRow) * m.Height \ n)
                 Dim vy1 As Integer = m.Y + CInt(CLng(_view.BottomRow + 1) * m.Height \ n)

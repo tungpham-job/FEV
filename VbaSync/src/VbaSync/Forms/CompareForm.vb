@@ -304,7 +304,7 @@ Namespace Forms
         ''' <summary>Thanh Find 1 hàng dọc theo cạnh dưới khung code; chỉ nút ✕ mới tắt. Lịch sử chỉ nhớ trong cửa sổ này.</summary>
         Private Function BuildFindBar() As Control
             _findBar = New Panel() With {
-                .Dock = DockStyle.Fill, .Height = 44, .Visible = False, .BackColor = Palette.Surface,
+                .Dock = DockStyle.Fill, .Height = 44, .Visible = False, .BackColor = Palette.Surface, .Padding = New Padding(1),
                 .Margin = New Padding(0, 0, 0, 10)
             }
             AddHandler _findBar.Paint, Sub(sender As Object, e As PaintEventArgs)
@@ -328,7 +328,7 @@ Namespace Forms
             Dim title As Label = NewLabel("Find", Palette.Ink, 9.75F, True)
             title.Margin = New Padding(0, 5, 10, 0)
 
-            _cmbFind = New ComboBox() With {.Width = 210, .DropDownStyle = ComboBoxStyle.DropDown, .Margin = New Padding(0, 1, 8, 0), .MaxDropDownItems = 10}
+            _cmbFind = New ComboBox() With {.Width = 340, .DropDownStyle = ComboBoxStyle.DropDown, .Margin = New Padding(0, 1, 8, 0), .MaxDropDownItems = 10}
             _lblHit = NewLabel("0 / 0", Palette.Muted)
             _lblHit.Margin = New Padding(2, 5, 8, 0)
             Dim up As RoundButton = NewButton("", symbol:="▲")
@@ -340,13 +340,27 @@ Namespace Forms
             _chkWhole = NewFindCheck("Từ nguyên vẹn")
             _chkMatchCase = NewFindCheck("Phân biệt hoa thường")
             _chkWrap = NewFindCheck("Vòng lại")
-            _chkWhole.Margin = New Padding(14, 5, 0, 0)
-            _cmbSide = New ComboBox() With {.Width = 96, .DropDownStyle = ComboBoxStyle.DropDownList, .Margin = New Padding(14, 1, 0, 0)}
-            _cmbSide.Items.AddRange(New Object() {Loc.T("Cả hai"), Loc.T("Cũ"), Loc.T("Mới")})
-            _cmbSide.SelectedIndex = 0
+            _chkWhole.Margin = New Padding(0, 5, 0, 0)
+            _cmbSide = New ComboBox() With {.Width = 64, .DropDownStyle = ComboBoxStyle.DropDownList, .Margin = New Padding(0, 1, 8, 0)}
+            _cmbSide.Items.AddRange(New Object() {Loc.T("Cũ"), Loc.T("Mới")})
+            _cmbSide.SelectedIndex = 1
 
-            flow.Controls.AddRange(New Control() {title, _cmbFind, _lblHit, up, down, _chkWhole, _chkMatchCase, _chkWrap, _cmbSide})
-            _findBar.Controls.Add(flow)
+            flow.Controls.AddRange(New Control() {title, _cmbFind, _cmbSide, _lblHit, up, down})
+            flow.Dock = DockStyle.Fill
+            flow.AutoSize = True
+            Dim mid As New FlowLayoutPanel() With {
+                .AutoSize = True, .WrapContents = False, .BackColor = Color.Transparent, .Margin = New Padding(0), .Anchor = AnchorStyles.None
+            }
+            mid.Controls.AddRange(New Control() {_chkWhole, _chkMatchCase, _chkWrap})
+            Dim tbl As New TableLayoutPanel() With {.Dock = DockStyle.Fill, .ColumnCount = 2, .RowCount = 1, .BackColor = Color.Transparent}
+            tbl.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+            tbl.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+            tbl.RowStyles.Add(New RowStyle(SizeType.Percent, 100))
+            flow.Dock = DockStyle.None
+            flow.Anchor = AnchorStyles.Left Or AnchorStyles.Top
+            tbl.Controls.Add(flow, 0, 0)
+            tbl.Controls.Add(mid, 1, 0)
+            _findBar.Controls.Add(tbl)
             _findBar.Controls.Add(btnClose)
 
             AddHandler _cmbFind.TextChanged, Sub() RunFind()
@@ -394,7 +408,7 @@ Namespace Forms
 
         Private Sub RunFind()
             If _findBusy OrElse _findBar Is Nothing OrElse Not _findBar.Visible Then Return
-            _view.SetSearch(_cmbFind.Text, _chkMatchCase.Checked, _chkWhole.Checked, _cmbSide.SelectedIndex)
+            _view.SetSearch(_cmbFind.Text, _chkMatchCase.Checked, _chkWhole.Checked, _cmbSide.SelectedIndex + 1)
             If _cmbFind.Text.Length > 0 AndAlso _view.HitCount = 0 Then SetMessage("Không tìm thấy", True)
         End Sub
 
