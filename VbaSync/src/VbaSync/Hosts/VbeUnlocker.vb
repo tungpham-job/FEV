@@ -25,7 +25,49 @@ Namespace Hosts
         Private Const IdPasswordEdit As Integer = 5470         ' ô nhập của hộp thoại mật khẩu
         Private Const IdPropertiesTab As Integer = 12320       ' thanh tab của hộp thoại Properties (hiện ra khi mật khẩu đúng)
 
+        ''' <summary>
+        ''' Luồng nền đẩy mọi cửa sổ hiện ra của tiến trình Excel (do tool tạo, đang ẩn) ra ngoài màn hình,
+        ''' để người dùng không thấy VBA IDE và hộp thoại mật khẩu nháy lên. Cửa sổ vẫn hoạt động nên nhập phím được.
+        ''' Không loại trừ hoàn toàn được khoảng nháy rất ngắn lúc cửa sổ vừa được tạo.
+        ''' </summary>
+        Private NotInheritable Class WindowHider
+            Implements IDisposable
+
+            Private ReadOnly _pid As Integer
+            Private _stop As Boolean
+            Private ReadOnly _thread As Thread
+
+            Public Sub New(pid As Integer)
+                _pid = pid
+                _thread = New Thread(AddressOf Run) With {.IsBackground = True}
+                _thread.Start()
+            End Sub
+
+            Private Sub Run()
+                Do While Not _stop
+                    Try
+                        For Each h As IntPtr In NativeWin.VisibleWindows(_pid)
+                            NativeWin.MoveOffscreen(h)
+                        Next
+                    Catch
+                    End Try
+                    Thread.Sleep(5)
+                Loop
+            End Sub
+
+            Public Sub Dispose() Implements IDisposable.Dispose
+                _stop = True
+                _thread.Join(500)
+            End Sub
+        End Class
+
         Public Shared Function TryUnlock(xl As Object, proj As Object, pid As Integer, password As String) As UnlockResult
+            Using New WindowHider(pid)
+                Return TryUnlockCore(xl, proj, pid, password)
+            End Using
+        End Function
+
+        Private Shared Function TryUnlockCore(xl As Object, proj As Object, pid As Integer, password As String) As UnlockResult
             Dim vbeShown As Boolean = False
             Try
                 xl.VBE.MainWindow.Visible = True

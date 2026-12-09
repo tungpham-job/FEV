@@ -174,7 +174,7 @@ Namespace Forms
             _btnFileChange = NewButton("Đổi ▾")
             _cardFile.AddButton(_btnFileChange)
 
-            _cardDir = New CardPanel() With {.Caption = "Thư mục code", .AccentColor = Palette.Blue, .Dock = DockStyle.Fill}
+            _cardDir = New CardPanel() With {.Caption = "Thư mục code", .AccentColor = Palette.Orange, .Dock = DockStyle.Fill}
             _btnDirOpen = NewButton("Mở")
             _btnDirChange = NewButton("Đổi ▾")
             _cardDir.AddButton(_btnDirOpen)
@@ -324,14 +324,16 @@ Namespace Forms
                 .Padding = pad : .Alignment = DataGridViewContentAlignment.MiddleLeft
             End With
 
-            Dim chk As New DataGridViewCheckBoxColumn() With {.HeaderText = "Chọn", .FillWeight = 8, .MinimumWidth = 60}
-            Dim colName As New DataGridViewTextBoxColumn() With {.HeaderText = "Tên file", .FillWeight = 32, .ReadOnly = True}
+            Dim chk As New DataGridViewCheckBoxColumn() With {.HeaderText = "Chọn", .MinimumWidth = 60}
+            Dim colName As New DataGridViewTextBoxColumn() With {.HeaderText = "Tên file", .ReadOnly = True}
             colName.DefaultCellStyle.Font = New Font("Segoe UI", 9.75F, FontStyle.Bold)
-            Dim colType As New DataGridViewTextBoxColumn() With {.HeaderText = "Loại", .FillWeight = 16, .ReadOnly = True}
-            Dim colStatus As New DataGridViewTextBoxColumn() With {.HeaderText = "Trạng thái", .FillWeight = 20, .ReadOnly = True}
-            Dim colTime As New DataGridViewTextBoxColumn() With {.HeaderText = "Sửa lúc", .FillWeight = 14, .ReadOnly = True}
-            Dim colLines As New DataGridViewTextBoxColumn() With {.HeaderText = "Dòng", .FillWeight = 10, .ReadOnly = True}
+            Dim colType As New DataGridViewTextBoxColumn() With {.HeaderText = "Loại", .ReadOnly = True}
+            Dim colStatus As New DataGridViewTextBoxColumn() With {.HeaderText = "Trạng thái", .ReadOnly = True}
+            Dim colTime As New DataGridViewTextBoxColumn() With {.HeaderText = "Sửa lúc", .ReadOnly = True}
+            Dim colLines As New DataGridViewTextBoxColumn() With {.HeaderText = "Dòng", .ReadOnly = True}
             _grid.Columns.AddRange(chk, colName, colType, colStatus, colTime, colLines)
+            ResetColumnWeights()
+            AddHandler _grid.SizeChanged, Sub() ResetColumnWeights()
 
             host.Controls.Add(_grid)
 
@@ -645,6 +647,15 @@ Namespace Forms
             End If
         End Sub
 
+        Protected Overrides Sub OnShown(e As EventArgs)
+            MyBase.OnShown(e)
+            ' Bố cục ban đầu được tính lúc cửa sổ chưa hiện, đặt lại tỉ lệ cột sau khi đã hiện
+            BeginInvoke(New Action(Sub()
+                                       ResetColumnWeights()
+                                       _grid.Invalidate()
+                                   End Sub))
+        End Sub
+
         Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
             If _busy Then
                 e.Cancel = True
@@ -661,6 +672,9 @@ Namespace Forms
             _excelMode = excel
             _btnExcel.Kind = If(excel, ButtonKind.Dark, ButtonKind.Normal)
             _btnCad.Kind = If(excel, ButtonKind.Normal, ButtonKind.Dark)
+            ' Viền trên thẻ trái: Excel xanh lá, CAD xanh dương. Thẻ phải luôn màu cam
+            _cardFile.AccentColor = If(excel, Palette.Green, Palette.Blue)
+            _cardFile.Invalidate()
             _txtSearch.Text = ""
             _current = Nothing
 
@@ -716,7 +730,27 @@ Namespace Forms
             Finally
                 _rebuilding = False
             End Try
+            ResetColumnWeights()
             UpdateSummary()
+        End Sub
+
+        Private ReadOnly _columnWeights As Single() = {8.0F, 32.0F, 16.0F, 20.0F, 14.0F, 10.0F}
+        Private _resettingWeights As Boolean
+
+        ''' <summary>
+        ''' DataGridView ở chế độ Fill tự ghi đè FillWeight mỗi khi thanh cuộn dọc ẩn/hiện (Rows.Clear rồi Add lại),
+        ''' làm tỉ lệ cột lệch dần sau mỗi lần làm mới. Đặt lại tỉ lệ chuẩn để cột luôn đứng yên.
+        ''' </summary>
+        Private Sub ResetColumnWeights()
+            If _resettingWeights OrElse _grid Is Nothing OrElse _grid.Columns.Count <> _columnWeights.Length Then Return
+            _resettingWeights = True
+            Try
+                For i As Integer = 0 To _columnWeights.Length - 1
+                    _grid.Columns(i).FillWeight = _columnWeights(i)
+                Next
+            Finally
+                _resettingWeights = False
+            End Try
         End Sub
 
         Private Sub UpdateSummary()

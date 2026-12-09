@@ -120,6 +120,48 @@ Namespace Hosts
             Return result
         End Function
 
+        <DllImport("user32.dll")>
+        Private Shared Function SetWindowPos(h As IntPtr, after As IntPtr, x As Integer, y As Integer,
+                                             cx As Integer, cy As Integer, flags As UInteger) As Boolean
+        End Function
+
+        <DllImport("user32.dll")>
+        Private Shared Function GetWindowRect(h As IntPtr, ByRef r As RECT) As Boolean
+        End Function
+
+        <StructLayout(LayoutKind.Sequential)>
+        Private Structure RECT
+            Public Left As Integer
+            Public Top As Integer
+            Public Right As Integer
+            Public Bottom As Integer
+        End Structure
+
+        Private Const SWP_NOSIZE As UInteger = &H1UI
+        Private Const SWP_NOZORDER As UInteger = &H4UI
+        Private Const SWP_NOACTIVATE As UInteger = &H10UI
+        Private Const OffscreenPos As Integer = -20000
+
+        ''' <summary>Mọi cửa sổ cấp cao đang hiện của tiến trình (Excel ẩn nên chỉ còn VBA IDE và hộp thoại).</summary>
+        Public Shared Function VisibleWindows(pid As Integer) As List(Of IntPtr)
+            Dim result As New List(Of IntPtr)()
+            EnumWindows(Function(h, l)
+                            Dim p As Integer = 0
+                            GetWindowThreadProcessId(h, p)
+                            If p = pid AndAlso IsWindowVisible(h) Then result.Add(h)
+                            Return True
+                        End Function, IntPtr.Zero)
+            Return result
+        End Function
+
+        ''' <summary>Đẩy cửa sổ ra ngoài màn hình nhưng vẫn hoạt động và nhận được phím. Trả về True nếu vừa di chuyển.</summary>
+        Public Shared Function MoveOffscreen(h As IntPtr) As Boolean
+            Dim r As RECT
+            If Not GetWindowRect(h, r) Then Return False
+            If r.Left <= OffscreenPos + 100 Then Return False
+            Return SetWindowPos(h, IntPtr.Zero, OffscreenPos, OffscreenPos, 0, 0, SWP_NOSIZE Or SWP_NOZORDER Or SWP_NOACTIVATE)
+        End Function
+
         Public Shared Function HasChild(dlg As IntPtr, ctrlId As Integer) As Boolean
             Return FindChild(dlg, ctrlId) <> IntPtr.Zero
         End Function
