@@ -29,6 +29,8 @@ Namespace Forms
         Private _cadRecent As RecentList
         Private _busy As Boolean
 
+        Private _syncPanel As TableLayoutPanel
+        Private _comparePanel As ComparePanel
         Private _btnSync As RoundButton
         Private _btnCompare As RoundButton
         Private _btnSettings As RoundButton
@@ -127,21 +129,62 @@ Namespace Forms
         End Function
 
         Private Sub BuildUi()
-            Dim root As New TableLayoutPanel() With {
-                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 7, .BackColor = Color.Transparent
+            ' Hàng đầu là tiêu đề và nút chế độ; bên dưới là màn hình Sync hoặc Compare, chỉ một cái hiện
+            Dim top As New TableLayoutPanel() With {
+                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 2, .BackColor = Color.Transparent
             }
-            root.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-            For i As Integer = 0 To 6
-                root.RowStyles.Add(If(i = 4, New RowStyle(SizeType.Percent, 100), New RowStyle(SizeType.AutoSize)))
+            top.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+            top.RowStyles.Add(New RowStyle(SizeType.AutoSize))
+            top.RowStyles.Add(New RowStyle(SizeType.Percent, 100))
+            top.Controls.Add(BuildHeader(), 0, 0)
+
+            _syncPanel = New TableLayoutPanel() With {
+                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 6, .BackColor = Color.Transparent
+            }
+            _syncPanel.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+            For i As Integer = 0 To 5
+                _syncPanel.RowStyles.Add(If(i = 3, New RowStyle(SizeType.Percent, 100), New RowStyle(SizeType.AutoSize)))
             Next
-            root.Controls.Add(BuildHeader(), 0, 0)
-            root.Controls.Add(BuildCards(), 0, 1)
-            root.Controls.Add(BuildAlert(), 0, 2)
-            root.Controls.Add(BuildToolbar(), 0, 3)
-            root.Controls.Add(BuildGrid(), 0, 4)
-            root.Controls.Add(BuildFilterRow(), 0, 5)
-            root.Controls.Add(BuildFooter(), 0, 6)
-            Controls.Add(root)
+            _syncPanel.Controls.Add(BuildCards(), 0, 0)
+            _syncPanel.Controls.Add(BuildAlert(), 0, 1)
+            _syncPanel.Controls.Add(BuildToolbar(), 0, 2)
+            _syncPanel.Controls.Add(BuildGrid(), 0, 3)
+            _syncPanel.Controls.Add(BuildFilterRow(), 0, 4)
+            _syncPanel.Controls.Add(BuildFooter(), 0, 5)
+
+            _comparePanel = New ComparePanel(AddressOf RecentFileList) With {.Dock = DockStyle.Fill, .Visible = False}
+            AddHandler _comparePanel.BusyChanged, Sub(b) SetHeaderEnabled(Not b)
+
+            Dim content As New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
+            content.Controls.Add(_syncPanel)
+            content.Controls.Add(_comparePanel)
+            top.Controls.Add(content, 0, 1)
+            Controls.Add(top)
+        End Sub
+
+        Private Function RecentFileList() As IEnumerable(Of String)
+            Return {_excelRecent, _cadRecent}.OrderByDescending(Function(r) r.LastWriteUtc()).
+                SelectMany(Function(r) r.Pairs.Select(Function(p) p.File)).Distinct()
+        End Function
+
+        Private Sub SetHeaderEnabled(enabled As Boolean)
+            _btnSync.Enabled = enabled
+            _btnCompare.Enabled = enabled
+            _btnSettings.Enabled = enabled
+        End Sub
+
+        Private Sub SetCompareMode(compare As Boolean)
+            If _busy OrElse _comparePanel.IsBusy Then Return
+            _syncPanel.Visible = Not compare
+            _comparePanel.Visible = compare
+            _btnSync.Kind = If(compare, ButtonKind.Normal, ButtonKind.Dark)
+            _btnCompare.Kind = If(compare, ButtonKind.Dark, ButtonKind.Normal)
+            If compare Then
+                _lblTitle.Text = Loc.T("So sánh code VBA")
+                _comparePanel.Prefill(_filePath)
+            Else
+                ApplyKind()
+            End If
         End Sub
 
         Private Function BuildHeader() As Control
@@ -166,8 +209,7 @@ Namespace Forms
             Dim modeW As Integer = Math.Max(_btnSync.Width, _btnCompare.Width)
             _btnSync.Width = modeW
             _btnCompare.Width = modeW
-            _btnCompare.Enabled = False
-            _tips.SetToolTip(_btnCompare, Loc.T("Chưa có"))
+
             _btnSettings = NewButton("")
             ' Biểu tượng Settings của Windows 10/11; máy không có font thì dùng bánh răng thường
             If FontFamily.Families.Any(Function(f) f.Name = "Segoe MDL2 Assets") Then
@@ -189,6 +231,8 @@ Namespace Forms
             t.Controls.Add(_btnCompare, 4, 0)
             t.Controls.Add(_btnSettings, 5, 0)
 
+            AddHandler _btnSync.Click, Sub() SetCompareMode(False)
+            AddHandler _btnCompare.Click, Sub() SetCompareMode(True)
             AddHandler _btnSettings.Click, Sub() OpenSettings()
             Return t
         End Function
@@ -626,6 +670,7 @@ Namespace Forms
             _btnFileChange.Enabled = Not busy
             _btnDirChange.Enabled = Not busy
             _btnRestore.Enabled = Not busy
+            _btnCompare.Enabled = Not busy
             Cursor = If(busy, Cursors.AppStarting, Cursors.Default)
             ' Phím Enter gửi tới cửa sổ này (lúc nhập mật khẩu) sẽ kích hoạt nút đang có focus, ví dụ nút Mở
             If busy Then ActiveControl = _grid
@@ -1013,7 +1058,7 @@ Namespace Forms
         End Sub
 
         Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
-            If _busy Then
+            If _busy OrElse _comparePanel.IsBusy Then
                 e.Cancel = True
                 SetMessage("Đang xử lý, vui lòng đợi xong rồi đóng", True)
             End If

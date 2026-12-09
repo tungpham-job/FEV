@@ -1,0 +1,627 @@
+﻿Imports System.Drawing
+Imports System.Drawing.Drawing2D
+Imports System.IO
+Imports System.Threading
+Imports System.Windows.Forms
+Imports VbaSync.Controls
+Imports VbaSync.Core
+Imports VbaSync.Hosts
+
+Namespace Forms
+
+    ''' <summary>Chế độ Compare của cửa sổ chính: chọn hai file VBA cùng loại (A cũ, B mới), so sánh code từng component.</summary>
+    Public NotInheritable Class ComparePanel
+        Inherits Panel
+
+        Private Const EM_SETCUEBANNER As Integer = &H1501
+        Private Shared ReadOnly MsgRed As Color = Palette.MsgRed
+        Private Shared ReadOnly MsgGreen As Color = Palette.MsgGreen
+        Private ReadOnly _columnWeights As Single() = {38.0F, 16.0F, 22.0F, 12.0F, 12.0F}
+
+        Private ReadOnly _recents As Func(Of IEnumerable(Of String))
+        Private _fileA As String = ""
+        Private _fileB As String = ""
+        Private _items As New List(Of CompareItem)
+        Private _current As CompareItem
+        Private _filter As CmpStatus?
+        Private _busy As Boolean
+        Private _rebuilding As Boolean
+        Private _resettingWeights As Boolean
+        Private _hasResult As Boolean
+
+        Private _cardA As CardPanel
+        Private _cardB As CardPanel
+        Private _btnChangeA As RoundButton
+        Private _btnChangeB As RoundButton
+        Private _btnRun As RoundButton
+        Private _btnSwap As RoundButton
+        Private _btnRefreshNone As RoundButton
+        Private _btnDiff As RoundButton
+        Private _txtSearch As TextBox
+        Private _grid As DataGridView
+        Private _fAll As FilterButton
+        Private _fDiff As FilterButton
+        Private _fA As FilterButton
+        Private _fB As FilterButton
+        Private _lblMsg As Label
+        Private ReadOnly _menuA As New ContextMenuStrip()
+        Private ReadOnly _menuB As New ContextMenuStrip()
+
+        Public Event BusyChanged(busy As Boolean)
+
+        Public ReadOnly Property IsBusy As Boolean
+            Get
+                Return _busy
+            End Get
+        End Property
+
+        Public Sub New(recents As Func(Of IEnumerable(Of String)))
+            _recents = recents
+            BackColor = Color.Transparent
+            Dim root As New TableLayoutPanel() With {
+                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 4, .BackColor = Color.Transparent
+            }
+            root.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+            For i As Integer = 0 To 3
+                root.RowStyles.Add(If(i = 1, New RowStyle(SizeType.Percent, 100), New RowStyle(SizeType.AutoSize)))
+            Next
+            root.Controls.Add(BuildCards(), 0, 0)
+            root.Controls.Add(BuildGrid(), 0, 1)
+            root.Controls.Add(BuildFilterRow(), 0, 2)
+            root.Controls.Add(BuildFooter(), 0, 3)
+            Controls.Add(root)
+            Palette.SkinMenu(_menuA)
+            Palette.SkinMenu(_menuB)
+            ApplyKind()
+            SetMessage("Chọn hai file VBA cùng loại rồi bấm So sánh")
+            UpdateButtons()
+        End Sub
+
+#Region "Dựng giao diện"
+
+        Private Shared Function NewButton(text As String, Optional kind As ButtonKind = ButtonKind.Normal,
+                                          Optional bold As Boolean = False) As RoundButton
+            Dim b As New RoundButton() With {.Text = text, .Kind = kind, .BoldText = bold}
+            b.Size = b.GetPreferredSize(Size.Empty)
+            Return b
+        End Function
+
+        Private Shared Function NewTable(cols As Integer) As TableLayoutPanel
+            Dim t As New TableLayoutPanel() With {
+                .ColumnCount = cols, .RowCount = 1, .Dock = DockStyle.Fill,
+                .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                .BackColor = Color.Transparent, .Margin = New Padding(0)
+            }
+            t.RowStyles.Add(New RowStyle(SizeType.AutoSize))
+            Return t
+        End Function
+
+        Private Function BuildCards() As Control
+            Dim t As TableLayoutPanel = NewTable(3)
+            t.Margin = New Padding(0, 0, 0, 14)
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 174))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50))
+
+            _cardA = New CardPanel() With {.Caption = "File A · Cũ", .Dock = DockStyle.Fill}
+            _btnChangeA = NewButton("Đổi ▼")
+            _cardA.AddButton(_btnChangeA)
+            _cardB = New CardPanel() With {.Caption = "File B · Mới", .Dock = DockStyle.Fill}
+            _btnChangeB = NewButton("Đổi ▼")
+            _cardB.AddButton(_btnChangeB)
+
+            Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 82, .BackColor = Color.Transparent}
+            _btnRun = NewButton("So sánh", ButtonKind.Dark, True)
+            _btnSwap = NewButton("Đổi bên")
+            _btnSwap.SymbolText = "⇄"
+            mid.Controls.Add(_btnRun)
+            mid.Controls.Add(_btnSwap)
+            Dim place As Action =
+                Sub()
+                    Const bw As Integer = 130, bh As Integer = 34, gap As Integer = 8
+                    Dim x As Integer = (mid.Width - bw) \ 2
+                    Dim y As Integer = (mid.Height - (bh * 2 + gap)) \ 2
+                    _btnRun.SetBounds(x, y, bw, bh)
+                    _btnSwap.SetBounds(x, y + bh + gap, bw, bh)
+                End Sub
+            AddHandler mid.Resize, Sub() place()
+            place()
+
+            t.Controls.Add(_cardA, 0, 0)
+            t.Controls.Add(mid, 1, 0)
+            t.Controls.Add(_cardB, 2, 0)
+
+            AddHandler _btnChangeA.Click, Sub() ShowMenu(_menuA, _btnChangeA, True)
+            AddHandler _btnChangeB.Click, Sub() ShowMenu(_menuB, _btnChangeB, False)
+            AddHandler _btnRun.Click, Sub() StartCompare()
+            AddHandler _btnSwap.Click, Sub() SwapSides()
+            Return t
+        End Function
+
+        Private Function BuildGrid() As Control
+            Dim host As New RoundPanel() With {
+                .Dock = DockStyle.Fill, .Padding = New Padding(4), .Margin = New Padding(0, 0, 0, 14)
+            }
+            _grid = New DataGridView() With {
+                .Dock = DockStyle.Fill,
+                .AllowUserToAddRows = False, .AllowUserToDeleteRows = False,
+                .AllowUserToResizeRows = False, .AllowUserToResizeColumns = False,
+                .AllowUserToOrderColumns = False, .ReadOnly = True,
+                .RowHeadersVisible = False, .MultiSelect = False,
+                .SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                .BorderStyle = BorderStyle.None, .BackgroundColor = Palette.Surface,
+                .CellBorderStyle = DataGridViewCellBorderStyle.None,
+                .ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None,
+                .GridColor = Palette.RowLine, .EnableHeadersVisualStyles = False,
+                .ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
+                .ColumnHeadersHeight = 36, .AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+            }
+            _grid.RowTemplate.Height = 50
+            Dim pad As New Padding(12, 0, 12, 0)
+            With _grid.ColumnHeadersDefaultCellStyle
+                .BackColor = Palette.Surface : .ForeColor = Palette.Muted
+                .SelectionBackColor = Palette.Surface : .SelectionForeColor = Palette.Muted
+                .Font = New Font(Loc.FontName, 9.0F, FontStyle.Bold)
+                .Padding = pad : .Alignment = DataGridViewContentAlignment.MiddleLeft
+            End With
+            With _grid.DefaultCellStyle
+                .BackColor = Palette.Surface : .ForeColor = Palette.Ink
+                .SelectionBackColor = Palette.RowCurrent : .SelectionForeColor = Palette.Ink
+                .Padding = pad : .Alignment = DataGridViewContentAlignment.MiddleLeft
+            End With
+            Dim colName As New DataGridViewTextBoxColumn() With {.HeaderText = "Tên component"}
+            colName.DefaultCellStyle.Font = New Font(Loc.FontName, 9.75F, FontStyle.Bold)
+            _grid.Columns.AddRange(colName,
+                                   New DataGridViewTextBoxColumn() With {.HeaderText = "Loại"},
+                                   New DataGridViewTextBoxColumn() With {.HeaderText = "Kết quả"},
+                                   New DataGridViewTextBoxColumn() With {.HeaderText = "Dòng A"},
+                                   New DataGridViewTextBoxColumn() With {.HeaderText = "Dòng B"})
+            ResetColumnWeights()
+            AddHandler _grid.SizeChanged, Sub() ResetColumnWeights()
+            host.Controls.Add(_grid)
+
+            AddHandler _grid.SelectionChanged, AddressOf OnSelectionChanged
+            AddHandler _grid.CellPainting, AddressOf OnCellPainting
+            AddHandler _grid.CellDoubleClick, Sub(s, e) If e.RowIndex >= 0 Then OpenDiff()
+            Return host
+        End Function
+
+        Private Function BuildFilterRow() As Control
+            Dim t As TableLayoutPanel = NewTable(3)
+            t.Margin = New Padding(0, 0, 0, 14)
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+
+            _btnDiff = NewButton("Xem khác biệt", ButtonKind.Dark, True)
+            Dim diffSize As Size = _btnDiff.Size
+            _btnDiff.Kind = ButtonKind.Normal
+            _btnDiff.BoldText = False
+            _btnDiff.Size = diffSize
+
+            Dim box As New RoundPanel() With {
+                .FillColor = Palette.Surface, .BorderColor = Palette.BtnBorder, .Radius = 6,
+                .Size = New Size(200, 34), .Margin = New Padding(0, 0, 8, 0)
+            }
+            _txtSearch = New TextBox() With {.BorderStyle = BorderStyle.None, .BackColor = Palette.Surface, .ForeColor = Palette.Ink}
+            box.Controls.Add(_txtSearch)
+            AddHandler box.Resize, Sub() _txtSearch.SetBounds(10, (box.Height - _txtSearch.Height) \ 2, box.Width - 20, _txtSearch.Height)
+            AddHandler _txtSearch.HandleCreated, Sub() Native_SetCue()
+            _txtSearch.SetBounds(10, (34 - _txtSearch.Height) \ 2, 180, _txtSearch.Height)
+
+            Dim left As New FlowLayoutPanel() With {
+                .AutoSize = True, .WrapContents = False, .BackColor = Color.Transparent,
+                .Margin = New Padding(0), .Anchor = AnchorStyles.Left
+            }
+            left.Controls.Add(box)
+            left.Controls.Add(_btnDiff)
+
+            Dim modSt As StatusStyle = StatusStyle.Of(FileStatus.Modified)
+            Dim newSt As StatusStyle = StatusStyle.Of(FileStatus.NewFile)
+            _fAll = New FilterButton("Tất cả", Palette.Ink, Palette.DisabledBack)
+            _fDiff = New FilterButton("Khác nhau", modSt.Fore, modSt.Back)
+            _fA = New FilterButton("Chỉ A", OnlyAFore(), OnlyABack())
+            _fB = New FilterButton("Chỉ B", newSt.Fore, newSt.Back)
+            Dim right As New FlowLayoutPanel() With {
+                .AutoSize = True, .WrapContents = False, .BackColor = Color.Transparent,
+                .Margin = New Padding(0), .Anchor = AnchorStyles.Right
+            }
+            For Each fb As FilterButton In {_fAll, _fDiff, _fA, _fB}
+                If fb IsNot _fAll Then fb.Margin = New Padding(8, 0, 0, 0)
+                right.Controls.Add(fb)
+            Next
+            t.Controls.Add(left, 0, 0)
+            t.Controls.Add(right, 2, 0)
+
+            AddHandler _fAll.Click, Sub() SetFilter(Nothing)
+            AddHandler _fDiff.Click, Sub() SetFilter(CmpStatus.Different)
+            AddHandler _fA.Click, Sub() SetFilter(CmpStatus.OnlyA)
+            AddHandler _fB.Click, Sub() SetFilter(CmpStatus.OnlyB)
+            AddHandler _btnDiff.Click, Sub() OpenDiff()
+            AddHandler _txtSearch.TextChanged, Sub() RefreshGrid()
+            Return t
+        End Function
+
+        Private Sub Native_SetCue()
+            SendMessage(_txtSearch.Handle, EM_SETCUEBANNER, New IntPtr(1), Loc.T("Tìm tên file..."))
+        End Sub
+
+        <Runtime.InteropServices.DllImport("user32.dll", CharSet:=Runtime.InteropServices.CharSet.Unicode)>
+        Private Shared Function SendMessage(hWnd As IntPtr, msg As Integer, wParam As IntPtr, <Runtime.InteropServices.MarshalAs(Runtime.InteropServices.UnmanagedType.LPWStr)> lParam As String) As IntPtr
+        End Function
+
+        Private Function BuildFooter() As Control
+            _lblMsg = New Label() With {
+                .AutoSize = False, .Height = 20, .AutoEllipsis = True, .TextAlign = ContentAlignment.MiddleLeft,
+                .Dock = DockStyle.Fill, .ForeColor = Palette.Muted, .BackColor = Color.Transparent, .Margin = New Padding(0),
+                .Font = New Font(Loc.FontName, 9.75F)
+            }
+            Return _lblMsg
+        End Function
+
+#End Region
+
+#Region "Màu và trạng thái"
+
+        Private Shared Function OnlyAFore() As Color
+            Return ColorTranslator.FromHtml(If(AppSettings.Current.IsDark, "#5FD0A0", "#14653C"))
+        End Function
+
+        Private Shared Function OnlyABack() As Color
+            Return ColorTranslator.FromHtml(If(AppSettings.Current.IsDark, "#1D3B2E", "#DDF3E6"))
+        End Function
+
+        Private Shared Function StatusText(s As CmpStatus) As String
+            Select Case s
+                Case CmpStatus.Different : Return Loc.T("Khác nhau")
+                Case CmpStatus.OnlyA : Return Loc.T("Chỉ có ở A")
+                Case CmpStatus.OnlyB : Return Loc.T("Chỉ có ở B")
+                Case Else : Return Loc.T("Giống")
+            End Select
+        End Function
+
+        Private Shared Sub StatusColors(s As CmpStatus, ByRef fore As Color, ByRef back As Color)
+            Select Case s
+                Case CmpStatus.Different
+                    fore = StatusStyle.Of(FileStatus.Modified).Fore : back = StatusStyle.Of(FileStatus.Modified).Back
+                Case CmpStatus.OnlyA
+                    fore = OnlyAFore() : back = OnlyABack()
+                Case CmpStatus.OnlyB
+                    fore = StatusStyle.Of(FileStatus.NewFile).Fore : back = StatusStyle.Of(FileStatus.NewFile).Back
+                Case Else
+                    fore = StatusStyle.Of(FileStatus.Unchanged).Fore : back = StatusStyle.Of(FileStatus.Unchanged).Back
+            End Select
+        End Sub
+
+        ''' <summary>Màu thẻ theo loại file A: Excel xanh lá, CAD xanh dương, chưa chọn thì xám.</summary>
+        Private Sub ApplyKind()
+            Dim a As Color = If(_fileA.Length = 0, Palette.BtnBorder, If(CompareService.IsCad(_fileA), Palette.Blue, Palette.Green))
+            Dim b As Color = If(_fileB.Length = 0, Palette.BtnBorder, If(CompareService.IsCad(_fileB), Palette.Blue, Palette.Green))
+            _cardA.AccentColor = a
+            _cardB.AccentColor = b
+            _cardA.Invalidate()
+            _cardB.Invalidate()
+            SetCard(_cardA, _fileA)
+            SetCard(_cardB, _fileB)
+        End Sub
+
+        Private Shared Sub SetCard(card As CardPanel, path As String)
+            If path.Length = 0 Then
+                card.Title = "Chưa chọn file"
+                card.SubPath = ""
+            Else
+                card.Title = IO.Path.GetFileName(path)
+                card.SubPath = IO.Path.GetDirectoryName(path)
+            End If
+        End Sub
+
+        Private Sub UpdateButtons()
+            _btnChangeA.Enabled = Not _busy
+            _btnChangeB.Enabled = Not _busy
+            _btnSwap.Enabled = Not _busy AndAlso (_fileA.Length > 0 OrElse _fileB.Length > 0)
+            _btnRun.Enabled = Not _busy AndAlso _fileA.Length > 0 AndAlso _fileB.Length > 0
+            Dim canDiff As Boolean = Not _busy AndAlso _current IsNot Nothing AndAlso _current.Status <> CmpStatus.Same
+            _btnDiff.Enabled = canDiff
+            _btnDiff.Kind = If(canDiff, ButtonKind.Dark, ButtonKind.Normal)
+            _btnDiff.BoldText = canDiff
+        End Sub
+
+        Private Sub SetMessage(text As String, Optional alert As Boolean = False)
+            _lblMsg.Text = Loc.T(text)
+            _lblMsg.ForeColor = If(alert, MsgRed, MsgGreen)
+        End Sub
+
+        Private Sub SetBusy(busy As Boolean)
+            _busy = busy
+            _txtSearch.Enabled = Not busy
+            _grid.Enabled = Not busy
+            Cursor = If(busy, Cursors.AppStarting, Cursors.Default)
+            UpdateButtons()
+            RaiseEvent BusyChanged(busy)
+        End Sub
+
+        ''' <summary>Vào chế độ Compare từ Sync: nếu chưa chọn file A thì lấy file đang dùng ở Sync.</summary>
+        Public Sub Prefill(syncFile As String)
+            If _fileA.Length = 0 AndAlso syncFile.Length > 0 AndAlso File.Exists(syncFile) Then
+                _fileA = syncFile
+                ApplyKind()
+                UpdateButtons()
+            End If
+        End Sub
+
+#End Region
+
+#Region "Chọn file"
+
+        Private Sub ShowMenu(menu As ContextMenuStrip, anchor As Control, isA As Boolean)
+            If _busy Then Return
+            menu.Items.Clear()
+            menu.Font = New Font(Loc.FontName, 9.75F)
+            menu.Items.Add(New ToolStripMenuItem(Loc.T("Gần đây")) With {.Enabled = False})
+            menu.Items.Add(New ToolStripSeparator())
+            For Each path As String In _recents().Where(Function(p) File.Exists(p))
+                Dim p As String = path
+                Dim it As New ToolStripMenuItem((If(CompareService.IsCad(p), "[CAD]", "[Excel]")) & "   " & p)
+                AddHandler it.Click, Sub() SetFile(p, isA)
+                menu.Items.Add(it)
+            Next
+            menu.Items.Add(New ToolStripSeparator())
+            Dim other As New ToolStripMenuItem(Loc.T("Chọn khác...")) With {.Font = New Font(menu.Font, FontStyle.Bold)}
+            AddHandler other.Click, Sub() ChooseFile(isA)
+            menu.Items.Add(other)
+            menu.MinimumSize = New Size(280, 0)
+            menu.Show(anchor, New Point(anchor.Width - Math.Max(menu.Width, 280), anchor.Height + 4))
+        End Sub
+
+        Private Sub ChooseFile(isA As Boolean)
+            Using dlg As New OpenFileDialog() With {
+                .Title = Loc.T("Chọn file VBA"),
+                .Filter = Loc.T("File VBA (*.xlsm;*.xlam;*.dvb)|*.xlsm;*.xlam;*.dvb|File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*")
+            }
+                Dim cur As String = If(isA, _fileA, _fileB)
+                If cur.Length > 0 Then dlg.InitialDirectory = IO.Path.GetDirectoryName(cur)
+                If dlg.ShowDialog(FindForm()) <> DialogResult.OK Then Return
+                SetFile(dlg.FileName, isA)
+            End Using
+        End Sub
+
+        Private Shared Function IsSupported(path As String) As Boolean
+            Dim ext As String = IO.Path.GetExtension(path).ToLowerInvariant()
+            Return ext = ".xlsm" OrElse ext = ".xlam" OrElse ext = ".dvb"
+        End Function
+
+        Private Sub SetFile(path As String, isA As Boolean)
+            If Not IsSupported(path) Then
+                SetMessage("Chỉ hỗ trợ file .xlsm, .xlam và .dvb", True)
+                Return
+            End If
+            Dim other As String = If(isA, _fileB, _fileA)
+            If other.Length > 0 AndAlso CompareService.IsCad(path) <> CompareService.IsCad(other) Then
+                SetMessage("Hai file phải cùng loại (.xlsm/.xlam hoặc .dvb)", True)
+                Return
+            End If
+            If isA Then _fileA = path Else _fileB = path
+            ClearResult()
+            ApplyKind()
+            UpdateButtons()
+            SetMessage(If(_fileA.Length > 0 AndAlso _fileB.Length > 0, "Bấm So sánh để bắt đầu", "Chọn hai file VBA cùng loại rồi bấm So sánh"))
+        End Sub
+
+        Private Sub SwapSides()
+            Dim t As String = _fileA
+            _fileA = _fileB
+            _fileB = t
+            ClearResult()
+            ApplyKind()
+            UpdateButtons()
+        End Sub
+
+        Private Sub ClearResult()
+            _items = New List(Of CompareItem)()
+            _hasResult = False
+            RefreshGrid()
+        End Sub
+
+#End Region
+
+#Region "So sánh"
+
+        Private Function AskPassword(file As String, attempt As Integer) As String
+            Dim owner As Form = FindForm()
+            owner?.Activate()
+            Using dlg As New PasswordForm(IO.Path.GetFileName(file), attempt, 3)
+                If dlg.ShowDialog(owner) = DialogResult.OK Then Return dlg.Password
+                Return Nothing
+            End Using
+        End Function
+
+        Private Sub PostToUi(action As Action)
+            If IsDisposed OrElse Not IsHandleCreated Then Return
+            BeginInvoke(action)
+        End Sub
+
+        Private Sub StartCompare()
+            If _busy OrElse _fileA.Length = 0 OrElse _fileB.Length = 0 Then Return
+            If String.Equals(IO.Path.GetFullPath(_fileA), IO.Path.GetFullPath(_fileB), StringComparison.OrdinalIgnoreCase) Then
+                SetMessage("Hai file là cùng một file", True)
+                Return
+            End If
+            Dim a As String = _fileA
+            Dim b As String = _fileB
+            SetBusy(True)
+            SetMessage("Đang đọc code")
+            AppData.Log("So sánh hai file: " & a & " <> " & b)
+
+            Dim worker As New Thread(
+                Sub()
+                    Dim result As List(Of CompareItem) = Nothing
+                    Dim errText As String = Nothing
+                    Try
+                        result = CompareService.Run(a, b, Sub(msg) PostToUi(Sub() SetMessage(msg)),
+                                                    Function(file, attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))))
+                    Catch ex As HostException
+                        errText = ex.Message
+                    Catch ex As Exception
+                        errText = "Lỗi không mong đợi: " & ex.Message
+                        AppData.Log(ex.ToString())
+                    End Try
+                    PostToUi(Sub() FinishCompare(result, errText))
+                End Sub)
+            worker.SetApartmentState(ApartmentState.STA)
+            worker.IsBackground = False
+            worker.Start()
+        End Sub
+
+        Private Sub FinishCompare(result As List(Of CompareItem), errText As String)
+            SetBusy(False)
+            If errText IsNot Nothing Then
+                AppData.Log("So sánh hai file thất bại: " & errText.Replace(vbCrLf, " "))
+                SetMessage("So sánh thất bại", True)
+                MessageDialog.Show(FindForm(), errText, "Không đọc được file VBA", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Return
+            End If
+            _items = result
+            _hasResult = True
+            _filter = Nothing
+            _txtSearch.Text = ""
+            RefreshGrid()
+            Dim diff As Integer = _items.Where(Function(x) x.Status <> CmpStatus.Same).Count()
+            SetMessage(If(diff = 0, "Hai file giống nhau", "Có " & diff & " component khác nhau"))
+            AppData.Log("So sánh hai file xong: " & _items.Count & " component, " & diff & " khác")
+            FindForm()?.Activate()
+        End Sub
+
+#End Region
+
+#Region "Danh sách kết quả"
+
+        Private Function Matches(it As CompareItem) As Boolean
+            If _filter.HasValue AndAlso it.Status <> _filter.Value Then Return False
+            Dim q As String = _txtSearch.Text.Trim()
+            Return q.Length = 0 OrElse it.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0
+        End Function
+
+        Private Sub SetFilter(status As CmpStatus?)
+            _filter = status
+            RefreshGrid()
+        End Sub
+
+        Private Sub RefreshGrid()
+            If _filter.HasValue AndAlso Not _items.Any(Function(x) x.Status = _filter.Value) Then _filter = Nothing
+            _rebuilding = True
+            Try
+                _grid.Rows.Clear()
+                For Each it As CompareItem In _items
+                    If Not Matches(it) Then Continue For
+                    Dim idx As Integer = _grid.Rows.Add(it.Name, it.TypeName, StatusText(it.Status),
+                                                        If(it.Status = CmpStatus.OnlyB, "—", it.LinesA.ToString()),
+                                                        If(it.Status = CmpStatus.OnlyA, "—", it.LinesB.ToString()))
+                    _grid.Rows(idx).Tag = it
+                Next
+                Dim target As DataGridViewRow = Nothing
+                For Each row As DataGridViewRow In _grid.Rows
+                    If row.Tag Is _current Then target = row : Exit For
+                Next
+                If target Is Nothing AndAlso _grid.Rows.Count > 0 Then target = _grid.Rows(0)
+                _grid.ClearSelection()
+                If target IsNot Nothing Then
+                    _grid.CurrentCell = target.Cells(0)
+                    target.Selected = True
+                    _current = DirectCast(target.Tag, CompareItem)
+                Else
+                    _current = Nothing
+                End If
+            Finally
+                _rebuilding = False
+            End Try
+            _fAll.Count = _items.Count
+            _fDiff.Count = _items.Where(Function(x) x.Status = CmpStatus.Different).Count()
+            _fA.Count = _items.Where(Function(x) x.Status = CmpStatus.OnlyA).Count()
+            _fB.Count = _items.Where(Function(x) x.Status = CmpStatus.OnlyB).Count()
+            _fDiff.Enabled = _fDiff.Count > 0
+            _fA.Enabled = _fA.Count > 0
+            _fB.Enabled = _fB.Count > 0
+            _fAll.Selected = Not _filter.HasValue
+            _fDiff.Selected = _filter.HasValue AndAlso _filter.Value = CmpStatus.Different
+            _fA.Selected = _filter.HasValue AndAlso _filter.Value = CmpStatus.OnlyA
+            _fB.Selected = _filter.HasValue AndAlso _filter.Value = CmpStatus.OnlyB
+            UpdateButtons()
+        End Sub
+
+        Private Sub OnSelectionChanged(sender As Object, e As EventArgs)
+            If _rebuilding Then Return
+            If _grid.CurrentRow IsNot Nothing Then _current = TryCast(_grid.CurrentRow.Tag, CompareItem)
+            UpdateButtons()
+        End Sub
+
+        Private Sub ResetColumnWeights()
+            If _resettingWeights OrElse _grid Is Nothing OrElse _grid.Columns.Count <> _columnWeights.Length Then Return
+            _resettingWeights = True
+            Try
+                For i As Integer = 0 To _columnWeights.Length - 1
+                    _grid.Columns(i).FillWeight = _columnWeights(i)
+                Next
+            Finally
+                _resettingWeights = False
+            End Try
+        End Sub
+
+        Private Sub OnCellPainting(sender As Object, e As DataGridViewCellPaintingEventArgs)
+            If e.RowIndex = -1 Then
+                e.Paint(e.CellBounds, e.PaintParts And Not DataGridViewPaintParts.Border)
+                Using p As New Pen(Palette.RowLine)
+                    e.Graphics.DrawLine(p, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
+                End Using
+                e.Handled = True
+                Return
+            End If
+            If e.RowIndex < 0 Then Return
+
+            Dim isCur As Boolean = _grid.CurrentCell IsNot Nothing AndAlso _grid.CurrentCell.RowIndex = e.RowIndex
+            Using bg As New SolidBrush(If(isCur, Palette.RowCurrent, Palette.Surface))
+                e.Graphics.FillRectangle(bg, e.CellBounds.X, e.CellBounds.Y, e.CellBounds.Width + 1, e.CellBounds.Height + 1)
+            End Using
+            Using ln As New Pen(Palette.RowLine)
+                e.Graphics.DrawLine(ln, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
+            End Using
+
+            If e.ColumnIndex = 2 Then
+                Dim it As CompareItem = TryCast(_grid.Rows(e.RowIndex).Tag, CompareItem)
+                If it IsNot Nothing Then
+                    Dim fore As Color, back As Color
+                    StatusColors(it.Status, fore, back)
+                    Dim txt As String = StatusText(it.Status)
+                    Using f As New Font(Loc.FontName, 9.0F, FontStyle.Bold)
+                        Dim flags As TextFormatFlags = TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine
+                        Dim w As Integer = TextRenderer.MeasureText(e.Graphics, txt, f, Size.Empty, flags).Width + 20
+                        Dim r As New Rectangle(e.CellBounds.Left + 12, e.CellBounds.Top + (e.CellBounds.Height - 22) \ 2, w, 22)
+                        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias
+                        Using path As GraphicsPath = Palette.RoundRect(r, 11)
+                            Using b As New SolidBrush(back)
+                                e.Graphics.FillPath(b, path)
+                            End Using
+                        End Using
+                        TextRenderer.DrawText(e.Graphics, txt, f, r, fore, flags Or TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+                    End Using
+                End If
+            Else
+                TextRenderer.DrawText(e.Graphics, Convert.ToString(e.FormattedValue), If(e.CellStyle.Font, _grid.Font),
+                                      New Rectangle(e.CellBounds.X + 15, e.CellBounds.Y, e.CellBounds.Width - 27, e.CellBounds.Height),
+                                      e.CellStyle.ForeColor, TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or
+                                      TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine)
+            End If
+            e.Handled = True
+        End Sub
+
+        Private Sub OpenDiff()
+            If _busy OrElse _current Is Nothing OrElse _current.Status = CmpStatus.Same Then Return
+            Using dlg As New CompareForm(_items, _current, _fileA, _fileB, Not CompareService.IsCad(_fileA))
+                dlg.ShowDialog(FindForm())
+            End Using
+        End Sub
+
+#End Region
+
+    End Class
+
+End Namespace

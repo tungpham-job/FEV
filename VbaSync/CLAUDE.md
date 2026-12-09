@@ -104,6 +104,11 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 - Đầu cửa sổ có hai nút chế độ `Sync` và `Compare` (Compare đang mờ, chưa làm); không còn nút `Excel` / `CAD`. Loại Excel hay CAD tự suy ra từ đuôi file đang chọn (`.dvb` là CAD): màu thẻ File VBA (xanh lá / xanh dương), màu nút Import và host đổi theo. Chưa chọn file thì hai thẻ màu xám, Export và Import mờ.
 - Danh sách gần đây vẫn lưu ở hai file (`recent.json`, `recent_cad.json`) nhưng menu `Đổi ▾` hiện gộp, có nhãn `[Excel]` / `[CAD]`, danh sách ghi gần nhất nằm trên. Khi mở app: nạp file gần nhất của danh sách ghi mới nhất. Khởi động lại sau khi đổi tone/ngôn ngữ truyền `"file" "thư mục code"` qua dòng lệnh (thay cho `/cad`).
 
+## Chế độ Compare (so sánh hai file VBA, v7.3)
+- Nút `Compare` ở đầu cửa sổ chuyển sang màn hình `ComparePanel`: hai thẻ File A (Cũ) và File B (Mới) cùng loại (Excel với Excel, CAD với CAD; chọn khác loại thì báo lỗi), nút `So sánh` và `Đổi bên`, danh sách component với kết quả Khác nhau / Giống / Chỉ có ở A / Chỉ có ở B và số dòng hai bên, nút lọc, ô tìm, `Xem khác biệt` (nhấp đúp cũng mở). Vào Compare thì File A lấy file đang chọn ở Sync.
+- `CompareService` export từng file ra thư mục tạm (dùng lại ExcelHost/CadHost, hỏi mật khẩu riêng cho từng file), đọc và chuẩn hóa nội dung rồi xóa thư mục tạm; không ghi gì vào hai file, không ghi manifest hay backup.
+- Chi tiết mở bằng `CompareForm` ở chế độ hai file (constructor riêng): nhãn A/B, không có nút Import/Giữ bản trong file và Làm mới. Hạn chế: nội dung đọc một lần lúc bấm `So sánh`; muốn đọc lại thì bấm `So sánh` lần nữa.
+
 ## CAD (.dvb): BricsCAD (đã kiểm chứng trên BricsCAD Platinum 21.1, VBA 32-bit)
 - `CadHost` nối BricsCAD đang chạy qua COM `BricscadApp.AcadApplication` (GetActiveObject, không tự mở BricsCAD). Tìm project theo `FileName`; project `default` không có file nên bỏ qua. File `.dvb` chưa nạp thì tool tự `LoadDVB` rồi `UnloadDVB` sau khi xong.
 - Export: giống Excel (CP932, CRLF, `.frm` + `.frx`, `ThisDrawing` là Document).

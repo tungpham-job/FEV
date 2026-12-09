@@ -49,13 +49,35 @@ Namespace Forms
         Private _legDel As LegendItem
         Private _lblMsg As Label
 
+        ' Chế độ hai file: A (trái) và B (phải) đều là file VBA, chỉ để xem
+        Private ReadOnly _twoFile As Boolean
+        Private ReadOnly _pair As Dictionary(Of String, CompareItem)
+        Private ReadOnly _fileB As String
+
+        Public Sub New(items As List(Of CompareItem), start As CompareItem, fileA As String, fileB As String, excel As Boolean)
+            _twoFile = True
+            _pair = items.ToDictionary(Function(x) x.Name, StringComparer.OrdinalIgnoreCase)
+            _list = items.Where(Function(x) x.Status <> CmpStatus.Same).
+                Select(Function(x) New FileEntry With {.Name = x.Name, .TypeName = x.TypeName, .Status = FileStatus.Modified}).ToList()
+            _index = Math.Max(0, _list.FindIndex(Function(x) start IsNot Nothing AndAlso String.Equals(x.Name, start.Name, StringComparison.OrdinalIgnoreCase)))
+            _filePath = fileA
+            _fileB = fileB
+            _dirPath = IO.Path.GetDirectoryName(fileB)
+            _excel = excel
+            InitForm()
+        End Sub
+
         Public Sub New(entries As List(Of FileEntry), start As FileEntry, filePath As String, dirPath As String, excel As Boolean)
             _list = entries.Where(Function(x) x.Status <> FileStatus.Unchanged).ToList()
             _index = Math.Max(0, _list.IndexOf(start))
             _filePath = filePath
             _dirPath = dirPath
             _excel = excel
+            InitForm()
+        End Sub
 
+        Private Sub InitForm()
+            Dim excel As Boolean = _excel
             Text = "Compare"
             Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
@@ -72,6 +94,16 @@ Namespace Forms
             Loc.Apply(Me)
             Dim accent As Color = If(excel, Palette.Green, Palette.Blue)
             _cardOld.AccentColor = accent
+            If _twoFile Then
+                _cardNew.AccentColor = accent
+                _cardOld.Caption = "A · Cũ"
+                _cardNew.Caption = "B · Mới"
+                _cardNew.Title = IO.Path.GetFileName(_fileB)
+                _cardNew.SubPath = IO.Path.GetDirectoryName(_fileB)
+                _toggle.Visible = False
+                _btnOpenNew.Visible = False
+                _btnRefresh.Visible = False
+            End If
             Palette.Skin(Me)
         End Sub
 
@@ -293,6 +325,10 @@ Namespace Forms
         Protected Overrides Sub OnShown(e As EventArgs)
             MyBase.OnShown(e)
             AlignCards()
+            If _twoFile Then
+                ShowCurrentPair()
+                Return
+            End If
             ' Mặc định dùng bản lưu lúc export/import để khỏi mở Excel và hỏi mật khẩu; chưa có bản lưu thì đọc trực tiếp
             If SnapshotStore.HasAny(_dirPath) Then
                 Try
@@ -419,6 +455,10 @@ Namespace Forms
         End Sub
 
         Private Sub ShowCurrent()
+            If _twoFile Then
+                ShowCurrentPair()
+                Return
+            End If
             If _list.Count = 0 OrElse _old Is Nothing Then Return
             Dim en As FileEntry = Current
             _cardNew.Title = en.Name
@@ -472,6 +512,26 @@ Namespace Forms
             End If
         End Sub
 
+        Private Sub ShowCurrentPair()
+            If _list.Count = 0 Then Return
+            Dim en As FileEntry = Current
+            Dim it As CompareItem = _pair(en.Name)
+            Text = "Compare · " & en.Name
+
+            Dim res As DiffResult = DiffEngine.Compare(it.TextA, it.TextB)
+            _view.SetResult(res)
+            _legMod.Count = res.ModifiedCount
+            _legAdd.Count = res.AddedCount
+            _legDel.Count = res.DeletedCount
+            _view.SetInfo(Loc.T(If(it.Status <> CmpStatus.OnlyB, "Lines: " & it.LinesA, "Không có trong file này")),
+                          Loc.T(If(it.Status <> CmpStatus.OnlyA, "Lines: " & it.LinesB, "Không có trong file này")))
+
+            _lblPos.Text = Loc.T("File " & (_index + 1) & " / " & _list.Count)
+            UpdateNavState()
+            UpdateHunkInfo()
+            SetMessage(en.Name & If(it.Status = CmpStatus.OnlyA, " · Chỉ có ở A", If(it.Status = CmpStatus.OnlyB, " · Chỉ có ở B", "")))
+        End Sub
+
         Private Sub UpdateNavState()
             If _busy Then Return
             _btnPrevFile.Enabled = _index > 0
@@ -481,7 +541,7 @@ Namespace Forms
             _btnLast.Enabled = hasHunks
             _btnPrev.Enabled = hasHunks AndAlso _view.CurrentHunk > 0
             _btnNext.Enabled = hasHunks AndAlso _view.CurrentHunk < _view.HunkCount - 1
-            _toggle.Enabled = _list.Count > 0 AndAlso Current.Status <> FileStatus.Deleted
+            _toggle.Enabled = Not _twoFile AndAlso _list.Count > 0 AndAlso Current.Status <> FileStatus.Deleted
             _btnOpenNew.Enabled = _list.Count > 0
         End Sub
 
