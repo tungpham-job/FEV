@@ -35,6 +35,7 @@ Namespace Core
             File.Copy(sourceFile, Path.Combine(folder, Path.GetFileName(sourceFile)))
             Dim mp As String = Manifest.PathIn(dir)
             If File.Exists(mp) Then File.Copy(mp, Path.Combine(folder, Manifest.FileName))
+            SnapshotStore.CopyInto(dir, folder)
             Prune(dir, keep)
             Return folder
         End Function
@@ -92,6 +93,7 @@ Namespace Core
             File.Copy(src, targetFile, True)
             Dim bm As String = Path.Combine(info.Folder, Manifest.FileName)
             If File.Exists(bm) Then File.Copy(bm, Manifest.PathIn(dir), True)
+            SnapshotStore.RestoreFrom(dir, info.Folder)
 
             Prune(dir, keep, safety)
             Return safety

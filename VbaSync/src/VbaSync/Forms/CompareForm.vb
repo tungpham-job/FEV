@@ -33,6 +33,9 @@ Namespace Forms
         Private _toggle As ToggleButton
         Private _btnOpenNew As RoundButton
         Private _loading As Boolean
+        Private _oldStamp As New Dictionary(Of String, DateTime)(StringComparer.OrdinalIgnoreCase)
+        Private _oldLive As Boolean
+        Private _liveAt As DateTime
         Private _btnFirst As RoundButton
         Private _btnPrev As RoundButton
         Private _btnNext As RoundButton
@@ -228,7 +231,7 @@ Namespace Forms
             AddHandler _btnNext.Click, Sub() _view.GoNext()
             AddHandler _btnLast.Click, Sub() _view.GoLast()
             AddHandler _chkOnly.CheckedChanged, Sub() _view.OnlyDiff = _chkOnly.Checked
-            AddHandler _btnRefresh.Click, Sub() LoadOld()
+            AddHandler _btnRefresh.Click, Sub() LoadLive(False)
             Return t
         End Function
 
@@ -305,7 +308,16 @@ Namespace Forms
 
         Protected Overrides Sub OnShown(e As EventArgs)
             MyBase.OnShown(e)
-            LoadOld()
+            ' Mặc định dùng bản lưu lúc export/import để khỏi mở Excel và hỏi mật khẩu; chưa có bản lưu thì đọc trực tiếp
+            If SnapshotStore.HasAny(_dirPath) Then
+                Try
+                    LoadSnapshot()
+                    Return
+                Catch ex As Exception
+                    AppData.Log("So sánh: không đọc được bản lưu: " & ex.Message)
+                End Try
+            End If
+            LoadLive(True)
         End Sub
 
         Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
@@ -325,8 +337,22 @@ Namespace Forms
             End Using
         End Function
 
-        ''' <summary>Export file VBA ra thư mục tạm để lấy code hiện tại của mọi component, đọc vào bộ nhớ rồi xóa thư mục tạm.</summary>
-        Private Sub LoadOld()
+        Private Sub LoadSnapshot()
+            Dim all As Dictionary(Of String, SnapshotFile) = SnapshotStore.ReadAll(_dirPath)
+            Dim texts As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+            _oldStamp.Clear()
+            For Each kv As KeyValuePair(Of String, SnapshotFile) In all
+                texts(kv.Key) = kv.Value.Text
+                _oldStamp(kv.Key) = kv.Value.SavedAt
+            Next
+            _old = texts
+            _oldLive = False
+            AppData.Log("So sánh: dùng bản lưu (" & texts.Count & " file)")
+            ShowCurrent()
+        End Sub
+
+        ''' <summary>Export file VBA ra thư mục tạm để lấy code hiện tại của mọi component, đọc vào bộ nhớ rồi xóa thư mục tạm. saveSnapshot: lưu làm bản "Cũ" cho các lần sau.</summary>
+        Private Sub LoadLive(saveSnapshot As Boolean)
             If _busy Then Return
             Dim file As String = _filePath
             Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "compare_" & Guid.NewGuid().ToString("N"))
@@ -338,14 +364,24 @@ Namespace Forms
                 Sub()
                     Dim texts As Dictionary(Of String, String) = Nothing
                     Dim errText As String = Nothing
+                    Dim files As New List(Of KeyValuePair(Of String, Byte()))
                     Try
                         Dim comps As List(Of ExportedComponent) = New ExcelHost().Export(
                             file, tempDir, Sub(msg) PostToUi(Sub() SetMessage(msg)),
                             Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(attempt)))))
                         texts = New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
                         For Each c As ExportedComponent In comps
-                            texts(c.MainFile) = Normalizer.ReadNormalized(IO.Path.Combine(tempDir, c.MainFile))
+                            Dim path As String = IO.Path.Combine(tempDir, c.MainFile)
+                            texts(c.MainFile) = Normalizer.ReadNormalized(path)
+                            files.Add(New KeyValuePair(Of String, Byte())(c.MainFile, IO.File.ReadAllBytes(path)))
                         Next
+                        If saveSnapshot Then
+                            Try
+                                SnapshotStore.ReplaceAll(_dirPath, files)
+                            Catch ex As Exception
+                                AppData.Log("So sánh: không lưu được bản lưu: " & ex.Message)
+                            End Try
+                        End If
                     Catch ex As HostException
                         errText = ex.Message
                     Catch ex As Exception
@@ -353,14 +389,14 @@ Namespace Forms
                         AppData.Log(ex.ToString())
                     End Try
                     ExportService.CleanTemp(tempDir)
-                    PostToUi(Sub() FinishLoad(texts, errText))
+                    PostToUi(Sub() FinishLoad(texts, errText, saveSnapshot))
                 End Sub)
             worker.SetApartmentState(ApartmentState.STA)
             worker.IsBackground = False
             worker.Start()
         End Sub
 
-        Private Sub FinishLoad(texts As Dictionary(Of String, String), errText As String)
+        Private Sub FinishLoad(texts As Dictionary(Of String, String), errText As String, savedSnapshot As Boolean)
             SetBusy(False)
             If errText IsNot Nothing Then
                 AppData.Log("So sánh thất bại: " & errText.Replace(vbCrLf, " "))
@@ -369,6 +405,14 @@ Namespace Forms
                 Return
             End If
             _old = texts
+            _oldLive = True
+            _liveAt = DateTime.Now
+            If savedSnapshot Then
+                _oldStamp.Clear()
+                For Each k As String In texts.Keys
+                    _oldStamp(k) = _liveAt
+                Next
+            End If
             ShowCurrent()
         End Sub
 
@@ -398,7 +442,14 @@ Namespace Forms
             Dim oldText As String = ""
             Dim hasOld As Boolean = _old.TryGetValue(en.Name, oldText)
             If Not hasOld Then oldText = ""
-
+            Dim stamp As DateTime
+            If _oldLive Then
+                _cardOld.Caption = "Cũ · code trong file VBA (đọc lúc " & _liveAt.ToString("HH:mm") & ")"
+            ElseIf hasOld AndAlso _oldStamp.TryGetValue(en.Name, stamp) Then
+                _cardOld.Caption = "Cũ · bản lưu lúc " & stamp.ToString("HH:mm dd/MM")
+            Else
+                _cardOld.Caption = "Cũ · code trong file VBA"
+            End If
             Dim newPath As String = IO.Path.Combine(_dirPath, en.Name)
             Dim newText As String = ""
             Dim hasNew As Boolean = File.Exists(newPath)

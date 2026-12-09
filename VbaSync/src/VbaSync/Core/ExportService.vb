@@ -62,6 +62,14 @@ Namespace Core
             Next
 
             manifest.Save(plan.OutDir)
+
+            ' Bản "Cũ" cho cửa sổ so sánh; lỗi ở đây không làm hỏng export
+            Try
+                SnapshotStore.ReplaceAll(plan.OutDir, plan.Components.Select(
+                    Function(c) New KeyValuePair(Of String, Byte())(c.MainFile, File.ReadAllBytes(Path.Combine(plan.TempDir, c.MainFile)))).ToList())
+            Catch ex As Exception
+                AppData.Log("Không lưu được bản Cũ cho so sánh: " & ex.Message)
+            End Try
         End Sub
 
         Public Shared Sub CleanTemp(tempDir As String)

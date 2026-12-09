@@ -128,6 +128,15 @@ Namespace Core
                 End If
                 e.Sha256 = Normalizer.HashText(text)
                 e.Lines = Normalizer.CountLines(text)
+
+                ' Bản "Cũ" sau import: đúng như Excel sẽ chứa (CP932, ký tự không lưu được thành ?)
+                Try
+                    Dim raw As String = Normalizer.DecodeText(File.ReadAllBytes(Path.Combine(plan.Dir, item.FileName)))
+                    raw = raw.Replace(vbCrLf, vbLf).Replace(vbCr, vbLf).Replace(vbLf, vbCrLf)
+                    SnapshotStore.Put(plan.Dir, item.FileName, Cp932Lossy.GetBytes(raw))
+                Catch ex As Exception
+                    AppData.Log("Không cập nhật được bản Cũ của " & item.FileName & ": " & ex.Message)
+                End Try
             Next
             m.Save(plan.Dir)
         End Sub
