@@ -13,7 +13,7 @@ Namespace Forms
 
         Public Property Password As String
 
-        Public Sub New(fileName As String, attempt As Integer, maxAttempts As Integer)
+        Public Sub New(fileName As String, attempt As Integer, maxAttempts As Integer, Optional side As String = "")
             Text = "Project VBA đang khóa"
             Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
@@ -26,32 +26,32 @@ Namespace Forms
             ShowInTaskbar = False
             StartPosition = FormStartPosition.CenterParent
             Palette.Skin(Me)
-            ClientSize = New Size(460, 250)
+            ClientSize = New Size(460, 268)
 
             Dim title As New Label() With {
                 .Text = "Nhập mật khẩu project VBA", .AutoSize = True, .Location = New Point(22, 18),
                 .Font = New Font(Loc.FontName, 12.0F, FontStyle.Bold)
             }
             Dim info As New Label() With {
-                .Text = "File: " & fileName & vbCrLf &
+                .Text = If(side.Length > 0, "File " & side & ": ", "File: ") & fileName & vbCrLf &
                         "Mật khẩu chỉ dùng một lần để mở khóa khi export hoặc import, không được lưu lại.",
-                .Location = New Point(22, 50), .Size = New Size(416, 40), .ForeColor = Palette.Muted
+                .Location = New Point(22, 50), .Size = New Size(416, 58), .ForeColor = Palette.Muted
             }
-            Dim lbl As New Label() With {.Text = "Mật khẩu", .AutoSize = True, .Location = New Point(22, 100)}
+            Dim lbl As New Label() With {.Text = "Mật khẩu", .AutoSize = True, .Location = New Point(22, 118)}
 
             _txt.UseSystemPasswordChar = True
             _txt.BackColor = Palette.Surface
             _txt.ForeColor = Palette.Ink
-            _txt.Location = New Point(22, 122)
+            _txt.Location = New Point(22, 140)
             _txt.Size = New Size(416, 27)
 
             _chkShow.Text = "Hiện mật khẩu"
             _chkShow.AutoSize = True
-            _chkShow.Location = New Point(22, 158)
+            _chkShow.Location = New Point(22, 176)
             AddHandler _chkShow.CheckedChanged, Sub() _txt.UseSystemPasswordChar = Not _chkShow.Checked
 
             Dim retry As New Label() With {
-                .AutoSize = True, .Location = New Point(22, 186), .ForeColor = Palette.OffText
+                .AutoSize = True, .Location = New Point(22, 204), .ForeColor = Palette.OffText
             }
             If attempt > 1 Then
                 retry.Text = "Mật khẩu chưa đúng, thử lại (lần " & attempt & "/" & maxAttempts & ")"
@@ -59,8 +59,8 @@ Namespace Forms
 
             Dim ok As New RoundButton() With {.Text = "OK", .Kind = ButtonKind.Blue, .BoldText = True, .Size = New Size(100, 34)}
             Dim cancel As New RoundButton() With {.Text = "Hủy", .Size = New Size(100, 34)}
-            ok.Location = New Point(ClientSize.Width - 22 - 100 - 12 - 100, 204)
-            cancel.Location = New Point(ClientSize.Width - 22 - 100, 204)
+            ok.Location = New Point(ClientSize.Width - 22 - 100 - 12 - 100, 222)
+            cancel.Location = New Point(ClientSize.Width - 22 - 100, 222)
 
             AddHandler ok.Click, Sub() Accept()
             AddHandler cancel.Click, Sub() DialogResult = DialogResult.Cancel

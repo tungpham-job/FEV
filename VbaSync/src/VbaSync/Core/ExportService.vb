@@ -99,7 +99,7 @@ Namespace Core
                 Else
                     Dim text As String = Normalizer.ReadNormalized(p)
                     en.Lines = Normalizer.CountLines(text)
-                    en.ModifiedAt = File.GetLastWriteTime(p).ToString("HH:mm")
+                    en.ModifiedAt = File.GetLastWriteTime(p).ToString("yyyy/MM/dd HH:mm:ss")
                     en.Status = If(String.Equals(Normalizer.HashText(text), e.Sha256, StringComparison.OrdinalIgnoreCase),
                                    FileStatus.Unchanged, FileStatus.Modified)
                 End If
@@ -116,7 +116,7 @@ Namespace Core
                     list.Add(New FileEntry With {
                         .Name = name, .Status = FileStatus.NewFile,
                         .TypeName = If(ext = ".bas", "Module", If(ext = ".frm", "UserForm", "Class")),
-                        .ModifiedAt = File.GetLastWriteTime(p).ToString("HH:mm"), .Lines = Normalizer.CountLines(text)
+                        .ModifiedAt = File.GetLastWriteTime(p).ToString("yyyy/MM/dd HH:mm:ss"), .Lines = Normalizer.CountLines(text)
                     })
                 Next
             End If

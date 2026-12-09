@@ -429,7 +429,7 @@ Namespace Forms
         Private Function AskPassword(file As String, attempt As Integer) As String
             Dim owner As Form = FindForm()
             owner?.Activate()
-            Using dlg As New PasswordForm(IO.Path.GetFileName(file), attempt, 3)
+            Using dlg As New PasswordForm(IO.Path.GetFileName(file), attempt, 3, If(String.Equals(file, _fileA, StringComparison.OrdinalIgnoreCase), "A", "B"))
                 If dlg.ShowDialog(owner) = DialogResult.OK Then Return dlg.Password
                 Return Nothing
             End Using

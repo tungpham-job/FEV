@@ -1152,7 +1152,7 @@ Namespace Forms
             UpdateSummary()
         End Sub
 
-        Private ReadOnly _columnWeights As Single() = {8.0F, 32.0F, 16.0F, 20.0F, 14.0F, 10.0F}
+        Private ReadOnly _columnWeights As Single() = {8.0F, 28.0F, 14.0F, 18.0F, 22.0F, 10.0F}
         Private _resettingWeights As Boolean
 
         ''' <summary>DataGridView (Fill) tự ghi đè FillWeight khi thanh cuộn ẩn/hiện, nên đặt lại sau mỗi lần dựng danh sách.</summary>

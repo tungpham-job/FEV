@@ -401,6 +401,8 @@ Namespace Core
             Add("Nhập mật khẩu project VBA", "VBAプロジェクトのパスワードを入力")
             Add("Mật khẩu chỉ dùng một lần để mở khóa khi export hoặc import, không được lưu lại.", "パスワードはエクスポート／インポート時のロック解除にのみ使用し、保存されません。")
             Add("File: {0}", "ファイル：{0}")
+            Add("File A: {0}", "ファイルA：{0}")
+            Add("File B: {0}", "ファイルB：{0}")
             Add("Mật khẩu", "パスワード")
             Add("Hiện mật khẩu", "パスワードを表示")
             Add("Mật khẩu chưa đúng, thử lại (lần {0}/{1})", "パスワードが違います。もう一度入力してください（{0}/{1} 回目）")
