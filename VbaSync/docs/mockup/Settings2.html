@@ -1,0 +1,60 @@
+﻿<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Setting - Chung (mockup)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;font-family:Arial,'Segoe UI',sans-serif;font-size:13px;color:#17211f}
+.wrap{width:900px;padding:14px;display:flex;flex-direction:column;gap:14px;background:#fff}
+.cap{font-size:12px;color:#4b5563;margin-bottom:4px}
+.top{background:#eef1f0;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-radius:6px}
+.top h1{margin:0;font-size:17px}.sub{color:#4b5563;font-size:12px}
+.btn{height:34px;padding:0 16px;border-radius:6px;background:#fff;color:#1b2230;border:1px solid #c9d0da;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.dark{background:#143d36;color:#fff;border-color:#143d36;font-weight:700}
+.ico{width:34px;padding:0;justify-content:center;font-size:18px}
+.win{width:860px;height:600px;background:#eef1f0;font-size:13px;padding:0;position:relative;border:1px solid #8b95a3}
+.tb{height:30px;background:#fff;border-bottom:1px solid #d9dee5;display:flex;align-items:center;padding:0 10px;font-size:12px;color:#17211f}
+.in{padding:16px 22px;display:flex;flex-direction:column;gap:12px;height:570px}
+.card{background:#fff;border:1px solid #d9dee5;border-radius:8px;padding:12px 14px}
+.row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eef1f0}.row:last-child{border-bottom:0}
+.row b{display:block;font-size:13px}.row small{color:#4b5563;font-size:12px}
+.seg{display:inline-flex;border:1px solid #c9d0da;border-radius:6px;overflow:hidden}
+.seg span{height:34px;padding:0 16px;display:inline-flex;align-items:center;gap:6px;background:#fff}
+.seg span.on{background:#143d36;color:#fff;font-weight:700}
+.flag{width:54px;height:38px;border-radius:6px;border:2px solid #c9d0da;display:inline-flex;align-items:center;justify-content:center;background:#fff;margin-left:8px;padding:0}
+.flag.on{border-color:#143d36;box-shadow:0 0 0 2px #cfe3da}
+.fl{width:40px;height:26px;border-radius:3px;border:1px solid #c9d0da;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.vn{background:#da251d;color:#ffde00;font-size:16px}.jp{background:#fff}.jp i{width:14px;height:14px;border-radius:50%;background:#bc002d;display:block}
+.num{width:80px;height:34px;border:1px solid #c9d0da;border-radius:4px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 8px}
+.note{position:absolute;background:#c0182b;color:#fff;border-radius:11px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.tabs{display:flex;gap:8px}.tab{height:32px;padding:0 14px;border-radius:6px;display:inline-flex;align-items:center;background:#fff;border:1px solid #c9d0da}.tab.on{background:#143d36;color:#fff;border-color:#143d36;font-weight:700}
+</style></head><body><div class="wrap">
+
+<div><div class="cap">A. Thanh trên của form chính: nút Cài đặt đổi thành icon bánh răng (rê chuột hiện gợi ý "Cài đặt")</div>
+<div class="top"><div><h1>VbaSync</h1><div class="sub">Đồng bộ code VBA</div></div>
+<div style="display:flex;gap:8px;align-items:center"><span class="btn" style="background:#143d36;color:#fff;border-color:#143d36">Excel</span><span class="btn">CAD</span><span class="btn ico" style="margin-left:12px">⚙</span></div></div></div>
+
+<div><div class="cap">B. Cửa sổ Setting, mở ra mặc định ở tab Chung</div>
+<div class="win">
+ <div class="tb">⚙&nbsp; Setting</div>
+ <div class="in">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between">
+    <div><h1 style="margin:0;font-size:17px">Cài đặt</h1><div class="sub">Tùy chọn chung</div></div>
+    <div class="tabs"><span class="tab on">Chung</span><span class="tab">Màu code</span></div>
+  </div>
+  <div class="card">
+    <div class="row"><div><b>Tone màu ứng dụng</b><small>Giao diện sáng hoặc tối</small></div>
+      <div class="seg"><span class="on">☀ Sáng</span><span>☾ Tối</span></div></div>
+    <div class="row"><div><b>Ngôn ngữ ứng dụng</b><small>Bấm cờ để chuyển qua lại</small></div>
+      <div style="display:flex"><span class="flag on"><span class="fl vn">★</span></span><span class="flag"><span class="fl jp"><i></i></span></span></div></div>
+    <div class="row"><div><b>Số bản backup giữ lại</b><small>Bản cũ nhất tự bị xóa khi vượt quá số này (thư mục .vbasync_backup)</small></div>
+      <div class="num"><span>10</span><span style="font-size:10px">▲▼</span></div></div>
+  </div>
+  <div style="flex:1"></div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <span class="btn">Khôi phục mặc định</span><div style="flex:1"></div><span class="btn">Hủy</span><span class="btn dark">Lưu</span>
+  </div>
+ </div>
+ <div class="note" style="left:8px;top:6px">1</div>
+ <div class="note" style="left:420px;top:140px">2</div>
+ <div class="note" style="left:420px;top:210px">3</div>
+ <div class="note" style="left:420px;top:280px">4</div>
+</div></div>
+</div></body></html>

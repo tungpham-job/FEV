@@ -1,4 +1,5 @@
-Imports System.Drawing
+﻿Imports System.Drawing
+Imports System.Drawing.Drawing2D
 Imports System.Windows.Forms
 Imports VbaSync.Controls
 Imports VbaSync.Core
@@ -18,8 +19,14 @@ Namespace Forms
         Private _loading As Boolean
 
         Private _lblSub As Label
-        Private _btnTabGeneral As RoundButton
-        Private _btnTabColor As RoundButton
+        Private ReadOnly _tips As New ToolTip()
+        Private _panel As RoundPanel
+        Private _btnTabGeneral As SideTab
+        Private _btnTabColor As SideTab
+        Private _toneLight As IconToggle
+        Private _toneDark As IconToggle
+        Private _langVn As IconToggle
+        Private _langJa As IconToggle
         Private _pageGeneral As Panel
         Private _pageColor As Panel
         Private _numKeep As NumericUpDown
@@ -45,7 +52,7 @@ Namespace Forms
         }
 
         Public Sub New()
-            Text = "Cài đặt"
+            Text = "Setting"
             Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
             Font = New Font("Arial", 9.75F)
@@ -59,7 +66,7 @@ Namespace Forms
             ClientSize = New Size(860, 600)
 
             BuildUi()
-            ShowTab(True)
+            ShowTab(False)
             _list.SelectedIndex = Array.IndexOf(AppSettings.Keys, _key)
             RefreshAll()
         End Sub
@@ -82,21 +89,19 @@ Namespace Forms
             Return b
         End Function
 
-        Private Shared Function NewCard(x As Integer, y As Integer, w As Integer, h As Integer) As RoundPanel
-            Return New RoundPanel() With {.Location = New Point(x, y), .Size = New Size(w, h)}
-        End Function
-
         Private Sub BuildUi()
             Controls.Add(NewLabel("Cài đặt", 22, 18, Palette.Ink, 13.5F, True))
             _lblSub = NewLabel("", 22, 46, Palette.Muted, 9.0F)
             Controls.Add(_lblSub)
 
-            _btnTabColor = NewButton("Màu code")
-            _btnTabGeneral = NewButton("Chung")
-            _btnTabColor.Location = New Point(838 - _btnTabColor.Width, 20)
-            _btnTabGeneral.Location = New Point(_btnTabColor.Left - 8 - _btnTabGeneral.Width, 20)
+            _panel = New RoundPanel() With {.Location = New Point(142, 72), .Size = New Size(696, 460)}
+            Controls.Add(_panel)
+            _btnTabGeneral = New SideTab("Chung") With {.Bounds = New Rectangle(22, 82, 121, 40)}
+            _btnTabColor = New SideTab("Màu code") With {.Bounds = New Rectangle(22, 124, 121, 40)}
             Controls.Add(_btnTabGeneral)
             Controls.Add(_btnTabColor)
+            _btnTabGeneral.BringToFront()
+            _btnTabColor.BringToFront()
             AddHandler _btnTabGeneral.Click, Sub() ShowTab(False)
             AddHandler _btnTabColor.Click, Sub() ShowTab(True)
 
@@ -120,67 +125,98 @@ Namespace Forms
             CancelButton = Nothing
         End Sub
 
+        Private Function AddRow(y As Integer, title As String, last As Boolean) As Integer
+            _pageGeneral.Controls.Add(NewLabel(title, 16, y + 30, Palette.Ink, 10.5F, True))
+            If Not last Then
+                _pageGeneral.Controls.Add(New Panel() With {.Location = New Point(16, y + 77), .Size = New Size(664, 1), .BackColor = Palette.RowLine})
+            End If
+            Return y + 78
+        End Function
+
+        Private Function NewToggle(kind As ToggleKind, x As Integer, y As Integer, tip As String) As IconToggle
+            Dim t As New IconToggle(kind) With {.Location = New Point(x, y), .Size = New Size(54, 38)}
+            _tips.SetToolTip(t, tip)
+            _pageGeneral.Controls.Add(t)
+            Return t
+        End Function
+
         Private Sub BuildGeneralPage()
-            _pageGeneral = New Panel() With {.Location = New Point(0, 72), .Size = New Size(860, 460), .BackColor = Color.Transparent}
-            Dim card As RoundPanel = NewCard(22, 0, 816, 112)
-            card.Controls.Add(NewLabel("Số bản backup giữ lại cho mỗi thư mục code", 16, 14, Palette.Muted, 9.0F))
+            _pageGeneral = New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
+            Dim y As Integer = 8
+            Dim ty As Integer
+            ty = y + 20
+            y = AddRow(y, "Tone màu ứng dụng", False)
+            _toneLight = NewToggle(ToggleKind.Sun, 564, ty, "Sáng")
+            _toneDark = NewToggle(ToggleKind.Moon, 626, ty, "Tối")
+            ty = y + 20
+            y = AddRow(y, "Ngôn ngữ ứng dụng", False)
+            _langVn = NewToggle(ToggleKind.FlagVn, 564, ty, "Tiếng Việt")
+            _langJa = NewToggle(ToggleKind.FlagJp, 626, ty, "日本語")
+            ty = y + 22
+            y = AddRow(y, "Số bản backup giữ lại", True)
             _numKeep = New NumericUpDown() With {
-                .Minimum = 1, .Maximum = 50, .Location = New Point(16, 38), .Width = 80, .Font = New Font("Arial", 9.75F)
+                .Minimum = 1, .Maximum = 50, .Location = New Point(600, ty), .Width = 80, .Font = New Font("Arial", 9.75F)
             }
-            card.Controls.Add(_numKeep)
-            card.Controls.Add(NewLabel("Bản cũ nhất tự bị xóa khi vượt quá số này. Backup nằm trong thư mục .vbasync_backup của thư mục code.",
-                                       16, 78, Palette.Muted, 9.0F))
-            _pageGeneral.Controls.Add(card)
-            Controls.Add(_pageGeneral)
+            _pageGeneral.Controls.Add(_numKeep)
+            _panel.Controls.Add(_pageGeneral)
+
+            AddHandler _toneLight.Click, Sub()
+                                             _work.Theme = "Light"
+                                             RefreshAll()
+                                         End Sub
+            AddHandler _toneDark.Click, Sub()
+                                            _work.Theme = "Dark"
+                                            RefreshAll()
+                                        End Sub
+            AddHandler _langVn.Click, Sub()
+                                          _work.Language = "vi"
+                                          RefreshAll()
+                                      End Sub
+            AddHandler _langJa.Click, Sub()
+                                          _work.Language = "ja"
+                                          RefreshAll()
+                                      End Sub
         End Sub
 
         Private Sub BuildColorPage()
-            _pageColor = New Panel() With {.Location = New Point(0, 72), .Size = New Size(860, 460), .BackColor = Color.Transparent}
+            _pageColor = New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
 
-            Dim left As RoundPanel = NewCard(22, 0, 260, 460)
-            left.Controls.Add(NewLabel("Bộ màu có sẵn", 16, 10, Palette.Muted, 9.0F))
-            _dropPreset = New DropBox() With {.Location = New Point(14, 30), .Size = New Size(232, 34), .Font = Font}
-            left.Controls.Add(_dropPreset)
-            left.Controls.Add(NewLabel("Thành phần của code", 16, 80, Palette.Muted, 9.0F))
+            _pageColor.Controls.Add(NewLabel("Bộ màu có sẵn", 16, 12, Palette.Muted, 9.0F))
+            _dropPreset = New DropBox() With {.Location = New Point(16, 32), .Size = New Size(212, 34), .Font = Font}
+            _pageColor.Controls.Add(_dropPreset)
+            _pageColor.Controls.Add(NewLabel("Thành phần của code", 16, 82, Palette.Muted, 9.0F))
             _list = New ListBox() With {
-                .Location = New Point(14, 102), .Size = New Size(232, 7 * 30 + 2), .DrawMode = DrawMode.OwnerDrawFixed,
-                .ItemHeight = 30, .BorderStyle = BorderStyle.FixedSingle, .IntegralHeight = False, .Font = Font
+                .Location = New Point(16, 104), .Size = New Size(212, 7 * 32 + 2), .DrawMode = DrawMode.OwnerDrawFixed,
+                .ItemHeight = 32, .BorderStyle = BorderStyle.FixedSingle, .IntegralHeight = False, .Font = Font
             }
             For Each k As String In AppSettings.Keys
                 _list.Items.Add(Names(k))
             Next
-            left.Controls.Add(_list)
-            _pageColor.Controls.Add(left)
+            _pageColor.Controls.Add(_list)
 
-            Dim c1 As RoundPanel = NewCard(294, 0, 544, 124)
-            c1.Controls.Add(NewLabel("Màu chữ", 16, 10, Palette.Muted, 9.0F))
-            c1.Controls.Add(NewLabel("Màu nền", 282, 10, Palette.Muted, 9.0F))
-            _dropFore = New DropBox() With {.Location = New Point(14, 30), .Size = New Size(248, 34), .Font = Font}
-            _dropBack = New DropBox() With {.Location = New Point(282, 30), .Size = New Size(248, 34), .Font = Font}
-            _chkBold = New CheckBox() With {.Text = "In đậm", .AutoSize = True, .Location = New Point(16, 82), .BackColor = Color.Transparent}
-            _chkItalic = New CheckBox() With {.Text = "In nghiêng", .AutoSize = True, .Location = New Point(110, 82), .BackColor = Color.Transparent}
+            _pageColor.Controls.Add(NewLabel("Màu chữ", 246, 12, Palette.Muted, 9.0F))
+            _pageColor.Controls.Add(NewLabel("Màu nền", 466, 12, Palette.Muted, 9.0F))
+            _dropFore = New DropBox() With {.Location = New Point(246, 32), .Size = New Size(208, 34), .Font = Font}
+            _dropBack = New DropBox() With {.Location = New Point(466, 32), .Size = New Size(214, 34), .Font = Font}
+            _chkBold = New CheckBox() With {.Text = "In đậm", .AutoSize = True, .Location = New Point(246, 84), .BackColor = Color.Transparent}
+            _chkItalic = New CheckBox() With {.Text = "In nghiêng", .AutoSize = True, .Location = New Point(340, 84), .BackColor = Color.Transparent}
             _btnResetOne = NewButton("Đặt lại thành phần này")
             _btnResetOne.Height = 30
-            _btnResetOne.Location = New Point(544 - 14 - _btnResetOne.Width, 78)
-            c1.Controls.AddRange(New Control() {_dropFore, _dropBack, _chkBold, _chkItalic, _btnResetOne})
-            _pageColor.Controls.Add(c1)
+            _btnResetOne.Location = New Point(680 - _btnResetOne.Width, 80)
+            _pageColor.Controls.AddRange(New Control() {_dropFore, _dropBack, _chkBold, _chkItalic, _btnResetOne})
 
-            Dim c2 As RoundPanel = NewCard(294, 136, 544, 104)
-            c2.Controls.Add(NewLabel("Font chữ code", 16, 10, Palette.Muted, 9.0F))
-            c2.Controls.Add(NewLabel("Cỡ chữ", 420, 10, Palette.Muted, 9.0F))
-            _dropFont = New DropBox() With {.Location = New Point(14, 30), .Size = New Size(392, 34), .Font = Font}
-            _dropSize = New DropBox() With {.Location = New Point(418, 30), .Size = New Size(112, 34), .Font = Font}
-            c2.Controls.Add(_dropFont)
-            c2.Controls.Add(_dropSize)
-            c2.Controls.Add(NewLabel("Cỡ chữ cũng đổi được bằng Ctrl + cuộn chuột trong cửa sổ Compare", 16, 74, Palette.Muted, 9.0F))
-            _pageColor.Controls.Add(c2)
+            _pageColor.Controls.Add(NewLabel("Font chữ code", 246, 126, Palette.Muted, 9.0F))
+            _pageColor.Controls.Add(NewLabel("Cỡ chữ", 574, 126, Palette.Muted, 9.0F))
+            _dropFont = New DropBox() With {.Location = New Point(246, 146), .Size = New Size(316, 34), .Font = Font}
+            _dropSize = New DropBox() With {.Location = New Point(574, 146), .Size = New Size(106, 34), .Font = Font}
+            _pageColor.Controls.Add(_dropFont)
+            _pageColor.Controls.Add(_dropSize)
+            _pageColor.Controls.Add(NewLabel("Cỡ chữ cũng đổi được bằng Ctrl + cuộn chuột trong cửa sổ Compare", 246, 184, Palette.Muted, 9.0F))
 
-            Dim c3 As RoundPanel = NewCard(294, 252, 544, 208)
-            c3.Controls.Add(NewLabel("Xem trước", 16, 10, Palette.Muted, 9.0F))
-            _preview = New CodePreview() With {.Location = New Point(14, 32), .Size = New Size(516, 162), .Settings = _work}
-            c3.Controls.Add(_preview)
-            _pageColor.Controls.Add(c3)
-            Controls.Add(_pageColor)
+            _pageColor.Controls.Add(NewLabel("Xem trước", 246, 214, Palette.Muted, 9.0F))
+            _preview = New CodePreview() With {.Location = New Point(246, 234), .Size = New Size(434, 210), .Settings = _work}
+            _pageColor.Controls.Add(_preview)
+            _panel.Controls.Add(_pageColor)
 
             AddHandler _list.DrawItem, AddressOf DrawListItem
             AddHandler _list.SelectedIndexChanged, Sub() OnElementChanged()
@@ -197,10 +233,8 @@ Namespace Forms
         Private Sub ShowTab(color As Boolean)
             _pageColor.Visible = color
             _pageGeneral.Visible = Not color
-            _btnTabColor.Kind = If(color, ButtonKind.Dark, ButtonKind.Normal)
-            _btnTabGeneral.Kind = If(color, ButtonKind.Normal, ButtonKind.Dark)
-            _btnTabColor.BoldText = color
-            _btnTabGeneral.BoldText = Not color
+            _btnTabColor.Selected = color
+            _btnTabGeneral.Selected = Not color
             _lblSub.Text = If(color, "Màu trình bày code trong cửa sổ Compare", "Tùy chọn chung")
         End Sub
 
@@ -237,6 +271,10 @@ Namespace Forms
         Private Sub RefreshAll()
             _loading = True
             _numKeep.Value = _work.BackupKeep
+            _toneLight.Selected = (_work.Theme <> "Dark")
+            _toneDark.Selected = (_work.Theme = "Dark")
+            _langVn.Selected = (_work.Language <> "ja")
+            _langJa.Selected = (_work.Language = "ja")
             _dropPreset.Text = If(_work.IsDefaultStyles(), PresetVba, PresetCustom)
             _dropFont.Text = _work.FontName
             _dropSize.Text = CInt(Math.Round(_work.FontSize)).ToString()
@@ -378,7 +416,7 @@ Namespace Forms
         End Sub
 
         Private Sub ResetAll()
-            If MessageDialog.Show(Me, "Đưa mọi cài đặt (màu code, font, số bản backup) về mặc định?" & vbCrLf &
+            If MessageDialog.Show(Me, "Đưa mọi cài đặt (tone màu, ngôn ngữ, màu code, font, số bản backup) về mặc định?" & vbCrLf &
                                   "Thay đổi chỉ có hiệu lực sau khi bấm Lưu.", "Khôi phục mặc định",
                                   MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return
             _work.ResetAll()
@@ -397,4 +435,155 @@ Namespace Forms
 
     End Class
 
+    Friend Enum ToggleKind
+        Sun
+        Moon
+        FlagVn
+        FlagJp
+    End Enum
+
+    ''' <summary>Nút vuông bo góc chứa icon hoặc cờ, dùng để chọn một trong hai giá trị.</summary>
+    Friend Class IconToggle
+        Inherits Control
+
+        Private ReadOnly _kind As ToggleKind
+        Private _selected As Boolean
+        Private _hover As Boolean
+
+        Public Sub New(kind As ToggleKind)
+            _kind = kind
+            SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
+                     ControlStyles.ResizeRedraw Or ControlStyles.SupportsTransparentBackColor, True)
+            BackColor = Color.Transparent
+            Cursor = Cursors.Hand
+        End Sub
+
+        Public Property Selected As Boolean
+            Get
+                Return _selected
+            End Get
+            Set(value As Boolean)
+                _selected = value
+                Invalidate()
+            End Set
+        End Property
+
+        Protected Overrides Sub OnPaint(e As PaintEventArgs)
+            Dim g As Graphics = e.Graphics
+            g.SmoothingMode = SmoothingMode.AntiAlias
+            Dim outer As New Rectangle(0, 0, Width - 1, Height - 1)
+            If _selected Then
+                Using p As New Pen(ColorTranslator.FromHtml("#CFE3DA"), 4)
+                    Using path As GraphicsPath = Palette.RoundRect(New Rectangle(2, 2, Width - 5, Height - 5), 6)
+                        g.DrawPath(p, path)
+                    End Using
+                End Using
+            End If
+            Dim r As Rectangle = Rectangle.Inflate(outer, -2, -2)
+            Using path As GraphicsPath = Palette.RoundRect(r, 6)
+                Using b As New SolidBrush(If(_hover, ColorTranslator.FromHtml("#F5F7FA"), Color.White))
+                    g.FillPath(b, path)
+                End Using
+                Using p As New Pen(If(_selected, Palette.Dark, Palette.BtnBorder), 2)
+                    g.DrawPath(p, path)
+                End Using
+            End Using
+
+            Dim cx As Integer = Width \ 2, cy As Integer = Height \ 2
+            Select Case _kind
+                Case ToggleKind.Sun, ToggleKind.Moon
+                    Using f As New Font("Segoe UI Symbol", 14.0F)
+                        TextRenderer.DrawText(g, If(_kind = ToggleKind.Sun, ChrW(&H2600), ChrW(&H263E)), f, ClientRectangle,
+                                              If(_selected, Palette.Dark, Palette.Muted),
+                                              TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+                    End Using
+                Case ToggleKind.FlagVn
+                    Dim fr As New Rectangle(cx - 18, cy - 12, 36, 24)
+                    Using b As New SolidBrush(ColorTranslator.FromHtml("#DA251D"))
+                        g.FillRectangle(b, fr)
+                    End Using
+                    Using f As New Font("Segoe UI Symbol", 11.0F)
+                        TextRenderer.DrawText(g, ChrW(&H2605), f, fr, ColorTranslator.FromHtml("#FFDE00"),
+                                              TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+                    End Using
+                Case ToggleKind.FlagJp
+                    Dim fr As New Rectangle(cx - 18, cy - 12, 36, 24)
+                    g.FillRectangle(Brushes.White, fr)
+                    Using b As New SolidBrush(ColorTranslator.FromHtml("#BC002D"))
+                        g.FillEllipse(b, cx - 7, cy - 7, 14, 14)
+                    End Using
+                    Using p As New Pen(Palette.BtnBorder)
+                        g.DrawRectangle(p, fr.X, fr.Y, fr.Width - 1, fr.Height - 1)
+                    End Using
+            End Select
+        End Sub
+
+        Protected Overrides Sub OnMouseEnter(e As EventArgs)
+            _hover = True : Invalidate() : MyBase.OnMouseEnter(e)
+        End Sub
+
+        Protected Overrides Sub OnMouseLeave(e As EventArgs)
+            _hover = False : Invalidate() : MyBase.OnMouseLeave(e)
+        End Sub
+    End Class
+
+    ''' <summary>Tab dọc bên trái; tab đang chọn nối liền với khung nội dung bên phải.</summary>
+    Friend Class SideTab
+        Inherits Control
+
+        Private _selected As Boolean
+        Private _hover As Boolean
+
+        Public Sub New(caption As String)
+            Text = caption
+            SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
+                     ControlStyles.ResizeRedraw Or ControlStyles.SupportsTransparentBackColor, True)
+            BackColor = Color.Transparent
+            Cursor = Cursors.Hand
+        End Sub
+
+        Public Property Selected As Boolean
+            Get
+                Return _selected
+            End Get
+            Set(value As Boolean)
+                _selected = value
+                Invalidate()
+            End Set
+        End Property
+
+        Protected Overrides Sub OnPaint(e As PaintEventArgs)
+            Dim g As Graphics = e.Graphics
+            g.SmoothingMode = SmoothingMode.AntiAlias
+            If _selected Then
+                ' Vẽ rộng quá mép phải rồi cắt, để không có viền phải và che viền trái của khung nội dung
+                g.SetClip(New Rectangle(0, 0, Width, Height))
+                Using path As GraphicsPath = Palette.RoundRect(New Rectangle(0, 0, Width + 20, Height - 1), 8)
+                    g.FillPath(Brushes.White, path)
+                    Using p As New Pen(Palette.Line)
+                        g.DrawPath(p, path)
+                    End Using
+                End Using
+                g.ResetClip()
+            ElseIf _hover Then
+                Using path As GraphicsPath = Palette.RoundRect(New Rectangle(0, 0, Width - 6, Height - 1), 8)
+                    Using b As New SolidBrush(ColorTranslator.FromHtml("#E3E8E6"))
+                        g.FillPath(b, path)
+                    End Using
+                End Using
+            End If
+            Using f As New Font("Arial", 9.75F, If(_selected, FontStyle.Bold, FontStyle.Regular))
+                TextRenderer.DrawText(g, Text, f, New Rectangle(14, 0, Width - 20, Height), If(_selected, Palette.Ink, Palette.Muted),
+                                      TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+            End Using
+        End Sub
+
+        Protected Overrides Sub OnMouseEnter(e As EventArgs)
+            _hover = True : Invalidate() : MyBase.OnMouseEnter(e)
+        End Sub
+
+        Protected Overrides Sub OnMouseLeave(e As EventArgs)
+            _hover = False : Invalidate() : MyBase.OnMouseLeave(e)
+        End Sub
+    End Class
 End Namespace

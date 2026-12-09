@@ -80,7 +80,7 @@ Namespace Controls
                 Dim w As Integer = MeasureText(Text, f)
                 If _symbol.Length > 0 Then
                     Using sf As Font = SymbolFont()
-                        w += MeasureText(_symbol, sf) + SymbolGap
+                        w += MeasureText(_symbol, sf) + If(Text.Length > 0, SymbolGap, 0)
                     End Using
                 End If
                 Return New Size(w + PadX * 2 + 2, 34)
@@ -145,12 +145,13 @@ Namespace Controls
                 Else
                     Dim wSym As Integer = MeasureText(_symbol, SymbolFont())
                     Dim wTxt As Integer = MeasureText(Text, f)
-                    Dim x As Integer = (Width - (wSym + SymbolGap + wTxt)) \ 2
+                    Dim gap As Integer = If(Text.Length > 0, SymbolGap, 0)
+                    Dim x As Integer = (Width - (wSym + gap + wTxt)) \ 2
                     Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding
                     Using sf As Font = SymbolFont()
                         TextRenderer.DrawText(e.Graphics, _symbol, sf, New Rectangle(x, 0, wSym + 2, Height), fore, flags)
                     End Using
-                    TextRenderer.DrawText(e.Graphics, Text, f, New Rectangle(x + wSym + SymbolGap, 0, wTxt + 2, Height), fore, flags)
+                    TextRenderer.DrawText(e.Graphics, Text, f, New Rectangle(x + wSym + gap, 0, wTxt + 2, Height), fore, flags)
                 End If
             End Using
 

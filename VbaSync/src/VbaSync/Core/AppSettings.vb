@@ -31,6 +31,10 @@ Namespace Core
         Public Const BackgroundKey As String = "Background"
         Public Shared ReadOnly Keys As String() = {"Normal", "Keyword", "Comment", "String", "Number", "Directive", BackgroundKey}
 
+        ''' <summary>"Light" hoặc "Dark".</summary>
+        Public Property Theme As String = "Light"
+        ''' <summary>"vi" hoặc "ja".</summary>
+        Public Property Language As String = "vi"
         Public Property BackupKeep As Integer = 10
         Public Property FontName As String = "Consolas"
         Public Property FontSize As Double = 10.0
@@ -98,6 +102,8 @@ Namespace Core
         End Sub
 
         Public Sub ResetAll()
+            Theme = "Light"
+            Language = "vi"
             BackupKeep = 10
             FontName = "Consolas"
             FontSize = 10.0
@@ -110,6 +116,8 @@ Namespace Core
             For Each k As String In Keys
                 If Not Styles.ContainsKey(k) OrElse Styles(k) Is Nothing Then Styles(k) = DefaultStyle(k)
             Next
+            If Theme <> "Dark" Then Theme = "Light"
+            If Language <> "ja" Then Language = "vi"
             BackupKeep = Math.Max(1, Math.Min(50, BackupKeep))
             FontSize = Math.Max(7.0, Math.Min(24.0, FontSize))
             If String.IsNullOrWhiteSpace(FontName) Then FontName = "Consolas"

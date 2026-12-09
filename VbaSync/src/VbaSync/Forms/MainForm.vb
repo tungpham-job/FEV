@@ -37,6 +37,7 @@ Namespace Forms
         Private _btnExcel As RoundButton
         Private _btnCad As RoundButton
         Private _btnSettings As RoundButton
+        Private ReadOnly _tips As New ToolTip()
         Private _lblTitle As Label
         Private _cardFile As CardPanel
         Private _cardDir As CardPanel
@@ -153,7 +154,11 @@ Namespace Forms
 
             _btnExcel = NewButton("Excel", ButtonKind.Dark)
             _btnCad = NewButton("CAD")
-            _btnSettings = NewButton("Cài đặt")
+            _btnSettings = NewButton("")
+            _btnSettings.SymbolText = ChrW(&H2699)
+            _btnSettings.PadX = 9
+            _btnSettings.Size = _btnSettings.GetPreferredSize(Size.Empty)
+            _tips.SetToolTip(_btnSettings, "Cài đặt")
             For Each b As RoundButton In {_btnExcel, _btnCad, _btnSettings}
                 b.Anchor = AnchorStyles.Right
             Next

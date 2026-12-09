@@ -1,0 +1,54 @@
+﻿<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Setting tabs</title><style>
+*{box-sizing:border-box}body{margin:0;background:#fff;font-family:Arial,'Segoe UI',sans-serif;font-size:13px;color:#17211f}
+.wrap{width:1360px;padding:14px;display:flex;gap:16px;align-items:flex-start}
+.col{width:430px}.cap{font-weight:700;margin-bottom:6px;font-size:13px}.desc{color:#4b5563;font-size:12px;margin-bottom:6px;height:32px}
+.win{width:430px;height:470px;background:#eef1f0;border:1px solid #8b95a3;display:flex;flex-direction:column}
+.tb{height:28px;background:#fff;border-bottom:1px solid #d9dee5;display:flex;align-items:center;padding:0 10px;font-size:12px}
+.in{padding:12px 14px;display:flex;flex-direction:column;flex:1;min-height:0}
+.btn{height:32px;padding:0 14px;border-radius:6px;background:#fff;border:1px solid #c9d0da;display:inline-flex;align-items:center;white-space:nowrap}
+.btn.dark{background:#143d36;color:#fff;border-color:#143d36;font-weight:700}
+.card{background:#fff;border:1px solid #d9dee5;padding:6px 12px}
+.row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eef1f0}.row:last-child{border-bottom:0}
+.row b{display:block}.row small{color:#4b5563;font-size:11px}
+.flag{width:46px;height:34px;border-radius:6px;border:2px solid #c9d0da;display:inline-flex;align-items:center;justify-content:center;background:#fff;margin-left:6px;font-size:18px}
+.flag.on{border-color:#143d36;box-shadow:0 0 0 2px #cfe3da}
+.fl{width:34px;height:22px;border-radius:3px;border:1px solid #c9d0da;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.vn{background:#da251d;color:#ffde00;font-size:14px}.jp{background:#fff}.jp i{width:12px;height:12px;border-radius:50%;background:#bc002d;display:block}
+.num{width:70px;height:32px;border:1px solid #c9d0da;border-radius:4px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 8px}
+/* A: tab thư mục gắn liền khung nội dung */
+.tabsA{display:flex;gap:2px;margin-top:6px}.tabsA span{padding:8px 18px;border:1px solid #c9d0da;border-bottom:0;border-radius:8px 8px 0 0;background:#dfe5e3;color:#4b5563}
+.tabsA span.on{background:#fff;color:#17211f;font-weight:700;position:relative;top:1px;border-color:#d9dee5}
+.panelA{background:#fff;border:1px solid #d9dee5;border-radius:0 8px 8px 8px;padding:12px;flex:1;display:flex;flex-direction:column}
+/* B: gạch chân */
+.tabsB{display:flex;gap:22px;border-bottom:1px solid #d9dee5;margin:8px 0 12px}.tabsB span{padding:8px 2px;color:#4b5563}
+.tabsB span.on{color:#143d36;font-weight:700;border-bottom:3px solid #143d36;margin-bottom:-1px}
+/* C: tab dọc bên trái */
+.bodyC{display:flex;gap:0;flex:1;min-height:0;margin-top:8px}.tabsC{width:112px;display:flex;flex-direction:column;gap:2px}
+.tabsC span{padding:10px 12px;border-radius:8px 0 0 8px;color:#4b5563;border:1px solid transparent;border-right:0}
+.tabsC span.on{background:#fff;color:#17211f;font-weight:700;border-color:#d9dee5}
+.panelC{background:#fff;border:1px solid #d9dee5;border-radius:0 8px 8px 8px;padding:12px;flex:1;display:flex;flex-direction:column}
+.sub{color:#4b5563;font-size:12px}h1{margin:0;font-size:16px}
+</style></head><body><div class="wrap">
+
+<div class="col"><div class="cap">Kiểu A: tab thư mục, gắn liền khung nội dung</div><div class="desc">Tab đang chọn nối liền với khung trắng bên dưới, giống hộp thoại Windows truyền thống</div>
+<div class="win"><div class="tb">⚙&nbsp; Setting</div><div class="in"><h1>Cài đặt</h1>
+<div class="tabsA"><span class="on">Chung</span><span>Màu code</span></div>
+<div class="panelA"><div class="card"><div class="row"><div><b>Tone màu ứng dụng</b><small>Giao diện sáng hoặc tối</small></div><div style="display:flex"><span class="flag on">☀</span><span class="flag">☾</span></div></div>
+<div class="row"><div><b>Ngôn ngữ ứng dụng</b><small>Bấm cờ để chuyển qua lại</small></div><div style="display:flex"><span class="flag on"><span class="fl vn">★</span></span><span class="flag"><span class="fl jp"><i></i></span></span></div></div>
+<div class="row"><div><b>Số bản backup giữ lại</b><small>Bản cũ nhất tự bị xóa khi vượt quá số này</small></div><div class="num"><span>10</span><span style="font-size:10px">▲▼</span></div></div></div><div style="display:flex;align-items:center;gap:10px;margin-top:auto"><span class="btn">Khôi phục mặc định</span><div style="flex:1"></div><span class="btn">Hủy</span><span class="btn dark">Lưu</span></div></div></div></div></div>
+
+<div class="col"><div class="cap">Kiểu B: tab gạch chân</div><div class="desc">Gọn, hiện đại; nội dung nằm trực tiếp dưới dòng tab</div>
+<div class="win"><div class="tb">⚙&nbsp; Setting</div><div class="in"><h1>Cài đặt</h1>
+<div class="tabsB"><span class="on">Chung</span><span>Màu code</span></div>
+<div class="card"><div class="row"><div><b>Tone màu ứng dụng</b><small>Giao diện sáng hoặc tối</small></div><div style="display:flex"><span class="flag on">☀</span><span class="flag">☾</span></div></div>
+<div class="row"><div><b>Ngôn ngữ ứng dụng</b><small>Bấm cờ để chuyển qua lại</small></div><div style="display:flex"><span class="flag on"><span class="fl vn">★</span></span><span class="flag"><span class="fl jp"><i></i></span></span></div></div>
+<div class="row"><div><b>Số bản backup giữ lại</b><small>Bản cũ nhất tự bị xóa khi vượt quá số này</small></div><div class="num"><span>10</span><span style="font-size:10px">▲▼</span></div></div></div><div style="display:flex;align-items:center;gap:10px;margin-top:auto"><span class="btn">Khôi phục mặc định</span><div style="flex:1"></div><span class="btn">Hủy</span><span class="btn dark">Lưu</span></div></div></div></div>
+
+<div class="col"><div class="cap">Kiểu C: tab dọc bên trái</div><div class="desc">Hợp khi sau này thêm nhiều nhóm cài đặt; nội dung rộng bên phải</div>
+<div class="win"><div class="tb">⚙&nbsp; Setting</div><div class="in"><h1>Cài đặt</h1>
+<div class="bodyC"><div class="tabsC"><span class="on">Chung</span><span>Màu code</span></div><div class="panelC"><div class="card"><div class="row"><div><b>Tone màu ứng dụng</b><small>Giao diện sáng hoặc tối</small></div><div style="display:flex"><span class="flag on">☀</span><span class="flag">☾</span></div></div>
+<div class="row"><div><b>Ngôn ngữ ứng dụng</b><small>Bấm cờ để chuyển qua lại</small></div><div style="display:flex"><span class="flag on"><span class="fl vn">★</span></span><span class="flag"><span class="fl jp"><i></i></span></span></div></div>
+<div class="row"><div><b>Số bản backup giữ lại</b><small>Bản cũ nhất tự bị xóa khi vượt quá số này</small></div><div class="num"><span>10</span><span style="font-size:10px">▲▼</span></div></div></div></div></div>
+<div style="height:10px"></div><div style="display:flex;align-items:center;gap:10px;margin-top:auto"><span class="btn">Khôi phục mặc định</span><div style="flex:1"></div><span class="btn">Hủy</span><span class="btn dark">Lưu</span></div></div></div></div>
+
+</div></body></html>
