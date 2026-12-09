@@ -79,7 +79,8 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 - Nút: `⏮ Đầu`, `▲ Trước`, `▼ Sau`, `⏭ Cuối` (chuyển giữa các đoạn khác biệt, có cuộn tới đoạn đó), vị trí đoạn (n / tổng), `Chỉ hiện dòng khác`.
 - `Giữ bản trong file` (bỏ tick file này), `← Import file này` (tick chọn, chưa import ngay).
 - Thanh dưới: số dòng sửa/thêm/xóa, kiểu xuống dòng, encoding.
-- Thuật toán diff: đề xuất thư viện DiffPlex (hỏi người dùng trước khi thêm package).
+- Thuật toán diff: dùng thư viện DiffPlex 1.9.0 (đã được người dùng đồng ý). Có `nuget.config` ở thư mục gốc trỏ tới nuget.org vì máy chỉ có nguồn offline.
+- Nút `← Import file này` cùng màu thẻ File VBA (xanh lá khi Excel), thẻ Mới viền cam, giống màn hình chính. Code "Cũ" lấy bằng cách export file VBA vào thư mục tạm (hỏi mật khẩu nếu project khóa), đọc vào bộ nhớ rồi xóa.
 
 ## Export
 1. Kiểm tra trước: đã bật *Trust access to the VBA project object model*, project không khóa mật khẩu, file không bị người khác mở.
@@ -120,7 +121,6 @@ End Sub
 - Tên file manifest (giai đoạn 2).
 - Nơi lưu danh sách gần đây và log (giai đoạn 1–2).
 - Nội dung màn hình `Cài đặt`.
-- Có được dùng thư viện DiffPlex không (giai đoạn 5).
 - Ứng dụng CAD có phải BricsCAD không (giai đoạn 6).
 
 ## Git

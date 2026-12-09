@@ -1053,8 +1053,20 @@ Namespace Forms
         End Sub
 
         Private Sub OpenCompare()
-            If _current Is Nothing OrElse _current.Status = FileStatus.Unchanged Then Return
-            SetMessage("Cửa sổ so sánh chưa làm (giai đoạn 5)", True)
+            If _busy OrElse _current Is Nothing OrElse _current.Status = FileStatus.Unchanged Then Return
+            If Not _excelMode Then
+                SetMessage("CAD chưa làm (giai đoạn 6)", True)
+                Return
+            End If
+            If _filePath.Length = 0 OrElse _dirPath.Length = 0 OrElse Not File.Exists(_filePath) Then
+                SetMessage("Hãy chọn file VBA và thư mục code trước", True)
+                Return
+            End If
+            Using dlg As New CompareForm(_entries, _current, _filePath, _dirPath, _excelMode)
+                dlg.ShowDialog(Me)
+            End Using
+            RefreshGrid()
+            Activate()
         End Sub
 
         Private Sub OnOpenDir(sender As Object, e As EventArgs)

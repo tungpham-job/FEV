@@ -51,6 +51,34 @@ Namespace Core
             Return Cp932.GetString(bytes)
         End Function
 
+        ''' <summary>Mô tả kiểu xuống dòng và encoding của file gốc, hiện ở thanh dưới cửa sổ so sánh.</summary>
+        Public Shared Function DescribeFormat(bytes As Byte()) As String
+            Dim crlf As Integer = 0, lf As Integer = 0, cr As Integer = 0
+            Dim ascii As Boolean = True
+            For i As Integer = 0 To bytes.Length - 1
+                Dim b As Byte = bytes(i)
+                If b > 127 Then ascii = False
+                If b = 13 Then
+                    If i + 1 < bytes.Length AndAlso bytes(i + 1) = 10 Then crlf += 1 Else cr += 1
+                ElseIf b = 10 AndAlso (i = 0 OrElse bytes(i - 1) <> 13) Then
+                    lf += 1
+                End If
+            Next
+            Dim kinds As Integer = If(crlf > 0, 1, 0) + If(lf > 0, 1, 0) + If(cr > 0, 1, 0)
+            Dim eol As String = If(kinds > 1, "Xuống dòng lẫn lộn", If(lf > 0, "Unix (LF)", If(cr > 0, "Mac (CR)", "Windows (CR LF)")))
+
+            Dim enc As String = "ASCII"
+            If Not ascii Then
+                Try
+                    StrictUtf8.GetString(bytes)
+                    enc = "UTF-8"
+                Catch ex As DecoderFallbackException
+                    enc = "Shift-JIS (CP932)"
+                End Try
+            End If
+            Return eol & " · " & enc
+        End Function
+
         Public Shared Function ReadNormalized(path As String) As String
             Dim text As String = DecodeText(File.ReadAllBytes(path))
             Dim isForm As Boolean = String.Equals(IO.Path.GetExtension(path), ".frm", StringComparison.OrdinalIgnoreCase)

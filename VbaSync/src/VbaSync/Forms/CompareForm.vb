@@ -1,0 +1,493 @@
+﻿Imports System.Drawing
+Imports System.IO
+Imports System.Threading
+Imports System.Windows.Forms
+Imports VbaSync.Controls
+Imports VbaSync.Core
+Imports VbaSync.Hosts
+
+Namespace Forms
+
+    ''' <summary>Cửa sổ so sánh: trái là code trong file VBA (Cũ), phải là file trong thư mục code (Mới).</summary>
+    Public Class CompareForm
+        Inherits Form
+
+        Private Shared ReadOnly MsgRed As Color = ColorTranslator.FromHtml("#C0182B")
+        Private Shared ReadOnly MsgGreen As Color = ColorTranslator.FromHtml("#157A3E")
+        Private Const OldFormat As String = "Windows (CR LF) · Shift-JIS (CP932)"
+
+        Private ReadOnly _list As List(Of FileEntry)
+        Private _index As Integer
+        Private ReadOnly _filePath As String
+        Private ReadOnly _dirPath As String
+        Private ReadOnly _importKind As ButtonKind
+        Private _old As Dictionary(Of String, String)
+        Private _busy As Boolean
+
+        Private _lblFile As Label
+        Private _btnPrevFile As RoundButton
+        Private _btnNextFile As RoundButton
+        Private _btnClose As RoundButton
+        Private _lblPos As Label
+        Private _cardOld As CardPanel
+        Private _cardNew As CardPanel
+        Private _btnImport As RoundButton
+        Private _btnKeep As RoundButton
+        Private _btnFirst As RoundButton
+        Private _btnPrev As RoundButton
+        Private _btnNext As RoundButton
+        Private _btnLast As RoundButton
+        Private _lblHunk As Label
+        Private _chkOnly As CheckBox
+        Private _btnRefresh As RoundButton
+        Private _view As DiffView
+        Private _nav As DiffNavBar
+        Private _legMod As LegendItem
+        Private _legAdd As LegendItem
+        Private _legDel As LegendItem
+        Private _lblMsg As Label
+        Private _lblFormat As Label
+
+        Public Sub New(entries As List(Of FileEntry), start As FileEntry, filePath As String, dirPath As String, excel As Boolean)
+            _list = entries.Where(Function(x) x.Status <> FileStatus.Unchanged).ToList()
+            _index = Math.Max(0, _list.IndexOf(start))
+            _filePath = filePath
+            _dirPath = dirPath
+            _importKind = If(excel, ButtonKind.Green, ButtonKind.Blue)
+
+            Text = "So sánh code"
+            Icon = AppIcon.Load()
+            AutoScaleMode = AutoScaleMode.None
+            Font = New Font("Arial", 9.75F)
+            BackColor = Palette.Bg
+            ForeColor = Palette.Ink
+            ClientSize = New Size(1280, 760)
+            MinimumSize = New Size(1000, 600)
+            StartPosition = FormStartPosition.CenterParent
+            ShowInTaskbar = False
+            Padding = New Padding(22, 18, 22, 18)
+
+            BuildUi()
+            Dim accent As Color = If(excel, Palette.Green, Palette.Blue)
+            _cardOld.AccentColor = accent
+        End Sub
+
+#Region "Dựng giao diện"
+
+        Private Shared Function NewButton(text As String, Optional kind As ButtonKind = ButtonKind.Normal,
+                                          Optional bold As Boolean = False, Optional symbol As String = "") As RoundButton
+            Dim b As New RoundButton() With {.Text = text, .Kind = kind, .BoldText = bold, .SymbolText = symbol}
+            b.Size = b.GetPreferredSize(Size.Empty)
+            Return b
+        End Function
+
+        Private Shared Function NewLabel(text As String, color As Color, Optional size As Single = 9.75F,
+                                         Optional bold As Boolean = False) As Label
+            Dim l As New Label() With {
+                .Text = text, .ForeColor = color, .AutoSize = True, .BackColor = Color.Transparent,
+                .Margin = New Padding(0), .Anchor = AnchorStyles.Left
+            }
+            l.Font = New Font("Arial", size, If(bold, FontStyle.Bold, FontStyle.Regular))
+            Return l
+        End Function
+
+        Private Shared Function NewTable(cols As Integer) As TableLayoutPanel
+            Dim t As New TableLayoutPanel() With {
+                .ColumnCount = cols, .RowCount = 1, .Dock = DockStyle.Fill,
+                .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                .BackColor = Color.Transparent, .Margin = New Padding(0)
+            }
+            t.RowStyles.Add(New RowStyle(SizeType.AutoSize))
+            Return t
+        End Function
+
+        Private Sub BuildUi()
+            Dim root As New TableLayoutPanel() With {
+                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 5, .BackColor = Color.Transparent
+            }
+            root.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+            For i As Integer = 0 To 4
+                root.RowStyles.Add(If(i = 3, New RowStyle(SizeType.Percent, 100), New RowStyle(SizeType.AutoSize)))
+            Next
+            root.Controls.Add(BuildHeader(), 0, 0)
+            root.Controls.Add(BuildCards(), 0, 1)
+            root.Controls.Add(BuildToolbar(), 0, 2)
+            root.Controls.Add(BuildBody(), 0, 3)
+            root.Controls.Add(BuildFooter(), 0, 4)
+            Controls.Add(root)
+        End Sub
+
+        Private Function BuildHeader() As Control
+            Dim t As TableLayoutPanel = NewTable(7)
+            t.Margin = New Padding(0, 0, 0, 14)
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+            For i As Integer = 1 To 4
+                t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+            Next
+
+            Dim title As Label = NewLabel("So sánh code", Palette.Ink, 13.5F, True)
+            title.Margin = New Padding(0, 0, 12, 0)
+            _lblFile = NewLabel("", Palette.Muted)
+            t.Controls.Add(title, 0, 0)
+            t.Controls.Add(_lblFile, 1, 0)
+
+            _btnPrevFile = NewButton("‹ File trước")
+            _lblPos = NewLabel("", Palette.Muted)
+            _btnNextFile = NewButton("File sau ›")
+            _btnClose = NewButton("Đóng", symbol:="✕")
+            _btnPrevFile.Anchor = AnchorStyles.Right
+            _btnNextFile.Anchor = AnchorStyles.Right
+            _btnClose.Anchor = AnchorStyles.Right
+            _lblPos.Margin = New Padding(14, 0, 14, 0)
+            _btnNextFile.Margin = New Padding(0, 0, 0, 0)
+            _btnClose.Margin = New Padding(12, 0, 0, 0)
+            t.Controls.Add(_btnPrevFile, 3, 0)
+            t.Controls.Add(_lblPos, 4, 0)
+            t.Controls.Add(_btnNextFile, 5, 0)
+            t.Controls.Add(_btnClose, 6, 0)
+
+            AddHandler _btnPrevFile.Click, Sub() MoveFile(-1)
+            AddHandler _btnNextFile.Click, Sub() MoveFile(1)
+            AddHandler _btnClose.Click, Sub() Close()
+            Return t
+        End Function
+
+        Private Function BuildCards() As Control
+            Dim t As TableLayoutPanel = NewTable(3)
+            t.Margin = New Padding(0, 0, 0, 14)
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 174))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50))
+
+            _cardOld = New CardPanel() With {
+                .Caption = "Cũ · code trong file VBA", .AccentColor = Palette.Green, .Dock = DockStyle.Fill,
+                .Title = IO.Path.GetFileName(_filePath), .SubPath = IO.Path.GetDirectoryName(_filePath)
+            }
+            _cardNew = New CardPanel() With {
+                .Caption = "Mới · file trong thư mục code", .AccentColor = Palette.Orange, .Dock = DockStyle.Fill,
+                .SubPath = _dirPath
+            }
+
+            Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 82, .BackColor = Color.Transparent}
+            _btnImport = NewButton("← Import file này", _importKind, True)
+            _btnKeep = NewButton("Giữ bản trong file")
+            mid.Controls.Add(_btnImport)
+            mid.Controls.Add(_btnKeep)
+            Dim place As Action =
+                Sub()
+                    Const bw As Integer = 150, bh As Integer = 34, gap As Integer = 8
+                    Dim x As Integer = (mid.Width - bw) \ 2
+                    Dim y As Integer = (mid.Height - (bh * 2 + gap)) \ 2
+                    _btnImport.SetBounds(x, y, bw, bh)
+                    _btnKeep.SetBounds(x, y + bh + gap, bw, bh)
+                End Sub
+            AddHandler mid.Resize, Sub() place()
+            place()
+
+            t.Controls.Add(_cardOld, 0, 0)
+            t.Controls.Add(mid, 1, 0)
+            t.Controls.Add(_cardNew, 2, 0)
+
+            AddHandler _btnImport.Click, Sub() SetTick(True)
+            AddHandler _btnKeep.Click, Sub() SetTick(False)
+            Return t
+        End Function
+
+        Private Function BuildToolbar() As Control
+            Dim t As TableLayoutPanel = NewTable(2)
+            t.Margin = New Padding(0, 0, 0, 12)
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+
+            Dim left As New FlowLayoutPanel() With {
+                .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink, .WrapContents = False,
+                .BackColor = Color.Transparent, .Margin = New Padding(0), .Dock = DockStyle.Fill
+            }
+            _btnFirst = NewButton("Đầu", symbol:="⏮")
+            _btnPrev = NewButton("Trước", symbol:="▲")
+            _btnNext = NewButton("Sau", symbol:="▼")
+            _btnLast = NewButton("Cuối", symbol:="⏭")
+            _lblHunk = NewLabel("0 / 0", Palette.Ink, 9.75F, True)
+            _lblHunk.Margin = New Padding(14, 8, 18, 0)
+            _chkOnly = New CheckBox() With {
+                .Text = "Chỉ hiện dòng khác", .AutoSize = True, .BackColor = Color.Transparent,
+                .Margin = New Padding(0, 7, 0, 0), .Font = New Font("Arial", 9.75F)
+            }
+            For Each b As RoundButton In {_btnFirst, _btnPrev, _btnNext, _btnLast}
+                b.Margin = New Padding(0, 0, 8, 0)
+                left.Controls.Add(b)
+            Next
+            left.Controls.Add(_lblHunk)
+            left.Controls.Add(_chkOnly)
+
+            _btnRefresh = NewButton("Làm mới", symbol:="⟳")
+            _btnRefresh.Anchor = AnchorStyles.Right
+
+            t.Controls.Add(left, 0, 0)
+            t.Controls.Add(_btnRefresh, 1, 0)
+
+            AddHandler _btnFirst.Click, Sub() _view.GoFirst()
+            AddHandler _btnPrev.Click, Sub() _view.GoPrev()
+            AddHandler _btnNext.Click, Sub() _view.GoNext()
+            AddHandler _btnLast.Click, Sub() _view.GoLast()
+            AddHandler _chkOnly.CheckedChanged, Sub() _view.OnlyDiff = _chkOnly.Checked
+            AddHandler _btnRefresh.Click, Sub() LoadOld()
+            Return t
+        End Function
+
+        Private Function BuildBody() As Control
+            Dim t As New TableLayoutPanel() With {
+                .Dock = DockStyle.Fill, .ColumnCount = 2, .RowCount = 1, .BackColor = Color.Transparent,
+                .Margin = New Padding(0, 0, 0, 10)
+            }
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 112))
+            t.RowStyles.Add(New RowStyle(SizeType.Percent, 100))
+
+            _view = New DiffView() With {.Dock = DockStyle.Fill, .Margin = New Padding(0)}
+            _nav = New DiffNavBar(_view) With {.Dock = DockStyle.Fill, .Margin = New Padding(12, 0, 0, 0)}
+            t.Controls.Add(_view, 0, 0)
+            t.Controls.Add(_nav, 1, 0)
+            AddHandler _view.CurrentChanged, Sub() UpdateHunkInfo()
+            Return t
+        End Function
+
+        Private Function BuildFooter() As Control
+            Dim t As TableLayoutPanel = NewTable(4)
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+
+            Dim leg As New FlowLayoutPanel() With {
+                .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink, .WrapContents = False,
+                .BackColor = Color.Transparent, .Margin = New Padding(0), .Anchor = AnchorStyles.Left
+            }
+            _legMod = New LegendItem(DiffColors.IconMod, DiffColors.ModBack, DiffColors.ModIcon, "Đã sửa")
+            _legAdd = New LegendItem(DiffColors.IconAdd, DiffColors.AddBack, DiffColors.AddIcon, "Thêm")
+            _legDel = New LegendItem(DiffColors.IconDel, DiffColors.DelBack, DiffColors.DelIcon, "Xóa")
+            leg.Controls.Add(_legMod)
+            leg.Controls.Add(_legAdd)
+            leg.Controls.Add(_legDel)
+
+            _lblMsg = NewLabel("", MsgGreen)
+            _lblMsg.Anchor = AnchorStyles.Right
+            _lblMsg.Margin = New Padding(0, 0, 24, 0)
+            _lblFormat = NewLabel("", Palette.Muted)
+            _lblFormat.Anchor = AnchorStyles.Right
+
+            t.Controls.Add(leg, 0, 0)
+            t.Controls.Add(_lblMsg, 2, 0)
+            t.Controls.Add(_lblFormat, 3, 0)
+            Return t
+        End Function
+
+#End Region
+
+        Private Sub SetMessage(text As String, Optional alert As Boolean = False)
+            _lblMsg.Text = text
+            _lblMsg.ForeColor = If(alert, MsgRed, MsgGreen)
+        End Sub
+
+        Private Sub PostToUi(action As Action)
+            If IsDisposed OrElse Not IsHandleCreated Then Return
+            BeginInvoke(action)
+        End Sub
+
+        Private Sub SetBusy(busy As Boolean)
+            _busy = busy
+            For Each b As RoundButton In {_btnRefresh, _btnImport, _btnKeep, _btnFirst, _btnPrev, _btnNext, _btnLast, _btnPrevFile, _btnNextFile}
+                b.Enabled = Not busy
+            Next
+            _chkOnly.Enabled = Not busy
+            Cursor = If(busy, Cursors.AppStarting, Cursors.Default)
+            If busy Then
+                ActiveControl = _view
+            Else
+                UpdateNavState()
+            End If
+        End Sub
+
+#Region "Đọc code trong file VBA"
+
+        Protected Overrides Sub OnShown(e As EventArgs)
+            MyBase.OnShown(e)
+            LoadOld()
+        End Sub
+
+        Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
+            If _busy Then
+                e.Cancel = True
+                SetMessage("Đang đọc file VBA, vui lòng đợi xong rồi đóng", True)
+                Return
+            End If
+            MyBase.OnFormClosing(e)
+        End Sub
+
+        Private Function AskPassword(attempt As Integer) As String
+            Activate()
+            Using dlg As New PasswordForm(IO.Path.GetFileName(_filePath), attempt, 3)
+                If dlg.ShowDialog(Me) = DialogResult.OK Then Return dlg.Password
+                Return Nothing
+            End Using
+        End Function
+
+        ''' <summary>Export file VBA ra thư mục tạm để lấy code hiện tại của mọi component, đọc vào bộ nhớ rồi xóa thư mục tạm.</summary>
+        Private Sub LoadOld()
+            If _busy Then Return
+            Dim file As String = _filePath
+            Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "compare_" & Guid.NewGuid().ToString("N"))
+            SetBusy(True)
+            SetMessage("Đang đọc code trong file VBA")
+            AppData.Log("So sánh: đọc code từ " & file)
+
+            Dim worker As New Thread(
+                Sub()
+                    Dim texts As Dictionary(Of String, String) = Nothing
+                    Dim errText As String = Nothing
+                    Try
+                        Dim comps As List(Of ExportedComponent) = New ExcelHost().Export(
+                            file, tempDir, Sub(msg) PostToUi(Sub() SetMessage(msg)),
+                            Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(attempt)))))
+                        texts = New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+                        For Each c As ExportedComponent In comps
+                            texts(c.MainFile) = Normalizer.ReadNormalized(IO.Path.Combine(tempDir, c.MainFile))
+                        Next
+                    Catch ex As HostException
+                        errText = ex.Message
+                    Catch ex As Exception
+                        errText = "Lỗi không mong đợi: " & ex.Message
+                        AppData.Log(ex.ToString())
+                    End Try
+                    ExportService.CleanTemp(tempDir)
+                    PostToUi(Sub() FinishLoad(texts, errText))
+                End Sub)
+            worker.SetApartmentState(ApartmentState.STA)
+            worker.IsBackground = False
+            worker.Start()
+        End Sub
+
+        Private Sub FinishLoad(texts As Dictionary(Of String, String), errText As String)
+            SetBusy(False)
+            If errText IsNot Nothing Then
+                AppData.Log("So sánh thất bại: " & errText.Replace(vbCrLf, " "))
+                MessageDialog.Show(Me, errText, "Không đọc được file VBA", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                If _old Is Nothing Then Close() Else SetMessage("Làm mới thất bại", True)
+                Return
+            End If
+            _old = texts
+            ShowCurrent()
+        End Sub
+
+#End Region
+
+#Region "Hiển thị file"
+
+        Private ReadOnly Property Current As FileEntry
+            Get
+                Return _list(_index)
+            End Get
+        End Property
+
+        Private Sub MoveFile(delta As Integer)
+            Dim n As Integer = _index + delta
+            If n < 0 OrElse n >= _list.Count Then Return
+            _index = n
+            ShowCurrent()
+        End Sub
+
+        Private Sub ShowCurrent()
+            If _list.Count = 0 OrElse _old Is Nothing Then Return
+            Dim en As FileEntry = Current
+            _lblFile.Text = en.Name
+            _cardNew.Title = en.Name
+
+            Dim oldText As String = ""
+            Dim hasOld As Boolean = _old.TryGetValue(en.Name, oldText)
+            If Not hasOld Then oldText = ""
+
+            Dim newPath As String = IO.Path.Combine(_dirPath, en.Name)
+            Dim newText As String = ""
+            Dim hasNew As Boolean = File.Exists(newPath)
+            Dim newFormat As String = "Không có file"
+            If hasNew Then
+                Try
+                    Dim bytes As Byte() = File.ReadAllBytes(newPath)
+                    newFormat = Normalizer.DescribeFormat(bytes)
+                    newText = Normalizer.ReadNormalized(newPath)
+                Catch ex As Exception
+                    hasNew = False
+                    newFormat = "Không đọc được"
+                    AppData.Log("So sánh: không đọc được " & newPath & ": " & ex.Message)
+                End Try
+            End If
+
+            Dim res As DiffResult = DiffEngine.Compare(oldText, newText)
+            _view.SetResult(res)
+            _legMod.Count = res.ModifiedCount
+            _legAdd.Count = res.AddedCount
+            _legDel.Count = res.DeletedCount
+            _lblFormat.Text = If(hasOld, "Cũ: " & OldFormat & "   |   ", "") & "Mới: " & newFormat
+
+            _lblPos.Text = "File " & (_index + 1) & " / " & _list.Count
+            UpdateNavState()
+            UpdateHunkInfo()
+
+            If Not hasOld Then
+                SetMessage("File chưa có trong file VBA, import sẽ thêm mới")
+            ElseIf Not hasNew Then
+                SetMessage("File đã xóa khỏi thư mục code, import sẽ bỏ qua", True)
+            ElseIf res.Hunks.Count = 0 Then
+                SetMessage("Hai bên giống nhau")
+            Else
+                SetMessage(If(en.Checked, "File này đang được tick để import", "File này chưa tick để import"))
+            End If
+        End Sub
+
+        Private Sub UpdateNavState()
+            If _busy Then Return
+            _btnPrevFile.Enabled = _index > 0
+            _btnNextFile.Enabled = _index < _list.Count - 1
+            Dim hasHunks As Boolean = _view.HunkCount > 0
+            _btnFirst.Enabled = hasHunks
+            _btnLast.Enabled = hasHunks
+            _btnPrev.Enabled = hasHunks AndAlso _view.CurrentHunk > 0
+            _btnNext.Enabled = hasHunks AndAlso _view.CurrentHunk < _view.HunkCount - 1
+            Dim canImport As Boolean = _list.Count > 0 AndAlso Current.Status <> FileStatus.Deleted
+            _btnImport.Enabled = canImport
+            _btnKeep.Enabled = _list.Count > 0
+        End Sub
+
+        Private Sub UpdateHunkInfo()
+            _lblHunk.Text = If(_view.HunkCount = 0, "0 / 0", (_view.CurrentHunk + 1) & " / " & _view.HunkCount)
+            UpdateNavState()
+        End Sub
+
+        Private Sub SetTick(value As Boolean)
+            If _list.Count = 0 Then Return
+            Current.Checked = value
+            SetMessage(If(value, "Đã tick file này để import (chưa import)", "Đã bỏ tick, giữ bản trong file VBA"))
+        End Sub
+
+        Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+            Select Case keyData
+                Case Keys.Escape
+                    If Not _busy Then Close()
+                    Return True
+                Case Keys.F3
+                    If Not _busy Then _view.GoNext()
+                    Return True
+                Case Keys.Shift Or Keys.F3
+                    If Not _busy Then _view.GoPrev()
+                    Return True
+            End Select
+            Return MyBase.ProcessCmdKey(msg, keyData)
+        End Function
+
+#End Region
+
+    End Class
+
+End Namespace

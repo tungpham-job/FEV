@@ -24,4 +24,8 @@
     <EmbeddedResource Include="Resources\VbaSync.ico" LogicalName="VbaSync.ico" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="DiffPlex" Version="1.9.0" />
+  </ItemGroup>
+
 </Project>
