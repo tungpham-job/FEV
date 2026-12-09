@@ -12,11 +12,7 @@ Namespace Hosts
         InputFailed
     End Enum
 
-    ''' <summary>
-    ''' Mở khóa project VBA trong phiên Excel hiện tại: mở hộp thoại mật khẩu của VBA IDE (lệnh VBAProject Properties),
-    ''' gõ mật khẩu bằng phím thật rồi bấm Enter. Không đổi file gốc.
-    ''' Nhận diện hộp thoại bằng ID điều khiển nên dùng được với Office mọi ngôn ngữ (đã thử trên bản tiếng Nhật).
-    ''' </summary>
+    ''' <summary>Mở khóa project VBA bằng hộp thoại mật khẩu của VBA IDE (lệnh VBAProject Properties), gõ bằng phím thật. Không đổi file gốc.</summary>
     Friend NotInheritable Class VbeUnlocker
         Private Sub New()
         End Sub
@@ -25,11 +21,7 @@ Namespace Hosts
         Private Const IdPasswordEdit As Integer = 5470         ' ô nhập của hộp thoại mật khẩu
         Private Const IdPropertiesTab As Integer = 12320       ' thanh tab của hộp thoại Properties (hiện ra khi mật khẩu đúng)
 
-        ''' <summary>
-        ''' Luồng nền đẩy mọi cửa sổ hiện ra của tiến trình Excel (do tool tạo, đang ẩn) ra ngoài màn hình,
-        ''' để người dùng không thấy VBA IDE và hộp thoại mật khẩu nháy lên. Cửa sổ vẫn hoạt động nên nhập phím được.
-        ''' Không loại trừ hoàn toàn được khoảng nháy rất ngắn lúc cửa sổ vừa được tạo.
-        ''' </summary>
+        ''' <summary>Luồng nền đẩy cửa sổ VBA IDE và hộp thoại ra ngoài màn hình để không nháy lên. Vẫn có thể nháy rất ngắn lúc cửa sổ vừa tạo.</summary>
         Private NotInheritable Class WindowHider
             Implements IDisposable
 
@@ -130,7 +122,6 @@ Namespace Hosts
             Return IntPtr.Zero
         End Function
 
-        ''' <summary>Đóng mọi hộp thoại còn lại của tiến trình Excel do tool tạo (tiến trình này chỉ của tool).</summary>
         Private Shared Sub CloseAllDialogs(pid As Integer)
             For i As Integer = 1 To 4
                 Dim all As List(Of IntPtr) = NativeWin.Dialogs(pid)

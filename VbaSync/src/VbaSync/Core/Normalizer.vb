@@ -4,7 +4,6 @@ Imports System.Text
 
 Namespace Core
 
-    ''' <summary>Đọc file VBA (CP932), chuẩn hóa xuống dòng và dòng trống thừa, tính SHA256.</summary>
     Public NotInheritable Class Normalizer
         Private Sub New()
         End Sub
@@ -14,7 +13,6 @@ Namespace Core
         Public Shared Function Normalize(text As String, isForm As Boolean) As String
             Dim lines As List(Of String) = text.Replace(vbCrLf, vbLf).Replace(vbCr, vbLf).Split(vbLf(0)).ToList()
 
-            ' Bỏ dòng trống ở cuối file
             While lines.Count > 0 AndAlso lines(lines.Count - 1).Trim().Length = 0
                 lines.RemoveAt(lines.Count - 1)
             End While

@@ -12,7 +12,6 @@ Namespace Controls
         Dark
     End Enum
 
-    ''' <summary>Nút bo góc 6px theo mockup.</summary>
     Public Class RoundButton
         Inherits Control
 
@@ -66,7 +65,6 @@ Namespace Controls
         End Function
 
         Private Shared Function Fade(c As Color) As Color
-            ' Mờ 45% trên nền trắng, giống opacity .45 của mockup
             Dim a As Double = 0.45
             Return Color.FromArgb(CInt(c.R * a + 255 * (1 - a)), CInt(c.G * a + 255 * (1 - a)), CInt(c.B * a + 255 * (1 - a)))
         End Function

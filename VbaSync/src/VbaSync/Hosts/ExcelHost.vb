@@ -136,7 +136,6 @@ Namespace Hosts
                     Case UnlockResult.Success
                         Return
                     Case UnlockResult.WrongPassword
-                        ' Hỏi lại
                     Case Else
                         Throw New HostException(
                             "Không điều khiển được hộp thoại mật khẩu của Excel (không thấy hộp thoại, hoặc gõ phím không vào)." & vbCrLf &
@@ -202,7 +201,6 @@ Namespace Hosts
                         p.Kill()
                     End If
                 Catch
-                    ' Tiến trình đã thoát
                 End Try
             End If
         End Sub

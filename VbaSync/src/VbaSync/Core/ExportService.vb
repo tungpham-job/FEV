@@ -3,7 +3,6 @@ Imports VbaSync.Hosts
 
 Namespace Core
 
-    ''' <summary>Đưa kết quả export (thư mục tạm) vào thư mục code, kiểm tra ghi đè, ghi manifest.</summary>
     Public NotInheritable Class ExportService
         Private Sub New()
         End Sub
@@ -75,13 +74,7 @@ Namespace Core
 
         Private Shared ReadOnly CodeExtensions As String() = {".bas", ".cls", ".frm"}
 
-        ''' <summary>
-        ''' Danh sách file cho màn hình chính: so file trong thư mục với hash trong manifest.
-        ''' Không đổi (hash giống), Đã sửa (hash khác), Mới (có trong thư mục, chưa có trong manifest),
-        ''' Đã xóa (có trong manifest, mất trong thư mục).
- ''' Không so với code trong Excel (đã thử hash vbaProject.bin nhưng đổi sau mỗi lần lưu file nên bỏ),
-        ''' nên không có Xung đột và Cần export lại.
-        ''' </summary>
+        ''' <summary>So file trong thư mục với hash trong manifest: Không đổi, Đã sửa, Mới, Đã xóa. Không so với code trong Excel.</summary>
         Public Shared Function LoadEntries(dir As String) As List(Of FileEntry)
             Dim list As New List(Of FileEntry)()
             Dim m As Manifest = Manifest.Load(dir)

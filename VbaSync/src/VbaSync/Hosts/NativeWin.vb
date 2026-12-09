@@ -3,10 +3,7 @@ Imports System.Text
 
 Namespace Hosts
 
-    ''' <summary>
-    ''' Gọi Win32 để làm việc với hộp thoại của Excel. Nhận diện hộp thoại bằng lớp cửa sổ và ID điều khiển,
-    ''' không dựa vào chữ hiển thị nên không phụ thuộc ngôn ngữ Office.
-    ''' </summary>
+    ''' <summary>Win32 cho hộp thoại của Excel. Nhận diện bằng lớp cửa sổ và ID điều khiển, không phụ thuộc ngôn ngữ Office.</summary>
     Friend NotInheritable Class NativeWin
         Private Sub New()
         End Sub
@@ -108,7 +105,6 @@ Namespace Hosts
             Return sb.ToString()
         End Function
 
-        ''' <summary>Các hộp thoại (#32770) đang hiện của một tiến trình.</summary>
         Public Shared Function Dialogs(pid As Integer) As List(Of IntPtr)
             Dim result As New List(Of IntPtr)()
             EnumWindows(Function(h, l)
@@ -142,7 +138,6 @@ Namespace Hosts
         Private Const SWP_NOACTIVATE As UInteger = &H10UI
         Private Const OffscreenPos As Integer = -20000
 
-        ''' <summary>Mọi cửa sổ cấp cao đang hiện của tiến trình (Excel ẩn nên chỉ còn VBA IDE và hộp thoại).</summary>
         Public Shared Function VisibleWindows(pid As Integer) As List(Of IntPtr)
             Dim result As New List(Of IntPtr)()
             EnumWindows(Function(h, l)
@@ -178,7 +173,6 @@ Namespace Hosts
             Return found
         End Function
 
-        ''' <summary>Hộp thoại của tiến trình có ô điều khiển ID cho trước, hoặc IntPtr.Zero.</summary>
         Public Shared Function FindDialogWith(pid As Integer, ctrlId As Integer) As IntPtr
             For Each d As IntPtr In Dialogs(pid)
                 If HasChild(d, ctrlId) Then Return d

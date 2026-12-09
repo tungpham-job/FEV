@@ -4,7 +4,6 @@ Imports System.Windows.Forms
 
 Namespace Controls
 
-    ''' <summary>Khung trắng bo góc, tùy chọn viền trên dày màu.</summary>
     Public Class RoundPanel
         Inherits Panel
 
@@ -52,7 +51,6 @@ Namespace Controls
         End Sub
     End Class
 
-    ''' <summary>Thẻ hai phía: nhãn nhỏ, tên lớn, đường dẫn, các nút nằm bên phải.</summary>
     Public Class CardPanel
         Inherits RoundPanel
 

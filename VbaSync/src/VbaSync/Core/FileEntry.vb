@@ -7,7 +7,6 @@ Namespace Core
         Modified
         NewFile
         Conflict
-        ' Giai đoạn 3 mới quyết định màu và cách hiển thị, giai đoạn 1 chưa dùng
         NeedExport
         ''' <summary>Có trong manifest nhưng file đã mất khỏi thư mục code.</summary>
         Deleted
@@ -49,7 +48,6 @@ Namespace Core
         Private Shared ReadOnly NewFile As New StatusStyle("Mới", "#0A4F96", "#E1EEFB")
         Private Shared ReadOnly Conflict As New StatusStyle("Xung đột", "#A1131F", "#FDE3E5")
         Private Shared ReadOnly Deleted As New StatusStyle("Đã xóa", "#6B7280", "#E5E7EB")
-        ' Màu tạm, chờ quyết định ở giai đoạn 3
         Private Shared ReadOnly NeedExport As New StatusStyle("Cần export lại", "#5B2A86", "#EFE6FA")
     End Class
 

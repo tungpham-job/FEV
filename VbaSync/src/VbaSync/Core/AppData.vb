@@ -4,7 +4,6 @@ Imports System.Web.Script.Serialization
 
 Namespace Core
 
-    ''' <summary>Thư mục dữ liệu của app (%APPDATA%\VbaSync), log, danh sách gần đây.</summary>
     Public NotInheritable Class AppData
         Private Sub New()
         End Sub
@@ -42,7 +41,6 @@ Namespace Core
         Public Property Dir As String
     End Class
 
-    ''' <summary>Danh sách gần đây: nhớ cặp file VBA và thư mục code.</summary>
     Public Class RecentList
         Private Const MaxItems As Integer = 10
 

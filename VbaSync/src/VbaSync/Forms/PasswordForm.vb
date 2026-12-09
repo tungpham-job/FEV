@@ -4,7 +4,6 @@ Imports VbaSync.Controls
 
 Namespace Forms
 
-    ''' <summary>Hộp thoại nhập mật khẩu project VBA. Mật khẩu ẩn bằng dấu sao, có nút hiện để xác nhận. Không lưu lại.</summary>
     Public Class PasswordForm
         Inherits Form
 

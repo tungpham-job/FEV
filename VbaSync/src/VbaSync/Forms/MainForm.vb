@@ -10,7 +10,6 @@ Imports VbaSync.Hosts
 
 Namespace Forms
 
-    ''' <summary>Màn hình chính, phương án C "Hai phía". Giai đoạn 1: dữ liệu giả.</summary>
     Public Class MainForm
         Inherits Form
 
@@ -20,7 +19,6 @@ Namespace Forms
 
         Private Const EM_SETCUEBANNER As Integer = &H1501
 
-        ' Dữ liệu
         Private _entries As New List(Of FileEntry)
         Private _current As FileEntry
         Private _excelMode As Boolean = True
@@ -30,11 +28,9 @@ Namespace Forms
         Private _recent As RecentList
         Private _busy As Boolean
 
-        ' Header
         Private _btnExcel As RoundButton
         Private _btnCad As RoundButton
         Private _btnSettings As RoundButton
-        ' Hai thẻ
         Private _cardFile As CardPanel
         Private _cardDir As CardPanel
         Private _btnFileChange As RoundButton
@@ -42,21 +38,17 @@ Namespace Forms
         Private _btnDirChange As RoundButton
         Private _btnExport As RoundButton
         Private _btnImport As RoundButton
-        ' Dải cảnh báo
         Private _alert As RoundPanel
         Private _alertTitle As Label
         Private _alertText As Label
         Private _alertLink As LinkLabel
-        ' Thanh công cụ
         Private _btnSelChanged As RoundButton
         Private _btnSelAll As RoundButton
         Private _btnSelNone As RoundButton
         Private _btnRefresh As RoundButton
         Private _txtSearch As TextBox
         Private _btnDiff As RoundButton
-        ' Danh sách
         Private _grid As DataGridView
-        ' Dải dưới
         Private _cntAll As Label
         Private _cntMod As Label
         Private _cntNew As Label
@@ -185,7 +177,6 @@ Namespace Forms
             _btnImport = NewButton("← Import (0)", ButtonKind.Green, True)
             mid.Controls.Add(_btnExport)
             mid.Controls.Add(_btnImport)
-            ' Hai nút nằm chính giữa khoảng trống giữa hai thẻ, cả ngang lẫn dọc
             Dim centerButtons As Action =
                 Sub()
                     Const bw As Integer = 130, bh As Integer = 34, gap As Integer = 8
@@ -589,7 +580,6 @@ Namespace Forms
             worker.Start()
         End Sub
 
-        ''' <summary>Chạy trên luồng giao diện: hỏi mật khẩu project VBA, trả về Nothing nếu hủy.</summary>
         Private Function AskPassword(file As String, attempt As Integer) As String
             Activate()
             Using dlg As New PasswordForm(IO.Path.GetFileName(file), attempt, 3)
@@ -680,10 +670,8 @@ Namespace Forms
             _excelMode = excel
             _btnExcel.Kind = If(excel, ButtonKind.Dark, ButtonKind.Normal)
             _btnCad.Kind = If(excel, ButtonKind.Normal, ButtonKind.Dark)
-            ' Viền trên thẻ trái: Excel xanh lá, CAD xanh dương. Thẻ phải luôn màu cam
             _cardFile.AccentColor = If(excel, Palette.Green, Palette.Blue)
             _cardFile.Invalidate()
-            ' Export cùng màu thẻ Thư mục code (cam), Import cùng màu thẻ File VBA (xanh lá với Excel, xanh dương với CAD)
             _btnExport.Kind = ButtonKind.Orange
             _btnImport.Kind = If(excel, ButtonKind.Green, ButtonKind.Blue)
             _txtSearch.Text = ""
@@ -748,10 +736,7 @@ Namespace Forms
         Private ReadOnly _columnWeights As Single() = {8.0F, 32.0F, 16.0F, 20.0F, 14.0F, 10.0F}
         Private _resettingWeights As Boolean
 
-        ''' <summary>
-        ''' DataGridView ở chế độ Fill tự ghi đè FillWeight mỗi khi thanh cuộn dọc ẩn/hiện (Rows.Clear rồi Add lại),
-        ''' làm tỉ lệ cột lệch dần sau mỗi lần làm mới. Đặt lại tỉ lệ chuẩn để cột luôn đứng yên.
-        ''' </summary>
+        ''' <summary>DataGridView (Fill) tự ghi đè FillWeight khi thanh cuộn ẩn/hiện, nên đặt lại sau mỗi lần dựng danh sách.</summary>
         Private Sub ResetColumnWeights()
             If _resettingWeights OrElse _grid Is Nothing OrElse _grid.Columns.Count <> _columnWeights.Length Then Return
             _resettingWeights = True
@@ -827,7 +812,6 @@ Namespace Forms
         End Sub
 
         Private Sub OnGridCellPainting(sender As Object, e As DataGridViewCellPaintingEventArgs)
-            ' Đường kẻ dưới tiêu đề cột
             If e.RowIndex = -1 Then
                 e.Paint(e.ClipBounds, e.PaintParts)
                 Using p As New Pen(Palette.RowLine)
@@ -837,7 +821,6 @@ Namespace Forms
                 Return
             End If
 
-            ' Cột Trạng thái: vẽ nhãn màu dạng pill
             If e.RowIndex >= 0 AndAlso e.ColumnIndex = 3 Then
                 Dim en As FileEntry = TryCast(_grid.Rows(e.RowIndex).Tag, FileEntry)
                 If en Is Nothing Then Return
