@@ -23,10 +23,8 @@ Namespace Forms
         Private _old As Dictionary(Of String, String)
         Private _busy As Boolean
 
-        Private _lblFile As Label
         Private _btnPrevFile As RoundButton
         Private _btnNextFile As RoundButton
-        Private _btnClose As RoundButton
         Private _lblPos As Label
         Private _cardOld As CardPanel
         Private _cardNew As CardPanel
@@ -102,113 +100,45 @@ Namespace Forms
             Return t
         End Function
 
+        Private _cardsRow As Panel
+
         Private Sub BuildUi()
             Dim root As New TableLayoutPanel() With {
-                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 5, .BackColor = Color.Transparent
+                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 4, .BackColor = Color.Transparent
             }
             root.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-            For i As Integer = 0 To 4
-                root.RowStyles.Add(If(i = 3, New RowStyle(SizeType.Percent, 100), New RowStyle(SizeType.AutoSize)))
+            For i As Integer = 0 To 3
+                root.RowStyles.Add(If(i = 2, New RowStyle(SizeType.Percent, 100), New RowStyle(SizeType.AutoSize)))
             Next
-            root.Controls.Add(BuildHeader(), 0, 0)
+            root.Controls.Add(BuildTopBar(), 0, 0)
             root.Controls.Add(BuildCards(), 0, 1)
-            root.Controls.Add(BuildToolbar(), 0, 2)
-            root.Controls.Add(BuildBody(), 0, 3)
-            root.Controls.Add(BuildFooter(), 0, 4)
+            root.Controls.Add(BuildBody(), 0, 2)
+            root.Controls.Add(BuildFooter(), 0, 3)
             Controls.Add(root)
         End Sub
 
-        Private Function BuildHeader() As Control
-            Dim t As TableLayoutPanel = NewTable(7)
-            t.Margin = New Padding(0, 0, 0, 14)
-            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
-            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
-            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-            For i As Integer = 1 To 4
-                t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
-            Next
-
-            Dim title As Label = NewLabel("So sánh code", Palette.Ink, 13.5F, True)
-            title.Margin = New Padding(0, 0, 12, 0)
-            _lblFile = NewLabel("", Palette.Muted)
-            t.Controls.Add(title, 0, 0)
-            t.Controls.Add(_lblFile, 1, 0)
-
-            _btnPrevFile = NewButton("‹ File trước")
-            _lblPos = NewLabel("", Palette.Muted)
-            _btnNextFile = NewButton("File sau ›")
-            _btnClose = NewButton("Đóng", symbol:="✕")
-            _btnPrevFile.Anchor = AnchorStyles.Right
-            _btnNextFile.Anchor = AnchorStyles.Right
-            _btnClose.Anchor = AnchorStyles.Right
-            _lblPos.Margin = New Padding(14, 0, 14, 0)
-            _btnNextFile.Margin = New Padding(0, 0, 0, 0)
-            _btnClose.Margin = New Padding(12, 0, 0, 0)
-            t.Controls.Add(_btnPrevFile, 3, 0)
-            t.Controls.Add(_lblPos, 4, 0)
-            t.Controls.Add(_btnNextFile, 5, 0)
-            t.Controls.Add(_btnClose, 6, 0)
-
-            AddHandler _btnPrevFile.Click, Sub() MoveFile(-1)
-            AddHandler _btnNextFile.Click, Sub() MoveFile(1)
-            AddHandler _btnClose.Click, Sub() Close()
-            Return t
+        Private Shared Function NewFlow(anchor As AnchorStyles) As FlowLayoutPanel
+            Return New FlowLayoutPanel() With {
+                .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink, .WrapContents = False,
+                .BackColor = Color.Transparent, .Margin = New Padding(0), .Anchor = anchor
+            }
         End Function
 
-        Private Function BuildCards() As Control
+        ''' <summary>Hàng trên cùng: điều hướng giữa các đoạn khác biệt bên trái, làm mới và duyệt file bên phải.</summary>
+        Private Function BuildTopBar() As Control
             Dim t As TableLayoutPanel = NewTable(3)
             t.Margin = New Padding(0, 0, 0, 14)
-            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50))
-            t.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 200))
-            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50))
-
-            _cardOld = New CardPanel() With {
-                .Caption = "Cũ · code trong file VBA", .AccentColor = Palette.Green, .Dock = DockStyle.Fill,
-                .Title = IO.Path.GetFileName(_filePath), .SubPath = IO.Path.GetDirectoryName(_filePath)
-            }
-            _cardNew = New CardPanel() With {
-                .Caption = "Mới · file trong thư mục code", .AccentColor = Palette.Orange, .Dock = DockStyle.Fill,
-                .SubPath = _dirPath
-            }
-
-            _btnOpenNew = NewButton("Mở")
-            _cardNew.AddButton(_btnOpenNew)
-
-            Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 82, .BackColor = Color.Transparent}
-            _toggle = New ToggleButton()
-            mid.Controls.Add(_toggle)
-            Dim place As Action =
-                Sub()
-                    _toggle.Location = New Point((mid.Width - _toggle.Width) \ 2, (mid.Height - _toggle.Height) \ 2)
-                End Sub
-            AddHandler mid.Resize, Sub() place()
-            place()
-
-            t.Controls.Add(_cardOld, 0, 0)
-            t.Controls.Add(mid, 1, 0)
-            t.Controls.Add(_cardNew, 2, 0)
-
-            AddHandler _toggle.CheckedChanged, Sub() OnToggled()
-            AddHandler _btnOpenNew.Click, Sub() OpenNewFile()
-            Return t
-        End Function
-
-        Private Function BuildToolbar() As Control
-            Dim t As TableLayoutPanel = NewTable(2)
-            t.Margin = New Padding(0, 0, 0, 12)
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
 
-            Dim left As New FlowLayoutPanel() With {
-                .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink, .WrapContents = False,
-                .BackColor = Color.Transparent, .Margin = New Padding(0), .Dock = DockStyle.Fill
-            }
+            Dim left As FlowLayoutPanel = NewFlow(AnchorStyles.Left)
             _btnFirst = NewButton("Đầu", symbol:="⏮")
             _btnPrev = NewButton("Trước", symbol:="▲")
             _btnNext = NewButton("Sau", symbol:="▼")
             _btnLast = NewButton("Cuối", symbol:="⏭")
             _lblHunk = NewLabel("0 / 0", Palette.Ink, 9.75F, True)
-            _lblHunk.Margin = New Padding(14, 8, 18, 0)
+            _lblHunk.Margin = New Padding(6, 8, 18, 0)
             _chkOnly = New CheckBox() With {
                 .Text = "Chỉ hiện dòng khác", .AutoSize = True, .BackColor = Color.Transparent,
                 .Margin = New Padding(0, 7, 0, 0), .Font = New Font("Arial", 9.75F)
@@ -220,11 +150,21 @@ Namespace Forms
             left.Controls.Add(_lblHunk)
             left.Controls.Add(_chkOnly)
 
+            Dim right As FlowLayoutPanel = NewFlow(AnchorStyles.Right)
             _btnRefresh = NewButton("Làm mới", symbol:="⟳")
-            _btnRefresh.Anchor = AnchorStyles.Right
+            _btnPrevFile = NewButton("‹ File trước")
+            _lblPos = NewLabel("", Palette.Muted)
+            _btnNextFile = NewButton("File sau ›")
+            _btnRefresh.Width = 120
+            _btnRefresh.Margin = New Padding(13, 0, 0, 0)
+            _lblPos.Margin = New Padding(14, 8, 14, 0)
+            right.Controls.Add(_btnPrevFile)
+            right.Controls.Add(_lblPos)
+            right.Controls.Add(_btnNextFile)
+            right.Controls.Add(_btnRefresh)
 
             t.Controls.Add(left, 0, 0)
-            t.Controls.Add(_btnRefresh, 1, 0)
+            t.Controls.Add(right, 2, 0)
 
             AddHandler _btnFirst.Click, Sub() _view.GoFirst()
             AddHandler _btnPrev.Click, Sub() _view.GoPrev()
@@ -232,8 +172,46 @@ Namespace Forms
             AddHandler _btnLast.Click, Sub() _view.GoLast()
             AddHandler _chkOnly.CheckedChanged, Sub() _view.OnlyDiff = _chkOnly.Checked
             AddHandler _btnRefresh.Click, Sub() LoadLive(False)
+            AddHandler _btnPrevFile.Click, Sub() MoveFile(-1)
+            AddHandler _btnNextFile.Click, Sub() MoveFile(1)
             Return t
         End Function
+
+        ''' <summary>Thẻ Cũ và Mới đặt đúng vị trí, độ rộng của hai khung code bên dưới; nút chọn nằm trên cột NavBar.</summary>
+        Private Function BuildCards() As Control
+            _cardsRow = New Panel() With {.Dock = DockStyle.Fill, .Height = 82, .BackColor = Color.Transparent, .Margin = New Padding(0, 0, 0, 6)}
+
+            _cardOld = New CardPanel() With {
+                .Caption = "Cũ · code trong file VBA", .AccentColor = Palette.Green,
+                .Title = IO.Path.GetFileName(_filePath), .SubPath = IO.Path.GetDirectoryName(_filePath)
+            }
+            _cardNew = New CardPanel() With {
+                .Caption = "Mới · file trong thư mục code", .AccentColor = Palette.Orange, .SubPath = _dirPath
+            }
+            _btnOpenNew = NewButton("Mở")
+            _cardNew.AddButton(_btnOpenNew)
+            _toggle = New ToggleButton()
+
+            _cardsRow.Controls.Add(_cardOld)
+            _cardsRow.Controls.Add(_cardNew)
+            _cardsRow.Controls.Add(_toggle)
+            AddHandler _cardsRow.Resize, Sub() AlignCards()
+
+            AddHandler _toggle.CheckedChanged, Sub() OnToggled()
+            AddHandler _btnOpenNew.Click, Sub() OpenNewFile()
+            Return _cardsRow
+        End Function
+
+        Private Sub AlignCards()
+            If _view Is Nothing OrElse _nav Is Nothing OrElse Not _view.IsHandleCreated OrElse Not _cardsRow.IsHandleCreated Then Return
+            Dim vx As Integer = _cardsRow.PointToClient(_view.PointToScreen(Point.Empty)).X
+            Dim pw As Integer = _view.PaneWidth
+            _cardOld.SetBounds(vx + 1, 0, pw, 82)
+            Dim nx2 As Integer = vx + 1 + pw + _view.PaneGap
+            _cardNew.SetBounds(nx2, 0, vx + _view.Width - nx2, 82)
+            Dim nx As Integer = _cardsRow.PointToClient(_nav.PointToScreen(Point.Empty)).X
+            _toggle.SetBounds(nx, (82 - _toggle.Height) \ 2, _nav.Width, _toggle.Height)
+        End Sub
 
         Private Function BuildBody() As Control
             Dim t As New TableLayoutPanel() With {
@@ -241,7 +219,7 @@ Namespace Forms
                 .Margin = New Padding(0, 0, 0, 10)
             }
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-            t.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 112))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 132))
             t.RowStyles.Add(New RowStyle(SizeType.Percent, 100))
 
             _view = New DiffView() With {.Dock = DockStyle.Fill, .Margin = New Padding(0)}
@@ -249,9 +227,11 @@ Namespace Forms
             t.Controls.Add(_view, 0, 0)
             t.Controls.Add(_nav, 1, 0)
             AddHandler _view.CurrentChanged, Sub() UpdateHunkInfo()
+            AddHandler _view.Resize, Sub() AlignCards()
+            AddHandler _nav.Resize, Sub() AlignCards()
+            AddHandler _view.HandleCreated, Sub() AlignCards()
             Return t
         End Function
-
         Private Function BuildFooter() As Control
             Dim t As TableLayoutPanel = NewTable(3)
             t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
@@ -308,6 +288,7 @@ Namespace Forms
 
         Protected Overrides Sub OnShown(e As EventArgs)
             MyBase.OnShown(e)
+            AlignCards()
             ' Mặc định dùng bản lưu lúc export/import để khỏi mở Excel và hỏi mật khẩu; chưa có bản lưu thì đọc trực tiếp
             If SnapshotStore.HasAny(_dirPath) Then
                 Try
@@ -436,7 +417,6 @@ Namespace Forms
         Private Sub ShowCurrent()
             If _list.Count = 0 OrElse _old Is Nothing Then Return
             Dim en As FileEntry = Current
-            _lblFile.Text = en.Name
             _cardNew.Title = en.Name
 
             Dim oldText As String = ""
@@ -471,7 +451,8 @@ Namespace Forms
             _legMod.Count = res.ModifiedCount
             _legAdd.Count = res.AddedCount
             _legDel.Count = res.DeletedCount
-            _view.SetInfo(If(hasOld, OldFormat, "Không có trong file VBA"), newFormat)
+            _view.SetInfo(If(hasOld, "Lines: " & res.Rows.Where(Function(r) r.OldNo > 0).Count() & " · " & OldFormat, "Không có trong file VBA"),
+                          If(hasNew, "Lines: " & res.Rows.Where(Function(r) r.NewNo > 0).Count() & " · " & newFormat, newFormat))
 
             _lblPos.Text = "File " & (_index + 1) & " / " & _list.Count
             UpdateNavState()

@@ -121,6 +121,12 @@ Namespace Controls
             Invalidate()
         End Sub
 
+        Public ReadOnly Property PaneGap As Integer
+            Get
+                Return Gap
+            End Get
+        End Property
+
         Public ReadOnly Property Rows As List(Of DiffRow)
             Get
                 Return _rows
@@ -222,7 +228,7 @@ Namespace Controls
             End Get
         End Property
 
-        Private ReadOnly Property PaneWidth As Integer
+        Public ReadOnly Property PaneWidth As Integer
             Get
                 Return Math.Max(60, (Width - 2 - _vbar.Width - Gap) \ 2)
             End Get
@@ -610,7 +616,7 @@ Namespace Controls
             Using p As New Pen(Palette.Line)
                 g.DrawLine(p, x, HeaderH, x + w, HeaderH)
             End Using
-            TextRenderer.DrawText(g, If(side = 0, "Cũ: ", "Mới: ") & info, _info, New Rectangle(x + 8, 1, w - 12, HeaderH - 1), Palette.Muted,
+            TextRenderer.DrawText(g, info, _info, New Rectangle(x + 8, 1, w - 12, HeaderH - 1), Palette.Muted,
                                   TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis)
         End Sub
 

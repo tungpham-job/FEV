@@ -24,7 +24,7 @@ Namespace Controls
                      ControlStyles.Selectable Or ControlStyles.SupportsTransparentBackColor, True)
             BackColor = Color.Transparent
             TabStop = True
-            Size = New Size(184, 34)
+            Size = New Size(120, 34)
             Margin = New Padding(0)
         End Sub
 
@@ -49,7 +49,7 @@ Namespace Controls
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g As Graphics = e.Graphics
             g.SmoothingMode = SmoothingMode.AntiAlias
-            Dim edge As Color = If(_checked, OnColor, OffColor)
+            Dim edge As Color = Palette.BtnBorder
             Dim fore As Color = If(_checked, OnText, OffText)
             Dim back As Color = If(_hover AndAlso Enabled, ColorTranslator.FromHtml("#F5F7FA"), Color.White)
             If Not Enabled Then
@@ -63,12 +63,12 @@ Namespace Controls
                 Using b As New SolidBrush(back)
                     g.FillPath(b, path)
                 End Using
-                Using p As New Pen(edge, 2.0F)
+                Using p As New Pen(edge)
                     g.DrawPath(p, path)
                 End Using
             End Using
 
-            Dim label As String = If(_checked, "File đang được chọn", "File không chọn")
+            Dim label As String = If(_checked, "Chọn", "Bỏ chọn")
             Using f As New Font("Arial", 9.75F, FontStyle.Bold)
                 Dim tw As Integer = TextRenderer.MeasureText(label, f, Size.Empty, TextFormatFlags.NoPadding).Width
                 Const d As Integer = 18, gap As Integer = 8

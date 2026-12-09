@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Compare (mockup 3)</title>
+<style>
+body{margin:0;background:#fff}*{box-sizing:border-box}
+.win{width:1280px;height:790px;display:flex;flex-direction:column;gap:12px;padding:18px 22px;background:#eef1f0;color:#17211f;font-family:Arial,'Segoe UI',sans-serif;font-size:13px;position:relative}
+.btn{height:34px;padding:0 14px;border-radius:6px;background:#fff;color:#1b2230;border:1px solid #c9d0da;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.dis{background:#e3e6ea;color:#6b7280}
+.card{background:#fff;border:1px solid #d9dee5;border-radius:8px;padding:10px 16px;position:relative;height:82px}
+.card .cap{font-size:12px;color:#4b5563}.card .ttl{font-size:15px;font-weight:700}.card .sub{font-size:12px;color:#4b5563}
+.card .act{position:absolute;right:12px;top:26px}
+.tg{height:34px;width:120px;border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;border:1px solid #c9d0da;color:#14653c}
+.ic{width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;background:#1b7a4a}
+.code{font-family:Consolas,'MS Gothic',monospace;font-size:13px;line-height:20px}
+.row{display:grid;grid-template-columns:46px 26px minmax(0,1fr) 6px 46px 26px minmax(0,1fr);height:20px}
+.no{text-align:right;padding-right:6px;color:#4b5563}.ico{text-align:center;font-size:11px}.t{white-space:pre;overflow:hidden;padding-left:4px}
+.hdr{display:grid;grid-template-columns:1fr 6px 1fr;height:24px;background:#f6f7f9;border-bottom:1px solid #d9dee5;font-size:12px;color:#4b5563;align-items:center}
+.note{position:absolute;background:#c0182b;color:#fff;border-radius:11px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;z-index:5}
+</style></head><body>
+<div class="win">
+  <!-- hàng 1: điều hướng + nút file -->
+  <div style="display:flex;gap:8px;align-items:center;height:34px">
+    <span class="btn">⏮ Đầu</span><span class="btn">▲ Trước</span><span class="btn">▼ Sau</span><span class="btn">⏭ Cuối</span>
+    <b style="min-width:52px;margin-left:6px">1 / 8</b><label><input type="checkbox"> Chỉ hiện dòng khác</label>
+    <div style="flex:1"></div>
+    <span class="btn dis">‹ File trước</span><span style="color:#4b5563;margin:0 6px">File 1 / 4</span><span class="btn">File sau ›</span><span class="btn" style="width:120px;justify-content:center;margin-left:4px">⟳ Làm mới</span>
+  </div>
+  <!-- hàng 2: thẻ Cũ / Mới khớp với hai khung code, nút chọn nằm sau thẻ Mới -->
+  <div style="display:grid;grid-template-columns:1fr 6px 1fr 12px 120px;align-items:center">
+    <div class="card" style="border-top:4px solid #1b7a4a"><div class="cap">Cũ · bản lưu lúc 14:26 09/12</div><div class="ttl">FEV案件管理システム.xlsm</div><div class="sub">C:\Users\WKSTN596\Desktop</div></div>
+    <div></div>
+    <div class="card" style="border-top:4px solid #9a4b00"><div class="cap">Mới · file trong thư mục code</div><div class="ttl">A_初期設定.bas</div><div class="sub">C:\Users\WKSTN596\Desktop\src\FEV案件管理システム</div><span class="btn act">Mở</span></div>
+    <div></div>
+    <div class="tg"><span class="ic">✔</span>Chọn</div>
+  </div>
+  <!-- hàng 3: hai khung code + NavBar -->
+  <div style="flex:1;min-height:0;display:grid;grid-template-columns:1fr 12px 120px">
+    <div style="background:#fff;border:1px solid #d9dee5;overflow:hidden">
+      <div class="hdr"><span style="padding-left:8px">Lines: 214 · Windows (CR LF) · Shift-JIS (CP932)</span><span style="background:#c9d0da;height:24px"></span><span style="padding-left:8px">Lines: 215 · Windows (CR LF) · Shift-JIS (CP932)</span></div>
+      <div class="code" id="rows"></div>
+    </div>
+    <div></div>
+    <div style="background:#fff;border:1px solid #d9dee5;padding:8px;font-size:12px">Compare<br>NavBar</div>
+  </div>
+  <div style="display:flex;align-items:center;font-size:13px">
+    <span style="color:#157a3e">File này đang được chọn để import</span><div style="flex:1"></div>
+    <span style="color:#4b5563">▯ Đã sửa: 0 dòng &nbsp;&nbsp; ▯ Thêm: 1 dòng &nbsp;&nbsp; ▯ Xóa: 0 dòng</span>
+  </div>
+  <div style="position:absolute;right:22px;top:330px;width:120px;background:#fff;border:1px solid #c9d0da;border-radius:8px;padding:10px;font-size:12px;display:flex;flex-direction:column;gap:8px;align-items:center;color:#4b5563"><span>Hai trạng thái nút</span><div class="tg"><span class="ic">✔</span>Chọn</div><div class="tg" style="color:#a1131f"><span class="ic" style="background:#c0182b">✖</span>Bỏ chọn</div></div>
+  <div class="note" style="left:8px;top:8px">1</div>
+  <div class="note" style="left:1246px;top:8px">2</div>
+  <div class="note" style="left:8px;top:112px">3</div>
+  <div class="note" style="left:1246px;top:112px">4</div>
+  <div class="note" style="left:8px;top:196px">5</div>
+</div>
+<script>
+const d=[["s","Attribute VB_Name = \"A_初期設定\"","Attribute VB_Name = \"A_初期設定\"",1,1],["s","Option Explicit","Option Explicit",2,2],["s","","",3,3],["s","Public Const AttendancePath         As String = \"E:\\EIGI\\Att","Public Const AttendancePath         As String = \"E:\\EIGI\\Att",4,4],["a",null,"123","",5],["s","Public Const RemoteFolderPath       As String = AttendancePa","Public Const RemoteFolderPath       As String = AttendancePa",5,6],["s","Public Const IniFilePath            As String = AttendancePa","Public Const IniFilePath            As String = AttendancePa",6,7],["s","Public Const BatFilePath            As String = \"C:\\tool\\FUR","Public Const BatFilePath            As String = \"C:\\tool\\FUR",7,8],["s","","",8,9],["s","Public Const ORDERNUMBER_KEY1       As String = \"FEV\"","Public Const ORDERNUMBER_KEY1       As String = \"FEV\"",9,10],["s","Public Const ORDERNUMBER_KEY2       As String = \"FVN\"","Public Const ORDERNUMBER_KEY2       As String = \"FVN\"",10,11],["s","","",11,12],["s","Public Const HAI_GROUP_NAME         As String = \"配Gr \"","Public Const HAI_GROUP_NAME         As String = \"配Gr \"",12,13],["s","Public Const SEIBUN_GROUP_NAME      As String = \"制分Gr \"","Public Const SEIBUN_GROUP_NAME      As String = \"制分Gr \"",13,14],["s","Public Const DEV_GROUP_NAME         As String = \"開発Gr \"","Public Const DEV_GROUP_NAME         As String = \"開発Gr \"",14,15],["s","","",15,16],["s","","",16,17],["s","Public Const strSubDocFolder        As String = \"_[重要]資料","Public Const strSubDocFolder        As String = \"_[重要]資料",17,18],["s","Public Const MaxSelectDays          As Long = 60","Public Const MaxSelectDays          As Long = 60",18,19]];
+const bg={s:["#fff","#fff"],a:["#e0e0e0","#d8fbd8"]};
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+let h="";d.forEach(r=>{const[k,l,rr,ln,rn]=r;const[lb,rb]=bg[k];
+ const cell=(no,b,t,side)=>{const pad=t===null;const g=(k==="a"&&side==1)?`<span style="color:#2e7d32">✚</span>`:"";return `<span class="no" style="background:${pad?b:(k==="s"?"#f6f7f9":b)}">${pad?"":no}</span><span class="ico" style="background:${k==="s"?"#f6f7f9":b}">${g}</span><span class="t" style="background:${b}">${pad?"":esc(t)}</span>`};
+ h+=`<div class="row">${cell(ln,lb,l,0)}<span style="background:#c9d0da"></span>${cell(rn,rb,rr,1)}</div>`;});
+document.getElementById("rows").innerHTML=h;
+</script></body></html>
