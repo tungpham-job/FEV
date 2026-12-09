@@ -36,7 +36,10 @@ Namespace Controls
         Private ReadOnly _vbar As New VScrollBar()
         Private ReadOnly _hbar As New HScrollBar()
         Private _fontSize As Single = 10.0F
+        Private _fontName As String = "Consolas"
         Private _code As New Font("Consolas", 10.0F)
+        Private _bg As Color = Color.White
+        Private ReadOnly _styles As New Dictionary(Of TokenKind, TokenStyle)
         Private _icon As New Font("Segoe UI Symbol", 8.5F)
         Private ReadOnly _info As New Font("Arial", 9.0F)
         Private _oldInfo As String = ""
@@ -69,6 +72,7 @@ Namespace Controls
                      ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or ControlStyles.Selectable, True)
             BackColor = Color.White
             TabStop = True
+            ApplySettings(AppSettings.Current)
             Controls.Add(_vbar)
             Controls.Add(_hbar)
             AddHandler _vbar.ValueChanged, Sub() OnScrolled()
@@ -112,12 +116,33 @@ Namespace Controls
             _fontSize = size
             _code.Dispose()
             _icon.Dispose()
-            _code = New Font("Consolas", size)
+            _code = New Font(_fontName, size)
             _icon = New Font("Segoe UI Symbol", size * 0.85F)
             _barW = -1
             _maxW = MeasureWidest()
             UpdateBars()
             ScrollToRow(keepRow, False)
+            Invalidate()
+        End Sub
+
+        ''' <summary>Áp font, cỡ chữ và màu cú pháp từ cài đặt.</summary>
+        Public Sub ApplySettings(s As AppSettings)
+            Dim keepRow As Integer = TopRow
+            _fontName = s.FontName
+            _fontSize = CSng(s.FontSize)
+            _code.Dispose()
+            _icon.Dispose()
+            _code = New Font(_fontName, _fontSize)
+            _icon = New Font("Segoe UI Symbol", _fontSize * 0.85F)
+            _bg = AppSettings.ParseColor(s.Styles(AppSettings.BackgroundKey).Back, Color.White)
+            _styles.Clear()
+            For Each k As TokenKind In [Enum].GetValues(GetType(TokenKind))
+                _styles(k) = s.Styles(AppSettings.KeyOf(k)).Clone()
+            Next
+            _barW = -1
+            _maxW = MeasureWidest()
+            UpdateBars()
+            If _vis.Count > 0 Then ScrollToRow(keepRow, False)
             Invalidate()
         End Sub
 
@@ -569,7 +594,7 @@ Namespace Controls
 
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g As Graphics = e.Graphics
-            g.Clear(Color.White)
+            g.Clear(_bg)
             Dim pw As Integer = PaneWidth
             Dim rightX As Integer = 1 + pw + Gap
 
@@ -620,10 +645,45 @@ Namespace Controls
                                   TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis)
         End Sub
 
+        ''' <summary>Vẽ một dòng theo từng đoạn màu; vị trí mỗi đoạn tính từ độ rộng phần đứng trước nên khớp với bôi chọn.</summary>
+        Private Sub DrawColored(g As Graphics, line As String, tx As Integer, y As Integer)
+            Dim cursor As Integer = 0
+            For Each sp As TokenSpan In VbaHighlighter.Tokenize(line)
+                If sp.Start > cursor Then DrawRun(g, line, cursor, sp.Start - cursor, TokenKind.Normal, tx, y)
+                DrawRun(g, line, sp.Start, sp.Length, sp.Kind, tx, y)
+                cursor = sp.Start + sp.Length
+            Next
+            If cursor < line.Length Then DrawRun(g, line, cursor, line.Length - cursor, TokenKind.Normal, tx, y)
+        End Sub
+
+        Private Sub DrawRun(g As Graphics, line As String, start As Integer, length As Integer, kind As TokenKind, tx As Integer, y As Integer)
+            Dim st As TokenStyle = _styles(kind)
+            Dim x0 As Integer = TextW(line.Substring(0, start))
+            Dim w As Integer = TextW(line.Substring(0, start + length)) - x0
+            Dim txt As String = line.Substring(start, length)
+            If Not String.IsNullOrEmpty(st.Back) Then
+                Using b As New SolidBrush(AppSettings.ParseColor(st.Back, _bg))
+                    g.FillRectangle(b, tx + x0, y, w, RowH)
+                End Using
+            End If
+            Dim fore As Color = AppSettings.ParseColor(st.Fore, Color.Black)
+            Dim rect As New Rectangle(tx + x0, y, w + 40, RowH)
+            If Not (st.Bold OrElse st.Italic) Then
+                TextRenderer.DrawText(g, txt, _code, rect, fore, TextFlags)
+            Else
+                Dim fs As FontStyle = FontStyle.Regular
+                If st.Bold Then fs = fs Or FontStyle.Bold
+                If st.Italic Then fs = fs Or FontStyle.Italic
+                Using f As New Font(_code, fs)
+                    TextRenderer.DrawText(g, txt, f, rect, fore, TextFlags)
+                End Using
+            End If
+        End Sub
+
         Private Sub DrawPane(g As Graphics, row As DiffRow, side As Integer, x As Integer, w As Integer, y As Integer, isCur As Boolean)
             Dim kind As RowKind = row.Kind
             Dim pad As Boolean = (side = 0 AndAlso kind = RowKind.Added) OrElse (side = 1 AndAlso kind = RowKind.Deleted)
-            Dim back As Color = Color.White
+            Dim back As Color = _bg
             Select Case kind
                 Case RowKind.Modified : back = DiffColors.ModBack
                 Case RowKind.Added : back = DiffColors.AddBack
@@ -664,20 +724,19 @@ Namespace Controls
                 Dim segs As List(Of DiffSegment) = If(side = 0, row.OldSegs, row.NewSegs)
                 Dim text As String = If(side = 0, row.OldText, row.NewText)
                 If kind = RowKind.Modified AndAlso segs IsNot Nothing Then
+                    Dim done As String = ""
                     For Each s As DiffSegment In segs
                         Dim d As String = Disp(s.Text)
-                        Dim sw As Integer = TextW(d)
+                        Dim x0 As Integer = TextW(done)
+                        done &= d
                         If s.Changed Then
                             Using b As New SolidBrush(DiffColors.ModInner)
-                                g.FillRectangle(b, tx, y, sw, RowH)
+                                g.FillRectangle(b, tx + x0, y, TextW(done) - x0, RowH)
                             End Using
                         End If
-                        If d.Length > 0 Then TextRenderer.DrawText(g, d, _code, New Rectangle(tx, y, sw + 40, RowH), Palette.Ink, TextFlags)
-                        tx += sw
                     Next
-                ElseIf text.Length > 0 Then
-                    TextRenderer.DrawText(g, Disp(text), _code, New Rectangle(tx, y, 20000, RowH), Palette.Ink, TextFlags)
                 End If
+                If text.Length > 0 Then DrawColored(g, Disp(text), tx, y)
                 g.Restore(state)
             End If
 

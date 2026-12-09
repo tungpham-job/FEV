@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Cài đặt - Màu code (mockup)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff}
+.win{width:860px;height:600px;background:#eef1f0;color:#17211f;font-family:Arial,'Segoe UI',sans-serif;font-size:13px;padding:18px 22px;display:flex;flex-direction:column;gap:12px;position:relative}
+h1{margin:0;font-size:17px}.sub{color:#4b5563;font-size:12px}
+.btn{height:34px;padding:0 16px;border-radius:6px;background:#fff;color:#1b2230;border:1px solid #c9d0da;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.dark{background:#143d36;color:#fff;border-color:#143d36;font-weight:700}
+.card{background:#fff;border:1px solid #d9dee5;border-radius:8px;padding:12px 14px}
+.lbl{font-size:12px;color:#4b5563;margin-bottom:4px}
+.tabs{display:flex;gap:8px}.tab{height:32px;padding:0 14px;border-radius:6px;display:inline-flex;align-items:center;background:#fff;border:1px solid #c9d0da}.tab.on{background:#143d36;color:#fff;border-color:#143d36;font-weight:700}
+.list{border:1px solid #d9dee5;border-radius:6px;overflow:hidden}
+.li{height:30px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid #eef1f0}
+.li.sel{background:#e3f0ea;font-weight:700}
+.sw{width:16px;height:16px;border-radius:3px;border:1px solid #c9d0da;display:inline-block}
+.sel-box{height:34px;border:1px solid #c9d0da;border-radius:6px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 10px;justify-content:space-between}
+.code{font-family:Consolas,'MS Gothic',monospace;font-size:13px;line-height:20px;background:#fff;border:1px solid #d9dee5;border-radius:6px;padding:8px 0}
+.ln{display:grid;grid-template-columns:40px 1fr}.n{text-align:right;padding-right:10px;color:#4b5563;background:#f6f7f9}.t{white-space:pre;padding-left:8px}
+.k{color:#0000ff}.c{color:#008000}.s{color:#a31515}.d{color:#098658}.p{color:#af00db}.sel2{background:#cce5ff}
+.note{position:absolute;background:#c0182b;color:#fff;border-radius:11px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;z-index:5}
+.chk{display:inline-flex;align-items:center;gap:6px}.box{width:15px;height:15px;border:1px solid #8b95a3;border-radius:3px;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:#1b7a4a}
+</style></head><body>
+<div class="win">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between">
+    <div><h1>Cài đặt</h1><div class="sub">Màu trình bày code trong cửa sổ Compare</div></div>
+    <div class="tabs"><span class="tab">Chung</span><span class="tab on">Màu code</span></div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:260px 1fr;gap:12px;flex:1;min-height:0">
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div><div class="lbl">Bộ màu có sẵn</div><div class="sel-box"><span>Giống VBA Editor (mặc định)</span><span>▾</span></div></div>
+      <div class="lbl" style="margin:2px 0 -4px">Thành phần của code</div>
+      <div class="list">
+        <div class="li"><span class="sw" style="background:#000"></span>Văn bản thường</div>
+        <div class="li"><span class="sw" style="background:#0000ff"></span>Từ khóa (Sub, If, Dim…)</div>
+        <div class="li sel"><span class="sw" style="background:#008000"></span>Chú thích ( ' … )</div>
+        <div class="li"><span class="sw" style="background:#a31515"></span>Chuỗi ký tự ( "…" )</div>
+        <div class="li"><span class="sw" style="background:#098658"></span>Số</div>
+        <div class="li"><span class="sw" style="background:#af00db"></span>Chỉ thị ( #If, Attribute )</div>
+        <div class="li" style="border-bottom:0"><span class="sw" style="background:#fff"></span>Nền khung code</div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;min-height:0">
+      <div class="card">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div><div class="lbl">Màu chữ</div><div class="sel-box"><span style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:#008000"></span>#008000 · Xanh lá</span><span>▾</span></div></div>
+          <div><div class="lbl">Màu nền</div><div class="sel-box"><span style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:#fff"></span>Theo nền khung code</span><span>▾</span></div></div>
+        </div>
+        <div style="display:flex;gap:18px;margin-top:12px;align-items:center">
+          <span class="chk"><span class="box"></span>In đậm</span>
+          <span class="chk"><span class="box"></span>In nghiêng</span>
+          <span style="flex:1"></span>
+          <span class="btn" style="height:30px">Đặt lại thành phần này</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:grid;grid-template-columns:1fr 120px;gap:12px">
+          <div><div class="lbl">Font chữ code</div><div class="sel-box"><span style="font-family:Consolas">Consolas (đủ chữ Nhật qua MS Gothic)</span><span>▾</span></div></div>
+          <div><div class="lbl">Cỡ chữ</div><div class="sel-box"><span>10</span><span>▾</span></div></div>
+        </div>
+        <div class="sub" style="margin-top:6px">Cỡ chữ cũng đổi được bằng Ctrl + cuộn chuột trong cửa sổ Compare</div>
+      </div>
+
+      <div class="card" style="flex:1;min-height:0;display:flex;flex-direction:column">
+        <div class="lbl">Xem trước</div>
+        <div class="code" style="flex:1">
+          <div class="ln"><span class="n">1</span><span class="t"><span class="p">Attribute</span> VB_Name = <span class="s">"Mod_Test"</span></span></div>
+          <div class="ln"><span class="n">2</span><span class="t"><span class="k">Option Explicit</span></span></div>
+          <div class="ln"><span class="n">3</span><span class="t"> </span></div>
+          <div class="ln"><span class="n">4</span><span class="t"><span class="c">' 関数名 : テスト</span></span></div>
+          <div class="ln"><span class="n">5</span><span class="t"><span class="k">Function</span> Hello() <span class="k">As String</span></span></div>
+          <div class="ln"><span class="n">6</span><span class="t">    <span class="k">Dim</span> n <span class="k">As Long</span> : n = <span class="d">42</span></span></div>
+          <div class="ln"><span class="n">7</span><span class="t">    Hello = <span class="s">"こんにちは"</span> <span class="c">' chú thích</span></span></div>
+          <div class="ln"><span class="n">8</span><span class="t"><span class="k">End Function</span></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:10px">
+    <span class="btn">Khôi phục mặc định</span><div style="flex:1"></div>
+    <span class="btn">Hủy</span><span class="btn dark">Lưu</span>
+  </div>
+  <div class="note" style="left:8px;top:92px">1</div>
+  <div class="note" style="left:286px;top:92px">2</div>
+  <div class="note" style="left:286px;top:300px">3</div>
+  <div class="note" style="left:286px;top:392px">4</div>
+</div>
+</body></html>

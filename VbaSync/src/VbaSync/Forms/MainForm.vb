@@ -165,7 +165,7 @@ Namespace Forms
 
             AddHandler _btnExcel.Click, Sub() LoadMode(True)
             AddHandler _btnCad.Click, Sub() LoadMode(False)
-            AddHandler _btnSettings.Click, Sub() SetMessage("Màn hình Cài đặt chưa làm", True)
+            AddHandler _btnSettings.Click, Sub() OpenSettings()
             Return t
         End Function
 
@@ -744,7 +744,7 @@ Namespace Forms
                     Try
                         If doBackup Then
                             PostToUi(Sub() SetMessage("Đang backup"))
-                            backup = BackupService.Create(dir, file, BackupService.DefaultKeep)
+                            backup = BackupService.Create(dir, file, AppSettings.Current.BackupKeep)
                         End If
                         modified = host.Import(
                             file, IO.Path.Combine(tempDir, "work"), plan.Items, Sub(msg) PostToUi(Sub() SetMessage(msg)),
@@ -875,7 +875,7 @@ Namespace Forms
                     SetMessage("Đang gỡ project khỏi BricsCAD")
                     reload = CadHost.UnloadIfLoaded(target)
                 End If
-                Dim safety As String = BackupService.Restore(_dirPath, chosen, target, BackupService.DefaultKeep)
+                Dim safety As String = BackupService.Restore(_dirPath, chosen, target, AppSettings.Current.BackupKeep)
                 _entries = LoadKeepingTicks(_dirPath)
                 _current = Nothing
                 RefreshGrid()
@@ -1102,6 +1102,12 @@ Namespace Forms
             Else
                 SetMessage("Thư mục chưa tồn tại (dữ liệu giả)", True)
             End If
+        End Sub
+
+        Private Sub OpenSettings()
+            Using dlg As New SettingsForm()
+                If dlg.ShowDialog(Me) = DialogResult.OK Then SetMessage("Đã lưu cài đặt")
+            End Using
         End Sub
 
         Private Sub SetMessage(text As String, Optional alert As Boolean = False)

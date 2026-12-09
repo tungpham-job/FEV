@@ -106,6 +106,12 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 - Khôi phục backup: gỡ project (`UnloadDVB`), ghi đè file, nạp lại (`LoadDVB`).
 - Project khóa mật khẩu của CAD: chưa hỗ trợ (báo lỗi). Mỗi chế độ có danh sách gần đây riêng (`recent_cad.json`).
 - Chưa kiểm chứng: compile VBA sau import, file `.dvb` ở chế độ chỉ đọc, nhiều project cùng tên.
+## Cài đặt (mockup `Settings1.dc.html`, nút `Cài đặt` ở màn hình chính)
+- Lưu ở `%APPDATA%\VbaSync\settings.json` (`AppSettings`), hộp thoại 860×600 hai tab: `Chung` (số bản backup giữ lại, 1–50, mặc định 10) và `Màu code`.
+- `Màu code`: màu chữ, màu nền, in đậm/nghiêng cho Văn bản thường, Từ khóa, Chú thích, Chuỗi, Số, Chỉ thị, và Nền khung code; font (mặc định Consolas) và cỡ chữ; khung xem trước. Màu nền các dòng khác biệt (sửa/thêm/xóa/đệm) cố định, không chỉnh.
+- Cửa sổ Compare tô màu cú pháp VBA bằng `VbaHighlighter` (từng dòng, không giữ trạng thái). Cài đặt có hiệu lực ở cửa sổ Compare mở sau khi lưu.
+- Chưa kiểm chứng: font tỉ lệ (không monospace) kết hợp in đậm/nghiêng có thể lệch bôi chọn, hiệu năng tô màu với file rất lớn.
+
 ## Chưa quyết định (hỏi người dùng trước khi làm phần liên quan)
 - (đã chốt) Backup: thư mục con `.vbasync_backup\yyyyMMdd_HHmmss\` trong thư mục code; số bản giữ lại mặc định 10, sau này chỉnh được ở `Cài đặt`.
 - Tên file manifest (giai đoạn 2).
