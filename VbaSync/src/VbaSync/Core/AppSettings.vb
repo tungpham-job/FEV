@@ -38,6 +38,10 @@ Namespace Core
         Public Property BackupKeep As Integer = 10
         Public Property FontName As String = "Consolas"
         Public Property FontSize As Double = 10.0
+        ''' <summary>Cửa sổ Compare: các ô Bỏ qua (nhớ lần chọn gần nhất).</summary>
+        Public Property IgnoreSpace As Boolean
+        Public Property IgnoreCase As Boolean
+        Public Property IgnoreBlank As Boolean
         ''' <summary>Màu code khi tone Sáng.</summary>
         Public Property Styles As New Dictionary(Of String, TokenStyle)
         ''' <summary>Màu code khi tone Tối.</summary>

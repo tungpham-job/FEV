@@ -79,6 +79,7 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 - Nút: `⏮ Đầu`, `▲ Trước`, `▼ Sau`, `⏭ Cuối` (chuyển giữa các đoạn khác biệt, có cuộn tới đoạn đó), vị trí đoạn (n / tổng), `Chỉ hiện dòng khác`.
 - `Giữ bản trong file` (bỏ tick file này), `← Import file này` (tick chọn, chưa import ngay).
 - Thanh dưới: số dòng sửa/thêm/xóa, kiểu xuống dòng, encoding.
+- Hàng `Bỏ qua` (v7.5): ba ô `Khoảng trắng đầu/cuối`, `Hoa thường`, `Dòng trống` (kèm `Chỉ hiện dòng khác`), nhớ trong `settings.json` (`IgnoreSpace/IgnoreCase/IgnoreBlank`). `DiffEngine.Compare(old, new, DiffOptions)` so theo khóa đã chuẩn hóa nhưng vẫn hiện chữ gốc; dòng chỉ khác do tùy chọn hiện bình thường, không tô màu, không tính là đoạn khác biệt. Chỉ ảnh hưởng khung chi tiết, danh sách ở Compare hai file vẫn so nghiêm ngặt.
 - Thuật toán diff: dùng thư viện DiffPlex 1.9.0 (đã được người dùng đồng ý). Có `nuget.config` ở thư mục gốc trỏ tới nuget.org vì máy chỉ có nguồn offline.
 - Nút `← Import file này` cùng màu thẻ File VBA (xanh lá khi Excel), thẻ Mới viền cam, giống màn hình chính. Code "Cũ" lấy từ bản lưu `.vbasync_base\` trong thư mục code (ghi lúc export, cập nhật lúc import, nằm trong backup) nên không mở Excel và không hỏi mật khẩu. Nút `Làm mới` mới đọc trực tiếp từ file VBA. Chưa có bản lưu thì lần mở đầu tiên đọc trực tiếp rồi lưu lại. Hạn chế: sửa code trực tiếp trong Excel sau lần export cuối sẽ không hiện ở Compare cho tới khi bấm `Làm mới`.
 

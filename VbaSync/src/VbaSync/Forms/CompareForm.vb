@@ -140,16 +140,17 @@ Namespace Forms
 
         Private Sub BuildUi()
             Dim root As New TableLayoutPanel() With {
-                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 4, .BackColor = Color.Transparent
+                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 5, .BackColor = Color.Transparent
             }
             root.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-            For i As Integer = 0 To 3
-                root.RowStyles.Add(If(i = 2, New RowStyle(SizeType.Percent, 100), New RowStyle(SizeType.AutoSize)))
+            For i As Integer = 0 To 4
+                root.RowStyles.Add(If(i = 3, New RowStyle(SizeType.Percent, 100), New RowStyle(SizeType.AutoSize)))
             Next
             root.Controls.Add(BuildTopBar(), 0, 0)
-            root.Controls.Add(BuildCards(), 0, 1)
-            root.Controls.Add(BuildBody(), 0, 2)
-            root.Controls.Add(BuildFooter(), 0, 3)
+            root.Controls.Add(BuildIgnoreBar(), 0, 1)
+            root.Controls.Add(BuildCards(), 0, 2)
+            root.Controls.Add(BuildBody(), 0, 3)
+            root.Controls.Add(BuildFooter(), 0, 4)
             Controls.Add(root)
         End Sub
 
@@ -163,7 +164,7 @@ Namespace Forms
         ''' <summary>Hàng trên cùng: điều hướng giữa các đoạn khác biệt bên trái, làm mới và duyệt file bên phải.</summary>
         Private Function BuildTopBar() As Control
             Dim t As TableLayoutPanel = NewTable(3)
-            t.Margin = New Padding(0, 0, 0, 14)
+            t.Margin = New Padding(0, 0, 0, 8)
             t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
@@ -184,7 +185,6 @@ Namespace Forms
                 left.Controls.Add(b)
             Next
             left.Controls.Add(_lblHunk)
-            left.Controls.Add(_chkOnly)
 
             Dim right As FlowLayoutPanel = NewFlow(AnchorStyles.Right)
             _btnRefresh = NewButton("Làm mới", symbol:="⟳")
@@ -211,6 +211,65 @@ Namespace Forms
             AddHandler _btnPrevFile.Click, Sub() MoveFile(-1)
             AddHandler _btnNextFile.Click, Sub() MoveFile(1)
             Return t
+        End Function
+
+        Private _chkSpace As CheckBox
+        Private _chkCase As CheckBox
+        Private _chkBlank As CheckBox
+        Private _lastOld As String = ""
+        Private _lastNew As String = ""
+
+        ''' <summary>Hàng các ô Bỏ qua khác biệt không quan trọng và ô Chỉ hiện dòng khác; lần chọn được nhớ trong settings.</summary>
+        Private Function BuildIgnoreBar() As Control
+            Dim f As FlowLayoutPanel = NewFlow(AnchorStyles.Left)
+            f.Margin = New Padding(0, 0, 0, 12)
+            Dim lbl As Label = NewLabel("Bỏ qua", Palette.Muted, 9.75F, True)
+            lbl.Margin = New Padding(0, 7, 12, 0)
+            f.Controls.Add(lbl)
+            Dim s As AppSettings = AppSettings.Current
+            _chkSpace = NewIgnoreBox("Khoảng trắng đầu/cuối", "Bỏ qua thụt lề và khoảng trắng thừa ở hai đầu dòng", s.IgnoreSpace)
+            _chkCase = NewIgnoreBox("Hoa thường", "Bỏ qua khác biệt chữ hoa và chữ thường", s.IgnoreCase)
+            _chkBlank = NewIgnoreBox("Dòng trống", "Bỏ qua dòng trống thêm hoặc bớt", s.IgnoreBlank)
+            f.Controls.Add(_chkSpace)
+            f.Controls.Add(_chkCase)
+            f.Controls.Add(_chkBlank)
+            _chkOnly.Margin = New Padding(24, 7, 0, 0)
+            f.Controls.Add(_chkOnly)
+            Dim h As EventHandler = Sub(sender As Object, e As EventArgs) OnIgnoreChanged()
+            AddHandler _chkSpace.CheckedChanged, h
+            AddHandler _chkCase.CheckedChanged, h
+            AddHandler _chkBlank.CheckedChanged, h
+            Return f
+        End Function
+
+        Private Function NewIgnoreBox(text As String, tip As String, isOn As Boolean) As CheckBox
+            Dim c As New CheckBox() With {
+                .Text = Loc.T(text), .AutoSize = True, .BackColor = Color.Transparent, .Checked = isOn,
+                .Margin = New Padding(0, 7, 14, 0), .Font = New Font(Loc.FontName, 9.75F)
+            }
+            Dim tt As New ToolTip()
+            tt.SetToolTip(c, Loc.T(tip))
+            Return c
+        End Function
+
+        Private Function IgnoreOptions() As DiffOptions
+            Return New DiffOptions With {.IgnoreSpace = _chkSpace.Checked, .IgnoreCase = _chkCase.Checked, .IgnoreBlank = _chkBlank.Checked}
+        End Function
+
+        Private Sub OnIgnoreChanged()
+            Dim s As AppSettings = AppSettings.Current
+            s.IgnoreSpace = _chkSpace.Checked
+            s.IgnoreCase = _chkCase.Checked
+            s.IgnoreBlank = _chkBlank.Checked
+            s.Save()
+            If _busy OrElse _list.Count = 0 Then Return
+            If _twoFile OrElse _old IsNot Nothing Then ShowCurrent()
+        End Sub
+
+        ''' <summary>Thông báo khi hai bên khác chữ nhưng giống nhau sau khi bỏ qua.</summary>
+        Private Function IgnoreNote(res As DiffResult) As String
+            If res.Hunks.Count = 0 AndAlso IgnoreOptions().Any AndAlso _lastOld <> _lastNew Then Return "Giống nhau khi bỏ qua các mục đã chọn"
+            Return ""
         End Function
 
         ''' <summary>Thẻ Cũ và Mới đặt đúng vị trí, độ rộng của hai khung code bên dưới; nút chọn nằm trên cột NavBar.</summary>
@@ -311,6 +370,9 @@ Namespace Forms
                 b.Enabled = Not busy
             Next
             _chkOnly.Enabled = Not busy
+            _chkSpace.Enabled = Not busy
+            _chkCase.Enabled = Not busy
+            _chkBlank.Enabled = Not busy
             _toggle.Enabled = Not busy
             Cursor = If(busy, Cursors.AppStarting, Cursors.Default)
             If busy Then
@@ -490,7 +552,9 @@ Namespace Forms
                 End Try
             End If
 
-            Dim res As DiffResult = DiffEngine.Compare(oldText, newText)
+            _lastOld = oldText
+            _lastNew = newText
+            Dim res As DiffResult = DiffEngine.Compare(oldText, newText, IgnoreOptions())
             _view.SetResult(res)
             _legMod.Count = res.ModifiedCount
             _legAdd.Count = res.AddedCount
@@ -508,7 +572,7 @@ Namespace Forms
             If Not hasNew Then
                 SetMessage("File đã xóa khỏi thư mục code, import sẽ bỏ qua", True)
             Else
-                ShowTickMessage(If(Not hasOld, "File chưa có trong file VBA, import sẽ thêm mới", If(res.Hunks.Count = 0, "Hai bên giống nhau", "")))
+                ShowTickMessage(If(Not hasOld, "File chưa có trong file VBA, import sẽ thêm mới", If(res.Hunks.Count = 0, If(IgnoreNote(res).Length > 0, IgnoreNote(res), "Hai bên giống nhau"), "")))
             End If
         End Sub
 
@@ -518,7 +582,9 @@ Namespace Forms
             Dim it As CompareItem = _pair(en.Name)
             Text = "Compare · " & en.Name
 
-            Dim res As DiffResult = DiffEngine.Compare(it.TextA, it.TextB)
+            _lastOld = it.TextA
+            _lastNew = it.TextB
+            Dim res As DiffResult = DiffEngine.Compare(it.TextA, it.TextB, IgnoreOptions())
             _view.SetResult(res)
             _legMod.Count = res.ModifiedCount
             _legAdd.Count = res.AddedCount
@@ -529,7 +595,7 @@ Namespace Forms
             _lblPos.Text = Loc.T("File " & (_index + 1) & " / " & _list.Count)
             UpdateNavState()
             UpdateHunkInfo()
-            SetMessage(en.Name & If(it.Status = CmpStatus.OnlyA, " · Chỉ có ở A", If(it.Status = CmpStatus.OnlyB, " · Chỉ có ở B", "")))
+            SetMessage(en.Name & If(it.Status = CmpStatus.OnlyA, " · Chỉ có ở A", If(it.Status = CmpStatus.OnlyB, " · Chỉ có ở B", "")) & If(IgnoreNote(res).Length > 0, " · " & IgnoreNote(res), ""))
         End Sub
 
         Private Sub UpdateNavState()

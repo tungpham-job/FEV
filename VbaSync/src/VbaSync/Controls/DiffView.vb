@@ -685,7 +685,8 @@ Namespace Controls
 
         Private Sub DrawPane(g As Graphics, row As DiffRow, side As Integer, x As Integer, w As Integer, y As Integer, isCur As Boolean)
             Dim kind As RowKind = row.Kind
-            Dim pad As Boolean = (side = 0 AndAlso kind = RowKind.Added) OrElse (side = 1 AndAlso kind = RowKind.Deleted)
+            Dim pad As Boolean = (side = 0 AndAlso kind = RowKind.Added) OrElse (side = 1 AndAlso kind = RowKind.Deleted) OrElse
+                                 (side = 0 AndAlso row.OldNo = 0) OrElse (side = 1 AndAlso row.NewNo = 0)
             Dim back As Color = _bg
             Select Case kind
                 Case RowKind.Modified : back = DiffColors.ModBack
