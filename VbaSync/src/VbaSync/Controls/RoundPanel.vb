@@ -58,6 +58,10 @@ Namespace Controls
         Private _caption As String = ""
         Private _title As String = ""
         Private _subPath As String = ""
+        Private _dropHot As Boolean
+
+        ''' <summary>Người dùng thả file hoặc thư mục từ Explorer vào thẻ.</summary>
+        Public Event FilesDropped(sender As Object, paths As String())
 
         Public Sub New()
             _host.Dock = DockStyle.Right
@@ -70,10 +74,48 @@ Namespace Controls
             Controls.Add(_host)
             AccentHeight = 4
             Height = 82
+            AllowDrop = True
+            HookDrop(Me)
+            HookDrop(_host)
+        End Sub
+
+        ''' <summary>Các control con (nút, khung chứa nút) chuyển sự kiện kéo thả về thẻ để thả đâu trong thẻ cũng được.</summary>
+        Private Sub HookDrop(c As Control)
+            c.AllowDrop = True
+            AddHandler c.DragEnter, AddressOf OnCardDragEnter
+            AddHandler c.DragOver, AddressOf OnCardDragEnter
+            AddHandler c.DragLeave, AddressOf OnCardDragLeave
+            AddHandler c.DragDrop, AddressOf OnCardDragDrop
+        End Sub
+
+        Private Sub OnCardDragEnter(sender As Object, e As DragEventArgs)
+            If e.Data.GetDataPresent(DataFormats.FileDrop) Then
+                e.Effect = DragDropEffects.Copy
+                SetDropHot(True)
+            Else
+                e.Effect = DragDropEffects.None
+            End If
+        End Sub
+
+        Private Sub OnCardDragLeave(sender As Object, e As EventArgs)
+            SetDropHot(False)
+        End Sub
+
+        Private Sub OnCardDragDrop(sender As Object, e As DragEventArgs)
+            SetDropHot(False)
+            Dim paths As String() = TryCast(e.Data.GetData(DataFormats.FileDrop), String())
+            If paths IsNot Nothing AndAlso paths.Length > 0 Then RaiseEvent FilesDropped(Me, paths)
+        End Sub
+
+        Private Sub SetDropHot(hot As Boolean)
+            If _dropHot = hot Then Return
+            _dropHot = hot
+            Invalidate()
         End Sub
 
         Public Sub AddButton(btn As RoundButton)
             btn.Margin = New Padding(12, 0, 0, 0)
+            HookDrop(btn)
             _host.Controls.Add(btn)
         End Sub
 
@@ -126,6 +168,14 @@ Namespace Controls
                                           flags Or TextFormatFlags.PathEllipsis)
                 End Using
             End Using
+            If _dropHot Then
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias
+                Using path As GraphicsPath = Palette.RoundRect(New Rectangle(1, 1, Width - 3, Height - 3), Radius)
+                    Using p As New Pen(If(AccentColor.IsEmpty, Palette.Blue, AccentColor), 2.0F)
+                        e.Graphics.DrawPath(p, path)
+                    End Using
+                End Using
+            End If
         End Sub
     End Class
 

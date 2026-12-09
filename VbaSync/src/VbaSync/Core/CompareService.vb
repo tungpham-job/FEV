@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 Imports VbaSync.Hosts
 
 Namespace Core
@@ -35,8 +35,57 @@ Namespace Core
             Return String.Equals(IO.Path.GetExtension(path), ".dvb", StringComparison.OrdinalIgnoreCase)
         End Function
 
+        Private Shared Function Ext(path As String) As String
+            Return IO.Path.GetExtension(path).ToLowerInvariant()
+        End Function
+
+        ''' <summary>File text thường (.txt, .bas, .frm, .cls): so sánh trực tiếp nội dung, không cần mở Excel/CAD.</summary>
+        Public Shared Function IsText(path As String) As Boolean
+            Dim e As String = Ext(path)
+            Return e = ".txt" OrElse e = ".bas" OrElse e = ".frm" OrElse e = ".cls"
+        End Function
+
+        Public Shared Function IsVbaFile(path As String) As Boolean
+            Dim e As String = Ext(path)
+            Return e = ".xlsm" OrElse e = ".xlam" OrElse e = ".dvb"
+        End Function
+
+        Public Shared Function IsSupported(path As String) As Boolean
+            Return IsVbaFile(path) OrElse IsText(path)
+        End Function
+
+        ''' <summary>Hai file so sánh được với nhau: cùng Excel, cùng CAD, hoặc file text cùng đuôi.</summary>
+        Public Shared Function Compatible(a As String, b As String) As Boolean
+            If IsText(a) OrElse IsText(b) Then Return IsText(a) AndAlso IsText(b) AndAlso Ext(a) = Ext(b)
+            Return IsCad(a) = IsCad(b)
+        End Function
+
+        Private Shared Function TextTypeName(path As String) As String
+            Select Case Ext(path)
+                Case ".bas" : Return "Module"
+                Case ".cls" : Return "Class"
+                Case ".frm" : Return "UserForm"
+                Case Else : Return "Text"
+            End Select
+        End Function
+
+        Private Shared Function RunText(fileA As String, fileB As String) As List(Of CompareItem)
+            Dim ta As String = Normalizer.ReadNormalized(fileA)
+            Dim tb As String = Normalizer.ReadNormalized(fileB)
+            Dim na As String = IO.Path.GetFileName(fileA)
+            Dim nb As String = IO.Path.GetFileName(fileB)
+            Dim item As New CompareItem With {
+                .Name = If(String.Equals(na, nb, StringComparison.OrdinalIgnoreCase), na, na & " ⇄ " & nb),
+                .TypeName = TextTypeName(fileA), .TextA = ta, .TextB = tb,
+                .LinesA = CountLines(ta), .LinesB = CountLines(tb)
+            }
+            item.Status = If(String.Equals(ta, tb, StringComparison.Ordinal), CmpStatus.Same, CmpStatus.Different)
+            Return New List(Of CompareItem) From {item}
+        End Function
+
         Public Shared Function Run(fileA As String, fileB As String, progress As Action(Of String),
                                    passwordProvider As Func(Of String, Integer, String)) As List(Of CompareItem)
+            If IsText(fileA) AndAlso IsText(fileB) Then Return RunText(fileA, fileB)
             Dim a As Side = ReadSide(fileA, "A", progress, passwordProvider)
             Dim b As Side = ReadSide(fileB, "B", progress, passwordProvider)
 

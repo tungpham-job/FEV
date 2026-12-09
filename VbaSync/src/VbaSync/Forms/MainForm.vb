@@ -254,6 +254,8 @@ Namespace Forms
             _btnDirChange = NewButton("Đổi ▼")
             _cardDir.AddButton(_btnDirOpen)
             _cardDir.AddButton(_btnDirChange)
+            AddHandler _cardFile.FilesDropped, Sub(s, p) OnFileDropped(p)
+            AddHandler _cardDir.FilesDropped, Sub(s, p) OnDirDropped(p)
 
             Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 82, .BackColor = Color.Transparent}
             _btnExport = NewButton("Export", ButtonKind.Orange, True)
@@ -586,6 +588,34 @@ Namespace Forms
             Return IO.Path.Combine(IO.Path.GetDirectoryName(filePath), "src", IO.Path.GetFileNameWithoutExtension(filePath))
         End Function
 
+        ''' <summary>Thả file VBA từ Explorer vào thẻ File VBA (giống chọn bằng Chọn khác...).</summary>
+        Private Sub OnFileDropped(paths As String())
+            If _busy Then Return
+            If paths.Length <> 1 Then
+                SetMessage("Chỉ nhận một file mỗi lần thả", True)
+            ElseIf Not File.Exists(paths(0)) Then
+                SetMessage("Hãy thả một file, không phải thư mục", True)
+            ElseIf IsSupportedFile(paths(0)) Then
+                Dim pair As RecentPair = RecentFor(paths(0)).FindByFile(paths(0))
+                _filePath = paths(0)
+                _dirPath = If(pair IsNot Nothing, pair.Dir, DefaultDirFor(paths(0)))
+                ApplyPaths()
+            End If
+        End Sub
+
+        ''' <summary>Thả thư mục vào thẻ Thư mục code.</summary>
+        Private Sub OnDirDropped(paths As String())
+            If _busy Then Return
+            If paths.Length <> 1 Then
+                SetMessage("Chỉ nhận một file mỗi lần thả", True)
+            ElseIf Not Directory.Exists(paths(0)) Then
+                SetMessage("Hãy thả một thư mục", True)
+            Else
+                _dirPath = paths(0)
+                ApplyPaths()
+            End If
+        End Sub
+
         Private Sub ChooseFile()
             Using dlg As New OpenFileDialog() With {
                 .Title = Loc.T("Chọn file VBA"),
@@ -651,7 +681,7 @@ Namespace Forms
         Private Sub SetFileCard(path As String)
             If path.Length = 0 Then
                 _cardFile.Title = "Chưa chọn file"
-                _cardFile.SubPath = ""
+                _cardFile.SubPath = Loc.T("Kéo thả file vào đây hoặc bấm Đổi")
             Else
                 _cardFile.Title = IO.Path.GetFileName(path)
                 _cardFile.SubPath = IO.Path.GetDirectoryName(path)
@@ -661,7 +691,7 @@ Namespace Forms
         Private Sub SetDirCard(path As String)
             If path.Length = 0 Then
                 _cardDir.Title = "Chưa chọn thư mục"
-                _cardDir.SubPath = ""
+                _cardDir.SubPath = Loc.T("Kéo thả thư mục vào đây hoặc bấm Đổi")
                 Return
             End If
             Dim parts As String() = path.TrimEnd("\"c).Split("\"c)

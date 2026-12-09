@@ -74,7 +74,7 @@ Namespace Forms
             Palette.SkinMenu(_menuA)
             Palette.SkinMenu(_menuB)
             ApplyKind()
-            SetMessage("Chọn hai file VBA cùng loại rồi bấm So sánh")
+            SetMessage("Chọn hai file cùng loại rồi bấm So sánh")
             UpdateButtons()
         End Sub
 
@@ -132,6 +132,8 @@ Namespace Forms
             t.Controls.Add(mid, 1, 0)
             t.Controls.Add(_cardB, 2, 0)
 
+            AddHandler _cardA.FilesDropped, Sub(s, p) OnCardDrop(p, True)
+            AddHandler _cardB.FilesDropped, Sub(s, p) OnCardDrop(p, False)
             AddHandler _btnChangeA.Click, Sub() ShowMenu(_menuA, _btnChangeA, True)
             AddHandler _btnChangeB.Click, Sub() ShowMenu(_menuB, _btnChangeB, False)
             AddHandler _btnRun.Click, Sub() StartCompare()
@@ -303,20 +305,25 @@ Namespace Forms
 
         ''' <summary>Màu thẻ theo loại file A: Excel xanh lá, CAD xanh dương, chưa chọn thì xám.</summary>
         Private Sub ApplyKind()
-            Dim a As Color = If(_fileA.Length = 0, Palette.BtnBorder, If(CompareService.IsCad(_fileA), Palette.Blue, Palette.Green))
-            Dim b As Color = If(_fileB.Length = 0, Palette.BtnBorder, If(CompareService.IsCad(_fileB), Palette.Blue, Palette.Green))
-            _cardA.AccentColor = a
-            _cardB.AccentColor = b
+            _cardA.AccentColor = KindColor(_fileA)
+            _cardB.AccentColor = KindColor(_fileB)
             _cardA.Invalidate()
             _cardB.Invalidate()
             SetCard(_cardA, _fileA)
             SetCard(_cardB, _fileB)
         End Sub
 
+        ''' <summary>Excel xanh lá, CAD xanh dương, file text xám đậm, chưa chọn thì xám nhạt.</summary>
+        Private Shared Function KindColor(path As String) As Color
+            If path.Length = 0 Then Return Palette.BtnBorder
+            If CompareService.IsText(path) Then Return Palette.Muted
+            Return If(CompareService.IsCad(path), Palette.Blue, Palette.Green)
+        End Function
+
         Private Shared Sub SetCard(card As CardPanel, path As String)
             If path.Length = 0 Then
                 card.Title = "Chưa chọn file"
-                card.SubPath = ""
+                card.SubPath = Loc.T("Kéo thả file vào đây hoặc bấm Đổi")
             Else
                 card.Title = IO.Path.GetFileName(path)
                 card.SubPath = IO.Path.GetDirectoryName(path)
@@ -386,8 +393,8 @@ Namespace Forms
 
         Private Sub ChooseFile(isA As Boolean)
             Using dlg As New OpenFileDialog() With {
-                .Title = Loc.T("Chọn file VBA"),
-                .Filter = Loc.T("File VBA (*.xlsm;*.xlam;*.dvb)|*.xlsm;*.xlam;*.dvb|File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*")
+                .Title = Loc.T("Chọn file"),
+                .Filter = Loc.T("File hỗ trợ (*.xlsm;*.xlam;*.dvb;*.txt;*.bas;*.frm;*.cls)|*.xlsm;*.xlam;*.dvb;*.txt;*.bas;*.frm;*.cls|File VBA (*.xlsm;*.xlam;*.dvb)|*.xlsm;*.xlam;*.dvb|File text (*.txt;*.bas;*.frm;*.cls)|*.txt;*.bas;*.frm;*.cls|Tất cả file|*.*")
             }
                 Dim cur As String = If(isA, _fileA, _fileB)
                 If cur.Length > 0 Then dlg.InitialDirectory = IO.Path.GetDirectoryName(cur)
@@ -396,26 +403,33 @@ Namespace Forms
             End Using
         End Sub
 
-        Private Shared Function IsSupported(path As String) As Boolean
-            Dim ext As String = IO.Path.GetExtension(path).ToLowerInvariant()
-            Return ext = ".xlsm" OrElse ext = ".xlam" OrElse ext = ".dvb"
-        End Function
+        ''' <summary>Thả file từ Explorer vào thẻ A hoặc B: chỉ nhận một file mỗi lần.</summary>
+        Private Sub OnCardDrop(paths As String(), isA As Boolean)
+            If _busy Then Return
+            If paths.Length <> 1 Then
+                SetMessage("Chỉ nhận một file mỗi lần thả", True)
+            ElseIf Not File.Exists(paths(0)) Then
+                SetMessage("Hãy thả một file, không phải thư mục", True)
+            Else
+                SetFile(paths(0), isA)
+            End If
+        End Sub
 
         Private Sub SetFile(path As String, isA As Boolean)
-            If Not IsSupported(path) Then
-                SetMessage("Chỉ hỗ trợ file .xlsm, .xlam và .dvb", True)
+            If Not CompareService.IsSupported(path) Then
+                SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .dvb, .txt, .bas, .frm và .cls", True)
                 Return
             End If
             Dim other As String = If(isA, _fileB, _fileA)
-            If other.Length > 0 AndAlso CompareService.IsCad(path) <> CompareService.IsCad(other) Then
-                SetMessage("Hai file phải cùng loại (.xlsm/.xlam hoặc .dvb)", True)
+            If other.Length > 0 AndAlso Not CompareService.Compatible(path, other) Then
+                SetMessage("Hai file phải cùng loại: .xlsm/.xlam, .dvb, hoặc cùng đuôi .txt/.bas/.frm/.cls", True)
                 Return
             End If
             If isA Then _fileA = path Else _fileB = path
             ClearResult()
             ApplyKind()
             UpdateButtons()
-            SetMessage(If(_fileA.Length > 0 AndAlso _fileB.Length > 0, "Bấm So sánh để bắt đầu", "Chọn hai file VBA cùng loại rồi bấm So sánh"))
+            SetMessage(If(_fileA.Length > 0 AndAlso _fileB.Length > 0, "Bấm So sánh để bắt đầu", "Chọn hai file cùng loại rồi bấm So sánh"))
         End Sub
 
         Private Sub SwapSides()
