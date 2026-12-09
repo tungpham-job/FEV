@@ -96,6 +96,8 @@ Namespace Forms
 
             Palette.Skin(Me)
 
+            AddHandler Shown, Sub() RepaintGridLater()
+
             LoadMode(True)
         End Sub
 
@@ -366,7 +368,7 @@ Namespace Forms
                 .RowHeadersVisible = False, .MultiSelect = False,
                 .SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 .BorderStyle = BorderStyle.None, .BackgroundColor = Palette.Surface,
-                .CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
+                .CellBorderStyle = DataGridViewCellBorderStyle.None,
                 .ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None,
                 .GridColor = Palette.RowLine, .EnableHeadersVisualStyles = False,
                 .ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
@@ -1123,6 +1125,18 @@ Namespace Forms
             End If
         End Sub
 
+        ' Lần vẽ đầu của bảng còn sót nét kẻ mặc định (nhất là tone Tối); vẽ lại sau khi bố cục ổn định
+        Private Sub RepaintGridLater()
+            Dim tm As New System.Windows.Forms.Timer() With {.Interval = 250}
+            AddHandler tm.Tick, Sub()
+                                    tm.Stop()
+                                    tm.Dispose()
+                                    _grid.Invalidate(True)
+                                    _grid.Update()
+                                End Sub
+            tm.Start()
+        End Sub
+
         Private Sub OpenSettings()
             Using dlg As New SettingsForm()
                 If dlg.ShowDialog(Me) = DialogResult.OK Then SetMessage("Đã lưu cài đặt")
@@ -1164,7 +1178,7 @@ Namespace Forms
 
         Private Sub OnGridCellPainting(sender As Object, e As DataGridViewCellPaintingEventArgs)
             If e.RowIndex = -1 Then
-                e.Paint(e.ClipBounds, e.PaintParts)
+                e.Paint(e.CellBounds, e.PaintParts And Not DataGridViewPaintParts.Border)
                 Using p As New Pen(Palette.RowLine)
                     e.Graphics.DrawLine(p, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
                 End Using
@@ -1176,13 +1190,26 @@ Namespace Forms
             If e.RowIndex >= 0 AndAlso e.ColumnIndex <> 3 Then
                 Dim isCur As Boolean = _grid.CurrentCell IsNot Nothing AndAlso _grid.CurrentCell.RowIndex = e.RowIndex
                 Using bg As New SolidBrush(If(isCur, Palette.RowCurrent, Palette.Surface))
-                    e.Graphics.FillRectangle(bg, e.CellBounds)
+                    Dim lx As Integer = If(e.ColumnIndex = 0, 1, 0)
+                    e.Graphics.FillRectangle(bg, e.CellBounds.X - lx, e.CellBounds.Y, e.CellBounds.Width + 1 + lx, e.CellBounds.Height + 1)
                 End Using
-                e.Paint(e.ClipBounds, e.PaintParts And Not (DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground Or
-                                                            DataGridViewPaintParts.Border Or DataGridViewPaintParts.Focus))
+                If e.ColumnIndex = 0 Then
+                    e.Paint(e.CellBounds, e.PaintParts And Not (DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground Or
+                                                                DataGridViewPaintParts.Border Or DataGridViewPaintParts.Focus Or DataGridViewPaintParts.ContentBackground))
+                Else
+                    TextRenderer.DrawText(e.Graphics, Convert.ToString(e.FormattedValue), If(e.CellStyle.Font, _grid.Font),
+                                          New Rectangle(e.CellBounds.X + 15, e.CellBounds.Y, e.CellBounds.Width - 27, e.CellBounds.Height),
+                                          e.CellStyle.ForeColor, TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or
+                                          TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine)
+                End If
                 Using ln As New Pen(Palette.RowLine)
                     e.Graphics.DrawLine(ln, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
                 End Using
+                If e.RowIndex = 0 Then
+                    Using top As New SolidBrush(If(isCur, Palette.RowCurrent, Palette.Surface))
+                        e.Graphics.FillRectangle(top, e.CellBounds.X, e.CellBounds.Y, e.CellBounds.Width, 1)
+                    End Using
+                End If
                 e.Handled = True
                 Return
             End If
@@ -1191,7 +1218,8 @@ Namespace Forms
                 Dim en As FileEntry = TryCast(_grid.Rows(e.RowIndex).Tag, FileEntry)
                 If en Is Nothing Then Return
                 Using bg As New SolidBrush(If(_grid.CurrentCell IsNot Nothing AndAlso _grid.CurrentCell.RowIndex = e.RowIndex, Palette.RowCurrent, Palette.Surface))
-                    e.Graphics.FillRectangle(bg, e.CellBounds)
+                    Dim lx As Integer = If(e.ColumnIndex = 0, 1, 0)
+                    e.Graphics.FillRectangle(bg, e.CellBounds.X - lx, e.CellBounds.Y, e.CellBounds.Width + 1 + lx, e.CellBounds.Height + 1)
                 End Using
                 Using ln As New Pen(Palette.RowLine)
                     e.Graphics.DrawLine(ln, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
