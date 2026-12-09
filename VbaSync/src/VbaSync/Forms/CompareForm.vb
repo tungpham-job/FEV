@@ -20,7 +20,6 @@ Namespace Forms
         Private _index As Integer
         Private ReadOnly _filePath As String
         Private ReadOnly _dirPath As String
-        Private ReadOnly _importKind As ButtonKind
         Private _old As Dictionary(Of String, String)
         Private _busy As Boolean
 
@@ -31,8 +30,9 @@ Namespace Forms
         Private _lblPos As Label
         Private _cardOld As CardPanel
         Private _cardNew As CardPanel
-        Private _btnImport As RoundButton
-        Private _btnKeep As RoundButton
+        Private _toggle As ToggleButton
+        Private _btnOpenNew As RoundButton
+        Private _loading As Boolean
         Private _btnFirst As RoundButton
         Private _btnPrev As RoundButton
         Private _btnNext As RoundButton
@@ -52,7 +52,6 @@ Namespace Forms
             _index = Math.Max(0, _list.IndexOf(start))
             _filePath = filePath
             _dirPath = dirPath
-            _importKind = If(excel, ButtonKind.Green, ButtonKind.Blue)
 
             Text = "Compare"
             Icon = AppIcon.Load()
@@ -157,7 +156,7 @@ Namespace Forms
             Dim t As TableLayoutPanel = NewTable(3)
             t.Margin = New Padding(0, 0, 0, 14)
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50))
-            t.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 174))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 200))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50))
 
             _cardOld = New CardPanel() With {
@@ -169,18 +168,15 @@ Namespace Forms
                 .SubPath = _dirPath
             }
 
+            _btnOpenNew = NewButton("Mở")
+            _cardNew.AddButton(_btnOpenNew)
+
             Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 82, .BackColor = Color.Transparent}
-            _btnImport = NewButton("← Import file này", _importKind, True)
-            _btnKeep = NewButton("Giữ bản trong file")
-            mid.Controls.Add(_btnImport)
-            mid.Controls.Add(_btnKeep)
+            _toggle = New ToggleButton()
+            mid.Controls.Add(_toggle)
             Dim place As Action =
                 Sub()
-                    Const bw As Integer = 150, bh As Integer = 34, gap As Integer = 8
-                    Dim x As Integer = (mid.Width - bw) \ 2
-                    Dim y As Integer = (mid.Height - (bh * 2 + gap)) \ 2
-                    _btnImport.SetBounds(x, y, bw, bh)
-                    _btnKeep.SetBounds(x, y + bh + gap, bw, bh)
+                    _toggle.Location = New Point((mid.Width - _toggle.Width) \ 2, (mid.Height - _toggle.Height) \ 2)
                 End Sub
             AddHandler mid.Resize, Sub() place()
             place()
@@ -189,8 +185,8 @@ Namespace Forms
             t.Controls.Add(mid, 1, 0)
             t.Controls.Add(_cardNew, 2, 0)
 
-            AddHandler _btnImport.Click, Sub() SetTick(True)
-            AddHandler _btnKeep.Click, Sub() SetTick(False)
+            AddHandler _toggle.CheckedChanged, Sub() OnToggled()
+            AddHandler _btnOpenNew.Click, Sub() OpenNewFile()
             Return t
         End Function
 
@@ -292,10 +288,11 @@ Namespace Forms
 
         Private Sub SetBusy(busy As Boolean)
             _busy = busy
-            For Each b As RoundButton In {_btnRefresh, _btnImport, _btnKeep, _btnFirst, _btnPrev, _btnNext, _btnLast, _btnPrevFile, _btnNextFile}
+            For Each b As RoundButton In {_btnRefresh, _btnOpenNew, _btnFirst, _btnPrev, _btnNext, _btnLast, _btnPrevFile, _btnNextFile}
                 b.Enabled = Not busy
             Next
             _chkOnly.Enabled = Not busy
+            _toggle.Enabled = Not busy
             Cursor = If(busy, Cursors.AppStarting, Cursors.Default)
             If busy Then
                 ActiveControl = _view
@@ -429,14 +426,13 @@ Namespace Forms
             UpdateNavState()
             UpdateHunkInfo()
 
-            If Not hasOld Then
-                SetMessage("File chưa có trong file VBA, import sẽ thêm mới")
-            ElseIf Not hasNew Then
+            _loading = True
+            _toggle.Checked = en.Checked
+            _loading = False
+            If Not hasNew Then
                 SetMessage("File đã xóa khỏi thư mục code, import sẽ bỏ qua", True)
-            ElseIf res.Hunks.Count = 0 Then
-                SetMessage("Hai bên giống nhau")
             Else
-                SetMessage(If(en.Checked, "File này đang được tick để import", "File này chưa tick để import"))
+                ShowTickMessage(If(Not hasOld, "File chưa có trong file VBA, import sẽ thêm mới", If(res.Hunks.Count = 0, "Hai bên giống nhau", "")))
             End If
         End Sub
 
@@ -449,9 +445,8 @@ Namespace Forms
             _btnLast.Enabled = hasHunks
             _btnPrev.Enabled = hasHunks AndAlso _view.CurrentHunk > 0
             _btnNext.Enabled = hasHunks AndAlso _view.CurrentHunk < _view.HunkCount - 1
-            Dim canImport As Boolean = _list.Count > 0 AndAlso Current.Status <> FileStatus.Deleted
-            _btnImport.Enabled = canImport
-            _btnKeep.Enabled = _list.Count > 0
+            _toggle.Enabled = _list.Count > 0 AndAlso Current.Status <> FileStatus.Deleted
+            _btnOpenNew.Enabled = _list.Count > 0
         End Sub
 
         Private Sub UpdateHunkInfo()
@@ -459,10 +454,33 @@ Namespace Forms
             UpdateNavState()
         End Sub
 
-        Private Sub SetTick(value As Boolean)
+        ' Chỉ đổi trạng thái chọn; việc import thực hiện ở cửa sổ chính
+        Private Sub OnToggled()
+            If _loading OrElse _list.Count = 0 Then Return
+            Current.Checked = _toggle.Checked
+            ShowTickMessage("")
+        End Sub
+
+        Private Sub ShowTickMessage(note As String)
+            Dim isOn As Boolean = _toggle.Checked
+            Dim text As String = If(isOn, "File này đang được chọn để import", "File này không chọn để import")
+            If note.Length > 0 Then text &= " · " & note
+            SetMessage(text, Not isOn)
+        End Sub
+
+        Private Sub OpenNewFile()
             If _list.Count = 0 Then Return
-            Current.Checked = value
-            SetMessage(If(value, "Đã tick file này để import (chưa import)", "Đã bỏ tick, giữ bản trong file VBA"))
+            Dim path As String = IO.Path.Combine(_dirPath, Current.Name)
+            If Not File.Exists(path) Then
+                SetMessage("File không có trong thư mục code", True)
+                Return
+            End If
+            Try
+                Process.Start(New ProcessStartInfo(path) With {.UseShellExecute = True})
+            Catch ex As Exception
+                AppData.Log("So sánh: không mở được " & path & ": " & ex.Message)
+                SetMessage("Không mở được file, máy chưa có ứng dụng mặc định cho loại này", True)
+            End Try
         End Sub
 
         Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean

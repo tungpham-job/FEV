@@ -41,6 +41,18 @@ Namespace Controls
         Private ReadOnly _info As New Font("Arial", 9.0F)
         Private _oldInfo As String = ""
         Private _newInfo As String = ""
+
+        ' Bôi chọn: chỉ trong một khung (0 = Cũ, 1 = Mới), cột tính theo chữ đang hiển thị
+        Private _selSide As Integer = -1
+        Private _aRow As Integer
+        Private _aCol As Integer
+        Private _bRow As Integer
+        Private _bCol As Integer
+        Private _dragging As Boolean
+        Private _lastSide As Integer
+        Private ReadOnly _menu As New ContextMenuStrip()
+        Private ReadOnly _miCopy As New ToolStripMenuItem("Copy")
+        Private ReadOnly _miAll As New ToolStripMenuItem("Chọn tất cả")
         Private _rows As List(Of DiffRow) = New List(Of DiffRow)
         Private _hunks As List(Of DiffHunk) = New List(Of DiffHunk)
         Private ReadOnly _vis As New List(Of Integer)
@@ -61,6 +73,16 @@ Namespace Controls
             Controls.Add(_hbar)
             AddHandler _vbar.ValueChanged, Sub() OnScrolled()
             AddHandler _hbar.ValueChanged, Sub() OnScrolled()
+
+            _menu.Font = New Font("Arial", 9.75F)
+            _miCopy.ShortcutKeyDisplayString = "Ctrl+C"
+            _miAll.ShortcutKeyDisplayString = "Ctrl+A"
+            _menu.Items.Add(_miCopy)
+            _menu.Items.Add(_miAll)
+            AddHandler _menu.Opening, Sub() _miCopy.Enabled = SelectedText().Length > 0
+            AddHandler _miCopy.Click, Sub() CopySelection()
+            AddHandler _miAll.Click, Sub() SelectAll(_lastSide)
+            ContextMenuStrip = _menu
         End Sub
 
         Private Sub OnScrolled()
@@ -137,6 +159,7 @@ Namespace Controls
             RebuildVisible()
             _hbar.Value = 0
             _vbar.Value = 0
+            _selSide = -1
             _cur = If(_hunks.Count > 0, 0, -1)
             If _cur >= 0 Then ScrollToRow(_hunks(0).First - 3, False)
             RaiseEvent CurrentChanged(Me, EventArgs.Empty)
@@ -324,8 +347,75 @@ Namespace Controls
 
         Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
             Focus()
+            Dim side As Integer = If(e.Y > HeaderH, PaneAt(e.X), -1)
+            If side >= 0 AndAlso _vis.Count > 0 Then
+                _lastSide = side
+                If e.Button = MouseButtons.Left Then
+                    Dim row As Integer = RowAt(e.Y)
+                    Dim col As Integer = ColAt(side, row, e.X)
+                    _selSide = side
+                    _aRow = row : _aCol = col : _bRow = row : _bCol = col
+                    _dragging = True
+                    Capture = True
+                    Invalidate()
+                End If
+            End If
             MyBase.OnMouseDown(e)
         End Sub
+
+        Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
+            If _dragging AndAlso _vis.Count > 0 Then
+                If e.Y < 1 + HeaderH Then
+                    _vbar.Value = Clamp(_vbar, _vbar.Value - 1)
+                ElseIf e.Y > 1 + HeaderH + ContentHeight Then
+                    _vbar.Value = Clamp(_vbar, _vbar.Value + 1)
+                End If
+                _bRow = RowAt(e.Y)
+                _bCol = ColAt(_selSide, _bRow, e.X)
+                Invalidate()
+            Else
+                Cursor = If(e.Y > HeaderH AndAlso PaneAt(e.X) >= 0, Cursors.IBeam, Cursors.Default)
+            End If
+            MyBase.OnMouseMove(e)
+        End Sub
+
+        Protected Overrides Sub OnMouseUp(e As MouseEventArgs)
+            If _dragging Then
+                _dragging = False
+                Capture = False
+                If _aRow = _bRow AndAlso _aCol = _bCol Then _selSide = -1
+                Invalidate()
+            End If
+            MyBase.OnMouseUp(e)
+        End Sub
+
+        ' Nhấp đúp: chọn cả từ
+        Protected Overrides Sub OnMouseDoubleClick(e As MouseEventArgs)
+            Dim side As Integer = If(e.Y > HeaderH, PaneAt(e.X), -1)
+            If e.Button = MouseButtons.Left AndAlso side >= 0 AndAlso _vis.Count > 0 Then
+                Dim row As Integer = RowAt(e.Y)
+                Dim line As String = LineOf(side, row)
+                If line.Length > 0 Then
+                    Dim c As Integer = Math.Min(ColAt(side, row, e.X), line.Length - 1)
+                    Dim word As Boolean = IsWordChar(line(c))
+                    Dim s As Integer = c, f As Integer = c + 1
+                    While s > 0 AndAlso IsWordChar(line(s - 1)) = word
+                        s -= 1
+                    End While
+                    While f < line.Length AndAlso IsWordChar(line(f)) = word
+                        f += 1
+                    End While
+                    _selSide = side
+                    _aRow = row : _aCol = s : _bRow = row : _bCol = f
+                    Invalidate()
+                End If
+            End If
+            MyBase.OnMouseDoubleClick(e)
+        End Sub
+
+        Private Shared Function IsWordChar(c As Char) As Boolean
+            Return Char.IsLetterOrDigit(c) OrElse c = "_"c
+        End Function
 
         Protected Overrides Function IsInputKey(keyData As Keys) As Boolean
             Select Case keyData And Keys.KeyCode
@@ -336,6 +426,15 @@ Namespace Controls
         End Function
 
         Protected Overrides Sub OnKeyDown(e As KeyEventArgs)
+            If e.Control AndAlso e.KeyCode = Keys.C Then
+                CopySelection()
+                e.Handled = True
+                Return
+            ElseIf e.Control AndAlso e.KeyCode = Keys.A Then
+                SelectAll(_lastSide)
+                e.Handled = True
+                Return
+            End If
             Select Case e.KeyCode
                 Case Keys.Up : _vbar.Value = Clamp(_vbar, _vbar.Value - 1)
                 Case Keys.Down : _vbar.Value = Clamp(_vbar, _vbar.Value + 1)
@@ -347,6 +446,115 @@ Namespace Controls
                 Case Keys.Right : _hbar.Value = Clamp(_hbar, _hbar.Value + 80)
             End Select
             MyBase.OnKeyDown(e)
+        End Sub
+
+#End Region
+
+#Region "Bôi chọn và copy"
+
+        Private Function PaneAt(x As Integer) As Integer
+            Dim pw As Integer = PaneWidth
+            If x >= 1 AndAlso x < 1 + pw Then Return 0
+            If x >= 1 + pw + Gap AndAlso x < 1 + 2 * pw + Gap Then Return 1
+            Return -1
+        End Function
+
+        ''' <summary>Chỉ số hàng thật ở vị trí y, luôn nằm trong các hàng đang hiện.</summary>
+        Private Function RowAt(y As Integer) As Integer
+            Dim vi As Integer = _vbar.Value + Math.Max(0, (y - 1 - HeaderH)) \ RowH
+            Return _vis(Math.Max(0, Math.Min(vi, _vis.Count - 1)))
+        End Function
+
+        Private Function LineOf(side As Integer, rowIdx As Integer) As String
+            Dim r As DiffRow = _rows(rowIdx)
+            Return Disp(If(side = 0, r.OldText, r.NewText))
+        End Function
+
+        Private Function IsPad(side As Integer, r As DiffRow) As Boolean
+            Return (side = 0 AndAlso r.Kind = RowKind.Added) OrElse (side = 1 AndAlso r.Kind = RowKind.Deleted)
+        End Function
+
+        ''' <summary>Vị trí ký tự gần nhất với x trong dòng.</summary>
+        Private Function ColAt(side As Integer, rowIdx As Integer, x As Integer) As Integer
+            Dim line As String = LineOf(side, rowIdx)
+            Dim paneX As Integer = If(side = 0, 1, 1 + PaneWidth + Gap)
+            Dim rel As Integer = x - (paneX + NumW + IconW + 4) + _hbar.Value
+            If rel <= 0 OrElse line.Length = 0 Then Return 0
+            Dim lo As Integer = 0, hi As Integer = line.Length
+            While lo < hi
+                Dim mid As Integer = (lo + hi + 1) \ 2
+                If TextW(line.Substring(0, mid)) <= rel Then lo = mid Else hi = mid - 1
+            End While
+            If lo < line.Length Then
+                Dim w0 As Integer = TextW(line.Substring(0, lo))
+                Dim w1 As Integer = TextW(line.Substring(0, lo + 1))
+                If rel - w0 > (w1 - w0) \ 2 Then lo += 1
+            End If
+            Return lo
+        End Function
+
+        Private Sub Ordered(ByRef r0 As Integer, ByRef c0 As Integer, ByRef r1 As Integer, ByRef c1 As Integer)
+            If _aRow < _bRow OrElse (_aRow = _bRow AndAlso _aCol <= _bCol) Then
+                r0 = _aRow : c0 = _aCol : r1 = _bRow : c1 = _bCol
+            Else
+                r0 = _bRow : c0 = _bCol : r1 = _aRow : c1 = _aCol
+            End If
+        End Sub
+
+        Private Function SelectedText() As String
+            If _selSide < 0 OrElse _rows.Count = 0 Then Return ""
+            Dim r0, c0, r1, c1 As Integer
+            Ordered(r0, c0, r1, c1)
+            Dim lines As New List(Of String)
+            For i As Integer = r0 To Math.Min(r1, _rows.Count - 1)
+                Dim r As DiffRow = _rows(i)
+                If IsPad(_selSide, r) OrElse (_onlyDiff AndAlso r.Kind = RowKind.Same) Then Continue For
+                Dim line As String = LineOf(_selSide, i)
+                Dim cs As Integer = If(i = r0, Math.Min(c0, line.Length), 0)
+                Dim ce As Integer = If(i = r1, Math.Min(c1, line.Length), line.Length)
+                lines.Add(If(ce > cs, line.Substring(cs, ce - cs), ""))
+            Next
+            Return String.Join(vbCrLf, lines)
+        End Function
+
+        Public Sub CopySelection()
+            Dim s As String = SelectedText()
+            If s.Length = 0 Then Return
+            Try
+                Clipboard.SetText(s)
+            Catch ex As System.Runtime.InteropServices.ExternalException
+                ' Clipboard đang bị chương trình khác giữ, bỏ qua lần này
+            End Try
+        End Sub
+
+        Public Sub SelectAll(side As Integer)
+            If _rows.Count = 0 Then Return
+            _selSide = side
+            _aRow = 0 : _aCol = 0
+            _bRow = _rows.Count - 1
+            _bCol = LineOf(side, _bRow).Length
+            Invalidate()
+        End Sub
+
+        Private Sub DrawSelection(g As Graphics, rowIdx As Integer, row As DiffRow, side As Integer, x As Integer, w As Integer, y As Integer)
+            If _selSide <> side OrElse IsPad(side, row) Then Return
+            Dim r0, c0, r1, c1 As Integer
+            Ordered(r0, c0, r1, c1)
+            If rowIdx < r0 OrElse rowIdx > r1 Then Return
+            Dim line As String = LineOf(side, rowIdx)
+            Dim cs As Integer = If(rowIdx = r0, Math.Min(c0, line.Length), 0)
+            Dim ce As Integer = If(rowIdx = r1, Math.Min(c1, line.Length), line.Length)
+            Dim tx As Integer = x + NumW + IconW + 4 - _hbar.Value
+            Dim x1 As Integer = tx + TextW(line.Substring(0, cs))
+            Dim x2 As Integer = tx + TextW(line.Substring(0, ce))
+            If rowIdx < r1 Then x2 += 6
+            If x2 <= x1 Then Return
+            Dim state As Drawing2D.GraphicsState = g.Save()
+            g.SetClip(New Rectangle(x + NumW + IconW, y, w - NumW - IconW, RowH), Drawing2D.CombineMode.Intersect)
+            Using b As New SolidBrush(Color.FromArgb(90, 51, 144, 255))
+                g.FillRectangle(b, x1, y, x2 - x1, RowH)
+            End Using
+            g.Restore(state)
         End Sub
 
 #End Region
@@ -377,6 +585,8 @@ Namespace Controls
                 Dim isCur As Boolean = hasCur AndAlso rowIdx >= _hunks(_cur).First AndAlso rowIdx <= _hunks(_cur).Last
                 DrawPane(g, row, 0, 1, pw, y, isCur)
                 DrawPane(g, row, 1, rightX, pw, y, isCur)
+                DrawSelection(g, rowIdx, row, 0, 1, pw, y)
+                DrawSelection(g, rowIdx, row, 1, rightX, pw, y)
                 ' Chế độ chỉ hiện dòng khác: vạch ngăn giữa các đoạn không liền nhau
                 If _onlyDiff AndAlso top + i > 0 AndAlso _vis(top + i - 1) <> rowIdx - 1 Then
                     Using p As New Pen(Color.FromArgb(150, 154, 163, 175))
@@ -479,6 +689,7 @@ Namespace Controls
                 _code.Dispose()
                 _icon.Dispose()
                 _info.Dispose()
+                _menu.Dispose()
             End If
             MyBase.Dispose(disposing)
         End Sub
