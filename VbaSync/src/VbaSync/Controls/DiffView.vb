@@ -8,6 +8,8 @@ Namespace Controls
         Public ReadOnly ModBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#1F3A5C", "#CCE5FF"))
         Public ReadOnly ModInner As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#2F5F96", "#8CC4F5"))
         Public ReadOnly AddBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#1D4A2B", "#D8FBD8"))
+        Public ReadOnly MovBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#4F4414", "#FFF1B8"))
+        Public ReadOnly MovIcon As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#E6C84A", "#9A7B00"))
         Public ReadOnly DelBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#5A2428", "#FFD9D9"))
         Public ReadOnly PadBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#2B2F31", "#E0E0E0"))
         Public ReadOnly ModIcon As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#6FB3FF", "#1565C0"))
@@ -16,6 +18,7 @@ Namespace Controls
         Public Const IconMod As String = "⇕"
         Public Const IconAdd As String = "✚"
         Public Const IconDel As String = "▬"
+        Public Const IconMov As String = "⇄"
     End Module
 
     ''' <summary>Hai khung code cạnh nhau, vẽ tay: số dòng, icon, dòng đệm, cuộn chung.</summary>
@@ -505,7 +508,7 @@ Namespace Controls
         End Function
 
         Private Function IsPad(side As Integer, r As DiffRow) As Boolean
-            Return (side = 0 AndAlso r.Kind = RowKind.Added) OrElse (side = 1 AndAlso r.Kind = RowKind.Deleted)
+            Return (side = 0 AndAlso r.Kind = RowKind.Added) OrElse (side = 1 AndAlso r.Kind = RowKind.Deleted) OrElse (side = 0 AndAlso r.OldNo = 0) OrElse (side = 1 AndAlso r.NewNo = 0)
         End Function
 
         ''' <summary>Vị trí ký tự gần nhất với x trong dòng.</summary>
@@ -692,6 +695,7 @@ Namespace Controls
                 Case RowKind.Modified : back = DiffColors.ModBack
                 Case RowKind.Added : back = DiffColors.AddBack
                 Case RowKind.Deleted : back = DiffColors.DelBack
+                Case RowKind.Moved : back = DiffColors.MovBack
             End Select
             If pad Then back = DiffColors.PadBack
 
@@ -715,6 +719,7 @@ Namespace Controls
                     Case RowKind.Modified : glyph = DiffColors.IconMod : gc = DiffColors.ModIcon
                     Case RowKind.Added : glyph = DiffColors.IconAdd : gc = DiffColors.AddIcon
                     Case RowKind.Deleted : glyph = DiffColors.IconDel : gc = DiffColors.DelIcon
+                    Case RowKind.Moved : glyph = DiffColors.IconMov : gc = DiffColors.MovIcon
                 End Select
                 If glyph.Length > 0 Then
                     TextRenderer.DrawText(g, glyph, _icon, New Rectangle(x + NumW, y, IconW, RowH), gc,
@@ -813,6 +818,9 @@ Namespace Controls
                     Dim left As Color, right As Color
                     Select Case k
                         Case RowKind.Modified : left = ColorTranslator.FromHtml(If(Palette.IsDark, "#3D6FA8", "#9CCBF7")) : right = left
+                        Case RowKind.Moved
+                            Dim mv As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#A08A2A", "#F0D870"))
+                            If rows(i).OldNo > 0 Then left = mv : right = PadMap Else left = PadMap : right = mv
                         Case RowKind.Added : left = PadMap : right = ColorTranslator.FromHtml(If(Palette.IsDark, "#3D8A56", "#9ADB9A"))
                         Case Else : left = ColorTranslator.FromHtml(If(Palette.IsDark, "#A84A50", "#F4A9A9")) : right = PadMap
                     End Select

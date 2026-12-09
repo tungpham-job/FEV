@@ -9,6 +9,7 @@ Namespace Core
         Modified
         Added
         Deleted
+        Moved
     End Enum
 
     ''' <summary>Một đoạn chữ trong dòng; Changed là phần khác giữa hai bên (chỉ dùng cho dòng Modified).</summary>
@@ -52,6 +53,7 @@ Namespace Core
         Public Property ModifiedCount As Integer
         Public Property AddedCount As Integer
         Public Property DeletedCount As Integer
+        Public Property MovedCount As Integer
     End Class
 
     Public NotInheritable Class DiffEngine
@@ -109,6 +111,7 @@ Namespace Core
                 Next
             End If
 
+            MarkMoves(res, opt)
             Summarize(res)
             Return res
         End Function
@@ -127,9 +130,172 @@ Namespace Core
                         Case RowKind.Modified : res.ModifiedCount += 1
                         Case RowKind.Added : res.AddedCount += 1
                         Case RowKind.Deleted : res.DeletedCount += 1
+                        Case RowKind.Moved : If res.Rows(i).OldNo > 0 Then res.MovedCount += 1
                     End Select
                 End If
             Next
+        End Sub
+
+        Private Const MinMoveLines As Integer = 3
+
+        ''' <summary>Đoạn từ 3 dòng có nội dung trở lên bị xóa ở một chỗ và thêm ở chỗ khác (cùng nội dung) được đổi thành Moved ở cả hai bên.</summary>
+        Private Shared Function CloneRow(r As DiffRow) As DiffRow
+            Return New DiffRow With {.Kind = r.Kind, .OldNo = r.OldNo, .NewNo = r.NewNo, .OldText = r.OldText, .NewText = r.NewText, .OldSegs = r.OldSegs, .NewSegs = r.NewSegs}
+        End Function
+
+        Private Shared Function HasMoved(res As DiffResult) As Boolean
+            For Each r As DiffRow In res.Rows
+                If r.Kind = RowKind.Moved Then Return True
+            Next
+            Return False
+        End Function
+
+        ''' <summary>Thử so khớp thẳng; nếu không thấy đoạn di chuyển thì trượt ranh giới đoạn xóa/thêm (End Sub, dòng trống bị khớp lệch) theo từng tổ hợp chiều rồi thử lại; không thấy thì trả về như cũ.</summary>
+        Private Shared Sub MarkMoves(res As DiffResult, opt As DiffOptions)
+            MarkMovesCore(res, opt)
+            If HasMoved(res) Then Return
+            Dim backup As List(Of DiffRow) = res.Rows.Select(Function(r) CloneRow(r)).ToList()
+            For Each combo As Boolean() In {New Boolean() {True, False}, New Boolean() {False, False}, New Boolean() {True, True}, New Boolean() {False, True}}
+                SlideBlocks(res.Rows, opt, combo(0), combo(1))
+                MarkMovesCore(res, opt)
+                If HasMoved(res) Then Return
+                res.Rows.Clear()
+                res.Rows.AddRange(backup.Select(Function(r) CloneRow(r)))
+            Next
+        End Sub
+
+        Private Shared Function IsPaired(r As DiffRow) As Boolean
+            Return r.Kind = RowKind.Same AndAlso r.OldNo > 0 AndAlso r.NewNo > 0
+        End Function
+
+        Private Shared Function Txt(r As DiffRow, isOld As Boolean) As String
+            Return If(isOld, r.OldText, r.NewText)
+        End Function
+
+        Private Shared Function No(r As DiffRow, isOld As Boolean) As Integer
+            Return If(isOld, r.OldNo, r.NewNo)
+        End Function
+
+        ''' <summary>Hàng một bên: bên isOld có số dòng và chữ, bên kia là dòng đệm.</summary>
+        Private Shared Function SideRow(kind As RowKind, isOld As Boolean, no As Integer, text As String) As DiffRow
+            Return If(isOld, New DiffRow With {.Kind = kind, .OldNo = no, .OldText = text}, New DiffRow With {.Kind = kind, .NewNo = no, .NewText = text})
+        End Function
+
+        ''' <summary>Hàng ghép: bên sIsOld lấy từ (sNo, sText), bên kia lấy từ (oNo, oText).</summary>
+        Private Shared Function PairRow(sIsOld As Boolean, sNo As Integer, sText As String, oNo As Integer, oText As String) As DiffRow
+            If sIsOld Then Return New DiffRow With {.Kind = RowKind.Same, .OldNo = sNo, .OldText = sText, .NewNo = oNo, .NewText = oText}
+            Return New DiffRow With {.Kind = RowKind.Same, .NewNo = sNo, .NewText = sText, .OldNo = oNo, .OldText = oText}
+        End Function
+
+        ''' <summary>Trượt hết cỡ mọi đoạn xóa (delDown: xuống/lên) và đoạn thêm (addDown) qua các dòng ghép giống dòng sát ranh giới; kết quả diff vẫn tương đương.</summary>
+        Private Shared Sub SlideBlocks(rows As List(Of DiffRow), opt As DiffOptions, delDown As Boolean, addDown As Boolean)
+            Dim i As Integer = 0
+            Do While i < rows.Count
+                Dim kind As RowKind = rows(i).Kind
+                If kind <> RowKind.Deleted AndAlso kind <> RowKind.Added Then
+                    i += 1
+                    Continue Do
+                End If
+                Dim a As Integer = i
+                Dim b As Integer = i
+                Do While b + 1 < rows.Count AndAlso rows(b + 1).Kind = kind
+                    b += 1
+                Loop
+                Dim isOld As Boolean = (kind = RowKind.Deleted)
+                Dim down As Boolean = If(isOld, delDown, addDown)
+                Dim slid As Integer = 0
+                If down Then
+                    Do While b + 1 < rows.Count AndAlso IsPaired(rows(b + 1)) AndAlso Key(Txt(rows(a), isOld), opt) = Key(Txt(rows(b + 1), isOld), opt)
+                        Dim s As DiffRow = rows(b + 1)
+                        Dim first As DiffRow = rows(a)
+                        Dim pair As DiffRow = PairRow(isOld, No(first, isOld), Txt(first, isOld), No(s, Not isOld), Txt(s, Not isOld))
+                        For k As Integer = a To b - 1
+                            rows(k) = rows(k + 1)
+                        Next
+                        rows(b) = SideRow(kind, isOld, No(s, isOld), Txt(s, isOld))
+                        rows.RemoveAt(b + 1)
+                        rows.Insert(a, pair)
+                        a += 1
+                        b += 1
+                        slid += 1
+                    Loop
+                    i = b + 1
+                Else
+                    Do While a - 1 >= 0 AndAlso IsPaired(rows(a - 1)) AndAlso Key(Txt(rows(b), isOld), opt) = Key(Txt(rows(a - 1), isOld), opt)
+                        Dim s As DiffRow = rows(a - 1)
+                        Dim last As DiffRow = rows(b)
+                        Dim pair As DiffRow = PairRow(isOld, No(last, isOld), Txt(last, isOld), No(s, Not isOld), Txt(s, Not isOld))
+                        For k As Integer = b To a + 1 Step -1
+                            rows(k) = rows(k - 1)
+                        Next
+                        rows(a) = SideRow(kind, isOld, No(s, isOld), Txt(s, isOld))
+                        rows.RemoveAt(a - 1)
+                        rows.Insert(b, pair)
+                        a -= 1
+                        b -= 1
+                        slid += 1
+                    Loop
+                    i = If(slid > 0, b + 2, b + 1)
+                End If
+            Loop
+        End Sub
+        Private Shared Sub MarkMovesCore(res As DiffResult, opt As DiffOptions)
+            Dim dl As New List(Of Integer)()
+            Dim al As New List(Of Integer)()
+            For i As Integer = 0 To res.Rows.Count - 1
+                If res.Rows(i).Kind = RowKind.Deleted Then dl.Add(i)
+                If res.Rows(i).Kind = RowKind.Added Then al.Add(i)
+            Next
+            If dl.Count < MinMoveLines OrElse al.Count < MinMoveLines Then Return
+            Dim dk(dl.Count - 1) As String
+            Dim ak(al.Count - 1) As String
+            Dim index As New Dictionary(Of String, List(Of Integer))()
+            For j As Integer = 0 To al.Count - 1
+                ak(j) = Key(res.Rows(al(j)).NewText, opt)
+                If ak(j).Trim().Length = 0 Then Continue For
+                Dim lst As List(Of Integer) = Nothing
+                If Not index.TryGetValue(ak(j), lst) Then
+                    lst = New List(Of Integer)()
+                    index(ak(j)) = lst
+                End If
+                lst.Add(j)
+            Next
+            For i As Integer = 0 To dl.Count - 1
+                dk(i) = Key(res.Rows(dl(i)).OldText, opt)
+            Next
+            Dim usedD(dl.Count - 1) As Boolean
+            Dim usedA(al.Count - 1) As Boolean
+
+            Do
+                Dim bestI As Integer = -1, bestJ As Integer = -1, bestLen As Integer = 0, bestCnt As Integer = 0
+                For i As Integer = 0 To dl.Count - 1
+                    If usedD(i) OrElse dk(i).Trim().Length = 0 Then Continue For
+                    Dim cands As List(Of Integer) = Nothing
+                    If Not index.TryGetValue(dk(i), cands) Then Continue For
+                    For Each j As Integer In cands
+                        If usedA(j) Then Continue For
+                        Dim len As Integer = 0, cnt As Integer = 0
+                        Do While i + len < dl.Count AndAlso j + len < al.Count AndAlso Not usedD(i + len) AndAlso Not usedA(j + len) AndAlso dk(i + len) = ak(j + len)
+                            If len > 0 Then
+                                If res.Rows(dl(i + len)).OldNo <> res.Rows(dl(i + len - 1)).OldNo + 1 Then Exit Do
+                                If res.Rows(al(j + len)).NewNo <> res.Rows(al(j + len - 1)).NewNo + 1 Then Exit Do
+                            End If
+                            If dk(i + len).Trim().Length > 0 Then cnt += 1
+                            len += 1
+                        Loop
+                        If cnt > bestCnt Then
+                            bestCnt = cnt : bestI = i : bestJ = j : bestLen = len
+                        End If
+                    Next
+                Next
+                If bestCnt < MinMoveLines Then Exit Do
+                For k As Integer = 0 To bestLen - 1
+                    usedD(bestI + k) = True
+                    usedA(bestJ + k) = True
+                    res.Rows(dl(bestI + k)).Kind = RowKind.Moved
+                    res.Rows(al(bestJ + k)).Kind = RowKind.Moved
+                Next
+            Loop
         End Sub
 
         Private NotInheritable Class CoreRow
@@ -140,6 +306,7 @@ Namespace Core
 
         Private Shared Function Key(line As String, opt As DiffOptions) As String
             Dim k As String = line
+            If opt Is Nothing Then Return k
             If opt.IgnoreSpace Then k = k.Trim()
             If opt.IgnoreCase Then k = k.ToLowerInvariant()
             Return k
@@ -239,6 +406,7 @@ Namespace Core
             Next
             AddBlankRows(res, oldLines, newLines, restOld, restNew)
 
+            MarkMoves(res, opt)
             Summarize(res)
             Return res
         End Function

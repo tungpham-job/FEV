@@ -329,6 +329,7 @@ Namespace Core
             Add("Sau", "次へ")
             Add("Cuối", "末尾")
             Add("Chỉ hiện dòng khác", "差分行のみ表示")
+            Add("Di chuyển", "移動")
             Add("Bỏ qua", "無視")
             Add("Khoảng trắng đầu/cuối", "行頭・行末の空白")
             Add("Hoa thường", "大文字小文字")

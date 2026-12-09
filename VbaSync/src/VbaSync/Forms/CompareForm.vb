@@ -45,6 +45,7 @@ Namespace Forms
         Private _view As DiffView
         Private _nav As DiffNavBar
         Private _legMod As LegendItem
+        Private _legMov As LegendItem
         Private _legAdd As LegendItem
         Private _legDel As LegendItem
         Private _lblMsg As Label
@@ -360,9 +361,11 @@ Namespace Forms
             leg.Controls.Add(_legMod)
             leg.Controls.Add(_legAdd)
             leg.Controls.Add(_legDel)
+            _legMov = New LegendItem(DiffColors.IconMov, DiffColors.MovBack, DiffColors.MovIcon, "Di chuyển")
+            leg.Controls.Add(_legMov)
 
             _lblMsg = NewLabel("", MsgGreen)
-            _legDel.Margin = New Padding(0)
+            _legMov.Margin = New Padding(0)
 
             t.Controls.Add(_lblMsg, 0, 0)
             t.Controls.Add(leg, 2, 0)
@@ -576,6 +579,7 @@ Namespace Forms
             _legMod.Count = res.ModifiedCount
             _legAdd.Count = res.AddedCount
             _legDel.Count = res.DeletedCount
+            _legMov.Count = res.MovedCount
             _view.SetInfo(Loc.T(If(hasOld, "Lines: " & res.Rows.Where(Function(r) r.OldNo > 0).Count() & " · " & OldFormat, "Không có trong file VBA")),
                           Loc.T(If(hasNew, "Lines: " & res.Rows.Where(Function(r) r.NewNo > 0).Count() & " · " & newFormat, newFormat)))
 
@@ -606,6 +610,7 @@ Namespace Forms
             _legMod.Count = res.ModifiedCount
             _legAdd.Count = res.AddedCount
             _legDel.Count = res.DeletedCount
+            _legMov.Count = res.MovedCount
             _view.SetInfo(Loc.T(If(it.Status <> CmpStatus.OnlyB, "Lines: " & it.LinesA, "Không có trong file này")),
                           Loc.T(If(it.Status <> CmpStatus.OnlyA, "Lines: " & it.LinesB, "Không có trong file này")))
 
