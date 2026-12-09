@@ -29,7 +29,7 @@ Namespace Controls
         Public ReadOnly DisabledFore As Color = Pick("#6B7280", "#68757A")
         Public ReadOnly Green As Color = Pick("#1B7A4A", "#2FA36B")
         Public ReadOnly Blue As Color = Pick("#0B5CAD", "#3B86D1")
-        Public ReadOnly Orange As Color = Pick("#9A4B00", "#C9731A")
+        Public ReadOnly Orange As Color = Pick("#C4650A", "#E48D2B")
         ''' <summary>Nút đang chọn (Excel, Tất cả, Lưu, tab...).</summary>
         Public ReadOnly Dark As Color = Pick("#143D36", "#2E7D68")
         Public ReadOnly RowLine As Color = Pick("#EDF0F4", "#293234")
