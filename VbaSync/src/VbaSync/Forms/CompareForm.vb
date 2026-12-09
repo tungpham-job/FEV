@@ -42,6 +42,7 @@ Namespace Forms
         Private _lblHunk As Label
         Private _chkOnly As CheckBox
         Private _btnRefresh As RoundButton
+        Private _btnExport As RoundButton
         Private _view As DiffView
         Private _nav As DiffNavBar
         Private _legMod As LegendItem
@@ -196,6 +197,9 @@ Namespace Forms
             _btnRefresh.Width = 120
             _btnRefresh.Margin = New Padding(13, 0, 0, 0)
             _lblPos.Margin = New Padding(14, 8, 14, 0)
+            _btnExport = NewButton("Xuất HTML")
+            _btnExport.Margin = New Padding(0, 0, 13, 0)
+            right.Controls.Add(_btnExport)
             right.Controls.Add(_btnPrevFile)
             right.Controls.Add(_lblPos)
             right.Controls.Add(_btnNextFile)
@@ -210,6 +214,7 @@ Namespace Forms
             AddHandler _btnLast.Click, Sub() _view.GoLast()
             AddHandler _chkOnly.CheckedChanged, Sub() _view.OnlyDiff = _chkOnly.Checked
             AddHandler _btnRefresh.Click, Sub() LoadLive(False)
+            AddHandler _btnExport.Click, Sub() ExportReport()
             AddHandler _btnPrevFile.Click, Sub() MoveFile(-1)
             AddHandler _btnNextFile.Click, Sub() MoveFile(1)
             Return t
@@ -537,7 +542,7 @@ Namespace Forms
 
         Private Sub SetBusy(busy As Boolean)
             _busy = busy
-            For Each b As RoundButton In {_btnRefresh, _btnOpenNew, _btnFirst, _btnPrev, _btnNext, _btnLast, _btnPrevFile, _btnNextFile}
+            For Each b As RoundButton In {_btnRefresh, _btnExport, _btnOpenNew, _btnFirst, _btnPrev, _btnNext, _btnLast, _btnPrevFile, _btnNextFile}
                 b.Enabled = Not busy
             Next
             _chkOnly.Enabled = Not busy
@@ -801,6 +806,52 @@ Namespace Forms
             Dim text As String = If(isOn, "File này đang được chọn để import", "File này không chọn để import")
             If note.Length > 0 Then text &= " · " & note
             SetMessage(text, Not isOn)
+        End Sub
+
+        Private Shared Function WrittenAt(path As String) As DateTime?
+            Try
+                If File.Exists(path) Then Return File.GetLastWriteTime(path)
+            Catch ex As Exception
+                AppData.Log("Không đọc được LastWriteTime của " & path & ": " & ex.Message)
+            End Try
+            Return Nothing
+        End Function
+
+        ''' <summary>Xuất file đang xem thành báo cáo HTML (theo các ô Bỏ qua đang chọn).</summary>
+        Private Sub ExportReport()
+            If _busy OrElse _list.Count = 0 Then Return
+            Dim en As FileEntry = Current
+            Dim opt As DiffOptions = IgnoreOptions()
+            Dim res As DiffResult = DiffEngine.Compare(_lastOld, _lastNew, opt)
+            Dim rf As New ReportFile With {
+                .Name = en.Name, .TypeName = en.TypeName, .Result = res,
+                .LinesA = res.Rows.Where(Function(r) r.OldNo > 0).Count(), .LinesB = res.Rows.Where(Function(r) r.NewNo > 0).Count()
+            }
+            Dim info As New ReportInfo With {.IgnoreNote = ReportBuilder.DescribeIgnore(opt)}
+            If _twoFile Then
+                Dim st As CmpStatus = _pair(en.Name).Status
+                rf.StatusNote = If(st = CmpStatus.OnlyA, "Chỉ có ở A", If(st = CmpStatus.OnlyB, "Chỉ có ở B", ""))
+                info.NameA = IO.Path.GetFileName(_filePath)
+                info.DirA = IO.Path.GetDirectoryName(_filePath)
+                info.TimeA = WrittenAt(_filePath)
+                info.NameB = IO.Path.GetFileName(_fileB)
+                info.DirB = IO.Path.GetDirectoryName(_fileB)
+                info.TimeB = WrittenAt(_fileB)
+            Else
+                Dim newPath As String = IO.Path.Combine(_dirPath, en.Name)
+                info.CaptionA = "Cũ · code trong file VBA"
+                info.NameA = IO.Path.GetFileName(_filePath)
+                info.DirA = IO.Path.GetDirectoryName(_filePath)
+                info.TimeA = WrittenAt(_filePath)
+                info.CaptionB = "Mới · file trong thư mục code"
+                info.NameB = en.Name
+                info.DirB = _dirPath
+                info.TimeB = WrittenAt(newPath)
+                If Not File.Exists(newPath) Then rf.StatusNote = "Không có file"
+            End If
+            Dim html As String = ReportBuilder.Build(info, New List(Of ReportFile) From {rf})
+            Dim saved As String = ReportSaver.Save(Me, IO.Path.GetFileNameWithoutExtension(en.Name), html)
+            If saved IsNot Nothing Then SetMessage("Đã xuất báo cáo: " & saved)
         End Sub
 
         Private Sub OpenNewFile()

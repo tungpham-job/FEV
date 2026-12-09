@@ -37,6 +37,7 @@ Namespace Forms
         Private _btnSwap As RoundButton
         Private _btnRefreshNone As RoundButton
         Private _btnDiff As RoundButton
+        Private _btnExport As RoundButton
         Private _txtSearch As TextBox
         Private _grid As DataGridView
         Private _fAll As FilterButton
@@ -215,6 +216,9 @@ Namespace Forms
             }
             left.Controls.Add(box)
             left.Controls.Add(_btnDiff)
+            _btnExport = NewButton("Xuất HTML")
+            _btnExport.Margin = New Padding(8, 0, 0, 0)
+            left.Controls.Add(_btnExport)
 
             Dim modSt As StatusStyle = StatusStyle.Of(FileStatus.Modified)
             Dim newSt As StatusStyle = StatusStyle.Of(FileStatus.NewFile)
@@ -238,6 +242,7 @@ Namespace Forms
             AddHandler _fA.Click, Sub() SetFilter(CmpStatus.OnlyA)
             AddHandler _fB.Click, Sub() SetFilter(CmpStatus.OnlyB)
             AddHandler _btnDiff.Click, Sub() OpenDiff()
+            AddHandler _btnExport.Click, Sub() ExportReport()
             AddHandler _txtSearch.TextChanged, Sub() RefreshGrid()
             Return t
         End Function
@@ -324,6 +329,7 @@ Namespace Forms
             _btnDiff.Enabled = canDiff
             _btnDiff.Kind = If(canDiff, ButtonKind.Dark, ButtonKind.Normal)
             _btnDiff.BoldText = canDiff
+            _btnExport.Enabled = Not _busy AndAlso _items.Any(Function(x) x.Status <> CmpStatus.Same)
         End Sub
 
         Private Sub SetMessage(text As String, Optional alert As Boolean = False)
@@ -611,6 +617,45 @@ Namespace Forms
                                       TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine)
             End If
             e.Handled = True
+        End Sub
+
+        Private Shared Function WrittenAt(path As String) As DateTime?
+            Try
+                If IO.File.Exists(path) Then Return IO.File.GetLastWriteTime(path)
+            Catch ex As Exception
+                AppData.Log("Không đọc được LastWriteTime của " & path & ": " & ex.Message)
+            End Try
+            Return Nothing
+        End Function
+
+        ''' <summary>Xuất mọi component khác nhau thành một báo cáo HTML (dùng các ô Bỏ qua đã lưu).</summary>
+        Private Sub ExportReport()
+            If _busy OrElse _items.Count = 0 Then Return
+            Dim s As AppSettings = AppSettings.Current
+            Dim opt As New DiffOptions With {.IgnoreSpace = s.IgnoreSpace, .IgnoreCase = s.IgnoreCase, .IgnoreBlank = s.IgnoreBlank}
+            Dim html As String
+            Cursor = Cursors.WaitCursor
+            Try
+                Dim files As New List(Of ReportFile)()
+                For Each it As CompareItem In _items
+                    If it.Status = CmpStatus.Same Then Continue For
+                    files.Add(New ReportFile With {
+                        .Name = it.Name, .TypeName = it.TypeName, .LinesA = it.LinesA, .LinesB = it.LinesB,
+                        .StatusNote = If(it.Status = CmpStatus.OnlyA, "Chỉ có ở A", If(it.Status = CmpStatus.OnlyB, "Chỉ có ở B", "")),
+                        .Result = DiffEngine.Compare(it.TextA, it.TextB, opt)
+                    })
+                Next
+                Dim info As New ReportInfo With {
+                    .NameA = IO.Path.GetFileName(_fileA), .DirA = IO.Path.GetDirectoryName(_fileA), .TimeA = WrittenAt(_fileA),
+                    .NameB = IO.Path.GetFileName(_fileB), .DirB = IO.Path.GetDirectoryName(_fileB), .TimeB = WrittenAt(_fileB),
+                    .IgnoreNote = ReportBuilder.DescribeIgnore(opt)
+                }
+                html = ReportBuilder.Build(info, files)
+            Finally
+                Cursor = Cursors.Default
+            End Try
+            Dim saved As String = ReportSaver.Save(FindForm(), IO.Path.GetFileNameWithoutExtension(_fileA), html)
+            If saved IsNot Nothing Then SetMessage("Đã xuất báo cáo: " & saved)
         End Sub
 
         Private Sub OpenDiff()
