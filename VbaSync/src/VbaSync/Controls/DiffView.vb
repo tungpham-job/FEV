@@ -22,7 +22,7 @@ Namespace Controls
     Friend Class DiffView
         Inherits Control
 
-        Private Const RowH As Integer = 20
+        Private Const HeaderH As Integer = 24
         Private Const NumW As Integer = 46
         Private Const IconW As Integer = 26
         Private Const Gap As Integer = 6
@@ -35,8 +35,12 @@ Namespace Controls
 
         Private ReadOnly _vbar As New VScrollBar()
         Private ReadOnly _hbar As New HScrollBar()
-        Private ReadOnly _code As New Font("Consolas", 10.0F)
-        Private ReadOnly _icon As New Font("Segoe UI Symbol", 8.5F)
+        Private _fontSize As Single = 10.0F
+        Private _code As New Font("Consolas", 10.0F)
+        Private _icon As New Font("Segoe UI Symbol", 8.5F)
+        Private ReadOnly _info As New Font("Arial", 9.0F)
+        Private _oldInfo As String = ""
+        Private _newInfo As String = ""
         Private _rows As List(Of DiffRow) = New List(Of DiffRow)
         Private _hunks As List(Of DiffHunk) = New List(Of DiffHunk)
         Private ReadOnly _vis As New List(Of Integer)
@@ -65,6 +69,35 @@ Namespace Controls
         End Sub
 
 #Region "Dữ liệu"
+
+        Private ReadOnly Property RowH As Integer
+            Get
+                Return Math.Max(16, _code.Height + 3)
+            End Get
+        End Property
+
+        ''' <summary>Dòng thông tin (kiểu xuống dòng, encoding) hiện ở góc trên trái của khung Cũ và Mới.</summary>
+        Public Sub SetInfo(oldInfo As String, newInfo As String)
+            _oldInfo = oldInfo
+            _newInfo = newInfo
+            Invalidate()
+        End Sub
+
+        Private Sub ChangeFontSize(delta As Single)
+            Dim size As Single = Math.Max(7.0F, Math.Min(24.0F, _fontSize + delta))
+            If size = _fontSize Then Return
+            Dim keepRow As Integer = TopRow
+            _fontSize = size
+            _code.Dispose()
+            _icon.Dispose()
+            _code = New Font("Consolas", size)
+            _icon = New Font("Segoe UI Symbol", size * 0.85F)
+            _barW = -1
+            _maxW = MeasureWidest()
+            UpdateBars()
+            ScrollToRow(keepRow, False)
+            Invalidate()
+        End Sub
 
         Public ReadOnly Property Rows As List(Of DiffRow)
             Get
@@ -156,7 +189,7 @@ Namespace Controls
 
         Private ReadOnly Property ContentHeight As Integer
             Get
-                Return Math.Max(RowH, Height - 2 - _hbar.Height)
+                Return Math.Max(RowH, Height - 2 - _hbar.Height - HeaderH)
             End Get
         End Property
 
@@ -194,7 +227,7 @@ Namespace Controls
         Protected Overrides Sub OnLayout(levent As LayoutEventArgs)
             MyBase.OnLayout(levent)
             Dim vw As Integer = _vbar.Width, hh As Integer = _hbar.Height
-            _vbar.SetBounds(Width - 1 - vw, 1, vw, Height - 2 - hh)
+            _vbar.SetBounds(Width - 1 - vw, 1 + HeaderH, vw, Height - 2 - hh - HeaderH)
             _hbar.SetBounds(1, Height - 1 - hh, Width - 2 - vw, hh)
             UpdateBars()
         End Sub
@@ -269,6 +302,12 @@ Namespace Controls
         End Sub
 
         Protected Overrides Sub OnMouseWheel(e As MouseEventArgs)
+            ' Ctrl + cuộn: đổi cỡ chữ của cả hai khung
+            If (ModifierKeys And Keys.Control) = Keys.Control Then
+                ChangeFontSize(Math.Sign(e.Delta))
+                MyBase.OnMouseWheel(e)
+                Return
+            End If
             Dim steps As Integer = -Math.Sign(e.Delta) * 3
             If (ModifierKeys And Keys.Shift) = Keys.Shift Then
                 _hbar.Value = Clamp(_hbar, _hbar.Value + steps * 40)
@@ -321,18 +360,20 @@ Namespace Controls
             Dim rightX As Integer = 1 + pw + Gap
 
             Using b As New SolidBrush(GutterBack)
-                g.FillRectangle(b, 1 + pw, 1, Gap, ContentHeight)
+                g.FillRectangle(b, 1 + pw, 1, Gap, ContentHeight + HeaderH)
             End Using
 
             Dim top As Integer = Math.Min(_vbar.Value, Math.Max(_vis.Count - 1, 0))
             Dim count As Integer = Math.Min(_vis.Count - top, ContentHeight \ RowH + 1)
             Dim hasCur As Boolean = _cur >= 0 AndAlso _cur < _hunks.Count
-            g.SetClip(New Rectangle(1, 1, Width - 2 - _vbar.Width, ContentHeight))
+            DrawHeader(g, 0, 1, pw, _oldInfo)
+            DrawHeader(g, 1, rightX, pw, _newInfo)
+            g.SetClip(New Rectangle(1, 1 + HeaderH, Width - 2 - _vbar.Width, ContentHeight))
 
             For i As Integer = 0 To count - 1
                 Dim rowIdx As Integer = _vis(top + i)
                 Dim row As DiffRow = _rows(rowIdx)
-                Dim y As Integer = 1 + i * RowH
+                Dim y As Integer = 1 + HeaderH + i * RowH
                 Dim isCur As Boolean = hasCur AndAlso rowIdx >= _hunks(_cur).First AndAlso rowIdx <= _hunks(_cur).Last
                 DrawPane(g, row, 0, 1, pw, y, isCur)
                 DrawPane(g, row, 1, rightX, pw, y, isCur)
@@ -350,6 +391,17 @@ Namespace Controls
             Using p As New Pen(Palette.Line)
                 g.DrawRectangle(p, 0, 0, Width - 1, Height - 1)
             End Using
+        End Sub
+
+        Private Sub DrawHeader(g As Graphics, side As Integer, x As Integer, w As Integer, info As String)
+            Using b As New SolidBrush(ColorTranslator.FromHtml("#F6F7F9"))
+                g.FillRectangle(b, x, 1, w, HeaderH)
+            End Using
+            Using p As New Pen(Palette.Line)
+                g.DrawLine(p, x, HeaderH, x + w, HeaderH)
+            End Using
+            TextRenderer.DrawText(g, If(side = 0, "Cũ: ", "Mới: ") & info, _info, New Rectangle(x + 8, 1, w - 12, HeaderH - 1), Palette.Muted,
+                                  TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis)
         End Sub
 
         Private Sub DrawPane(g As Graphics, row As DiffRow, side As Integer, x As Integer, w As Integer, y As Integer, isCur As Boolean)
@@ -426,6 +478,7 @@ Namespace Controls
             If disposing Then
                 _code.Dispose()
                 _icon.Dispose()
+                _info.Dispose()
             End If
             MyBase.Dispose(disposing)
         End Sub

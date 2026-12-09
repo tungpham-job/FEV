@@ -46,7 +46,6 @@ Namespace Forms
         Private _legAdd As LegendItem
         Private _legDel As LegendItem
         Private _lblMsg As Label
-        Private _lblFormat As Label
 
         Public Sub New(entries As List(Of FileEntry), start As FileEntry, filePath As String, dirPath As String, excel As Boolean)
             _list = entries.Where(Function(x) x.Status <> FileStatus.Unchanged).ToList()
@@ -55,7 +54,7 @@ Namespace Forms
             _dirPath = dirPath
             _importKind = If(excel, ButtonKind.Green, ButtonKind.Blue)
 
-            Text = "So sánh code"
+            Text = "Compare"
             Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
             Font = New Font("Arial", 9.75F)
@@ -255,15 +254,14 @@ Namespace Forms
         End Function
 
         Private Function BuildFooter() As Control
-            Dim t As TableLayoutPanel = NewTable(4)
+            Dim t As TableLayoutPanel = NewTable(3)
             t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-            t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
 
             Dim leg As New FlowLayoutPanel() With {
                 .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink, .WrapContents = False,
-                .BackColor = Color.Transparent, .Margin = New Padding(0), .Anchor = AnchorStyles.Left
+                .BackColor = Color.Transparent, .Margin = New Padding(0), .Anchor = AnchorStyles.Right
             }
             _legMod = New LegendItem(DiffColors.IconMod, DiffColors.ModBack, DiffColors.ModIcon, "Đã sửa")
             _legAdd = New LegendItem(DiffColors.IconAdd, DiffColors.AddBack, DiffColors.AddIcon, "Thêm")
@@ -273,14 +271,10 @@ Namespace Forms
             leg.Controls.Add(_legDel)
 
             _lblMsg = NewLabel("", MsgGreen)
-            _lblMsg.Anchor = AnchorStyles.Right
-            _lblMsg.Margin = New Padding(0, 0, 24, 0)
-            _lblFormat = NewLabel("", Palette.Muted)
-            _lblFormat.Anchor = AnchorStyles.Right
+            _legDel.Margin = New Padding(0)
 
-            t.Controls.Add(leg, 0, 0)
-            t.Controls.Add(_lblMsg, 2, 0)
-            t.Controls.Add(_lblFormat, 3, 0)
+            t.Controls.Add(_lblMsg, 0, 0)
+            t.Controls.Add(leg, 2, 0)
             Return t
         End Function
 
@@ -429,7 +423,7 @@ Namespace Forms
             _legMod.Count = res.ModifiedCount
             _legAdd.Count = res.AddedCount
             _legDel.Count = res.DeletedCount
-            _lblFormat.Text = If(hasOld, "Cũ: " & OldFormat & "   |   ", "") & "Mới: " & newFormat
+            _view.SetInfo(If(hasOld, OldFormat, "Không có trong file VBA"), newFormat)
 
             _lblPos.Text = "File " & (_index + 1) & " / " & _list.Count
             UpdateNavState()

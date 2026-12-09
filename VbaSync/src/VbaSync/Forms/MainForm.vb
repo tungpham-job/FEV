@@ -31,6 +31,7 @@ Namespace Forms
         Private _btnExcel As RoundButton
         Private _btnCad As RoundButton
         Private _btnSettings As RoundButton
+        Private _lblTitle As Label
         Private _cardFile As CardPanel
         Private _cardDir As CardPanel
         Private _btnFileChange As RoundButton
@@ -141,10 +142,8 @@ Namespace Forms
                 t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
             Next
 
-            Dim title As Label = NewLabel("VbaSync", Palette.Ink, 13.5F, True)
-            title.Margin = New Padding(0, 0, 12, 0)
-            t.Controls.Add(title, 0, 0)
-            t.Controls.Add(NewLabel("Đồng bộ code VBA", Palette.Muted), 1, 0)
+            _lblTitle = NewLabel("Đồng bộ code Excel VBA", Palette.Ink, 13.5F, True)
+            t.Controls.Add(_lblTitle, 0, 0)
 
             _btnExcel = NewButton("Excel", ButtonKind.Dark)
             _btnCad = NewButton("CAD")
@@ -906,6 +905,7 @@ Namespace Forms
 
         Private Sub LoadMode(excel As Boolean)
             _excelMode = excel
+            _lblTitle.Text = If(excel, "Đồng bộ code Excel VBA", "Đồng bộ code CAD VBA")
             _btnExcel.Kind = If(excel, ButtonKind.Dark, ButtonKind.Normal)
             _btnCad.Kind = If(excel, ButtonKind.Normal, ButtonKind.Dark)
             _cardFile.AccentColor = If(excel, Palette.Green, Palette.Blue)
