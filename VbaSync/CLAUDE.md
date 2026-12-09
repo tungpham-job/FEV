@@ -33,11 +33,12 @@ Kích thước mockup 1200×760. Link bên trong các file `.dc.html` còn trỏ
 
 Nền `#EEF1F0`, khung trắng bo góc. Từ trên xuống:
 1. Tiêu đề `VbaSync`, phụ đề `Đồng bộ code VBA`, bên phải: `Excel` / `CAD` (nút đang chọn nền `#143D36`), `Cài đặt`.
-2. Hai thẻ hai phía: trái `File VBA` (viền trên xanh lá `#1B7A4A` khi chọn Excel, xanh dương `#0B5CAD` khi chọn CAD), phải `Thư mục code` (viền trên cam `#9A4B00` ở cả hai chế độ; đã đổi so với mockup, mockup vẫn là xanh dương), mỗi thẻ có tên và đường dẫn. Thẻ trái có nút `Đổi ▾`, thẻ phải có `Mở` và `Đổi ▾`. Ở giữa: `Export →` (`#0B5CAD`), `← Import (n)` (`#9A4B00`).
+2. Hai thẻ hai phía: trái `File VBA` (viền trên xanh lá `#1B7A4A` khi chọn Excel, xanh dương `#0B5CAD` khi chọn CAD), phải `Thư mục code` (viền trên cam `#9A4B00` ở cả hai chế độ; đã đổi so với mockup, mockup vẫn là xanh dương), mỗi thẻ có tên và đường dẫn. Thẻ trái có nút `Đổi ▾`, thẻ phải có `Mở` và `Đổi ▾`. Ở giữa, căn giữa hai thẻ: `Export →` (cam `#9A4B00`), `← Import (n)` (cùng màu thẻ File VBA: xanh lá khi Excel, xanh dương khi CAD).
 3. Dải cảnh báo hồng khi có file xung đột, kèm `So sánh ngay`. Ẩn khi không có.
-4. `Chọn file đã sửa`, `Chọn tất cả`, `Bỏ chọn`. Bên phải: `⟳ Làm mới`, ô tìm tên file, `Xem khác biệt`.
+4. `Chọn file đã sửa`, `Chọn tất cả`, `Bỏ chọn`.
 5. ListView: checkbox | Tên file | Loại | Trạng thái (nhãn màu) | Sửa lúc | Dòng.
-6. Dưới cùng: số lượng Tất cả / Đã sửa / Mới / Xung đột dạng chữ (chỉ để thông báo, không bấm được, không lọc), thông báo trạng thái, checkbox `Backup trước khi import` (mặc định bật), `Khôi phục backup`, `Xem log`.
+5b. Hàng lọc dưới danh sách. Trái: `↻ Làm mới`, ô tìm tên file, `Xem khác biệt`. Phải: bốn nút lọc Tất cả / Đã sửa / Mới / Xung đột kèm số đếm (bấm để lọc, kết hợp với ô tìm; tick được giữ khi lọc và làm mới).
+6. Dưới cùng: thông báo trạng thái, checkbox `Backup trước khi import` (mặc định bật), `Khôi phục backup`, `Xem log`.
 
 Hành vi:
 - `Đổi ▾` trên mỗi thẻ: danh sách gần đây (nhớ cặp file và thư mục code) và `Chọn khác...`.
@@ -57,13 +58,14 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 |---|---|---|---|
 | Không đổi | Không đổi | Không đổi | xám / trắng |
 | Đổi | Không đổi | Đã sửa | cam |
-| Không đổi | Đổi | Cần export lại (chưa có trong mockup) | đề xuất: tím |
-| Đổi | Đổi, hai bên khác nhau | Xung đột | đỏ |
+| Không đổi | Đổi | (không phát hiện, xem bên dưới) | |
+| Đổi | Đổi, hai bên khác nhau | (không phát hiện, xem bên dưới) | |
 | Chỉ có trong thư mục | không có | Mới | xanh dương |
+| Có trong manifest, mất trong thư mục | | Đã xóa | xám |
 
-- Hai bên cùng đổi nhưng giống nhau: coi là Không đổi và cập nhật manifest.
+- Giai đoạn 3 chỉ so thư mục với manifest. Không đọc code trong Excel/CAD để phát hiện thay đổi (hash vbaProject.bin đổi sau mỗi lần lưu nên báo sai), nên không có trạng thái "Cần export lại" và "Xung đột" chưa được phát hiện (nút lọc Xung đột luôn 0).
 - `Chọn file đã sửa` chọn Đã sửa và Mới, không chọn Xung đột.
-- Chưa quyết định: xử lý khi component bị xóa ở một bên.
+- Component bị xóa trong thư mục: hiện dòng cảnh báo "Đã xóa", không tự xóa trong Excel/CAD.
 - Chuẩn hóa xuống dòng và dòng trống thừa (đầu code `.frm`, cuối file) trước khi tính SHA256.
 
 ## Cửa sổ so sánh (mockup `Compare.dc.html`: kiểu Compare của Notepad++, phong cách C)
@@ -93,8 +95,8 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 3. Module, Class, UserForm: đổi tên và xóa component cũ rồi import (tránh sinh `Module11`).
 4. Document module: không xóa/import. Thay nội dung bằng `DeleteLines` + `AddFromString`, bỏ phần header của `.cls`.
 5. File Xung đột: hỏi xác nhận.
-6. Cảnh báo ký tự không lưu được trong CP932 (ví dụ tiếng Việt có dấu).
-7. Lưu, cập nhật manifest, ghi log.
+6. File trong thư mục có thể là CP932 hoặc UTF-8 (tự nhận biết); khi import đổi sang CP932 + CRLF. Cảnh báo ký tự không lưu được trong CP932 (ví dụ tiếng Việt có dấu), ký tự đó thành `?`.
+7. Lưu, cập nhật manifest, ghi log. Backup gồm file Excel và manifest; `Khôi phục backup` ghi đè cả hai và backup trạng thái hiện tại trước. Chưa kiểm tra compile VBA sau import.
 
 ## CAD (.dvb): CHƯA KIỂM CHỨNG
 - Giả định ứng dụng là BricsCAD, cần người dùng xác nhận.
@@ -114,12 +116,10 @@ End Sub
 - Dự phòng: tool import xong, người dùng tự bấm Save trong VBA IDE.
 
 ## Chưa quyết định (hỏi người dùng trước khi làm phần liên quan)
-- Thư mục lưu backup và số bản giữ lại (giai đoạn 4).
+- (đã chốt) Backup: thư mục con `.vbasync_backup\yyyyMMdd_HHmmss\` trong thư mục code; số bản giữ lại mặc định 10, sau này chỉnh được ở `Cài đặt`.
 - Tên file manifest (giai đoạn 2).
 - Nơi lưu danh sách gần đây và log (giai đoạn 1–2).
 - Nội dung màn hình `Cài đặt`.
-- Màu và cách hiển thị trạng thái "Cần export lại", gồm cả số đếm ở dòng dưới cùng (giai đoạn 3).
-- Xử lý khi component bị xóa ở một bên (giai đoạn 3).
 - Có được dùng thư viện DiffPlex không (giai đoạn 5).
 - Ứng dụng CAD có phải BricsCAD không (giai đoạn 6).
 

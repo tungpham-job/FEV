@@ -34,8 +34,25 @@ Namespace Core
             Return String.Join(vbCrLf, lines) & vbCrLf
         End Function
 
+        Private Shared ReadOnly StrictUtf8 As New UTF8Encoding(False, True)
+
+        ''' <summary>File export từ Excel là CP932, nhưng file do Claude Code hay trình soạn thảo khác ghi có thể là UTF-8.</summary>
+        Public Shared Function DecodeText(bytes As Byte()) As String
+            Dim ascii As Boolean = True
+            For Each b As Byte In bytes
+                If b > 127 Then ascii = False : Exit For
+            Next
+            If Not ascii Then
+                Try
+                    Return StrictUtf8.GetString(bytes).TrimStart(ChrW(&HFEFF))
+                Catch ex As DecoderFallbackException
+                End Try
+            End If
+            Return Cp932.GetString(bytes)
+        End Function
+
         Public Shared Function ReadNormalized(path As String) As String
-            Dim text As String = Cp932.GetString(File.ReadAllBytes(path))
+            Dim text As String = DecodeText(File.ReadAllBytes(path))
             Dim isForm As Boolean = String.Equals(IO.Path.GetExtension(path), ".frm", StringComparison.OrdinalIgnoreCase)
             Return Normalize(text, isForm)
         End Function

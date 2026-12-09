@@ -115,6 +115,141 @@ Namespace Hosts
             Return result
         End Function
 
+        Public Function Import(filePath As String, workDir As String, items As List(Of ImportItem), progress As Action(Of String),
+                               Optional passwordProvider As Func(Of Integer, String) = Nothing) As String _
+            Implements IVbaHost.Import
+
+            If Not File.Exists(filePath) Then
+                Throw New HostException("Không tìm thấy file: " & filePath)
+            End If
+            CheckNotOpenElsewhere(filePath)
+            Directory.CreateDirectory(workDir)
+            Dim copyPath As String = Path.Combine(workDir, Path.GetFileName(filePath))
+            File.Copy(filePath, copyPath, True)
+
+            Dim xl As Object = Nothing
+            Dim wbs As Object = Nothing
+            Dim wb As Object = Nothing
+            Dim proj As Object = Nothing
+            Dim comps As Object = Nothing
+            Dim pid As Integer = 0
+
+            Try
+                progress("Đang mở Excel")
+                Try
+                    xl = CreateObject("Excel.Application")
+                Catch ex As Exception
+                    Throw New HostException("Không khởi tạo được Excel. Máy đã cài Excel chưa?" & vbCrLf & ex.Message)
+                End Try
+                pid = GetPid(xl)
+
+                xl.Visible = False
+                xl.DisplayAlerts = False
+                xl.AutomationSecurity = msoAutomationSecurityForceDisable
+                xl.EnableEvents = False
+
+                progress("Đang mở bản sao tạm của file")
+                Try
+                    wbs = xl.Workbooks
+                    wb = wbs.Open(copyPath, 0, False)
+                Catch ex As Exception
+                    Throw New HostException("Không mở được file bằng Excel (file hỏng, hoặc đặt mật khẩu mở file)." & vbCrLf & ex.Message)
+                End Try
+
+                Try
+                    proj = wb.VBProject
+                    Dim unused As Integer = CInt(proj.Protection)
+                Catch ex As Exception
+                    Throw New HostException(
+                        "Chưa cho phép truy cập project VBA từ bên ngoài." & vbCrLf &
+                        "Trong Excel: File > Options > Trust Center > Trust Center Settings > Macro Settings, " &
+                        "bật 'Trust access to the VBA project object model', rồi thử lại.")
+                End Try
+
+                If CInt(proj.Protection) = vbextProtectionLocked Then
+                    If passwordProvider Is Nothing Then
+                        Throw New HostException("Project VBA đang khóa bằng mật khẩu nên không import được.")
+                    End If
+                    UnlockProject(xl, proj, pid, passwordProvider, progress)
+                End If
+
+                comps = proj.VBComponents
+                For i As Integer = 0 To items.Count - 1
+                    Dim item As ImportItem = items(i)
+                    progress("Đang import " & item.Name & " (" & (i + 1) & "/" & items.Count & ")")
+                    If item.IsDocument Then
+                        ReplaceDocument(comps, item)
+                    Else
+                        ReplaceComponent(comps, item, i)
+                    End If
+                Next
+
+                progress("Đang lưu")
+                wb.Save()
+            Catch ex As HostException
+                Throw
+            Catch ex As Exception
+                Throw New HostException("Lỗi khi import: " & ex.Message)
+            Finally
+                progress("Đang đóng Excel")
+                CloseExcel(xl, wbs, wb, proj, comps, pid)
+            End Try
+
+            Return copyPath
+        End Function
+
+        Private Shared Function TryItem(comps As Object, name As String) As Object
+            Try
+                Return comps.Item(name)
+            Catch
+                Return Nothing
+            End Try
+        End Function
+
+        ''' <summary>Document (ThisWorkbook, Sheet) không xóa/import được nên thay nội dung code.</summary>
+        Private Shared Sub ReplaceDocument(comps As Object, item As ImportItem)
+            Dim comp As Object = TryItem(comps, item.Name)
+            If comp Is Nothing Then
+                Throw New HostException("Trong file VBA không có " & item.Name & " nên không thay được nội dung")
+            End If
+            Dim cm As Object = Nothing
+            Try
+                cm = comp.CodeModule
+                Dim n As Integer = CInt(cm.CountOfLines)
+                If n > 0 Then cm.DeleteLines(1, n)
+                If item.Body.Length > 0 Then cm.AddFromString(item.Body)
+            Finally
+                ReleaseCom(cm)
+                ReleaseCom(comp)
+            End Try
+        End Sub
+
+        ''' <summary>Đổi tên component cũ, import bản mới rồi xóa bản cũ để không sinh tên kiểu Module11.</summary>
+        Private Shared Sub ReplaceComponent(comps As Object, item As ImportItem, index As Integer)
+            Dim old As Object = TryItem(comps, item.Name)
+            Dim added As Object = Nothing
+            Try
+                If old IsNot Nothing Then
+                    If CInt(old.Type) = 100 Then
+                        Throw New HostException(item.Name & " là Document trong file VBA nên không import như module")
+                    End If
+                    old.Name = "zzOld" & index
+                End If
+
+                added = comps.Import(item.PreparedPath)
+                Dim got As String = CStr(added.Name)
+                If Not String.Equals(got, item.Name, StringComparison.OrdinalIgnoreCase) Then
+                    Throw New HostException("Import " & item.FileName & " ra tên " & got & " thay vì " & item.Name &
+                                            " (kiểm tra dòng Attribute VB_Name trong file)")
+                End If
+
+                If old IsNot Nothing Then comps.Remove(old)
+            Finally
+                ReleaseCom(added)
+                ReleaseCom(old)
+            End Try
+        End Sub
+
         Private Const MaxPasswordTries As Integer = 3
 
         Private Shared Sub UnlockProject(xl As Object, proj As Object, pid As Integer,

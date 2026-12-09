@@ -1,0 +1,114 @@
+﻿Imports System.IO
+Imports System.Text
+Imports VbaSync.Hosts
+
+Namespace Core
+
+    Public NotInheritable Class ImportService
+        Private Sub New()
+        End Sub
+
+        Public Class Plan
+            Public Property Dir As String
+            Public Property Items As New List(Of ImportItem)
+            ''' <summary>File đã xóa trong thư mục code nên không import.</summary>
+            Public Property Skipped As New List(Of String)
+            ''' <summary>File có ký tự không lưu được trong CP932, kèm các ký tự đó.</summary>
+            Public Property Lossy As New List(Of String)
+        End Class
+
+        Private Shared ReadOnly Cp932Strict As Encoding = Encoding.GetEncoding(932, EncoderFallback.ExceptionFallback, DecoderFallback.ReplacementFallback)
+        Private Shared ReadOnly Cp932Lossy As Encoding = Encoding.GetEncoding(932, New EncoderReplacementFallback("?"), DecoderFallback.ReplacementFallback)
+
+        Public Shared Function Prepare(dir As String, entries As IEnumerable(Of FileEntry), tempDir As String) As Plan
+            Dim plan As New Plan With {.Dir = dir}
+            Dim prepDir As String = Path.Combine(tempDir, "src")
+            Directory.CreateDirectory(prepDir)
+
+            For Each en As FileEntry In entries
+                Dim p As String = Path.Combine(dir, en.Name)
+                If en.Status = FileStatus.Deleted OrElse Not File.Exists(p) Then
+                    plan.Skipped.Add(en.Name)
+                    Continue For
+                End If
+
+                Dim text As String = Normalizer.DecodeText(File.ReadAllBytes(p))
+                text = text.Replace(vbCrLf, vbLf).Replace(vbCr, vbLf).Replace(vbLf, vbCrLf)
+
+                Dim bad As String = UnsupportedChars(text)
+                If bad.Length > 0 Then plan.Lossy.Add(en.Name & ": " & bad)
+
+                Dim item As New ImportItem With {
+                    .Name = Path.GetFileNameWithoutExtension(en.Name), .TypeName = en.TypeName, .FileName = en.Name
+                }
+                Dim bytes As Byte() = Cp932Lossy.GetBytes(text)
+                If item.IsDocument Then
+                    item.Body = StripHeader(Cp932Lossy.GetString(bytes)).TrimEnd(ControlChars.Cr, ControlChars.Lf)
+                Else
+                    item.PreparedPath = Path.Combine(prepDir, en.Name)
+                    File.WriteAllBytes(item.PreparedPath, bytes)
+                    Dim frx As String = Path.ChangeExtension(p, ".frx")
+                    If String.Equals(Path.GetExtension(en.Name), ".frm", StringComparison.OrdinalIgnoreCase) AndAlso File.Exists(frx) Then
+                        File.Copy(frx, Path.Combine(prepDir, Path.GetFileName(frx)), True)
+                    End If
+                End If
+                plan.Items.Add(item)
+            Next
+            Return plan
+        End Function
+
+        Private Shared Function UnsupportedChars(text As String) As String
+            Dim found As New List(Of String)()
+            Dim i As Integer = 0
+            While i < text.Length AndAlso found.Count < 8
+                Dim len As Integer = If(Char.IsHighSurrogate(text(i)) AndAlso i + 1 < text.Length, 2, 1)
+                If AscW(text(i)) > 127 Then
+                    Dim s As String = text.Substring(i, len)
+                    Try
+                        Cp932Strict.GetBytes(s)
+                    Catch ex As EncoderFallbackException
+                        If Not found.Contains(s) Then found.Add(s)
+                    End Try
+                End If
+                i += len
+            End While
+            Return String.Join(" ", found)
+        End Function
+
+        ''' <summary>Bỏ phần header của .cls (VERSION, BEGIN...END, Attribute VB_) vì Document không import được.</summary>
+        Private Shared Function StripHeader(text As String) As String
+            Dim lines As String() = text.Split({vbCrLf}, StringSplitOptions.None)
+            Dim i As Integer = 0
+            If i < lines.Length AndAlso lines(i).StartsWith("VERSION ", StringComparison.Ordinal) Then i += 1
+            If i < lines.Length AndAlso lines(i).Trim() = "BEGIN" Then
+                While i < lines.Length AndAlso lines(i).Trim() <> "END"
+                    i += 1
+                End While
+                i += 1
+            End If
+            While i < lines.Length AndAlso lines(i).StartsWith("Attribute VB_", StringComparison.Ordinal)
+                i += 1
+            End While
+            Return String.Join(vbCrLf, lines.Skip(i))
+        End Function
+
+        ''' <summary>Ghi hash của các file đã import vào manifest để chúng trở về Không đổi.</summary>
+        Public Shared Sub CommitManifest(plan As Plan)
+            Dim m As Manifest = Manifest.Load(plan.Dir)
+            If m Is Nothing Then m = New Manifest()
+
+            For Each item As ImportItem In plan.Items
+                Dim text As String = Normalizer.ReadNormalized(Path.Combine(plan.Dir, item.FileName))
+                Dim e As ManifestEntry = m.Find(item.FileName)
+                If e Is Nothing Then
+                    e = New ManifestEntry With {.Name = item.Name, .TypeName = item.TypeName, .File = item.FileName}
+                    m.Entries.Add(e)
+                End If
+                e.Sha256 = Normalizer.HashText(text)
+                e.Lines = Normalizer.CountLines(text)
+            Next
+            m.Save(plan.Dir)
+        End Sub
+    End Class
+
+End Namespace

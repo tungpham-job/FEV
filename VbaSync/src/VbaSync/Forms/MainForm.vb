@@ -202,7 +202,7 @@ Namespace Forms
             AddHandler _btnDirChange.Click, Sub() ShowRecentMenu(_dirMenu, _btnDirChange, False)
             AddHandler _btnDirOpen.Click, AddressOf OnOpenDir
             AddHandler _btnExport.Click, Sub() StartExport()
-            AddHandler _btnImport.Click, Sub() SetMessage("Import chưa làm (giai đoạn 4)")
+            AddHandler _btnImport.Click, Sub() StartImport()
             Return t
         End Function
 
@@ -425,7 +425,7 @@ Namespace Forms
             t.Controls.Add(_btnRestore, 2, 0)
             t.Controls.Add(_btnLog, 3, 0)
 
-            AddHandler _btnRestore.Click, Sub() SetMessage("Khôi phục backup chưa làm (giai đoạn 4)")
+            AddHandler _btnRestore.Click, Sub() StartRestore()
             AddHandler _btnLog.Click, Sub() OpenLog()
             Return t
         End Function
@@ -554,7 +554,9 @@ Namespace Forms
             _btnDirChange.Enabled = Not busy
             _btnExcel.Enabled = Not busy
             _btnCad.Enabled = Not busy
+            _btnRestore.Enabled = Not busy
             Cursor = If(busy, Cursors.AppStarting, Cursors.Default)
+            If busy Then _btnImport.Enabled = False Else UpdateSummary()
             ShowMessage()
         End Sub
 
@@ -660,6 +662,205 @@ Namespace Forms
             End Try
         End Sub
 
+        Private Sub StartImport()
+            If _busy Then Return
+            If Not _excelMode Then
+                SetMessage("CAD chưa làm (giai đoạn 6)")
+                Return
+            End If
+            If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
+                SetMessage("Hãy chọn file VBA và thư mục code trước")
+                Return
+            End If
+            Dim ext As String = IO.Path.GetExtension(_filePath).ToLowerInvariant()
+            If ext <> ".xlsm" AndAlso ext <> ".xlam" Then
+                SetMessage("Chỉ hỗ trợ file .xlsm và .xlam")
+                Return
+            End If
+            Dim ticked As List(Of FileEntry) = _entries.Where(Function(x) x.Checked).ToList()
+            If ticked.Count = 0 Then Return
+
+            Dim file As String = _filePath
+            Dim dir As String = _dirPath
+            Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "import_" & Guid.NewGuid().ToString("N"))
+            Dim plan As ImportService.Plan
+            Try
+                plan = ImportService.Prepare(dir, ticked, tempDir)
+            Catch ex As Exception
+                AppData.Log(ex.ToString())
+                SetMessage("Import thất bại")
+                MessageBox.Show(Me, "Không đọc được file trong thư mục code:" & vbCrLf & ex.Message, "Import thất bại",
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                ExportService.CleanTemp(tempDir)
+                Return
+            End Try
+
+            If plan.Items.Count = 0 Then
+                SetMessage("Không có file nào để import")
+                ExportService.CleanTemp(tempDir)
+                Return
+            End If
+
+            Dim doBackup As Boolean = _chkBackup.Checked
+            If Not ConfirmImport(plan, file, doBackup) Then
+                AppData.Log("Import bị hủy")
+                SetMessage("Đã hủy import")
+                ExportService.CleanTemp(tempDir)
+                Return
+            End If
+
+            SetBusy(True)
+            SetMessage("Đang import")
+            AppData.Log("Import bắt đầu: " & plan.Items.Count & " file vào " & file)
+
+            Dim worker As New Thread(
+                Sub()
+                    Dim modified As String = Nothing
+                    Dim backup As String = Nothing
+                    Dim errText As String = Nothing
+                    Try
+                        If doBackup Then
+                            PostToUi(Sub() SetMessage("Đang backup"))
+                            backup = BackupService.Create(dir, file, BackupService.DefaultKeep)
+                        End If
+                        modified = New ExcelHost().Import(
+                            file, IO.Path.Combine(tempDir, "work"), plan.Items, Sub(msg) PostToUi(Sub() SetMessage(msg)),
+                            Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))))
+                    Catch ex As HostException
+                        errText = ex.Message
+                    Catch ex As Exception
+                        errText = "Lỗi không mong đợi: " & ex.Message
+                        AppData.Log(ex.ToString())
+                    End Try
+                    PostToUi(Sub() FinishImport(file, dir, tempDir, plan, modified, backup, errText))
+                End Sub)
+            worker.SetApartmentState(ApartmentState.STA)
+            worker.IsBackground = False
+            worker.Start()
+        End Sub
+
+        Private Function ConfirmImport(plan As ImportService.Plan, file As String, doBackup As Boolean) As Boolean
+            Dim sb As New System.Text.StringBuilder()
+            sb.AppendLine("Import " & plan.Items.Count & " file vào " & IO.Path.GetFileName(file) & ":")
+            For Each it As ImportItem In plan.Items.Take(10)
+                sb.AppendLine("  " & it.FileName)
+            Next
+            If plan.Items.Count > 10 Then sb.AppendLine("  ... và " & (plan.Items.Count - 10) & " file khác")
+            If plan.Skipped.Count > 0 Then
+                sb.AppendLine().AppendLine("Bỏ qua (file đã xóa trong thư mục code): " & String.Join(", ", plan.Skipped))
+            End If
+            If plan.Lossy.Count > 0 Then
+                sb.AppendLine().AppendLine("Cảnh báo: các ký tự sau không lưu được trong CP932 (VBA tiếng Nhật), sẽ bị thay bằng dấu ?")
+                For Each s As String In plan.Lossy
+                    sb.AppendLine("  " & s)
+                Next
+            End If
+            sb.AppendLine().AppendLine(If(doBackup, "File VBA sẽ được backup trước khi import.", "Không backup (đang tắt tùy chọn Backup)."))
+            sb.Append("Tiếp tục?")
+
+            Return MessageBox.Show(Me, sb.ToString(), "Xác nhận import", MessageBoxButtons.YesNo,
+                                   If(plan.Lossy.Count > 0, MessageBoxIcon.Warning, MessageBoxIcon.Question),
+                                   MessageBoxDefaultButton.Button2) = DialogResult.Yes
+        End Function
+
+        Private Sub FinishImport(file As String, dir As String, tempDir As String, plan As ImportService.Plan,
+                                 modified As String, backup As String, errText As String)
+            Try
+                If errText IsNot Nothing Then
+                    AppData.Log("Import thất bại: " & errText.Replace(vbCrLf, " "))
+                    SetMessage("Import thất bại")
+                    MessageBox.Show(Me, errText & vbCrLf & vbCrLf & "File VBA gốc chưa bị thay đổi.", "Import thất bại",
+                                    MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                    Return
+                End If
+
+                If modified Is Nothing OrElse Not IO.File.Exists(modified) OrElse New FileInfo(modified).Length = 0 Then
+                    AppData.Log("Import thất bại: không có bản sao đã lưu")
+                    SetMessage("Import thất bại")
+                    MessageBox.Show(Me, "Không tạo được bản sao đã import." & vbCrLf & "File VBA gốc chưa bị thay đổi.",
+                                    "Import thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                    Return
+                End If
+
+                Try
+                    IO.File.Copy(modified, file, True)
+                Catch ex As Exception
+                    AppData.Log("Không ghi đè file gốc: " & ex.Message)
+                    SetMessage("Import thất bại")
+                    MessageBox.Show(Me, "Không ghi được vào file VBA (đang mở ở chương trình khác?):" & vbCrLf & ex.Message,
+                                    "Import thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                    Return
+                End Try
+
+                ImportService.CommitManifest(plan)
+                _recent.Add(file, dir)
+                Dim done As New HashSet(Of String)(plan.Items.Select(Function(x) x.FileName), StringComparer.OrdinalIgnoreCase)
+                _entries = LoadKeepingTicks(dir)
+                For Each en As FileEntry In _entries
+                    If done.Contains(en.Name) Then en.Checked = False
+                Next
+                _current = Nothing
+                RefreshGrid()
+                SetMessage("Đã import " & plan.Items.Count & " file lúc " & DateTime.Now.ToString("HH:mm") &
+                           If(backup IsNot Nothing, " (đã backup)", ""))
+                AppData.Log("Import xong: " & plan.Items.Count & " file" & If(backup IsNot Nothing, ", backup " & backup, ", không backup"))
+            Catch ex As Exception
+                AppData.Log(ex.ToString())
+                SetMessage("Import thất bại")
+                MessageBox.Show(Me, "Lỗi sau khi import:" & vbCrLf & ex.Message, "Import thất bại",
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Finally
+                ExportService.CleanTemp(tempDir)
+                SetBusy(False)
+                Activate()
+            End Try
+        End Sub
+
+        Private Sub StartRestore()
+            If _busy Then Return
+            If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
+                SetMessage("Hãy chọn file VBA và thư mục code trước")
+                Return
+            End If
+            Dim backups As List(Of BackupInfo) = BackupService.List(_dirPath)
+            If backups.Count = 0 Then
+                SetMessage("Chưa có bản backup nào")
+                Return
+            End If
+
+            Dim chosen As BackupInfo
+            Using dlg As New RestoreForm(backups)
+                If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
+                chosen = dlg.Selected
+            End Using
+
+            Dim target As String = _filePath
+            Dim names As String = If(String.Equals(chosen.FileName, IO.Path.GetFileName(target), StringComparison.OrdinalIgnoreCase),
+                                     "", vbCrLf & "Lưu ý: bản backup là file " & chosen.FileName & ", sẽ ghi đè lên " & IO.Path.GetFileName(target) & ".")
+            Dim ask As DialogResult = MessageBox.Show(Me,
+                "Ghi đè " & target & " bằng bản backup lúc " & chosen.Time.ToString("yyyy-MM-dd HH:mm:ss") & "?" & vbCrLf & vbCrLf &
+                "Trạng thái hiện tại của file sẽ được backup trước, nên vẫn quay lại được." & names,
+                "Xác nhận khôi phục", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)
+            If ask <> DialogResult.Yes Then
+                SetMessage("Đã hủy khôi phục")
+                Return
+            End If
+
+            Try
+                Dim safety As String = BackupService.Restore(_dirPath, chosen, target, BackupService.DefaultKeep)
+                _entries = LoadKeepingTicks(_dirPath)
+                _current = Nothing
+                RefreshGrid()
+                SetMessage("Đã khôi phục backup lúc " & chosen.Time.ToString("HH:mm:ss") & " ngày " & chosen.Time.ToString("yyyy-MM-dd"))
+                AppData.Log("Khôi phục " & chosen.Folder & " -> " & target & If(safety IsNot Nothing, ", backup trước đó " & safety, ""))
+            Catch ex As Exception
+                AppData.Log(ex.ToString())
+                SetMessage("Khôi phục thất bại")
+                MessageBox.Show(Me, "Không khôi phục được (file đang mở ở chương trình khác?):" & vbCrLf & ex.Message,
+                                "Khôi phục thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            End Try
+        End Sub
+
         Private Sub OpenLog()
             If File.Exists(AppData.LogPath) Then
                 Process.Start("notepad.exe", """" & AppData.LogPath & """")
@@ -680,7 +881,7 @@ Namespace Forms
         Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
             If _busy Then
                 e.Cancel = True
-                SetMessage("Đang export, vui lòng đợi xong rồi đóng")
+                SetMessage("Đang xử lý, vui lòng đợi xong rồi đóng")
             End If
             MyBase.OnFormClosing(e)
         End Sub
