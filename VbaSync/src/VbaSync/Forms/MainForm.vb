@@ -340,13 +340,24 @@ Namespace Forms
             t.Controls.Add(_btnSelAll, 1, 0)
             t.Controls.Add(_btnSelNone, 2, 0)
 
+            _btnRefresh = NewButton("Làm mới")
+            _btnRefresh.SymbolText = "↻"
+            _btnRefresh.Anchor = AnchorStyles.Right
+            t.Controls.Add(_btnRefresh, 3, 0)
+
+            AddHandler _btnRefresh.Click, Sub()
+                                              If _dirPath.Length > 0 Then _entries = LoadKeepingTicks(_dirPath)
+                                              RefreshGrid()
+                                              SetMessage("Đã làm mới danh sách")
+                                          End Sub
+
             AddHandler _btnSelChanged.Click, Sub() ApplyCheck(Function(en) en.Status = FileStatus.Modified)
             AddHandler _btnSelAll.Click, Sub() ApplyCheck(Function(en) True)
             AddHandler _btnSelNone.Click, Sub() ClearAllChecks()
             Return t
         End Function
 
-        ''' <summary>Hàng dưới danh sách: Làm mới, ô tìm, Xem khác biệt (trái) và 4 nút lọc trạng thái (phải).</summary>
+        ''' <summary>Hàng dưới danh sách: ô tìm, Xem khác biệt (trái) và 4 nút lọc trạng thái (phải).</summary>
         Private Function BuildFilterRow() As Control
             Dim t As TableLayoutPanel = NewTable(3)
             t.Margin = New Padding(0, 0, 0, 14)
@@ -354,15 +365,12 @@ Namespace Forms
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
 
-            _btnRefresh = NewButton("Làm mới")
-            _btnRefresh.SymbolText = "↻"
             _btnDiff = NewButton("Xem khác biệt", ButtonKind.Dark, True)
             ' Chừa sẵn độ rộng cho chữ đậm lúc nút nổi bật, để nút không đổi kích thước khi bật/tắt
             Dim diffSize As Size = _btnDiff.Size
             _btnDiff.Kind = ButtonKind.Normal
             _btnDiff.BoldText = False
             _btnDiff.Size = diffSize
-            _btnRefresh.Margin = New Padding(0, 0, 8, 0)
 
             Dim box As New RoundPanel() With {
                 .FillColor = Palette.Surface, .BorderColor = Palette.BtnBorder, .Radius = 6,
@@ -378,7 +386,6 @@ Namespace Forms
                 .AutoSize = True, .WrapContents = False, .BackColor = Color.Transparent,
                 .Margin = New Padding(0), .Anchor = AnchorStyles.Left
             }
-            left.Controls.Add(_btnRefresh)
             left.Controls.Add(box)
             left.Controls.Add(_btnDiff)
             _btnReport = NewButton("Xuất HTML (00)")
@@ -408,11 +415,6 @@ Namespace Forms
             AddHandler _fMod.Click, Sub() SetFilter(FileStatus.Modified)
             AddHandler _fNew.Click, Sub() SetFilter(FileStatus.NewFile)
             AddHandler _fBad.Click, Sub() SetFilter(FileStatus.Conflict)
-            AddHandler _btnRefresh.Click, Sub()
-                                              If _dirPath.Length > 0 Then _entries = LoadKeepingTicks(_dirPath)
-                                              RefreshGrid()
-                                              SetMessage("Đã làm mới danh sách")
-                                          End Sub
             AddHandler _btnDiff.Click, Sub() OpenCompare()
             AddHandler _btnReport.Click, Sub() ExportReport()
             AddHandler _txtSearch.TextChanged, Sub() RefreshGrid()
