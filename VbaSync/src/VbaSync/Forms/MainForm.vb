@@ -56,6 +56,9 @@ Namespace Forms
         Private _filter As FileStatus?
         Private _lblEmpty As Label
         Private _msgBase As String = ""
+        Private _msgAlert As Boolean
+        Private Shared ReadOnly MsgRed As Color = ColorTranslator.FromHtml("#C0182B")
+        Private Shared ReadOnly MsgGreen As Color = ColorTranslator.FromHtml("#157A3E")
         Private _hiddenTicked As Integer
         Private _lblMsg As Label
         Private _chkBackup As CheckBox
@@ -157,7 +160,7 @@ Namespace Forms
 
             AddHandler _btnExcel.Click, Sub() LoadMode(True)
             AddHandler _btnCad.Click, Sub() LoadMode(False)
-            AddHandler _btnSettings.Click, Sub() SetMessage("Màn hình Cài đặt chưa làm")
+            AddHandler _btnSettings.Click, Sub() SetMessage("Màn hình Cài đặt chưa làm", True)
             Return t
         End Function
 
@@ -240,7 +243,7 @@ Namespace Forms
             t.Dock = DockStyle.Fill
             _alert.Controls.Add(t)
 
-            AddHandler _alertLink.LinkClicked, Sub() SetMessage("Cửa sổ so sánh chưa làm (giai đoạn 5)")
+            AddHandler _alertLink.LinkClicked, Sub() SetMessage("Cửa sổ so sánh chưa làm (giai đoạn 5)", True)
             Return _alert
         End Function
 
@@ -511,7 +514,7 @@ Namespace Forms
             ElseIf _filePath.Length > 0 Then
                 SetMessage("Sẵn sàng · Chưa export lần nào")
             Else
-                SetMessage("Chưa chọn file VBA")
+                SetMessage("Chưa chọn file VBA", True)
             End If
         End Sub
 
@@ -565,16 +568,16 @@ Namespace Forms
         Private Sub StartExport()
             If _busy Then Return
             If Not _excelMode Then
-                SetMessage("CAD chưa làm (giai đoạn 6)")
+                SetMessage("CAD chưa làm (giai đoạn 6)", True)
                 Return
             End If
             If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
-                SetMessage("Hãy chọn file VBA và thư mục code trước")
+                SetMessage("Hãy chọn file VBA và thư mục code trước", True)
                 Return
             End If
             Dim ext As String = IO.Path.GetExtension(_filePath).ToLowerInvariant()
             If ext <> ".xlsm" AndAlso ext <> ".xlam" Then
-                SetMessage("Chỉ hỗ trợ file .xlsm và .xlam")
+                SetMessage("Chỉ hỗ trợ file .xlsm và .xlam", True)
                 Return
             End If
 
@@ -625,7 +628,7 @@ Namespace Forms
             Try
                 If errText IsNot Nothing Then
                     AppData.Log("Export thất bại: " & errText.Replace(vbCrLf, " "))
-                    SetMessage("Export thất bại")
+                    SetMessage("Export thất bại", True)
                     MessageDialog.Show(Me, errText, "Export thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     Return
                 End If
@@ -654,7 +657,7 @@ Namespace Forms
                 AppData.Log("Export xong: " & comps.Count & " component, ghi đè " & plan.Overwrites.Count & " file")
             Catch ex As Exception
                 AppData.Log(ex.ToString())
-                SetMessage("Export thất bại")
+                SetMessage("Export thất bại", True)
                 MessageDialog.Show(Me, "Không ghi được vào thư mục code:" & vbCrLf & ex.Message, "Export thất bại",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Finally
@@ -667,16 +670,16 @@ Namespace Forms
         Private Sub StartImport()
             If _busy Then Return
             If Not _excelMode Then
-                SetMessage("CAD chưa làm (giai đoạn 6)")
+                SetMessage("CAD chưa làm (giai đoạn 6)", True)
                 Return
             End If
             If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
-                SetMessage("Hãy chọn file VBA và thư mục code trước")
+                SetMessage("Hãy chọn file VBA và thư mục code trước", True)
                 Return
             End If
             Dim ext As String = IO.Path.GetExtension(_filePath).ToLowerInvariant()
             If ext <> ".xlsm" AndAlso ext <> ".xlam" Then
-                SetMessage("Chỉ hỗ trợ file .xlsm và .xlam")
+                SetMessage("Chỉ hỗ trợ file .xlsm và .xlam", True)
                 Return
             End If
             Dim ticked As List(Of FileEntry) = _entries.Where(Function(x) x.Checked).ToList()
@@ -690,7 +693,7 @@ Namespace Forms
                 plan = ImportService.Prepare(dir, ticked, tempDir)
             Catch ex As Exception
                 AppData.Log(ex.ToString())
-                SetMessage("Import thất bại")
+                SetMessage("Import thất bại", True)
                 MessageDialog.Show(Me, "Không đọc được file trong thư mục code:" & vbCrLf & ex.Message, "Import thất bại",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning)
                 ExportService.CleanTemp(tempDir)
@@ -699,7 +702,7 @@ Namespace Forms
 
             If plan.Problems.Count > 0 Then
                 AppData.Log("Import dừng vì tên file không hợp lệ: " & String.Join(" | ", plan.Problems))
-                SetMessage("Import dừng, có file không hợp lệ")
+                SetMessage("Import dừng, có file không hợp lệ", True)
                 MessageDialog.Show(Me, "Không import được vì có file không hợp lệ (Excel gốc chưa bị thay đổi):" & vbCrLf & vbCrLf &
                                    String.Join(vbCrLf & vbCrLf, plan.Problems), "Import dừng", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                 ExportService.CleanTemp(tempDir)
@@ -707,7 +710,7 @@ Namespace Forms
             End If
 
             If plan.Items.Count = 0 Then
-                SetMessage("Không có file nào để import")
+                SetMessage("Không có file nào để import", True)
                 ExportService.CleanTemp(tempDir)
                 Return
             End If
@@ -779,7 +782,7 @@ Namespace Forms
             Try
                 If errText IsNot Nothing Then
                     AppData.Log("Import thất bại: " & errText.Replace(vbCrLf, " "))
-                    SetMessage("Import thất bại")
+                    SetMessage("Import thất bại", True)
                     MessageDialog.Show(Me, errText & vbCrLf & vbCrLf & "File VBA gốc chưa bị thay đổi.", "Import thất bại",
                                     MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     Return
@@ -787,7 +790,7 @@ Namespace Forms
 
                 If modified Is Nothing OrElse Not IO.File.Exists(modified) OrElse New FileInfo(modified).Length = 0 Then
                     AppData.Log("Import thất bại: không có bản sao đã lưu")
-                    SetMessage("Import thất bại")
+                    SetMessage("Import thất bại", True)
                     MessageDialog.Show(Me, "Không tạo được bản sao đã import." & vbCrLf & "File VBA gốc chưa bị thay đổi.",
                                     "Import thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     Return
@@ -797,7 +800,7 @@ Namespace Forms
                     IO.File.Copy(modified, file, True)
                 Catch ex As Exception
                     AppData.Log("Không ghi đè file gốc: " & ex.Message)
-                    SetMessage("Import thất bại")
+                    SetMessage("Import thất bại", True)
                     MessageDialog.Show(Me, "Không ghi được vào file VBA (đang mở ở chương trình khác?):" & vbCrLf & ex.Message,
                                     "Import thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     Return
@@ -817,7 +820,7 @@ Namespace Forms
                 AppData.Log("Import xong: " & plan.Items.Count & " file" & If(backup IsNot Nothing, ", backup " & backup, ", không backup"))
             Catch ex As Exception
                 AppData.Log(ex.ToString())
-                SetMessage("Import thất bại")
+                SetMessage("Import thất bại", True)
                 MessageDialog.Show(Me, "Lỗi sau khi import:" & vbCrLf & ex.Message, "Import thất bại",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Finally
@@ -830,12 +833,12 @@ Namespace Forms
         Private Sub StartRestore()
             If _busy Then Return
             If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
-                SetMessage("Hãy chọn file VBA và thư mục code trước")
+                SetMessage("Hãy chọn file VBA và thư mục code trước", True)
                 Return
             End If
             Dim backups As List(Of BackupInfo) = BackupService.List(_dirPath)
             If backups.Count = 0 Then
-                SetMessage("Chưa có bản backup nào")
+                SetMessage("Chưa có bản backup nào", True)
                 Return
             End If
 
@@ -866,7 +869,7 @@ Namespace Forms
                 AppData.Log("Khôi phục " & chosen.Folder & " -> " & target & If(safety IsNot Nothing, ", backup trước đó " & safety, ""))
             Catch ex As Exception
                 AppData.Log(ex.ToString())
-                SetMessage("Khôi phục thất bại")
+                SetMessage("Khôi phục thất bại", True)
                 MessageDialog.Show(Me, "Không khôi phục được (file đang mở ở chương trình khác?):" & vbCrLf & ex.Message,
                                 "Khôi phục thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             End Try
@@ -876,7 +879,7 @@ Namespace Forms
             If File.Exists(AppData.LogPath) Then
                 Process.Start("notepad.exe", """" & AppData.LogPath & """")
             Else
-                SetMessage("Chưa có log")
+                SetMessage("Chưa có log", True)
             End If
         End Sub
 
@@ -892,7 +895,7 @@ Namespace Forms
         Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
             If _busy Then
                 e.Cancel = True
-                SetMessage("Đang xử lý, vui lòng đợi xong rồi đóng")
+                SetMessage("Đang xử lý, vui lòng đợi xong rồi đóng", True)
             End If
             MyBase.OnFormClosing(e)
         End Sub
@@ -927,7 +930,7 @@ Namespace Forms
                 _cardDir.Title = "Chưa chọn thư mục"
                 _cardDir.SubPath = ""
                 RefreshGrid()
-                SetMessage("CAD chưa làm (giai đoạn 6)")
+                SetMessage("CAD chưa làm (giai đoạn 6)", True)
             End If
         End Sub
 
@@ -1051,7 +1054,7 @@ Namespace Forms
 
         Private Sub OpenCompare()
             If _current Is Nothing OrElse _current.Status = FileStatus.Unchanged Then Return
-            SetMessage("Cửa sổ so sánh chưa làm (giai đoạn 5)")
+            SetMessage("Cửa sổ so sánh chưa làm (giai đoạn 5)", True)
         End Sub
 
         Private Sub OnOpenDir(sender As Object, e As EventArgs)
@@ -1060,12 +1063,13 @@ Namespace Forms
                 Process.Start("explorer.exe", """" & path & """")
                 SetMessage("Đã mở thư mục code")
             Else
-                SetMessage("Thư mục chưa tồn tại (dữ liệu giả)")
+                SetMessage("Thư mục chưa tồn tại (dữ liệu giả)", True)
             End If
         End Sub
 
-        Private Sub SetMessage(text As String)
+        Private Sub SetMessage(text As String, Optional alert As Boolean = False)
             _msgBase = text
+            _msgAlert = alert
             ShowMessage()
         End Sub
 
@@ -1073,8 +1077,10 @@ Namespace Forms
         Private Sub ShowMessage()
             If _hiddenTicked > 0 AndAlso Not _busy Then
                 _lblMsg.Text = _hiddenTicked & " file đã tick đang bị bộ lọc ẩn"
+                _lblMsg.ForeColor = MsgRed
             Else
                 _lblMsg.Text = _msgBase
+                _lblMsg.ForeColor = If(_msgAlert, MsgRed, MsgGreen)
             End If
         End Sub
 
