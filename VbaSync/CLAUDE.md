@@ -100,6 +100,10 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 6b. Trước Export/Import kiểm tra Reference MISSING (`VbeCompiler.MissingReferences`), có thì hỏi Tiếp tục/Hủy. Sau khi import xong và trước khi lưu, compile bằng lệnh Debug > Compile của VBA IDE (ID 578); lỗi compile hiện trong hộp thoại của IDE nên luồng nền đọc rồi đóng hộp thoại đó. Compile lỗi thì vẫn lưu, báo lỗi và vị trí trên VbaSync. Đã kiểm chứng trên Excel; CAD chưa kiểm chứng (không tìm thấy lệnh thì bỏ qua, ghi "Chưa compile được").
 7. Lưu, cập nhật manifest, ghi log. Backup gồm file Excel và manifest; `Khôi phục backup` ghi đè cả hai và backup trạng thái hiện tại trước. Chưa kiểm tra compile VBA sau import.
 
+## Chế độ Sync (gộp Excel và CAD, v7.1)
+- Đầu cửa sổ có hai nút chế độ `Sync` và `Compare` (Compare đang mờ, chưa làm); không còn nút `Excel` / `CAD`. Loại Excel hay CAD tự suy ra từ đuôi file đang chọn (`.dvb` là CAD): màu thẻ File VBA (xanh lá / xanh dương), màu nút Import và host đổi theo. Chưa chọn file thì hai thẻ màu xám, Export và Import mờ.
+- Danh sách gần đây vẫn lưu ở hai file (`recent.json`, `recent_cad.json`) nhưng menu `Đổi ▾` hiện gộp, có nhãn `[Excel]` / `[CAD]`, danh sách ghi gần nhất nằm trên. Khi mở app: nạp file gần nhất của danh sách ghi mới nhất. Khởi động lại sau khi đổi tone/ngôn ngữ truyền `"file" "thư mục code"` qua dòng lệnh (thay cho `/cad`).
+
 ## CAD (.dvb): BricsCAD (đã kiểm chứng trên BricsCAD Platinum 21.1, VBA 32-bit)
 - `CadHost` nối BricsCAD đang chạy qua COM `BricscadApp.AcadApplication` (GetActiveObject, không tự mở BricsCAD). Tìm project theo `FileName`; project `default` không có file nên bỏ qua. File `.dvb` chưa nạp thì tool tự `LoadDVB` rồi `UnloadDVB` sau khi xong.
 - Export: giống Excel (CP932, CRLF, `.frm` + `.frx`, `ThisDrawing` là Document).

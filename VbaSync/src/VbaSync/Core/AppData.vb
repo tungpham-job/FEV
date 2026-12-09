@@ -85,6 +85,15 @@ Namespace Core
             Save()
         End Sub
 
+        ''' <summary>Lần ghi gần nhất của danh sách, dùng để biết đang làm việc với Excel hay CAD gần đây hơn.</summary>
+        Public Function LastWriteUtc() As DateTime
+            Try
+                Return If(File.Exists(FilePath), File.GetLastWriteTimeUtc(FilePath), DateTime.MinValue)
+            Catch
+                Return DateTime.MinValue
+            End Try
+        End Function
+
         Public Function FindByFile(file As String) As RecentPair
             Return Pairs.FirstOrDefault(Function(p) String.Equals(p.File, file, StringComparison.OrdinalIgnoreCase))
         End Function

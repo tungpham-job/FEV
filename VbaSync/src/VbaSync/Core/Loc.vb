@@ -166,6 +166,10 @@ Namespace Core
 
         Private Sub Load()
             ' ===== Cửa sổ chính =====
+            Add("Đồng bộ code VBA", "VBAコード同期")
+            Add("File VBA (*.xlsm;*.xlam;*.dvb)|*.xlsm;*.xlam;*.dvb|File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*", "VBAファイル (*.xlsm;*.xlam;*.dvb)|*.xlsm;*.xlam;*.dvb|VBA付きExcelファイル (*.xlsm;*.xlam)|*.xlsm;*.xlam|CADのVBAファイル (*.dvb)|*.dvb|すべてのファイル|*.*")
+            Add("Chỉ hỗ trợ file .xlsm, .xlam và .dvb", ".xlsm、.xlam、.dvb のみ対応しています")
+            Add("Chưa có", "未実装")
             Add("Đồng bộ code Excel VBA", "Excel VBA コード同期")
             Add("Đồng bộ code CAD VBA", "CAD VBA コード同期")
             Add("Cài đặt", "設定")

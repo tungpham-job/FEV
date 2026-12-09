@@ -25,17 +25,12 @@ Namespace Forms
         Private _rebuilding As Boolean
         Private _filePath As String = ""
         Private _dirPath As String = ""
-        Private _recent As RecentList
         Private _excelRecent As RecentList
         Private _cadRecent As RecentList
-        Private _excelFile As String = ""
-        Private _excelDir As String = ""
-        Private _cadFile As String = ""
-        Private _cadDir As String = ""
         Private _busy As Boolean
 
-        Private _btnExcel As RoundButton
-        Private _btnCad As RoundButton
+        Private _btnSync As RoundButton
+        Private _btnCompare As RoundButton
         Private _btnSettings As RoundButton
         Private ReadOnly _tips As New ToolTip()
         Private _lblTitle As Label
@@ -99,7 +94,7 @@ Namespace Forms
 
             AddHandler Shown, Sub() RepaintGridLater()
 
-            LoadMode(Array.IndexOf(Environment.GetCommandLineArgs(), "/cad") < 0)
+            LoadStartup()
         End Sub
 
 #Region "Dựng giao diện"
@@ -159,11 +154,13 @@ Namespace Forms
                 t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
             Next
 
-            _lblTitle = NewLabel("Đồng bộ code Excel VBA", Palette.Ink, 13.5F, True)
+            _lblTitle = NewLabel("Đồng bộ code VBA", Palette.Ink, 13.5F, True)
             t.Controls.Add(_lblTitle, 0, 0)
 
-            _btnExcel = NewButton("Excel", ButtonKind.Dark)
-            _btnCad = NewButton("CAD")
+            _btnSync = NewButton("Sync", ButtonKind.Dark)
+            _btnCompare = NewButton("Compare")
+            _btnCompare.Enabled = False
+            _tips.SetToolTip(_btnCompare, Loc.T("Chưa có"))
             _btnSettings = NewButton("")
             ' Biểu tượng Settings của Windows 10/11; máy không có font thì dùng bánh răng thường
             If FontFamily.Families.Any(Function(f) f.Name = "Segoe MDL2 Assets") Then
@@ -176,17 +173,15 @@ Namespace Forms
             End If
             _btnSettings.Size = New Size(34, 34)
             _tips.SetToolTip(_btnSettings, Loc.T("Cài đặt"))
-            For Each b As RoundButton In {_btnExcel, _btnCad, _btnSettings}
+            For Each b As RoundButton In {_btnSync, _btnCompare, _btnSettings}
                 b.Anchor = AnchorStyles.Right
             Next
-            _btnCad.Margin = New Padding(12, 0, 0, 0)
+            _btnCompare.Margin = New Padding(12, 0, 0, 0)
             _btnSettings.Margin = New Padding(12, 0, 0, 0)
-            t.Controls.Add(_btnExcel, 3, 0)
-            t.Controls.Add(_btnCad, 4, 0)
+            t.Controls.Add(_btnSync, 3, 0)
+            t.Controls.Add(_btnCompare, 4, 0)
             t.Controls.Add(_btnSettings, 5, 0)
 
-            AddHandler _btnExcel.Click, Sub() LoadMode(True)
-            AddHandler _btnCad.Click, Sub() LoadMode(False)
             AddHandler _btnSettings.Click, Sub() OpenSettings()
             Return t
         End Function
@@ -478,7 +473,7 @@ Namespace Forms
             menu.Items.Add(New ToolStripSeparator())
             For Each path As String In items
                 Dim p As String = path
-                Dim it As New ToolStripMenuItem(p)
+                Dim it As New ToolStripMenuItem(If(isFile, KindTag(p) & "   ", "") & p)
                 AddHandler it.Click, Sub() PickRecent(p, isFile)
                 menu.Items.Add(it)
             Next
@@ -491,15 +486,33 @@ Namespace Forms
 
         Private Sub ShowRecentMenu(menu As ContextMenuStrip, anchor As Control, isFile As Boolean)
             If _busy Then Return
-            Dim items As IEnumerable(Of String) =
-                If(isFile, _recent.Pairs.Select(Function(p) p.File), _recent.Pairs.Select(Function(p) p.Dir)).Distinct()
+            Dim items As IEnumerable(Of String)
+            If isFile Then
+                ' Danh sách Excel và CAD lưu riêng, hiện gộp; loại được dùng gần đây hơn nằm trên
+                items = {_excelRecent, _cadRecent}.OrderByDescending(Function(r) r.LastWriteUtc()).
+                    SelectMany(Function(r) r.Pairs.Select(Function(p) p.File)).Distinct()
+            Else
+                items = RecentFor(_filePath).Pairs.Select(Function(p) p.Dir).Distinct()
+            End If
             BuildRecentMenu(menu, items, isFile)
             menu.Show(anchor, New Point(anchor.Width - Math.Max(menu.Width, 280), anchor.Height + 4))
         End Sub
 
+        Private Shared Function IsCadFile(path As String) As Boolean
+            Return String.Equals(IO.Path.GetExtension(path), ".dvb", StringComparison.OrdinalIgnoreCase)
+        End Function
+
+        Private Shared Function KindTag(path As String) As String
+            Return If(IsCadFile(path), "[CAD]", "[Excel]")
+        End Function
+
+        Private Function RecentFor(path As String) As RecentList
+            Return If(IsCadFile(path), _cadRecent, _excelRecent)
+        End Function
+
         Private Sub PickRecent(path As String, isFile As Boolean)
             If isFile Then
-                Dim pair As RecentPair = _recent.FindByFile(path)
+                Dim pair As RecentPair = RecentFor(path).FindByFile(path)
                 _filePath = path
                 _dirPath = If(pair IsNot Nothing, pair.Dir, DefaultDirFor(path))
             Else
@@ -515,11 +528,11 @@ Namespace Forms
         Private Sub ChooseFile()
             Using dlg As New OpenFileDialog() With {
                 .Title = Loc.T("Chọn file VBA"),
-                .Filter = Loc.T(If(_excelMode, "File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|Tất cả file|*.*", "File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*"))
+                .Filter = Loc.T("File VBA (*.xlsm;*.xlam;*.dvb)|*.xlsm;*.xlam;*.dvb|File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*")
             }
                 If _filePath.Length > 0 Then dlg.InitialDirectory = IO.Path.GetDirectoryName(_filePath)
                 If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
-                Dim pair As RecentPair = _recent.FindByFile(dlg.FileName)
+                Dim pair As RecentPair = RecentFor(dlg.FileName).FindByFile(dlg.FileName)
                 _filePath = dlg.FileName
                 _dirPath = If(pair IsNot Nothing, pair.Dir, DefaultDirFor(dlg.FileName))
                 ApplyPaths()
@@ -535,7 +548,22 @@ Namespace Forms
             End Using
         End Sub
 
+        ''' <summary>Loại (Excel hay CAD) lấy theo đuôi file đang chọn; chưa chọn file thì hai thẻ màu xám.</summary>
+        Private Sub ApplyKind()
+            Dim hasFile As Boolean = _filePath.Length > 0
+            _excelMode = Not IsCadFile(_filePath)
+            _lblTitle.Text = Loc.T(If(Not hasFile, "Đồng bộ code VBA", If(_excelMode, "Đồng bộ code Excel VBA", "Đồng bộ code CAD VBA")))
+            _cardFile.AccentColor = If(Not hasFile, Palette.BtnBorder, If(_excelMode, Palette.Green, Palette.Blue))
+            _cardDir.AccentColor = If(hasFile, Palette.Orange, Palette.BtnBorder)
+            _cardFile.Invalidate()
+            _cardDir.Invalidate()
+            _btnExport.Kind = If(hasFile, ButtonKind.Orange, ButtonKind.Normal)
+            _btnImport.Kind = If(Not hasFile, ButtonKind.Normal, If(_excelMode, ButtonKind.Green, ButtonKind.Blue))
+            _btnExport.Enabled = hasFile AndAlso Not _busy
+        End Sub
+
         Private Sub ApplyPaths()
+            ApplyKind()
             SetFileCard(_filePath)
             SetDirCard(_dirPath)
             _filter = Nothing
@@ -587,11 +615,9 @@ Namespace Forms
 
         Private Sub SetBusy(busy As Boolean)
             _busy = busy
-            _btnExport.Enabled = Not busy
+            _btnExport.Enabled = Not busy AndAlso _filePath.Length > 0
             _btnFileChange.Enabled = Not busy
             _btnDirChange.Enabled = Not busy
-            _btnExcel.Enabled = Not busy
-            _btnCad.Enabled = Not busy
             _btnRestore.Enabled = Not busy
             Cursor = If(busy, Cursors.AppStarting, Cursors.Default)
             ' Phím Enter gửi tới cửa sổ này (lúc nhập mật khẩu) sẽ kích hoạt nút đang có focus, ví dụ nút Mở
@@ -644,13 +670,8 @@ Namespace Forms
 
         Private Function IsSupportedFile(path As String) As Boolean
             Dim ext As String = IO.Path.GetExtension(path).ToLowerInvariant()
-            If _excelMode Then
-                If ext = ".xlsm" OrElse ext = ".xlam" Then Return True
-                SetMessage("Chỉ hỗ trợ file .xlsm và .xlam", True)
-            Else
-                If ext = ".dvb" Then Return True
-                SetMessage("Chế độ CAD chỉ hỗ trợ file .dvb", True)
-            End If
+            If ext = ".xlsm" OrElse ext = ".xlam" OrElse ext = ".dvb" Then Return True
+            SetMessage("Chỉ hỗ trợ file .xlsm, .xlam và .dvb", True)
             Return False
         End Function
 
@@ -718,7 +739,7 @@ Namespace Forms
                 End If
 
                 ExportService.Commit(plan)
-                _recent.Add(file, outDir)
+                RecentFor(file).Add(file, outDir)
                 _entries = LoadKeepingTicks(outDir)
                 _current = Nothing
                 RefreshGrid()
@@ -873,7 +894,7 @@ Namespace Forms
                 End Try
 
                 ImportService.CommitManifest(plan)
-                _recent.Add(file, dir)
+                RecentFor(file).Add(file, dir)
                 Dim done As New HashSet(Of String)(plan.Items.Select(Function(x) x.FileName), StringComparer.OrdinalIgnoreCase)
                 _entries = LoadKeepingTicks(dir)
                 For Each en As FileEntry In _entries
@@ -996,41 +1017,25 @@ Namespace Forms
 
 #Region "Dữ liệu và hành vi"
 
-        Private Sub LoadMode(excel As Boolean)
-            ' Mỗi chế độ giữ file, thư mục code và danh sách gần đây riêng
-            If _recent IsNot Nothing Then
-                If _excelMode Then
-                    _excelFile = _filePath : _excelDir = _dirPath
-                Else
-                    _cadFile = _filePath : _cadDir = _dirPath
-                End If
+        ''' <summary>Mở file đã truyền qua dòng lệnh (khi tự khởi động lại), nếu không thì file dùng gần nhất của Excel hoặc CAD.</summary>
+        Private Sub LoadStartup()
+            _excelRecent = RecentList.Load()
+            _cadRecent = RecentList.Load("recent_cad.json")
+
+            Dim args As String() = Environment.GetCommandLineArgs()
+            If args.Length >= 2 AndAlso File.Exists(args(1)) Then
+                _filePath = args(1)
+                _dirPath = If(args.Length >= 3, args(2), DefaultDirFor(args(1)))
             Else
-                _excelRecent = RecentList.Load()
-                _cadRecent = RecentList.Load("recent_cad.json")
-            End If
-            _excelMode = excel
-            _recent = If(excel, _excelRecent, _cadRecent)
-            _filePath = If(excel, _excelFile, _cadFile)
-            _dirPath = If(excel, _excelDir, _cadDir)
-
-            _lblTitle.Text = Loc.T(If(excel, "Đồng bộ code Excel VBA", "Đồng bộ code CAD VBA"))
-            _btnExcel.Kind = If(excel, ButtonKind.Dark, ButtonKind.Normal)
-            _btnCad.Kind = If(excel, ButtonKind.Normal, ButtonKind.Dark)
-            _cardFile.AccentColor = If(excel, Palette.Green, Palette.Blue)
-            _cardFile.Invalidate()
-            _btnExport.Kind = ButtonKind.Orange
-            _btnImport.Kind = If(excel, ButtonKind.Green, ButtonKind.Blue)
-            _txtSearch.Text = ""
-            _filter = Nothing
-            _current = Nothing
-
-            If _filePath.Length = 0 AndAlso _recent.Pairs.Count > 0 Then
-                _filePath = _recent.Pairs(0).File
-                _dirPath = _recent.Pairs(0).Dir
+                Dim newest As RecentList = If(_cadRecent.LastWriteUtc() > _excelRecent.LastWriteUtc(), _cadRecent, _excelRecent)
+                If newest.Pairs.Count = 0 Then newest = If(newest Is _cadRecent, _excelRecent, _cadRecent)
+                If newest.Pairs.Count > 0 Then
+                    _filePath = newest.Pairs(0).File
+                    _dirPath = newest.Pairs(0).Dir
+                End If
             End If
             ApplyPaths()
         End Sub
-
         Private Function Matches(entry As FileEntry) As Boolean
             If _filter.HasValue AndAlso entry.Status <> _filter.Value Then Return False
             Dim q As String = _txtSearch.Text.Trim()
@@ -1201,7 +1206,7 @@ Namespace Forms
             If MessageDialog.Show(Me, "Cần khởi động lại VbaSync để áp dụng thay đổi giao diện." & vbCrLf & "Khởi động lại ngay?", "Setting",
                                   MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return
             Try
-                Dim args As String = If(_excelMode, "", "/cad")
+                Dim args As String = If(_filePath.Length > 0, """" & _filePath & """ """ & _dirPath.TrimEnd("\"c) & """", "")
                 Process.Start(Application.ExecutablePath, args)
                 Close()
             Catch ex As Exception
