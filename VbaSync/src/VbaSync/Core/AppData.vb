@@ -46,29 +46,35 @@ Namespace Core
 
         Public Property Pairs As New List(Of RecentPair)
 
-        Private Shared ReadOnly Property FilePath As String
+        Private _fileName As String = "recent.json"
+
+        Private ReadOnly Property FilePath As String
             Get
-                Return IO.Path.Combine(AppData.Dir, "recent.json")
+                Return IO.Path.Combine(AppData.Dir, _fileName)
             End Get
         End Property
 
-        Public Shared Function Load() As RecentList
+        ''' <summary>Mỗi chế độ (Excel, CAD) có danh sách gần đây riêng: recent.json và recent_cad.json.</summary>
+        Public Shared Function Load(Optional fileName As String = "recent.json") As RecentList
             Try
-                If File.Exists(FilePath) Then
-                    Dim r As RecentList = New JavaScriptSerializer().Deserialize(Of RecentList)(File.ReadAllText(FilePath, Encoding.UTF8))
-                    If r IsNot Nothing AndAlso r.Pairs IsNot Nothing Then Return r
+                Dim path As String = IO.Path.Combine(AppData.Dir, fileName)
+                If File.Exists(path) Then
+                    Dim r As RecentList = New JavaScriptSerializer().Deserialize(Of RecentList)(File.ReadAllText(path, Encoding.UTF8))
+                    If r IsNot Nothing AndAlso r.Pairs IsNot Nothing Then
+                        r._fileName = fileName
+                        Return r
+                    End If
                 End If
             Catch ex As Exception
-                AppData.Log("Không đọc được recent.json: " & ex.Message)
+                AppData.Log("Không đọc được " & fileName & ": " & ex.Message)
             End Try
-            Return New RecentList()
+            Return New RecentList() With {._fileName = fileName}
         End Function
-
         Public Sub Save()
             Try
                 File.WriteAllText(FilePath, New JavaScriptSerializer().Serialize(Me), New UTF8Encoding(False))
             Catch ex As Exception
-                AppData.Log("Không ghi được recent.json: " & ex.Message)
+                AppData.Log("Không ghi được " & _fileName & ": " & ex.Message)
             End Try
         End Sub
 

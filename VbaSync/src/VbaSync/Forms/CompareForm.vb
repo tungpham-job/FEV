@@ -22,6 +22,7 @@ Namespace Forms
         Private ReadOnly _dirPath As String
         Private _old As Dictionary(Of String, String)
         Private _busy As Boolean
+        Private ReadOnly _excel As Boolean
 
         Private _btnPrevFile As RoundButton
         Private _btnNextFile As RoundButton
@@ -53,6 +54,7 @@ Namespace Forms
             _index = Math.Max(0, _list.IndexOf(start))
             _filePath = filePath
             _dirPath = dirPath
+            _excel = excel
 
             Text = "Compare"
             Icon = AppIcon.Load()
@@ -347,7 +349,7 @@ Namespace Forms
                     Dim errText As String = Nothing
                     Dim files As New List(Of KeyValuePair(Of String, Byte()))
                     Try
-                        Dim comps As List(Of ExportedComponent) = New ExcelHost().Export(
+                        Dim comps As List(Of ExportedComponent) = If(_excel, DirectCast(New ExcelHost(), IVbaHost), New CadHost()).Export(
                             file, tempDir, Sub(msg) PostToUi(Sub() SetMessage(msg)),
                             Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(attempt)))))
                         texts = New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)

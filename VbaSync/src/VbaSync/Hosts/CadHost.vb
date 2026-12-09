@@ -1,0 +1,339 @@
+﻿' File này làm việc với COM bằng late binding nên tắt Option Strict
+Option Strict Off
+
+Imports System.IO
+Imports System.Runtime.InteropServices
+Imports System.Threading
+
+Namespace Hosts
+
+    ''' <summary>
+    ''' BricsCAD: làm việc trực tiếp trên project đang nạp trong BricsCAD (không có bản sao tạm như Excel),
+    ''' nên Import chỉ chạy khi project không có thay đổi chưa lưu, và lưu bằng lệnh Save của VBE.
+    ''' </summary>
+    Public Class CadHost
+        Implements IVbaHost
+
+        Private Const AppProgId As String = "BricscadApp.AcadApplication"
+        Private Const vbextProtectionLocked As Integer = 1
+        Private Const SaveCommandId As Integer = 3
+        Private Const SaveWaitSeconds As Integer = 20
+
+        Private NotInheritable Class Session
+            Public App As Object
+            Public Project As Object
+            Public LoadedByUs As Boolean
+        End Class
+
+        Private Shared Function GetApp() As Object
+            Try
+                Return Marshal.GetActiveObject(AppProgId)
+            Catch ex As Exception
+                Throw New HostException("Không kết nối được BricsCAD. Hãy mở BricsCAD (đã mở rồi thì thử lại sau khi BricsCAD xong việc đang làm)." &
+                                        vbCrLf & ex.Message)
+            End Try
+        End Function
+
+        Private Shared Function NormalizePath(path As String) As String
+            Try
+                Return IO.Path.GetFullPath(path)
+            Catch
+                Return path
+            End Try
+        End Function
+
+        ''' <summary>Tìm project đang nạp theo đường dẫn file .dvb. Project "default" không có file nên bị bỏ qua.</summary>
+        Private Shared Function FindProject(app As Object, filePath As String) As Object
+            Dim want As String = NormalizePath(filePath)
+            Dim projects As Object = app.VBE.VBProjects
+            Dim n As Integer = CInt(projects.Count)
+            For i As Integer = 1 To n
+                Dim p As Object = projects.Item(i)
+                Dim got As String = Nothing
+                Try
+                    got = CStr(p.FileName)
+                Catch
+                End Try
+                If got IsNot Nothing AndAlso got.Length > 0 AndAlso String.Equals(NormalizePath(got), want, StringComparison.OrdinalIgnoreCase) Then
+                    Return p
+                End If
+                ExcelHost.ReleaseCom(p)
+            Next
+            Return Nothing
+        End Function
+
+        Private Shared Function OpenSession(filePath As String, progress As Action(Of String)) As Session
+            If Not File.Exists(filePath) Then
+                Throw New HostException("Không tìm thấy file: " & filePath)
+            End If
+            progress("Đang kết nối BricsCAD")
+            Dim s As New Session With {.App = GetApp()}
+            s.Project = FindProject(s.App, filePath)
+            If s.Project Is Nothing Then
+                progress("Đang nạp project vào BricsCAD")
+                Try
+                    s.App.LoadDVB(filePath)
+                Catch ex As Exception
+                    Throw New HostException("BricsCAD không nạp được file " & IO.Path.GetFileName(filePath) & ":" & vbCrLf & ex.Message)
+                End Try
+                s.Project = FindProject(s.App, filePath)
+                If s.Project Is Nothing Then
+                    Throw New HostException("Đã nạp " & IO.Path.GetFileName(filePath) & " nhưng không thấy project trong BricsCAD")
+                End If
+                s.LoadedByUs = True
+                Core.AppData.Log("CAD: đã nạp " & filePath & " để thao tác")
+            End If
+
+            Try
+                If CInt(s.Project.Protection) = vbextProtectionLocked Then
+                    Throw New HostException("Project VBA trong file .dvb đang khóa bằng mật khẩu, chưa hỗ trợ project khóa của CAD")
+                End If
+            Catch ex As HostException
+                CloseSession(s, filePath)
+                Throw
+            Catch ex As Exception
+                CloseSession(s, filePath)
+                Throw New HostException("Không truy cập được project VBA trong BricsCAD:" & vbCrLf & ex.Message)
+            End Try
+            Return s
+        End Function
+
+        Private Shared Sub CloseSession(s As Session, filePath As String)
+            If s Is Nothing Then Return
+            If s.LoadedByUs Then
+                Try
+                    s.App.UnloadDVB(filePath)
+                Catch ex As Exception
+                    Core.AppData.Log("CAD: không gỡ được project đã nạp: " & ex.Message)
+                End Try
+            End If
+            ExcelHost.ReleaseCom(s.Project)
+            ExcelHost.ReleaseCom(s.App)
+            s.Project = Nothing
+            s.App = Nothing
+            GC.Collect()
+            GC.WaitForPendingFinalizers()
+        End Sub
+
+        Public Function Export(filePath As String, tempDir As String, progress As Action(Of String),
+                               Optional passwordProvider As Func(Of Integer, String) = Nothing) _
+            As List(Of ExportedComponent) Implements IVbaHost.Export
+
+            Directory.CreateDirectory(tempDir)
+            Dim result As New List(Of ExportedComponent)()
+            Dim s As Session = OpenSession(filePath, progress)
+            Dim comps As Object = Nothing
+            Try
+                comps = s.Project.VBComponents
+                Dim count As Integer = CInt(comps.Count)
+                For i As Integer = 1 To count
+                    Dim comp As Object = comps.Item(i)
+                    Try
+                        Dim name As String = CStr(comp.Name)
+                        Dim kind As Integer = CInt(comp.Type)
+                        Dim ext As String, typeName As String
+                        Select Case kind
+                            Case 1 : ext = ".bas" : typeName = "Module"
+                            Case 2 : ext = ".cls" : typeName = "Class"
+                            Case 3 : ext = ".frm" : typeName = "UserForm"
+                            Case 100 : ext = ".cls" : typeName = "Document"
+                            Case Else : ext = ".cls" : typeName = "Khác"
+                        End Select
+
+                        progress("Đang export " & name & " (" & i & "/" & count & ")")
+                        comp.Export(Path.Combine(tempDir, name & ext))
+
+                        Dim ec As New ExportedComponent With {.Name = name, .TypeName = typeName, .MainFile = name & ext}
+                        If kind = 3 AndAlso File.Exists(Path.Combine(tempDir, name & ".frx")) Then
+                            ec.ExtraFiles.Add(name & ".frx")
+                        End If
+                        result.Add(ec)
+                    Finally
+                        ExcelHost.ReleaseCom(comp)
+                    End Try
+                Next
+            Catch ex As HostException
+                Throw
+            Catch ex As Exception
+                Throw New HostException("Lỗi khi export: " & ex.Message)
+            Finally
+                ExcelHost.ReleaseCom(comps)
+                CloseSession(s, filePath)
+            End Try
+            Return result
+        End Function
+
+        ''' <summary>Sửa trực tiếp project trong BricsCAD rồi lưu .dvb. Trả về chính filePath (không có bản sao tạm).</summary>
+        Public Function Import(filePath As String, workDir As String, items As List(Of ImportItem), progress As Action(Of String),
+                               Optional passwordProvider As Func(Of Integer, String) = Nothing) As String _
+            Implements IVbaHost.Import
+
+            Dim s As Session = OpenSession(filePath, progress)
+            Dim comps As Object = Nothing
+            Dim touched As Boolean = False
+            Try
+                If Not CBool(s.Project.Saved) Then
+                    Throw New HostException(
+                        "Project trong BricsCAD có thay đổi chưa lưu, import lúc này sẽ lẫn với thay đổi đó." & vbCrLf &
+                        "Hãy lưu (hoặc bỏ) thay đổi trong VBA IDE rồi thử lại. File .dvb chưa bị thay đổi.")
+                End If
+
+                comps = s.Project.VBComponents
+                For i As Integer = 0 To items.Count - 1
+                    Dim item As ImportItem = items(i)
+                    progress("Đang import " & item.Name & " (" & (i + 1) & "/" & items.Count & ")")
+                    touched = True
+                    ImportOne(comps, item, i)
+                Next
+
+                progress("Đang lưu")
+                SaveProject(s)
+            Catch ex As HostException
+                Throw New HostException(ex.Message & If(touched AndAlso Not ex.Message.Contains("chưa bị thay đổi"), SavedNote(s), ""))
+            Catch ex As Exception
+                Throw New HostException("Lỗi khi import: " & ex.Message & If(touched, SavedNote(s), ""))
+            Finally
+                ExcelHost.ReleaseCom(comps)
+                CloseSession(s, filePath)
+            End Try
+            Return filePath
+        End Function
+
+        Private Shared Function SavedNote(s As Session) As String
+            Return vbCrLf & vbCrLf & "Code trong BricsCAD có thể đã bị sửa một phần nhưng chưa lưu vào file .dvb. " &
+                   "Đừng lưu project trong VBA IDE; hãy nạp lại file .dvb hoặc dùng Khôi phục backup."
+        End Function
+
+        Private Shared Sub ImportOne(comps As Object, item As ImportItem, index As Integer)
+            If item.IsDocument Then
+                Dim oldText As String = ReadDocument(comps, item.Name)
+                Try
+                    ExcelHost.ReplaceDocument(comps, item)
+                Catch
+                    RestoreDocument(comps, item.Name, oldText)
+                    Throw
+                End Try
+            Else
+                Try
+                    ExcelHost.ReplaceComponent(comps, item, index)
+                Catch
+                    RollbackComponent(comps, item, index)
+                    Throw
+                End Try
+            End If
+        End Sub
+
+        Private Shared Function ReadDocument(comps As Object, name As String) As String
+            Dim comp As Object = ExcelHost.TryItem(comps, name)
+            If comp Is Nothing Then Return Nothing
+            Dim cm As Object = Nothing
+            Try
+                cm = comp.CodeModule
+                Dim n As Integer = CInt(cm.CountOfLines)
+                Return If(n > 0, CStr(cm.Lines(1, n)), "")
+            Catch
+                Return Nothing
+            Finally
+                ExcelHost.ReleaseCom(cm)
+                ExcelHost.ReleaseCom(comp)
+            End Try
+        End Function
+
+        Private Shared Sub RestoreDocument(comps As Object, name As String, oldText As String)
+            If oldText Is Nothing Then Return
+            Dim comp As Object = ExcelHost.TryItem(comps, name)
+            If comp Is Nothing Then Return
+            Dim cm As Object = Nothing
+            Try
+                cm = comp.CodeModule
+                Dim n As Integer = CInt(cm.CountOfLines)
+                If n > 0 Then cm.DeleteLines(1, n)
+                If oldText.Length > 0 Then cm.AddFromString(oldText)
+            Catch ex As Exception
+                Core.AppData.Log("CAD: không hoàn nguyên được " & name & ": " & ex.Message)
+            Finally
+                ExcelHost.ReleaseCom(cm)
+                ExcelHost.ReleaseCom(comp)
+            End Try
+        End Sub
+
+        ''' <summary>Import lỗi giữa chừng: trả component cũ (đã đổi tên zzOld) về tên ban đầu, bỏ bản mới nếu đã vào.</summary>
+        Private Shared Sub RollbackComponent(comps As Object, item As ImportItem, index As Integer)
+            Try
+                Dim oldTmp As Object = ExcelHost.TryItem(comps, "zzOld" & index)
+                If oldTmp Is Nothing Then Return
+                Dim cur As Object = ExcelHost.TryItem(comps, item.Name)
+                If cur IsNot Nothing Then comps.Remove(cur)
+                oldTmp.Name = item.Name
+            Catch ex As Exception
+                Core.AppData.Log("CAD: không hoàn nguyên được " & item.Name & ": " & ex.Message)
+            End Try
+        End Sub
+
+        ''' <summary>Lưu bằng lệnh Save của VBE (VBProject không có Save). Lệnh lưu đúng project đang active và chạy không đồng bộ.</summary>
+        Private Shared Sub SaveProject(s As Session)
+            Dim comps As Object = s.Project.VBComponents
+            Dim first As Object = Nothing
+            Try
+                first = comps.Item(1)
+                first.Activate()
+            Finally
+                ExcelHost.ReleaseCom(first)
+                ExcelHost.ReleaseCom(comps)
+            End Try
+
+            Dim ctl As Object = s.App.VBE.CommandBars.FindControl(System.Reflection.Missing.Value, SaveCommandId)
+            If ctl Is Nothing Then
+                Throw New HostException("Không tìm thấy lệnh Save của VBA IDE trong BricsCAD nên chưa lưu được file .dvb. Hãy bấm Save trong VBA IDE.")
+            End If
+            Dim projName As String = CStr(s.Project.Name)
+            Dim caption As String = CStr(ctl.Caption)
+            If caption.IndexOf(projName, StringComparison.OrdinalIgnoreCase) < 0 Then
+                ExcelHost.ReleaseCom(ctl)
+                Throw New HostException("Lệnh Save của VBA IDE đang trỏ tới project khác (" & caption & ") nên không lưu để tránh ghi nhầm file. " &
+                                        "Hãy chọn project " & projName & " trong VBA IDE rồi bấm Save.")
+            End If
+            ctl.Execute()
+            ExcelHost.ReleaseCom(ctl)
+
+            Dim sw As Stopwatch = Stopwatch.StartNew()
+            Do While sw.Elapsed.TotalSeconds < SaveWaitSeconds
+                If CBool(s.Project.Saved) Then
+                    Core.AppData.Log("CAD: đã lưu sau " & sw.Elapsed.TotalSeconds.ToString("0.0") & "s")
+                    Return
+                End If
+                Thread.Sleep(200)
+            Loop
+            Throw New HostException("BricsCAD chưa xác nhận đã lưu file .dvb sau " & SaveWaitSeconds & " giây. Hãy bấm Save trong VBA IDE.")
+        End Sub
+
+        ''' <summary>Gỡ project khỏi BricsCAD trước khi ghi đè file .dvb (khôi phục backup). Trả về True nếu đã gỡ và cần nạp lại.</summary>
+        Public Shared Function UnloadIfLoaded(filePath As String) As Boolean
+            Dim app As Object = GetApp()
+            Dim p As Object = Nothing
+            Try
+                p = FindProject(app, filePath)
+                If p Is Nothing Then Return False
+                Try
+                    app.UnloadDVB(filePath)
+                Catch ex As Exception
+                    Throw New HostException("BricsCAD không gỡ được project để khôi phục (đóng form/cửa sổ code của project rồi thử lại):" & vbCrLf & ex.Message)
+                End Try
+                Return True
+            Finally
+                ExcelHost.ReleaseCom(p)
+                ExcelHost.ReleaseCom(app)
+            End Try
+        End Function
+
+        Public Shared Sub Reload(filePath As String)
+            Dim app As Object = GetApp()
+            Try
+                app.LoadDVB(filePath)
+            Finally
+                ExcelHost.ReleaseCom(app)
+            End Try
+        End Sub
+    End Class
+
+End Namespace

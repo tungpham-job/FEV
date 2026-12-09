@@ -198,7 +198,7 @@ Namespace Hosts
             Return copyPath
         End Function
 
-        Private Shared Function TryItem(comps As Object, name As String) As Object
+        Friend Shared Function TryItem(comps As Object, name As String) As Object
             Try
                 Return comps.Item(name)
             Catch
@@ -207,7 +207,7 @@ Namespace Hosts
         End Function
 
         ''' <summary>Document (ThisWorkbook, Sheet) không xóa/import được nên thay nội dung code.</summary>
-        Private Shared Sub ReplaceDocument(comps As Object, item As ImportItem)
+        Friend Shared Sub ReplaceDocument(comps As Object, item As ImportItem)
             Dim comp As Object = TryItem(comps, item.Name)
             If comp Is Nothing Then
                 Throw New HostException("Trong file VBA không có " & item.Name & " nên không thay được nội dung")
@@ -225,7 +225,7 @@ Namespace Hosts
         End Sub
 
         ''' <summary>Đổi tên component cũ, import bản mới rồi xóa bản cũ để không sinh tên kiểu Module11.</summary>
-        Private Shared Sub ReplaceComponent(comps As Object, item As ImportItem, index As Integer)
+        Friend Shared Sub ReplaceComponent(comps As Object, item As ImportItem, index As Integer)
             Dim old As Object = TryItem(comps, item.Name)
             Dim added As Object = Nothing
             Try
@@ -319,7 +319,7 @@ Namespace Hosts
             End Try
         End Function
 
-        Private Shared Sub ReleaseCom(o As Object)
+        Friend Shared Sub ReleaseCom(o As Object)
             Try
                 If o IsNot Nothing AndAlso Marshal.IsComObject(o) Then Marshal.FinalReleaseComObject(o)
             Catch

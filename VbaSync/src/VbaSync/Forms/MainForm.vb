@@ -26,6 +26,12 @@ Namespace Forms
         Private _filePath As String = ""
         Private _dirPath As String = ""
         Private _recent As RecentList
+        Private _excelRecent As RecentList
+        Private _cadRecent As RecentList
+        Private _excelFile As String = ""
+        Private _excelDir As String = ""
+        Private _cadFile As String = ""
+        Private _cadDir As String = ""
         Private _busy As Boolean
 
         Private _btnExcel As RoundButton
@@ -479,7 +485,8 @@ Namespace Forms
 
         Private Sub ChooseFile()
             Using dlg As New OpenFileDialog() With {
-                .Title = "Chọn file VBA", .Filter = "File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|Tất cả file|*.*"
+                .Title = "Chọn file VBA",
+                .Filter = If(_excelMode, "File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|Tất cả file|*.*", "File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*")
             }
                 If _filePath.Length > 0 Then dlg.InitialDirectory = IO.Path.GetDirectoryName(_filePath)
                 If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
@@ -566,22 +573,15 @@ Namespace Forms
 
         Private Sub StartExport()
             If _busy Then Return
-            If Not _excelMode Then
-                SetMessage("CAD chưa làm (giai đoạn 6)", True)
-                Return
-            End If
             If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
                 SetMessage("Hãy chọn file VBA và thư mục code trước", True)
                 Return
             End If
-            Dim ext As String = IO.Path.GetExtension(_filePath).ToLowerInvariant()
-            If ext <> ".xlsm" AndAlso ext <> ".xlam" Then
-                SetMessage("Chỉ hỗ trợ file .xlsm và .xlam", True)
-                Return
-            End If
+            If Not IsSupportedFile(_filePath) Then Return
 
             Dim file As String = _filePath
             Dim outDir As String = _dirPath
+            Dim host As IVbaHost = CurrentHost()
             Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "export_" & Guid.NewGuid().ToString("N"))
 
             SetBusy(True)
@@ -593,7 +593,7 @@ Namespace Forms
                     Dim comps As List(Of ExportedComponent) = Nothing
                     Dim errText As String = Nothing
                     Try
-                        comps = New ExcelHost().Export(
+                        comps = host.Export(
                             file, tempDir, Sub(msg) PostToUi(Sub() SetMessage(msg)),
                             Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))))
                     Catch ex As HostException
@@ -608,6 +608,23 @@ Namespace Forms
             worker.IsBackground = False
             worker.Start()
         End Sub
+
+        Private Function IsSupportedFile(path As String) As Boolean
+            Dim ext As String = IO.Path.GetExtension(path).ToLowerInvariant()
+            If _excelMode Then
+                If ext = ".xlsm" OrElse ext = ".xlam" Then Return True
+                SetMessage("Chỉ hỗ trợ file .xlsm và .xlam", True)
+            Else
+                If ext = ".dvb" Then Return True
+                SetMessage("Chế độ CAD chỉ hỗ trợ file .dvb", True)
+            End If
+            Return False
+        End Function
+
+        Private Function CurrentHost() As IVbaHost
+            If _excelMode Then Return New ExcelHost()
+            Return New CadHost()
+        End Function
 
         Private Function AskPassword(file As String, attempt As Integer) As String
             Activate()
@@ -668,24 +685,17 @@ Namespace Forms
 
         Private Sub StartImport()
             If _busy Then Return
-            If Not _excelMode Then
-                SetMessage("CAD chưa làm (giai đoạn 6)", True)
-                Return
-            End If
             If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
                 SetMessage("Hãy chọn file VBA và thư mục code trước", True)
                 Return
             End If
-            Dim ext As String = IO.Path.GetExtension(_filePath).ToLowerInvariant()
-            If ext <> ".xlsm" AndAlso ext <> ".xlam" Then
-                SetMessage("Chỉ hỗ trợ file .xlsm và .xlam", True)
-                Return
-            End If
+            If Not IsSupportedFile(_filePath) Then Return
             Dim ticked As List(Of FileEntry) = _entries.Where(Function(x) x.Checked).ToList()
             If ticked.Count = 0 Then Return
 
             Dim file As String = _filePath
             Dim dir As String = _dirPath
+            Dim host As IVbaHost = CurrentHost()
             Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "import_" & Guid.NewGuid().ToString("N"))
             Dim plan As ImportService.Plan
             Try
@@ -702,7 +712,7 @@ Namespace Forms
             If plan.Problems.Count > 0 Then
                 AppData.Log("Import dừng vì tên file không hợp lệ: " & String.Join(" | ", plan.Problems))
                 SetMessage("Import dừng, có file không hợp lệ", True)
-                MessageDialog.Show(Me, "Không import được vì có file không hợp lệ (Excel gốc chưa bị thay đổi):" & vbCrLf & vbCrLf &
+                MessageDialog.Show(Me, "Không import được vì có file không hợp lệ (file VBA gốc chưa bị thay đổi):" & vbCrLf & vbCrLf &
                                    String.Join(vbCrLf & vbCrLf, plan.Problems), "Import dừng", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                 ExportService.CleanTemp(tempDir)
                 Return
@@ -736,7 +746,7 @@ Namespace Forms
                             PostToUi(Sub() SetMessage("Đang backup"))
                             backup = BackupService.Create(dir, file, BackupService.DefaultKeep)
                         End If
-                        modified = New ExcelHost().Import(
+                        modified = host.Import(
                             file, IO.Path.Combine(tempDir, "work"), plan.Items, Sub(msg) PostToUi(Sub() SetMessage(msg)),
                             Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))))
                     Catch ex As HostException
@@ -782,7 +792,7 @@ Namespace Forms
                 If errText IsNot Nothing Then
                     AppData.Log("Import thất bại: " & errText.Replace(vbCrLf, " "))
                     SetMessage("Import thất bại", True)
-                    MessageDialog.Show(Me, errText & vbCrLf & vbCrLf & "File VBA gốc chưa bị thay đổi.", "Import thất bại",
+                    MessageDialog.Show(Me, errText & If(_excelMode, vbCrLf & vbCrLf & "File VBA gốc chưa bị thay đổi.", ""), "Import thất bại",
                                     MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     Return
                 End If
@@ -796,7 +806,7 @@ Namespace Forms
                 End If
 
                 Try
-                    IO.File.Copy(modified, file, True)
+                    If Not String.Equals(modified, file, StringComparison.OrdinalIgnoreCase) Then IO.File.Copy(modified, file, True)
                 Catch ex As Exception
                     AppData.Log("Không ghi đè file gốc: " & ex.Message)
                     SetMessage("Import thất bại", True)
@@ -859,7 +869,12 @@ Namespace Forms
                 Return
             End If
 
+            Dim reload As Boolean = False
             Try
+                If Not _excelMode Then
+                    SetMessage("Đang gỡ project khỏi BricsCAD")
+                    reload = CadHost.UnloadIfLoaded(target)
+                End If
                 Dim safety As String = BackupService.Restore(_dirPath, chosen, target, BackupService.DefaultKeep)
                 _entries = LoadKeepingTicks(_dirPath)
                 _current = Nothing
@@ -871,6 +886,17 @@ Namespace Forms
                 SetMessage("Khôi phục thất bại", True)
                 MessageDialog.Show(Me, "Không khôi phục được (file đang mở ở chương trình khác?):" & vbCrLf & ex.Message,
                                 "Khôi phục thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Finally
+                If reload Then
+                    Try
+                        CadHost.Reload(target)
+                    Catch ex As Exception
+                        AppData.Log("Không nạp lại project vào BricsCAD: " & ex.Message)
+                        MessageDialog.Show(Me, "Đã gỡ project khỏi BricsCAD nhưng không nạp lại được:" & vbCrLf & ex.Message &
+                                           vbCrLf & vbCrLf & "Hãy nạp lại file .dvb bằng lệnh VBALOAD.", "Nạp lại project",
+                                           MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                    End Try
+                End If
             End Try
         End Sub
 
@@ -904,7 +930,22 @@ Namespace Forms
 #Region "Dữ liệu và hành vi"
 
         Private Sub LoadMode(excel As Boolean)
+            ' Mỗi chế độ giữ file, thư mục code và danh sách gần đây riêng
+            If _recent IsNot Nothing Then
+                If _excelMode Then
+                    _excelFile = _filePath : _excelDir = _dirPath
+                Else
+                    _cadFile = _filePath : _cadDir = _dirPath
+                End If
+            Else
+                _excelRecent = RecentList.Load()
+                _cadRecent = RecentList.Load("recent_cad.json")
+            End If
             _excelMode = excel
+            _recent = If(excel, _excelRecent, _cadRecent)
+            _filePath = If(excel, _excelFile, _cadFile)
+            _dirPath = If(excel, _excelDir, _cadDir)
+
             _lblTitle.Text = If(excel, "Đồng bộ code Excel VBA", "Đồng bộ code CAD VBA")
             _btnExcel.Kind = If(excel, ButtonKind.Dark, ButtonKind.Normal)
             _btnCad.Kind = If(excel, ButtonKind.Normal, ButtonKind.Dark)
@@ -916,24 +957,12 @@ Namespace Forms
             _filter = Nothing
             _current = Nothing
 
-            If excel Then
-                If _recent Is Nothing Then _recent = RecentList.Load()
-                If _filePath.Length = 0 AndAlso _recent.Pairs.Count > 0 Then
-                    _filePath = _recent.Pairs(0).File
-                    _dirPath = _recent.Pairs(0).Dir
-                End If
-                ApplyPaths()
-            Else
-                _entries = New List(Of FileEntry)()
-                _cardFile.Title = "Chưa chọn file"
-                _cardFile.SubPath = ""
-                _cardDir.Title = "Chưa chọn thư mục"
-                _cardDir.SubPath = ""
-                RefreshGrid()
-                SetMessage("CAD chưa làm (giai đoạn 6)", True)
+            If _filePath.Length = 0 AndAlso _recent.Pairs.Count > 0 Then
+                _filePath = _recent.Pairs(0).File
+                _dirPath = _recent.Pairs(0).Dir
             End If
+            ApplyPaths()
         End Sub
-
 
         Private Function Matches(entry As FileEntry) As Boolean
             If _filter.HasValue AndAlso entry.Status <> _filter.Value Then Return False
@@ -1054,10 +1083,6 @@ Namespace Forms
 
         Private Sub OpenCompare()
             If _busy OrElse _current Is Nothing OrElse _current.Status = FileStatus.Unchanged Then Return
-            If Not _excelMode Then
-                SetMessage("CAD chưa làm (giai đoạn 6)", True)
-                Return
-            End If
             If _filePath.Length = 0 OrElse _dirPath.Length = 0 OrElse Not File.Exists(_filePath) Then
                 SetMessage("Hãy chọn file VBA và thư mục code trước", True)
                 Return
