@@ -95,7 +95,8 @@ Namespace Controls
 
         Public Sub SkinControls(parent As Control)
             For Each c As Control In parent.Controls
-                If TypeOf c Is ScrollBar OrElse TypeOf c Is DataGridView OrElse TypeOf c Is ListBox OrElse TypeOf c Is ListView Then
+                ' Không áp theme lên chính DataGridView (làm hiện đường kẻ trắng lúc vẽ lần đầu); thanh cuộn của nó là control con nên vẫn được áp
+                If TypeOf c Is ScrollBar OrElse TypeOf c Is ListBox OrElse TypeOf c Is ListView Then
                     SkinNative(c)
                 End If
                 If c.HasChildren Then SkinControls(c)

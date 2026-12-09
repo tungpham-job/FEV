@@ -1172,6 +1172,21 @@ Namespace Forms
                 Return
             End If
 
+            ' Ô thường: tự vẽ nền và đường kẻ ngang, bỏ viền và khung focus mặc định (hiện thành khung trắng ở tone Tối)
+            If e.RowIndex >= 0 AndAlso e.ColumnIndex <> 3 Then
+                Dim isCur As Boolean = _grid.CurrentCell IsNot Nothing AndAlso _grid.CurrentCell.RowIndex = e.RowIndex
+                Using bg As New SolidBrush(If(isCur, Palette.RowCurrent, Palette.Surface))
+                    e.Graphics.FillRectangle(bg, e.CellBounds)
+                End Using
+                e.Paint(e.ClipBounds, e.PaintParts And Not (DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground Or
+                                                            DataGridViewPaintParts.Border Or DataGridViewPaintParts.Focus))
+                Using ln As New Pen(Palette.RowLine)
+                    e.Graphics.DrawLine(ln, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
+                End Using
+                e.Handled = True
+                Return
+            End If
+
             If e.RowIndex >= 0 AndAlso e.ColumnIndex = 3 Then
                 Dim en As FileEntry = TryCast(_grid.Rows(e.RowIndex).Tag, FileEntry)
                 If en Is Nothing Then Return
