@@ -16,8 +16,21 @@ Namespace Hosts
         Private Const msoAutomationSecurityForceDisable As Integer = 3
         Private Const vbextProtectionLocked As Integer = 1
 
+        Public ReadOnly Property LastCompile As CompileResult Implements IVbaHost.LastCompile
+
+        ''' <summary>Có Reference MISSING thì hỏi người dùng (nếu có callback), không đồng ý thì hủy.</summary>
+        Friend Shared Sub CheckReferences(proj As Object, confirm As Func(Of List(Of String), Boolean), cancelMessage As String)
+            Dim missing As List(Of String) = VbeCompiler.MissingReferences(proj)
+            If missing.Count = 0 Then Return
+            Core.AppData.Log("Reference bị thiếu: " & String.Join(" | ", missing))
+            If confirm IsNot Nothing AndAlso Not confirm(missing) Then
+                Throw New HostCancelException(cancelMessage)
+            End If
+        End Sub
+
         Public Function Export(filePath As String, tempDir As String, progress As Action(Of String),
-                               Optional passwordProvider As Func(Of Integer, String) = Nothing) _
+                               Optional passwordProvider As Func(Of Integer, String) = Nothing,
+                               Optional confirmMissingRefs As Func(Of List(Of String), Boolean) = Nothing) _
             As List(Of ExportedComponent) Implements IVbaHost.Export
 
             If Not File.Exists(filePath) Then
@@ -75,6 +88,8 @@ Namespace Hosts
                     UnlockProject(xl, proj, pid, passwordProvider, progress)
                 End If
 
+                CheckReferences(proj, confirmMissingRefs, "Đã hủy export")
+
                 comps = proj.VBComponents
                 Dim count As Integer = CInt(comps.Count)
                 For i As Integer = 1 To count
@@ -116,9 +131,11 @@ Namespace Hosts
         End Function
 
         Public Function Import(filePath As String, workDir As String, items As List(Of ImportItem), progress As Action(Of String),
-                               Optional passwordProvider As Func(Of Integer, String) = Nothing) As String _
+                               Optional passwordProvider As Func(Of Integer, String) = Nothing,
+                               Optional confirmMissingRefs As Func(Of List(Of String), Boolean) = Nothing) As String _
             Implements IVbaHost.Import
 
+            _LastCompile = Nothing
             If Not File.Exists(filePath) Then
                 Throw New HostException("Không tìm thấy file: " & filePath)
             End If
@@ -173,6 +190,8 @@ Namespace Hosts
                     UnlockProject(xl, proj, pid, passwordProvider, progress)
                 End If
 
+                CheckReferences(proj, confirmMissingRefs, "Đã hủy import")
+
                 comps = proj.VBComponents
                 For i As Integer = 0 To items.Count - 1
                     Dim item As ImportItem = items(i)
@@ -183,6 +202,10 @@ Namespace Hosts
                         ReplaceComponent(comps, item, i)
                     End If
                 Next
+
+                progress("Đang compile")
+                _LastCompile = VbeCompiler.Compile(xl.VBE, proj, pid, True)
+                Core.AppData.Log("Compile: " & If(_LastCompile.Ran, If(_LastCompile.HasError, "có lỗi: " & _LastCompile.Message.Replace(vbCrLf, " ") & " @ " & _LastCompile.Location.Replace(vbCrLf, " "), "OK"), "không chạy được: " & _LastCompile.Note))
 
                 progress("Đang lưu")
                 wb.Save()

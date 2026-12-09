@@ -27,6 +27,19 @@ Namespace Hosts
 
         Private Const StartTimeoutSeconds As Integer = 120
 
+        Public ReadOnly Property LastCompile As CompileResult Implements IVbaHost.LastCompile
+
+        ''' <summary>Tiến trình BricsCAD để canh hộp thoại lỗi compile. 0 nếu không xác định được.</summary>
+        Private Shared Function CadPid(app As Object) As Integer
+            Try
+                Dim p As Integer = NativeWin.ProcessIdOf(CInt(app.HWND))
+                If p <> 0 Then Return p
+            Catch
+            End Try
+            Dim procs As Process() = RunningProcesses()
+            Return If(procs.Length = 1, procs(0).Id, 0)
+        End Function
+
         Private Shared Function RunningProcesses() As Process()
             Return Process.GetProcessesByName("bricscad")
         End Function
@@ -199,7 +212,8 @@ Namespace Hosts
         End Sub
 
         Public Function Export(filePath As String, tempDir As String, progress As Action(Of String),
-                               Optional passwordProvider As Func(Of Integer, String) = Nothing) _
+                               Optional passwordProvider As Func(Of Integer, String) = Nothing,
+                               Optional confirmMissingRefs As Func(Of List(Of String), Boolean) = Nothing) _
             As List(Of ExportedComponent) Implements IVbaHost.Export
 
             Directory.CreateDirectory(tempDir)
@@ -207,6 +221,7 @@ Namespace Hosts
             Dim s As Session = OpenSession(filePath, progress)
             Dim comps As Object = Nothing
             Try
+                ExcelHost.CheckReferences(s.Project, confirmMissingRefs, "Đã hủy export")
                 comps = s.Project.VBComponents
                 Dim count As Integer = CInt(comps.Count)
                 For i As Integer = 1 To count
@@ -248,9 +263,11 @@ Namespace Hosts
 
         ''' <summary>Sửa trực tiếp project trong BricsCAD rồi lưu .dvb. Trả về chính filePath (không có bản sao tạm).</summary>
         Public Function Import(filePath As String, workDir As String, items As List(Of ImportItem), progress As Action(Of String),
-                               Optional passwordProvider As Func(Of Integer, String) = Nothing) As String _
+                               Optional passwordProvider As Func(Of Integer, String) = Nothing,
+                               Optional confirmMissingRefs As Func(Of List(Of String), Boolean) = Nothing) As String _
             Implements IVbaHost.Import
 
+            _LastCompile = Nothing
             Dim s As Session = OpenSession(filePath, progress)
             Dim comps As Object = Nothing
             Dim touched As Boolean = False
@@ -261,6 +278,8 @@ Namespace Hosts
                         "Hãy lưu (hoặc bỏ) thay đổi trong VBA IDE rồi thử lại. File .dvb chưa bị thay đổi.")
                 End If
 
+                ExcelHost.CheckReferences(s.Project, confirmMissingRefs, "Đã hủy import")
+
                 comps = s.Project.VBComponents
                 For i As Integer = 0 To items.Count - 1
                     Dim item As ImportItem = items(i)
@@ -269,8 +288,14 @@ Namespace Hosts
                     ImportOne(comps, item, i)
                 Next
 
+                progress("Đang compile")
+                _LastCompile = VbeCompiler.Compile(s.App.VBE, s.Project, CadPid(s.App), False)
+                Core.AppData.Log("CAD compile: " & If(_LastCompile.Ran, If(_LastCompile.HasError, "có lỗi: " & _LastCompile.Message.Replace(vbCrLf, " ") & " @ " & _LastCompile.Location.Replace(vbCrLf, " "), "OK"), "không chạy được: " & _LastCompile.Note))
+
                 progress("Đang lưu")
                 SaveProject(s)
+            Catch ex As HostCancelException
+                Throw
             Catch ex As HostException
                 Throw New HostException(ex.Message & If(touched AndAlso Not ex.Message.Contains("chưa bị thay đổi"), SavedNote(s), ""))
             Catch ex As Exception

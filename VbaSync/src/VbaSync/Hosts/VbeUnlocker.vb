@@ -22,7 +22,7 @@ Namespace Hosts
         Private Const IdPropertiesTab As Integer = 12320       ' thanh tab của hộp thoại Properties (hiện ra khi mật khẩu đúng)
 
         ''' <summary>Luồng nền đẩy cửa sổ VBA IDE và hộp thoại ra ngoài màn hình để không nháy lên. Vẫn có thể nháy rất ngắn lúc cửa sổ vừa tạo.</summary>
-        Private NotInheritable Class WindowHider
+        Friend NotInheritable Class WindowHider
             Implements IDisposable
 
             Private ReadOnly _pid As Integer

@@ -97,6 +97,7 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 4. Document module: không xóa/import. Thay nội dung bằng `DeleteLines` + `AddFromString`, bỏ phần header của `.cls`.
 5. File Xung đột: hỏi xác nhận.
 6. File trong thư mục có thể là CP932 hoặc UTF-8 (tự nhận biết); khi import đổi sang CP932 + CRLF. Cảnh báo ký tự không lưu được trong CP932 (ví dụ tiếng Việt có dấu), ký tự đó thành `?`.
+6b. Trước Export/Import kiểm tra Reference MISSING (`VbeCompiler.MissingReferences`), có thì hỏi Tiếp tục/Hủy. Sau khi import xong và trước khi lưu, compile bằng lệnh Debug > Compile của VBA IDE (ID 578); lỗi compile hiện trong hộp thoại của IDE nên luồng nền đọc rồi đóng hộp thoại đó. Compile lỗi thì vẫn lưu, báo lỗi và vị trí trên VbaSync. Đã kiểm chứng trên Excel; CAD chưa kiểm chứng (không tìm thấy lệnh thì bỏ qua, ghi "Chưa compile được").
 7. Lưu, cập nhật manifest, ghi log. Backup gồm file Excel và manifest; `Khôi phục backup` ghi đè cả hai và backup trạng thái hiện tại trước. Chưa kiểm tra compile VBA sau import.
 
 ## CAD (.dvb): BricsCAD (đã kiểm chứng trên BricsCAD Platinum 21.1, VBA 32-bit)

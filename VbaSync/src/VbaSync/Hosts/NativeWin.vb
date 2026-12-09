@@ -180,6 +180,24 @@ Namespace Hosts
             Return IntPtr.Zero
         End Function
 
+        <DllImport("user32.dll", CharSet:=CharSet.Unicode)>
+        Private Shared Function GetWindowText(h As IntPtr, s As StringBuilder, n As Integer) As Integer
+        End Function
+
+        ''' <summary>Nội dung các nhãn chữ trong hộp thoại (nội dung thông báo của MsgBox).</summary>
+        Public Shared Function DialogText(dlg As IntPtr) As String
+            Dim parts As New List(Of String)()
+            EnumChildWindows(dlg, Function(h, l)
+                                      If ClassOf(h) = "Static" Then
+                                          Dim sb As New StringBuilder(2048)
+                                          GetWindowText(h, sb, sb.Capacity)
+                                          If sb.Length > 0 Then parts.Add(sb.ToString())
+                                      End If
+                                      Return True
+                                  End Function, IntPtr.Zero)
+            Return String.Join(vbCrLf, parts)
+        End Function
+
         Public Shared Sub CloseWindow(h As IntPtr)
             PostMessage(h, WM_CLOSE, IntPtr.Zero, IntPtr.Zero)
         End Sub

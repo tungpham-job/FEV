@@ -624,7 +624,11 @@ Namespace Forms
                     Try
                         comps = host.Export(
                             file, tempDir, Sub(msg) PostToUi(Sub() SetMessage(msg)),
-                            Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))))
+                            Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))),
+                            Function(refs) CBool(Invoke(New Func(Of Boolean)(Function() ConfirmMissingRefs(refs, False)))))
+                    Catch ex As HostCancelException
+                        PostToUi(Sub() FinishCancel(tempDir, ex.Message))
+                        Return
                     Catch ex As HostException
                         errText = ex.Message
                     Catch ex As Exception
@@ -662,6 +666,26 @@ Namespace Forms
                 Return Nothing
             End Using
         End Function
+
+        Private Function ConfirmMissingRefs(refs As List(Of String), forImport As Boolean) As Boolean
+            Activate()
+            Dim shown As IEnumerable(Of String) = refs.Take(10).Select(Function(r) "  " & r)
+            Dim more As String = If(refs.Count > 10, vbCrLf & "  ... và " & (refs.Count - 10) & " reference khác", "")
+            Dim text As String = "Project VBA có Reference bị thiếu (MISSING):" & vbCrLf & vbCrLf &
+                String.Join(vbCrLf, shown) & more & vbCrLf & vbCrLf &
+                If(forImport, "Import vẫn chạy được, nhưng code dùng reference này sẽ báo lỗi khi compile." & vbCrLf & "Tiếp tục import?",
+                              "Export vẫn chạy được. Hãy sửa reference trong VBA IDE (Tools > References) trước khi import." & vbCrLf & "Tiếp tục export?")
+            Return MessageDialog.Show(Me, text, "Reference bị thiếu", MessageBoxButtons.YesNo,
+                                      MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) = DialogResult.Yes
+        End Function
+
+        Private Sub FinishCancel(tempDir As String, message As String)
+            AppData.Log(message)
+            SetMessage(message)
+            ExportService.CleanTemp(tempDir)
+            SetBusy(False)
+            Activate()
+        End Sub
 
         Private Sub PostToUi(action As Action)
             If IsDisposed OrElse Not IsHandleCreated Then Return
@@ -777,14 +801,18 @@ Namespace Forms
                         End If
                         modified = host.Import(
                             file, IO.Path.Combine(tempDir, "work"), plan.Items, Sub(msg) PostToUi(Sub() SetMessage(msg)),
-                            Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))))
+                            Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))),
+                            Function(refs) CBool(Invoke(New Func(Of Boolean)(Function() ConfirmMissingRefs(refs, True)))))
+                    Catch ex As HostCancelException
+                        PostToUi(Sub() FinishCancel(tempDir, ex.Message))
+                        Return
                     Catch ex As HostException
                         errText = ex.Message
                     Catch ex As Exception
                         errText = "Lỗi không mong đợi: " & ex.Message
                         AppData.Log(ex.ToString())
                     End Try
-                    PostToUi(Sub() FinishImport(file, dir, tempDir, plan, modified, backup, errText))
+                    PostToUi(Sub() FinishImport(file, dir, tempDir, plan, modified, backup, errText, host.LastCompile))
                 End Sub)
             worker.SetApartmentState(ApartmentState.STA)
             worker.IsBackground = False
@@ -816,7 +844,7 @@ Namespace Forms
         End Function
 
         Private Sub FinishImport(file As String, dir As String, tempDir As String, plan As ImportService.Plan,
-                                 modified As String, backup As String, errText As String)
+                                 modified As String, backup As String, errText As String, compile As CompileResult)
             Try
                 If errText IsNot Nothing Then
                     AppData.Log("Import thất bại: " & errText.Replace(vbCrLf, " "))
@@ -853,9 +881,19 @@ Namespace Forms
                 Next
                 _current = Nothing
                 RefreshGrid()
+                Dim compileFailed As Boolean = compile IsNot Nothing AndAlso compile.Ran AndAlso compile.HasError
+                Dim compileNote As String = If(compile Is Nothing OrElse Not compile.Ran, " · Chưa compile được",
+                                               If(compile.HasError, " · Compile có lỗi", " · Compile OK"))
                 SetMessage("Đã import " & plan.Items.Count & " file lúc " & DateTime.Now.ToString("HH:mm") &
-                           If(backup IsNot Nothing, " (đã backup)", ""))
+                           If(backup IsNot Nothing, " (đã backup)", "") & compileNote, compileFailed)
                 AppData.Log("Import xong: " & plan.Items.Count & " file" & If(backup IsNot Nothing, ", backup " & backup, ", không backup"))
+                If compileFailed Then
+                    MessageDialog.Show(Me,
+                        "Đã import và lưu, nhưng VBA báo lỗi khi compile:" & vbCrLf & vbCrLf & compile.Message &
+                        If(compile.Location.Length > 0, vbCrLf & vbCrLf & "Vị trí: " & compile.Location, "") & vbCrLf & vbCrLf &
+                        "Hãy sửa code trong thư mục rồi import lại.",
+                        "Compile có lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                End If
             Catch ex As Exception
                 AppData.Log(ex.ToString())
                 SetMessage("Import thất bại", True)

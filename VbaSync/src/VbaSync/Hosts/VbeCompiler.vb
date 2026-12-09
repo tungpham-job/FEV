@@ -1,0 +1,170 @@
+' File này làm việc với COM bằng late binding nên tắt Option Strict
+Option Strict Off
+
+Imports System.Threading
+
+Namespace Hosts
+
+    Public Class CompileResult
+        ''' <summary>Đã chạy được lệnh Compile của VBA IDE.</summary>
+        Public Property Ran As Boolean
+        Public Property HasError As Boolean
+        ''' <summary>Nội dung hộp thoại lỗi của VBA IDE (nguyên văn, theo ngôn ngữ Office).</summary>
+        Public Property Message As String = ""
+        ''' <summary>Component và dòng báo lỗi, rỗng nếu không xác định được.</summary>
+        Public Property Location As String = ""
+        ''' <summary>Lý do không chạy được Compile (khi Ran = False).</summary>
+        Public Property Note As String = ""
+    End Class
+
+    ''' <summary>Compile project bằng lệnh Debug > Compile của VBA IDE. Lỗi compile hiện trong hộp thoại của IDE nên có luồng nền đọc rồi đóng hộp thoại đó.</summary>
+    Friend NotInheritable Class VbeCompiler
+        Private Sub New()
+        End Sub
+
+        Private Const CmdCompile As Integer = 578   ' ID lệnh "Compile VBAProject" của VBE
+
+        Private NotInheritable Class DialogWatcher
+            Implements IDisposable
+
+            Private ReadOnly _pid As Integer
+            Private _stop As Boolean
+            Private ReadOnly _thread As Thread
+            Public Text As String = ""
+
+            Public Sub New(pid As Integer)
+                _pid = pid
+                _thread = New Thread(AddressOf Run) With {.IsBackground = True}
+                _thread.Start()
+            End Sub
+
+            Private Sub Run()
+                Do While Not _stop
+                    Try
+                        For Each d As IntPtr In NativeWin.Dialogs(_pid)
+                            Dim t As String = NativeWin.DialogText(d)
+                            If Text.Length = 0 AndAlso t.Length > 0 Then Text = t
+                            NativeWin.CloseWindow(d)
+                        Next
+                    Catch
+                    End Try
+                    Thread.Sleep(100)
+                Loop
+            End Sub
+
+            Public Sub Dispose() Implements IDisposable.Dispose
+                _stop = True
+                _thread.Join(500)
+            End Sub
+        End Class
+
+        ''' <param name="hideWindows">True với Excel (đẩy cửa sổ IDE ra ngoài màn hình để không nháy). Không dùng với BricsCAD vì cửa sổ thuộc chương trình của người dùng.</param>
+        Public Shared Function Compile(vbe As Object, proj As Object, pid As Integer, hideWindows As Boolean) As CompileResult
+            Dim res As New CompileResult()
+            If pid = 0 Then
+                res.Note = "Không xác định được tiến trình của VBA IDE"
+                Return res
+            End If
+
+            Dim hider As IDisposable = If(hideWindows, New VbeUnlocker.WindowHider(pid), Nothing)
+            Dim shown As Boolean = False
+            Dim ctl As Object = Nothing
+            Try
+                Try
+                    vbe.MainWindow.Visible = True
+                    shown = True
+                Catch
+                End Try
+                vbe.ActiveVBProject = proj
+                ctl = vbe.CommandBars.FindControl(System.Reflection.Missing.Value, CmdCompile)
+                If ctl Is Nothing Then
+                    res.Note = "VBA IDE không có lệnh Compile"
+                    Return res
+                End If
+                If Not CBool(ctl.Enabled) Then
+                    res.Note = "Lệnh Compile của VBA IDE đang bị mờ"
+                    Return res
+                End If
+
+                Using w As New DialogWatcher(pid)
+                    ctl.Execute()
+                    Thread.Sleep(300)
+                    If w.Text.Length > 0 Then
+                        res.HasError = True
+                        res.Message = w.Text.Trim()
+                    End If
+                End Using
+                res.Ran = True
+                If res.HasError Then res.Location = ErrorLocation(vbe)
+            Catch ex As Exception
+                res.Ran = False
+                res.HasError = False
+                res.Note = "Không chạy được Compile: " & ex.Message
+            Finally
+                ExcelHost.ReleaseCom(ctl)
+                Try
+                    If shown Then vbe.MainWindow.Visible = False
+                Catch
+                End Try
+                If hider IsNot Nothing Then hider.Dispose()
+            End Try
+            Return res
+        End Function
+
+        ''' <summary>Sau lỗi compile, VBA IDE chọn đoạn code gây lỗi trong khung code đang active.</summary>
+        Private Shared Function ErrorLocation(vbe As Object) As String
+            Dim pane As Object = Nothing
+            Dim cm As Object = Nothing
+            Dim comp As Object = Nothing
+            Try
+                pane = vbe.ActiveCodePane
+                If pane Is Nothing Then Return ""
+                Dim sl As Integer, sc As Integer, el As Integer, ec As Integer
+                pane.GetSelection(sl, sc, el, ec)
+                cm = pane.CodeModule
+                comp = cm.Parent
+                Dim text As String = CStr(cm.Lines(sl, 1)).Trim()
+                Return CStr(comp.Name) & ", dòng " & sl & If(text.Length > 0, vbCrLf & "  " & text, "")
+            Catch
+                Return ""
+            Finally
+                ExcelHost.ReleaseCom(comp)
+                ExcelHost.ReleaseCom(cm)
+                ExcelHost.ReleaseCom(pane)
+            End Try
+        End Function
+
+        ''' <summary>Tên các Reference bị MISSING. Rỗng nếu không có hoặc không đọc được.</summary>
+        Public Shared Function MissingReferences(proj As Object) As List(Of String)
+            Dim result As New List(Of String)()
+            Dim refs As Object = Nothing
+            Try
+                refs = proj.References
+                Dim n As Integer = CInt(refs.Count)
+                For i As Integer = 1 To n
+                    Dim r As Object = refs.Item(i)
+                    Try
+                        If CBool(r.IsBroken) Then
+                            Dim name As String = CStr(r.Name)
+                            Dim desc As String = ""
+                            Try
+                                desc = CStr(r.Description)
+                            Catch
+                            End Try
+                            result.Add(If(desc.Length > 0 AndAlso desc <> name, name & " (" & desc & ")", name))
+                        End If
+                    Catch
+                    Finally
+                        ExcelHost.ReleaseCom(r)
+                    End Try
+                Next
+            Catch ex As Exception
+                Core.AppData.Log("Không đọc được danh sách Reference: " & ex.Message)
+            Finally
+                ExcelHost.ReleaseCom(refs)
+            End Try
+            Return result
+        End Function
+    End Class
+
+End Namespace
