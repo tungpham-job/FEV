@@ -236,7 +236,11 @@ Namespace Hosts
                     old.Name = "zzOld" & index
                 End If
 
-                added = comps.Import(item.PreparedPath)
+                Try
+                    added = comps.Import(item.PreparedPath)
+                Catch ex As Exception
+                    Throw New HostException("Excel không import được " & item.FileName & ":" & vbCrLf & ex.Message & ReadVbeLog(item.PreparedPath))
+                End Try
                 Dim got As String = CStr(added.Name)
                 If Not String.Equals(got, item.Name, StringComparison.OrdinalIgnoreCase) Then
                     Throw New HostException("Import " & item.FileName & " ra tên " & got & " thay vì " & item.Name &
@@ -249,6 +253,20 @@ Namespace Hosts
                 ReleaseCom(old)
             End Try
         End Sub
+
+        ''' <summary>Khi import lỗi, VBE ghi chi tiết vào file .log cạnh file đã import.</summary>
+        Private Shared Function ReadVbeLog(importedFile As String) As String
+            Try
+                Dim p As String = Path.ChangeExtension(importedFile, ".log")
+                If File.Exists(p) Then
+                    Dim t As String = File.ReadAllText(p, Core.Normalizer.Cp932).Trim()
+                    If t.Length > 600 Then t = t.Substring(0, 600) & "..."
+                    If t.Length > 0 Then Return vbCrLf & vbCrLf & "Chi tiết từ VBE:" & vbCrLf & t
+                End If
+            Catch
+            End Try
+            Return ""
+        End Function
 
         Private Const MaxPasswordTries As Integer = 3
 

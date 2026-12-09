@@ -15,7 +15,28 @@ Namespace Core
             Public Property Skipped As New List(Of String)
             ''' <summary>File có ký tự không lưu được trong CP932, kèm các ký tự đó.</summary>
             Public Property Lossy As New List(Of String)
+            ''' <summary>Lỗi phải sửa trước khi import (tên file không hợp lệ, tên không khớp Attribute VB_Name).</summary>
+            Public Property Problems As New List(Of String)
         End Class
+
+        Private Shared ReadOnly NamePattern As New System.Text.RegularExpressions.Regex("^\p{L}[\p{L}\p{Nd}_]{0,30}$")
+        Private Shared ReadOnly VbNamePattern As New System.Text.RegularExpressions.Regex(
+            "^Attribute VB_Name\s*=\s*""([^""]*)""", System.Text.RegularExpressions.RegexOptions.Multiline)
+
+        ''' <summary>Excel chỉ báo lỗi chung chung khi tên sai, nên kiểm tra trước để nói rõ nguyên nhân.</summary>
+        Private Shared Sub CheckName(plan As Plan, fileName As String, baseName As String, text As String, isDocument As Boolean)
+            If Not NamePattern.IsMatch(baseName) Then
+                plan.Problems.Add(fileName & ": tên không hợp lệ làm tên component VBA (phải bắt đầu bằng chữ, chỉ gồm chữ, số, dấu _, tối đa 31 ký tự; " &
+                                  "không có khoảng trắng hay dấu -). Nếu đây là bản sao file (kiểu ""- コピー""), hãy đổi tên hoặc xóa file")
+                Return
+            End If
+            If isDocument Then Return
+            Dim m As System.Text.RegularExpressions.Match = VbNamePattern.Match(text)
+            If m.Success AndAlso Not String.Equals(m.Groups(1).Value, baseName, StringComparison.OrdinalIgnoreCase) Then
+                plan.Problems.Add(fileName & ": tên file là """ & baseName & """ nhưng trong file ghi Attribute VB_Name = """ & m.Groups(1).Value &
+                                  """. Hãy đổi tên file thành " & m.Groups(1).Value & Path.GetExtension(fileName) & " hoặc sửa dòng Attribute cho khớp")
+            End If
+        End Sub
 
         Private Shared ReadOnly Cp932Strict As Encoding = Encoding.GetEncoding(932, EncoderFallback.ExceptionFallback, DecoderFallback.ReplacementFallback)
         Private Shared ReadOnly Cp932Lossy As Encoding = Encoding.GetEncoding(932, New EncoderReplacementFallback("?"), DecoderFallback.ReplacementFallback)
@@ -35,6 +56,7 @@ Namespace Core
                 Dim text As String = Normalizer.DecodeText(File.ReadAllBytes(p))
                 text = text.Replace(vbCrLf, vbLf).Replace(vbCr, vbLf).Replace(vbLf, vbCrLf)
 
+                CheckName(plan, en.Name, Path.GetFileNameWithoutExtension(en.Name), text, en.TypeName = "Document")
                 Dim bad As String = UnsupportedChars(text)
                 If bad.Length > 0 Then plan.Lossy.Add(en.Name & ": " & bad)
 

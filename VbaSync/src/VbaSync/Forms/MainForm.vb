@@ -695,6 +695,15 @@ Namespace Forms
                 Return
             End Try
 
+            If plan.Problems.Count > 0 Then
+                AppData.Log("Import dừng vì tên file không hợp lệ: " & String.Join(" | ", plan.Problems))
+                SetMessage("Import dừng, có file không hợp lệ")
+                MessageDialog.Show(Me, "Không import được vì có file không hợp lệ (Excel gốc chưa bị thay đổi):" & vbCrLf & vbCrLf &
+                                   String.Join(vbCrLf & vbCrLf, plan.Problems), "Import dừng", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                ExportService.CleanTemp(tempDir)
+                Return
+            End If
+
             If plan.Items.Count = 0 Then
                 SetMessage("Không có file nào để import")
                 ExportService.CleanTemp(tempDir)
