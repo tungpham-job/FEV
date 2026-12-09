@@ -443,12 +443,10 @@ Namespace Forms
         End Sub
 
         Private Sub SaveAndClose()
-            Dim themeChanged As Boolean = (_work.Theme <> AppSettings.Current.Theme)
             _work.BackupKeep = CInt(_numKeep.Value)
             AppSettings.Current = _work
             _work.Save()
             AppData.Log("Đã lưu cài đặt")
-            If themeChanged Then MessageDialog.Show(Me, "Tone màu mới sẽ được áp dụng khi mở lại VbaSync.", "Setting", MessageBoxButtons.OK, MessageBoxIcon.Information)
             DialogResult = DialogResult.OK
         End Sub
 

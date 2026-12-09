@@ -98,7 +98,7 @@ Namespace Forms
 
             AddHandler Shown, Sub() RepaintGridLater()
 
-            LoadMode(True)
+            LoadMode(Array.IndexOf(Environment.GetCommandLineArgs(), "/cad") < 0)
         End Sub
 
 #Region "Dựng giao diện"
@@ -1138,9 +1138,25 @@ Namespace Forms
         End Sub
 
         Private Sub OpenSettings()
+            Dim oldTheme As String = AppSettings.Current.Theme
             Using dlg As New SettingsForm()
-                If dlg.ShowDialog(Me) = DialogResult.OK Then SetMessage("Đã lưu cài đặt")
+                If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
             End Using
+            SetMessage("Đã lưu cài đặt")
+            If AppSettings.Current.Theme = oldTheme Then Return
+            If _busy Then
+                SetMessage("Tone màu mới sẽ được áp dụng khi mở lại VbaSync", True)
+                Return
+            End If
+            If MessageDialog.Show(Me, "Tone màu mới cần khởi động lại VbaSync để áp dụng." & vbCrLf & "Khởi động lại ngay?", "Setting",
+                                  MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return
+            Try
+                Dim args As String = If(_excelMode, "", "/cad")
+                Process.Start(Application.ExecutablePath, args)
+                Close()
+            Catch ex As Exception
+                SetMessage("Không khởi động lại được: " & ex.Message, True)
+            End Try
         End Sub
 
         Private Sub SetMessage(text As String, Optional alert As Boolean = False)
