@@ -140,6 +140,26 @@ Namespace Controls
                 End Using
             End Using
 
+            If _symbol.Length > 0 AndAlso Text.Length = 0 Then
+                ' Chỉ có icon: canh theo khung thật của nét vẽ, không theo khung dòng chữ (lệch lên trên với một số font)
+                Using sf As Font = SymbolFont()
+                    Using gp As New GraphicsPath()
+                        gp.AddString(_symbol, sf.FontFamily, CInt(sf.Style), sf.SizeInPoints * e.Graphics.DpiY / 72.0F,
+                                     New PointF(0, 0), StringFormat.GenericTypographic)
+                        Dim bb As RectangleF = gp.GetBounds()
+                        Using m As New Matrix()
+                            m.Translate((Width - bb.Width) / 2.0F - bb.X, (Height - bb.Height) / 2.0F - bb.Y)
+                            gp.Transform(m)
+                        End Using
+                        Using b As New SolidBrush(fore)
+                            e.Graphics.FillPath(b, gp)
+                        End Using
+                    End Using
+                End Using
+                If Focused AndAlso ShowFocusCues Then ControlPaint.DrawFocusRectangle(e.Graphics, New Rectangle(3, 3, Width - 7, Height - 7))
+                Return
+            End If
+
             Using f As Font = TextFont()
                 If _symbol.Length = 0 Then
                     TextRenderer.DrawText(e.Graphics, Text, f, ClientRectangle, fore,
