@@ -221,8 +221,25 @@ Namespace Forms
 
         ''' <summary>Hàng các ô Bỏ qua khác biệt không quan trọng và ô Chỉ hiện dòng khác; lần chọn được nhớ trong settings.</summary>
         Private Function BuildIgnoreBar() As Control
+            Dim outer As FlowLayoutPanel = NewFlow(AnchorStyles.Left)
+            outer.Margin = New Padding(0, 0, 0, 12)
             Dim f As FlowLayoutPanel = NewFlow(AnchorStyles.Left)
-            f.Margin = New Padding(0, 0, 0, 12)
+            f.BackColor = Palette.Surface
+            f.Padding = New Padding(12, 0, 0, 6)
+            AddHandler f.Paint, Sub(sender As Object, e As PaintEventArgs)
+                                    e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
+                                    Using pth As New Drawing2D.GraphicsPath(), pen As New Pen(Palette.Line)
+                                        Dim r As Rectangle = New Rectangle(0, 0, f.Width - 1, f.Height - 1)
+                                        Dim d As Integer = 12
+                                        pth.AddArc(r.X, r.Y, d, d, 180, 90)
+                                        pth.AddArc(r.Right - d, r.Y, d, d, 270, 90)
+                                        pth.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90)
+                                        pth.AddArc(r.X, r.Bottom - d, d, d, 90, 90)
+                                        pth.CloseFigure()
+                                        e.Graphics.DrawPath(pen, pth)
+                                    End Using
+                                End Sub
+            outer.Controls.Add(f)
             Dim lbl As Label = NewLabel("Bỏ qua", Palette.Muted, 9.75F, True)
             lbl.Margin = New Padding(0, 7, 12, 0)
             f.Controls.Add(lbl)
@@ -233,13 +250,13 @@ Namespace Forms
             f.Controls.Add(_chkSpace)
             f.Controls.Add(_chkCase)
             f.Controls.Add(_chkBlank)
-            _chkOnly.Margin = New Padding(24, 7, 0, 0)
-            f.Controls.Add(_chkOnly)
+            _chkOnly.Margin = New Padding(20, 7, 0, 0)
+            outer.Controls.Add(_chkOnly)
             Dim h As EventHandler = Sub(sender As Object, e As EventArgs) OnIgnoreChanged()
             AddHandler _chkSpace.CheckedChanged, h
             AddHandler _chkCase.CheckedChanged, h
             AddHandler _chkBlank.CheckedChanged, h
-            Return f
+            Return outer
         End Function
 
         Private Function NewIgnoreBox(text As String, tip As String, isOn As Boolean) As CheckBox
