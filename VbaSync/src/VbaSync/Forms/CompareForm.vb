@@ -197,7 +197,7 @@ Namespace Forms
             _btnRefresh.Width = 120
             _btnRefresh.Margin = New Padding(13, 0, 0, 0)
             _lblPos.Margin = New Padding(14, 8, 14, 0)
-            _btnExport = NewButton("Xuất HTML")
+            _btnExport = NewButton("Xuất HTML", ButtonKind.Dark, True)
             _btnExport.Margin = New Padding(0, 0, 13, 0)
             right.Controls.Add(_btnExport)
             right.Controls.Add(_btnPrevFile)

@@ -390,9 +390,11 @@ Namespace Forms
             }
             left.Controls.Add(box)
             left.Controls.Add(_btnDiff)
-            _btnReport = NewButton("Xuất HTML (00)")
+            _btnReport = NewButton("Xuất HTML (00)", ButtonKind.Dark, True)
             Dim repSize As Size = _btnReport.Size
             _btnReport.Text = "Xuất HTML (0)"
+            _btnReport.Kind = ButtonKind.Normal
+            _btnReport.BoldText = False
             _btnReport.Size = repSize
             _btnReport.Margin = New Padding(8, 0, 0, 0)
             left.Controls.Add(_btnReport)
@@ -1235,6 +1237,8 @@ Namespace Forms
             Dim nRep As Integer = If(_busy, 0, SelectedForReport().Count)
             _btnReport.Text = "Xuất HTML (" & nRep & ")"
             _btnReport.Enabled = nRep > 0
+            _btnReport.Kind = If(nRep > 0, ButtonKind.Dark, ButtonKind.Normal)
+            _btnReport.BoldText = nRep > 0
 
             _alert.Visible = conflicts.Count > 0
             If conflicts.Count > 0 Then

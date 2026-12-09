@@ -218,9 +218,11 @@ Namespace Forms
             }
             left.Controls.Add(box)
             left.Controls.Add(_btnDiff)
-            _btnExport = NewButton("Xuất HTML (00)")
+            _btnExport = NewButton("Xuất HTML (00)", ButtonKind.Dark, True)
             Dim expSize As Size = _btnExport.Size
             _btnExport.Text = "Xuất HTML (0)"
+            _btnExport.Kind = ButtonKind.Normal
+            _btnExport.BoldText = False
             _btnExport.Size = expSize
             _btnExport.Margin = New Padding(8, 0, 0, 0)
             left.Controls.Add(_btnExport)
@@ -342,6 +344,8 @@ Namespace Forms
             Dim nSel As Integer = If(_busy, 0, SelectedForReport().Count)
             _btnExport.Text = "Xuất HTML (" & nSel & ")"
             _btnExport.Enabled = nSel > 0
+            _btnExport.Kind = If(nSel > 0, ButtonKind.Dark, ButtonKind.Normal)
+            _btnExport.BoldText = nSel > 0
         End Sub
 
         Private Sub SetMessage(text As String, Optional alert As Boolean = False)
