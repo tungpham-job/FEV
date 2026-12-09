@@ -25,15 +25,89 @@ Namespace Hosts
             Public LoadedByUs As Boolean
         End Class
 
-        Private Shared Function GetApp() As Object
+        Private Const StartTimeoutSeconds As Integer = 120
+
+        Private Shared Function RunningProcesses() As Process()
+            Return Process.GetProcessesByName("bricscad")
+        End Function
+
+        Private Shared Function TryConnect() As Object
             Try
                 Return Marshal.GetActiveObject(AppProgId)
-            Catch ex As Exception
-                Throw New HostException("Không kết nối được BricsCAD. Hãy mở BricsCAD (đã mở rồi thì thử lại sau khi BricsCAD xong việc đang làm)." &
-                                        vbCrLf & ex.Message)
+            Catch
+                Return Nothing
             End Try
         End Function
 
+        ''' <summary>BricsCAD đang chạy thì nối vào; chưa chạy thì mở lên (nếu cho phép) rồi đợi sẵn sàng. Để BricsCAD mở sau khi xong.</summary>
+        Private Shared Function GetApp(progress As Action(Of String), allowLaunch As Boolean) As Object
+            Dim app As Object = TryConnect()
+            If app IsNot Nothing Then Return app
+
+            If RunningProcesses().Length > 0 Then
+                Throw New HostException("BricsCAD đang mở nhưng chưa cho điều khiển từ bên ngoài (đang bận, hoặc đang chạy bằng quyền khác với VbaSync)." &
+                                        vbCrLf & "Hãy đợi BricsCAD xong việc đang làm rồi thử lại.")
+            End If
+            If Not allowLaunch Then Return Nothing
+
+            Dim exe As String = FindExe()
+            progress("Đang mở BricsCAD (có thể mất một lúc)")
+            Core.AppData.Log("CAD: mở BricsCAD " & exe)
+            Dim proc As Process
+            Try
+                proc = Process.Start(New ProcessStartInfo(exe) With {.UseShellExecute = False, .WorkingDirectory = IO.Path.GetDirectoryName(exe)})
+            Catch ex As Exception
+                Throw New HostException("Không mở được BricsCAD:" & vbCrLf & ex.Message)
+            End Try
+
+            Dim sw As Stopwatch = Stopwatch.StartNew()
+            Do While sw.Elapsed.TotalSeconds < StartTimeoutSeconds
+                Thread.Sleep(1000)
+                If RunningProcesses().Length = 0 Then
+                    Throw New HostException("BricsCAD đã tắt ngay sau khi mở. Hãy thử mở BricsCAD bằng tay rồi thử lại.")
+                End If
+                app = TryConnect()
+                If app IsNot Nothing Then
+                    Try
+                        Dim n As Integer = CInt(app.VBE.VBProjects.Count)
+                        Core.AppData.Log("CAD: BricsCAD sẵn sàng sau " & sw.Elapsed.TotalSeconds.ToString("0") & "s")
+                        Return app
+                    Catch
+                        ExcelHost.ReleaseCom(app)
+                        app = Nothing
+                    End Try
+                End If
+                progress("Đang đợi BricsCAD khởi động (" & CInt(sw.Elapsed.TotalSeconds) & "s)")
+            Loop
+            Throw New HostException("Đã mở BricsCAD nhưng sau " & StartTimeoutSeconds & " giây vẫn chưa điều khiển được. Hãy kiểm tra BricsCAD rồi thử lại.")
+        End Function
+
+        ''' <summary>Đường dẫn bricscad.exe lấy từ khai báo COM của BricsCAD (bỏ tham số /Automation).</summary>
+        Private Shared Function FindExe() As String
+            For Each view As Microsoft.Win32.RegistryView In {Microsoft.Win32.RegistryView.Registry32, Microsoft.Win32.RegistryView.Registry64}
+                Try
+                    Using root As Microsoft.Win32.RegistryKey = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.ClassesRoot, view)
+                        Using k As Microsoft.Win32.RegistryKey = root.OpenSubKey(AppProgId & "\CLSID")
+                            Dim clsid As String = If(k Is Nothing, Nothing, TryCast(k.GetValue(""), String))
+                            If clsid IsNot Nothing Then
+                                Using s As Microsoft.Win32.RegistryKey = root.OpenSubKey("CLSID\" & clsid & "\LocalServer32")
+                                    Dim cmd As String = If(s Is Nothing, Nothing, TryCast(s.GetValue(""), String))
+                                    If cmd IsNot Nothing Then
+                                        Dim idx As Integer = cmd.IndexOf(".exe", StringComparison.OrdinalIgnoreCase)
+                                        If idx > 0 Then
+                                            Dim path As String = cmd.Substring(0, idx + 4).Trim(""""c)
+                                            If File.Exists(path) Then Return path
+                                        End If
+                                    End If
+                                End Using
+                            End If
+                        End Using
+                    End Using
+                Catch
+                End Try
+            Next
+            Throw New HostException("Không tìm thấy BricsCAD đã cài trên máy này (không có khai báo " & AppProgId & "). Hãy mở BricsCAD bằng tay rồi thử lại.")
+        End Function
         Private Shared Function NormalizePath(path As String) As String
             Try
                 Return IO.Path.GetFullPath(path)
@@ -66,8 +140,7 @@ Namespace Hosts
             If Not File.Exists(filePath) Then
                 Throw New HostException("Không tìm thấy file: " & filePath)
             End If
-            progress("Đang kết nối BricsCAD")
-            Dim s As New Session With {.App = GetApp()}
+            Dim s As New Session With {.App = GetApp(progress, True)}
             s.Project = FindProject(s.App, filePath)
             If s.Project Is Nothing Then
                 progress("Đang nạp project vào BricsCAD")
@@ -309,7 +382,8 @@ Namespace Hosts
 
         ''' <summary>Gỡ project khỏi BricsCAD trước khi ghi đè file .dvb (khôi phục backup). Trả về True nếu đã gỡ và cần nạp lại.</summary>
         Public Shared Function UnloadIfLoaded(filePath As String) As Boolean
-            Dim app As Object = GetApp()
+            Dim app As Object = GetApp(Sub(m) Core.AppData.Log(m), False)
+            If app Is Nothing Then Return False
             Dim p As Object = Nothing
             Try
                 p = FindProject(app, filePath)
@@ -327,7 +401,8 @@ Namespace Hosts
         End Function
 
         Public Shared Sub Reload(filePath As String)
-            Dim app As Object = GetApp()
+            Dim app As Object = GetApp(Sub(m) Core.AppData.Log(m), False)
+            If app Is Nothing Then Return
             Try
                 app.LoadDVB(filePath)
             Finally

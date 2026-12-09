@@ -99,23 +99,13 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 6. File trong thư mục có thể là CP932 hoặc UTF-8 (tự nhận biết); khi import đổi sang CP932 + CRLF. Cảnh báo ký tự không lưu được trong CP932 (ví dụ tiếng Việt có dấu), ký tự đó thành `?`.
 7. Lưu, cập nhật manifest, ghi log. Backup gồm file Excel và manifest; `Khôi phục backup` ghi đè cả hai và backup trạng thái hiện tại trước. Chưa kiểm tra compile VBA sau import.
 
-## CAD (.dvb): CHƯA KIỂM CHỨNG
-- Giả định ứng dụng là BricsCAD, cần người dùng xác nhận.
-- Cần chạy trong VBA IDE của CAD và xem kết quả trước khi viết `CadHost`:
-```vb
-Sub TestVbeAccess()
-    Dim p As Object, c As Object
-    For Each p In Application.VBE.VBProjects
-        Debug.Print p.Name, p.FileName
-        For Each c In p.VBComponents
-            Debug.Print "   " & c.Name, c.Type
-        Next
-    Next
-End Sub
-```
-- Sau đó thử truy cập từ ứng dụng ngoài và thử lưu `.dvb` bằng code.
-- Dự phòng: tool import xong, người dùng tự bấm Save trong VBA IDE.
-
+## CAD (.dvb): BricsCAD (đã kiểm chứng trên BricsCAD Platinum 21.1, VBA 32-bit)
+- `CadHost` nối BricsCAD đang chạy qua COM `BricscadApp.AcadApplication` (GetActiveObject, không tự mở BricsCAD). Tìm project theo `FileName`; project `default` không có file nên bỏ qua. File `.dvb` chưa nạp thì tool tự `LoadDVB` rồi `UnloadDVB` sau khi xong.
+- Export: giống Excel (CP932, CRLF, `.frm` + `.frx`, `ThisDrawing` là Document).
+- Import: sửa trực tiếp project trong BricsCAD (không có bản sao tạm). Từ chối chạy nếu project có thay đổi chưa lưu. Lỗi giữa chừng thì hoàn nguyên file đang xử lý và báo code trong BricsCAD có thể đã sửa một phần nhưng chưa lưu. Lưu bằng lệnh Save của VBE (`CommandBars.FindControl(Missing, 3)`, caption `&Save <tên project>` phải khớp tên project, đợi `Saved = True` tối đa 20 giây); `VBProject` không có `.Save`.
+- Khôi phục backup: gỡ project (`UnloadDVB`), ghi đè file, nạp lại (`LoadDVB`).
+- Project khóa mật khẩu của CAD: chưa hỗ trợ (báo lỗi). Mỗi chế độ có danh sách gần đây riêng (`recent_cad.json`).
+- Chưa kiểm chứng: compile VBA sau import, file `.dvb` ở chế độ chỉ đọc, nhiều project cùng tên.
 ## Chưa quyết định (hỏi người dùng trước khi làm phần liên quan)
 - (đã chốt) Backup: thư mục con `.vbasync_backup\yyyyMMdd_HHmmss\` trong thư mục code; số bản giữ lại mặc định 10, sau này chỉnh được ở `Cài đặt`.
 - Tên file manifest (giai đoạn 2).
