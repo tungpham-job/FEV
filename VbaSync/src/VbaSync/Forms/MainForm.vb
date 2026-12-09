@@ -72,7 +72,7 @@ Namespace Forms
         Public Sub New()
             Text = "VbaSync"
             AutoScaleMode = AutoScaleMode.None
-            Font = New Font("Segoe UI", 9.75F)
+            Font = New Font("Arial", 9.75F)
             BackColor = Palette.Bg
             ForeColor = Palette.Ink
             ClientSize = New Size(1200, 760)
@@ -99,7 +99,7 @@ Namespace Forms
                 .Text = text, .ForeColor = color, .AutoSize = True, .BackColor = Color.Transparent,
                 .Margin = New Padding(0), .Anchor = AnchorStyles.Left
             }
-            l.Font = New Font("Segoe UI", size, If(bold, FontStyle.Bold, FontStyle.Regular))
+            l.Font = New Font("Arial", size, If(bold, FontStyle.Bold, FontStyle.Regular))
             Return l
         End Function
 
@@ -171,24 +171,31 @@ Namespace Forms
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50))
 
             _cardFile = New CardPanel() With {.Caption = "File VBA", .AccentColor = Palette.Green, .Dock = DockStyle.Fill}
-            _btnFileChange = NewButton("Đổi ▾")
+            _btnFileChange = NewButton("Đổi ▼")
             _cardFile.AddButton(_btnFileChange)
 
             _cardDir = New CardPanel() With {.Caption = "Thư mục code", .AccentColor = Palette.Orange, .Dock = DockStyle.Fill}
             _btnDirOpen = NewButton("Mở")
-            _btnDirChange = NewButton("Đổi ▾")
+            _btnDirChange = NewButton("Đổi ▼")
             _cardDir.AddButton(_btnDirOpen)
             _cardDir.AddButton(_btnDirChange)
 
             Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 82, .BackColor = Color.Transparent}
-            _btnExport = NewButton("Export →", ButtonKind.Blue, True)
-            _btnImport = NewButton("← Import (0)", ButtonKind.Orange, True)
-            _btnExport.SetBounds(12, 3, 150, 34)
-            _btnImport.SetBounds(12, 45, 150, 34)
-            _btnExport.Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right
-            _btnImport.Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right
+            _btnExport = NewButton("Export →", ButtonKind.Orange, True)
+            _btnImport = NewButton("← Import (0)", ButtonKind.Green, True)
             mid.Controls.Add(_btnExport)
             mid.Controls.Add(_btnImport)
+            ' Hai nút nằm chính giữa khoảng trống giữa hai thẻ, cả ngang lẫn dọc
+            Dim centerButtons As Action =
+                Sub()
+                    Const bw As Integer = 130, bh As Integer = 34, gap As Integer = 8
+                    Dim x As Integer = (mid.Width - bw) \ 2
+                    Dim y As Integer = (mid.Height - (bh * 2 + gap)) \ 2
+                    _btnExport.SetBounds(x, y, bw, bh)
+                    _btnImport.SetBounds(x, y + bh + gap, bw, bh)
+                End Sub
+            AddHandler mid.Resize, Sub() centerButtons()
+            centerButtons()
 
             t.Controls.Add(_cardFile, 0, 0)
             t.Controls.Add(mid, 1, 0)
@@ -228,7 +235,7 @@ Namespace Forms
                 .Text = "So sánh ngay", .AutoSize = True, .BackColor = Color.Transparent,
                 .LinkColor = red, .ActiveLinkColor = red, .VisitedLinkColor = red,
                 .LinkBehavior = LinkBehavior.AlwaysUnderline, .Anchor = AnchorStyles.Right,
-                .Margin = New Padding(0), .Font = New Font("Segoe UI", 9.75F, FontStyle.Bold)
+                .Margin = New Padding(0), .Font = New Font("Arial", 9.75F, FontStyle.Bold)
             }
             t.Controls.Add(_alertTitle, 0, 0)
             t.Controls.Add(_alertText, 1, 0)
@@ -254,7 +261,7 @@ Namespace Forms
             _btnSelChanged = NewButton("Chọn file đã sửa")
             _btnSelAll = NewButton("Chọn tất cả")
             _btnSelNone = NewButton("Bỏ chọn")
-            _btnRefresh = NewButton("⟳ Làm mới")
+            _btnRefresh = NewButton("Làm mới")
             _btnDiff = NewButton("Xem khác biệt")
             _btnSelChanged.Margin = New Padding(0, 0, 8, 0)
             _btnSelAll.Margin = New Padding(0, 0, 8, 0)
@@ -315,7 +322,7 @@ Namespace Forms
             With _grid.ColumnHeadersDefaultCellStyle
                 .BackColor = Color.White : .ForeColor = Palette.Muted
                 .SelectionBackColor = Color.White : .SelectionForeColor = Palette.Muted
-                .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold)
+                .Font = New Font("Arial", 9.0F, FontStyle.Bold)
                 .Padding = pad : .Alignment = DataGridViewContentAlignment.MiddleLeft
             End With
             With _grid.DefaultCellStyle
@@ -326,7 +333,7 @@ Namespace Forms
 
             Dim chk As New DataGridViewCheckBoxColumn() With {.HeaderText = "Chọn", .MinimumWidth = 60}
             Dim colName As New DataGridViewTextBoxColumn() With {.HeaderText = "Tên file", .ReadOnly = True}
-            colName.DefaultCellStyle.Font = New Font("Segoe UI", 9.75F, FontStyle.Bold)
+            colName.DefaultCellStyle.Font = New Font("Arial", 9.75F, FontStyle.Bold)
             Dim colType As New DataGridViewTextBoxColumn() With {.HeaderText = "Loại", .ReadOnly = True}
             Dim colStatus As New DataGridViewTextBoxColumn() With {.HeaderText = "Trạng thái", .ReadOnly = True}
             Dim colTime As New DataGridViewTextBoxColumn() With {.HeaderText = "Sửa lúc", .ReadOnly = True}
@@ -417,6 +424,7 @@ Namespace Forms
 
         Private Sub BuildRecentMenu(menu As ContextMenuStrip, items As IEnumerable(Of String), isFile As Boolean)
             menu.Items.Clear()
+            menu.Font = New Font("Arial", 9.75F)
             Dim header As New ToolStripMenuItem("Gần đây") With {.Enabled = False}
             menu.Items.Add(header)
             menu.Items.Add(New ToolStripSeparator())
@@ -675,6 +683,9 @@ Namespace Forms
             ' Viền trên thẻ trái: Excel xanh lá, CAD xanh dương. Thẻ phải luôn màu cam
             _cardFile.AccentColor = If(excel, Palette.Green, Palette.Blue)
             _cardFile.Invalidate()
+            ' Export cùng màu thẻ Thư mục code (cam), Import cùng màu thẻ File VBA (xanh lá với Excel, xanh dương với CAD)
+            _btnExport.Kind = ButtonKind.Orange
+            _btnImport.Kind = If(excel, ButtonKind.Green, ButtonKind.Blue)
             _txtSearch.Text = ""
             _current = Nothing
 
@@ -839,7 +850,7 @@ Namespace Forms
                 End Using
 
                 Dim st As StatusStyle = StatusStyle.Of(en.Status)
-                Using f As New Font("Segoe UI", 9.0F, FontStyle.Bold)
+                Using f As New Font("Arial", 9.0F, FontStyle.Bold)
                     Dim flags As TextFormatFlags = TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine
                     Dim tw As Integer = TextRenderer.MeasureText(e.Graphics, st.Text, f, Size.Empty, flags).Width
                     Dim w As Integer = tw + 20

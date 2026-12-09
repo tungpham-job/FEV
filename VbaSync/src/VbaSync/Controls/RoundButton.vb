@@ -6,6 +6,7 @@ Namespace Controls
 
     Public Enum ButtonKind
         Normal
+        Green
         Blue
         Orange
         Dark
@@ -72,6 +73,7 @@ Namespace Controls
 
         Private Sub GetColors(ByRef back As Color, ByRef fore As Color, ByRef border As Color)
             Select Case _kind
+                Case ButtonKind.Green : back = Palette.Green : fore = Color.White : border = Palette.Green
                 Case ButtonKind.Blue : back = Palette.Blue : fore = Color.White : border = Palette.Blue
                 Case ButtonKind.Orange : back = Palette.Orange : fore = Color.White : border = Palette.Orange
                 Case ButtonKind.Dark : back = Palette.Dark : fore = Color.White : border = Palette.Dark

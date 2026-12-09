@@ -16,7 +16,7 @@ Namespace Forms
         Public Sub New(fileName As String, attempt As Integer, maxAttempts As Integer)
             Text = "Project VBA đang khóa"
             AutoScaleMode = AutoScaleMode.None
-            Font = New Font("Segoe UI", 9.75F)
+            Font = New Font("Arial", 9.75F)
             BackColor = Palette.Bg
             ForeColor = Palette.Ink
             FormBorderStyle = FormBorderStyle.FixedDialog
@@ -28,7 +28,7 @@ Namespace Forms
 
             Dim title As New Label() With {
                 .Text = "Nhập mật khẩu project VBA", .AutoSize = True, .Location = New Point(22, 18),
-                .Font = New Font("Segoe UI", 12.0F, FontStyle.Bold)
+                .Font = New Font("Arial", 12.0F, FontStyle.Bold)
             }
             Dim info As New Label() With {
                 .Text = "File: " & fileName & vbCrLf &

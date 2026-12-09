@@ -119,7 +119,7 @@ Namespace Controls
             Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine
 
             Using small As New Font(Font.FontFamily, 9.0F)
-                Using big As New Font("Segoe UI Semibold", 12.0F)
+                Using big As New Font("Arial", 12.0F, FontStyle.Bold)
                     TextRenderer.DrawText(e.Graphics, _caption, small, New Rectangle(16, 15, w, 17), Palette.Muted,
                                           flags Or TextFormatFlags.EndEllipsis)
                     TextRenderer.DrawText(e.Graphics, _title, big, New Rectangle(16, 32, w, 22), Palette.Ink,
