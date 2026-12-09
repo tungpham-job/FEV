@@ -55,7 +55,7 @@ Namespace Hosts
             Core.AppData.Log("CAD: mở BricsCAD " & exe)
             Dim proc As Process
             Try
-                proc = Process.Start(New ProcessStartInfo(exe) With {.UseShellExecute = False, .WorkingDirectory = IO.Path.GetDirectoryName(exe)})
+                proc = Process.Start(New ProcessStartInfo(exe) With {.UseShellExecute = True, .WindowStyle = ProcessWindowStyle.Minimized, .WorkingDirectory = IO.Path.GetDirectoryName(exe)})
             Catch ex As Exception
                 Throw New HostException("Không mở được BricsCAD:" & vbCrLf & ex.Message)
             End Try
@@ -70,6 +70,7 @@ Namespace Hosts
                 If app IsNot Nothing Then
                     Try
                         Dim n As Integer = CInt(app.VBE.VBProjects.Count)
+                        MinimizeWindow(app)
                         Core.AppData.Log("CAD: BricsCAD sẵn sàng sau " & sw.Elapsed.TotalSeconds.ToString("0") & "s")
                         Return app
                     Catch
@@ -81,6 +82,15 @@ Namespace Hosts
             Loop
             Throw New HostException("Đã mở BricsCAD nhưng sau " & StartTimeoutSeconds & " giây vẫn chưa điều khiển được. Hãy kiểm tra BricsCAD rồi thử lại.")
         End Function
+
+        ''' <summary>BricsCAD do tool mở thì thu gọn xuống taskbar, không chiếm màn hình.</summary>
+        Private Shared Sub MinimizeWindow(app As Object)
+            Try
+                app.WindowState = 2
+            Catch ex As Exception
+                Core.AppData.Log("CAD: không thu gọn được cửa sổ BricsCAD: " & ex.Message)
+            End Try
+        End Sub
 
         ''' <summary>Đường dẫn bricscad.exe lấy từ khai báo COM của BricsCAD (bỏ tham số /Automation).</summary>
         Private Shared Function FindExe() As String
