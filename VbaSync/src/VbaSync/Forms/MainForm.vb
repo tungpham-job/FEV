@@ -157,8 +157,15 @@ Namespace Forms
             _lblTitle = NewLabel("Đồng bộ code VBA", Palette.Ink, 13.5F, True)
             t.Controls.Add(_lblTitle, 0, 0)
 
-            _btnSync = NewButton("Sync", ButtonKind.Dark)
-            _btnCompare = NewButton("Compare")
+            _btnSync = NewButton("Sync", ButtonKind.Dark, True)
+            _btnCompare = NewButton("Compare", ButtonKind.Normal, True)
+            For Each b As RoundButton In {_btnSync, _btnCompare}
+                b.Literal = True
+                b.Size = b.GetPreferredSize(Size.Empty)
+            Next
+            Dim modeW As Integer = Math.Max(_btnSync.Width, _btnCompare.Width)
+            _btnSync.Width = modeW
+            _btnCompare.Width = modeW
             _btnCompare.Enabled = False
             _tips.SetToolTip(_btnCompare, Loc.T("Chưa có"))
             _btnSettings = NewButton("")

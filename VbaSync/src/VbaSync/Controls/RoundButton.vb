@@ -40,6 +40,13 @@ Namespace Controls
             End Set
         End Property
 
+        ''' <summary>Giữ nguyên chữ, không dịch (tên chế độ Sync, Compare dùng tiếng Anh ở mọi ngôn ngữ).</summary>
+        Public Property Literal As Boolean
+
+        Private Function ShownText() As String
+            Return If(Literal, Text, Core.Loc.T(Text))
+        End Function
+
         Public Property BoldText As Boolean
             Get
                 Return _bold
@@ -95,7 +102,7 @@ Namespace Controls
 
         Public Overrides Function GetPreferredSize(proposedSize As Size) As Size
             Using f As Font = TextFont()
-                Dim w As Integer = MeasureText(Core.Loc.T(Text), f)
+                Dim w As Integer = MeasureText(ShownText(), f)
                 If _symbol.Length > 0 Then
                     Using sf As Font = SymbolFont()
                         w += MeasureText(_symbol, sf) + If(Text.Length > 0, SymbolGap, 0)
@@ -176,7 +183,7 @@ Namespace Controls
 
             Using f As Font = TextFont()
                 If _arrow <> 0 AndAlso _symbol.Length = 0 Then
-                    Dim txt As String = Core.Loc.T(Text)
+                    Dim txt As String = ShownText()
                     Dim wTxt As Integer = MeasureText(txt, f)
                     Dim x As Integer = (Width - (wTxt + ArrowGap + ArrowW)) \ 2
                     Dim tx As Integer = If(_arrow > 0, x, x + ArrowW + ArrowGap)
@@ -191,20 +198,20 @@ Namespace Controls
                         e.Graphics.FillPolygon(b, tri)
                     End Using
                 ElseIf _symbol.Length = 0 Then
-                    TextRenderer.DrawText(e.Graphics, Core.Loc.T(Text), f, ClientRectangle, fore,
+                    TextRenderer.DrawText(e.Graphics, ShownText(), f, ClientRectangle, fore,
                                           TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or
                                           TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding Or
                                           TextFormatFlags.EndEllipsis)
                 Else
                     Dim wSym As Integer = MeasureText(_symbol, SymbolFont())
-                    Dim wTxt As Integer = MeasureText(Core.Loc.T(Text), f)
+                    Dim wTxt As Integer = MeasureText(ShownText(), f)
                     Dim gap As Integer = If(Text.Length > 0, SymbolGap, 0)
                     Dim x As Integer = (Width - (wSym + gap + wTxt)) \ 2
                     Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding
                     Using sf As Font = SymbolFont()
                         TextRenderer.DrawText(e.Graphics, _symbol, sf, New Rectangle(x, 0, wSym + 2, Height), fore, flags)
                     End Using
-                    TextRenderer.DrawText(e.Graphics, Core.Loc.T(Text), f, New Rectangle(x + wSym + gap, 0, wTxt + 2, Height), fore, flags)
+                    TextRenderer.DrawText(e.Graphics, ShownText(), f, New Rectangle(x + wSym + gap, 0, wTxt + 2, Height), fore, flags)
                 End If
             End Using
 
