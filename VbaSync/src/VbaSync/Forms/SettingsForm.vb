@@ -140,24 +140,39 @@ Namespace Forms
             Return t
         End Function
 
+        Private Const ControlX As Integer = 216
+
         Private Sub BuildGeneralPage()
             _pageGeneral = New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
             Dim y As Integer = 8
             Dim ty As Integer
             ty = y + 20
             y = AddRow(y, "Tone màu ứng dụng", False)
-            _toneLight = NewToggle(ToggleKind.Sun, 564, ty, "Sáng")
-            _toneDark = NewToggle(ToggleKind.Moon, 626, ty, "Tối")
+            _toneLight = NewToggle(ToggleKind.Sun, ControlX, ty, "Sáng")
+            _toneDark = NewToggle(ToggleKind.Moon, ControlX + 62, ty, "Tối")
             ty = y + 20
             y = AddRow(y, "Ngôn ngữ ứng dụng", False)
-            _langVn = NewToggle(ToggleKind.FlagVn, 564, ty, "Tiếng Việt")
-            _langJa = NewToggle(ToggleKind.FlagJp, 626, ty, "日本語")
-            ty = y + 22
+            _langVn = NewToggle(ToggleKind.FlagVn, ControlX, ty, "Tiếng Việt")
+            _langJa = NewToggle(ToggleKind.FlagJp, ControlX + 62, ty, "日本語")
+            ty = y + 20
             y = AddRow(y, "Số bản backup giữ lại", True)
-            _numKeep = New NumericUpDown() With {
-                .Minimum = 1, .Maximum = 50, .Location = New Point(600, ty), .Width = 80, .Font = New Font("Arial", 9.75F)
-            }
-            _pageGeneral.Controls.Add(_numKeep)
+            ' Khung 116x38 (bằng hai nút cờ); ô số không viền nằm giữa khung
+            Dim box As New Panel() With {.Location = New Point(ControlX, ty), .Size = New Size(116, 38), .BackColor = Color.Transparent}
+            AddHandler box.Paint, Sub(s, e)
+                                      e.Graphics.SmoothingMode = SmoothingMode.AntiAlias
+                                      Using path As GraphicsPath = Palette.RoundRect(New Rectangle(0, 0, box.Width - 1, box.Height - 1), 6)
+                                          Using b As New SolidBrush(Color.White)
+                                              e.Graphics.FillPath(b, path)
+                                          End Using
+                                          Using pn As New Pen(Palette.BtnBorder)
+                                              e.Graphics.DrawPath(pn, path)
+                                          End Using
+                                      End Using
+                                  End Sub
+            _numKeep = New NumericUpDown() With {.Minimum = 1, .Maximum = 50, .BorderStyle = BorderStyle.None, .Font = New Font("Arial", 10.5F), .Width = 100}
+            _numKeep.Location = New Point(8, (box.Height - _numKeep.Height) \ 2)
+            box.Controls.Add(_numKeep)
+            _pageGeneral.Controls.Add(box)
             _panel.Controls.Add(_pageGeneral)
 
             AddHandler _toneLight.Click, Sub()
@@ -211,10 +226,8 @@ Namespace Forms
             _dropSize = New DropBox() With {.Location = New Point(574, 146), .Size = New Size(106, 34), .Font = Font}
             _pageColor.Controls.Add(_dropFont)
             _pageColor.Controls.Add(_dropSize)
-            _pageColor.Controls.Add(NewLabel("Cỡ chữ cũng đổi được bằng Ctrl + cuộn chuột trong cửa sổ Compare", 246, 184, Palette.Muted, 9.0F))
-
-            _pageColor.Controls.Add(NewLabel("Xem trước", 246, 214, Palette.Muted, 9.0F))
-            _preview = New CodePreview() With {.Location = New Point(246, 234), .Size = New Size(434, 210), .Settings = _work}
+            _pageColor.Controls.Add(NewLabel("Xem trước", 246, 194, Palette.Muted, 9.0F))
+            _preview = New CodePreview() With {.Location = New Point(246, 214), .Size = New Size(434, 230), .Settings = _work}
             _pageColor.Controls.Add(_preview)
             _panel.Controls.Add(_pageColor)
 
