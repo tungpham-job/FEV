@@ -65,8 +65,8 @@ Namespace Forms
         Private _lblEmpty As Label
         Private _msgBase As String = ""
         Private _msgAlert As Boolean
-        Private Shared ReadOnly MsgRed As Color = ColorTranslator.FromHtml("#C0182B")
-        Private Shared ReadOnly MsgGreen As Color = ColorTranslator.FromHtml("#157A3E")
+        Private Shared ReadOnly MsgRed As Color = Palette.MsgRed
+        Private Shared ReadOnly MsgGreen As Color = Palette.MsgGreen
         Private _hiddenTicked As Integer
         Private _lblMsg As Label
         Private _chkBackup As CheckBox
@@ -89,6 +89,13 @@ Namespace Forms
             Padding = New Padding(22, 18, 22, 18)
 
             BuildUi()
+
+            Palette.SkinMenu(_fileMenu)
+
+            Palette.SkinMenu(_dirMenu)
+
+            Palette.Skin(Me)
+
             LoadMode(True)
         End Sub
 
@@ -228,12 +235,12 @@ Namespace Forms
 
         Private Function BuildAlert() As Control
             _alert = New RoundPanel() With {
-                .FillColor = ColorTranslator.FromHtml("#FDE3E5"),
-                .BorderColor = ColorTranslator.FromHtml("#E5A5AA"),
+                .FillColor = Palette.WarnFill,
+                .BorderColor = Palette.WarnBorder,
                 .Dock = DockStyle.Fill, .Height = 42,
                 .Padding = New Padding(14, 0, 14, 0), .Margin = New Padding(0, 0, 0, 14)
             }
-            Dim red As Color = ColorTranslator.FromHtml("#7D0F18")
+            Dim red As Color = Palette.WarnText
             Dim t As TableLayoutPanel = NewTable(3)
             t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
@@ -301,10 +308,10 @@ Namespace Forms
             _btnRefresh.Margin = New Padding(0, 0, 8, 0)
 
             Dim box As New RoundPanel() With {
-                .FillColor = Color.White, .BorderColor = Palette.BtnBorder, .Radius = 6,
+                .FillColor = Palette.Surface, .BorderColor = Palette.BtnBorder, .Radius = 6,
                 .Size = New Size(200, 34), .Margin = New Padding(0, 0, 8, 0)
             }
-            _txtSearch = New TextBox() With {.BorderStyle = BorderStyle.None, .BackColor = Color.White}
+            _txtSearch = New TextBox() With {.BorderStyle = BorderStyle.None, .BackColor = Palette.Surface, .ForeColor = Palette.Ink}
             box.Controls.Add(_txtSearch)
             AddHandler box.Resize, Sub() _txtSearch.SetBounds(10, (box.Height - _txtSearch.Height) \ 2, box.Width - 20, _txtSearch.Height)
             AddHandler _txtSearch.HandleCreated, Sub() SendMessage(_txtSearch.Handle, EM_SETCUEBANNER, New IntPtr(1), "Tìm tên file...")
@@ -318,7 +325,7 @@ Namespace Forms
             left.Controls.Add(box)
             left.Controls.Add(_btnDiff)
 
-            _fAll = New FilterButton("Tất cả", ColorTranslator.FromHtml("#17211F"), ColorTranslator.FromHtml("#E3E6EA"))
+            _fAll = New FilterButton("Tất cả", Palette.Ink, Palette.DisabledBack)
             _fMod = New FilterButton("Đã sửa", StatusStyle.Of(FileStatus.Modified).Fore, StatusStyle.Of(FileStatus.Modified).Back)
             _fNew = New FilterButton("Mới", StatusStyle.Of(FileStatus.NewFile).Fore, StatusStyle.Of(FileStatus.NewFile).Back)
             _fBad = New FilterButton("Xung đột", StatusStyle.Of(FileStatus.Conflict).Fore, StatusStyle.Of(FileStatus.Conflict).Back)
@@ -358,7 +365,7 @@ Namespace Forms
                 .AllowUserToOrderColumns = False,
                 .RowHeadersVisible = False, .MultiSelect = False,
                 .SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                .BorderStyle = BorderStyle.None, .BackgroundColor = Color.White,
+                .BorderStyle = BorderStyle.None, .BackgroundColor = Palette.Surface,
                 .CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
                 .ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None,
                 .GridColor = Palette.RowLine, .EnableHeadersVisualStyles = False,
@@ -370,13 +377,13 @@ Namespace Forms
 
             Dim pad As New Padding(12, 0, 12, 0)
             With _grid.ColumnHeadersDefaultCellStyle
-                .BackColor = Color.White : .ForeColor = Palette.Muted
-                .SelectionBackColor = Color.White : .SelectionForeColor = Palette.Muted
+                .BackColor = Palette.Surface : .ForeColor = Palette.Muted
+                .SelectionBackColor = Palette.Surface : .SelectionForeColor = Palette.Muted
                 .Font = New Font("Arial", 9.0F, FontStyle.Bold)
                 .Padding = pad : .Alignment = DataGridViewContentAlignment.MiddleLeft
             End With
             With _grid.DefaultCellStyle
-                .BackColor = Color.White : .ForeColor = Palette.Ink
+                .BackColor = Palette.Surface : .ForeColor = Palette.Ink
                 .SelectionBackColor = Palette.RowCurrent : .SelectionForeColor = Palette.Ink
                 .Padding = pad : .Alignment = DataGridViewContentAlignment.MiddleLeft
             End With
@@ -395,7 +402,7 @@ Namespace Forms
             host.Controls.Add(_grid)
 
             _lblEmpty = New Label() With {
-                .Text = "Không có file nào phù hợp", .ForeColor = Palette.Muted, .BackColor = Color.White,
+                .Text = "Không có file nào phù hợp", .ForeColor = Palette.Muted, .BackColor = Palette.Surface,
                 .TextAlign = ContentAlignment.MiddleCenter, .Visible = False
             }
             _grid.Controls.Add(_lblEmpty)
@@ -1168,7 +1175,7 @@ Namespace Forms
             If e.RowIndex >= 0 AndAlso e.ColumnIndex = 3 Then
                 Dim en As FileEntry = TryCast(_grid.Rows(e.RowIndex).Tag, FileEntry)
                 If en Is Nothing Then Return
-                Using bg As New SolidBrush(If(_grid.CurrentCell IsNot Nothing AndAlso _grid.CurrentCell.RowIndex = e.RowIndex, Palette.RowCurrent, Color.White))
+                Using bg As New SolidBrush(If(_grid.CurrentCell IsNot Nothing AndAlso _grid.CurrentCell.RowIndex = e.RowIndex, Palette.RowCurrent, Palette.Surface))
                     e.Graphics.FillRectangle(bg, e.CellBounds)
                 End Using
                 Using ln As New Pen(Palette.RowLine)

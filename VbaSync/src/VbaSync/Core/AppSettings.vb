@@ -1,4 +1,4 @@
-Imports System.Drawing
+﻿Imports System.Drawing
 Imports System.IO
 Imports System.Text
 Imports System.Web.Script.Serialization
@@ -38,7 +38,10 @@ Namespace Core
         Public Property BackupKeep As Integer = 10
         Public Property FontName As String = "Consolas"
         Public Property FontSize As Double = 10.0
+        ''' <summary>Màu code khi tone Sáng.</summary>
         Public Property Styles As New Dictionary(Of String, TokenStyle)
+        ''' <summary>Màu code khi tone Tối.</summary>
+        Public Property DarkStyles As New Dictionary(Of String, TokenStyle)
 
         Private Shared _current As AppSettings
 
@@ -58,6 +61,27 @@ Namespace Core
             End Set
         End Property
 
+        Public ReadOnly Property IsDark As Boolean
+            Get
+                Return Theme = "Dark"
+            End Get
+        End Property
+
+        ''' <summary>Bộ màu code đang dùng theo tone.</summary>
+        <ScriptIgnore>
+        Public ReadOnly Property ActiveStyles As Dictionary(Of String, TokenStyle)
+            Get
+                Return If(IsDark, DarkStyles, Styles)
+            End Get
+        End Property
+
+        <ScriptIgnore>
+        Public ReadOnly Property PresetName As String
+            Get
+                Return If(IsDark, "Giống VS Code (mặc định)", "Giống VBA Editor (mặc định)")
+            End Get
+        End Property
+
         Public Shared Function KeyOf(kind As TokenKind) As String
             Select Case kind
                 Case TokenKind.Keyword : Return "Keyword"
@@ -69,8 +93,19 @@ Namespace Core
             End Select
         End Function
 
-        ''' <summary>Màu mặc định giống VBA Editor; chuỗi, số, chỉ thị VBA Editor không có màu riêng nên chọn thêm.</summary>
-        Public Shared Function DefaultStyle(key As String) As TokenStyle
+        ''' <summary>Màu mặc định: tone Sáng giống VBA Editor (chuỗi, số, chỉ thị VBA Editor không có màu riêng nên chọn thêm), tone Tối giống VS Code Dark.</summary>
+        Public Shared Function DefaultStyle(key As String, dark As Boolean) As TokenStyle
+            If dark Then
+                Select Case key
+                    Case "Keyword" : Return New TokenStyle With {.Fore = "#569CD6"}
+                    Case "Comment" : Return New TokenStyle With {.Fore = "#6A9955"}
+                    Case "String" : Return New TokenStyle With {.Fore = "#CE9178"}
+                    Case "Number" : Return New TokenStyle With {.Fore = "#B5CEA8"}
+                    Case "Directive" : Return New TokenStyle With {.Fore = "#C586C0"}
+                    Case BackgroundKey : Return New TokenStyle With {.Fore = "#D4D4D4", .Back = "#1E1E1E"}
+                    Case Else : Return New TokenStyle With {.Fore = "#D4D4D4"}
+                End Select
+            End If
             Select Case key
                 Case "Keyword" : Return New TokenStyle With {.Fore = "#0000FF"}
                 Case "Comment" : Return New TokenStyle With {.Fore = "#008000"}
@@ -80,6 +115,10 @@ Namespace Core
                 Case BackgroundKey : Return New TokenStyle With {.Fore = "#000000", .Back = "#FFFFFF"}
                 Case Else : Return New TokenStyle With {.Fore = "#000000"}
             End Select
+        End Function
+
+        Public Function DefaultStyle(key As String) As TokenStyle
+            Return DefaultStyle(key, IsDark)
         End Function
 
         Public Shared Function ParseColor(hex As String, fallback As Color) As Color
@@ -94,11 +133,13 @@ Namespace Core
             Return "#" & c.R.ToString("X2") & c.G.ToString("X2") & c.B.ToString("X2")
         End Function
 
+        ''' <summary>Đưa bộ màu code của tone đang chọn về mặc định.</summary>
         Public Sub ResetStyles()
-            Styles = New Dictionary(Of String, TokenStyle)
+            Dim d As New Dictionary(Of String, TokenStyle)
             For Each k As String In Keys
-                Styles(k) = DefaultStyle(k)
+                d(k) = DefaultStyle(k, IsDark)
             Next
+            If IsDark Then DarkStyles = d Else Styles = d
         End Sub
 
         Public Sub ResetAll()
@@ -107,14 +148,18 @@ Namespace Core
             BackupKeep = 10
             FontName = "Consolas"
             FontSize = 10.0
-            ResetStyles()
+            Styles = New Dictionary(Of String, TokenStyle)
+            DarkStyles = New Dictionary(Of String, TokenStyle)
+            Normalize()
         End Sub
 
         ''' <summary>Bổ sung mục thiếu và đưa giá trị về khoảng hợp lệ.</summary>
         Private Sub Normalize()
             If Styles Is Nothing Then Styles = New Dictionary(Of String, TokenStyle)
+            If DarkStyles Is Nothing Then DarkStyles = New Dictionary(Of String, TokenStyle)
             For Each k As String In Keys
-                If Not Styles.ContainsKey(k) OrElse Styles(k) Is Nothing Then Styles(k) = DefaultStyle(k)
+                If Not Styles.ContainsKey(k) OrElse Styles(k) Is Nothing Then Styles(k) = DefaultStyle(k, False)
+                If Not DarkStyles.ContainsKey(k) OrElse DarkStyles(k) Is Nothing Then DarkStyles(k) = DefaultStyle(k, True)
             Next
             If Theme <> "Dark" Then Theme = "Light"
             If Language <> "ja" Then Language = "vi"
@@ -125,14 +170,13 @@ Namespace Core
 
         Public Function IsDefaultStyles() As Boolean
             For Each k As String In Keys
-                Dim a As TokenStyle = Styles(k), b As TokenStyle = DefaultStyle(k)
+                Dim a As TokenStyle = ActiveStyles(k), b As TokenStyle = DefaultStyle(k)
                 If Not String.Equals(a.Fore, b.Fore, StringComparison.OrdinalIgnoreCase) OrElse
                    Not String.Equals(a.Back, b.Back, StringComparison.OrdinalIgnoreCase) OrElse
                    a.Bold <> b.Bold OrElse a.Italic <> b.Italic Then Return False
             Next
             Return True
         End Function
-
         Public Function Clone() As AppSettings
             Dim js As New JavaScriptSerializer()
             Dim c As AppSettings = js.Deserialize(Of AppSettings)(js.Serialize(Me))

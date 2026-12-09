@@ -26,10 +26,11 @@ Namespace Core
         Public ReadOnly Fore As Color
         Public ReadOnly Back As Color
 
-        Private Sub New(text As String, fore As String, back As String)
+        Private Sub New(text As String, fore As String, back As String, foreDark As String, backDark As String)
             Me.Text = text
-            Me.Fore = ColorTranslator.FromHtml(fore)
-            Me.Back = ColorTranslator.FromHtml(back)
+            Dim dark As Boolean = AppSettings.Current.IsDark
+            Me.Fore = ColorTranslator.FromHtml(If(dark, foreDark, fore))
+            Me.Back = ColorTranslator.FromHtml(If(dark, backDark, back))
         End Sub
 
         Public Shared Function [Of](status As FileStatus) As StatusStyle
@@ -43,12 +44,12 @@ Namespace Core
             End Select
         End Function
 
-        Private Shared ReadOnly Unchanged As New StatusStyle("Không đổi", "#4B5563", "#EEF0F3")
-        Private Shared ReadOnly Modified As New StatusStyle("Đã sửa", "#8A4300", "#FDEFD9")
-        Private Shared ReadOnly NewFile As New StatusStyle("Mới", "#0A4F96", "#E1EEFB")
-        Private Shared ReadOnly Conflict As New StatusStyle("Xung đột", "#A1131F", "#FDE3E5")
-        Private Shared ReadOnly Deleted As New StatusStyle("Đã xóa", "#6B7280", "#E5E7EB")
-        Private Shared ReadOnly NeedExport As New StatusStyle("Cần export lại", "#5B2A86", "#EFE6FA")
+        Private Shared ReadOnly Unchanged As New StatusStyle("Không đổi", "#4B5563", "#EEF0F3", "#9AA7A4", "#2A3234")
+        Private Shared ReadOnly Modified As New StatusStyle("Đã sửa", "#8A4300", "#FDEFD9", "#FFB866", "#4A3314")
+        Private Shared ReadOnly NewFile As New StatusStyle("Mới", "#0A4F96", "#E1EEFB", "#8EC5FF", "#16324F")
+        Private Shared ReadOnly Conflict As New StatusStyle("Xung đột", "#A1131F", "#FDE3E5", "#FF9AA2", "#4A2428")
+        Private Shared ReadOnly Deleted As New StatusStyle("Đã xóa", "#6B7280", "#E5E7EB", "#8A9794", "#2A3234")
+        Private Shared ReadOnly NeedExport As New StatusStyle("Cần export lại", "#5B2A86", "#EFE6FA", "#D2A8FF", "#3A2A55")
     End Class
 
     Public NotInheritable Class SampleData

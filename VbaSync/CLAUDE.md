@@ -1,4 +1,4 @@
-# VBA Export / Import Tool
+﻿# VBA Export / Import Tool
 
 Ứng dụng Windows để export code VBA ra file text, sửa bên ngoài (Claude Code), so sánh và import ngược lại.
 Hỗ trợ Excel (`.xlsm`, `.xlam`) trước, CAD VBA (`.dvb`) sau.
@@ -108,7 +108,8 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 - Chưa kiểm chứng: compile VBA sau import, file `.dvb` ở chế độ chỉ đọc, nhiều project cùng tên.
 ## Cài đặt (mockup `Settings1.dc.html`, nút `Cài đặt` ở màn hình chính)
 - Lưu ở `%APPDATA%\VbaSync\settings.json` (`AppSettings`), hộp thoại `Setting` 860×600, tab dọc bên trái (mockup `Settings3.html` kiểu C), mở mặc định ở tab `Chung`: Tone màu (Sáng/Tối, icon), Ngôn ngữ (cờ Việt/Nhật), số bản backup giữ lại (1–50, mặc định 10). Tab thứ hai: `Màu code`. Nút `Cài đặt` ở màn hình chính là icon bánh răng.
-- Tone Tối và ngôn ngữ Nhật mới chỉ lưu giá trị (`Theme`, `Language`), chưa áp vào giao diện.
+- Tone Sáng/Tối (`Palette` chọn bảng màu lúc khởi động, mockup `Dark_*.html`): đổi tone có hiệu lực khi mở lại VbaSync. Tone Tối dùng bộ màu code riêng (`DarkStyles`, mặc định kiểu VS Code Dark); thanh tiêu đề và thanh cuộn tối nhờ DWM và `DarkMode_Explorer` (tùy phiên bản Windows, chưa kiểm chứng trên máy khác).
+- Ngôn ngữ Nhật mới chỉ lưu giá trị (`Language`), chưa áp vào giao diện.
 - `Màu code`: màu chữ, màu nền, in đậm/nghiêng cho Văn bản thường, Từ khóa, Chú thích, Chuỗi, Số, Chỉ thị, và Nền khung code; font (mặc định Consolas) và cỡ chữ; khung xem trước. Màu nền các dòng khác biệt (sửa/thêm/xóa/đệm) cố định, không chỉnh.
 - Cửa sổ Compare tô màu cú pháp VBA bằng `VbaHighlighter` (từng dòng, không giữ trạng thái). Cài đặt có hiệu lực ở cửa sổ Compare mở sau khi lưu.
 - Chưa kiểm chứng: font tỉ lệ (không monospace) kết hợp in đậm/nghiêng có thể lệch bôi chọn, hiệu năng tô màu với file rất lớn.

@@ -10,7 +10,6 @@ Namespace Forms
     Public Class SettingsForm
         Inherits Form
 
-        Private Const PresetVba As String = "Giống VBA Editor (mặc định)"
         Private Const PresetCustom As String = "Tùy chỉnh"
         Private Const AutoBack As String = "Theo nền khung code"
 
@@ -66,6 +65,7 @@ Namespace Forms
             ClientSize = New Size(860, 600)
 
             BuildUi()
+            Palette.Skin(Me)
             ShowTab(False)
             _list.SelectedIndex = Array.IndexOf(AppSettings.Keys, _key)
             RefreshAll()
@@ -161,7 +161,7 @@ Namespace Forms
             AddHandler box.Paint, Sub(s, e)
                                       e.Graphics.SmoothingMode = SmoothingMode.AntiAlias
                                       Using path As GraphicsPath = Palette.RoundRect(New Rectangle(0, 0, box.Width - 1, box.Height - 1), 6)
-                                          Using b As New SolidBrush(Color.White)
+                                          Using b As New SolidBrush(Palette.Surface)
                                               e.Graphics.FillPath(b, path)
                                           End Using
                                           Using pn As New Pen(Palette.BtnBorder)
@@ -169,7 +169,8 @@ Namespace Forms
                                           End Using
                                       End Using
                                   End Sub
-            _numKeep = New NumericUpDown() With {.Minimum = 1, .Maximum = 50, .BorderStyle = BorderStyle.None, .Font = New Font("Arial", 10.5F), .Width = 100}
+            _numKeep = New NumericUpDown() With {.Minimum = 1, .Maximum = 50, .BorderStyle = BorderStyle.None, .Font = New Font("Arial", 10.5F), .Width = 100,
+                .BackColor = Palette.Surface, .ForeColor = Palette.Ink}
             _numKeep.Location = New Point(8, (box.Height - _numKeep.Height) \ 2)
             box.Controls.Add(_numKeep)
             _pageGeneral.Controls.Add(box)
@@ -202,7 +203,8 @@ Namespace Forms
             _pageColor.Controls.Add(NewLabel("Thành phần của code", 16, 82, Palette.Muted, 9.0F))
             _list = New ListBox() With {
                 .Location = New Point(16, 104), .Size = New Size(212, 7 * 32 + 2), .DrawMode = DrawMode.OwnerDrawFixed,
-                .ItemHeight = 32, .BorderStyle = BorderStyle.FixedSingle, .IntegralHeight = False, .Font = Font
+                .ItemHeight = 32, .BorderStyle = BorderStyle.FixedSingle, .IntegralHeight = False, .Font = Font,
+                .BackColor = Palette.Surface
             }
             For Each k As String In AppSettings.Keys
                 _list.Items.Add(Names(k))
@@ -260,13 +262,13 @@ Namespace Forms
             Dim key As String = AppSettings.Keys(e.Index)
             Dim sel As Boolean = (e.State And DrawItemState.Selected) = DrawItemState.Selected
             Dim g As Graphics = e.Graphics
-            Using b As New SolidBrush(If(sel, ColorTranslator.FromHtml("#E3F0EA"), Color.White))
+            Using b As New SolidBrush(If(sel, Palette.ListSelect, Palette.Surface))
                 g.FillRectangle(b, e.Bounds)
             End Using
             Using p As New Pen(Palette.RowLine)
                 g.DrawLine(p, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1)
             End Using
-            Dim st As TokenStyle = _work.Styles(key)
+            Dim st As TokenStyle = _work.ActiveStyles(key)
             Dim shown As Color = If(key = AppSettings.BackgroundKey, AppSettings.ParseColor(st.Back, Color.White), AppSettings.ParseColor(st.Fore, Color.Black))
             Dim sy As Integer = e.Bounds.Top + (e.Bounds.Height - 16) \ 2
             Using b As New SolidBrush(shown)
@@ -288,7 +290,7 @@ Namespace Forms
             _toneDark.Selected = (_work.Theme = "Dark")
             _langVn.Selected = (_work.Language <> "ja")
             _langJa.Selected = (_work.Language = "ja")
-            _dropPreset.Text = If(_work.IsDefaultStyles(), PresetVba, PresetCustom)
+            _dropPreset.Text = If(_work.IsDefaultStyles(), _work.PresetName, PresetCustom)
             _dropFont.Text = _work.FontName
             _dropSize.Text = CInt(Math.Round(_work.FontSize)).ToString()
             RefreshElement()
@@ -298,7 +300,7 @@ Namespace Forms
         End Sub
 
         Private Sub RefreshElement()
-            Dim st As TokenStyle = _work.Styles(_key)
+            Dim st As TokenStyle = _work.ActiveStyles(_key)
             Dim isBg As Boolean = (_key = AppSettings.BackgroundKey)
             Dim fore As Color = AppSettings.ParseColor(st.Fore, Color.Black)
             _dropFore.Enabled = Not isBg
@@ -343,7 +345,7 @@ Namespace Forms
         End Function
 
         Private Sub ChooseFore()
-            Dim st As TokenStyle = _work.Styles(_key)
+            Dim st As TokenStyle = _work.ActiveStyles(_key)
             Dim c As Color
             If PickColor(AppSettings.ParseColor(st.Fore, Color.Black), c) Then
                 st.Fore = AppSettings.ToHex(c)
@@ -352,9 +354,10 @@ Namespace Forms
         End Sub
 
         Private Sub ChooseBack()
-            Dim st As TokenStyle = _work.Styles(_key)
+            Dim st As TokenStyle = _work.ActiveStyles(_key)
             Dim isBg As Boolean = (_key = AppSettings.BackgroundKey)
             Dim menu As New ContextMenuStrip() With {.Font = Font}
+            Palette.SkinMenu(menu)
             If Not isBg Then
                 menu.Items.Add(AutoBack, Nothing, Sub()
                                                       st.Back = ""
@@ -378,20 +381,21 @@ Namespace Forms
 
         Private Sub OnStyleFlags()
             If _loading Then Return
-            Dim st As TokenStyle = _work.Styles(_key)
+            Dim st As TokenStyle = _work.ActiveStyles(_key)
             st.Bold = _chkBold.Checked
             st.Italic = _chkItalic.Checked
             _preview.Invalidate()
         End Sub
 
         Private Sub ResetOne()
-            _work.Styles(_key) = AppSettings.DefaultStyle(_key)
+            _work.ActiveStyles(_key) = _work.DefaultStyle(_key)
             RefreshAll()
         End Sub
 
         Private Sub ChoosePreset()
             Dim menu As New ContextMenuStrip() With {.Font = Font}
-            menu.Items.Add(PresetVba, Nothing, Sub()
+            Palette.SkinMenu(menu)
+            menu.Items.Add(_work.PresetName, Nothing, Sub()
                                                    _work.ResetStyles()
                                                    RefreshAll()
                                                End Sub)
@@ -406,6 +410,7 @@ Namespace Forms
             Next
             If Not names.Contains(_work.FontName, StringComparer.OrdinalIgnoreCase) Then names.Insert(0, _work.FontName)
             Dim menu As New ContextMenuStrip() With {.Font = Font}
+            Palette.SkinMenu(menu)
             For Each n As String In names
                 Dim pick As String = n
                 menu.Items.Add(pick, Nothing, Sub()
@@ -418,6 +423,7 @@ Namespace Forms
 
         Private Sub ChooseSize()
             Dim menu As New ContextMenuStrip() With {.Font = Font}
+            Palette.SkinMenu(menu)
             For Each n As Integer In {8, 9, 10, 11, 12, 14, 16, 18, 20}
                 Dim pick As Integer = n
                 menu.Items.Add(pick.ToString(), Nothing, Sub()
@@ -437,10 +443,12 @@ Namespace Forms
         End Sub
 
         Private Sub SaveAndClose()
+            Dim themeChanged As Boolean = (_work.Theme <> AppSettings.Current.Theme)
             _work.BackupKeep = CInt(_numKeep.Value)
             AppSettings.Current = _work
             _work.Save()
             AppData.Log("Đã lưu cài đặt")
+            If themeChanged Then MessageDialog.Show(Me, "Tone màu mới sẽ được áp dụng khi mở lại VbaSync.", "Setting", MessageBoxButtons.OK, MessageBoxIcon.Information)
             DialogResult = DialogResult.OK
         End Sub
 
@@ -486,7 +494,7 @@ Namespace Forms
             g.SmoothingMode = SmoothingMode.AntiAlias
             Dim outer As New Rectangle(0, 0, Width - 1, Height - 1)
             If _selected Then
-                Using p As New Pen(ColorTranslator.FromHtml("#CFE3DA"), 4)
+                Using p As New Pen(Palette.SelGlow, 4)
                     Using path As GraphicsPath = Palette.RoundRect(New Rectangle(2, 2, Width - 5, Height - 5), 6)
                         g.DrawPath(p, path)
                     End Using
@@ -494,7 +502,7 @@ Namespace Forms
             End If
             Dim r As Rectangle = Rectangle.Inflate(outer, -2, -2)
             Using path As GraphicsPath = Palette.RoundRect(r, 6)
-                Using b As New SolidBrush(If(_hover, ColorTranslator.FromHtml("#F5F7FA"), Color.White))
+                Using b As New SolidBrush(If(_hover, Palette.BtnHover, Palette.BtnBack))
                     g.FillPath(b, path)
                 End Using
                 Using p As New Pen(If(_selected, Palette.Dark, Palette.BtnBorder), 2)
@@ -572,7 +580,9 @@ Namespace Forms
                 ' Vẽ rộng quá mép phải rồi cắt, để không có viền phải và che viền trái của khung nội dung
                 g.SetClip(New Rectangle(0, 0, Width, Height))
                 Using path As GraphicsPath = Palette.RoundRect(New Rectangle(0, 0, Width + 20, Height - 1), 8)
-                    g.FillPath(Brushes.White, path)
+                    Using sb As New SolidBrush(Palette.Surface)
+                        g.FillPath(sb, path)
+                    End Using
                     Using p As New Pen(Palette.Line)
                         g.DrawPath(p, path)
                     End Using
@@ -580,7 +590,7 @@ Namespace Forms
                 g.ResetClip()
             ElseIf _hover Then
                 Using path As GraphicsPath = Palette.RoundRect(New Rectangle(0, 0, Width - 6, Height - 1), 8)
-                    Using b As New SolidBrush(ColorTranslator.FromHtml("#E3E8E6"))
+                    Using b As New SolidBrush(Palette.TabHover)
                         g.FillPath(b, path)
                     End Using
                 End Using

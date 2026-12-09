@@ -12,8 +12,8 @@ Namespace Forms
     Public Class CompareForm
         Inherits Form
 
-        Private Shared ReadOnly MsgRed As Color = ColorTranslator.FromHtml("#C0182B")
-        Private Shared ReadOnly MsgGreen As Color = ColorTranslator.FromHtml("#157A3E")
+        Private Shared ReadOnly MsgRed As Color = Palette.MsgRed
+        Private Shared ReadOnly MsgGreen As Color = Palette.MsgGreen
         Private Const OldFormat As String = "Windows (CR LF) · Shift-JIS (CP932)"
 
         Private ReadOnly _list As List(Of FileEntry)
@@ -71,6 +71,7 @@ Namespace Forms
             BuildUi()
             Dim accent As Color = If(excel, Palette.Green, Palette.Blue)
             _cardOld.AccentColor = accent
+            Palette.Skin(Me)
         End Sub
 
 #Region "Dựng giao diện"

@@ -8,10 +8,10 @@ Namespace Controls
     Public Class ToggleButton
         Inherits Control
 
-        Private Shared ReadOnly OnColor As Color = ColorTranslator.FromHtml("#1B7A4A")
-        Private Shared ReadOnly OnText As Color = ColorTranslator.FromHtml("#14653C")
-        Private Shared ReadOnly OffColor As Color = ColorTranslator.FromHtml("#C0182B")
-        Private Shared ReadOnly OffText As Color = ColorTranslator.FromHtml("#A1131F")
+        Private Shared ReadOnly OnColor As Color = Palette.Green
+        Private Shared ReadOnly OnText As Color = Palette.OnText
+        Private Shared ReadOnly OffColor As Color = Palette.MsgRed
+        Private Shared ReadOnly OffText As Color = Palette.OffText
 
         Private _checked As Boolean
         Private _hover As Boolean
@@ -51,11 +51,11 @@ Namespace Controls
             g.SmoothingMode = SmoothingMode.AntiAlias
             Dim edge As Color = Palette.BtnBorder
             Dim fore As Color = If(_checked, OnText, OffText)
-            Dim back As Color = If(_hover AndAlso Enabled, ColorTranslator.FromHtml("#F5F7FA"), Color.White)
+            Dim back As Color = If(_hover AndAlso Enabled, Palette.BtnHover, Palette.BtnBack)
             If Not Enabled Then
-                edge = ColorTranslator.FromHtml("#C9D0DA")
-                fore = ColorTranslator.FromHtml("#6B7280")
-                back = ColorTranslator.FromHtml("#E3E6EA")
+                edge = Palette.BtnBorder
+                fore = Palette.DisabledFore
+                back = Palette.DisabledBack
             End If
 
             Dim r As New Rectangle(1, 1, Width - 3, Height - 3)

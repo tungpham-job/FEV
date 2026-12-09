@@ -25,6 +25,7 @@ Namespace Forms
             MinimizeBox = False
             ShowInTaskbar = False
             StartPosition = FormStartPosition.CenterParent
+            Palette.Skin(Me)
             ClientSize = New Size(460, 250)
 
             Dim title As New Label() With {
@@ -39,6 +40,8 @@ Namespace Forms
             Dim lbl As New Label() With {.Text = "Mật khẩu", .AutoSize = True, .Location = New Point(22, 100)}
 
             _txt.UseSystemPasswordChar = True
+            _txt.BackColor = Palette.Surface
+            _txt.ForeColor = Palette.Ink
             _txt.Location = New Point(22, 122)
             _txt.Size = New Size(416, 27)
 
@@ -48,7 +51,7 @@ Namespace Forms
             AddHandler _chkShow.CheckedChanged, Sub() _txt.UseSystemPasswordChar = Not _chkShow.Checked
 
             Dim retry As New Label() With {
-                .AutoSize = True, .Location = New Point(22, 186), .ForeColor = ColorTranslator.FromHtml("#A1131F")
+                .AutoSize = True, .Location = New Point(22, 186), .ForeColor = Palette.OffText
             }
             If attempt > 1 Then
                 retry.Text = "Mật khẩu chưa đúng, thử lại (lần " & attempt & "/" & maxAttempts & ")"

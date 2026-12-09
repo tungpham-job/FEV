@@ -1,4 +1,4 @@
-Imports System.Drawing
+﻿Imports System.Drawing
 Imports System.Drawing.Drawing2D
 Imports System.Windows.Forms
 
@@ -43,9 +43,8 @@ Namespace Controls
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g As Graphics = e.Graphics
             g.SmoothingMode = SmoothingMode.AntiAlias
-            Dim back As Color = If(Not Enabled, ColorTranslator.FromHtml("#E3E6EA"),
-                                   If(_hover, ColorTranslator.FromHtml("#F5F7FA"), Color.White))
-            Dim fore As Color = If(Enabled, Palette.BtnText, ColorTranslator.FromHtml("#6B7280"))
+            Dim back As Color = If(Not Enabled, Palette.DisabledBack, If(_hover, Palette.BtnHover, Palette.BtnBack))
+            Dim fore As Color = If(Enabled, Palette.BtnText, Palette.DisabledFore)
             Using path As GraphicsPath = Palette.RoundRect(New Rectangle(0, 0, Width - 1, Height - 1), 6)
                 Using b As New SolidBrush(back)
                     g.FillPath(b, path)

@@ -29,13 +29,14 @@ Namespace Forms
             Me.Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
             Font = New Font("Arial", 9.75F)
-            BackColor = Color.White
+            BackColor = Palette.Surface
             ForeColor = Palette.Ink
             FormBorderStyle = FormBorderStyle.FixedDialog
             MaximizeBox = False
             MinimizeBox = False
             ShowInTaskbar = False
             StartPosition = FormStartPosition.CenterParent
+            Palette.Skin(Me)
             KeyPreview = True
 
             Dim ico As Icon = IconFor(icon)
@@ -46,14 +47,14 @@ Namespace Forms
             Dim measured As Size = TextRenderer.MeasureText(text, Font, New Size(textWidth, Integer.MaxValue),
                                                             TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix Or TextFormatFlags.TextBoxControl)
             Dim lbl As New Label() With {
-                .Text = text, .AutoSize = False, .Location = New Point(0, 0), .UseCompatibleTextRendering = False, .BackColor = Color.White
+                .Text = text, .AutoSize = False, .Location = New Point(0, 0), .UseCompatibleTextRendering = False, .BackColor = Palette.Surface
             }
             Dim textHeight As Integer = Math.Max(measured.Height + 6, 32)
             Dim visibleHeight As Integer = Math.Min(textHeight, MaxTextHeight)
 
             Dim body As New Panel() With {
                 .Location = New Point(textLeft, 24), .Size = New Size(textWidth + 20, visibleHeight),
-                .AutoScroll = textHeight > MaxTextHeight, .BackColor = Color.White
+                .AutoScroll = textHeight > MaxTextHeight, .BackColor = Palette.Surface
             }
             lbl.Size = New Size(textWidth, textHeight)
             body.Controls.Add(lbl)
@@ -62,7 +63,7 @@ Namespace Forms
             If ico IsNot Nothing Then
                 Dim pic As New PictureBox() With {
                     .Image = ico.ToBitmap(), .SizeMode = PictureBoxSizeMode.CenterImage,
-                    .Location = New Point(24, 24), .Size = New Size(32, 32), .BackColor = Color.White
+                    .Location = New Point(24, 24), .Size = New Size(32, 32), .BackColor = Palette.Surface
                 }
                 Controls.Add(pic)
             End If

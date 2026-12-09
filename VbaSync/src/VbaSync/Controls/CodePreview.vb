@@ -1,4 +1,4 @@
-Imports System.Drawing
+﻿Imports System.Drawing
 Imports System.Windows.Forms
 Imports VbaSync.Core
 
@@ -42,17 +42,17 @@ Namespace Controls
         End Property
 
         Private Shared Function StyleOf(s As AppSettings, kind As TokenKind) As TokenStyle
-            Return s.Styles(AppSettings.KeyOf(kind))
+            Return s.ActiveStyles(AppSettings.KeyOf(kind))
         End Function
 
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g As Graphics = e.Graphics
             If _settings Is Nothing Then Return
-            Dim bg As Color = AppSettings.ParseColor(_settings.Styles(AppSettings.BackgroundKey).Back, Color.White)
+            Dim bg As Color = AppSettings.ParseColor(_settings.ActiveStyles(AppSettings.BackgroundKey).Back, Color.White)
             g.Clear(bg)
             Using code As New Font(_settings.FontName, CSng(_settings.FontSize))
                 Dim rowH As Integer = Math.Max(16, code.Height + 3)
-                Using nb As New SolidBrush(ColorTranslator.FromHtml("#F6F7F9"))
+                Using nb As New SolidBrush(Palette.CodeGutter)
                     g.FillRectangle(nb, 0, 0, NumW, Height)
                 End Using
                 Dim barW As Integer = TextRenderer.MeasureText("|", code, Size.Empty, TextFlags).Width

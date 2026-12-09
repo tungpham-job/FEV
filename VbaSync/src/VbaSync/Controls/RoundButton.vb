@@ -96,8 +96,7 @@ Namespace Controls
         End Function
 
         Private Shared Function Fade(c As Color) As Color
-            Dim a As Double = 0.45
-            Return Color.FromArgb(CInt(c.R * a + 255 * (1 - a)), CInt(c.G * a + 255 * (1 - a)), CInt(c.B * a + 255 * (1 - a)))
+            Return Palette.Fade(c)
         End Function
 
         Private Sub GetColors(ByRef back As Color, ByRef fore As Color, ByRef border As Color)
@@ -106,21 +105,21 @@ Namespace Controls
                 Case ButtonKind.Blue : back = Palette.Blue : fore = Color.White : border = Palette.Blue
                 Case ButtonKind.Orange : back = Palette.Orange : fore = Color.White : border = Palette.Orange
                 Case ButtonKind.Dark : back = Palette.Dark : fore = Color.White : border = Palette.Dark
-                Case Else : back = Color.White : fore = Palette.BtnText : border = Palette.BtnBorder
+                Case Else : back = Palette.BtnBack : fore = Palette.BtnText : border = Palette.BtnBorder
             End Select
 
             If Not Enabled Then
                 If _kind = ButtonKind.Normal Then
-                    back = ColorTranslator.FromHtml("#E3E6EA")
-                    fore = ColorTranslator.FromHtml("#6B7280")
+                    back = Palette.DisabledBack
+                    fore = Palette.DisabledFore
                 Else
                     back = Fade(back) : fore = Fade(fore) : border = Fade(border)
                 End If
             ElseIf _kind = ButtonKind.Normal Then
                 If _down Then
-                    back = ColorTranslator.FromHtml("#E9EDF2")
+                    back = Palette.BtnDown
                 ElseIf _hover Then
-                    back = ColorTranslator.FromHtml("#F5F7FA")
+                    back = Palette.BtnHover
                 End If
             End If
         End Sub

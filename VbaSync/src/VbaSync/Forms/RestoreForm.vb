@@ -25,6 +25,7 @@ Namespace Forms
             MinimizeBox = False
             ShowInTaskbar = False
             StartPosition = FormStartPosition.CenterParent
+            Palette.Skin(Me)
             ClientSize = New Size(560, 380)
 
             Dim title As New Label() With {
@@ -33,6 +34,8 @@ Namespace Forms
             }
 
             _list.View = View.Details
+            _list.BackColor = Palette.Surface
+            _list.ForeColor = Palette.Ink
             _list.FullRowSelect = True
             _list.MultiSelect = False
             _list.HideSelection = False

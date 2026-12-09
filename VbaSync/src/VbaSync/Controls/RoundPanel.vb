@@ -14,7 +14,7 @@ Namespace Controls
             BackColor = Color.Transparent
         End Sub
 
-        Public Property FillColor As Color = Color.White
+        Public Property FillColor As Color = Palette.Surface
         Public Property BorderColor As Color = Palette.Line
         Public Property Radius As Integer = 8
         Public Property AccentColor As Color = Color.Empty

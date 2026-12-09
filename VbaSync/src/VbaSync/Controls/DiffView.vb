@@ -5,14 +5,14 @@ Imports VbaSync.Core
 Namespace Controls
 
     Friend Module DiffColors
-        Public ReadOnly ModBack As Color = ColorTranslator.FromHtml("#CCE5FF")
-        Public ReadOnly ModInner As Color = ColorTranslator.FromHtml("#8CC4F5")
-        Public ReadOnly AddBack As Color = ColorTranslator.FromHtml("#D8FBD8")
-        Public ReadOnly DelBack As Color = ColorTranslator.FromHtml("#FFD9D9")
-        Public ReadOnly PadBack As Color = ColorTranslator.FromHtml("#E0E0E0")
-        Public ReadOnly ModIcon As Color = ColorTranslator.FromHtml("#1565C0")
-        Public ReadOnly AddIcon As Color = ColorTranslator.FromHtml("#2E7D32")
-        Public ReadOnly DelIcon As Color = ColorTranslator.FromHtml("#C62828")
+        Public ReadOnly ModBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#1F3A5C", "#CCE5FF"))
+        Public ReadOnly ModInner As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#2F5F96", "#8CC4F5"))
+        Public ReadOnly AddBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#1D4A2B", "#D8FBD8"))
+        Public ReadOnly DelBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#5A2428", "#FFD9D9"))
+        Public ReadOnly PadBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#2B2F31", "#E0E0E0"))
+        Public ReadOnly ModIcon As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#6FB3FF", "#1565C0"))
+        Public ReadOnly AddIcon As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#6FD68A", "#2E7D32"))
+        Public ReadOnly DelIcon As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#FF8A8A", "#C62828"))
         Public Const IconMod As String = "⇕"
         Public Const IconAdd As String = "✚"
         Public Const IconDel As String = "▬"
@@ -27,8 +27,8 @@ Namespace Controls
         Private Const IconW As Integer = 26
         Private Const Gap As Integer = 6
 
-        Private Shared ReadOnly GutterBack As Color = ColorTranslator.FromHtml("#C9D0DA")
-        Private Shared ReadOnly NumBack As Color = ColorTranslator.FromHtml("#F6F7F9")
+        Private Shared ReadOnly GutterBack As Color = Palette.PaneGutter
+        Private Shared ReadOnly NumBack As Color = Palette.CodeGutter
         Private Shared ReadOnly TextFlags As TextFormatFlags =
             TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or
             TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine
@@ -38,7 +38,7 @@ Namespace Controls
         Private _fontSize As Single = 10.0F
         Private _fontName As String = "Consolas"
         Private _code As New Font("Consolas", 10.0F)
-        Private _bg As Color = Color.White
+        Private _bg As Color = Palette.Surface
         Private ReadOnly _styles As New Dictionary(Of TokenKind, TokenStyle)
         Private _icon As New Font("Segoe UI Symbol", 8.5F)
         Private ReadOnly _info As New Font("Arial", 9.0F)
@@ -70,7 +70,7 @@ Namespace Controls
         Public Sub New()
             SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or
                      ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or ControlStyles.Selectable, True)
-            BackColor = Color.White
+            BackColor = Palette.Surface
             TabStop = True
             ApplySettings(AppSettings.Current)
             Controls.Add(_vbar)
@@ -87,6 +87,9 @@ Namespace Controls
             AddHandler _miCopy.Click, Sub() CopySelection()
             AddHandler _miAll.Click, Sub() SelectAll(_lastSide)
             ContextMenuStrip = _menu
+            Palette.SkinMenu(_menu)
+            Palette.SkinNative(_vbar)
+            Palette.SkinNative(_hbar)
         End Sub
 
         Private Sub OnScrolled()
@@ -134,10 +137,10 @@ Namespace Controls
             _icon.Dispose()
             _code = New Font(_fontName, _fontSize)
             _icon = New Font("Segoe UI Symbol", _fontSize * 0.85F)
-            _bg = AppSettings.ParseColor(s.Styles(AppSettings.BackgroundKey).Back, Color.White)
+            _bg = AppSettings.ParseColor(s.ActiveStyles(AppSettings.BackgroundKey).Back, Palette.Surface)
             _styles.Clear()
             For Each k As TokenKind In [Enum].GetValues(GetType(TokenKind))
-                _styles(k) = s.Styles(AppSettings.KeyOf(k)).Clone()
+                _styles(k) = s.ActiveStyles(AppSettings.KeyOf(k)).Clone()
             Next
             _barW = -1
             _maxW = MeasureWidest()
@@ -582,7 +585,7 @@ Namespace Controls
             If x2 <= x1 Then Return
             Dim state As Drawing2D.GraphicsState = g.Save()
             g.SetClip(New Rectangle(x + NumW + IconW, y, w - NumW - IconW, RowH), Drawing2D.CombineMode.Intersect)
-            Using b As New SolidBrush(Color.FromArgb(90, 51, 144, 255))
+            Using b As New SolidBrush(Color.FromArgb(If(Palette.IsDark, 110, 90), 51, 144, 255))
                 g.FillRectangle(b, x1, y, x2 - x1, RowH)
             End Using
             g.Restore(state)
@@ -635,7 +638,7 @@ Namespace Controls
         End Sub
 
         Private Sub DrawHeader(g As Graphics, side As Integer, x As Integer, w As Integer, info As String)
-            Using b As New SolidBrush(ColorTranslator.FromHtml("#F6F7F9"))
+            Using b As New SolidBrush(Palette.CodeGutter)
                 g.FillRectangle(b, x, 1, w, HeaderH)
             End Using
             Using p As New Pen(Palette.Line)
@@ -765,13 +768,14 @@ Namespace Controls
         Inherits Control
 
         Private Const CaptionH As Integer = 44
+        Private Shared ReadOnly PadMap As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#3A4245", "#D0D0D0"))
         Private ReadOnly _view As DiffView
 
         Public Sub New(view As DiffView)
             _view = view
             SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or
                      ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
-            BackColor = Color.White
+            BackColor = Palette.Surface
             Width = 100
             AddHandler _view.ViewScrolled, Sub() Invalidate()
             AddHandler _view.CurrentChanged, Sub() Invalidate()
@@ -783,7 +787,7 @@ Namespace Controls
 
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g As Graphics = e.Graphics
-            g.Clear(Color.White)
+            g.Clear(Palette.Surface)
             Using f As New Font("Arial", 9.0F)
                 TextRenderer.DrawText(g, "Compare", f, New Point(8, 8), Palette.Ink)
                 TextRenderer.DrawText(g, "NavBar", f, New Point(8, 24), Palette.Ink)
@@ -792,7 +796,7 @@ Namespace Controls
             Dim m As Rectangle = MapRect()
             Dim colW As Integer = (m.Width - 6) \ 2
             Dim n As Integer = _view.Rows.Count
-            Using b As New SolidBrush(ColorTranslator.FromHtml("#EEEEEE"))
+            Using b As New SolidBrush(Palette.MapBack)
                 g.FillRectangle(b, m.X, m.Y, colW, m.Height)
                 g.FillRectangle(b, m.X + colW + 6, m.Y, colW, m.Height)
             End Using
@@ -807,9 +811,9 @@ Namespace Controls
                     Dim h As Integer = Math.Max(1, y1 - y0)
                     Dim left As Color, right As Color
                     Select Case k
-                        Case RowKind.Modified : left = ColorTranslator.FromHtml("#9CCBF7") : right = left
-                        Case RowKind.Added : left = ColorTranslator.FromHtml("#D0D0D0") : right = ColorTranslator.FromHtml("#9ADB9A")
-                        Case Else : left = ColorTranslator.FromHtml("#F4A9A9") : right = ColorTranslator.FromHtml("#D0D0D0")
+                        Case RowKind.Modified : left = ColorTranslator.FromHtml(If(Palette.IsDark, "#3D6FA8", "#9CCBF7")) : right = left
+                        Case RowKind.Added : left = PadMap : right = ColorTranslator.FromHtml(If(Palette.IsDark, "#3D8A56", "#9ADB9A"))
+                        Case Else : left = ColorTranslator.FromHtml(If(Palette.IsDark, "#A84A50", "#F4A9A9")) : right = PadMap
                     End Select
                     Using b As New SolidBrush(left)
                         g.FillRectangle(b, m.X, y0, colW, h)

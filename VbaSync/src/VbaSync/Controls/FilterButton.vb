@@ -69,12 +69,11 @@ Namespace Controls
         End Function
 
         Private Shared Function Fade(c As Color) As Color
-            Const a As Double = 0.45
-            Return Color.FromArgb(CInt(c.R * a + 255 * (1 - a)), CInt(c.G * a + 255 * (1 - a)), CInt(c.B * a + 255 * (1 - a)))
+            Return Palette.Fade(c)
         End Function
 
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
-            Dim back As Color = Color.White
+            Dim back As Color = Palette.BtnBack
             Dim border As Color = Palette.BtnBorder
             Dim fore As Color = AccentColor
             If Not Enabled Then
@@ -84,7 +83,7 @@ Namespace Controls
                 back = SelectedBack
                 border = AccentColor
             ElseIf _hover Then
-                back = ColorTranslator.FromHtml("#F5F7FA")
+                back = Palette.BtnHover
             End If
 
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias
