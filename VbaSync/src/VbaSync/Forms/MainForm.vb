@@ -153,7 +153,7 @@ Namespace Forms
             _syncPanel.Controls.Add(BuildFilterRow(), 0, 4)
             _syncPanel.Controls.Add(BuildFooter(), 0, 5)
 
-            _comparePanel = New ComparePanel(AddressOf RecentFileList) With {.Dock = DockStyle.Fill, .Visible = False}
+            _comparePanel = New ComparePanel(AddressOf RecentFileList, AddressOf ForgetRecentFile) With {.Dock = DockStyle.Fill, .Visible = False}
             AddHandler _comparePanel.BusyChanged, Sub(b) SetHeaderEnabled(Not b)
 
             Dim content As New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
@@ -530,39 +530,43 @@ Namespace Forms
 
 #Region "Menu Gần đây và chọn file"
 
-        Private Sub BuildRecentMenu(menu As ContextMenuStrip, items As IEnumerable(Of String), isFile As Boolean)
-            menu.Items.Clear()
-            menu.Font = New Font(Loc.FontName, 9.75F)
-            Dim header As New ToolStripMenuItem(Loc.T("Gần đây")) With {.Enabled = False}
-            menu.Items.Add(header)
-            menu.Items.Add(New ToolStripSeparator())
-            For Each path As String In items
-                Dim p As String = path
-                Dim it As New ToolStripMenuItem(If(isFile, KindTag(p) & "   ", "") & p)
-                AddHandler it.Click, Sub() PickRecent(p, isFile)
-                menu.Items.Add(it)
-            Next
-            menu.Items.Add(New ToolStripSeparator())
-            Dim other As New ToolStripMenuItem(Loc.T("Chọn khác...")) With {.Font = New Font(menu.Font, FontStyle.Bold)}
-            AddHandler other.Click, Sub() If isFile Then ChooseFile() Else ChooseDir()
-            menu.Items.Add(other)
-            menu.MinimumSize = New Size(280, 0)
+        Private Sub BuildRecentMenu(menu As ContextMenuStrip, getItems As Func(Of IEnumerable(Of String)), isFile As Boolean)
+            RecentMenu.Populate(menu,
+                Function() getItems().Select(Function(p) New RecentEntry With {.Path = p, .Label = If(isFile, KindTag(p) & "   ", "") & p}),
+                Sub(p) PickRecent(p, isFile),
+                Sub(p) ForgetRecent(p, isFile),
+                Sub() If isFile Then ChooseFile() Else ChooseDir())
+        End Sub
+
+        ''' <summary>Bấm ✕ ở mục Gần đây: quên mục đó (file hoặc thư mục code), không xóa file thật.</summary>
+        Private Sub ForgetRecent(path As String, isFile As Boolean)
+            If isFile Then
+                ForgetRecentFile(path)
+            ElseIf _filePath.Length > 0 Then
+                RecentFor(_filePath).RemoveDir(path)
+            End If
+        End Sub
+
+        ''' <summary>Quên một file ở cả hai danh sách (Excel và CAD); dùng chung cho tab Sync và Compare.</summary>
+        Private Sub ForgetRecentFile(path As String)
+            _excelRecent.RemoveFile(path)
+            _cadRecent.RemoveFile(path)
         End Sub
 
         Private Sub ShowRecentMenu(menu As ContextMenuStrip, anchor As Control, isFile As Boolean)
             If _busy Then Return
-            Dim items As IEnumerable(Of String)
-            If isFile Then
-                ' Danh sách Excel và CAD lưu riêng, hiện gộp; loại được dùng gần đây hơn nằm trên
-                items = {_excelRecent, _cadRecent}.OrderByDescending(Function(r) r.LastWriteUtc()).
-                    SelectMany(Function(r) r.Pairs.Select(Function(p) p.File)).Distinct()
-            Else
-                items = RecentFor(_filePath).Pairs.Select(Function(p) p.Dir).Distinct()
-            End If
-            BuildRecentMenu(menu, items, isFile)
+            Dim getItems As Func(Of IEnumerable(Of String)) =
+                Function() As IEnumerable(Of String)
+                    If isFile Then
+                        ' Danh sách Excel và CAD lưu riêng, hiện gộp; loại được dùng gần đây hơn nằm trên
+                        Return {_excelRecent, _cadRecent}.OrderByDescending(Function(r) r.LastWriteUtc()).
+                            SelectMany(Function(r) r.Pairs.Select(Function(p) p.File)).Distinct().ToList()
+                    End If
+                    Return If(_filePath.Length > 0, RecentFor(_filePath).Pairs.Select(Function(p) p.Dir).Distinct().ToList(), New List(Of String)())
+                End Function
+            BuildRecentMenu(menu, getItems, isFile)
             menu.Show(anchor, New Point(anchor.Width - Math.Max(menu.Width, 280), anchor.Height + 4))
         End Sub
-
         Private Shared Function IsCadFile(path As String) As Boolean
             Return String.Equals(IO.Path.GetExtension(path), ".dvb", StringComparison.OrdinalIgnoreCase)
         End Function

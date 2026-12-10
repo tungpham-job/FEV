@@ -41,7 +41,7 @@ Nền `#EEF1F0`, khung trắng bo góc. Từ trên xuống:
 6. Dưới cùng: thông báo trạng thái, checkbox `Backup trước khi import` (mặc định bật), `Khôi phục backup`, `Xem log`.
 
 Hành vi:
-- `Đổi ▾` trên mỗi thẻ: danh sách gần đây (nhớ cặp file và thư mục code) và `Chọn khác...`.
+- `Đổi ▾` trên mỗi thẻ: danh sách gần đây (nhớ cặp file và thư mục code) và `Chọn khác...`. Mỗi mục có ✕ ở cuối dòng (v7.11, `Controls/RecentMenu.vb`): bấm ✕ chỉ quên mục khỏi danh sách (không xóa file thật), menu vẫn mở. Danh sách file dùng chung giữa tab Sync và Compare (xóa ở đâu cũng mất ở cả hai, ở cả `recent.json` lẫn `recent_cad.json`); xóa một thư mục code bỏ mọi cặp file + thư mục dùng thư mục đó khỏi danh sách của loại file đang chọn.
 - `Mở` trên thẻ Thư mục code: mở thư mục bằng Explorer.
 - Nhấp đúp vào dòng: mở cửa sổ so sánh.
 - `Import` bị mờ khi chưa tick file nào. `Xem khác biệt` bị mờ khi file đang chọn là Không đổi (nhấp đúp cũng không mở).

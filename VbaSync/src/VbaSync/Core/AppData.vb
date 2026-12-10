@@ -94,6 +94,16 @@ Namespace Core
             End Try
         End Function
 
+        ''' <summary>Quên một file khỏi danh sách gần đây (chỉ xóa mục nhớ, không đụng file thật).</summary>
+        Public Sub RemoveFile(file As String)
+            If Pairs.RemoveAll(Function(p) String.Equals(p.File, file, StringComparison.OrdinalIgnoreCase)) > 0 Then Save()
+        End Sub
+
+        ''' <summary>Quên một thư mục code: bỏ mọi cặp file + thư mục dùng thư mục đó.</summary>
+        Public Sub RemoveDir(dir As String)
+            If Pairs.RemoveAll(Function(p) String.Equals(p.Dir, dir, StringComparison.OrdinalIgnoreCase)) > 0 Then Save()
+        End Sub
+
         Public Function FindByFile(file As String) As RecentPair
             Return Pairs.FirstOrDefault(Function(p) String.Equals(p.File, file, StringComparison.OrdinalIgnoreCase))
         End Function

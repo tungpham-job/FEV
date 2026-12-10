@@ -19,6 +19,7 @@ Namespace Forms
         Private ReadOnly _columnWeights As Single() = {38.0F, 16.0F, 22.0F, 12.0F, 12.0F}
 
         Private ReadOnly _recents As Func(Of IEnumerable(Of String))
+        Private ReadOnly _forget As Action(Of String)
         Private _fileA As String = ""
         Private _fileB As String = ""
         Private _items As New List(Of CompareItem)
@@ -56,8 +57,9 @@ Namespace Forms
             End Get
         End Property
 
-        Public Sub New(recents As Func(Of IEnumerable(Of String)))
+        Public Sub New(recents As Func(Of IEnumerable(Of String)), Optional forget As Action(Of String) = Nothing)
             _recents = recents
+            _forget = forget
             BackColor = Color.Transparent
             Dim root As New TableLayoutPanel() With {
                 .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 4, .BackColor = Color.Transparent
@@ -377,24 +379,14 @@ Namespace Forms
 
         Private Sub ShowMenu(menu As ContextMenuStrip, anchor As Control, isA As Boolean)
             If _busy Then Return
-            menu.Items.Clear()
-            menu.Font = New Font(Loc.FontName, 9.75F)
-            menu.Items.Add(New ToolStripMenuItem(Loc.T("Gần đây")) With {.Enabled = False})
-            menu.Items.Add(New ToolStripSeparator())
-            For Each path As String In _recents().Where(Function(p) File.Exists(p))
-                Dim p As String = path
-                Dim it As New ToolStripMenuItem((If(CompareService.IsCad(p), "[CAD]", "[Excel]")) & "   " & p)
-                AddHandler it.Click, Sub() SetFile(p, isA)
-                menu.Items.Add(it)
-            Next
-            menu.Items.Add(New ToolStripSeparator())
-            Dim other As New ToolStripMenuItem(Loc.T("Chọn khác...")) With {.Font = New Font(menu.Font, FontStyle.Bold)}
-            AddHandler other.Click, Sub() ChooseFile(isA)
-            menu.Items.Add(other)
-            menu.MinimumSize = New Size(280, 0)
+            RecentMenu.Populate(menu,
+                Function() _recents().Where(Function(p) File.Exists(p)).
+                    Select(Function(p) New RecentEntry With {.Path = p, .Label = If(CompareService.IsCad(p), "[CAD]", "[Excel]") & "   " & p}).ToList(),
+                Sub(p) SetFile(p, isA),
+                Sub(p) If _forget IsNot Nothing Then _forget(p),
+                Sub() ChooseFile(isA))
             menu.Show(anchor, New Point(anchor.Width - Math.Max(menu.Width, 280), anchor.Height + 4))
         End Sub
-
         Private Sub ChooseFile(isA As Boolean)
             Using dlg As New OpenFileDialog() With {
                 .Title = Loc.T("Chọn file"),
