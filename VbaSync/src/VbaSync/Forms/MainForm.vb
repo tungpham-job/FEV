@@ -47,7 +47,6 @@ Namespace Forms
         Private _cardFile As CardPanel
         Private _cardDir As CardPanel
         Private _btnFileChange As RoundButton
-        Private _btnDirOpen As RoundButton
         Private _btnDirChange As RoundButton
         Private _btnExport As RoundButton
         Private _btnImport As RoundButton
@@ -279,9 +278,7 @@ Namespace Forms
             _cardFile.AddButton(_btnFileChange)
 
             _cardDir = New CardPanel() With {.Caption = "Thư mục code", .AccentColor = Palette.Orange, .Dock = DockStyle.Fill}
-            _btnDirOpen = NewButton("Mở")
             _btnDirChange = NewButton("Đổi ▼")
-            _cardDir.AddButton(_btnDirOpen)
             _cardDir.AddButton(_btnDirChange)
             AddHandler _cardFile.FilesDropped, Sub(s, p) OnFileDropped(p)
             AddHandler _cardDir.FilesDropped, Sub(s, p) OnDirDropped(p)
@@ -310,7 +307,6 @@ Namespace Forms
 
             AddHandler _btnFileChange.Click, Sub() ShowRecentMenu(_fileMenu, _btnFileChange, True)
             AddHandler _btnDirChange.Click, Sub() ShowRecentMenu(_dirMenu, _btnDirChange, False)
-            AddHandler _btnDirOpen.Click, AddressOf OnOpenDir
             AddHandler _btnExport.Click, Sub() StartExport()
             AddHandler _btnImport.Click, Sub() StartImport()
             Return t
@@ -398,6 +394,11 @@ Namespace Forms
         Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
             If keyData = Keys.F5 Then
                 If _comparePanel.Visible Then _comparePanel.RunCompare() Else RefreshList()
+                Return True
+            End If
+            ' Danh sách Sync đang có focus: Enter mở file đang chọn, Ctrl+C sao chép đường dẫn của nó
+            If Not _comparePanel.Visible AndAlso _grid.Focused AndAlso _current IsNot Nothing AndAlso (keyData = Keys.Enter OrElse keyData = (Keys.Control Or Keys.C)) Then
+                If keyData = Keys.Enter Then DoRowAction(AddressOf OpenRowFile, "Đã mở file") Else DoRowAction(AddressOf ShellActions.CopyPath, "Đã sao chép đường dẫn")
                 Return True
             End If
             Return MyBase.ProcessCmdKey(msg, keyData)
@@ -529,6 +530,7 @@ Namespace Forms
                     End If
                 End Sub
             AddHandler _grid.CellValueChanged, AddressOf OnGridCellValueChanged
+            AddHandler _grid.CellMouseDown, AddressOf OnGridRightClick
             ' Phím Space tick/bỏ tick dòng đang chọn từ bất kỳ cột nào (ở cột Chọn, ô tick tự xử lý)
             AddHandler _grid.KeyDown,
                 Sub(s, e)
@@ -1515,14 +1517,42 @@ Namespace Forms
                 Activate()
             End Try
         End Sub
-        Private Sub OnOpenDir(sender As Object, e As EventArgs)
-            Dim path As String = _cardDir.SubPath
-            If path.Length > 0 AndAlso Directory.Exists(path) Then
-                Process.Start("explorer.exe", """" & path & """")
-                SetMessage("Đã mở thư mục code")
-            Else
-                SetMessage("Thư mục chưa tồn tại (dữ liệu giả)", True)
-            End If
+        ''' <summary>Chuột phải vào dòng: chọn dòng rồi hiện menu Mở file / Mở thư mục chứa file / Sao chép đường dẫn (file trong thư mục code).</summary>
+        Private Sub OnGridRightClick(sender As Object, e As DataGridViewCellMouseEventArgs)
+            If e.Button <> MouseButtons.Right OrElse e.RowIndex < 0 OrElse _busy Then Return
+            Dim en As FileEntry = TryCast(_grid.Rows(e.RowIndex).Tag, FileEntry)
+            If en Is Nothing Then Return
+            _grid.CurrentCell = _grid.Rows(e.RowIndex).Cells(1)
+            _current = en
+            Dim path As String = RowFilePath(en)
+            Dim menu As New ContextMenuStrip() With {.Font = New Font(Loc.FontName, 9.75F)}
+            Dim open As New ToolStripMenuItem(Loc.T("Mở file")) With {.Enabled = File.Exists(path), .ShortcutKeyDisplayString = "Enter"}
+            AddHandler open.Click, Sub() DoRowAction(AddressOf OpenRowFile, "Đã mở file")
+            Dim reveal As New ToolStripMenuItem(Loc.T("Mở thư mục chứa file")) With {.Enabled = Directory.Exists(_dirPath)}
+            AddHandler reveal.Click, Sub() DoRowAction(AddressOf ShellActions.RevealFile, "Đã mở thư mục chứa file")
+            Dim copy As New ToolStripMenuItem(Loc.T("Sao chép đường dẫn")) With {.Enabled = path.Length > 0, .ShortcutKeyDisplayString = "Ctrl+C"}
+            AddHandler copy.Click, Sub() DoRowAction(AddressOf ShellActions.CopyPath, "Đã sao chép đường dẫn")
+            menu.Items.Add(open)
+            menu.Items.Add(reveal)
+            menu.Items.Add(New ToolStripSeparator())
+            menu.Items.Add(copy)
+            Palette.SkinMenu(menu)
+            menu.Show(Cursor.Position)
+        End Sub
+
+        Private Function RowFilePath(en As FileEntry) As String
+            Return If(_dirPath.Length > 0, IO.Path.Combine(_dirPath, en.Name), "")
+        End Function
+
+        Private Function OpenRowFile(path As String) As String
+            Return ShellActions.OpenFile(path)
+        End Function
+
+        ''' <summary>Chạy một thao tác trên file của dòng đang chọn và báo kết quả ở dòng trạng thái.</summary>
+        Private Sub DoRowAction(action As Func(Of String, String), okMessage As String)
+            If _current Is Nothing Then Return
+            Dim err As String = action(RowFilePath(_current))
+            If err Is Nothing Then SetMessage(okMessage) Else SetMessage(err, True)
         End Sub
 
         ' Lần vẽ đầu của bảng còn sót nét kẻ mặc định (nhất là tone Tối); vẽ lại sau khi bố cục ổn định

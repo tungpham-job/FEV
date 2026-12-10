@@ -99,3 +99,8 @@ Chưa tự test được (lý do):
 - [ ] Sync: Export/Import một cặp, thả lại file đó: thẻ phải tự nạp thư mục đã nhớ. Menu Đổi ở hai thẻ giống nhau, nhãn [Excel]/[CAD] có màu, ✕ xóa nguyên cặp.
 - [ ] Compare: chọn hai file rồi chưa So sánh: Gần đây chưa có cặp; bấm So sánh: có cặp A ⇄ B; chọn cặp từ menu nạp cả hai thẻ; ✕ xóa nguyên cặp; mục lẻ cũ biến mất.
 - [ ] Menu ở tone Tối: nhãn màu đọc được.
+
+### B12. Menu chuột phải ở dòng (v7.38)
+- [ ] Sync: chuột phải dòng: Mở file mở đúng ứng dụng mặc định, Mở thư mục chứa file chọn sẵn file trong Explorer, Sao chép đường dẫn dán ra đúng; Enter và Ctrl+C trên danh sách; dòng Đã xóa thì Mở file mờ. Thẻ Thư mục code không còn nút Mở.
+- [ ] Compare thư mục: dòng Chỉ có ở A/B thì mục bên kia mờ; Compare Excel/CAD không có Mở file.
+- [ ] Tone Tối và tiếng Nhật: menu đọc được.

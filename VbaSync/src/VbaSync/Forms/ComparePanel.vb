@@ -303,6 +303,7 @@ Namespace Forms
                     it.Checked = CBool(_grid.Rows(e.RowIndex).Cells(0).Value)
                     UpdateButtons()
                 End Sub
+            AddHandler _grid.CellMouseDown, AddressOf OnRowRightClick
             AddHandler _grid.SelectionChanged, AddressOf OnSelectionChanged
             AddHandler _grid.CellPainting, AddressOf OnCellPainting
             AddHandler _grid.CellDoubleClick, Sub(s, e) If e.RowIndex >= 0 Then OpenDiff()
@@ -954,6 +955,53 @@ Namespace Forms
                                       TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine)
             End If
             e.Handled = True
+        End Sub
+
+        ''' <summary>Đường dẫn file của một bên (A hoặc B) cho dòng; rỗng nếu bên đó không có file (Chỉ có ở A/B).</summary>
+        Private Function SidePath(it As CompareItem, isA As Boolean) As String
+            Dim root As String = If(isA, _fileA, _fileB)
+            If CompareService.IsDir(root) Then
+                If (isA AndAlso it.Status = CmpStatus.OnlyB) OrElse (Not isA AndAlso it.Status = CmpStatus.OnlyA) Then Return ""
+                Return IO.Path.Combine(root, it.Name)
+            End If
+            Return root
+        End Function
+
+        ''' <summary>Chuột phải vào dòng: Mở file (chỉ thư mục và file text), Mở thư mục chứa file, Sao chép đường dẫn, cho từng bên A và B.</summary>
+        Private Sub OnRowRightClick(sender As Object, e As DataGridViewCellMouseEventArgs)
+            If e.Button <> MouseButtons.Right OrElse e.RowIndex < 0 OrElse _busy Then Return
+            Dim it As CompareItem = TryCast(_grid.Rows(e.RowIndex).Tag, CompareItem)
+            If it Is Nothing Then Return
+            _grid.CurrentCell = _grid.Rows(e.RowIndex).Cells(1)
+            Dim pa As String = SidePath(it, True)
+            Dim pb As String = SidePath(it, False)
+            Dim openable As Boolean = CompareService.IsDir(_fileA) OrElse CompareService.IsText(_fileA)
+            Dim menu As New ContextMenuStrip() With {.Font = New Font(Loc.FontName, 9.75F)}
+            If openable Then
+                AddMenuItem(menu, "Mở file A (cũ)", pa, Function(p) ShellActions.OpenFile(p), "Đã mở file", True)
+                AddMenuItem(menu, "Mở file B (mới)", pb, Function(p) ShellActions.OpenFile(p), "Đã mở file", True)
+                menu.Items.Add(New ToolStripSeparator())
+            End If
+            AddMenuItem(menu, "Mở thư mục chứa file A", pa, Function(p) ShellActions.RevealFile(p), "Đã mở thư mục chứa file", False)
+            AddMenuItem(menu, "Mở thư mục chứa file B", pb, Function(p) ShellActions.RevealFile(p), "Đã mở thư mục chứa file", False)
+            menu.Items.Add(New ToolStripSeparator())
+            AddMenuItem(menu, "Sao chép đường dẫn A", pa, Function(p) ShellActions.CopyPath(p), "Đã sao chép đường dẫn", False)
+            AddMenuItem(menu, "Sao chép đường dẫn B", pb, Function(p) ShellActions.CopyPath(p), "Đã sao chép đường dẫn", False)
+            Palette.SkinMenu(menu)
+            menu.Show(Cursor.Position)
+        End Sub
+
+        ''' <summary>Thêm một mục menu cho một bên; mờ nếu bên đó không có file (mục mở file còn đòi file có trên đĩa).</summary>
+        Private Sub AddMenuItem(menu As ContextMenuStrip, text As String, path As String, action As Func(Of String, String),
+                                okMessage As String, needsFile As Boolean)
+            Dim enabled As Boolean = path.Length > 0 AndAlso (Not needsFile OrElse File.Exists(path))
+            Dim mi As New ToolStripMenuItem(Loc.T(text)) With {.Enabled = enabled}
+            AddHandler mi.Click,
+                Sub()
+                    Dim err As String = action(path)
+                    If err Is Nothing Then SetMessage(okMessage) Else SetMessage(err, True)
+                End Sub
+            menu.Items.Add(mi)
         End Sub
 
         ''' <summary>Các dòng đã tick ở cột Chọn (bỏ qua dòng Giống), theo thứ tự trong danh sách.</summary>
