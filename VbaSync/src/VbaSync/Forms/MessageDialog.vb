@@ -13,6 +13,7 @@ Namespace Forms
 
         Private _noAction As DialogResult = DialogResult.OK
         Private _defaultResult As DialogResult = DialogResult.OK
+        Private _noteBox As TextBox
 
         Public Overloads Shared Function Show(owner As IWin32Window, text As String, caption As String,
                                     Optional buttons As MessageBoxButtons = MessageBoxButtons.OK,
@@ -23,8 +24,20 @@ Namespace Forms
             End Using
         End Function
 
+        ''' <summary>Hộp thoại Có/Không kèm một ô nhập ghi chú (một dòng, tùy chọn) và dòng câu hỏi dưới ô đó. Chỉ lấy ghi chú khi bấm Có.</summary>
+        Public Shared Function ShowWithNote(owner As IWin32Window, text As String, caption As String, noteLabel As String,
+                                            footer As String, icon As MessageBoxIcon, ByRef note As String) As DialogResult
+            Using dlg As New MessageDialog(Loc.T(text), Loc.T(caption), MessageBoxButtons.YesNo, icon, MessageBoxDefaultButton.Button2,
+                                           Loc.T(noteLabel), Loc.T(footer))
+                Dim r As DialogResult = dlg.ShowDialog(owner)
+                If r = DialogResult.Yes Then note = dlg._noteBox.Text.Replace(vbCr, " ").Replace(vbLf, " ").Trim()
+                Return r
+            End Using
+        End Function
+
         Private Sub New(text As String, caption As String, buttons As MessageBoxButtons,
-                        icon As MessageBoxIcon, defaultButton As MessageBoxDefaultButton)
+                        icon As MessageBoxIcon, defaultButton As MessageBoxDefaultButton,
+                        Optional noteLabel As String = Nothing, Optional footer As String = Nothing)
             Me.Text = caption
             Me.Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
@@ -68,7 +81,24 @@ Namespace Forms
                 Controls.Add(pic)
             End If
 
-            Dim barTop As Integer = 24 + visibleHeight + 24
+            Dim contentBottom As Integer = 24 + visibleHeight
+            If noteLabel IsNot Nothing Then
+                Dim w As Integer = 468 - textLeft - 24
+                Dim lblNote As New Label() With {
+                    .Text = noteLabel, .AutoSize = True, .Location = New Point(textLeft, contentBottom + 14),
+                    .Font = New Font(Loc.FontName, 9.75F, FontStyle.Bold), .BackColor = Palette.Surface
+                }
+                _noteBox = New TextBox() With {
+                    .Location = New Point(textLeft, contentBottom + 38), .Width = w, .MaxLength = 200,
+                    .BackColor = Palette.Surface, .ForeColor = Palette.Ink, .BorderStyle = BorderStyle.FixedSingle
+                }
+                Dim lblFooter As New Label() With {
+                    .Text = footer, .AutoSize = True, .Location = New Point(textLeft, contentBottom + 74), .BackColor = Palette.Surface
+                }
+                Controls.AddRange(New Control() {lblNote, _noteBox, lblFooter})
+                contentBottom += 74 + 22
+            End If
+            Dim barTop As Integer = contentBottom + 24
             Dim bar As New Panel() With {.Location = New Point(0, barTop), .Size = New Size(468, 64), .BackColor = Palette.Bg}
             Controls.Add(bar)
             ClientSize = New Size(468, barTop + 64)
@@ -115,6 +145,8 @@ Namespace Forms
         ' Bắt phím ở mức form để nút đang có focus không nuốt phím Enter
         Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
             If keyData = Keys.Enter Then
+                ' Đang gõ ghi chú thì Enter không được chốt hộp thoại
+                If _noteBox IsNot Nothing AndAlso _noteBox.Focused Then Return True
                 DialogResult = _defaultResult
                 Return True
             ElseIf keyData = Keys.Escape Then

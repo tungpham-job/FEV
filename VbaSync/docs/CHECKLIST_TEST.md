@@ -104,3 +104,9 @@ Chưa tự test được (lý do):
 - [ ] Sync: chuột phải dòng: Mở file mở đúng ứng dụng mặc định, Mở thư mục chứa file chọn sẵn file trong Explorer, Sao chép đường dẫn dán ra đúng; Enter và Ctrl+C trên danh sách; dòng Đã xóa thì Mở file mờ. Thẻ Thư mục code không còn nút Mở.
 - [ ] Compare thư mục: dòng Chỉ có ở A/B thì mục bên kia mờ; Compare Excel/CAD không có Mở file.
 - [ ] Tone Tối và tiếng Nhật: menu đọc được.
+
+### B13. summary.txt và hộp thoại Khôi phục (v7.39)
+- [ ] Import có tick Backup: hộp thoại có ô Ghi chú; nhập ghi chú, Có. Mở `.vbasync_backup\<ngày giờ>\summary.txt` bằng Notepad: đủ ghi chú, danh sách file, dòng Kết quả.
+- [ ] Import lỗi hoặc hủy giữa chừng (ví dụ nhấn Hủy ở hộp thoại mật khẩu): summary ghi Lỗi / Hủy giữa chừng.
+- [ ] Khôi phục backup: cột Lý do, Ghi chú, Kết quả đúng; chọn dòng thì khung dưới hiện chi tiết; sau khi khôi phục có thêm bản An toàn ghi `Trước khi khôi phục bản ...`.
+- [ ] Tone Tối và tiếng Nhật: hộp thoại xác nhận và Khôi phục đọc được, ô ghi chú đúng màu.

@@ -1062,7 +1062,8 @@ Namespace Forms
             End If
 
             Dim doBackup As Boolean = _chkBackup.Checked
-            If Not ConfirmImport(plan, file, doBackup) Then
+            Dim note As String = ""
+            If Not ConfirmImport(plan, file, doBackup, note) Then
                 AppData.Log("Import bị hủy")
                 SetMessage("Đã hủy import")
                 ExportService.CleanTemp(tempDir)
@@ -1074,6 +1075,12 @@ Namespace Forms
             AppData.Log("Import bắt đầu: " & plan.Items.Count & " file vào " & file)
             RecentFor(file).Add(file, dir)
 
+            Dim meta As New BackupMeta() With {.Note = note}
+            For Each it As ImportItem In plan.Items
+                Dim en As FileEntry = ticked.FirstOrDefault(Function(x) String.Equals(x.Name, it.FileName, StringComparison.OrdinalIgnoreCase))
+                meta.Items.Add(New String() {it.FileName, it.TypeName, If(en IsNot Nothing, StatusText(en.Status), "")})
+            Next
+
             Dim worker As New Thread(
                 Sub()
                     Dim modified As String = Nothing
@@ -1082,13 +1089,14 @@ Namespace Forms
                     Try
                         If doBackup Then
                             PostToUi(Sub() SetMessage("Đang backup"))
-                            backup = BackupService.Create(dir, file, AppSettings.Current.BackupKeep)
+                            backup = BackupService.Create(dir, file, AppSettings.Current.BackupKeep, meta)
                         End If
                         modified = host.Import(
                             file, IO.Path.Combine(tempDir, "work"), plan.Items, Sub(msg) PostToUi(Sub() SetMessage(msg)),
                             Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))),
                             Function(refs) CBool(Invoke(New Func(Of Boolean)(Function() ConfirmMissingRefs(refs, True)))))
                     Catch ex As HostCancelException
+                        BackupSummary.AppendResult(backup, "Hủy giữa chừng")
                         PostToUi(Sub() FinishCancel(tempDir, ex.Message))
                         Return
                     Catch ex As HostException
@@ -1104,7 +1112,16 @@ Namespace Forms
             worker.Start()
         End Sub
 
-        Private Function ConfirmImport(plan As ImportService.Plan, file As String, doBackup As Boolean) As Boolean
+        Private Shared Function StatusText(s As FileStatus) As String
+            Select Case s
+                Case FileStatus.Modified : Return "Đã sửa"
+                Case FileStatus.NewFile : Return "Mới"
+                Case FileStatus.Conflict : Return "Xung đột"
+                Case Else : Return ""
+            End Select
+        End Function
+
+        Private Function ConfirmImport(plan As ImportService.Plan, file As String, doBackup As Boolean, ByRef note As String) As Boolean
             Dim sb As New System.Text.StringBuilder()
             sb.AppendLine("Import " & plan.Items.Count & " file vào " & IO.Path.GetFileName(file) & ":")
             For Each it As ImportItem In plan.Items.Take(10)
@@ -1121,6 +1138,10 @@ Namespace Forms
                 Next
             End If
             sb.AppendLine().AppendLine(If(doBackup, "File VBA sẽ được backup trước khi import.", "Không backup (đang tắt tùy chọn Backup)."))
+            If doBackup Then
+                Return MessageDialog.ShowWithNote(Me, sb.ToString().TrimEnd(), "Xác nhận import", "Ghi chú cho bản backup (tùy chọn)", "Tiếp tục?",
+                                                  If(plan.Lossy.Count > 0, MessageBoxIcon.Warning, MessageBoxIcon.Question), note) = DialogResult.Yes
+            End If
             sb.Append("Tiếp tục?")
 
             Return MessageDialog.Show(Me, sb.ToString(), "Xác nhận import", MessageBoxButtons.YesNo,
@@ -1130,8 +1151,10 @@ Namespace Forms
 
         Private Sub FinishImport(file As String, dir As String, tempDir As String, plan As ImportService.Plan,
                                  modified As String, backup As String, errText As String, compile As CompileResult)
+            Dim result As String = "Lỗi không xác định"
             Try
                 If errText IsNot Nothing Then
+                    result = "Lỗi: " & errText.Replace(vbCrLf, " ")
                     AppData.Log("Import thất bại: " & errText.Replace(vbCrLf, " "))
                     SetMessage("Import thất bại", True)
                     MessageDialog.Show(Me, errText & If(_excelMode, vbCrLf & vbCrLf & "File VBA gốc chưa bị thay đổi.", ""), "Import thất bại",
@@ -1140,6 +1163,7 @@ Namespace Forms
                 End If
 
                 If modified Is Nothing OrElse Not IO.File.Exists(modified) OrElse New FileInfo(modified).Length = 0 Then
+                    result = "Lỗi: không tạo được bản sao đã import"
                     AppData.Log("Import thất bại: không có bản sao đã lưu")
                     SetMessage("Import thất bại", True)
                     MessageDialog.Show(Me, "Không tạo được bản sao đã import." & vbCrLf & "File VBA gốc chưa bị thay đổi.",
@@ -1150,6 +1174,7 @@ Namespace Forms
                 Try
                     If Not String.Equals(modified, file, StringComparison.OrdinalIgnoreCase) Then IO.File.Copy(modified, file, True)
                 Catch ex As Exception
+                    result = "Lỗi: không ghi được vào file VBA (" & ex.Message & ")"
                     AppData.Log("Không ghi đè file gốc: " & ex.Message)
                     SetMessage("Import thất bại", True)
                     MessageDialog.Show(Me, "Không ghi được vào file VBA (đang mở ở chương trình khác?):" & vbCrLf & ex.Message,
@@ -1169,6 +1194,7 @@ Namespace Forms
                 Dim compileFailed As Boolean = compile IsNot Nothing AndAlso compile.Ran AndAlso compile.HasError
                 Dim compileNote As String = If(compile Is Nothing OrElse Not compile.Ran, " · Chưa compile được",
                                                If(compile.HasError, " · Compile có lỗi", " · Compile OK"))
+                result = "Thành công, " & If(compile Is Nothing OrElse Not compile.Ran, "chưa compile được", If(compile.HasError, "compile có lỗi", "compile OK"))
                 SetMessage("Đã import " & plan.Items.Count & " file lúc " & DateTime.Now.ToString("HH:mm") &
                            If(backup IsNot Nothing, " (đã backup)", "") & compileNote, compileFailed)
                 AppData.Log("Import xong: " & plan.Items.Count & " file" & If(backup IsNot Nothing, ", backup " & backup, ", không backup"))
@@ -1180,11 +1206,13 @@ Namespace Forms
                         "Compile có lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                 End If
             Catch ex As Exception
+                result = "Lỗi sau khi import: " & ex.Message.Replace(vbCrLf, " ")
                 AppData.Log(ex.ToString())
                 SetMessage("Import thất bại", True)
                 MessageDialog.Show(Me, "Lỗi sau khi import:" & vbCrLf & ex.Message, "Import thất bại",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Finally
+                BackupSummary.AppendResult(backup, result)
                 ExportService.CleanTemp(tempDir)
                 SetBusy(False)
                 Activate()
