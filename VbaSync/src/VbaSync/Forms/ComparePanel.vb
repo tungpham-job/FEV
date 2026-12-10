@@ -293,7 +293,10 @@ Namespace Forms
                 .Dock = DockStyle.Fill, .ForeColor = Palette.Muted, .BackColor = Color.Transparent, .Margin = New Padding(0),
                 .Font = New Font(Loc.FontName, 9.75F)
             }
-            Return _lblMsg
+            ' Cao bằng hàng chân trang của tab Sync (nút cao 34px) để cạnh dưới danh sách hai tab bằng nhau
+            Dim host As New Panel() With {.Dock = DockStyle.Fill, .Height = 34, .Margin = New Padding(0), .BackColor = Color.Transparent}
+            host.Controls.Add(_lblMsg)
+            Return host
         End Function
 
 #End Region
