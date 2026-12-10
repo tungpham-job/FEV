@@ -227,7 +227,7 @@ Namespace Forms
             _lblTitle = NewLabel("Đồng bộ code VBA", Palette.Ink, 13.5F, True)
             t.Controls.Add(_lblTitle, 0, 0)
 
-            _modeTabs = New SegmentedTabs({"Sync mode", "Compare mode"}, 165) With {.Anchor = AnchorStyles.Right}
+            _modeTabs = New SegmentedTabs({"Sync  mode", "Compare  mode"}, 165) With {.Anchor = AnchorStyles.Right}
 
             _btnSettings = NewButton("")
             ' Biểu tượng Settings của Windows 10/11; máy không có font thì dùng bánh răng thường

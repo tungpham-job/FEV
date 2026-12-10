@@ -323,8 +323,6 @@ Namespace Core
 
             ' ===== Cửa sổ so sánh =====
             Add("Compare", "比較")
-            Add("Sync mode", "同期モード")
-            Add("Compare mode", "比較モード")
             Add("Đầu", "先頭")
             Add("Trước", "前へ")
             Add("Sau", "次へ")
