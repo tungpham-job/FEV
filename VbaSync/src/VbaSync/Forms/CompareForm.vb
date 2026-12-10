@@ -705,6 +705,7 @@ Namespace Forms
             End If
             If _list.Count = 0 OrElse _old Is Nothing Then Return
             Dim en As FileEntry = Current
+            Text = "Compare · " & en.Name
             _cardNew.Title = en.Name
 
             Dim oldText As String = ""

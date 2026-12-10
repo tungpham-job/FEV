@@ -358,6 +358,8 @@ Namespace Core
             Add("{0} dòng", "{0}行")
             Add("Thu nhỏ chữ", "文字を縮小")
             Add("Đoạn khác biệt trước", "前の差分")
+            Add("Đoạn khác biệt đầu", "最初の差分")
+            Add("Đoạn khác biệt cuối", "最後の差分")
             Add("Đoạn khác biệt sau", "次の差分")
             Add("Phóng to chữ", "文字を拡大")
             Add("Về cỡ chữ mặc định (Ctrl+0)", "既定の文字サイズに戻す (Ctrl+0)")
