@@ -724,7 +724,8 @@ Namespace Forms
         Private Sub OpenDiff()
             If _busy OrElse _current Is Nothing OrElse _current.Status = CmpStatus.Same Then Return
             Using dlg As New CompareForm(_items, _current, _fileA, _fileB, Not CompareService.IsCad(_fileA))
-                dlg.ShowDialog(FindForm())
+                Dim main As MainForm = TryCast(FindForm(), MainForm)
+                If main IsNot Nothing Then main.ShowDiffDialog(dlg) Else dlg.ShowDialog(FindForm())
             End Using
         End Sub
 

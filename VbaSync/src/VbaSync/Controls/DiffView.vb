@@ -872,10 +872,7 @@ Namespace Controls
                     Case RowKind.Deleted : glyph = DiffColors.IconDel : gc = DiffColors.DelIcon
                     Case RowKind.Moved : glyph = DiffColors.IconMov : gc = DiffColors.MovIcon
                 End Select
-                If glyph.Length > 0 Then
-                    TextRenderer.DrawText(g, glyph, _icon, New Rectangle(x + NumW, y, IconW, RowH), gc,
-                                          TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine)
-                End If
+                If glyph.Length > 0 Then DiffGlyph.Draw(g, glyph, New Rectangle(x + NumW, y, IconW, RowH), gc, RowH - 4)
 
                 Dim textRect As New Rectangle(x + NumW + IconW, y, w - NumW - IconW, RowH)
                 Dim state As Drawing2D.GraphicsState = g.Save()
@@ -1085,10 +1082,7 @@ Namespace Controls
             Using p As New Pen(_edge)
                 g.DrawRectangle(p, 0, 0, 19, 19)
             End Using
-            Using f As New Font("Segoe UI Symbol", 11.5F, FontStyle.Bold)
-                TextRenderer.DrawText(g, _glyph, f, New Rectangle(0, 0, 20, 20), _edge,
-                                      TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
-            End Using
+            DiffGlyph.Draw(g, _glyph, New Rectangle(0, 0, 20, 20), _edge, 18)
             Using f As New Font(Loc.FontName, 9.75F)
                 TextRenderer.DrawText(g, Text, f, New Rectangle(28, 0, Width - 28, Height), Palette.Muted,
                                       TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
@@ -1096,4 +1090,38 @@ Namespace Controls
         End Sub
     End Class
 
+    ''' <summary>Vẽ ký hiệu ≠ + − ⇄ bằng nét vector (font Segoe UI Symbol không có nét đậm thật nên chữ đậm rất mảnh). Độ đậm chỉnh ở StrokeUnits.</summary>
+    Friend NotInheritable Class DiffGlyph
+        ''' <summary>Độ dày nét tính trên khung 20 đơn vị.</summary>
+        Private Const StrokeUnits As Single = 1.8F
+
+        Private Sub New()
+        End Sub
+
+        Public Shared Sub Draw(g As Graphics, glyph As String, bounds As Rectangle, color As Color, size As Integer)
+            Dim s As Single = size / 20.0F
+            Dim ox As Single = bounds.X + (bounds.Width - size) / 2.0F
+            Dim oy As Single = bounds.Y + (bounds.Height - size) / 2.0F
+            Dim mode As Drawing2D.SmoothingMode = g.SmoothingMode
+            g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
+            Using p As New Pen(color, StrokeUnits * s)
+                p.StartCap = Drawing2D.LineCap.Round : p.EndCap = Drawing2D.LineCap.Round : p.LineJoin = Drawing2D.LineJoin.Round
+                Dim L = Sub(x1 As Single, y1 As Single, x2 As Single, y2 As Single)
+                            g.DrawLine(p, ox + x1 * s, oy + y1 * s, ox + x2 * s, oy + y2 * s)
+                        End Sub
+                Select Case glyph
+                    Case "≠"
+                        L(5.5F, 7.5F, 14.5F, 7.5F) : L(5.5F, 12.5F, 14.5F, 12.5F) : L(12, 4.5F, 8, 15.5F)
+                    Case "+"
+                        L(10, 4.5F, 10, 15.5F) : L(4.5F, 10, 15.5F, 10)
+                    Case "−"
+                        L(4.5F, 10, 15.5F, 10)
+                    Case "⇄"
+                        L(4.5F, 7, 15, 7) : L(12, 4, 15.2F, 7) : L(15.2F, 7, 12, 10)
+                        L(15.5F, 13, 5, 13) : L(8, 10, 4.8F, 13) : L(4.8F, 13, 8, 16)
+                End Select
+            End Using
+            g.SmoothingMode = mode
+        End Sub
+    End Class
 End Namespace

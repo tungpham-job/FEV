@@ -1305,10 +1305,28 @@ Namespace Forms
                 Return
             End If
             Using dlg As New CompareForm(_entries, _current, _filePath, _dirPath, _excelMode)
-                dlg.ShowDialog(Me)
+                ShowDiffDialog(dlg)
             End Using
             RefreshGrid()
             Activate()
+        End Sub
+
+        ''' <summary>Ẩn cửa sổ chính, hiện cửa sổ so sánh (đặt giữa vị trí cửa sổ chính), đóng xong thì hiện lại cửa sổ chính.</summary>
+        Friend Sub ShowDiffDialog(dlg As Form)
+            Dim anchor As Rectangle = Bounds
+            dlg.ShowInTaskbar = True
+            dlg.StartPosition = FormStartPosition.Manual
+            Dim wa As Rectangle = Screen.FromRectangle(anchor).WorkingArea
+            Dim x As Integer = anchor.Left + (anchor.Width - dlg.Width) \ 2
+            Dim y As Integer = anchor.Top + (anchor.Height - dlg.Height) \ 2
+            dlg.Location = New Point(Math.Max(wa.Left, Math.Min(x, wa.Right - dlg.Width)), Math.Max(wa.Top, Math.Min(y, wa.Bottom - dlg.Height)))
+            Hide()
+            Try
+                dlg.ShowDialog()
+            Finally
+                Show()
+                Activate()
+            End Try
         End Sub
 
         Private Sub OnOpenDir(sender As Object, e As EventArgs)
