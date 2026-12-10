@@ -426,7 +426,7 @@ Namespace Forms
                 .AllowUserToAddRows = False, .AllowUserToDeleteRows = False,
                 .AllowUserToResizeRows = False, .AllowUserToResizeColumns = False,
                 .AllowUserToOrderColumns = False,
-                .RowHeadersVisible = False, .MultiSelect = True,
+                .RowHeadersVisible = False, .MultiSelect = False,
                 .SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 .BorderStyle = BorderStyle.None, .BackgroundColor = Palette.Surface,
                 .CellBorderStyle = DataGridViewCellBorderStyle.None,
@@ -1263,14 +1263,9 @@ Namespace Forms
             RefreshGrid()
         End Sub
 
-        ''' <summary>Các file khác Không đổi đang được chọn (Ctrl/Shift + click), theo thứ tự danh sách.</summary>
+        ''' <summary>Các file đã tích checkbox (cùng dấu tick với Import) và khác Không đổi, theo thứ tự danh sách.</summary>
         Private Function SelectedForReport() As List(Of FileEntry)
-            Dim picked As New HashSet(Of FileEntry)()
-            For Each row As DataGridViewRow In _grid.SelectedRows
-                Dim en As FileEntry = TryCast(row.Tag, FileEntry)
-                If en IsNot Nothing AndAlso en.Status <> FileStatus.Unchanged Then picked.Add(en)
-            Next
-            Return _entries.Where(Function(x) picked.Contains(x)).ToList()
+            Return _entries.Where(Function(x) x.Checked AndAlso x.Status <> FileStatus.Unchanged).ToList()
         End Function
 
         ''' <summary>Xuất các file đang chọn thành một báo cáo HTML có mục lục.</summary>

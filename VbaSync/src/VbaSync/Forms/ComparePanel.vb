@@ -175,7 +175,7 @@ Namespace Forms
                 .AllowUserToAddRows = False, .AllowUserToDeleteRows = False,
                 .AllowUserToResizeRows = False, .AllowUserToResizeColumns = False,
                 .AllowUserToOrderColumns = False, .ReadOnly = True,
-                .RowHeadersVisible = False, .MultiSelect = True,
+                .RowHeadersVisible = False, .MultiSelect = False,
                 .SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 .BorderStyle = BorderStyle.None, .BackgroundColor = Palette.Surface,
                 .CellBorderStyle = DataGridViewCellBorderStyle.None,
@@ -696,14 +696,11 @@ Namespace Forms
             e.Handled = True
         End Sub
 
-        ''' <summary>Các component khác Giống đang được chọn (Ctrl/Shift + click), theo thứ tự danh sách.</summary>
+        ''' <summary>Component đang chọn (một dòng), chỉ khi khác Giống.</summary>
         Private Function SelectedForReport() As List(Of CompareItem)
-            Dim picked As New HashSet(Of CompareItem)()
-            For Each row As DataGridViewRow In _grid.SelectedRows
-                Dim it As CompareItem = TryCast(row.Tag, CompareItem)
-                If it IsNot Nothing AndAlso it.Status <> CmpStatus.Same Then picked.Add(it)
-            Next
-            Return _items.Where(Function(x) picked.Contains(x)).ToList()
+            Dim res As New List(Of CompareItem)()
+            If _current IsNot Nothing AndAlso _current.Status <> CmpStatus.Same Then res.Add(_current)
+            Return res
         End Function
 
         ''' <summary>Xuất các component đang chọn thành một báo cáo HTML có mục lục (dùng các ô Bỏ qua đã lưu).</summary>

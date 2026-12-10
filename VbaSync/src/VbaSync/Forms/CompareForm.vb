@@ -173,17 +173,23 @@ Namespace Forms
             t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
 
             Dim left As FlowLayoutPanel = NewFlow(AnchorStyles.Left)
-            _btnFirst = NewButton("Đầu", symbol:="⏮")
-            _btnPrev = NewButton("Trước", symbol:="▲")
-            _btnNext = NewButton("Sau", symbol:="▼")
-            _btnLast = NewButton("Cuối", symbol:="⏭")
+            _btnFirst = NewButton("", symbol:="⏮")
+            _btnPrev = NewButton("", symbol:="▲")
+            _btnNext = NewButton("", symbol:="▼")
+            _btnLast = NewButton("", symbol:="⏭")
             _lblHunk = NewLabel("0 / 0", Palette.Ink, 9.75F, True)
             _lblHunk.Margin = New Padding(6, 8, 18, 0)
             _chkOnly = New CheckBox() With {
-                .Text = "Chỉ hiện dòng khác", .AutoSize = True, .BackColor = Color.Transparent,
+                .Text = "Ẩn dòng giống nhau", .AutoSize = True, .BackColor = Color.Transparent,
                 .Margin = New Padding(0, 7, 0, 0), .Font = New Font(Loc.FontName, 9.75F)
             }
+            Dim navTips As New ToolTip()
+            navTips.SetToolTip(_btnFirst, Loc.T("Đầu"))
+            navTips.SetToolTip(_btnPrev, Loc.T("Trước"))
+            navTips.SetToolTip(_btnNext, Loc.T("Sau"))
+            navTips.SetToolTip(_btnLast, Loc.T("Cuối"))
             For Each b As RoundButton In {_btnFirst, _btnPrev, _btnNext, _btnLast}
+                b.Width = 46
                 b.Margin = New Padding(0, 0, 8, 0)
                 left.Controls.Add(b)
             Next
@@ -226,7 +232,7 @@ Namespace Forms
         Private _lastOld As String = ""
         Private _lastNew As String = ""
 
-        ''' <summary>Hàng các ô Bỏ qua khác biệt không quan trọng và ô Chỉ hiện dòng khác; lần chọn được nhớ trong settings.</summary>
+        ''' <summary>Hàng các ô Bỏ qua khác biệt không quan trọng và ô Ẩn dòng giống nhau; lần chọn được nhớ trong settings.</summary>
         Private Function BuildIgnoreBar() As Control
             Dim outer As FlowLayoutPanel = NewFlow(AnchorStyles.Left)
             outer.Margin = New Padding(0, 0, 0, 12)

@@ -137,7 +137,7 @@ Namespace Core
         Private Shared Sub AppendFile(sb As StringBuilder, rf As ReportFile, index As Integer)
             Dim rows As List(Of DiffRow) = If(rf.Result Is Nothing, New List(Of DiffRow)(), rf.Result.Rows)
             Dim hasDiff As Boolean = rf.Result IsNot Nothing AndAlso rf.Result.Hunks.Count > 0
-            sb.Append("<section class=""file""><h2 id=""f").Append(index).Append(""">").Append(E(rf.Name)).Append(" <small>")
+            sb.Append("<section class=""file""><div class=""chead""><h2 id=""f").Append(index).Append(""">").Append(E(rf.Name)).Append(" <small>")
             Dim bits As New List(Of String)()
             If rf.TypeName.Length > 0 Then bits.Add(rf.TypeName)
             bits.Add(Loc.T("A " & rf.LinesA & " dòng"))
@@ -145,11 +145,14 @@ Namespace Core
             If rf.StatusNote.Length > 0 Then bits.Add(Loc.T(rf.StatusNote))
             If rf.WrittenB.HasValue Then bits.Add("LastWriteTime:  " & Stamp(rf.WrittenB))
             sb.Append(E(String.Join(" · ", bits))).Append("</small>")
-            If hasDiff Then sb.Append("<label class=""hs""><input type=""checkbox"" class=""hscb"" checked> ").Append(T("Ẩn dòng giống nhau")).Append("</label>")
+            If hasDiff Then
+                sb.Append("<span class=""nav""><button type=""button"" class=""nv"" data-d=""-1"" title=""").Append(T("Đoạn khác biệt trước")).Append(""">▲</button><button type=""button"" class=""nv"" data-d=""1"" title=""").Append(T("Đoạn khác biệt sau")).Append(""">▼</button></span>")
+                sb.Append("<label class=""hs""><input type=""checkbox"" class=""hscb"" checked> ").Append(T("Ẩn dòng giống nhau")).Append("</label>")
+            End If
             sb.AppendLine("</h2>")
 
             If Not hasDiff Then
-                sb.Append("<p class=""same"">").Append(T("Hai bên giống nhau")).AppendLine("</p></section>")
+                sb.Append("<p class=""same"">").Append(T("Hai bên giống nhau")).AppendLine("</p></div></section>")
                 Return
             End If
 
@@ -159,7 +162,7 @@ Namespace Core
             If r.AddedCount > 0 Then sb.Append(StatItem("add", r.AddedCount, "Thêm"))
             If r.DeletedCount > 0 Then sb.Append(StatItem("del", r.DeletedCount, "Xóa"))
             If r.MovedCount > 0 Then sb.Append(StatItem("mov", r.MovedCount, "Di chuyển"))
-            sb.AppendLine("</div>")
+            sb.AppendLine("</div></div>")
 
             Dim keep(rows.Count - 1) As Boolean
             For i As Integer = 0 To rows.Count - 1
@@ -173,13 +176,13 @@ Namespace Core
             Dim i2 As Integer = 0
             Do While i2 < rows.Count
                 If keep(i2) Then
-                    AppendRow(left, right, rows(i2), False)
+                    AppendRow(left, right, rows(i2), False, rows(i2).Kind <> RowKind.Same AndAlso (i2 = 0 OrElse rows(i2 - 1).Kind = RowKind.Same))
                     i2 += 1
                 Else
                     Dim n As Integer = 0
                     Dim farL As New StringBuilder(), farR As New StringBuilder()
                     Do While i2 < rows.Count AndAlso Not keep(i2)
-                        AppendRow(farL, farR, rows(i2), True)
+                        AppendRow(farL, farR, rows(i2), True, False)
                         n += 1
                         i2 += 1
                     Loop
@@ -192,7 +195,7 @@ Namespace Core
             sb.Append("<div class=""pane""><table>").Append(right.ToString()).AppendLine("</table></div></div></section>")
         End Sub
 
-        Private Shared Sub AppendRow(left As StringBuilder, right As StringBuilder, r As DiffRow, far As Boolean)
+        Private Shared Sub AppendRow(left As StringBuilder, right As StringBuilder, r As DiffRow, far As Boolean, hunk As Boolean)
             Dim lc As String = "", rc As String = "", li As String = "", ri As String = ""
             Select Case r.Kind
                 Case RowKind.Modified
@@ -208,7 +211,7 @@ Namespace Core
                         lc = "pad" : rc = "mov" : ri = "mov"
                     End If
             End Select
-            Dim tr As String = If(far, "<tr class=""far"">", "<tr>")
+            Dim tr As String = If(far, "<tr class=""far"">", If(hunk, "<tr class=""hk"">", "<tr>"))
             left.Append(tr)
             AppendSide(left, lc, If(r.OldNo > 0, r.OldNo.ToString(), ""), li, r.OldText, r.OldSegs, lc = "pad")
             left.AppendLine("</tr>")
@@ -247,7 +250,9 @@ Namespace Core
             ".tools{position:sticky;top:0;z-index:5;background:#fffffff2;border-bottom:1px solid #e5e7eb;padding:6px 24px;display:flex;gap:8px;align-items:center;justify-content:flex-end;font-size:12px}.tools[hidden]{display:none}" &
             ".tools button{border:1px solid #d0d5d3;background:#fff;border-radius:6px;height:26px;min-width:28px;cursor:pointer;font-size:13px}.tools button:hover{background:#f3f4f6}#pct{min-width:44px;text-align:center;font-weight:600}" &
             ".toc{border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;padding:10px 0;margin-bottom:20px;display:flex;flex-direction:column;gap:3px}.toc b{font-weight:600;margin-bottom:4px}.toc a{color:#0B5CAD;text-decoration:none}.toc a:hover{text-decoration:underline}.toc em{font-style:normal;margin-left:8px}" &
-            "h2{font-size:15px;margin:22px 0 4px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}h2 small{font-weight:400;margin-left:0}" &
+            "section.file{margin-top:22px}.chead{position:sticky;top:var(--toolh,0px);z-index:4;background:#fff;padding:6px 0 4px;border-bottom:1px solid #eef0f2;margin-bottom:6px}h2{font-size:15px;margin:0 0 2px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}h2 small{font-weight:400;margin-left:0}.chead .sum{margin:2px 0 0}" &
+            ".nav{display:none;gap:4px;margin-left:12px;align-self:center}.file.js .nav{display:inline-flex}.nv{border:1px solid #d0d5d3;background:#fff;border-radius:6px;height:24px;width:30px;cursor:pointer;font-size:11px;color:#1f2328;padding:0}.nv:hover{background:#f3f4f6}" &
+            "td.n,td.i{user-select:none;-webkit-user-select:none}" &
             "label.hs{font-size:12.5px;font-weight:400;display:none;align-items:center;gap:5px;margin-left:22px;cursor:pointer;user-select:none}.file.js label.hs{display:inline-flex}" &
             ".panes{display:flex;border:1px solid #e5e7eb;border-radius:4px}.pane{flex:1 1 50%;min-width:0;overflow-x:auto}.pane+.pane{border-left:2px solid #cfd4d8}" &
             "table{border-collapse:collapse;table-layout:auto;width:max-content;min-width:100%;font-family:Consolas,'Cascadia Mono','MS Gothic',monospace;font-size:var(--fs)}" &
@@ -257,17 +262,18 @@ Namespace Core
             "td.i.mod{color:#1D6FD1}td.i.del{color:#CF222E}td.i.add{color:#1A7F37}td.i.mov{color:#7C4DCC}b.hl{font-weight:inherit;background:#B9D8FF}" &
             "tr.skip td{background:#fafafa;color:#6b7280;font-family:'Segoe UI','Yu Gothic UI',sans-serif;font-size:12px}" &
             ".file:not(.js) tr.skip{display:none}.file.js:not(.showall) tr.far{display:none}.file.js.showall tr.skip{display:none}" &
-            "@media print{.tools,label.hs,.file.js label.hs{display:none!important}.wrap{padding:0}tr{page-break-inside:avoid}}"
+            "@media print{.tools,label.hs,.file.js label.hs,.nav,.file.js .nav{display:none!important}.chead{position:static}.wrap{padding:0}tr{page-break-inside:avoid}}"
 
         ''' <summary>Zoom chữ bằng Ctrl + cuộn chuột / nút, ẩn-hiện dòng giống nhau theo từng component, hai khung cuộn ngang đồng bộ. Không có script thì báo cáo vẫn hiện đủ mọi dòng.</summary>
         Private Const Js As String =
             "(function(){var root=document.documentElement,BASE=13.3,fs=BASE,MIN=8,MAX=40;" &
             "function setFs(v){fs=Math.max(MIN,Math.min(MAX,Math.round(v*10)/10));root.style.setProperty('--fs',fs+'px');document.getElementById('pct').textContent=Math.round(fs/BASE*100)+'%';}" &
-            "var tools=document.querySelector('.tools');if(tools)tools.hidden=false;" &
+            "var tools=document.querySelector('.tools');if(tools){tools.hidden=false;root.style.setProperty('--toolh',tools.offsetHeight+'px');}" &
             "window.addEventListener('wheel',function(e){if(e.ctrlKey){e.preventDefault();setFs(fs+(e.deltaY<0?1:-1)*Math.max(0.5,fs*0.07));}},{passive:false});" &
             "window.addEventListener('keydown',function(e){if(e.ctrlKey&&e.key==='0'){e.preventDefault();setFs(BASE);}});" &
             "document.getElementById('zi').onclick=function(){setFs(fs*1.1)};document.getElementById('zo').onclick=function(){setFs(fs/1.1)};document.getElementById('zr').onclick=function(){setFs(BASE)};" &
             "document.querySelectorAll('section.file').forEach(function(s){s.classList.add('js');var cb=s.querySelector('.hscb');if(cb)cb.addEventListener('change',function(){s.classList.toggle('showall',!cb.checked);});" &
+            "var hk=s.querySelectorAll('.pane:first-child tr.hk'),hd=s.querySelector('.chead');s.querySelectorAll('.nv').forEach(function(b){b.addEventListener('click',function(){var d=+b.getAttribute('data-d'),top=(tools?tools.offsetHeight:0)+hd.offsetHeight,t=null,i;if(d>0){for(i=0;i<hk.length;i++)if(hk[i].getBoundingClientRect().top>top+34){t=hk[i];break;}if(!t)t=hk[0];}else{for(i=hk.length-1;i>=0;i--)if(hk[i].getBoundingClientRect().top<top+26){t=hk[i];break;}if(!t)t=hk[hk.length-1];}if(t){var y0=window.scrollY;window.scrollBy(0,t.getBoundingClientRect().top-top-30);if(d>0&&window.scrollY===y0&&t!==hk[0])window.scrollBy(0,hk[0].getBoundingClientRect().top-top-30);}});});" &
             "var p=s.querySelector('.panes');if(p){var a=p.children,busy=false;for(var i=0;i<2;i++)(function(i){a[i].addEventListener('scroll',function(){if(busy)return;busy=true;a[1-i].scrollLeft=a[i].scrollLeft;busy=false;});})(i);}});" &
             "setFs(BASE);})();"
     End Class
