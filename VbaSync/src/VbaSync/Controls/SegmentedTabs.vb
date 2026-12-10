@@ -113,7 +113,7 @@ Namespace Controls
                             End If
                             fore = If(Enabled, Palette.BtnText, Palette.DisabledFore)
                         End If
-                        TextRenderer.DrawText(g, _items(i), If(i = _selected, bold, normal), r, fore,
+                        TextRenderer.DrawText(g, Core.Loc.T(_items(i)).ToUpperInvariant(), If(i = _selected, bold, normal), r, fore,
                                               TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine)
                     Next
                 End Using
