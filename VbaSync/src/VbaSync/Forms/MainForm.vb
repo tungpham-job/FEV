@@ -338,21 +338,34 @@ Namespace Forms
             t.Controls.Add(_btnSelAll, 1, 0)
             t.Controls.Add(_btnSelNone, 2, 0)
 
-            _btnRefresh = NewButton("Làm mới")
+            _btnRefresh = NewButton("Làm mới (F5)", ButtonKind.Dark, True)
             _btnRefresh.SymbolText = "↻"
             _btnRefresh.Anchor = AnchorStyles.Right
             t.Controls.Add(_btnRefresh, 3, 0)
 
-            AddHandler _btnRefresh.Click, Sub()
-                                              If _dirPath.Length > 0 Then _entries = LoadKeepingTicks(_dirPath)
-                                              RefreshGrid()
-                                              SetMessage("Đã làm mới danh sách")
-                                          End Sub
+            AddHandler _btnRefresh.Click, Sub() RefreshList()
+
 
             AddHandler _btnSelChanged.Click, Sub() ApplyCheck(Function(en) en.Status = FileStatus.Modified)
             AddHandler _btnSelAll.Click, Sub() ApplyCheck(Function(en) True)
             AddHandler _btnSelNone.Click, Sub() ClearAllChecks()
             Return t
+        End Function
+
+        ''' <summary>Làm mới danh sách file (nút Làm mới hoặc phím F5), giữ dấu tick.</summary>
+        Private Sub RefreshList()
+            If _busy Then Return
+            If _dirPath.Length > 0 Then _entries = LoadKeepingTicks(_dirPath)
+            RefreshGrid()
+            SetMessage("Đã làm mới danh sách")
+        End Sub
+
+        Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+            If keyData = Keys.F5 AndAlso Not _comparePanel.Visible Then
+                RefreshList()
+                Return True
+            End If
+            Return MyBase.ProcessCmdKey(msg, keyData)
         End Function
 
         ''' <summary>Hàng dưới danh sách: ô tìm, Xem khác biệt (trái) và 4 nút lọc trạng thái (phải).</summary>

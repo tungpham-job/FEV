@@ -190,11 +190,11 @@ Namespace Forms
             left.Controls.Add(_lblHunk)
 
             Dim right As FlowLayoutPanel = NewFlow(AnchorStyles.Right)
-            _btnRefresh = NewButton("Làm mới", symbol:="⟳")
+            _btnRefresh = NewButton("Làm mới (F5)", ButtonKind.Dark, True, "↻")
             _btnPrevFile = NewButton("‹ File trước")
             _lblPos = NewLabel("", Palette.Muted)
             _btnNextFile = NewButton("File sau ›")
-            _btnRefresh.Width = 120
+            _btnRefresh.Width = Math.Max(_btnRefresh.Width, 130)
             _btnRefresh.Margin = New Padding(13, 0, 0, 0)
             _lblPos.Margin = New Padding(14, 8, 14, 0)
             _btnExport = NewButton("Xuất HTML", ButtonKind.Dark, True)
@@ -876,6 +876,9 @@ Namespace Forms
                     Return True
                 Case Keys.Control Or Keys.F
                     ShowFind()
+                    Return True
+                Case Keys.F5
+                    If Not _busy AndAlso _btnRefresh.Visible AndAlso _btnRefresh.Enabled Then LoadLive(False)
                     Return True
                 Case Keys.F3
                     If Not _busy Then _view.GoNext()
