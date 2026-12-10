@@ -51,6 +51,7 @@ Namespace Forms
         Private Shared Function WrittenAt(path As String) As DateTime?
             Try
                 If File.Exists(path) Then Return File.GetLastWriteTime(path)
+                If Directory.Exists(path) Then Return Directory.GetLastWriteTime(path)
             Catch ex As Exception
                 AppData.Log("Không đọc được LastWriteTime của " & path & ": " & ex.Message)
             End Try

@@ -75,7 +75,8 @@ Namespace Controls
         Private Shared _keepOpen As ContextMenuStrip
 
         Public Shared Sub Populate(menu As ContextMenuStrip, getEntries As Func(Of IEnumerable(Of RecentEntry)),
-                                   onPick As Action(Of String), onRemove As Action(Of String), onOther As Action)
+                                   onPick As Action(Of String), onRemove As Action(Of String), onOther As Action,
+                                   Optional onOtherDir As Action = Nothing)
             menu.Items.Clear()
             menu.Font = New Font(Core.Loc.FontName, 9.75F)
             menu.Items.Add(New ToolStripMenuItem(Core.Loc.T("Gần đây")) With {.Enabled = False})
@@ -97,6 +98,11 @@ Namespace Controls
             Dim other As New ToolStripMenuItem(Core.Loc.T("Chọn khác...")) With {.Font = New Font(menu.Font, FontStyle.Bold)}
             AddHandler other.Click, Sub() onOther()
             menu.Items.Add(other)
+            If onOtherDir IsNot Nothing Then
+                Dim otherDir As New ToolStripMenuItem(Core.Loc.T("Chọn thư mục...")) With {.Font = New Font(menu.Font, FontStyle.Bold)}
+                AddHandler otherDir.Click, Sub() onOtherDir()
+                menu.Items.Add(otherDir)
+            End If
             menu.MinimumSize = New Size(280, 0)
             RemoveHandler menu.Closing, AddressOf OnClosing
             AddHandler menu.Closing, AddressOf OnClosing

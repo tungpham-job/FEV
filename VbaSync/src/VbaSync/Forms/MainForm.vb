@@ -286,7 +286,7 @@ Namespace Forms
             AddHandler _cardFile.FilesDropped, Sub(s, p) OnFileDropped(p)
             AddHandler _cardDir.FilesDropped, Sub(s, p) OnDirDropped(p)
 
-            Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 100, .BackColor = Color.Transparent}
+            Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 106, .BackColor = Color.Transparent}
             _btnExport = NewButton("Export", ButtonKind.Orange, True)
             _btnExport.Arrow = 1
             _btnImport = NewButton("Import (0)", ButtonKind.Green, True)
@@ -738,7 +738,7 @@ Namespace Forms
             e.Effect = DragDropEffects.Copy
             _dropActive = True
             If Not _dropRing.Visible Then
-                _dropHint.Text = Loc.T(If(_comparePanel.Visible, "Thả 1 hoặc 2 file vào đây", "Thả 1 file .xlsm, .xlam hoặc .dvb vào đây"))
+                _dropHint.Text = Loc.T(If(_comparePanel.Visible, "Thả 1–2 file hoặc 2 thư mục vào đây", "Thả 1 file .xlsm, .xlam hoặc .dvb vào đây"))
                 LayoutDrop()
                 _dropRing.Visible = True
                 _dropHint.Visible = True

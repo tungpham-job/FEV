@@ -18,6 +18,14 @@ Namespace Core
         Public Property LinesB As Integer
         Public Property TextA As String = ""
         Public Property TextB As String = ""
+        ''' <summary>Dấu tick ở cột Chọn (dùng cho Xuất HTML), chỉ có nghĩa với dòng khác Giống.</summary>
+        Public Property Checked As Boolean
+    End Class
+
+    ''' <summary>Kết quả quét một thư mục code: các file text cấp trên cùng và cờ có thư mục con chứa file (không được so sánh).</summary>
+    Public Class FolderScan
+        Public ReadOnly Files As New List(Of String)()
+        Public Property HasSubFiles As Boolean
     End Class
 
     ''' <summary>So sánh code của hai file VBA cùng loại: export từng file ra thư mục tạm, đọc vào bộ nhớ rồi xóa. Không ghi gì vào hai file.</summary>
@@ -60,6 +68,43 @@ Namespace Core
             Return e = ".xlsm" OrElse e = ".xlam" OrElse e = ".dvb"
         End Function
 
+        Public Shared Function IsDir(path As String) As Boolean
+            Return Not String.IsNullOrEmpty(path) AndAlso Directory.Exists(path)
+        End Function
+
+        ''' <summary>Quét thư mục: chỉ lấy file text (bảng TextTypes) ở cấp trên cùng; thư mục con có file thì chỉ đánh dấu để cảnh báo.
+        ''' Thư mục bắt đầu bằng dấu chấm (.vbasync_base, .vbasync_backup) bị bỏ qua.</summary>
+        Public Shared Function ScanFolder(dir As String) As FolderScan
+            Dim res As New FolderScan()
+            Try
+                For Each f As String In Directory.EnumerateFiles(dir)
+                    If IsText(f) AndAlso Not IO.Path.GetFileName(f).StartsWith(".", StringComparison.Ordinal) Then res.Files.Add(f)
+                Next
+                res.Files.Sort(StringComparer.OrdinalIgnoreCase)
+                For Each d As String In Directory.EnumerateDirectories(dir)
+                    If IO.Path.GetFileName(d).StartsWith(".", StringComparison.Ordinal) Then Continue For
+                    Try
+                        If Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories).Any() Then
+                            res.HasSubFiles = True
+                            Exit For
+                        End If
+                    Catch ex As Exception
+                        res.HasSubFiles = True
+                        Exit For
+                    End Try
+                Next
+            Catch ex As Exception
+                AppData.Log("Không quét được thư mục " & dir & ": " & ex.Message)
+            End Try
+            Return res
+        End Function
+
+        ''' <summary>Hai đường dẫn so sánh được với nhau: cùng là thư mục, hoặc cùng là file hợp lệ (xem Compatible).</summary>
+        Public Shared Function CompatiblePaths(a As String, b As String) As Boolean
+            If IsDir(a) OrElse IsDir(b) Then Return IsDir(a) AndAlso IsDir(b)
+            Return Compatible(a, b)
+        End Function
+
         Public Shared Function IsSupported(path As String) As Boolean
             Return IsVbaFile(path) OrElse IsText(path)
         End Function
@@ -90,6 +135,7 @@ Namespace Core
 
         Public Shared Function Run(fileA As String, fileB As String, progress As Action(Of String),
                                    passwordProvider As Func(Of String, Integer, String)) As List(Of CompareItem)
+            If IsDir(fileA) AndAlso IsDir(fileB) Then Return RunFolders(fileA, fileB)
             If IsText(fileA) AndAlso IsText(fileB) Then Return RunText(fileA, fileB)
             Dim a As Side = ReadSide(fileA, "A", progress, passwordProvider)
             Dim b As Side = ReadSide(fileB, "B", progress, passwordProvider)
@@ -111,6 +157,40 @@ Namespace Core
                 }
                 item.LinesA = If(hasA, CountLines(item.TextA), 0)
                 item.LinesB = If(hasB, CountLines(item.TextB), 0)
+                item.Status = If(Not hasB, CmpStatus.OnlyA, If(Not hasA, CmpStatus.OnlyB,
+                                 If(String.Equals(ta, tb, StringComparison.Ordinal), CmpStatus.Same, CmpStatus.Different)))
+                result.Add(item)
+            Next
+            Return result
+        End Function
+
+        ''' <summary>So sánh hai thư mục code theo tên file (cấp trên cùng, file text), không mở Excel/CAD.</summary>
+        Private Shared Function RunFolders(dirA As String, dirB As String) As List(Of CompareItem)
+            Dim fa As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+            Dim fb As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+            Dim names As New List(Of String)()
+            For Each f As String In ScanFolder(dirA).Files
+                fa(IO.Path.GetFileName(f)) = f
+                names.Add(IO.Path.GetFileName(f))
+            Next
+            For Each f As String In ScanFolder(dirB).Files
+                Dim n As String = IO.Path.GetFileName(f)
+                fb(n) = f
+                If Not fa.ContainsKey(n) Then names.Add(n)
+            Next
+            names.Sort(StringComparer.OrdinalIgnoreCase)
+            Dim result As New List(Of CompareItem)()
+            For Each n As String In names
+                Dim pa As String = Nothing
+                Dim pb As String = Nothing
+                Dim hasA As Boolean = fa.TryGetValue(n, pa)
+                Dim hasB As Boolean = fb.TryGetValue(n, pb)
+                Dim ta As String = If(hasA, Normalizer.ReadNormalized(pa), "")
+                Dim tb As String = If(hasB, Normalizer.ReadNormalized(pb), "")
+                Dim item As New CompareItem With {
+                    .Name = n, .TypeName = TextTypeName(If(hasA, pa, pb)), .TextA = ta, .TextB = tb,
+                    .LinesA = If(hasA, CountLines(ta), 0), .LinesB = If(hasB, CountLines(tb), 0)
+                }
                 item.Status = If(Not hasB, CmpStatus.OnlyA, If(Not hasA, CmpStatus.OnlyB,
                                  If(String.Equals(ta, tb, StringComparison.Ordinal), CmpStatus.Same, CmpStatus.Different)))
                 result.Add(item)

@@ -59,6 +59,7 @@ Namespace Controls
         Private _title As String = ""
         Private _subPath As String = ""
         Private _stamp As String = ""
+        Private _warning As String = ""
         Private _dropHot As Boolean
 
         ''' <summary>Người dùng thả file hoặc thư mục từ Explorer vào thẻ.</summary>
@@ -74,7 +75,7 @@ Namespace Controls
             _host.Padding = New Padding(0, 26, 12, 0)
             Controls.Add(_host)
             AccentHeight = 4
-            Height = 100
+            Height = 106
             AllowDrop = True
             HookDrop(Me)
             HookDrop(_host)
@@ -148,6 +149,17 @@ Namespace Controls
         End Property
 
         ''' <summary>Dòng LastWriteTime dưới dòng đường dẫn (rỗng thì không vẽ).</summary>
+        ''' <summary>Dòng cảnh báo đỏ ở cuối thẻ (rỗng thì không vẽ), ví dụ thư mục có thư mục con chứa file.</summary>
+        Public Property Warning As String
+            Get
+                Return _warning
+            End Get
+            Set(value As String)
+                _warning = If(value, "")
+                Invalidate()
+            End Set
+        End Property
+
         Public Property Stamp As String
             Get
                 Return _stamp
@@ -190,14 +202,18 @@ Namespace Controls
 
             Using small As New Font(Font.FontFamily, 9.0F)
                 Using big As New Font(Core.Loc.FontName, 12.0F, FontStyle.Bold)
-                    TextRenderer.DrawText(e.Graphics, Core.Loc.T(_caption), small, New Rectangle(16, 15, w, 17), Palette.Muted,
+                    TextRenderer.DrawText(e.Graphics, Core.Loc.T(_caption), small, New Rectangle(16, 13, w, 17), Palette.Muted,
                                           flags Or TextFormatFlags.EndEllipsis)
-                    TextRenderer.DrawText(e.Graphics, Core.Loc.T(_title), big, New Rectangle(16, 32, w, 22), Palette.Ink,
+                    TextRenderer.DrawText(e.Graphics, Core.Loc.T(_title), big, New Rectangle(16, 29, w, 22), Palette.Ink,
                                           flags Or TextFormatFlags.EndEllipsis)
-                    TextRenderer.DrawText(e.Graphics, _subPath, small, New Rectangle(16, 55, w, 17), Palette.Muted,
+                    TextRenderer.DrawText(e.Graphics, _subPath, small, New Rectangle(16, 51, w, 17), Palette.Muted,
                                           flags Or TextFormatFlags.PathEllipsis)
                     If _stamp.Length > 0 Then
-                        TextRenderer.DrawText(e.Graphics, _stamp, small, New Rectangle(16, 73, w, 17), Palette.Muted,
+                        TextRenderer.DrawText(e.Graphics, _stamp, small, New Rectangle(16, 68, w, 17), Palette.Muted,
+                                              flags Or TextFormatFlags.EndEllipsis)
+                    End If
+                    If _warning.Length > 0 Then
+                        TextRenderer.DrawText(e.Graphics, _warning, small, New Rectangle(16, 86, w, 17), Palette.MsgRed,
                                               flags Or TextFormatFlags.EndEllipsis)
                     End If
                 End Using
