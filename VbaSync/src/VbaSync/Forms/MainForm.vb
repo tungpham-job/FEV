@@ -1548,7 +1548,7 @@ Namespace Forms
         ' Có file đã tick bị ẩn thì báo thay cho thông báo thường (trừ lúc đang export)
         Private Sub ShowMessage()
             If _hiddenTicked > 0 AndAlso Not _busy Then
-                _lblMsg.Text = Loc.T(_hiddenTicked & " file đã tick đang bị bộ lọc ẩn")
+                _lblMsg.Text = Loc.T(_hiddenTicked & " file đã chọn đang bị ẩn")
                 _lblMsg.ForeColor = MsgRed
             Else
                 _lblMsg.Text = _msgBase

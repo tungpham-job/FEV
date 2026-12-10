@@ -318,7 +318,7 @@ Namespace Core
             Add("Cần khởi động lại VbaSync để áp dụng thay đổi giao diện.", "変更を反映するには、VbaSyncの再起動が必要です。")
             Add("Khởi động lại ngay?", "今すぐ再起動しますか？")
             Add("Không khởi động lại được: {0}", "再起動できません：{0}")
-            Add("{0} file đã tick đang bị bộ lọc ẩn", "チェック済みの {0} 件がフィルターで非表示です")
+            Add("{0} file đã chọn đang bị ẩn", "選択済みの {0} 件が非表示です")
             Add("Có", "はい")
             Add("Không", "いいえ")
 

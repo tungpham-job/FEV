@@ -49,6 +49,9 @@ Namespace Forms
         Private _fA As FilterButton
         Private _fB As FilterButton
         Private _lblMsg As Label
+        Private _msgBase As String = ""
+        Private _msgAlert As Boolean
+        Private _hiddenTicked As Integer
         Private ReadOnly _menuA As New ContextMenuStrip()
         Private ReadOnly _menuB As New ContextMenuStrip()
 
@@ -257,7 +260,7 @@ Namespace Forms
                 .Padding = pad : .Alignment = DataGridViewContentAlignment.MiddleLeft
             End With
             Dim chk As New DataGridViewCheckBoxColumn() With {.HeaderText = "Chọn", .MinimumWidth = 60}
-            Dim colName As New DataGridViewTextBoxColumn() With {.HeaderText = "Tên component", .ReadOnly = True}
+            Dim colName As New DataGridViewTextBoxColumn() With {.HeaderText = "Tên file", .ReadOnly = True}
             colName.DefaultCellStyle.Font = New Font(Loc.FontName, 9.75F, FontStyle.Bold)
             _grid.Columns.AddRange(chk, colName,
                                    New DataGridViewTextBoxColumn() With {.HeaderText = "Loại", .ReadOnly = True},
@@ -478,12 +481,26 @@ Namespace Forms
             _btnExport.Enabled = nSel > 0
             _btnExport.Kind = If(nSel > 0, ButtonKind.Dark, ButtonKind.Normal)
             _btnExport.BoldText = nSel > 0
+            _hiddenTicked = _items.Where(Function(x) x.Checked AndAlso x.Status <> CmpStatus.Same AndAlso Not Matches(x)).Count()
+            ShowMessage()
             RaiseEvent StateChanged()
         End Sub
 
         Private Sub SetMessage(text As String, Optional alert As Boolean = False)
-            _lblMsg.Text = Loc.T(text)
-            _lblMsg.ForeColor = If(alert, MsgRed, MsgGreen)
+            _msgBase = Loc.T(text)
+            _msgAlert = alert
+            ShowMessage()
+        End Sub
+
+        ' Có dòng đã chọn đang bị bộ lọc hoặc ô tìm ẩn thì báo thay cho thông báo thường (trừ lúc đang so sánh)
+        Private Sub ShowMessage()
+            If _hiddenTicked > 0 AndAlso Not _busy Then
+                _lblMsg.Text = Loc.T(_hiddenTicked & " file đã chọn đang bị ẩn")
+                _lblMsg.ForeColor = MsgRed
+            Else
+                _lblMsg.Text = _msgBase
+                _lblMsg.ForeColor = If(_msgAlert, MsgRed, MsgGreen)
+            End If
         End Sub
 
         Private Sub SetBusy(busy As Boolean)

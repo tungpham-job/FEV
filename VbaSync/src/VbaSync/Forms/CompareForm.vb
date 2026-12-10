@@ -528,9 +528,14 @@ Namespace Forms
             leg.Controls.Add(_legMov)
 
             _lblMsg = NewLabel("", MsgGreen)
+            ' Chiếm cột giữa và tự cắt bằng dấu ... khi dài, tránh AutoSize đo thiếu độ rộng làm mất chữ cuối (tên file tiếng Nhật)
+            _lblMsg.AutoSize = False
+            _lblMsg.AutoEllipsis = True
+            _lblMsg.Dock = DockStyle.Fill
+            _lblMsg.TextAlign = ContentAlignment.MiddleLeft
             _legMov.Margin = New Padding(0)
 
-            t.Controls.Add(_lblMsg, 0, 0)
+            t.Controls.Add(_lblMsg, 1, 0)
             t.Controls.Add(leg, 2, 0)
             Return t
         End Function
