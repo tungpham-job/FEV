@@ -73,9 +73,34 @@ Namespace Forms
             Controls.Add(root)
             Palette.SkinMenu(_menuA)
             Palette.SkinMenu(_menuB)
+            RestoreFiles()
             ApplyKind()
-            SetMessage("Chọn hai file cùng loại rồi bấm So sánh")
+            SetMessage(If(_fileA.Length > 0 AndAlso _fileB.Length > 0, "Bấm So sánh để bắt đầu", "Chọn hai file cùng loại rồi bấm So sánh"))
             UpdateButtons()
+        End Sub
+
+        ''' <summary>Nạp lại File A và File B của lần dùng trước (bỏ qua file đã mất hoặc không còn so sánh được với nhau).</summary>
+        Private Sub RestoreFiles()
+            Dim s As AppSettings = AppSettings.Current
+            Dim a As String = If(s.CompareFileA, "")
+            Dim b As String = If(s.CompareFileB, "")
+            If a.Length > 0 AndAlso (Not File.Exists(a) OrElse Not CompareService.IsSupported(a)) Then a = ""
+            If b.Length > 0 AndAlso (Not File.Exists(b) OrElse Not CompareService.IsSupported(b)) Then b = ""
+            If a.Length > 0 AndAlso b.Length > 0 AndAlso Not CompareService.Compatible(a, b) Then b = ""
+            _fileA = a
+            _fileB = b
+        End Sub
+
+        Private Sub SaveFiles()
+            Dim s As AppSettings = AppSettings.Current
+            s.CompareFileA = _fileA
+            s.CompareFileB = _fileB
+            s.Save()
+        End Sub
+
+        ''' <summary>Phím F5: so sánh lại hai file đang chọn.</summary>
+        Public Sub RunCompare()
+            If Not _busy AndAlso _fileA.Length > 0 AndAlso _fileB.Length > 0 Then StartCompare()
         End Sub
 
 #Region "Dựng giao diện"
@@ -112,7 +137,7 @@ Namespace Forms
             _cardB.AddButton(_btnChangeB)
 
             Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 82, .BackColor = Color.Transparent}
-            _btnRun = NewButton("So sánh", ButtonKind.Dark, True)
+            _btnRun = NewButton("So sánh (F5)", ButtonKind.Dark, True)
             _btnSwap = NewButton("Đổi bên")
             _btnSwap.SymbolText = "⇄"
             mid.Controls.Add(_btnRun)
@@ -366,6 +391,7 @@ Namespace Forms
         Public Sub Prefill(syncFile As String)
             If _fileA.Length = 0 AndAlso syncFile.Length > 0 AndAlso File.Exists(syncFile) Then
                 _fileA = syncFile
+                SaveFiles()
                 ApplyKind()
                 UpdateButtons()
             End If
@@ -453,6 +479,7 @@ Namespace Forms
             End If
             If isA Then _fileA = path Else _fileB = path
             _recent.Add(path, "")
+            SaveFiles()
             ClearResult()
             ApplyKind()
             UpdateButtons()
@@ -463,6 +490,7 @@ Namespace Forms
             Dim t As String = _fileA
             _fileA = _fileB
             _fileB = t
+            SaveFiles()
             ClearResult()
             ApplyKind()
             UpdateButtons()

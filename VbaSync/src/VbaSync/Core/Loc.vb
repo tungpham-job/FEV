@@ -331,6 +331,8 @@ Namespace Core
             Add("Chỉ hiện dòng khác", "差分行のみ表示")
             Add("Di chuyển", "移動")
             Add("Xuất HTML", "HTML出力")
+            Add("Làm mới (F5)", "更新 (F5)")
+            Add("So sánh (F5)", "比較する (F5)")
             Add("Chọn hai file cùng loại rồi bấm So sánh", "同じ種類のファイルを2つ選び、「比較する」を押してください")
             Add("Chỉ hỗ trợ file .xlsm, .xlam, .dvb và file text (txt, csv, bas, lsp, json...)", ".xlsm、.xlam、.dvb とテキストファイル（txt、csv、bas、lsp、json など）のみ対応しています")
             Add("Hai file phải cùng loại: .xlsm/.xlam, .dvb, hoặc file text cùng đuôi", "2つのファイルは同じ種類にしてください：.xlsm/.xlam、.dvb、または同じ拡張子のテキストファイル")

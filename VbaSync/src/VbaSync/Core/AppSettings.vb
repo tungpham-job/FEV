@@ -42,6 +42,12 @@ Namespace Core
         Public Property IgnoreSpace As Boolean
         Public Property IgnoreCase As Boolean
         Public Property IgnoreBlank As Boolean
+        ''' <summary>Các file đang chọn trên thẻ ở lần dùng trước (tab Sync: file VBA + thư mục code; tab Compare: File A và B).</summary>
+        Public Property SyncSaved As Boolean
+        Public Property SyncFile As String = ""
+        Public Property SyncDir As String = ""
+        Public Property CompareFileA As String = ""
+        Public Property CompareFileB As String = ""
         ''' <summary>Màu code khi tone Sáng.</summary>
         Public Property Styles As New Dictionary(Of String, TokenStyle)
         ''' <summary>Màu code khi tone Tối.</summary>

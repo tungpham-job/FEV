@@ -345,8 +345,8 @@ Namespace Forms
         End Sub
 
         Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
-            If keyData = Keys.F5 AndAlso Not _comparePanel.Visible Then
-                RefreshList()
+            If keyData = Keys.F5 Then
+                If _comparePanel.Visible Then _comparePanel.RunCompare() Else RefreshList()
                 Return True
             End If
             Return MyBase.ProcessCmdKey(msg, keyData)
@@ -653,6 +653,11 @@ Namespace Forms
         End Sub
 
         Private Sub ApplyPaths()
+            Dim st As AppSettings = AppSettings.Current
+            st.SyncSaved = True
+            st.SyncFile = _filePath
+            st.SyncDir = _dirPath
+            st.Save()
             ApplyKind()
             SetFileCard(_filePath)
             SetDirCard(_dirPath)
@@ -1117,6 +1122,12 @@ Namespace Forms
             If args.Length >= 2 AndAlso File.Exists(args(1)) Then
                 _filePath = args(1)
                 _dirPath = If(args.Length >= 3, args(2), DefaultDirFor(args(1)))
+            ElseIf AppSettings.Current.SyncSaved Then
+                ' Mở lại đúng file và thư mục của lần dùng trước; file đã mất thì để trống (Chưa chọn file)
+                Dim sf As String = If(AppSettings.Current.SyncFile, "")
+                Dim sd As String = If(AppSettings.Current.SyncDir, "")
+                If sf.Length > 0 AndAlso File.Exists(sf) Then _filePath = sf Else _filePath = ""
+                _dirPath = If(sd.Length > 0 AndAlso Directory.Exists(sd), sd, If(_filePath.Length > 0, DefaultDirFor(_filePath), ""))
             Else
                 Dim newest As RecentList = If(_cadRecent.LastWriteUtc() > _excelRecent.LastWriteUtc(), _cadRecent, _excelRecent)
                 If newest.Pairs.Count = 0 Then newest = If(newest Is _cadRecent, _excelRecent, _cadRecent)
