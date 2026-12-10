@@ -31,8 +31,7 @@ Namespace Forms
 
         Private _syncPanel As TableLayoutPanel
         Private _comparePanel As ComparePanel
-        Private _btnSync As RoundButton
-        Private _btnCompare As RoundButton
+        Private _modeTabs As SegmentedTabs
         Private _btnSettings As RoundButton
         Private ReadOnly _tips As New ToolTip()
         Private _lblTitle As Label
@@ -165,8 +164,7 @@ Namespace Forms
 
 
         Private Sub SetHeaderEnabled(enabled As Boolean)
-            _btnSync.Enabled = enabled
-            _btnCompare.Enabled = enabled
+            _modeTabs.Enabled = enabled
             _btnSettings.Enabled = enabled
         End Sub
 
@@ -174,8 +172,7 @@ Namespace Forms
             If _busy OrElse _comparePanel.IsBusy Then Return
             _syncPanel.Visible = Not compare
             _comparePanel.Visible = compare
-            _btnSync.Kind = If(compare, ButtonKind.Normal, ButtonKind.Dark)
-            _btnCompare.Kind = If(compare, ButtonKind.Dark, ButtonKind.Normal)
+            _modeTabs.SelectedIndex = If(compare, 1, 0)
             If compare Then
                 _lblTitle.Text = Loc.T("So sánh code VBA")
                 _comparePanel.Prefill(_filePath)
@@ -197,15 +194,7 @@ Namespace Forms
             _lblTitle = NewLabel("Đồng bộ code VBA", Palette.Ink, 13.5F, True)
             t.Controls.Add(_lblTitle, 0, 0)
 
-            _btnSync = NewButton("Sync", ButtonKind.Dark, True)
-            _btnCompare = NewButton("Compare", ButtonKind.Normal, True)
-            For Each b As RoundButton In {_btnSync, _btnCompare}
-                b.Literal = True
-                b.Size = b.GetPreferredSize(Size.Empty)
-            Next
-            Dim modeW As Integer = Math.Max(_btnSync.Width, _btnCompare.Width)
-            _btnSync.Width = modeW
-            _btnCompare.Width = modeW
+            _modeTabs = New SegmentedTabs({"Sync", "Compare"}, 120) With {.Anchor = AnchorStyles.Right}
 
             _btnSettings = NewButton("")
             ' Biểu tượng Settings của Windows 10/11; máy không có font thì dùng bánh răng thường
@@ -219,17 +208,12 @@ Namespace Forms
             End If
             _btnSettings.Size = New Size(34, 34)
             _tips.SetToolTip(_btnSettings, Loc.T("Cài đặt"))
-            For Each b As RoundButton In {_btnSync, _btnCompare, _btnSettings}
-                b.Anchor = AnchorStyles.Right
-            Next
-            _btnCompare.Margin = New Padding(12, 0, 0, 0)
+            _btnSettings.Anchor = AnchorStyles.Right
             _btnSettings.Margin = New Padding(12, 0, 0, 0)
-            t.Controls.Add(_btnSync, 3, 0)
-            t.Controls.Add(_btnCompare, 4, 0)
+            t.Controls.Add(_modeTabs, 3, 0)
             t.Controls.Add(_btnSettings, 5, 0)
 
-            AddHandler _btnSync.Click, Sub() SetCompareMode(False)
-            AddHandler _btnCompare.Click, Sub() SetCompareMode(True)
+            AddHandler _modeTabs.SegmentClicked, Sub(i) SetCompareMode(i = 1)
             AddHandler _btnSettings.Click, Sub() OpenSettings()
             Return t
         End Function
@@ -725,7 +709,7 @@ Namespace Forms
             _btnFileChange.Enabled = Not busy
             _btnDirChange.Enabled = Not busy
             _btnRestore.Enabled = Not busy
-            _btnCompare.Enabled = Not busy
+            _modeTabs.Enabled = Not busy
             Cursor = If(busy, Cursors.AppStarting, Cursors.Default)
             ' Phím Enter gửi tới cửa sổ này (lúc nhập mật khẩu) sẽ kích hoạt nút đang có focus, ví dụ nút Mở
             If busy Then ActiveControl = _grid

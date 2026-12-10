@@ -105,7 +105,7 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 7. Lưu, cập nhật manifest, ghi log. Backup gồm file Excel và manifest; `Khôi phục backup` ghi đè cả hai và backup trạng thái hiện tại trước. Chưa kiểm tra compile VBA sau import.
 
 ## Chế độ Sync (gộp Excel và CAD, v7.1)
-- Đầu cửa sổ có hai nút chế độ `Sync` và `Compare` (Compare đang mờ, chưa làm); không còn nút `Excel` / `CAD`. Loại Excel hay CAD tự suy ra từ đuôi file đang chọn (`.dvb` là CAD): màu thẻ File VBA (xanh lá / xanh dương), màu nút Import và host đổi theo. Chưa chọn file thì hai thẻ màu xám, Export và Import mờ.
+- Đầu cửa sổ có công tắc chuyển tab `Sync` | `Compare` (v7.12, `Controls/SegmentedTabs.vb`): một khay trắng viền xám cao 34px (bằng nút Cài đặt), hai ô rộng bằng nhau 120px, ô đang chọn nền xanh lá đậm chữ trắng đậm; mờ khi đang bận. Không còn nút `Excel` / `CAD`. Loại Excel hay CAD tự suy ra từ đuôi file đang chọn (`.dvb` là CAD): màu thẻ File VBA (xanh lá / xanh dương), màu nút Import và host đổi theo. Chưa chọn file thì hai thẻ màu xám, Export và Import mờ.
 - Danh sách gần đây vẫn lưu ở hai file (`recent.json`, `recent_cad.json`) nhưng menu `Đổi ▾` hiện gộp, có nhãn `[Excel]` / `[CAD]`, danh sách ghi gần nhất nằm trên. Khi mở app: nạp file gần nhất của danh sách ghi mới nhất. Khởi động lại sau khi đổi tone/ngôn ngữ truyền `"file" "thư mục code"` qua dòng lệnh (thay cho `/cad`).
 
 ## Chế độ Compare (so sánh hai file VBA, v7.3)
