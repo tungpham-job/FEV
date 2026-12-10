@@ -4,7 +4,7 @@ Imports System.Windows.Forms
 
 Namespace Controls
 
-    ''' <summary>Công tắc chuyển tab dạng khay trắng viền xám, các ô rộng bằng nhau, ô đang chọn nền xanh lá đậm (cao 34px như nút thường).</summary>
+    ''' <summary>Công tắc chuyển tab dạng khay trắng viền xám, các ô rộng bằng nhau, ô đang chọn nền xanh lá đậm (cao 40px).</summary>
     Public Class SegmentedTabs
         Inherits Control
 
@@ -25,7 +25,7 @@ Namespace Controls
             BackColor = Color.Transparent
             _items = items
             _segW = segmentWidth
-            Size = New Size(_items.Length * _segW + TrayPad * 2, 34)
+            Size = New Size(_items.Length * _segW + TrayPad * 2, 40)
             Cursor = Cursors.Hand
         End Sub
 
@@ -90,8 +90,8 @@ Namespace Controls
                 End Using
             End Using
 
-            Using bold As New Font(Core.Loc.FontName, 9.75F, FontStyle.Bold)
-                Using normal As New Font(Core.Loc.FontName, 9.75F, FontStyle.Regular)
+            Using bold As New Font(Core.Loc.FontName, 10.5F, FontStyle.Bold)
+                Using normal As New Font(Core.Loc.FontName, 10.5F, FontStyle.Regular)
                     For i As Integer = 0 To _items.Length - 1
                         Dim r As New Rectangle(TrayPad + i * _segW, TrayPad, _segW, Height - TrayPad * 2)
                         Dim fore As Color

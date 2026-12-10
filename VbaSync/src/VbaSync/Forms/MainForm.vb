@@ -200,13 +200,13 @@ Namespace Forms
             ' Biểu tượng Settings của Windows 10/11; máy không có font thì dùng bánh răng thường
             If FontFamily.Families.Any(Function(f) f.Name = "Segoe MDL2 Assets") Then
                 _btnSettings.SymbolFamily = "Segoe MDL2 Assets"
-                _btnSettings.SymbolSize = 13.5F
+                _btnSettings.SymbolSize = 16.0F
                 _btnSettings.SymbolText = ChrW(&HE713)
             Else
-                _btnSettings.SymbolSize = 16.0F
+                _btnSettings.SymbolSize = 19.0F
                 _btnSettings.SymbolText = ChrW(&H2699)
             End If
-            _btnSettings.Size = New Size(34, 34)
+            _btnSettings.Size = New Size(40, 40)
             _tips.SetToolTip(_btnSettings, Loc.T("Cài đặt"))
             _btnSettings.Anchor = AnchorStyles.Right
             _btnSettings.Margin = New Padding(12, 0, 0, 0)
