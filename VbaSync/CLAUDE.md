@@ -57,10 +57,10 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 | File trong thư mục | Code trong Excel/CAD | Trạng thái | Màu |
 |---|---|---|---|
 | Không đổi | Không đổi | Không đổi | xám / trắng |
-| Đổi | Không đổi | Đã sửa | cam |
+| Đổi | Không đổi | Đã sửa | vàng nghệ |
 | Không đổi | Đổi | (không phát hiện, xem bên dưới) | |
 | Đổi | Đổi, hai bên khác nhau | (không phát hiện, xem bên dưới) | |
-| Chỉ có trong thư mục | không có | Mới | xanh dương |
+| Chỉ có trong thư mục | không có | Mới | xanh lá |
 | Có trong manifest, mất trong thư mục | | Đã xóa | xám |
 
 - Giai đoạn 3 chỉ so thư mục với manifest. Không đọc code trong Excel/CAD để phát hiện thay đổi (hash vbaProject.bin đổi sau mỗi lần lưu nên báo sai), nên không có trạng thái "Cần export lại" và "Xung đột" chưa được phát hiện (nút lọc Xung đột luôn 0).
@@ -154,3 +154,5 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 | 6 | CAD `.dvb` | Theo kết quả kiểm chứng |
 
 Sau này (chưa làm): nhiều file cùng lúc, kiểm tra References bị thiếu, commit Git.
+
+- v7.25 màu trạng thái: Đã sửa vàng nghệ (#7A5200 trên #FCEBB0), Mới xanh lá (#14653C trên #DDF3E6), Xung đột giữ đỏ; tab Compare: cột "Trạng thái" (trước là Kết quả), Khác nhau vàng nghệ, Chỉ có ở A xanh lá, Chỉ có ở B xanh dương.

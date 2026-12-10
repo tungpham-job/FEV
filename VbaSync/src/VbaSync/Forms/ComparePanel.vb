@@ -201,7 +201,7 @@ Namespace Forms
             colName.DefaultCellStyle.Font = New Font(Loc.FontName, 9.75F, FontStyle.Bold)
             _grid.Columns.AddRange(colName,
                                    New DataGridViewTextBoxColumn() With {.HeaderText = "Loại"},
-                                   New DataGridViewTextBoxColumn() With {.HeaderText = "Kết quả"},
+                                   New DataGridViewTextBoxColumn() With {.HeaderText = "Trạng thái"},
                                    New DataGridViewTextBoxColumn() With {.HeaderText = "Dòng A"},
                                    New DataGridViewTextBoxColumn() With {.HeaderText = "Dòng B"})
             ResetColumnWeights()
@@ -253,11 +253,10 @@ Namespace Forms
             left.Controls.Add(_btnExport)
 
             Dim modSt As StatusStyle = StatusStyle.Of(FileStatus.Modified)
-            Dim newSt As StatusStyle = StatusStyle.Of(FileStatus.NewFile)
             _fAll = New FilterButton("Tất cả", Palette.Ink, Palette.DisabledBack)
             _fDiff = New FilterButton("Khác nhau", modSt.Fore, modSt.Back)
             _fA = New FilterButton("Chỉ A", OnlyAFore(), OnlyABack())
-            _fB = New FilterButton("Chỉ B", newSt.Fore, newSt.Back)
+            _fB = New FilterButton("Chỉ B", OnlyBFore(), OnlyBBack())
             Dim right As New FlowLayoutPanel() With {
                 .AutoSize = True, .WrapContents = False, .BackColor = Color.Transparent,
                 .Margin = New Padding(0), .Anchor = AnchorStyles.Right
@@ -311,6 +310,14 @@ Namespace Forms
             Return ColorTranslator.FromHtml(If(AppSettings.Current.IsDark, "#1D3B2E", "#DDF3E6"))
         End Function
 
+        Private Shared Function OnlyBFore() As Color
+            Return ColorTranslator.FromHtml(If(AppSettings.Current.IsDark, "#8EC5FF", "#0A4F96"))
+        End Function
+
+        Private Shared Function OnlyBBack() As Color
+            Return ColorTranslator.FromHtml(If(AppSettings.Current.IsDark, "#16324F", "#E1EEFB"))
+        End Function
+
         Private Shared Function StatusText(s As CmpStatus) As String
             Select Case s
                 Case CmpStatus.Different : Return Loc.T("Khác nhau")
@@ -327,7 +334,7 @@ Namespace Forms
                 Case CmpStatus.OnlyA
                     fore = OnlyAFore() : back = OnlyABack()
                 Case CmpStatus.OnlyB
-                    fore = StatusStyle.Of(FileStatus.NewFile).Fore : back = StatusStyle.Of(FileStatus.NewFile).Back
+                    fore = OnlyBFore() : back = OnlyBBack()
                 Case Else
                     fore = StatusStyle.Of(FileStatus.Unchanged).Fore : back = StatusStyle.Of(FileStatus.Unchanged).Back
             End Select

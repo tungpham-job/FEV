@@ -45,8 +45,8 @@ Namespace Core
         End Function
 
         Private Shared ReadOnly Unchanged As New StatusStyle("Không đổi", "#4B5563", "#EEF0F3", "#9AA7A4", "#2A3234")
-        Private Shared ReadOnly Modified As New StatusStyle("Đã sửa", "#8A4300", "#FDEFD9", "#FFB866", "#4A3314")
-        Private Shared ReadOnly NewFile As New StatusStyle("Mới", "#0A4F96", "#E1EEFB", "#8EC5FF", "#16324F")
+        Private Shared ReadOnly Modified As New StatusStyle("Đã sửa", "#7A5200", "#FCEBB0", "#F2C94C", "#4A3A0F")
+        Private Shared ReadOnly NewFile As New StatusStyle("Mới", "#14653C", "#DDF3E6", "#6FD68A", "#1D4A2B")
         Private Shared ReadOnly Conflict As New StatusStyle("Xung đột", "#A1131F", "#FDE3E5", "#FF9AA2", "#4A2428")
         Private Shared ReadOnly Deleted As New StatusStyle("Đã xóa", "#6B7280", "#E5E7EB", "#8A9794", "#2A3234")
         Private Shared ReadOnly NeedExport As New StatusStyle("Cần export lại", "#5B2A86", "#EFE6FA", "#D2A8FF", "#3A2A55")
