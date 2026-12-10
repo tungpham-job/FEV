@@ -19,6 +19,14 @@ Namespace Forms
 
         Private Const EM_SETCUEBANNER As Integer = &H1501
 
+        <DllImport("user32.dll")>
+        Private Shared Function ShowWindow(hWnd As IntPtr, nCmdShow As Integer) As Boolean
+        End Function
+
+        <DllImport("dwmapi.dll")>
+        Private Shared Function DwmSetWindowAttribute(hwnd As IntPtr, attr As Integer, ByRef value As Integer, size As Integer) As Integer
+        End Function
+
         Private _entries As New List(Of FileEntry)
         Private _current As FileEntry
         Private _excelMode As Boolean = True
@@ -1306,7 +1314,10 @@ Namespace Forms
             Activate()
         End Sub
 
-        ''' <summary>Ẩn cửa sổ chính, hiện cửa sổ so sánh (đặt giữa vị trí cửa sổ chính), đóng xong thì hiện lại cửa sổ chính.</summary>
+        ''' <summary>
+        ''' Hiện cửa sổ so sánh rồi mới ẩn cửa sổ chính (không để hở màn hình nền), đóng xong thì hiện lại cửa sổ chính trước khi cửa sổ so sánh biến mất.
+        ''' Cửa sổ so sánh để Opacity 0 cho tới khi nạp xong nội dung (tránh hiện khung trống rồi mới đổ chữ), tắt hiệu ứng mờ dần của DWM để không chớp.
+        ''' </summary>
         Friend Sub ShowDiffDialog(dlg As Form)
             Dim anchor As Rectangle = Bounds
             dlg.ShowInTaskbar = True
@@ -1315,7 +1326,20 @@ Namespace Forms
             Dim x As Integer = anchor.Left + (anchor.Width - dlg.Width) \ 2
             Dim y As Integer = anchor.Top + (anchor.Height - dlg.Height) \ 2
             dlg.Location = New Point(Math.Max(wa.Left, Math.Min(x, wa.Right - dlg.Width)), Math.Max(wa.Top, Math.Min(y, wa.Bottom - dlg.Height)))
-            Hide()
+            Dim off As Integer = 1
+            DwmSetWindowAttribute(Handle, 3, off, 4)
+            dlg.Opacity = 0
+            AddHandler dlg.Shown, Sub()
+                                      ' Chạy sau OnShown của cửa sổ so sánh (nội dung đã nạp xong)
+                                      BeginInvoke(Sub()
+                                                      dlg.Opacity = 1
+                                                      Hide()
+                                                  End Sub)
+                                  End Sub
+            AddHandler dlg.FormClosing, Sub()
+                                            ' Hiện cửa sổ chính phía sau cửa sổ so sánh (SW_SHOWNA) trước khi cửa sổ so sánh đóng
+                                            If Not Visible Then ShowWindow(Handle, 8)
+                                        End Sub
             Try
                 dlg.ShowDialog()
             Finally
@@ -1323,7 +1347,6 @@ Namespace Forms
                 Activate()
             End Try
         End Sub
-
         Private Sub OnOpenDir(sender As Object, e As EventArgs)
             Dim path As String = _cardDir.SubPath
             If path.Length > 0 AndAlso Directory.Exists(path) Then
