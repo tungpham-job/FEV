@@ -170,3 +170,5 @@ Sau này (chưa làm): nhiều file cùng lúc, kiểm tra References bị thi�
 - v7.33 Build Release một file: `build_release.bat` build Release vào `release\VbaSync.exe` (bỏ `.pdb`, `DiffPlex.dll` và `.config`). `DiffPlex.dll` được nhúng làm EmbeddedResource (target `EmbedDiffPlex` trong `VbaSync.vbproj`), `Program.vb` nạp lại bằng `AssemblyResolve` (đăng ký trước `RunApp`). Đã thử: chép riêng exe vào thư mục trống, chạy được và DiffPlex nạp từ bộ nhớ. Chưa thử trên máy sạch thật (thiếu .NET Framework 4.8 thì không chạy được).
 
 - v7.34 tab Compare: cột đầu của danh sách hiện `Tên file` khi so sánh thư mục hoặc file text, `Tên component` khi so sánh file Excel/CAD. Màu viền thẻ theo loại: thư mục cam (`Palette.Orange`), Excel xanh lá, CAD xanh dương, file text tím nhạt (`Palette.Violet`: `#9B86D6` Sáng, `#B7A6EA` Tối), chưa chọn xám nhạt.
+
+- v7.35: phím Space ở danh sách tab Sync và Compare tick/bỏ tick dòng đang chọn từ bất kỳ cột nào (Compare: dòng Giống không tick được). Rà soát bản dịch Nhật ("Chọn" dùng 「」 thay cho ［］ khi nhắc tên nút, thêm nhãn "Lịch sử file gần đây"). Checklist kiểm tra (đã tự test và việc người dùng cần làm tay): `docs/CHECKLIST_TEST.md`.

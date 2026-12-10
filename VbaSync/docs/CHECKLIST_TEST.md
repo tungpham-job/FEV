@@ -1,0 +1,95 @@
+# Checklist kiểm tra VbaSync (v7.35)
+
+Chỉ test trên bản sao file Excel/CAD, không bao giờ trên file gốc.
+
+## A. Việc Claude đã tự test (kết quả ngày 2026/12/10)
+
+Script chạy bằng PowerShell nạp trực tiếp VbaSync.exe (reflection), không dùng chuột. Cấu hình `%APPDATA%\VbaSync\*.json` được sao lưu trước và khôi phục sau.
+
+| # | Hạng mục | Kết quả |
+|---|---|---|
+| A1 | Build Debug và Release, không cảnh báo hay lỗi | PASS |
+| A2 | Bản dịch: 369 mục, không khóa trùng khác nghĩa, placeholder `{n}` khớp, không lẫn chữ Việt, không rỗng | PASS |
+| A3 | Dịch lúc chạy (chế độ Nhật): 11 câu mẫu gồm câu có tham số, câu ghép ` · ` | PASS |
+| A4 | Quét mã nguồn tìm chuỗi tiếng Việt chưa có bản dịch: thiếu 1 nhãn Cài đặt, đã thêm. Còn lại là log, tên vùng code hoặc mảnh chuỗi ghép | PASS (sau sửa) |
+| A5 | So sánh thư mục: Giống / Khác nhau / Chỉ A / Chỉ B | PASS |
+| A6 | So sánh thư mục: bỏ `.frx` `.dvb` `.xlsm`, thư mục ẩn `.`, không đệ quy | PASS |
+| A7 | Cảnh báo thư mục con có file; thư mục con rỗng thì không cảnh báo | PASS |
+| A8 | File với thư mục báo lỗi; `.xlsm` với `.dvb` không so sánh được | PASS |
+| A9 | Diff: sửa, thêm, xóa, di chuyển; bỏ qua hoa thường / khoảng trắng / dòng trống | PASS |
+| A10 | Chuẩn hóa: CP932 và UTF-8, CRLF và LF cho cùng kết quả | PASS |
+| A11 | Phím Space ở Compare: tick, bỏ tick, dòng Giống không tick, `Xuất HTML (n)` cập nhật | PASS |
+| A12 | Excel (file tạo mới, không khóa mật khẩu, 4 component): Export, sửa module, Import, Export lại. Chữ Nhật giữ nguyên, CRLF, class không đổi, compile OK, không sót `EXCEL.EXE` | PASS |
+| A13 | Release: chép riêng `VbaSync.exe` (515 KB) vào thư mục trống, mở được, DiffPlex nạp từ resource | PASS |
+| A14 | Kéo thả giả lập (gọi `HandleDrop`): xếp A/B theo LastWriteTime, file+thư mục báo lỗi | PASS (từ các đợt trước) |
+| A15 | Nhớ vị trí và kích thước cửa sổ chính (bình thường, ngoài màn hình, quá nhỏ, phóng to) | PASS (v7.31) |
+
+Chưa tự test được (lý do):
+- Phím Space ở tab Sync: cùng đoạn code với Compare nhưng chưa chạy thử (cần dữ liệu export thật trong tab Sync). Xem B4.
+- File mẫu `test\samples\FEV案件管理システム.xlsm` có project khóa mật khẩu, Claude không có mật khẩu nên không export được. Không thử dò mật khẩu.
+- BricsCAD: không tự động mở được trong phiên này.
+
+## B. Việc bạn cần kiểm tra bằng tay
+
+Đóng VbaSync, chạy `build.bat`, mở lại. Đánh dấu [x] khi xong.
+
+### B1. Kéo thả bằng chuột thật
+- [ ] Tab Sync: kéo 1 file `.xlsm` từ Explorer thả vào chỗ bất kỳ trong cửa sổ. Mong đợi: viền xanh 3px + gợi ý khi rê, thả xong file vào thẻ trái, thư mục `src\<tên file>` tự vào thẻ phải.
+- [ ] Tab Sync: thả 2 file hoặc 1 thư mục. Mong đợi: báo lỗi, không đổi thẻ.
+- [ ] Tab Compare: thả 2 file cùng loại. Mong đợi: file cũ hơn (LastWriteTime) vào A, mới hơn vào B.
+- [ ] Tab Compare: thả 1 file lần lượt: vào A trước, rồi B; thả đúng thẻ nào thì vào thẻ đó.
+- [ ] Tab Compare: thả 2 thư mục. Mong đợi: cũ vào A, mới vào B.
+- [ ] Tab Compare: thả 1 file + 1 thư mục cùng lúc. Mong đợi: báo "Không thể so sánh file với thư mục...".
+- [ ] Mở Explorer bằng quyền Administrator hoặc VbaSync bằng Admin: kéo thả có thể không hoạt động (giới hạn của Windows), ghi lại nếu gặp.
+
+### B2. Hộp thoại chọn thư mục
+- [ ] Tab Sync, `Đổi ▾` của thẻ Thư mục code > `Chọn khác...`: hộp thoại kiểu Explorer, chọn xong thẻ cập nhật.
+- [ ] Tab Compare, `Đổi ▾` > `Chọn thư mục...`: chọn được, thẻ đổi sang cam.
+- [ ] Mở lại hộp thoại: có nhớ thư mục đang chọn.
+
+### B3. Tab Compare với thư mục
+- [ ] Hai thư mục có file `.bas/.cls/.frm`: danh sách ra đúng Giống / Khác nhau / Chỉ A / Chỉ B.
+- [ ] Cột đầu hiện "Tên file". Với 2 file Excel/CAD hiện "Tên component".
+- [ ] Thư mục có thư mục con chứa file: dòng đỏ cảnh báo cuối thẻ, đọc không bị cắt.
+- [ ] Thư mục chứa `.dvb`/`.xlsm`: các file đó không xuất hiện (đã chốt, không làm).
+- [ ] Màu viền thẻ: thư mục cam, Excel xanh lá, CAD xanh biển, file text tím nhạt.
+- [ ] Nhấp đúp dòng Khác nhau: mở cửa sổ so sánh đúng cặp file; dòng Chỉ A/Chỉ B: xem hiện gì, ghi lại.
+
+### B4. Tick và Xuất HTML
+- [ ] Sync và Compare: bấm dòng bất kỳ (cột nào cũng được) rồi nhấn Space: dòng được tick; nhấn lần nữa thì bỏ tick. Compare: dòng Giống không tick được.
+- [ ] Tick bằng chuột ở cột Chọn, bấm nhanh nhiều dòng: không bị hai lần chạm.
+- [ ] `Chọn file khác nhau` / `Chọn tất cả` / `Bỏ chọn` ở Compare; `Chọn file đã sửa` ở Sync.
+- [ ] Gõ ô tìm làm ẩn dòng đã tick: hiện chữ đỏ "n file đã chọn đang bị ẩn" ở cả hai tab.
+- [ ] `Xuất HTML (n)`: lưu file, mở bằng trình duyệt, kiểm tra mục lục, ⏮ ▲ ▼ ⏭, NavBar, `Ẩn dòng giống nhau`, nền trắng, thanh cuộn ngang.
+
+### B5. Giao diện
+- [ ] Tone Tối: thẻ tím/cam, pill trạng thái, cột Chọn, cảnh báo đỏ, dòng cảnh báo ẩn đều đọc được.
+- [ ] Tiếng Nhật (Cài đặt > Ngôn ngữ > khởi động lại): đi qua Sync, Compare, cửa sổ so sánh, Cài đặt, các hộp thoại. Nhờ người Nhật đọc lại bản dịch (hiện do Claude soạn).
+- [ ] Windows scale 125% và 150%: không cắt chữ ở thẻ (đặc biệt dòng cảnh báo, LastWriteTime), nút, danh sách.
+- [ ] Nhãn góc dưới trái cửa sổ so sánh với tên file tiếng Nhật dài: không mất chữ, có `...` nếu quá dài.
+
+### B6. Nhớ cửa sổ
+- [ ] Đổi kích thước, di chuyển, đóng, mở lại: đúng chỗ. Phóng to rồi đóng, mở lại: phóng to.
+- [ ] Cửa sổ Compare cũng nhớ riêng.
+- [ ] Đang đặt cửa sổ ở màn hình phụ rồi rút màn hình đó, mở lại: cửa sổ vào màn hình còn lại.
+
+### B7. Bản Release một file
+- [ ] Chạy `build_release.bat` (khi VbaSync đang mở: nó tự đóng). Mong đợi: `release\VbaSync.exe` (có thể còn `VbaSync.exe.config`).
+- [ ] Chép `VbaSync.exe` sang máy khác chưa cài gì thêm (có .NET Framework 4.8), mở được, so sánh hai file được (chứng tỏ DiffPlex đã nhúng).
+- [ ] `build.bat` khi VbaSync đang mở: tự đóng, build xong, hỏi mở lại. Thử cả tình huống đang hiện hộp thoại (hỏi buộc đóng Y/N).
+
+### B8. Excel thật (trên bản sao)
+- [ ] File `.xlsm` khóa mật khẩu project: Export, Import hỏi mật khẩu, nhập sai 3 lần thì dừng, không sót `EXCEL.EXE` (kiểm tra Task Manager).
+- [ ] File đang mở trong Excel: báo "File đang được mở ở chương trình khác", không đóng Excel của bạn.
+- [ ] Import có lỗi compile: vẫn lưu, báo lỗi và vị trí; `Khôi phục backup` quay lại được.
+- [ ] Reference MISSING: có hỏi Tiếp tục/Hủy.
+- [ ] Export, Import không đổi gì, Export lại: kết quả giống nhau (trên file thật của bạn, bản sao).
+
+### B9. BricsCAD `.dvb` (trên bản sao)
+- [ ] Export, sửa, Import, Khôi phục backup (đã kiểm chứng ở giai đoạn 6, nên chạy lại sau các thay đổi gần đây).
+- [ ] Chưa kiểm chứng trước đó: compile VBA sau import trên CAD, `.dvb` chỉ đọc, nhiều project cùng tên, project CAD khóa mật khẩu (báo lỗi là đúng).
+
+### B10. Khác
+- [ ] Danh sách Gần đây: bấm ✕ chỉ quên mục, menu vẫn mở; Sync và Compare độc lập.
+- [ ] Nút thùng rác: xóa chọn ở tab đang mở, không đụng file trên đĩa.
+- [ ] Hiệu năng: thư mục vài trăm file, file VBA lớn; ghi lại nếu chậm hoặc treo.

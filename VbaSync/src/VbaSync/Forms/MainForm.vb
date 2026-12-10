@@ -529,6 +529,16 @@ Namespace Forms
                     End If
                 End Sub
             AddHandler _grid.CellValueChanged, AddressOf OnGridCellValueChanged
+            ' Phím Space tick/bỏ tick dòng đang chọn từ bất kỳ cột nào (ở cột Chọn, ô tick tự xử lý)
+            AddHandler _grid.KeyDown,
+                Sub(s, e)
+                    If e.KeyCode <> Keys.Space OrElse e.Control OrElse e.Alt OrElse _busy Then Return
+                    If _grid.CurrentCell Is Nothing OrElse _grid.CurrentCell.ColumnIndex = 0 Then Return
+                    Dim c As DataGridViewCell = _grid.CurrentRow.Cells(0)
+                    c.Value = Not CBool(c.Value)
+                    e.Handled = True
+                    e.SuppressKeyPress = True
+                End Sub
             AddHandler _grid.SelectionChanged, AddressOf OnGridSelectionChanged
             AddHandler _grid.CellPainting, AddressOf OnGridCellPainting
             AddHandler _grid.CellDoubleClick,

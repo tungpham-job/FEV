@@ -283,6 +283,18 @@ Namespace Forms
                     Dim it As CompareItem = If(e.RowIndex >= 0, TryCast(_grid.Rows(e.RowIndex).Tag, CompareItem), Nothing)
                     If it Is Nothing OrElse it.Status = CmpStatus.Same Then e.Cancel = True
                 End Sub
+            ' Phím Space tick/bỏ tick dòng đang chọn từ bất kỳ cột nào (dòng Giống không tick được)
+            AddHandler _grid.KeyDown,
+                Sub(s, e)
+                    If e.KeyCode <> Keys.Space OrElse e.Control OrElse e.Alt OrElse _busy Then Return
+                    If _grid.CurrentCell Is Nothing OrElse _grid.CurrentCell.ColumnIndex = 0 Then Return
+                    Dim it As CompareItem = TryCast(_grid.CurrentRow.Tag, CompareItem)
+                    e.Handled = True
+                    e.SuppressKeyPress = True
+                    If it Is Nothing OrElse it.Status = CmpStatus.Same Then Return
+                    Dim c As DataGridViewCell = _grid.CurrentRow.Cells(0)
+                    c.Value = Not CBool(c.Value)
+                End Sub
             AddHandler _grid.CellValueChanged,
                 Sub(s, e)
                     If _rebuilding OrElse e.RowIndex < 0 OrElse e.ColumnIndex <> 0 Then Return
