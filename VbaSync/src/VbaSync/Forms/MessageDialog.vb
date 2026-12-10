@@ -14,7 +14,7 @@ Namespace Forms
         Private _noAction As DialogResult = DialogResult.OK
         Private _defaultResult As DialogResult = DialogResult.OK
 
-        Public Shared Function Show(owner As IWin32Window, text As String, caption As String,
+        Public Overloads Shared Function Show(owner As IWin32Window, text As String, caption As String,
                                     Optional buttons As MessageBoxButtons = MessageBoxButtons.OK,
                                     Optional icon As MessageBoxIcon = MessageBoxIcon.None,
                                     Optional defaultButton As MessageBoxDefaultButton = MessageBoxDefaultButton.Button1) As DialogResult
