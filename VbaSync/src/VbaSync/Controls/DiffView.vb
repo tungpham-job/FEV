@@ -15,9 +15,9 @@ Namespace Controls
         Public ReadOnly ModIcon As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#6FB3FF", "#1565C0"))
         Public ReadOnly AddIcon As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#6FD68A", "#2E7D32"))
         Public ReadOnly DelIcon As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#FF8A8A", "#C62828"))
-        Public Const IconMod As String = "⇕"
-        Public Const IconAdd As String = "✚"
-        Public Const IconDel As String = "▬"
+        Public Const IconMod As String = "≠"
+        Public Const IconAdd As String = "+"
+        Public Const IconDel As String = "−"
         Public Const IconMov As String = "⇄"
         Public ReadOnly HitBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#6B5B13", "#FFE98A"))
         Public ReadOnly HitCurBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#B36A00", "#FFB347"))
@@ -125,7 +125,7 @@ Namespace Controls
             _code.Dispose()
             _icon.Dispose()
             _code = New Font(_fontName, size)
-            _icon = New Font("Segoe UI Symbol", size * 0.85F)
+            _icon = New Font("Segoe UI Symbol", size * 1.0F, FontStyle.Bold)
             _barW = -1
             _maxW = MeasureWidest()
             UpdateBars()
@@ -141,7 +141,7 @@ Namespace Controls
             _code.Dispose()
             _icon.Dispose()
             _code = New Font(_fontName, _fontSize)
-            _icon = New Font("Segoe UI Symbol", _fontSize * 0.85F)
+            _icon = New Font("Segoe UI Symbol", _fontSize * 1.0F, FontStyle.Bold)
             _bg = AppSettings.ParseColor(s.ActiveStyles(AppSettings.BackgroundKey).Back, Palette.Surface)
             _styles.Clear()
             For Each k As TokenKind In [Enum].GetValues(GetType(TokenKind))
@@ -1071,7 +1071,7 @@ Namespace Controls
                 _count = value
                 Text = If(Loc.IsJa, Loc.T(_label) & "：" & value & " 行", _label & ": " & value & " dòng")
                 Using f As New Font(Loc.FontName, 9.75F)
-                    Width = 26 + TextRenderer.MeasureText(Text, f, Size.Empty, TextFormatFlags.NoPadding).Width + 4
+                    Width = 30 + TextRenderer.MeasureText(Text, f, Size.Empty, TextFormatFlags.NoPadding).Width + 4
                 End Using
                 Invalidate()
             End Set
@@ -1080,17 +1080,17 @@ Namespace Controls
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g As Graphics = e.Graphics
             Using b As New SolidBrush(_fill)
-                g.FillRectangle(b, 0, 2, 16, 16)
+                g.FillRectangle(b, 0, 0, 20, 20)
             End Using
             Using p As New Pen(_edge)
-                g.DrawRectangle(p, 0, 2, 15, 15)
+                g.DrawRectangle(p, 0, 0, 19, 19)
             End Using
-            Using f As New Font("Segoe UI Symbol", 8.0F)
-                TextRenderer.DrawText(g, _glyph, f, New Rectangle(0, 2, 16, 16), _edge,
+            Using f As New Font("Segoe UI Symbol", 11.5F, FontStyle.Bold)
+                TextRenderer.DrawText(g, _glyph, f, New Rectangle(0, 0, 20, 20), _edge,
                                       TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
             End Using
             Using f As New Font(Loc.FontName, 9.75F)
-                TextRenderer.DrawText(g, Text, f, New Rectangle(24, 0, Width - 24, Height), Palette.Muted,
+                TextRenderer.DrawText(g, Text, f, New Rectangle(28, 0, Width - 28, Height), Palette.Muted,
                                       TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
             End Using
         End Sub

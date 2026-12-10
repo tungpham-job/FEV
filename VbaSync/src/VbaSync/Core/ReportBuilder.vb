@@ -91,9 +91,9 @@ Namespace Core
             sb.AppendLine("</section>")
 
             sb.Append("<section class=""stats"">")
-            sb.Append("<span class=""s mod""><i>⇕</i>").Append(mod0).Append(" ").Append(T("Đã sửa")).Append("</span>")
-            sb.Append("<span class=""s add""><i>✚</i>").Append(add0).Append(" ").Append(T("Thêm")).Append("</span>")
-            sb.Append("<span class=""s del""><i>▬</i>").Append(del0).Append(" ").Append(T("Xóa")).Append("</span>")
+            sb.Append("<span class=""s mod""><i>≠</i>").Append(mod0).Append(" ").Append(T("Đã sửa")).Append("</span>")
+            sb.Append("<span class=""s add""><i>+</i>").Append(add0).Append(" ").Append(T("Thêm")).Append("</span>")
+            sb.Append("<span class=""s del""><i>−</i>").Append(del0).Append(" ").Append(T("Xóa")).Append("</span>")
             sb.Append("<span class=""s mov""><i>⇄</i>").Append(mov0).Append(" ").Append(T("Di chuyển")).AppendLine("</span></section>")
 
             If files.Count > 1 Then
@@ -177,11 +177,11 @@ Namespace Core
             Dim lc As String = "", rc As String = "", li As String = "", ri As String = ""
             Select Case r.Kind
                 Case RowKind.Modified
-                    lc = "mod" : rc = "mod" : li = "⇕" : ri = "⇕"
+                    lc = "mod" : rc = "mod" : li = "≠" : ri = "≠"
                 Case RowKind.Added
-                    lc = "pad" : rc = "add" : ri = "✚"
+                    lc = "pad" : rc = "add" : ri = "+"
                 Case RowKind.Deleted
-                    lc = "del" : rc = "pad" : li = "▬"
+                    lc = "del" : rc = "pad" : li = "−"
                 Case RowKind.Moved
                     If r.OldNo > 0 Then
                         lc = "mov" : li = "⇄" : rc = "pad"
