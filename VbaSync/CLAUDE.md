@@ -155,4 +155,4 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 
 Sau này (chưa làm): nhiều file cùng lúc, kiểm tra References bị thiếu, commit Git.
 
-- v7.25 màu trạng thái: Đã sửa vàng nghệ (#7A5200 trên #FCEBB0), Mới xanh lá (#14653C trên #DDF3E6), Xung đột giữ đỏ; tab Compare: cột "Trạng thái" (trước là Kết quả), Khác nhau vàng nghệ, Chỉ có ở A xanh lá, Chỉ có ở B xanh dương.
+- v7.25 màu trạng thái: Đã sửa hổ phách (v7.26: #A86200 trên #FFE9B8, tone Tối #FFB224 trên #4F3A0C), Mới xanh lá (#14653C trên #DDF3E6), Xung đột giữ đỏ; tab Compare: cột "Trạng thái" (trước là Kết quả), Khác nhau vàng nghệ, Chỉ có ở A xanh lá, Chỉ có ở B xanh dương.
