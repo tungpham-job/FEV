@@ -95,7 +95,7 @@ Namespace Core
         <ScriptIgnore>
         Public ReadOnly Property PresetName As String
             Get
-                Return If(IsDark, "Giống VS Code (mặc định)", "Giống VBA Editor (mặc định)")
+                Return If(IsDark, VsCodeDark, VsCodeLight)
             End Get
         End Property
 
@@ -138,38 +138,41 @@ Namespace Core
             Return DefaultStyle(key, IsDark)
         End Function
 
-        Public Const GitHubLight As String = "GitHub Light"
-        Public Const GitHubDark As String = "GitHub Dark"
+        Public Const VsCodeLight As String = "VS Code Light"
+        Public Const VsCodeDark As String = "VS Code Dark"
 
-        ''' <summary>Tên các bộ màu có sẵn của tone: bộ mặc định trước, rồi các bộ thêm.</summary>
+        ''' <summary>Tên các bộ màu có sẵn của tone, theo thứ tự hiện trong danh sách. Bộ đầu tiên (VS Code) là mặc định khi Đặt lại.</summary>
         Public Shared Function PresetNames(dark As Boolean) As String()
-            Return If(dark, New String() {"Giống VS Code (mặc định)", GitHubDark}, New String() {"Giống VBA Editor (mặc định)", GitHubLight})
+            Return If(dark, New String() {VsCodeDark, "GitHub Dark", "Night Owl", "Ayu Mirage"},
+                      New String() {VsCodeLight, "GitHub Light", "Solarized Light", "Gruvbox Light"})
         End Function
 
-        ''' <summary>Màu một thành phần của bộ màu có sẵn; tên không biết thì trả về màu mặc định của tone.</summary>
+        ''' <summary>Màu của các bộ có sẵn (trừ VS Code, lấy từ DefaultStyle): chữ, nền, từ khóa, chú thích, chuỗi, số, chỉ thị.</summary>
+        Private Shared Function PresetColors(name As String) As String()
+            Select Case name
+                Case "GitHub Light" : Return New String() {"#24292F", "#FFFFFF", "#CF222E", "#6E7781", "#0A3069", "#0550AE", "#8250DF"}
+                Case "Solarized Light" : Return New String() {"#657B83", "#FDF6E3", "#859900", "#93A1A1", "#2AA198", "#D33682", "#CB4B16"}
+                Case "Gruvbox Light" : Return New String() {"#3C3836", "#FBF1C7", "#9D0006", "#928374", "#79740E", "#8F3F71", "#427B58"}
+                Case "GitHub Dark" : Return New String() {"#C9D1D9", "#0D1117", "#FF7B72", "#8B949E", "#A5D6FF", "#79C0FF", "#D2A8FF"}
+                Case "Night Owl" : Return New String() {"#D6DEEB", "#011627", "#C792EA", "#637777", "#ECC48D", "#F78C6C", "#7FDBCA"}
+                Case "Ayu Mirage" : Return New String() {"#CCCAC2", "#1F2430", "#FFAD66", "#707A8C", "#D5FF80", "#DFBFFF", "#73D0FF"}
+                Case Else : Return Nothing
+            End Select
+        End Function
+
+        ''' <summary>Màu một thành phần của bộ màu có sẵn; VS Code (và tên không biết) trả về màu mặc định của tone.</summary>
         Public Shared Function PresetStyle(name As String, key As String, dark As Boolean) As TokenStyle
-            If name = GitHubLight Then
-                Select Case key
-                    Case "Keyword" : Return New TokenStyle With {.Fore = "#CF222E"}
-                    Case "Comment" : Return New TokenStyle With {.Fore = "#6E7781"}
-                    Case "String" : Return New TokenStyle With {.Fore = "#0A3069"}
-                    Case "Number" : Return New TokenStyle With {.Fore = "#0550AE"}
-                    Case "Directive" : Return New TokenStyle With {.Fore = "#8250DF"}
-                    Case BackgroundKey : Return New TokenStyle With {.Fore = "#24292F", .Back = "#FFFFFF"}
-                    Case Else : Return New TokenStyle With {.Fore = "#24292F"}
-                End Select
-            ElseIf name = GitHubDark Then
-                Select Case key
-                    Case "Keyword" : Return New TokenStyle With {.Fore = "#FF7B72"}
-                    Case "Comment" : Return New TokenStyle With {.Fore = "#8B949E"}
-                    Case "String" : Return New TokenStyle With {.Fore = "#A5D6FF"}
-                    Case "Number" : Return New TokenStyle With {.Fore = "#79C0FF"}
-                    Case "Directive" : Return New TokenStyle With {.Fore = "#D2A8FF"}
-                    Case BackgroundKey : Return New TokenStyle With {.Fore = "#C9D1D9", .Back = "#0D1117"}
-                    Case Else : Return New TokenStyle With {.Fore = "#C9D1D9"}
-                End Select
-            End If
-            Return DefaultStyle(key, dark)
+            Dim c As String() = PresetColors(name)
+            If c Is Nothing Then Return DefaultStyle(key, dark)
+            Select Case key
+                Case "Keyword" : Return New TokenStyle With {.Fore = c(2)}
+                Case "Comment" : Return New TokenStyle With {.Fore = c(3)}
+                Case "String" : Return New TokenStyle With {.Fore = c(4)}
+                Case "Number" : Return New TokenStyle With {.Fore = c(5)}
+                Case "Directive" : Return New TokenStyle With {.Fore = c(6)}
+                Case BackgroundKey : Return New TokenStyle With {.Fore = c(0), .Back = c(1)}
+                Case Else : Return New TokenStyle With {.Fore = c(0)}
+            End Select
         End Function
 
         ''' <summary>Áp một bộ màu có sẵn lên tone đang chọn.</summary>

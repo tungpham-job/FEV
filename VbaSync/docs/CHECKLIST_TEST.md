@@ -116,3 +116,7 @@ Chưa tự test được (lý do):
 - [ ] Tone Tối, cửa sổ Compare, Ctrl+F: kết quả hiện tại có viền cam và chữ code đọc được (chưa chụp thử cửa sổ này).
 - [ ] Hộp thoại Xác nhận import ở tone Tối và Sáng: ô Ghi chú có viền đồng bộ với các ô khác.
 - [ ] Cài đặt, Giao diện code: danh sách Bộ màu có sẵn có 2 mục theo tone; chọn GitHub Light / GitHub Dark thì khung xem trước và khung Compare đổi màu; chỉnh tay một màu thì ô hiện Tùy chỉnh; bấm Lưu rồi mở lại Compare thấy đúng màu.
+
+### B15. Bộ màu có sẵn 4 kiểu mỗi tone (v7.41)
+- [ ] Tone Sáng: menu Bộ màu có sẵn đúng thứ tự VS Code Light, GitHub Light, Solarized Light, Gruvbox Light; tone Tối: VS Code Dark, GitHub Dark, Night Owl, Ayu Mirage. Chọn từng bộ: khung xem trước đổi màu; Lưu rồi mở Compare thấy đúng màu.
+- [ ] Khôi phục mặc định: Sáng về VS Code Light, Tối về VS Code Dark.
