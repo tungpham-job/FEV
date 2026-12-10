@@ -29,6 +29,7 @@ Namespace Forms
         Private _pageGeneral As Panel
         Private _pageColor As Panel
         Private _numKeep As NumericUpDown
+        Private _numRecent As NumericUpDown
         Private _dropPreset As DropBox
         Private _list As ListBox
         Private _dropFore As DropBox
@@ -143,6 +144,27 @@ Namespace Forms
 
         Private Const ControlX As Integer = 216
 
+        Private Function NewNumberBox(box As Panel) As NumericUpDown
+            Dim n As New NumericUpDown() With {.Minimum = 1, .Maximum = 50, .BorderStyle = BorderStyle.None, .Font = New Font(Loc.FontName, 10.5F), .Width = 100,
+                .BackColor = Palette.Surface, .ForeColor = Palette.Ink}
+            n.Location = New Point(8, (box.Height - n.Height) \ 2)
+            box.Controls.Add(n)
+            Return n
+        End Function
+
+        Private Sub PaintNumberBox(sender As Object, e As PaintEventArgs)
+            Dim box As Panel = DirectCast(sender, Panel)
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias
+            Using path As GraphicsPath = Palette.RoundRect(New Rectangle(0, 0, box.Width - 1, box.Height - 1), 6)
+                Using b As New SolidBrush(Palette.Surface)
+                    e.Graphics.FillPath(b, path)
+                End Using
+                Using pn As New Pen(Palette.BtnBorder)
+                    e.Graphics.DrawPath(pn, path)
+                End Using
+            End Using
+        End Sub
+
         Private Sub BuildGeneralPage()
             _pageGeneral = New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
             Dim y As Integer = 8
@@ -156,7 +178,7 @@ Namespace Forms
             _langVn = NewToggle(ToggleKind.FlagVn, ControlX, ty, "Tiếng Việt")
             _langJa = NewToggle(ToggleKind.FlagJp, ControlX + 62, ty, "日本語")
             ty = y + 20
-            y = AddRow(y, "Số bản backup giữ lại", True)
+            y = AddRow(y, "Số bản backup giữ lại", False)
             ' Khung 116x38 (bằng hai nút cờ); ô số không viền nằm giữa khung
             Dim box As New Panel() With {.Location = New Point(ControlX, ty), .Size = New Size(116, 38), .BackColor = Color.Transparent}
             AddHandler box.Paint, Sub(s, e)
@@ -170,11 +192,14 @@ Namespace Forms
                                           End Using
                                       End Using
                                   End Sub
-            _numKeep = New NumericUpDown() With {.Minimum = 1, .Maximum = 50, .BorderStyle = BorderStyle.None, .Font = New Font(Loc.FontName, 10.5F), .Width = 100,
-                .BackColor = Palette.Surface, .ForeColor = Palette.Ink}
-            _numKeep.Location = New Point(8, (box.Height - _numKeep.Height) \ 2)
-            box.Controls.Add(_numKeep)
+            _numKeep = NewNumberBox(box)
             _pageGeneral.Controls.Add(box)
+            ty = y + 20
+            y = AddRow(y, "Lịch sử file gần đây (tối đa)", True)
+            Dim box2 As New Panel() With {.Location = New Point(ControlX, ty), .Size = New Size(116, 38), .BackColor = Color.Transparent}
+            AddHandler box2.Paint, AddressOf PaintNumberBox
+            _numRecent = NewNumberBox(box2)
+            _pageGeneral.Controls.Add(box2)
             _panel.Controls.Add(_pageGeneral)
 
             AddHandler _toneLight.Click, Sub()
@@ -287,6 +312,7 @@ Namespace Forms
         Private Sub RefreshAll()
             _loading = True
             _numKeep.Value = _work.BackupKeep
+            _numRecent.Value = _work.RecentKeep
             _toneLight.Selected = (_work.Theme <> "Dark")
             _toneDark.Selected = (_work.Theme = "Dark")
             _langVn.Selected = (_work.Language <> "ja")
@@ -436,7 +462,7 @@ Namespace Forms
         End Sub
 
         Private Sub ResetAll()
-            If MessageDialog.Show(Me, "Đưa mọi cài đặt (tone màu, ngôn ngữ, màu code, font, số bản backup) về mặc định?" & vbCrLf &
+            If MessageDialog.Show(Me, "Đưa mọi cài đặt (tone màu, ngôn ngữ, màu code, font, số bản backup, lịch sử gần đây) về mặc định?" & vbCrLf &
                                   "Thay đổi chỉ có hiệu lực sau khi bấm Lưu.", "Khôi phục mặc định",
                                   MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return
             _work.ResetAll()
@@ -445,6 +471,7 @@ Namespace Forms
 
         Private Sub SaveAndClose()
             _work.BackupKeep = CInt(_numKeep.Value)
+            _work.RecentKeep = CInt(_numRecent.Value)
             AppSettings.Current = _work
             _work.Save()
             AppData.Log("Đã lưu cài đặt")

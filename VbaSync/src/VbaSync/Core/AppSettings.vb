@@ -36,6 +36,8 @@ Namespace Core
         ''' <summary>"vi" hoặc "ja".</summary>
         Public Property Language As String = "vi"
         Public Property BackupKeep As Integer = 10
+        ''' <summary>Số mục tối đa của mỗi danh sách Gần đây (1–50).</summary>
+        Public Property RecentKeep As Integer = 10
         Public Property FontName As String = "Consolas"
         Public Property FontSize As Double = 10.0
         ''' <summary>Cửa sổ Compare: các ô Bỏ qua (nhớ lần chọn gần nhất).</summary>
@@ -156,6 +158,7 @@ Namespace Core
             Theme = "Light"
             Language = "vi"
             BackupKeep = 10
+            RecentKeep = 10
             FontName = "Consolas"
             FontSize = 10.0
             Styles = New Dictionary(Of String, TokenStyle)
@@ -174,6 +177,7 @@ Namespace Core
             If Theme <> "Dark" Then Theme = "Light"
             If Language <> "ja" Then Language = "vi"
             BackupKeep = Math.Max(1, Math.Min(50, BackupKeep))
+            RecentKeep = Math.Max(1, Math.Min(50, RecentKeep))
             FontSize = Math.Max(7.0, Math.Min(24.0, FontSize))
             If String.IsNullOrWhiteSpace(FontName) Then FontName = "Consolas"
         End Sub

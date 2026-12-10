@@ -42,7 +42,11 @@ Namespace Core
     End Class
 
     Public Class RecentList
-        Private Const MaxItems As Integer = 10
+        Private Shared ReadOnly Property MaxItems As Integer
+            Get
+                Return AppSettings.Current.RecentKeep
+            End Get
+        End Property
 
         Public Property Pairs As New List(Of RecentPair)
 
@@ -62,6 +66,7 @@ Namespace Core
                     Dim r As RecentList = New JavaScriptSerializer().Deserialize(Of RecentList)(File.ReadAllText(path, Encoding.UTF8))
                     If r IsNot Nothing AndAlso r.Pairs IsNot Nothing Then
                         r._fileName = fileName
+                        If r.Pairs.Count > MaxItems Then r.Pairs.RemoveRange(MaxItems, r.Pairs.Count - MaxItems)
                         Return r
                     End If
                 End If
