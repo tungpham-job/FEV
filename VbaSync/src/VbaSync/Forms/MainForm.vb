@@ -92,6 +92,7 @@ Namespace Forms
             ClientSize = New Size(1200, 760)
             MinimumSize = New Size(1000, 600)
             StartPosition = FormStartPosition.CenterScreen
+            WindowMemory.Restore(Me, AppSettings.Current.MainBounds, AppSettings.Current.MainMaximized)
             Padding = New Padding(22, 18, 22, 18)
 
             BuildUi()
@@ -1249,6 +1250,12 @@ Namespace Forms
             If _busy OrElse _comparePanel.IsBusy Then
                 e.Cancel = True
                 SetMessage("Đang xử lý, vui lòng đợi xong rồi đóng", True)
+            Else
+                Dim max As Boolean
+                Dim st As AppSettings = AppSettings.Current
+                st.MainBounds = WindowMemory.Capture(Me, max)
+                st.MainMaximized = max
+                st.Save()
             End If
             MyBase.OnFormClosing(e)
         End Sub
@@ -1458,10 +1465,14 @@ Namespace Forms
             Dim anchor As Rectangle = Bounds
             dlg.ShowInTaskbar = True
             dlg.StartPosition = FormStartPosition.Manual
-            Dim wa As Rectangle = Screen.FromRectangle(anchor).WorkingArea
-            Dim x As Integer = anchor.Left + (anchor.Width - dlg.Width) \ 2
-            Dim y As Integer = anchor.Top + (anchor.Height - dlg.Height) \ 2
-            dlg.Location = New Point(Math.Max(wa.Left, Math.Min(x, wa.Right - dlg.Width)), Math.Max(wa.Top, Math.Min(y, wa.Bottom - dlg.Height)))
+            ' Đã nhớ vị trí lần trước (CompareForm tự áp) thì giữ nguyên, chưa thì căn giữa cửa sổ chính
+            Dim cf As CompareForm = TryCast(dlg, CompareForm)
+            If cf Is Nothing OrElse Not cf.PositionRestored Then
+                Dim wa As Rectangle = Screen.FromRectangle(anchor).WorkingArea
+                Dim x As Integer = anchor.Left + (anchor.Width - dlg.Width) \ 2
+                Dim y As Integer = anchor.Top + (anchor.Height - dlg.Height) \ 2
+                dlg.Location = New Point(Math.Max(wa.Left, Math.Min(x, wa.Right - dlg.Width)), Math.Max(wa.Top, Math.Min(y, wa.Bottom - dlg.Height)))
+            End If
             Dim off As Integer = 1
             DwmSetWindowAttribute(Handle, 3, off, 4)
             dlg.Opacity = 0

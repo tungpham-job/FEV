@@ -50,6 +50,11 @@ Namespace Core
         Public Property SyncDir As String = ""
         Public Property CompareFileA As String = ""
         Public Property CompareFileB As String = ""
+        ''' <summary>Vị trí và kích thước cửa sổ lần dùng trước, dạng "x,y,w,h" (rỗng = chưa nhớ).</summary>
+        Public Property MainBounds As String = ""
+        Public Property MainMaximized As Boolean
+        Public Property CompareBounds As String = ""
+        Public Property CompareMaximized As Boolean
         ''' <summary>Màu code khi tone Sáng.</summary>
         Public Property Styles As New Dictionary(Of String, TokenStyle)
         ''' <summary>Màu code khi tone Tối.</summary>

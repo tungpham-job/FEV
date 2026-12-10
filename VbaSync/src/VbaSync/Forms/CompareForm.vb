@@ -89,6 +89,7 @@ Namespace Forms
             ClientSize = New Size(1280, 760)
             MinimumSize = New Size(1000, 600)
             StartPosition = FormStartPosition.CenterParent
+            PositionRestored = WindowMemory.Restore(Me, AppSettings.Current.CompareBounds, AppSettings.Current.CompareMaximized)
             ShowInTaskbar = False
             Padding = New Padding(22, 18, 22, 18)
 
@@ -585,12 +586,20 @@ Namespace Forms
             LoadLive(True)
         End Sub
 
+        ''' <summary>True nếu vị trí và kích thước đã được áp từ lần dùng trước.</summary>
+        Public Property PositionRestored As Boolean
+
         Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
             If _busy Then
                 e.Cancel = True
                 SetMessage("Đang đọc file VBA, vui lòng đợi xong rồi đóng", True)
                 Return
             End If
+            Dim max As Boolean
+            Dim st As AppSettings = AppSettings.Current
+            st.CompareBounds = WindowMemory.Capture(Me, max)
+            st.CompareMaximized = max
+            st.Save()
             MyBase.OnFormClosing(e)
         End Sub
 
