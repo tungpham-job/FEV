@@ -407,10 +407,20 @@ Namespace Forms
                 Sub() ChooseFile(isA))
             menu.Show(anchor, New Point(anchor.Width - Math.Max(menu.Width, 280), anchor.Height + 4))
         End Sub
+        ''' <summary>Bộ lọc hộp thoại chọn file: tất cả loại hỗ trợ, file VBA, file text, mọi file.</summary>
+        Private Shared Function FileFilter() As String
+            Const vba As String = "*.xlsm;*.xlam;*.dvb"
+            Dim txt As String = CompareService.TextPattern()
+            Return Loc.T("File hỗ trợ") & " (" & vba & ";" & txt & ")|" & vba & ";" & txt & "|" &
+                   Loc.T("File VBA") & " (" & vba & ")|" & vba & "|" &
+                   Loc.T("File text") & " (" & txt & ")|" & txt & "|" &
+                   Loc.T("Tất cả file") & "|*.*"
+        End Function
+
         Private Sub ChooseFile(isA As Boolean)
             Using dlg As New OpenFileDialog() With {
                 .Title = Loc.T("Chọn file"),
-                .Filter = Loc.T("File hỗ trợ (*.xlsm;*.xlam;*.dvb;*.txt;*.bas;*.frm;*.cls)|*.xlsm;*.xlam;*.dvb;*.txt;*.bas;*.frm;*.cls|File VBA (*.xlsm;*.xlam;*.dvb)|*.xlsm;*.xlam;*.dvb|File text (*.txt;*.bas;*.frm;*.cls)|*.txt;*.bas;*.frm;*.cls|Tất cả file|*.*")
+                .Filter = FileFilter()
             }
                 Dim cur As String = If(isA, _fileA, _fileB)
                 If cur.Length > 0 Then dlg.InitialDirectory = IO.Path.GetDirectoryName(cur)
@@ -433,12 +443,12 @@ Namespace Forms
 
         Private Sub SetFile(path As String, isA As Boolean)
             If Not CompareService.IsSupported(path) Then
-                SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .dvb, .txt, .bas, .frm và .cls", True)
+                SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .dvb và file text (txt, csv, bas, lsp, json...)", True)
                 Return
             End If
             Dim other As String = If(isA, _fileB, _fileA)
             If other.Length > 0 AndAlso Not CompareService.Compatible(path, other) Then
-                SetMessage("Hai file phải cùng loại: .xlsm/.xlam, .dvb, hoặc cùng đuôi .txt/.bas/.frm/.cls", True)
+                SetMessage("Hai file phải cùng loại: .xlsm/.xlam, .dvb, hoặc file text cùng đuôi", True)
                 Return
             End If
             If isA Then _fileA = path Else _fileB = path

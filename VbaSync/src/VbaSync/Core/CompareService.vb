@@ -39,12 +39,22 @@ Namespace Core
             Return IO.Path.GetExtension(path).ToLowerInvariant()
         End Function
 
-        ''' <summary>File text thường (.txt, .bas, .frm, .cls): so sánh trực tiếp nội dung, không cần mở Excel/CAD.</summary>
-        Public Shared Function IsText(path As String) As Boolean
-            Dim e As String = Ext(path)
-            Return e = ".txt" OrElse e = ".bas" OrElse e = ".frm" OrElse e = ".cls"
+        ''' <summary>Đuôi file text so sánh trực tiếp (không cần mở Excel/CAD) và tên loại hiển thị ở cột Loại.</summary>
+        Private Shared ReadOnly TextTypes As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase) From {
+            {".txt", "Text"}, {".csv", "CSV"}, {".bas", "Module"}, {".cls", "Class"}, {".frm", "UserForm"},
+            {".lsp", "AutoLISP"}, {".scr", "Script"}, {".dcl", "DCL"}, {".dxf", "DXF"}, {".vbs", "VBScript"}, {".hta", "HTA"},
+            {".json", "JSON"}, {".xml", "XML"}, {".ini", "INI"}, {".md", "Markdown"}, {".log", "Log"},
+            {".sql", "SQL"}, {".bat", "Batch"}, {".ps1", "PowerShell"}
+        }
+
+        ''' <summary>Mẫu lọc cho hộp thoại chọn file, ví dụ "*.txt;*.csv;...".</summary>
+        Public Shared Function TextPattern() As String
+            Return String.Join(";", TextTypes.Keys.Select(Function(k) "*" & k))
         End Function
 
+        Public Shared Function IsText(path As String) As Boolean
+            Return TextTypes.ContainsKey(Ext(path))
+        End Function
         Public Shared Function IsVbaFile(path As String) As Boolean
             Dim e As String = Ext(path)
             Return e = ".xlsm" OrElse e = ".xlam" OrElse e = ".dvb"
@@ -61,14 +71,9 @@ Namespace Core
         End Function
 
         Private Shared Function TextTypeName(path As String) As String
-            Select Case Ext(path)
-                Case ".bas" : Return "Module"
-                Case ".cls" : Return "Class"
-                Case ".frm" : Return "UserForm"
-                Case Else : Return "Text"
-            End Select
+            Dim n As String = Nothing
+            Return If(TextTypes.TryGetValue(Ext(path), n), n, "Text")
         End Function
-
         Private Shared Function RunText(fileA As String, fileB As String) As List(Of CompareItem)
             Dim ta As String = Normalizer.ReadNormalized(fileA)
             Dim tb As String = Normalizer.ReadNormalized(fileB)
