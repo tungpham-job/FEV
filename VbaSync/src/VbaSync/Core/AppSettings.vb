@@ -144,7 +144,7 @@ Namespace Core
         ''' <summary>Tên các bộ màu có sẵn của tone, theo thứ tự hiện trong danh sách. Bộ đầu tiên (VS Code) là mặc định khi Đặt lại.</summary>
         Public Shared Function PresetNames(dark As Boolean) As String()
             Return If(dark, New String() {VsCodeDark, "GitHub Dark", "Night Owl", "Ayu Mirage"},
-                      New String() {VsCodeLight, "GitHub Light", "Solarized Light", "Gruvbox Light"})
+                      New String() {VsCodeLight, "GitHub Light", "Xcode Light", "Solarized Light"})
         End Function
 
         ''' <summary>Màu của các bộ có sẵn (trừ VS Code, lấy từ DefaultStyle): chữ, nền, từ khóa, chú thích, chuỗi, số, chỉ thị.</summary>
@@ -152,7 +152,7 @@ Namespace Core
             Select Case name
                 Case "GitHub Light" : Return New String() {"#24292F", "#FFFFFF", "#CF222E", "#6E7781", "#0A3069", "#0550AE", "#8250DF"}
                 Case "Solarized Light" : Return New String() {"#657B83", "#FDF6E3", "#859900", "#93A1A1", "#2AA198", "#D33682", "#CB4B16"}
-                Case "Gruvbox Light" : Return New String() {"#3C3836", "#FBF1C7", "#9D0006", "#928374", "#79740E", "#8F3F71", "#427B58"}
+                Case "Xcode Light" : Return New String() {"#000000", "#FFFFFF", "#AD3DA4", "#5D6C79", "#D12F1B", "#272AD8", "#78492A"}
                 Case "GitHub Dark" : Return New String() {"#C9D1D9", "#0D1117", "#FF7B72", "#8B949E", "#A5D6FF", "#79C0FF", "#D2A8FF"}
                 Case "Night Owl" : Return New String() {"#D6DEEB", "#011627", "#C792EA", "#637777", "#ECC48D", "#F78C6C", "#7FDBCA"}
                 Case "Ayu Mirage" : Return New String() {"#CCCAC2", "#1F2430", "#FFAD66", "#707A8C", "#D5FF80", "#DFBFFF", "#73D0FF"}
