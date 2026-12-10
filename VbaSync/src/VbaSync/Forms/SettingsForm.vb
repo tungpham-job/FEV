@@ -6,7 +6,7 @@ Imports VbaSync.Core
 
 Namespace Forms
 
-    ''' <summary>Cài đặt: tab Chung (số bản backup) và tab Màu code (màu cú pháp, font trong cửa sổ Compare).</summary>
+    ''' <summary>Cài đặt: tab Chung (số bản backup) và tab Giao diện code (màu cú pháp, font trong cửa sổ Compare).</summary>
     Public Class SettingsForm
         Inherits Form
 
@@ -63,7 +63,7 @@ Namespace Forms
             MinimizeBox = False
             ShowInTaskbar = False
             StartPosition = FormStartPosition.CenterParent
-            ClientSize = New Size(860, 600)
+            ClientSize = New Size(888, 600)
 
             BuildUi()
             Loc.Apply(Me)
@@ -96,10 +96,10 @@ Namespace Forms
             _lblSub = NewLabel("", 22, 46, Palette.Muted, 9.0F)
             Controls.Add(_lblSub)
 
-            _panel = New RoundPanel() With {.Location = New Point(142, 72), .Size = New Size(696, 460)}
+            _panel = New RoundPanel() With {.Location = New Point(171, 72), .Size = New Size(696, 460)}
             Controls.Add(_panel)
-            _btnTabGeneral = New SideTab("Chung") With {.Bounds = New Rectangle(22, 82, 121, 40)}
-            _btnTabColor = New SideTab("Màu code") With {.Bounds = New Rectangle(22, 124, 121, 40)}
+            _btnTabGeneral = New SideTab("Chung") With {.Bounds = New Rectangle(22, 82, 150, 40)}
+            _btnTabColor = New SideTab("Giao diện code") With {.Bounds = New Rectangle(22, 124, 150, 40)}
             Controls.Add(_btnTabGeneral)
             Controls.Add(_btnTabColor)
             _btnTabGeneral.BringToFront()
@@ -116,7 +116,7 @@ Namespace Forms
             Dim cancel As RoundButton = NewButton("Hủy")
             save.Width = Math.Max(save.Width, 80)
             cancel.Width = Math.Max(cancel.Width, 80)
-            save.Location = New Point(838 - save.Width, 548)
+            save.Location = New Point(866 - save.Width, 548)
             cancel.Location = New Point(save.Left - 8 - cancel.Width, 548)
             Controls.Add(reset)
             Controls.Add(cancel)

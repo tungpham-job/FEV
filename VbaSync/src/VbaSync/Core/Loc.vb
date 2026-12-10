@@ -401,7 +401,7 @@ Namespace Core
 
             ' ===== Cài đặt =====
             Add("Chung", "一般")
-            Add("Màu code", "コードの色")
+            Add("Giao diện code", "コードの外観")
             Add("Khôi phục mặc định", "既定に戻す")
             Add("Lưu", "保存")
             Add("Hủy", "キャンセル")
