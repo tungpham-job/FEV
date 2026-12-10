@@ -418,7 +418,7 @@ Namespace Forms
                 Case CmpStatus.Different : Return Loc.T("Khác nhau")
                 Case CmpStatus.OnlyA : Return Loc.T("Chỉ có ở A")
                 Case CmpStatus.OnlyB : Return Loc.T("Chỉ có ở B")
-                Case Else : Return Loc.T("Giống")
+                Case Else : Return Loc.T("Giống nhau")
             End Select
         End Function
 

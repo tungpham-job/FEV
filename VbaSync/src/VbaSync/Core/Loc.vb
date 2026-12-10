@@ -179,7 +179,7 @@ Namespace Core
             Add("Dòng A", "行数A")
             Add("Dòng B", "行数B")
             Add("Khác nhau", "差異あり")
-            Add("Giống", "同一")
+            Add("Giống nhau", "同一")
             Add("Chỉ có ở A", "Aのみ")
             Add("Chỉ có ở B", "Bのみ")
             Add("Chỉ A", "Aのみ")
@@ -323,6 +323,8 @@ Namespace Core
 
             ' ===== Cửa sổ so sánh =====
             Add("Compare", "比較")
+            Add("Sync mode", "同期モード")
+            Add("Compare mode", "比較モード")
             Add("Đầu", "先頭")
             Add("Trước", "前へ")
             Add("Sau", "次へ")
