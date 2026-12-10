@@ -345,6 +345,7 @@ Namespace Core
             Add("Chỉ nhận một file mỗi lần thả", "一度にドロップできるファイルは1つだけです")
             Add("Hãy thả một file, không phải thư mục", "フォルダーではなくファイルをドロップしてください")
             Add("Hãy thả một thư mục", "フォルダーをドロップしてください")
+            Add("Phiên bản", "バージョン")
             Add("Xóa chọn (bỏ file đang chọn ở các thẻ)", "選択を解除（カードで選択中のファイルを外す）")
             Add("Đã bỏ chọn file và thư mục ở tab Sync", "Syncタブのファイルとフォルダーの選択を解除しました")
             Add("Đã bỏ chọn hai file ở tab Compare", "Compareタブの2つのファイルの選択を解除しました")
