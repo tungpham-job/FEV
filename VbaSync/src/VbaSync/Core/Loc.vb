@@ -233,6 +233,7 @@ Namespace Core
             Add("Xem log", "ログを表示")
             Add("Gần đây", "最近使用")
             Add("Chọn khác...", "その他を選択...")
+            Add("Xem Summary", "サマリーを見る")
             Add("Ghi chú cho bản backup (tùy chọn)", "バックアップのメモ（任意）")
             Add("An toàn", "安全")
             Add("Lý do", "理由")

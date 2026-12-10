@@ -1,4 +1,4 @@
-# Checklist kiểm tra VbaSync (v7.35)
+﻿# Checklist kiểm tra VbaSync (v7.35)
 
 Chỉ test trên bản sao file Excel/CAD, không bao giờ trên file gốc.
 
@@ -108,5 +108,5 @@ Chưa tự test được (lý do):
 ### B13. summary.txt và hộp thoại Khôi phục (v7.39)
 - [ ] Import có tick Backup: hộp thoại có ô Ghi chú; nhập ghi chú, Có. Mở `.vbasync_backup\<ngày giờ>\summary.txt` bằng Notepad: đủ ghi chú, danh sách file, dòng Kết quả.
 - [ ] Import lỗi hoặc hủy giữa chừng (ví dụ nhấn Hủy ở hộp thoại mật khẩu): summary ghi Lỗi / Hủy giữa chừng.
-- [ ] Khôi phục backup: cột Lý do, Ghi chú, Kết quả đúng; chọn dòng thì khung dưới hiện chi tiết; sau khi khôi phục có thêm bản An toàn ghi `Trước khi khôi phục bản ...`.
+- [ ] Khôi phục backup: cột Lý do, Ghi chú, Kết quả đúng; nút Xem Summary mở đúng summary.txt của dòng đang chọn (mờ ở bản cũ không có summary); sau khi khôi phục có thêm bản An toàn ghi `Trước khi khôi phục bản ...`.
 - [ ] Tone Tối và tiếng Nhật: hộp thoại xác nhận và Khôi phục đọc được, ô ghi chú đúng màu.
