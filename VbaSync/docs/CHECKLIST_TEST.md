@@ -93,3 +93,9 @@ Chưa tự test được (lý do):
 - [ ] Danh sách Gần đây: bấm ✕ chỉ quên mục, menu vẫn mở; Sync và Compare độc lập.
 - [ ] Nút thùng rác: xóa chọn ở tab đang mở, không đụng file trên đĩa.
 - [ ] Hiệu năng: thư mục vài trăm file, file VBA lớn; ghi lại nếu chậm hoặc treo.
+
+### B11. Gần đây theo cặp (v7.37)
+- [ ] Sync: thả file chưa từng dùng: thẻ phải trống, dòng gợi ý `Bấm Đổi rồi chọn Mặc định...`; Đổi (thẻ phải) > `Mặc định` điền `src\<tên file>` cạnh file.
+- [ ] Sync: Export/Import một cặp, thả lại file đó: thẻ phải tự nạp thư mục đã nhớ. Menu Đổi ở hai thẻ giống nhau, nhãn [Excel]/[CAD] có màu, ✕ xóa nguyên cặp.
+- [ ] Compare: chọn hai file rồi chưa So sánh: Gần đây chưa có cặp; bấm So sánh: có cặp A ⇄ B; chọn cặp từ menu nạp cả hai thẻ; ✕ xóa nguyên cặp; mục lẻ cũ biến mất.
+- [ ] Menu ở tone Tối: nhãn màu đọc được.

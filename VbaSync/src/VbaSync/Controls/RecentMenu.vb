@@ -7,6 +7,9 @@ Namespace Controls
     Friend Class RecentEntry
         Public Property Label As String
         Public Property Path As String
+        ''' <summary>Nhãn loại ([Excel], [CAD], [Text], [Thư mục]) vẽ bằng KindColor, rỗng thì không có nhãn.</summary>
+        Public Property Kind As String = ""
+        Public Property KindColor As Color
     End Class
 
     ''' <summary>Mục menu có dấu ✕ ở cuối dòng. Bấm ✕ thì phát RemoveRequested thay cho Click.</summary>
@@ -17,9 +20,15 @@ Namespace Controls
         Private Const XWidth As Integer = 30
         Private _hotX As Boolean
 
-        Public Sub New(text As String)
-            ' Thêm khoảng trắng cứng ở cuối để menu tự tính đủ chỗ cho ✕ (Padding/GetPreferredSize không được menu tính vào độ rộng)
-            MyBase.New(text & New String(ChrW(&HA0), 10))
+        Public ReadOnly Kind As String
+        Public ReadOnly KindColor As Color
+
+        Public Sub New(text As String, Optional kind As String = "", Optional kindColor As Color = Nothing, Optional spacer As String = "")
+            ' Thêm khoảng trắng cứng ở cuối để menu tự tính đủ chỗ cho ✕ (Padding/GetPreferredSize không được menu tính vào độ rộng);
+            ' spacer là khoảng trắng cứng ở đầu chừa chỗ cho nhãn loại, nhãn được vẽ đè lên đó (xem RecentMenu.OnRenderText)
+            MyBase.New(spacer & text & New String(ChrW(&HA0), 10))
+            Me.Kind = kind
+            Me.KindColor = kindColor
         End Sub
 
         Private Function XRect() As Rectangle
@@ -74,27 +83,53 @@ Namespace Controls
 
         Private Shared _keepOpen As ContextMenuStrip
 
+        ' Cột nhãn loại: rộng bằng nhãn dài nhất, các tên file thẳng hàng
+        Private Shared _tagW As Integer
+
         Public Shared Sub Populate(menu As ContextMenuStrip, getEntries As Func(Of IEnumerable(Of RecentEntry)),
                                    onPick As Action(Of String), onRemove As Action(Of String), onOther As Action,
-                                   Optional onOtherDir As Action = Nothing)
+                                   Optional onOtherDir As Action = Nothing,
+                                   Optional onDefault As Action = Nothing, Optional defaultHint As String = "", Optional defaultEnabled As Boolean = True)
             menu.Items.Clear()
             menu.Font = New Font(Core.Loc.FontName, 9.75F)
             menu.Items.Add(New ToolStripMenuItem(Core.Loc.T("Gần đây")) With {.Enabled = False})
             menu.Items.Add(New ToolStripSeparator())
+
+            ' Chừa chỗ ở đầu dòng cho nhãn loại: số khoảng trắng cứng đủ rộng bằng nhãn dài nhất + khe hở
+            Dim flags As TextFormatFlags = TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine
+            Using bold As New Font(menu.Font, FontStyle.Bold)
+                _tagW = TextRenderer.MeasureText("[Thư mục]", bold, Size.Empty, flags).Width
+            End Using
+            Dim nbspW As Double = TextRenderer.MeasureText(New String(ChrW(&HA0), 10), menu.Font, Size.Empty, flags).Width / 10.0
+            Dim spacer As New String(ChrW(&HA0), CInt(Math.Ceiling((_tagW + 8) / Math.Max(nbspW, 1.0))))
+
             For Each entry As RecentEntry In getEntries()
                 Dim p As String = entry.Path
-                Dim it As New RecentMenuItem(entry.Label)
+                Dim it As New RecentMenuItem(entry.Label, entry.Kind, entry.KindColor, If(entry.Kind.Length > 0, spacer, ""))
                 AddHandler it.Click, Sub() onPick(p)
                 AddHandler it.RemoveRequested,
                     Sub()
                         _keepOpen = menu
                         onRemove(p)
                         ' Dựng lại sau khi sự kiện click kết thúc để không hủy mục đang xử lý
-                        menu.BeginInvoke(New Action(Sub() Populate(menu, getEntries, onPick, onRemove, onOther)))
+                        menu.BeginInvoke(New Action(Sub() Populate(menu, getEntries, onPick, onRemove, onOther, onOtherDir, onDefault, defaultHint, defaultEnabled)))
                     End Sub
                 menu.Items.Add(it)
             Next
+
+            ' Nhãn loại được vẽ đè lên phần chừa trống sau khi menu vẽ chữ
+            Dim rend As ToolStripRenderer = menu.Renderer
+            RemoveHandler rend.RenderItemText, AddressOf OnRenderText
+            AddHandler rend.RenderItemText, AddressOf OnRenderText
+
             menu.Items.Add(New ToolStripSeparator())
+            If onDefault IsNot Nothing Then
+                Dim def As New ToolStripMenuItem(Core.Loc.T("Mặc định") & If(defaultHint.Length > 0, "   →  " & defaultHint, "")) With {
+                    .Font = New Font(menu.Font, FontStyle.Bold), .Enabled = defaultEnabled
+                }
+                AddHandler def.Click, Sub() onDefault()
+                menu.Items.Add(def)
+            End If
             Dim other As New ToolStripMenuItem(Core.Loc.T("Chọn khác...")) With {.Font = New Font(menu.Font, FontStyle.Bold)}
             AddHandler other.Click, Sub() onOther()
             menu.Items.Add(other)
@@ -106,6 +141,17 @@ Namespace Controls
             menu.MinimumSize = New Size(280, 0)
             RemoveHandler menu.Closing, AddressOf OnClosing
             AddHandler menu.Closing, AddressOf OnClosing
+        End Sub
+
+        Private Shared Sub OnRenderText(sender As Object, e As ToolStripItemTextRenderEventArgs)
+            Dim it As RecentMenuItem = TryCast(e.Item, RecentMenuItem)
+            If it Is Nothing OrElse it.Kind.Length = 0 Then Return
+            Using bold As New Font(e.TextFont, FontStyle.Bold)
+                TextRenderer.DrawText(e.Graphics, it.Kind, bold,
+                                      New Rectangle(e.TextRectangle.Left, e.TextRectangle.Top, _tagW + 6, e.TextRectangle.Height),
+                                      If(it.Enabled, it.KindColor, Palette.Muted),
+                                      TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine)
+            End Using
         End Sub
 
         Private Shared Sub OnClosing(sender As Object, e As ToolStripDropDownClosingEventArgs)

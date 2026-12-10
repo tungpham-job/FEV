@@ -539,33 +539,78 @@ Namespace Forms
             Return If(CompareService.IsCad(path), "[CAD]", "[Excel]")
         End Function
 
-        ''' <summary>Lần đầu (chưa có recent_compare.json) chép sẵn các file gần đây của Sync làm điểm bắt đầu, sau đó hai danh sách tách rời.</summary>
+        ''' <summary>Gần đây của tab Compare lưu theo cặp (File = A, Dir = B); các mục lẻ do bản cũ ghi từng file bị bỏ.</summary>
         Private Shared Function LoadRecent() As RecentList
-            Dim seeded As Boolean = File.Exists(IO.Path.Combine(AppData.Dir, "recent_compare.json"))
             Dim list As RecentList = RecentList.Load("recent_compare.json")
-            If Not seeded Then
-                Dim src As New List(Of String)()
-                For Each r As RecentList In {RecentList.Load(), RecentList.Load("recent_cad.json")}.OrderByDescending(Function(x) x.LastWriteUtc())
-                    src.AddRange(r.Pairs.Select(Function(p) p.File))
-                Next
-                For Each p As String In src.Distinct().Reverse()
-                    list.Add(p, "")
-                Next
-                list.Save()
-            End If
+            list.RemoveSingles()
             Return list
         End Function
-
         Private Sub ShowMenu(menu As ContextMenuStrip, anchor As Control, isA As Boolean)
             If _busy Then Return
             RecentMenu.Populate(menu,
-                Function() _recent.Pairs.Select(Function(r) r.File).Where(Function(p) File.Exists(p) OrElse Directory.Exists(p)).
-                    Select(Function(p) New RecentEntry With {.Path = p, .Label = KindLabel(p) & "   " & p}).ToList(),
-                Sub(p) SetFile(p, isA),
-                Sub(p) _recent.RemoveFile(p),
+                Function() _recent.Pairs.Where(Function(r) PathUsable(r.File) AndAlso PathUsable(r.Dir)).
+                    Select(Function(r) New RecentEntry With {
+                        .Path = r.File & PairSep & r.Dir, .Kind = KindLabel(r.File), .KindColor = KindColorOf(r.File),
+                        .Label = PairLabel(r.File, r.Dir)}).ToList(),
+                Sub(k) SetPair(k),
+                Sub(k) RemovePair(k),
                 Sub() ChooseFile(isA),
                 Sub() ChooseDir(isA))
             menu.Show(anchor, New Point(anchor.Width - Math.Max(menu.Width, 280), anchor.Height + 4))
+        End Sub
+
+        Private Const PairSep As String = "|"
+
+        Private Shared Function SplitPair(key As String) As String()
+            Return key.Split(New String() {PairSep}, 2, StringSplitOptions.None)
+        End Function
+
+        Private Sub RemovePair(key As String)
+            Dim ab As String() = SplitPair(key)
+            If ab.Length = 2 Then _recent.RemovePair(ab(0), ab(1))
+        End Sub
+
+        ''' <summary>Màu chữ nhãn loại trong menu Gần đây: thư mục cam, Excel xanh lá, CAD xanh dương, text tím.</summary>
+        Private Shared Function KindColorOf(path As String) As Color
+            If CompareService.IsDir(path) Then Return Palette.Orange
+            If CompareService.IsText(path) Then Return Palette.VioletText
+            Return If(CompareService.IsCad(path), Palette.Blue, Palette.Green)
+        End Function
+
+        ''' <summary>Tên hai bên; trùng tên thì thêm tên thư mục chứa để phân biệt.</summary>
+        Private Shared Function PairLabel(a As String, b As String) As String
+            Dim na As String = LeafName(a)
+            Dim nb As String = LeafName(b)
+            If Not String.Equals(na, nb, StringComparison.OrdinalIgnoreCase) Then Return na & "  ⇄  " & nb
+            Return na & "  (" & ParentName(a) & "  ⇄  " & ParentName(b) & ")"
+        End Function
+
+        Private Shared Function LeafName(p As String) As String
+            Return IO.Path.GetFileName(p.TrimEnd("\"c))
+        End Function
+
+        Private Shared Function ParentName(p As String) As String
+            Dim d As String = IO.Path.GetDirectoryName(p.TrimEnd("\"c))
+            Return If(String.IsNullOrEmpty(d), p, IO.Path.GetFileName(d.TrimEnd("\"c)) & "")
+        End Function
+
+        ''' <summary>Chọn một cặp trong Gần đây: nạp cả hai thẻ.</summary>
+        Private Sub SetPair(key As String)
+            Dim ab As String() = SplitPair(key)
+            If ab.Length <> 2 Then Return
+            Dim a As String = NormalizePath(ab(0))
+            Dim b As String = NormalizePath(ab(1))
+            If Not (PathUsable(a) AndAlso PathUsable(b) AndAlso CompareService.CompatiblePaths(a, b)) Then
+                SetMessage("Không nạp được cặp này, file hoặc thư mục không còn hoặc không cùng loại", True)
+                Return
+            End If
+            _fileA = a
+            _fileB = b
+            SaveFiles()
+            ClearResult()
+            ApplyKind()
+            UpdateButtons()
+            SetMessage("Bấm So sánh để bắt đầu")
         End Sub
         ''' <summary>Bộ lọc hộp thoại chọn file: tất cả loại hỗ trợ, file VBA, file text, mọi file.</summary>
         Private Shared Function FileFilter() As String
@@ -649,8 +694,6 @@ Namespace Forms
             End If
             _fileA = older
             _fileB = newer
-            _recent.Add(older, "")
-            _recent.Add(newer, "")
             SaveFiles()
             ClearResult()
             ApplyKind()
@@ -686,7 +729,6 @@ Namespace Forms
                 End If
             End If
             If isA Then _fileA = path Else _fileB = path
-            _recent.Add(path, "")
             SaveFiles()
             ClearResult()
             ApplyKind()
@@ -736,6 +778,7 @@ Namespace Forms
             End If
             Dim a As String = _fileA
             Dim b As String = _fileB
+            _recent.AddPair(a, b)
             SetBusy(True)
             SetMessage("Đang đọc code")
             AppData.Log("So sánh hai file: " & a & " <> " & b)

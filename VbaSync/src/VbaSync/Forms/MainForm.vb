@@ -584,24 +584,45 @@ Namespace Forms
 
 #Region "Menu Gần đây và chọn file"
 
-        Private Sub BuildRecentMenu(menu As ContextMenuStrip, getItems As Func(Of IEnumerable(Of String)), isFile As Boolean)
+        ''' <summary>Menu Gần đây: mỗi mục là một cặp (file VBA + thư mục code), bấm là nạp cả hai thẻ; ✕ xóa nguyên cặp. Nút Mặc định chỉ có ở thẻ Thư mục code.</summary>
+        Private Sub BuildRecentMenu(menu As ContextMenuStrip, isFile As Boolean)
+            Dim hasFile As Boolean = _filePath.Length > 0
             RecentMenu.Populate(menu,
-                Function() getItems().Select(Function(p) New RecentEntry With {.Path = p, .Label = If(isFile, KindTag(p) & "   ", "") & p}),
-                Sub(p) PickRecent(p, isFile),
-                Sub(p) ForgetRecent(p, isFile),
-                Sub() If isFile Then ChooseFile() Else ChooseDir())
+                Function() RecentPairs().Select(Function(p) New RecentEntry With {
+                    .Path = p.File, .Kind = KindTag(p.File), .KindColor = KindColorOf(p.File),
+                    .Label = p.File & If(p.Dir.Length > 0, "  →  " & ShortDir(p.Dir), "")}),
+                Sub(f) PickPair(f),
+                Sub(f) ForgetRecentFile(f),
+                Sub() If isFile Then ChooseFile() Else ChooseDir(),
+                Nothing,
+                If(isFile, Nothing, New Action(AddressOf UseDefaultDir)),
+                If(hasFile, "src\" & IO.Path.GetFileNameWithoutExtension(_filePath), ""),
+                hasFile)
         End Sub
 
-        ''' <summary>Bấm ✕ ở mục Gần đây: quên mục đó (file hoặc thư mục code), không xóa file thật.</summary>
-        Private Sub ForgetRecent(path As String, isFile As Boolean)
-            If isFile Then
-                ForgetRecentFile(path)
-            ElseIf _filePath.Length > 0 Then
-                RecentFor(_filePath).RemoveDir(path)
-            End If
-        End Sub
+        ''' <summary>Hai tên cuối của thư mục (cha\con) để mục menu không quá dài.</summary>
+        Private Shared Function ShortDir(dir As String) As String
+            Dim parts As String() = dir.TrimEnd("\"c).Split("\"c)
+            Return If(parts.Length >= 2, "...\" & parts(parts.Length - 2) & "\" & parts(parts.Length - 1), dir)
+        End Function
 
-        ''' <summary>Quên một file ở cả hai danh sách của Sync (Excel và CAD). Tab Compare có danh sách riêng.</summary>
+        ''' <summary>Các cặp đã nhớ của cả Excel và CAD (loại dùng gần đây hơn nằm trên), mỗi file một cặp, bỏ file không còn.</summary>
+        Private Function RecentPairs() As List(Of RecentPair)
+            Dim seen As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+            Dim res As New List(Of RecentPair)()
+            For Each r As RecentList In {_excelRecent, _cadRecent}.OrderByDescending(Function(x) x.LastWriteUtc())
+                For Each p As RecentPair In r.Pairs
+                    If File.Exists(p.File) AndAlso seen.Add(p.File) Then res.Add(p)
+                Next
+            Next
+            Return res
+        End Function
+
+        Private Shared Function KindColorOf(path As String) As Color
+            Return If(IsCadFile(path), Palette.Blue, Palette.Green)
+        End Function
+
+        ''' <summary>Quên một file (cả cặp) ở cả hai danh sách của Sync (Excel và CAD). Tab Compare có danh sách riêng.</summary>
         Private Sub ForgetRecentFile(path As String)
             _excelRecent.RemoveFile(path)
             _cadRecent.RemoveFile(path)
@@ -609,16 +630,7 @@ Namespace Forms
 
         Private Sub ShowRecentMenu(menu As ContextMenuStrip, anchor As Control, isFile As Boolean)
             If _busy Then Return
-            Dim getItems As Func(Of IEnumerable(Of String)) =
-                Function() As IEnumerable(Of String)
-                    If isFile Then
-                        ' Danh sách Excel và CAD lưu riêng, hiện gộp; loại được dùng gần đây hơn nằm trên
-                        Return {_excelRecent, _cadRecent}.OrderByDescending(Function(r) r.LastWriteUtc()).
-                            SelectMany(Function(r) r.Pairs.Select(Function(p) p.File)).Distinct().ToList()
-                    End If
-                    Return If(_filePath.Length > 0, RecentFor(_filePath).Pairs.Select(Function(p) p.Dir).Distinct().ToList(), New List(Of String)())
-                End Function
-            BuildRecentMenu(menu, getItems, isFile)
+            BuildRecentMenu(menu, isFile)
             menu.Show(anchor, New Point(anchor.Width - Math.Max(menu.Width, 280), anchor.Height + 4))
         End Sub
         Private Shared Function IsCadFile(path As String) As Boolean
@@ -633,14 +645,18 @@ Namespace Forms
             Return If(IsCadFile(path), _cadRecent, _excelRecent)
         End Function
 
-        Private Sub PickRecent(path As String, isFile As Boolean)
-            If isFile Then
-                Dim pair As RecentPair = RecentFor(path).FindByFile(path)
-                _filePath = path
-                _dirPath = If(pair IsNot Nothing, pair.Dir, DefaultDirFor(path))
-            Else
-                _dirPath = path
-            End If
+        ''' <summary>Chọn một cặp trong Gần đây: nạp cả file VBA và thư mục code đã nhớ.</summary>
+        Private Sub PickPair(file As String)
+            Dim pair As RecentPair = RecentFor(file).FindByFile(file)
+            _filePath = file
+            _dirPath = If(pair IsNot Nothing, pair.Dir, "")
+            ApplyPaths()
+        End Sub
+
+        ''' <summary>Nút Mặc định: thư mục code là src\tên file cạnh file VBA (không tự điền khi chọn hoặc thả file).</summary>
+        Private Sub UseDefaultDir()
+            If _filePath.Length = 0 Then Return
+            _dirPath = DefaultDirFor(_filePath)
             ApplyPaths()
         End Sub
 
@@ -656,10 +672,7 @@ Namespace Forms
             ElseIf Not File.Exists(paths(0)) Then
                 SetMessage("Hãy thả một file, không phải thư mục", True)
             ElseIf IsSupportedFile(paths(0)) Then
-                Dim pair As RecentPair = RecentFor(paths(0)).FindByFile(paths(0))
-                _filePath = paths(0)
-                _dirPath = If(pair IsNot Nothing, pair.Dir, DefaultDirFor(paths(0)))
-                ApplyPaths()
+                PickPair(paths(0))
             Else
                 SetMessage("Chỉ nhận file .xlsm, .xlam hoặc .dvb", True)
             End If
@@ -679,7 +692,6 @@ Namespace Forms
                 ApplyPaths()
             End If
         End Sub
-
         Private Sub ChooseFile()
             Using dlg As New OpenFileDialog() With {
                 .Title = Loc.T("Chọn file VBA"),
@@ -687,10 +699,7 @@ Namespace Forms
             }
                 If _filePath.Length > 0 Then dlg.InitialDirectory = IO.Path.GetDirectoryName(_filePath)
                 If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
-                Dim pair As RecentPair = RecentFor(dlg.FileName).FindByFile(dlg.FileName)
-                _filePath = dlg.FileName
-                _dirPath = If(pair IsNot Nothing, pair.Dir, DefaultDirFor(dlg.FileName))
-                ApplyPaths()
+                PickPair(dlg.FileName)
             End Using
         End Sub
 
@@ -847,7 +856,7 @@ Namespace Forms
         Private Sub SetDirCard(path As String)
             If path.Length = 0 Then
                 _cardDir.Title = "Chưa chọn thư mục"
-                _cardDir.SubPath = Loc.T("Kéo thả thư mục vào đây hoặc bấm Đổi")
+                _cardDir.SubPath = Loc.T(If(_filePath.Length > 0, "Bấm Đổi rồi chọn Mặc định hoặc Chọn khác...", "Kéo thả thư mục vào đây hoặc bấm Đổi"))
                 _cardDir.Stamp = ""
                 Return
             End If
@@ -893,6 +902,7 @@ Namespace Forms
             SetBusy(True)
             SetMessage("Đang export")
             AppData.Log("Export bắt đầu: " & file & " -> " & outDir)
+            RecentFor(file).Add(file, outDir)
 
             Dim worker As New Thread(
                 Sub()
@@ -1060,6 +1070,7 @@ Namespace Forms
             SetBusy(True)
             SetMessage("Đang import")
             AppData.Log("Import bắt đầu: " & plan.Items.Count & " file vào " & file)
+            RecentFor(file).Add(file, dir)
 
             Dim worker As New Thread(
                 Sub()
@@ -1282,13 +1293,13 @@ Namespace Forms
             Dim args As String() = Environment.GetCommandLineArgs()
             If args.Length >= 2 AndAlso File.Exists(args(1)) Then
                 _filePath = args(1)
-                _dirPath = If(args.Length >= 3, args(2), DefaultDirFor(args(1)))
+                _dirPath = If(args.Length >= 3, args(2), "")
             ElseIf AppSettings.Current.SyncSaved Then
                 ' Mở lại đúng file và thư mục của lần dùng trước; file đã mất thì để trống (Chưa chọn file)
                 Dim sf As String = If(AppSettings.Current.SyncFile, "")
                 Dim sd As String = If(AppSettings.Current.SyncDir, "")
                 If sf.Length > 0 AndAlso File.Exists(sf) Then _filePath = sf Else _filePath = ""
-                _dirPath = If(sd.Length > 0 AndAlso Directory.Exists(sd), sd, If(_filePath.Length > 0, DefaultDirFor(_filePath), ""))
+                _dirPath = If(sd.Length > 0 AndAlso Directory.Exists(sd), sd, "")
             Else
                 Dim newest As RecentList = If(_cadRecent.LastWriteUtc() > _excelRecent.LastWriteUtc(), _cadRecent, _excelRecent)
                 If newest.Pairs.Count = 0 Then newest = If(newest Is _cadRecent, _excelRecent, _cadRecent)

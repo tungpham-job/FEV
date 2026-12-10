@@ -90,6 +90,27 @@ Namespace Core
             Save()
         End Sub
 
+        ''' <summary>Dùng cho tab Compare: mỗi mục là một cặp (File = A, Dir = B), trùng cả hai bên thì đẩy lên đầu.</summary>
+        Public Sub AddPair(a As String, b As String)
+            Pairs.RemoveAll(Function(p) SamePair(p, a, b))
+            Pairs.Insert(0, New RecentPair With {.File = a, .Dir = b})
+            If Pairs.Count > MaxItems Then Pairs.RemoveRange(MaxItems, Pairs.Count - MaxItems)
+            Save()
+        End Sub
+
+        Public Sub RemovePair(a As String, b As String)
+            If Pairs.RemoveAll(Function(p) SamePair(p, a, b)) > 0 Then Save()
+        End Sub
+
+        ''' <summary>Bỏ các mục không phải cặp (Dir rỗng), ví dụ mục lẻ do bản cũ ghi từng file.</summary>
+        Public Sub RemoveSingles()
+            If Pairs.RemoveAll(Function(p) String.IsNullOrEmpty(p.Dir)) > 0 Then Save()
+        End Sub
+
+        Private Shared Function SamePair(p As RecentPair, a As String, b As String) As Boolean
+            Return String.Equals(p.File, a, StringComparison.OrdinalIgnoreCase) AndAlso String.Equals(p.Dir, b, StringComparison.OrdinalIgnoreCase)
+        End Function
+
         ''' <summary>Lần ghi gần nhất của danh sách, dùng để biết đang làm việc với Excel hay CAD gần đây hơn.</summary>
         Public Function LastWriteUtc() As DateTime
             Try
