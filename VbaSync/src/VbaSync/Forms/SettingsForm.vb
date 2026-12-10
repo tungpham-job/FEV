@@ -322,7 +322,7 @@ Namespace Forms
             _toneDark.Selected = (_work.Theme = "Dark")
             _langVn.Selected = (_work.Language <> "ja")
             _langJa.Selected = (_work.Language = "ja")
-            _dropPreset.Text = If(_work.IsDefaultStyles(), _work.PresetName, PresetCustom)
+            _dropPreset.Text = If(_work.CurrentPresetName(), PresetCustom)
             _dropFont.Text = _work.FontName
             _dropSize.Text = CInt(Math.Round(_work.FontSize)).ToString()
             RefreshElement()
@@ -427,10 +427,13 @@ Namespace Forms
         Private Sub ChoosePreset()
             Dim menu As New ContextMenuStrip() With {.Font = Font}
             Palette.SkinMenu(menu)
-            menu.Items.Add(Loc.T(_work.PresetName), Nothing, Sub()
-                                                   _work.ResetStyles()
-                                                   RefreshAll()
-                                               End Sub)
+            For Each name As String In AppSettings.PresetNames(_work.IsDark)
+                Dim pick As String = name
+                menu.Items.Add(Loc.T(pick), Nothing, Sub()
+                                                         _work.ApplyPreset(pick)
+                                                         RefreshAll()
+                                                     End Sub)
+            Next
             menu.Show(_dropPreset, New Point(0, _dropPreset.Height + 2))
         End Sub
 

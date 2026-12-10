@@ -89,13 +89,21 @@ Namespace Forms
                     .Font = New Font(Loc.FontName, 9.75F, FontStyle.Bold), .BackColor = Palette.Surface
                 }
                 _noteBox = New TextBox() With {
-                    .Location = New Point(textLeft, contentBottom + 38), .Width = w, .MaxLength = 200,
-                    .BackColor = Palette.Surface, .ForeColor = Palette.Ink, .BorderStyle = BorderStyle.FixedSingle
+                    .Location = New Point(6, 5), .Width = w - 12, .MaxLength = 200,
+                    .BackColor = If(Palette.IsDark, Palette.Bg, Palette.Surface), .ForeColor = Palette.Ink, .BorderStyle = BorderStyle.None
                 }
+                ' Khung viền vẽ bằng màu viền của các ô nhập khác (viền hệ thống của TextBox lệch tông ở tone Tối)
+                Dim noteFrame As New Panel() With {
+                    .Location = New Point(textLeft, contentBottom + 38), .Size = New Size(w, _noteBox.Height + 10),
+                    .BackColor = Palette.BtnBorder, .Padding = New Padding(1)
+                }
+                Dim noteInner As New Panel() With {.Dock = DockStyle.Fill, .BackColor = _noteBox.BackColor}
+                noteInner.Controls.Add(_noteBox)
+                noteFrame.Controls.Add(noteInner)
                 Dim lblFooter As New Label() With {
                     .Text = footer, .AutoSize = True, .Location = New Point(textLeft, contentBottom + 74), .BackColor = Palette.Surface
                 }
-                Controls.AddRange(New Control() {lblNote, _noteBox, lblFooter})
+                Controls.AddRange(New Control() {lblNote, noteFrame, lblFooter})
                 contentBottom += 74 + 22
             End If
             Dim barTop As Integer = contentBottom + 24

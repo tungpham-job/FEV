@@ -110,3 +110,9 @@ Chưa tự test được (lý do):
 - [ ] Import lỗi hoặc hủy giữa chừng (ví dụ nhấn Hủy ở hộp thoại mật khẩu): summary ghi Lỗi / Hủy giữa chừng.
 - [ ] Khôi phục backup: cột Lý do, Ghi chú, Kết quả đúng; nút Xem Summary mở đúng summary.txt của dòng đang chọn (mờ ở bản cũ không có summary); sau khi khôi phục có thêm bản An toàn ghi `Trước khi khôi phục bản ...`.
 - [ ] Tone Tối và tiếng Nhật: hộp thoại xác nhận và Khôi phục đọc được, ô ghi chú đúng màu.
+
+### B14. Tone Tối tinh chỉnh và bộ màu có sẵn (v7.40)
+- [ ] Tone Tối: nút Export, Import (Excel và CAD) chữ trắng đọc rõ; viền thẻ, nút, ô nhập thấy rõ hơn; dòng đang chọn trong danh sách dễ thấy; nút mờ vẫn phân biệt được.
+- [ ] Tone Tối, cửa sổ Compare, Ctrl+F: kết quả hiện tại có viền cam và chữ code đọc được (chưa chụp thử cửa sổ này).
+- [ ] Hộp thoại Xác nhận import ở tone Tối và Sáng: ô Ghi chú có viền đồng bộ với các ô khác.
+- [ ] Cài đặt, Giao diện code: danh sách Bộ màu có sẵn có 2 mục theo tone; chọn GitHub Light / GitHub Dark thì khung xem trước và khung Compare đổi màu; chỉnh tay một màu thì ô hiện Tùy chỉnh; bấm Lưu rồi mở lại Compare thấy đúng màu.

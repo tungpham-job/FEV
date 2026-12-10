@@ -138,6 +138,67 @@ Namespace Core
             Return DefaultStyle(key, IsDark)
         End Function
 
+        Public Const GitHubLight As String = "GitHub Light"
+        Public Const GitHubDark As String = "GitHub Dark"
+
+        ''' <summary>Tên các bộ màu có sẵn của tone: bộ mặc định trước, rồi các bộ thêm.</summary>
+        Public Shared Function PresetNames(dark As Boolean) As String()
+            Return If(dark, New String() {"Giống VS Code (mặc định)", GitHubDark}, New String() {"Giống VBA Editor (mặc định)", GitHubLight})
+        End Function
+
+        ''' <summary>Màu một thành phần của bộ màu có sẵn; tên không biết thì trả về màu mặc định của tone.</summary>
+        Public Shared Function PresetStyle(name As String, key As String, dark As Boolean) As TokenStyle
+            If name = GitHubLight Then
+                Select Case key
+                    Case "Keyword" : Return New TokenStyle With {.Fore = "#CF222E"}
+                    Case "Comment" : Return New TokenStyle With {.Fore = "#6E7781"}
+                    Case "String" : Return New TokenStyle With {.Fore = "#0A3069"}
+                    Case "Number" : Return New TokenStyle With {.Fore = "#0550AE"}
+                    Case "Directive" : Return New TokenStyle With {.Fore = "#8250DF"}
+                    Case BackgroundKey : Return New TokenStyle With {.Fore = "#24292F", .Back = "#FFFFFF"}
+                    Case Else : Return New TokenStyle With {.Fore = "#24292F"}
+                End Select
+            ElseIf name = GitHubDark Then
+                Select Case key
+                    Case "Keyword" : Return New TokenStyle With {.Fore = "#FF7B72"}
+                    Case "Comment" : Return New TokenStyle With {.Fore = "#8B949E"}
+                    Case "String" : Return New TokenStyle With {.Fore = "#A5D6FF"}
+                    Case "Number" : Return New TokenStyle With {.Fore = "#79C0FF"}
+                    Case "Directive" : Return New TokenStyle With {.Fore = "#D2A8FF"}
+                    Case BackgroundKey : Return New TokenStyle With {.Fore = "#C9D1D9", .Back = "#0D1117"}
+                    Case Else : Return New TokenStyle With {.Fore = "#C9D1D9"}
+                End Select
+            End If
+            Return DefaultStyle(key, dark)
+        End Function
+
+        ''' <summary>Áp một bộ màu có sẵn lên tone đang chọn.</summary>
+        Public Sub ApplyPreset(name As String)
+            Dim d As New Dictionary(Of String, TokenStyle)
+            For Each k As String In Keys
+                d(k) = PresetStyle(name, k, IsDark)
+            Next
+            If IsDark Then DarkStyles = d Else Styles = d
+        End Sub
+
+        ''' <summary>Tên bộ màu có sẵn mà màu hiện tại đang khớp hoàn toàn; Nothing nếu đã chỉnh riêng.</summary>
+        Public Function CurrentPresetName() As String
+            For Each name As String In PresetNames(IsDark)
+                If MatchesPreset(name) Then Return name
+            Next
+            Return Nothing
+        End Function
+
+        Private Function MatchesPreset(name As String) As Boolean
+            For Each k As String In Keys
+                Dim a As TokenStyle = ActiveStyles(k), b As TokenStyle = PresetStyle(name, k, IsDark)
+                If Not String.Equals(a.Fore, b.Fore, StringComparison.OrdinalIgnoreCase) OrElse
+                   Not String.Equals(a.Back, b.Back, StringComparison.OrdinalIgnoreCase) OrElse
+                   a.Bold <> b.Bold OrElse a.Italic <> b.Italic Then Return False
+            Next
+            Return True
+        End Function
+
         Public Shared Function ParseColor(hex As String, fallback As Color) As Color
             Try
                 If Not String.IsNullOrWhiteSpace(hex) Then Return ColorTranslator.FromHtml(hex.Trim())

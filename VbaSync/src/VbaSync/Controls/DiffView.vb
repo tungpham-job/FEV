@@ -19,8 +19,10 @@ Namespace Controls
         Public Const IconAdd As String = "+"
         Public Const IconDel As String = "−"
         Public Const IconMov As String = "⇄"
-        Public ReadOnly HitBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#6B5B13", "#FFE98A"))
-        Public ReadOnly HitCurBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#B36A00", "#FFB347"))
+        Public ReadOnly HitBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#4E4510", "#FFE98A"))
+        Public ReadOnly HitCurBack As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#5F3A00", "#FFB347"))
+        ''' <summary>Viền kết quả tìm hiện tại ở tone Tối: nền tối để màu chữ code vẫn đọc được, viền cam để dễ thấy.</summary>
+        Public ReadOnly HitCurBorder As Color = ColorTranslator.FromHtml("#FFB347")
     End Module
 
     ''' <summary>Hai khung code cạnh nhau, vẽ tay: số dòng, icon, dòng đệm, cuộn chung.</summary>
@@ -902,6 +904,11 @@ Namespace Controls
                         Using b As New SolidBrush(If(hi = _hitCur, DiffColors.HitCurBack, DiffColors.HitBack))
                             g.FillRectangle(b, tx + hx0, y, Math.Max(2, hx1 - hx0), RowH)
                         End Using
+                        If Palette.IsDark AndAlso hi = _hitCur Then
+                            Using p As New Pen(DiffColors.HitCurBorder, 2.0F)
+                                g.DrawRectangle(p, tx + hx0, y + 1, Math.Max(2, hx1 - hx0) - 1, RowH - 2)
+                            End Using
+                        End If
                     Next
                 End If
                 If text.Length > 0 Then DrawColored(g, Disp(text), tx, y)

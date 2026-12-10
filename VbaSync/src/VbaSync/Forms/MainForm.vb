@@ -723,7 +723,7 @@ Namespace Forms
             _dropRing = New Panel() With {.Visible = False, .BackColor = Palette.Green}
             _dropHint = New Label() With {
                 .Visible = False, .AutoSize = False, .TextAlign = ContentAlignment.MiddleCenter, .Height = 36, .Width = 460,
-                .ForeColor = Color.White, .BackColor = Palette.Green, .Font = New Font(Loc.FontName, 11.0F, FontStyle.Bold)
+                .ForeColor = Color.White, .BackColor = Palette.BtnGreen, .Font = New Font(Loc.FontName, 11.0F, FontStyle.Bold)
             }
             Controls.Add(_dropRing)
             Controls.Add(_dropHint)
