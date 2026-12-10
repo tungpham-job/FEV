@@ -18,8 +18,8 @@ Namespace Forms
         Private Shared ReadOnly MsgGreen As Color = Palette.MsgGreen
         Private ReadOnly _columnWeights As Single() = {38.0F, 16.0F, 22.0F, 12.0F, 12.0F}
 
-        Private ReadOnly _recents As Func(Of IEnumerable(Of String))
-        Private ReadOnly _forget As Action(Of String)
+        ''' <summary>Danh sách Gần đây riêng của tab Compare (recent_compare.json), không dính với tab Sync.</summary>
+        Private ReadOnly _recent As RecentList = LoadRecent()
         Private _fileA As String = ""
         Private _fileB As String = ""
         Private _items As New List(Of CompareItem)
@@ -57,9 +57,7 @@ Namespace Forms
             End Get
         End Property
 
-        Public Sub New(recents As Func(Of IEnumerable(Of String)), Optional forget As Action(Of String) = Nothing)
-            _recents = recents
-            _forget = forget
+        Public Sub New()
             BackColor = Color.Transparent
             Dim root As New TableLayoutPanel() With {
                 .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 4, .BackColor = Color.Transparent
@@ -377,13 +375,35 @@ Namespace Forms
 
 #Region "Chọn file"
 
+        Private Shared Function KindLabel(path As String) As String
+            If CompareService.IsText(path) Then Return "[Text]"
+            Return If(CompareService.IsCad(path), "[CAD]", "[Excel]")
+        End Function
+
+        ''' <summary>Lần đầu (chưa có recent_compare.json) chép sẵn các file gần đây của Sync làm điểm bắt đầu, sau đó hai danh sách tách rời.</summary>
+        Private Shared Function LoadRecent() As RecentList
+            Dim seeded As Boolean = File.Exists(IO.Path.Combine(AppData.Dir, "recent_compare.json"))
+            Dim list As RecentList = RecentList.Load("recent_compare.json")
+            If Not seeded Then
+                Dim src As New List(Of String)()
+                For Each r As RecentList In {RecentList.Load(), RecentList.Load("recent_cad.json")}.OrderByDescending(Function(x) x.LastWriteUtc())
+                    src.AddRange(r.Pairs.Select(Function(p) p.File))
+                Next
+                For Each p As String In src.Distinct().Reverse()
+                    list.Add(p, "")
+                Next
+                list.Save()
+            End If
+            Return list
+        End Function
+
         Private Sub ShowMenu(menu As ContextMenuStrip, anchor As Control, isA As Boolean)
             If _busy Then Return
             RecentMenu.Populate(menu,
-                Function() _recents().Where(Function(p) File.Exists(p)).
-                    Select(Function(p) New RecentEntry With {.Path = p, .Label = If(CompareService.IsCad(p), "[CAD]", "[Excel]") & "   " & p}).ToList(),
+                Function() _recent.Pairs.Select(Function(r) r.File).Where(Function(p) File.Exists(p)).
+                    Select(Function(p) New RecentEntry With {.Path = p, .Label = KindLabel(p) & "   " & p}).ToList(),
                 Sub(p) SetFile(p, isA),
-                Sub(p) If _forget IsNot Nothing Then _forget(p),
+                Sub(p) _recent.RemoveFile(p),
                 Sub() ChooseFile(isA))
             menu.Show(anchor, New Point(anchor.Width - Math.Max(menu.Width, 280), anchor.Height + 4))
         End Sub
@@ -422,6 +442,7 @@ Namespace Forms
                 Return
             End If
             If isA Then _fileA = path Else _fileB = path
+            _recent.Add(path, "")
             ClearResult()
             ApplyKind()
             UpdateButtons()

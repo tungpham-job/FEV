@@ -153,7 +153,7 @@ Namespace Forms
             _syncPanel.Controls.Add(BuildFilterRow(), 0, 4)
             _syncPanel.Controls.Add(BuildFooter(), 0, 5)
 
-            _comparePanel = New ComparePanel(AddressOf RecentFileList, AddressOf ForgetRecentFile) With {.Dock = DockStyle.Fill, .Visible = False}
+            _comparePanel = New ComparePanel() With {.Dock = DockStyle.Fill, .Visible = False}
             AddHandler _comparePanel.BusyChanged, Sub(b) SetHeaderEnabled(Not b)
 
             Dim content As New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
@@ -163,10 +163,6 @@ Namespace Forms
             Controls.Add(top)
         End Sub
 
-        Private Function RecentFileList() As IEnumerable(Of String)
-            Return {_excelRecent, _cadRecent}.OrderByDescending(Function(r) r.LastWriteUtc()).
-                SelectMany(Function(r) r.Pairs.Select(Function(p) p.File)).Distinct()
-        End Function
 
         Private Sub SetHeaderEnabled(enabled As Boolean)
             _btnSync.Enabled = enabled
@@ -547,7 +543,7 @@ Namespace Forms
             End If
         End Sub
 
-        ''' <summary>Quên một file ở cả hai danh sách (Excel và CAD); dùng chung cho tab Sync và Compare.</summary>
+        ''' <summary>Quên một file ở cả hai danh sách của Sync (Excel và CAD). Tab Compare có danh sách riêng.</summary>
         Private Sub ForgetRecentFile(path As String)
             _excelRecent.RemoveFile(path)
             _cadRecent.RemoveFile(path)
