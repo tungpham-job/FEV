@@ -51,6 +51,29 @@ Namespace Forms
 
         Public Event BusyChanged(busy As Boolean)
 
+        ''' <summary>Trạng thái hai thẻ đổi (chọn, xóa chọn, đổi bên), để cửa sổ chính cập nhật nút Xóa chọn.</summary>
+        Public Event StateChanged()
+
+        Public ReadOnly Property HasFiles As Boolean
+            Get
+                Return _fileA.Length > 0 OrElse _fileB.Length > 0
+            End Get
+        End Property
+
+        ''' <summary>Nút Xóa chọn: bỏ file ở cả hai thẻ và xóa kết quả so sánh (không đụng tới file trên đĩa).</summary>
+        Public Sub ClearFiles()
+            If _busy Then Return
+            _fileA = ""
+            _fileB = ""
+            SaveFiles()
+            _filter = Nothing
+            _txtSearch.Text = ""
+            ClearResult()
+            ApplyKind()
+            UpdateButtons()
+            SetMessage("Đã bỏ chọn hai file ở tab Compare")
+        End Sub
+
         Public ReadOnly Property IsBusy As Boolean
             Get
                 Return _busy
@@ -136,7 +159,7 @@ Namespace Forms
             _btnChangeB = NewButton("Đổi ▼")
             _cardB.AddButton(_btnChangeB)
 
-            Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 82, .BackColor = Color.Transparent}
+            Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 100, .BackColor = Color.Transparent}
             _btnRun = NewButton("So sánh (F5)", ButtonKind.Dark, True)
             _btnSwap = NewButton("Đổi bên")
             _btnSwap.SymbolText = "⇄"
@@ -365,6 +388,7 @@ Namespace Forms
                 card.Title = IO.Path.GetFileName(path)
                 card.SubPath = IO.Path.GetDirectoryName(path)
             End If
+            card.Stamp = CardPanel.StampOf(path)
         End Sub
 
         Private Sub UpdateButtons()
@@ -381,6 +405,7 @@ Namespace Forms
             _btnExport.Enabled = nSel > 0
             _btnExport.Kind = If(nSel > 0, ButtonKind.Dark, ButtonKind.Normal)
             _btnExport.BoldText = nSel > 0
+            RaiseEvent StateChanged()
         End Sub
 
         Private Sub SetMessage(text As String, Optional alert As Boolean = False)
@@ -466,15 +491,60 @@ Namespace Forms
         End Sub
 
         ''' <summary>Thả file từ Explorer vào thẻ A hoặc B: chỉ nhận một file mỗi lần.</summary>
+        ''' <summary>Thả vào đúng một thẻ: một file thì vào thẻ đó, hai file thì tự xếp theo LastWriteTime.</summary>
         Private Sub OnCardDrop(paths As String(), isA As Boolean)
             If _busy Then Return
-            If paths.Length <> 1 Then
-                SetMessage("Chỉ nhận một file mỗi lần thả", True)
-            ElseIf Not File.Exists(paths(0)) Then
-                SetMessage("Hãy thả một file, không phải thư mục", True)
-            Else
+            If paths.Length = 1 AndAlso File.Exists(paths(0)) Then
                 SetFile(paths(0), isA)
+            Else
+                HandleDrop(paths)
             End If
+        End Sub
+
+        ''' <summary>
+        ''' Thả vào chỗ khác trong cửa sổ: một file thì vào thẻ A nếu còn trống, rồi thẻ B (cả hai đã có file thì thay thẻ B);
+        ''' hai file thì file có LastWriteTime cũ hơn vào A, mới hơn vào B.
+        ''' </summary>
+        Public Sub HandleDrop(paths As String())
+            If _busy Then Return
+            If paths.Length = 0 Then Return
+            If paths.Length > 2 Then
+                SetMessage("Chỉ nhận tối đa 2 file mỗi lần thả", True)
+                Return
+            End If
+            If Not paths.All(Function(p) File.Exists(p)) Then
+                SetMessage("Hãy thả file, không phải thư mục", True)
+                Return
+            End If
+            If paths.Length = 1 Then
+                SetFile(paths(0), _fileA.Length = 0)
+                Return
+            End If
+            For Each p As String In paths
+                If Not CompareService.IsSupported(p) Then
+                    SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .dvb và file text (txt, csv, bas, lsp, json...)", True)
+                    Return
+                End If
+            Next
+            If Not CompareService.Compatible(paths(0), paths(1)) Then
+                SetMessage("Hai file phải cùng loại: .xlsm/.xlam, .dvb, hoặc file text cùng đuôi", True)
+                Return
+            End If
+            Dim older As String = paths(0)
+            Dim newer As String = paths(1)
+            If File.GetLastWriteTime(paths(1)) < File.GetLastWriteTime(paths(0)) Then
+                older = paths(1)
+                newer = paths(0)
+            End If
+            _fileA = older
+            _fileB = newer
+            _recent.Add(older, "")
+            _recent.Add(newer, "")
+            SaveFiles()
+            ClearResult()
+            ApplyKind()
+            UpdateButtons()
+            SetMessage("Đã xếp theo LastWriteTime: file cũ hơn vào A, file mới hơn vào B · Bấm So sánh để bắt đầu")
         End Sub
 
         Private Sub SetFile(path As String, isA As Boolean)

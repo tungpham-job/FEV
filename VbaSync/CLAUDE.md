@@ -156,3 +156,7 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 Sau này (chưa làm): nhiều file cùng lúc, kiểm tra References bị thiếu, commit Git.
 
 - v7.25 màu trạng thái: Đã sửa hổ phách (v7.26: #A86200 trên #FFE9B8, tone Tối #FFB224 trên #4F3A0C), Mới xanh lá (#14653C trên #DDF3E6), Xung đột giữ đỏ; tab Compare: cột "Trạng thái" (trước là Kết quả), Khác nhau vàng nghệ, Chỉ có ở A xanh lá, Chỉ có ở B xanh dương.
+
+- v7.27 kéo thả: thả vào bất cứ đâu trong cửa sổ (viền xanh 3px + nhãn gợi ý khi rê file vào). Sync: 1 file .xlsm/.xlam/.dvb vào thẻ File VBA, thư mục code tự là `src\<tên file>` cạnh file (hoặc cặp đã nhớ). Compare: thả 2 file thì LastWriteTime cũ hơn vào A, mới hơn vào B; thả 1 file thì vào A nếu trống, rồi B (cả hai đã có thì thay B); thả đúng thẻ nào thì vào thẻ đó. Thẻ có dòng `LastWriteTime:  yyyy/MM/dd HH:mm:ss` (`CardPanel.Stamp`, cao 100px). `Chọn khác...` của thẻ Thư mục code dùng hộp thoại Select Folder kiểu Explorer (`Controls/FolderPicker.vb`, COM IFileOpenDialog, lỗi thì dùng FolderBrowserDialog).
+
+- v7.28 nút Xóa chọn (thùng rác, `_btnClean`, Segoe MDL2 U+E74D) đứng trước nút Cài đặt: Sync bỏ file + thư mục code (danh sách trống, lưu trạng thái chưa chọn); Compare bỏ File A/B và kết quả; không đụng file trên đĩa, danh sách Gần đây giữ nguyên; mờ khi tab hiện tại chưa có gì chọn hoặc đang bận. Hạn chế: vào lại tab Compare từ Sync thì File A vẫn được điền từ file Sync (Prefill) nếu A đang trống.

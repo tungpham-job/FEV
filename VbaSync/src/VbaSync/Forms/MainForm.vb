@@ -39,6 +39,7 @@ Namespace Forms
 
         Private _syncPanel As TableLayoutPanel
         Private _comparePanel As ComparePanel
+        Private _btnClean As RoundButton
         Private _modeTabs As SegmentedTabs
         Private _btnSettings As RoundButton
         Private ReadOnly _tips As New ToolTip()
@@ -101,6 +102,7 @@ Namespace Forms
             Palette.SkinMenu(_dirMenu)
 
             Palette.Skin(Me)
+            BuildDropOverlay()
 
             AddHandler Shown, Sub() RepaintGridLater()
 
@@ -162,6 +164,7 @@ Namespace Forms
 
             _comparePanel = New ComparePanel() With {.Dock = DockStyle.Fill, .Visible = False}
             AddHandler _comparePanel.BusyChanged, Sub(b) SetHeaderEnabled(Not b)
+            AddHandler _comparePanel.StateChanged, Sub() UpdateCleanButton()
 
             Dim content As New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
             content.Controls.Add(_syncPanel)
@@ -174,6 +177,27 @@ Namespace Forms
         Private Sub SetHeaderEnabled(enabled As Boolean)
             _modeTabs.Enabled = enabled
             _btnSettings.Enabled = enabled
+            UpdateCleanButton()
+        End Sub
+
+        ''' <summary>Nút Xóa chọn (thùng rác): sáng khi tab hiện tại có file đang chọn và không bận.</summary>
+        Private Sub UpdateCleanButton()
+            If _btnClean Is Nothing OrElse _comparePanel Is Nothing Then Return
+            Dim has As Boolean = If(_comparePanel.Visible, _comparePanel.HasFiles, _filePath.Length > 0 OrElse _dirPath.Length > 0)
+            _btnClean.Enabled = has AndAlso Not _busy AndAlso Not _comparePanel.IsBusy
+        End Sub
+
+        Private Sub CleanCurrent()
+            If _busy OrElse _comparePanel.IsBusy Then Return
+            If _comparePanel.Visible Then
+                _comparePanel.ClearFiles()
+            Else
+                _filePath = ""
+                _dirPath = ""
+                ApplyPaths()
+                SetMessage("Đã bỏ chọn file và thư mục ở tab Sync")
+            End If
+            UpdateCleanButton()
         End Sub
 
         Private Sub SetCompareMode(compare As Boolean)
@@ -187,6 +211,7 @@ Namespace Forms
             Else
                 ApplyKind()
             End If
+            UpdateCleanButton()
         End Sub
 
         Private Function BuildHeader() As Control
@@ -218,8 +243,24 @@ Namespace Forms
             _tips.SetToolTip(_btnSettings, Loc.T("Cài đặt"))
             _btnSettings.Anchor = AnchorStyles.Right
             _btnSettings.Margin = New Padding(12, 0, 0, 0)
+            ' Nút Xóa chọn (thùng rác) đứng trước nút Cài đặt, cùng kiểu icon
+            _btnClean = NewButton("")
+            If FontFamily.Families.Any(Function(f) f.Name = "Segoe MDL2 Assets") Then
+                _btnClean.SymbolFamily = "Segoe MDL2 Assets"
+                _btnClean.SymbolSize = 16.0F
+                _btnClean.SymbolText = ChrW(&HE74D)
+            Else
+                _btnClean.SymbolSize = 16.0F
+                _btnClean.SymbolText = ChrW(&H2715)
+            End If
+            _btnClean.Size = New Size(40, 40)
+            _tips.SetToolTip(_btnClean, Loc.T("Xóa chọn (bỏ file đang chọn ở các thẻ)"))
+            _btnClean.Anchor = AnchorStyles.Right
+            _btnClean.Margin = New Padding(12, 0, 0, 0)
             t.Controls.Add(_modeTabs, 3, 0)
+            t.Controls.Add(_btnClean, 4, 0)
             t.Controls.Add(_btnSettings, 5, 0)
+            AddHandler _btnClean.Click, Sub() CleanCurrent()
 
             AddHandler _modeTabs.SegmentClicked, Sub(i) SetCompareMode(i = 1)
             AddHandler _btnSettings.Click, Sub() OpenSettings()
@@ -245,7 +286,7 @@ Namespace Forms
             AddHandler _cardFile.FilesDropped, Sub(s, p) OnFileDropped(p)
             AddHandler _cardDir.FilesDropped, Sub(s, p) OnDirDropped(p)
 
-            Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 82, .BackColor = Color.Transparent}
+            Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 100, .BackColor = Color.Transparent}
             _btnExport = NewButton("Export", ButtonKind.Orange, True)
             _btnExport.Arrow = 1
             _btnImport = NewButton("Import (0)", ButtonKind.Green, True)
@@ -348,6 +389,8 @@ Namespace Forms
         Private Sub RefreshList()
             If _busy Then Return
             If _dirPath.Length > 0 Then _entries = LoadKeepingTicks(_dirPath)
+            SetFileCard(_filePath)
+            SetDirCard(_dirPath)
             RefreshGrid()
             SetMessage("Đã làm mới danh sách")
         End Sub
@@ -607,13 +650,17 @@ Namespace Forms
                 _filePath = paths(0)
                 _dirPath = If(pair IsNot Nothing, pair.Dir, DefaultDirFor(paths(0)))
                 ApplyPaths()
+            Else
+                SetMessage("Chỉ nhận file .xlsm, .xlam hoặc .dvb", True)
             End If
         End Sub
 
-        ''' <summary>Thả thư mục vào thẻ Thư mục code.</summary>
+        ''' <summary>Thả thư mục vào thẻ Thư mục code (thả file vào thẻ này thì xử lý như thả vào cửa sổ).</summary>
         Private Sub OnDirDropped(paths As String())
             If _busy Then Return
-            If paths.Length <> 1 Then
+            If paths.Length = 1 AndAlso File.Exists(paths(0)) Then
+                OnFileDropped(paths)
+            ElseIf paths.Length <> 1 Then
                 SetMessage("Chỉ nhận một file mỗi lần thả", True)
             ElseIf Not Directory.Exists(paths(0)) Then
                 SetMessage("Hãy thả một thư mục", True)
@@ -638,13 +685,98 @@ Namespace Forms
         End Sub
 
         Private Sub ChooseDir()
-            Using dlg As New FolderBrowserDialog() With {.Description = Loc.T("Chọn thư mục code"), .ShowNewFolderButton = True}
-                If _dirPath.Length > 0 AndAlso Directory.Exists(_dirPath) Then dlg.SelectedPath = _dirPath
-                If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
-                _dirPath = dlg.SelectedPath
-                ApplyPaths()
-            End Using
+            Dim picked As String = FolderPicker.Pick(Me, Loc.T("Chọn thư mục code"), _dirPath)
+            If picked Is Nothing Then Return
+            _dirPath = picked
+            ApplyPaths()
         End Sub
+
+#Region "Kéo thả vào cả cửa sổ"
+
+        Private _dropRing As Panel
+        Private _dropHint As Label
+        Private _dropTimer As Windows.Forms.Timer
+        Private _dropActive As Boolean
+
+        Private Sub BuildDropOverlay()
+            _dropRing = New Panel() With {.Visible = False, .BackColor = Palette.Green}
+            _dropHint = New Label() With {
+                .Visible = False, .AutoSize = False, .TextAlign = ContentAlignment.MiddleCenter, .Height = 36, .Width = 460,
+                .ForeColor = Color.White, .BackColor = Palette.Green, .Font = New Font(Loc.FontName, 11.0F, FontStyle.Bold)
+            }
+            Controls.Add(_dropRing)
+            Controls.Add(_dropHint)
+            _dropTimer = New Windows.Forms.Timer() With {.Interval = 120}
+            AddHandler _dropTimer.Tick, Sub()
+                                            If Not _dropActive Then HideDrop()
+                                            _dropTimer.Stop()
+                                        End Sub
+            AddHandler Resize, Sub()
+                                   If _dropRing.Visible Then LayoutDrop()
+                               End Sub
+            HookWindowDrop(Me)
+        End Sub
+
+        ''' <summary>Mọi control (trừ các thẻ, đã tự xử lý) chuyển sự kiện kéo thả về cửa sổ để thả đâu cũng được.</summary>
+        Private Sub HookWindowDrop(c As Control)
+            If TypeOf c Is CardPanel Then Return
+            c.AllowDrop = True
+            AddHandler c.DragEnter, AddressOf OnWinDragEnter
+            AddHandler c.DragOver, AddressOf OnWinDragEnter
+            AddHandler c.DragLeave, AddressOf OnWinDragLeave
+            AddHandler c.DragDrop, AddressOf OnWinDragDrop
+            For Each child As Control In c.Controls
+                HookWindowDrop(child)
+            Next
+        End Sub
+
+        Private Sub OnWinDragEnter(sender As Object, e As DragEventArgs)
+            If _busy OrElse _comparePanel.IsBusy OrElse Not e.Data.GetDataPresent(DataFormats.FileDrop) Then
+                e.Effect = DragDropEffects.None
+                Return
+            End If
+            e.Effect = DragDropEffects.Copy
+            _dropActive = True
+            If Not _dropRing.Visible Then
+                _dropHint.Text = Loc.T(If(_comparePanel.Visible, "Thả 1 hoặc 2 file vào đây", "Thả 1 file .xlsm, .xlam hoặc .dvb vào đây"))
+                LayoutDrop()
+                _dropRing.Visible = True
+                _dropHint.Visible = True
+                _dropRing.BringToFront()
+                _dropHint.BringToFront()
+            End If
+        End Sub
+
+        Private Sub OnWinDragLeave(sender As Object, e As EventArgs)
+            _dropActive = False
+            _dropTimer.Start()
+        End Sub
+
+        Private Sub OnWinDragDrop(sender As Object, e As DragEventArgs)
+            _dropActive = False
+            HideDrop()
+            Dim paths As String() = TryCast(e.Data.GetData(DataFormats.FileDrop), String())
+            If paths Is Nothing OrElse paths.Length = 0 Then Return
+            If _comparePanel.Visible Then _comparePanel.HandleDrop(paths) Else OnFileDropped(paths)
+        End Sub
+
+        Private Sub HideDrop()
+            _dropRing.Visible = False
+            _dropHint.Visible = False
+        End Sub
+
+        ''' <summary>Khung viền dày 3px quanh cửa sổ (vùng rỗng ở giữa) và nhãn gợi ý ở đầu cửa sổ.</summary>
+        Private Sub LayoutDrop()
+            Dim r As Rectangle = ClientRectangle
+            _dropRing.SetBounds(r.Left, r.Top, r.Width, r.Height)
+            Dim outerR As New Region(New Rectangle(0, 0, r.Width, r.Height))
+            outerR.Exclude(New Rectangle(3, 3, Math.Max(0, r.Width - 6), Math.Max(0, r.Height - 6)))
+            _dropRing.Region = outerR
+            _dropHint.Left = (r.Width - _dropHint.Width) \ 2
+            _dropHint.Top = 6
+        End Sub
+
+#End Region
 
         ''' <summary>Loại (Excel hay CAD) lấy theo đuôi file đang chọn; chưa chọn file thì hai thẻ màu xám.</summary>
         Private Sub ApplyKind()
@@ -669,6 +801,7 @@ Namespace Forms
             ApplyKind()
             SetFileCard(_filePath)
             SetDirCard(_dirPath)
+            UpdateCleanButton()
             _filter = Nothing
             _txtSearch.Text = ""
             _entries = ExportService.LoadEntries(_dirPath)
@@ -698,18 +831,21 @@ Namespace Forms
                 _cardFile.Title = IO.Path.GetFileName(path)
                 _cardFile.SubPath = IO.Path.GetDirectoryName(path)
             End If
+            _cardFile.Stamp = CardPanel.StampOf(path)
         End Sub
 
         Private Sub SetDirCard(path As String)
             If path.Length = 0 Then
                 _cardDir.Title = "Chưa chọn thư mục"
                 _cardDir.SubPath = Loc.T("Kéo thả thư mục vào đây hoặc bấm Đổi")
+                _cardDir.Stamp = ""
                 Return
             End If
             Dim parts As String() = path.TrimEnd("\"c).Split("\"c)
             Dim n As Integer = parts.Length
             _cardDir.Title = If(n >= 2, parts(n - 2) & "\" & parts(n - 1), path)
             _cardDir.SubPath = path
+            _cardDir.Stamp = CardPanel.StampOf(path)
         End Sub
 
 #End Region
@@ -727,6 +863,7 @@ Namespace Forms
             ' Phím Enter gửi tới cửa sổ này (lúc nhập mật khẩu) sẽ kích hoạt nút đang có focus, ví dụ nút Mở
             If busy Then ActiveControl = _grid
             If busy Then _btnImport.Enabled = False Else UpdateSummary()
+            UpdateCleanButton()
             ShowMessage()
         End Sub
 

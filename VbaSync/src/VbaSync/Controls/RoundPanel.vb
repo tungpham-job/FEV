@@ -58,6 +58,7 @@ Namespace Controls
         Private _caption As String = ""
         Private _title As String = ""
         Private _subPath As String = ""
+        Private _stamp As String = ""
         Private _dropHot As Boolean
 
         ''' <summary>Người dùng thả file hoặc thư mục từ Explorer vào thẻ.</summary>
@@ -73,7 +74,7 @@ Namespace Controls
             _host.Padding = New Padding(0, 26, 12, 0)
             Controls.Add(_host)
             AccentHeight = 4
-            Height = 82
+            Height = 100
             AllowDrop = True
             HookDrop(Me)
             HookDrop(_host)
@@ -146,6 +147,35 @@ Namespace Controls
             End Set
         End Property
 
+        ''' <summary>Dòng LastWriteTime dưới dòng đường dẫn (rỗng thì không vẽ).</summary>
+        Public Property Stamp As String
+            Get
+                Return _stamp
+            End Get
+            Set(value As String)
+                _stamp = If(value, "")
+                Invalidate()
+            End Set
+        End Property
+
+        ''' <summary>"LastWriteTime:  yyyy/MM/dd HH:mm:ss" của file hoặc thư mục, rỗng nếu không tồn tại (giữ tiếng Anh ở cả Việt lẫn Nhật).</summary>
+        Public Shared Function StampOf(path As String) As String
+            Try
+                If String.IsNullOrEmpty(path) Then Return ""
+                Dim t As DateTime
+                If IO.File.Exists(path) Then
+                    t = IO.File.GetLastWriteTime(path)
+                ElseIf IO.Directory.Exists(path) Then
+                    t = IO.Directory.GetLastWriteTime(path)
+                Else
+                    Return ""
+                End If
+                Return "LastWriteTime:  " & t.ToString("yyyy/MM/dd HH:mm:ss", Globalization.CultureInfo.InvariantCulture)
+            Catch ex As Exception
+                Return ""
+            End Try
+        End Function
+
         Protected Overrides Sub OnLayout(levent As LayoutEventArgs)
             MyBase.OnLayout(levent)
             Invalidate()
@@ -166,6 +196,10 @@ Namespace Controls
                                           flags Or TextFormatFlags.EndEllipsis)
                     TextRenderer.DrawText(e.Graphics, _subPath, small, New Rectangle(16, 55, w, 17), Palette.Muted,
                                           flags Or TextFormatFlags.PathEllipsis)
+                    If _stamp.Length > 0 Then
+                        TextRenderer.DrawText(e.Graphics, _stamp, small, New Rectangle(16, 73, w, 17), Palette.Muted,
+                                              flags Or TextFormatFlags.EndEllipsis)
+                    End If
                 End Using
             End Using
             If _dropHot Then
