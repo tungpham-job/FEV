@@ -30,6 +30,8 @@ Namespace Controls
         Public ReadOnly Green As Color = Pick("#1B7A4A", "#2FA36B")
         Public ReadOnly Blue As Color = Pick("#0B5CAD", "#3B86D1")
         Public ReadOnly Orange As Color = Pick("#C4650A", "#E48D2B")
+        ''' <summary>Viền thẻ file text ở tab Compare.</summary>
+        Public ReadOnly Violet As Color = Pick("#9B86D6", "#B7A6EA")
         ''' <summary>Nút đang chọn (Excel, Tất cả, Lưu, tab...).</summary>
         Public ReadOnly Dark As Color = Pick("#143D36", "#2E7D68")
         Public ReadOnly RowLine As Color = Pick("#EDF0F4", "#293234")

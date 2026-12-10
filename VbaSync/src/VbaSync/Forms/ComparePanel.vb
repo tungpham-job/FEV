@@ -431,12 +431,17 @@ Namespace Forms
             _cardB.Invalidate()
             SetCard(_cardA, _fileA, "A · Cũ")
             SetCard(_cardB, _fileB, "B · Mới")
+            ' Thư mục hoặc file text: dòng là file; file Excel/CAD: dòng là component
+            Dim byFile As Boolean = CompareService.IsDir(_fileA) OrElse CompareService.IsText(_fileA)
+            _grid.Columns(1).HeaderText = Loc.T(If(byFile, "Tên file", "Tên component"))
+            _grid.Invalidate()
         End Sub
 
-        ''' <summary>Excel xanh lá, CAD xanh dương, file text xám đậm, chưa chọn thì xám nhạt.</summary>
+        ''' <summary>Thư mục cam, Excel xanh lá, CAD xanh dương, file text tím nhạt, chưa chọn thì xám nhạt.</summary>
         Private Shared Function KindColor(path As String) As Color
             If path.Length = 0 Then Return Palette.BtnBorder
-            If CompareService.IsDir(path) OrElse CompareService.IsText(path) Then Return Palette.Muted
+            If CompareService.IsDir(path) Then Return Palette.Orange
+            If CompareService.IsText(path) Then Return Palette.Violet
             Return If(CompareService.IsCad(path), Palette.Blue, Palette.Green)
         End Function
 

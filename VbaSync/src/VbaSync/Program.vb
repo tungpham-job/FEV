@@ -8,8 +8,35 @@ Module Program
     Private Function SetCurrentProcessExplicitAppUserModelID(appId As String) As Integer
     End Function
 
+    ''' <summary>Nạp DiffPlex.dll từ resource nhúng trong exe khi không có file DiffPlex.dll cạnh exe.</summary>
+    Private Function ResolveEmbedded(sender As Object, args As ResolveEventArgs) As Reflection.Assembly
+        Try
+            If New Reflection.AssemblyName(args.Name).Name <> "DiffPlex" Then Return Nothing
+            Using s As IO.Stream = Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("DiffPlex.dll")
+                If s Is Nothing Then Return Nothing
+                Dim buf(CInt(s.Length) - 1) As Byte
+                Dim n As Integer = 0
+                While n < buf.Length
+                    Dim k As Integer = s.Read(buf, n, buf.Length - n)
+                    If k <= 0 Then Exit While
+                    n += k
+                End While
+                Return Reflection.Assembly.Load(buf)
+            End Using
+        Catch
+            Return Nothing
+        End Try
+    End Function
+
     <STAThread>
     Sub Main()
+        AddHandler AppDomain.CurrentDomain.AssemblyResolve, AddressOf ResolveEmbedded
+        RunApp()
+    End Sub
+
+    ' Tách riêng để handler đã đăng ký trước khi JIT các kiểu dùng DiffPlex
+    <Runtime.CompilerServices.MethodImpl(Runtime.CompilerServices.MethodImplOptions.NoInlining)>
+    Private Sub RunApp()
         ' ID riêng để thanh taskbar dùng icon của cửa sổ thay vì icon cũ trong cache theo đường dẫn exe
         Try
             SetCurrentProcessExplicitAppUserModelID("FEV.VbaSync")
