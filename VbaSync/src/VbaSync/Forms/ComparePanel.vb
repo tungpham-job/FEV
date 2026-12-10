@@ -422,16 +422,6 @@ Namespace Forms
             RaiseEvent BusyChanged(busy)
         End Sub
 
-        ''' <summary>Vào chế độ Compare từ Sync: nếu chưa chọn file A thì lấy file đang dùng ở Sync.</summary>
-        Public Sub Prefill(syncFile As String)
-            If _fileA.Length = 0 AndAlso syncFile.Length > 0 AndAlso File.Exists(syncFile) Then
-                _fileA = syncFile
-                SaveFiles()
-                ApplyKind()
-                UpdateButtons()
-            End If
-        End Sub
-
 #End Region
 
 #Region "Chọn file"

@@ -207,7 +207,6 @@ Namespace Forms
             _modeTabs.SelectedIndex = If(compare, 1, 0)
             If compare Then
                 _lblTitle.Text = Loc.T("So sánh code VBA")
-                _comparePanel.Prefill(_filePath)
             Else
                 ApplyKind()
             End If
