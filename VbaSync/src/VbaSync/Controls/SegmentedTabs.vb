@@ -4,7 +4,7 @@ Imports System.Windows.Forms
 
 Namespace Controls
 
-    ''' <summary>Công tắc chuyển tab dạng khay trắng viền xám, các ô rộng bằng nhau, ô đang chọn nền xanh lá đậm (cao 40px).</summary>
+    ''' <summary>Công tắc chuyển MODE dạng viên thuốc có viền màu nhấn 2px, các ô rộng bằng nhau, ô đang chọn tô đặc xanh (cao 40px).</summary>
     Public Class SegmentedTabs
         Inherits Control
 
@@ -12,7 +12,7 @@ Namespace Controls
         Private ReadOnly _segW As Integer
         Private _selected As Integer
         Private _hover As Integer = -1
-        Private Const TrayPad As Integer = 3
+        Private Const TrayPad As Integer = 4
 
         ''' <summary>Người dùng bấm vào một ô (kể cả ô đang chọn). Bên nhận tự đặt SelectedIndex nếu chấp nhận.</summary>
         Public Event SegmentClicked(index As Integer)
@@ -80,12 +80,15 @@ Namespace Controls
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g As Graphics = e.Graphics
             g.SmoothingMode = SmoothingMode.AntiAlias
-            Dim trayBack As Color = If(Enabled, Palette.BtnBack, Palette.DisabledBack)
-            Using path As GraphicsPath = Palette.RoundRect(New Rectangle(0, 0, Width - 1, Height - 1), 7)
-                Using b As New SolidBrush(trayBack)
+            ' Dạng viên thuốc: viền màu nhấn 2px bao cả cụm để khác các nút thường
+            Dim accent As Color = If(Palette.IsDark, Palette.BadgeGreenFore, Palette.Green)
+            Dim selBack As Color = If(Palette.IsDark, Palette.BtnGreen, Palette.Dark)
+            If Not Enabled Then accent = Palette.DisabledFore
+            Using path As GraphicsPath = Palette.RoundRect(New Rectangle(1, 1, Width - 3, Height - 3), (Height - 3) \ 2)
+                Using b As New SolidBrush(Palette.Surface)
                     g.FillPath(b, path)
                 End Using
-                Using p As New Pen(Palette.BtnBorder)
+                Using p As New Pen(accent, 2)
                     g.DrawPath(p, path)
                 End Using
             End Using
@@ -96,8 +99,8 @@ Namespace Controls
                         Dim r As New Rectangle(TrayPad + i * _segW, TrayPad, _segW, Height - TrayPad * 2)
                         Dim fore As Color
                         If i = _selected Then
-                            Dim back As Color = If(Enabled, Palette.Dark, Palette.Fade(Palette.Dark))
-                            Using path As GraphicsPath = Palette.RoundRect(New Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1), 5)
+                            Dim back As Color = If(Enabled, selBack, Palette.Fade(selBack))
+                            Using path As GraphicsPath = Palette.RoundRect(New Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1), r.Height \ 2)
                                 Using b As New SolidBrush(back)
                                     g.FillPath(b, path)
                                 End Using
@@ -105,13 +108,13 @@ Namespace Controls
                             fore = If(Enabled, Color.White, Palette.Fade(Color.White))
                         Else
                             If i = _hover Then
-                                Using path As GraphicsPath = Palette.RoundRect(New Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1), 5)
-                                    Using b As New SolidBrush(Palette.BtnHover)
+                                Using path As GraphicsPath = Palette.RoundRect(New Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1), r.Height \ 2)
+                                    Using b As New SolidBrush(Palette.BadgeGreenBack)
                                         g.FillPath(b, path)
                                     End Using
                                 End Using
                             End If
-                            fore = If(Enabled, Palette.BtnText, Palette.DisabledFore)
+                            fore = If(Enabled, accent, Palette.DisabledFore)
                         End If
                         TextRenderer.DrawText(g, Core.Loc.T(_items(i)).ToUpperInvariant(), If(i = _selected, bold, normal), r, fore,
                                               TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine)

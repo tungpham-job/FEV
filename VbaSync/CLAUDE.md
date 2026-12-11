@@ -199,3 +199,5 @@ Sau này (chưa làm): nhiều file cùng lúc, kiểm tra References bị thi�
 - v7.42.3 nút đang chọn ở Cài đặt > Chung (Tone, Ngôn ngữ, `IconToggle`): nền xanh nhạt (`Palette.BadgeGreenBack`) và viền đậm 3px (Sáng `Palette.Dark`, Tối `Palette.BadgeGreenFore`); bỏ quầng sáng `SelGlow`. Nút chưa chọn giữ viền 2px.
 
 - v7.42.4 menu Đổi ▾: mục Chọn khác... đổi thành Chọn file... ở các thẻ chọn file (Sync thẻ File VBA, Compare thẻ A/B); thẻ Thư mục code của Sync đổi thành Chọn thư mục... (vì mục này chọn thư mục). RecentMenu.Populate có tham số otherCaption.
+
+- v7.42.5 nút chuyển MODE (SegmentedTabs) đổi sang dạng viên thuốc: viền màu nhấn 2px bao cả cụm (Sáng Palette.Green, Tối Palette.BadgeGreenFore), ô đang chọn tô đặc (Sáng Palette.Dark, Tối Palette.BtnGreen) chữ trắng đậm, ô còn lại chữ màu nhấn, rê chuột nền xanh nhạt; không có icon, caption vẫn SYNC MODE / COMPARE MODE. Thay cho mô tả khay trắng viền xám ở v7.12.
