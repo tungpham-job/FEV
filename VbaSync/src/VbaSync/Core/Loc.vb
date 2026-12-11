@@ -568,7 +568,8 @@ Namespace Core
 
             Add("BricsCAD đang mở nhưng chưa cho điều khiển từ bên ngoài (đang bận, hoặc đang chạy bằng quyền khác với VbaSync).", "BricsCADは起動していますが、外部から操作できません（処理中、またはVbaSyncと異なる権限で実行中）。")
             Add("Hãy đợi BricsCAD xong việc đang làm rồi thử lại.", "BricsCADの処理が完了してから、もう一度お試しください。")
-            Add("Đang mở BricsCAD (có thể mất một lúc)", "BricsCADを起動中（時間がかかる場合があります）")
+            Add("Đang mở BricsCAD ẩn (có thể mất một lúc)", "BricsCADを非表示で起動中（時間がかかる場合があります）")
+            Add("BricsCAD do VbaSync mở đã được đóng nên thay đổi chưa lưu đã bị bỏ, file .dvb chưa bị thay đổi.", "VbaSyncが起動したBricsCADは終了したため、未保存の変更は破棄されました。.dvb ファイルは変更されていません。")
             Add("Không mở được BricsCAD:", "BricsCADを起動できません：")
             Add("BricsCAD đã tắt ngay sau khi mở. Hãy thử mở BricsCAD bằng tay rồi thử lại.", "BricsCADが起動直後に終了しました。手動でBricsCADを起動してから、もう一度お試しください。")
             Add("Đang đợi BricsCAD khởi động ({0}s)", "BricsCADの起動を待機中（{0}秒）")

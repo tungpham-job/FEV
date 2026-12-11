@@ -23,9 +23,16 @@ Namespace Hosts
             Public App As Object
             Public Project As Object
             Public LoadedByUs As Boolean
+            ''' <summary>BricsCAD này do VbaSync mở (ẩn) cho lần thao tác này nên sẽ đóng khi xong. BricsCAD do người dùng mở thì không bao giờ đóng.</summary>
+            Public LaunchedByUs As Boolean
         End Class
 
         Private Const StartTimeoutSeconds As Integer = 120
+        Private Const QuitWaitSeconds As Integer = 10
+
+        ' Tiến trình BricsCAD do chính VbaSync vừa mở (0 nếu không có), kèm giờ bắt đầu để không dừng nhầm tiến trình khác trùng PID
+        Private Shared _launchedPid As Integer
+        Private Shared _launchedStart As DateTime
 
         Public ReadOnly Property LastCompile As CompileResult Implements IVbaHost.LastCompile
 
@@ -52,8 +59,10 @@ Namespace Hosts
             End Try
         End Function
 
-        ''' <summary>BricsCAD đang chạy thì nối vào; chưa chạy thì mở lên (nếu cho phép) rồi đợi sẵn sàng. Để BricsCAD mở sau khi xong.</summary>
-        Private Shared Function GetApp(progress As Action(Of String), allowLaunch As Boolean) As Object
+        ''' <summary>BricsCAD đang chạy (do người dùng mở) thì nối vào và để nguyên. Chưa chạy thì mở ẩn (nếu cho phép), đợi sẵn sàng,
+        ''' đặt launched = True để người gọi đóng lại sau khi xong.</summary>
+        Private Shared Function GetApp(progress As Action(Of String), allowLaunch As Boolean, Optional ByRef launched As Boolean = False) As Object
+            launched = False
             Dim app As Object = TryConnect()
             If app IsNot Nothing Then Return app
 
@@ -64,27 +73,35 @@ Namespace Hosts
             If Not allowLaunch Then Return Nothing
 
             Dim exe As String = FindExe()
-            progress("Đang mở BricsCAD (có thể mất một lúc)")
-            Core.AppData.Log("CAD: mở BricsCAD " & exe)
+            progress("Đang mở BricsCAD ẩn (có thể mất một lúc)")
+            Core.AppData.Log("CAD: mở BricsCAD ẩn " & exe)
             Dim proc As Process
             Try
-                proc = Process.Start(New ProcessStartInfo(exe) With {.UseShellExecute = True, .WindowStyle = ProcessWindowStyle.Minimized, .WorkingDirectory = IO.Path.GetDirectoryName(exe)})
+                proc = Process.Start(New ProcessStartInfo(exe) With {.UseShellExecute = True, .WindowStyle = ProcessWindowStyle.Hidden, .WorkingDirectory = IO.Path.GetDirectoryName(exe)})
             Catch ex As Exception
                 Throw New HostException("Không mở được BricsCAD:" & vbCrLf & ex.Message)
+            End Try
+            _launchedPid = proc.Id
+            Try
+                _launchedStart = proc.StartTime
+            Catch
+                _launchedStart = DateTime.MinValue
             End Try
 
             Dim sw As Stopwatch = Stopwatch.StartNew()
             Do While sw.Elapsed.TotalSeconds < StartTimeoutSeconds
                 Thread.Sleep(1000)
-                If RunningProcesses().Length = 0 Then
+                If Not IsLaunchedAlive() Then
+                    _launchedPid = 0
                     Throw New HostException("BricsCAD đã tắt ngay sau khi mở. Hãy thử mở BricsCAD bằng tay rồi thử lại.")
                 End If
                 app = TryConnect()
                 If app IsNot Nothing Then
                     Try
                         Dim n As Integer = CInt(app.VBE.VBProjects.Count)
-                        MinimizeWindow(app)
+                        HideWindow(app)
                         Core.AppData.Log("CAD: BricsCAD sẵn sàng sau " & sw.Elapsed.TotalSeconds.ToString("0") & "s")
+                        launched = True
                         Return app
                     Catch
                         ExcelHost.ReleaseCom(app)
@@ -93,16 +110,70 @@ Namespace Hosts
                 End If
                 progress("Đang đợi BricsCAD khởi động (" & CInt(sw.Elapsed.TotalSeconds) & "s)")
             Loop
+            KillLaunched()
             Throw New HostException("Đã mở BricsCAD nhưng sau " & StartTimeoutSeconds & " giây vẫn chưa điều khiển được. Hãy kiểm tra BricsCAD rồi thử lại.")
         End Function
 
-        ''' <summary>BricsCAD do tool mở thì thu gọn xuống taskbar, không chiếm màn hình.</summary>
-        Private Shared Sub MinimizeWindow(app As Object)
+        ''' <summary>BricsCAD do tool mở thì ẩn hẳn, không hiện trên màn hình hay taskbar. Không ẩn được thì thu gọn.</summary>
+        Private Shared Sub HideWindow(app As Object)
             Try
-                app.WindowState = 2
+                app.Visible = False
             Catch ex As Exception
-                Core.AppData.Log("CAD: không thu gọn được cửa sổ BricsCAD: " & ex.Message)
+                Core.AppData.Log("CAD: không ẩn được cửa sổ BricsCAD: " & ex.Message)
+                Try
+                    app.WindowState = 2
+                Catch
+                End Try
             End Try
+        End Sub
+
+        ''' <summary>Tiến trình BricsCAD do VbaSync mở còn sống và đúng là tiến trình đó (cùng PID và giờ bắt đầu).</summary>
+        Private Shared Function LaunchedProcess() As Process
+            If _launchedPid = 0 Then Return Nothing
+            Try
+                Dim p As Process = Process.GetProcessById(_launchedPid)
+                If p.HasExited OrElse Not String.Equals(p.ProcessName, "bricscad", StringComparison.OrdinalIgnoreCase) Then Return Nothing
+                If _launchedStart <> DateTime.MinValue AndAlso Math.Abs((p.StartTime - _launchedStart).TotalSeconds) > 2 Then Return Nothing
+                Return p
+            Catch
+                Return Nothing
+            End Try
+        End Function
+
+        Private Shared Function IsLaunchedAlive() As Boolean
+            Return LaunchedProcess() IsNot Nothing
+        End Function
+
+        ''' <summary>Dừng tiến trình BricsCAD do VbaSync mở (chỉ đúng tiến trình đó, không đụng BricsCAD của người dùng).</summary>
+        Private Shared Sub KillLaunched()
+            Dim p As Process = LaunchedProcess()
+            _launchedPid = 0
+            If p Is Nothing Then Return
+            Try
+                p.Kill()
+                Core.AppData.Log("CAD: đã dừng BricsCAD do VbaSync mở (PID " & p.Id & ")")
+            Catch ex As Exception
+                Core.AppData.Log("CAD: không dừng được BricsCAD do VbaSync mở: " & ex.Message)
+            End Try
+        End Sub
+
+        ''' <summary>Đóng BricsCAD do VbaSync mở: gọi Quit, đợi thoát; quá hạn thì dừng đúng tiến trình đó.</summary>
+        Private Shared Sub QuitLaunched(app As Object)
+            Try
+                app.Quit()
+            Catch ex As Exception
+                Core.AppData.Log("CAD: Quit BricsCAD lỗi: " & ex.Message)
+            End Try
+            Dim sw As Stopwatch = Stopwatch.StartNew()
+            Do While IsLaunchedAlive() AndAlso sw.Elapsed.TotalSeconds < QuitWaitSeconds
+                Thread.Sleep(200)
+            Loop
+            If IsLaunchedAlive() Then
+                KillLaunched()
+            Else
+                _launchedPid = 0
+                Core.AppData.Log("CAD: đã đóng BricsCAD do VbaSync mở sau " & sw.Elapsed.TotalSeconds.ToString("0.0") & "s")
+            End If
         End Sub
 
         ''' <summary>Đường dẫn bricscad.exe lấy từ khai báo COM của BricsCAD (bỏ tham số /Automation).</summary>
@@ -163,22 +234,29 @@ Namespace Hosts
             If Not File.Exists(filePath) Then
                 Throw New HostException("Không tìm thấy file: " & filePath)
             End If
-            Dim s As New Session With {.App = GetApp(progress, True)}
-            s.Project = FindProject(s.App, filePath)
-            If s.Project Is Nothing Then
-                progress("Đang nạp project vào BricsCAD")
-                Try
-                    s.App.LoadDVB(filePath)
-                Catch ex As Exception
-                    Throw New HostException("BricsCAD không nạp được file " & IO.Path.GetFileName(filePath) & ":" & vbCrLf & ex.Message)
-                End Try
+            Dim launched As Boolean = False
+            Dim s As New Session With {.App = GetApp(progress, True, launched)}
+            s.LaunchedByUs = launched
+            Try
                 s.Project = FindProject(s.App, filePath)
                 If s.Project Is Nothing Then
-                    Throw New HostException("Đã nạp " & IO.Path.GetFileName(filePath) & " nhưng không thấy project trong BricsCAD")
+                    progress("Đang nạp project vào BricsCAD")
+                    Try
+                        s.App.LoadDVB(filePath)
+                    Catch ex As Exception
+                        Throw New HostException("BricsCAD không nạp được file " & IO.Path.GetFileName(filePath) & ":" & vbCrLf & ex.Message)
+                    End Try
+                    s.Project = FindProject(s.App, filePath)
+                    If s.Project Is Nothing Then
+                        Throw New HostException("Đã nạp " & IO.Path.GetFileName(filePath) & " nhưng không thấy project trong BricsCAD")
+                    End If
+                    s.LoadedByUs = True
+                    Core.AppData.Log("CAD: đã nạp " & filePath & " để thao tác")
                 End If
-                s.LoadedByUs = True
-                Core.AppData.Log("CAD: đã nạp " & filePath & " để thao tác")
-            End If
+            Catch
+                CloseSession(s, filePath)
+                Throw
+            End Try
 
             Try
                 If CInt(s.Project.Protection) = vbextProtectionLocked Then
@@ -196,7 +274,8 @@ Namespace Hosts
 
         Private Shared Sub CloseSession(s As Session, filePath As String)
             If s Is Nothing Then Return
-            If s.LoadedByUs Then
+            ' BricsCAD do VbaSync mở sẽ đóng cả cửa sổ nên không cần gỡ project
+            If s.LoadedByUs AndAlso Not s.LaunchedByUs Then
                 Try
                     s.App.UnloadDVB(filePath)
                 Catch ex As Exception
@@ -204,6 +283,7 @@ Namespace Hosts
                 End Try
             End If
             ExcelHost.ReleaseCom(s.Project)
+            If s.LaunchedByUs Then QuitLaunched(s.App)
             ExcelHost.ReleaseCom(s.App)
             s.Project = Nothing
             s.App = Nothing
@@ -308,6 +388,9 @@ Namespace Hosts
         End Function
 
         Private Shared Function SavedNote(s As Session) As String
+            If s.LaunchedByUs Then
+                Return vbCrLf & vbCrLf & "BricsCAD do VbaSync mở đã được đóng nên thay đổi chưa lưu đã bị bỏ, file .dvb chưa bị thay đổi."
+            End If
             Return vbCrLf & vbCrLf & "Code trong BricsCAD có thể đã bị sửa một phần nhưng chưa lưu vào file .dvb. " &
                    "Đừng lưu project trong VBA IDE; hãy nạp lại file .dvb hoặc dùng Khôi phục backup."
         End Function
