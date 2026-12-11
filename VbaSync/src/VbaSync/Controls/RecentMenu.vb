@@ -89,7 +89,8 @@ Namespace Controls
         Public Shared Sub Populate(menu As ContextMenuStrip, getEntries As Func(Of IEnumerable(Of RecentEntry)),
                                    onPick As Action(Of String), onRemove As Action(Of String), onOther As Action,
                                    Optional onOtherDir As Action = Nothing,
-                                   Optional onDefault As Action = Nothing, Optional defaultHint As String = "", Optional defaultEnabled As Boolean = True)
+                                   Optional onDefault As Action = Nothing, Optional defaultHint As String = "", Optional defaultEnabled As Boolean = True,
+                                   Optional otherCaption As String = "Chọn file...")
             menu.Items.Clear()
             menu.Font = New Font(Core.Loc.FontName, 9.75F)
             menu.Items.Add(New ToolStripMenuItem(Core.Loc.T("Gần đây")) With {.Enabled = False})
@@ -112,7 +113,7 @@ Namespace Controls
                         _keepOpen = menu
                         onRemove(p)
                         ' Dựng lại sau khi sự kiện click kết thúc để không hủy mục đang xử lý
-                        menu.BeginInvoke(New Action(Sub() Populate(menu, getEntries, onPick, onRemove, onOther, onOtherDir, onDefault, defaultHint, defaultEnabled)))
+                        menu.BeginInvoke(New Action(Sub() Populate(menu, getEntries, onPick, onRemove, onOther, onOtherDir, onDefault, defaultHint, defaultEnabled, otherCaption)))
                     End Sub
                 menu.Items.Add(it)
             Next
@@ -130,7 +131,7 @@ Namespace Controls
                 AddHandler def.Click, Sub() onDefault()
                 menu.Items.Add(def)
             End If
-            Dim other As New ToolStripMenuItem(Core.Loc.T("Chọn khác...")) With {.Font = New Font(menu.Font, FontStyle.Bold)}
+            Dim other As New ToolStripMenuItem(Core.Loc.T(otherCaption)) With {.Font = New Font(menu.Font, FontStyle.Bold)}
             AddHandler other.Click, Sub() onOther()
             menu.Items.Add(other)
             If onOtherDir IsNot Nothing Then

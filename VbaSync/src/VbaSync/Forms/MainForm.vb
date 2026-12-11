@@ -599,7 +599,8 @@ Namespace Forms
                 Nothing,
                 If(isFile, Nothing, New Action(AddressOf UseDefaultDir)),
                 If(hasFile, "src\" & IO.Path.GetFileNameWithoutExtension(_filePath), ""),
-                hasFile)
+                hasFile,
+                If(isFile, "Chọn file...", "Chọn thư mục..."))
         End Sub
 
         ''' <summary>Hai tên cuối của thư mục (cha\con) để mục menu không quá dài.</summary>
@@ -666,7 +667,7 @@ Namespace Forms
             Return IO.Path.Combine(IO.Path.GetDirectoryName(filePath), "src", IO.Path.GetFileNameWithoutExtension(filePath))
         End Function
 
-        ''' <summary>Thả file VBA từ Explorer vào thẻ File VBA (giống chọn bằng Chọn khác...).</summary>
+        ''' <summary>Thả file VBA từ Explorer vào thẻ File VBA (giống chọn bằng Chọn file...).</summary>
         Private Sub OnFileDropped(paths As String())
             If _busy Then Return
             If paths.Length <> 1 Then
@@ -858,7 +859,7 @@ Namespace Forms
         Private Sub SetDirCard(path As String)
             If path.Length = 0 Then
                 _cardDir.Title = "Chưa chọn thư mục"
-                _cardDir.SubPath = Loc.T(If(_filePath.Length > 0, "Bấm Đổi rồi chọn Mặc định hoặc Chọn khác...", "Kéo thả thư mục vào đây hoặc bấm Đổi"))
+                _cardDir.SubPath = Loc.T(If(_filePath.Length > 0, "Bấm Đổi rồi chọn Mặc định hoặc Chọn thư mục...", "Kéo thả thư mục vào đây hoặc bấm Đổi"))
                 _cardDir.Stamp = ""
                 Return
             End If

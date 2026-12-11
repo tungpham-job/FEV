@@ -1,4 +1,4 @@
-﻿# VBA Export / Import Tool
+# VBA Export / Import Tool
 
 Ứng dụng Windows để export code VBA ra file text, sửa bên ngoài (Claude Code), so sánh và import ngược lại.
 Hỗ trợ Excel (`.xlsm`, `.xlam`) trước, CAD VBA (`.dvb`) sau.
@@ -41,7 +41,7 @@ Nền `#EEF1F0`, khung trắng bo góc. Từ trên xuống:
 6. Dưới cùng: thông báo trạng thái, checkbox `Backup trước khi import` (mặc định bật), `Khôi phục backup`, `Xem log`.
 
 Hành vi:
-- `Đổi ▾` trên mỗi thẻ: danh sách gần đây (nhớ cặp file và thư mục code) và `Chọn khác...`. Mỗi mục có ✕ ở cuối dòng (v7.11, `Controls/RecentMenu.vb`): bấm ✕ chỉ quên mục khỏi danh sách (không xóa file thật), menu vẫn mở. Tab Sync và Compare có danh sách Gần đây riêng (Sync: `recent.json` + `recent_cad.json`; Compare: `recent_compare.json`, ghi mỗi khi chọn file ở A/B, kể cả file text; lần đầu chưa có file thì chép sẵn từ Sync một lần), xóa ở tab này không mất ở tab kia; xóa một file ở Sync bỏ khỏi cả hai danh sách Excel và CAD của Sync; xóa một thư mục code bỏ mọi cặp file + thư mục dùng thư mục đó khỏi danh sách của loại file đang chọn.
+- `Đổi ▾` trên mỗi thẻ: danh sách gần đây (nhớ cặp file và thư mục code) và `Chọn file...` (thẻ Thư mục code của Sync: `Chọn thư mục...`; v7.42.4 đổi từ `Chọn khác...`). Mỗi mục có ✕ ở cuối dòng (v7.11, `Controls/RecentMenu.vb`): bấm ✕ chỉ quên mục khỏi danh sách (không xóa file thật), menu vẫn mở. Tab Sync và Compare có danh sách Gần đây riêng (Sync: `recent.json` + `recent_cad.json`; Compare: `recent_compare.json`, ghi mỗi khi chọn file ở A/B, kể cả file text; lần đầu chưa có file thì chép sẵn từ Sync một lần), xóa ở tab này không mất ở tab kia; xóa một file ở Sync bỏ khỏi cả hai danh sách Excel và CAD của Sync; xóa một thư mục code bỏ mọi cặp file + thư mục dùng thư mục đó khỏi danh sách của loại file đang chọn.
 - `Mở` trên thẻ Thư mục code: mở thư mục bằng Explorer.
 - Nhấp đúp vào dòng: mở cửa sổ so sánh.
 - `Import` bị mờ khi chưa tick file nào. `Xem khác biệt` bị mờ khi file đang chọn là Không đổi (nhấp đúp cũng không mở).
@@ -157,7 +157,7 @@ Sau này (chưa làm): nhiều file cùng lúc, kiểm tra References bị thi�
 
 - v7.25 màu trạng thái: Đã sửa hổ phách (v7.26: #A86200 trên #FFE9B8, tone Tối #FFB224 trên #4F3A0C), Mới xanh lá (#14653C trên #DDF3E6), Xung đột giữ đỏ; tab Compare: cột "Trạng thái" (trước là Kết quả), Khác nhau vàng nghệ, Chỉ có ở A xanh lá, Chỉ có ở B xanh dương.
 
-- v7.27 kéo thả: thả vào bất cứ đâu trong cửa sổ (viền xanh 3px + nhãn gợi ý khi rê file vào). Sync: 1 file .xlsm/.xlam/.dvb vào thẻ File VBA, thư mục code tự là `src\<tên file>` cạnh file (hoặc cặp đã nhớ). Compare: thả 2 file thì LastWriteTime cũ hơn vào A, mới hơn vào B; thả 1 file thì vào A nếu trống, rồi B (cả hai đã có thì thay B); thả đúng thẻ nào thì vào thẻ đó. Thẻ có dòng `LastWriteTime:  yyyy/MM/dd HH:mm:ss` (`CardPanel.Stamp`, cao 100px). `Chọn khác...` của thẻ Thư mục code dùng hộp thoại Select Folder kiểu Explorer (`Controls/FolderPicker.vb`, COM IFileOpenDialog, lỗi thì dùng FolderBrowserDialog).
+- v7.27 kéo thả: thả vào bất cứ đâu trong cửa sổ (viền xanh 3px + nhãn gợi ý khi rê file vào). Sync: 1 file .xlsm/.xlam/.dvb vào thẻ File VBA, thư mục code tự là `src\<tên file>` cạnh file (hoặc cặp đã nhớ). Compare: thả 2 file thì LastWriteTime cũ hơn vào A, mới hơn vào B; thả 1 file thì vào A nếu trống, rồi B (cả hai đã có thì thay B); thả đúng thẻ nào thì vào thẻ đó. Thẻ có dòng `LastWriteTime:  yyyy/MM/dd HH:mm:ss` (`CardPanel.Stamp`, cao 100px). `Chọn thư mục...` của thẻ Thư mục code dùng hộp thoại Select Folder kiểu Explorer (`Controls/FolderPicker.vb`, COM IFileOpenDialog, lỗi thì dùng FolderBrowserDialog).
 
 - v7.28 nút Xóa chọn (thùng rác, `_btnClean`, Segoe MDL2 U+E74D) đứng trước nút Cài đặt: Sync bỏ file + thư mục code (danh sách trống, lưu trạng thái chưa chọn); Compare bỏ File A/B và kết quả; không đụng file trên đĩa, danh sách Gần đây giữ nguyên; mờ khi tab hiện tại chưa có gì chọn hoặc đang bận. Hai tab độc lập hoàn toàn (v7.29): chọn bằng Đổi hoặc thả file chỉ đổ vào thẻ của tab đang mở; vào tab Compare không còn tự lấy file từ Sync.
 
@@ -197,3 +197,5 @@ Sau này (chưa làm): nhiều file cùng lúc, kiểm tra References bị thi�
 - v7.42.2 sửa lỗi hộp chọn màu (và mọi menu mở từ `DropBox`) hiện hai lần: `DropBox.OnMouseUp` gọi `OnClick` thủ công trong khi `Control` đã tự phát Click khi nhả chuột nên Click chạy 2 lần. Đã bỏ lời gọi thủ công (phím Space/Enter vẫn gọi `OnClick` ở `OnKeyUp`).
 
 - v7.42.3 nút đang chọn ở Cài đặt > Chung (Tone, Ngôn ngữ, `IconToggle`): nền xanh nhạt (`Palette.BadgeGreenBack`) và viền đậm 3px (Sáng `Palette.Dark`, Tối `Palette.BadgeGreenFore`); bỏ quầng sáng `SelGlow`. Nút chưa chọn giữ viền 2px.
+
+- v7.42.4 menu Đổi ▾: mục Chọn khác... đổi thành Chọn file... ở các thẻ chọn file (Sync thẻ File VBA, Compare thẻ A/B); thẻ Thư mục code của Sync đổi thành Chọn thư mục... (vì mục này chọn thư mục). RecentMenu.Populate có tham số otherCaption.

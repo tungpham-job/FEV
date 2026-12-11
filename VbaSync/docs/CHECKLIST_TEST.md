@@ -43,7 +43,7 @@ Chưa tự test được (lý do):
 - [ ] Mở Explorer bằng quyền Administrator hoặc VbaSync bằng Admin: kéo thả có thể không hoạt động (giới hạn của Windows), ghi lại nếu gặp.
 
 ### B2. Hộp thoại chọn thư mục
-- [ ] Tab Sync, `Đổi ▾` của thẻ Thư mục code > `Chọn khác...`: hộp thoại kiểu Explorer, chọn xong thẻ cập nhật.
+- [ ] Tab Sync, `Đổi ▾` của thẻ Thư mục code > `Chọn thư mục...`: hộp thoại kiểu Explorer, chọn xong thẻ cập nhật.
 - [ ] Tab Compare, `Đổi ▾` > `Chọn thư mục...`: chọn được, thẻ đổi sang cam.
 - [ ] Mở lại hộp thoại: có nhớ thư mục đang chọn.
 
@@ -131,3 +131,4 @@ Chưa tự test được (lý do):
 - [ ] (v7.42.1) Xuất...: hộp thoại đặt tên hiện trước hộp thoại Lưu file; để trống thì báo đỏ; tên có ký tự `/ \ :` vẫn nhập được, tên file gợi ý thay bằng `_`; Nhập lại file đó thì "Bộ màu của tôi" hiện đúng tên đã đặt (không phải tên file), kể cả khi đã đổi tên file.
 - [ ] (v7.42.2) Giao diện code: bấm ô Màu chữ / Màu nền, chọn màu, bấm OK (hoặc Hủy) một lần là hộp chọn màu đóng ngay, không hiện lại; ô Bộ màu có sẵn / Font / Cỡ chữ mở menu một lần.
 - [ ] (v7.42.3) Cài đặt > Chung: nút Tone và Ngôn ngữ đang chọn có nền xanh nhạt + viền dày 3px, nút còn lại nền thường, ở cả tone Sáng và Tối; bấm đổi qua lại thì đổi theo.
+- [ ] (v7.42.4) Menu Đổi: thẻ File VBA (Sync) và thẻ A/B (Compare) có mục `Chọn file...`; thẻ Thư mục code (Sync) có `Chọn thư mục...`; bản Nhật hiện đúng ファイルを選択... / フォルダーを選択...; mở hộp thoại tương ứng như trước.
