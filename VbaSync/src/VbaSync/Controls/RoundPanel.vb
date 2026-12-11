@@ -121,6 +121,40 @@ Namespace Controls
             _host.Controls.Add(btn)
         End Sub
 
+        Private _buttonsTopRight As Boolean
+
+        ''' <summary>True: các nút nằm ở góc trên bên phải thẻ (không chiếm cả cột bên phải), dòng đường dẫn và LastWriteTime dùng hết chiều rộng.</summary>
+        Public Property ButtonsTopRight As Boolean
+            Get
+                Return _buttonsTopRight
+            End Get
+            Set(value As Boolean)
+                If _buttonsTopRight = value Then Return
+                _buttonsTopRight = value
+                If value Then
+                    _host.Dock = DockStyle.None
+                    _host.Padding = New Padding(0)
+                    AddHandler _host.SizeChanged, AddressOf PlaceHost
+                Else
+                    RemoveHandler _host.SizeChanged, AddressOf PlaceHost
+                    _host.Dock = DockStyle.Right
+                    _host.Padding = New Padding(0, 26, 12, 0)
+                End If
+                PlaceHost(Nothing, EventArgs.Empty)
+                Invalidate()
+            End Set
+        End Property
+
+        Private Sub PlaceHost(sender As Object, e As EventArgs)
+            If Not _buttonsTopRight Then Return
+            _host.Location = New Point(Width - _host.Width - 12, 10)
+        End Sub
+
+        Protected Overrides Sub OnResize(e As EventArgs)
+            MyBase.OnResize(e)
+            PlaceHost(Nothing, EventArgs.Empty)
+        End Sub
+
         Public Property Caption As String
             Get
                 Return _caption
@@ -198,6 +232,8 @@ Namespace Controls
             Dim right As Integer = _host.Left - 8
             If right < 40 Then right = Width - 16
             Dim w As Integer = right - 16
+            ' Nút ở góc trên phải chỉ che hai dòng đầu; ba dòng dưới dùng hết chiều rộng
+            Dim wLow As Integer = If(_buttonsTopRight, Width - 16 - 12, w)
             Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine
 
             Using small As New Font(Font.FontFamily, 9.0F)
@@ -206,14 +242,14 @@ Namespace Controls
                                           flags Or TextFormatFlags.EndEllipsis)
                     TextRenderer.DrawText(e.Graphics, Core.Loc.T(_title), big, New Rectangle(16, 29, w, 22), Palette.Ink,
                                           flags Or TextFormatFlags.EndEllipsis)
-                    TextRenderer.DrawText(e.Graphics, _subPath, small, New Rectangle(16, 51, w, 17), Palette.Muted,
+                    TextRenderer.DrawText(e.Graphics, _subPath, small, New Rectangle(16, 51, wLow, 17), Palette.Muted,
                                           flags Or TextFormatFlags.PathEllipsis)
                     If _stamp.Length > 0 Then
-                        TextRenderer.DrawText(e.Graphics, _stamp, small, New Rectangle(16, 68, w, 17), Palette.Muted,
+                        TextRenderer.DrawText(e.Graphics, _stamp, small, New Rectangle(16, 68, wLow, 17), Palette.Muted,
                                               flags Or TextFormatFlags.EndEllipsis)
                     End If
                     If _warning.Length > 0 Then
-                        TextRenderer.DrawText(e.Graphics, _warning, small, New Rectangle(16, 86, w, 17), Palette.MsgRed,
+                        TextRenderer.DrawText(e.Graphics, _warning, small, New Rectangle(16, 86, wLow, 17), Palette.MsgRed,
                                               flags Or TextFormatFlags.EndEllipsis)
                     End If
                 End Using

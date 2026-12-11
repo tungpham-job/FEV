@@ -47,6 +47,7 @@ Namespace Forms
         Private _cardFile As CardPanel
         Private _cardDir As CardPanel
         Private _btnFileChange As RoundButton
+        Private _btnFileOpen As RoundButton
         Private _btnDirChange As RoundButton
         Private _btnExport As RoundButton
         Private _btnImport As RoundButton
@@ -275,11 +276,26 @@ Namespace Forms
 
             _cardFile = New CardPanel() With {.Caption = "File VBA", .AccentColor = Palette.Green, .Dock = DockStyle.Fill}
             _btnFileChange = NewButton("Đổi ▼")
+            ' Nút thư mục (mở thư mục chứa file VBA) đứng bên trái nút Đổi, hai nút ở góc trên phải thẻ
+            _btnFileOpen = NewButton("")
+            If FontFamily.Families.Any(Function(f) f.Name = "Segoe MDL2 Assets") Then
+                _btnFileOpen.SymbolFamily = "Segoe MDL2 Assets"
+                _btnFileOpen.SymbolSize = 13.0F
+                _btnFileOpen.SymbolText = ChrW(&HED25)
+            Else
+                _btnFileOpen.SymbolSize = 12.0F
+                _btnFileOpen.SymbolText = Char.ConvertFromUtf32(&H1F4C2)
+            End If
+            _btnFileOpen.Size = New Size(_btnFileChange.Height, _btnFileChange.Height)
+            _tips.SetToolTip(_btnFileOpen, Loc.T("Mở thư mục chứa file"))
+            _cardFile.AddButton(_btnFileOpen)
             _cardFile.AddButton(_btnFileChange)
+            _cardFile.ButtonsTopRight = True
 
             _cardDir = New CardPanel() With {.Caption = "Thư mục code", .AccentColor = Palette.Orange, .Dock = DockStyle.Fill}
             _btnDirChange = NewButton("Đổi ▼")
             _cardDir.AddButton(_btnDirChange)
+            _cardDir.ButtonsTopRight = True
             AddHandler _cardFile.FilesDropped, Sub(s, p) OnFileDropped(p)
             AddHandler _cardDir.FilesDropped, Sub(s, p) OnDirDropped(p)
 
@@ -305,6 +321,7 @@ Namespace Forms
             t.Controls.Add(mid, 1, 0)
             t.Controls.Add(_cardDir, 2, 0)
 
+            AddHandler _btnFileOpen.Click, Sub() OpenFileFolder()
             AddHandler _btnFileChange.Click, Sub() ShowRecentMenu(_fileMenu, _btnFileChange, True)
             AddHandler _btnDirChange.Click, Sub() ShowRecentMenu(_dirMenu, _btnDirChange, False)
             AddHandler _btnExport.Click, Sub() StartExport()
@@ -800,9 +817,21 @@ Namespace Forms
 
 #End Region
 
+        ''' <summary>Nút thư mục ở thẻ File VBA: mở Explorer ở thư mục chứa file VBA và chọn sẵn file.</summary>
+        Private Sub OpenFileFolder()
+            If _filePath.Length = 0 Then Return
+            Dim err As String = ShellActions.RevealFile(_filePath)
+            If err IsNot Nothing Then
+                SetMessage(err, True)
+            Else
+                SetMessage("Đã mở thư mục chứa file")
+            End If
+        End Sub
+
         ''' <summary>Loại (Excel hay CAD) lấy theo đuôi file đang chọn; chưa chọn file thì hai thẻ màu xám.</summary>
         Private Sub ApplyKind()
             Dim hasFile As Boolean = _filePath.Length > 0
+            _btnFileOpen.Enabled = hasFile
             _excelMode = Not IsCadFile(_filePath)
             _lblTitle.Text = Loc.T(If(Not hasFile, "Đồng bộ code VBA", If(_excelMode, "Đồng bộ code Excel VBA", "Đồng bộ code CAD VBA")))
             _cardFile.AccentColor = If(Not hasFile, Palette.BtnBorder, If(_excelMode, Palette.Green, Palette.Blue))

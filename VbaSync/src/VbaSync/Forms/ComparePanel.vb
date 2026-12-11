@@ -170,6 +170,8 @@ Namespace Forms
             _cardB = New CardPanel() With {.Caption = "File B · Mới", .Dock = DockStyle.Fill}
             _btnChangeB = NewButton("Đổi ▼")
             _cardB.AddButton(_btnChangeB)
+            _cardA.ButtonsTopRight = True
+            _cardB.ButtonsTopRight = True
 
             Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 106, .BackColor = Color.Transparent}
             _btnRun = NewButton("So sánh (F5)", ButtonKind.Dark, True)
