@@ -427,7 +427,7 @@ Namespace Forms
             SetFileCard(_filePath)
             SetDirCard(_dirPath)
             RefreshGrid()
-            SetMessage("Đã làm mới danh sách")
+            SetMessage("Đã làm mới danh sách lúc " & DateTime.Now.ToString("HH:mm:ss"))
         End Sub
 
         Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
@@ -892,7 +892,7 @@ Namespace Forms
 
         Private Shared Function FormatTime(stamp As String) As String
             Dim d As DateTime
-            If DateTime.TryParse(stamp, d) Then Return d.ToString("HH:mm")
+            If DateTime.TryParse(stamp, d) Then Return d.ToString("HH:mm:ss")
             Return "?"
         End Function
 
@@ -1088,9 +1088,9 @@ Namespace Forms
                 _current = Nothing
                 RefreshGrid()
                 If removed > 0 Then
-                    SetMessage("Đã export " & comps.Count & " component, xóa " & removed & " file thừa lúc " & DateTime.Now.ToString("HH:mm"))
+                    SetMessage("Đã export " & comps.Count & " component, xóa " & removed & " file thừa lúc " & DateTime.Now.ToString("HH:mm:ss"))
                 Else
-                    SetMessage("Đã export " & comps.Count & " component lúc " & DateTime.Now.ToString("HH:mm"))
+                    SetMessage("Đã export " & comps.Count & " component lúc " & DateTime.Now.ToString("HH:mm:ss"))
                 End If
                 AppData.Log("Export done: " & comps.Count & " components, overwrote " & plan.Overwrites.Count & " files, deleted stale files " & removed & " (" & (stale.Count - removed) & " stale files kept)")
             Catch ex As Exception
@@ -1280,7 +1280,7 @@ Namespace Forms
                 Dim compileNote As String = If(compile Is Nothing OrElse Not compile.Ran, " · Chưa compile được",
                                                If(compile.HasError, " · Compile có lỗi", " · Compile OK"))
                 result = "Thành công, " & If(compile Is Nothing OrElse Not compile.Ran, "chưa compile được", If(compile.HasError, "compile có lỗi", "compile OK"))
-                SetMessage("Đã import " & plan.Items.Count & " file lúc " & DateTime.Now.ToString("HH:mm") &
+                SetMessage("Đã import " & plan.Items.Count & " file lúc " & DateTime.Now.ToString("HH:mm:ss") &
                            If(backup IsNot Nothing, " (đã backup)", "") & compileNote, compileFailed)
                 AppData.Log("Import done: " & plan.Items.Count & " files" & If(backup IsNot Nothing, ", backup " & backup, ", no backup"))
                 If compileFailed Then

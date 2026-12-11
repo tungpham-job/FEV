@@ -50,7 +50,7 @@ Namespace Forms
             _list.OwnerDraw = False
             For Each b As BackupInfo In backups
                 Dim s As BackupSummaryInfo = b.Summary
-                Dim it As New ListViewItem(b.Time.ToString("yyyy-MM-dd HH:mm")) With {.Tag = b, .UseItemStyleForSubItems = False}
+                Dim it As New ListViewItem(b.Time.ToString("yyyy-MM-dd HH:mm:ss")) With {.Tag = b, .UseItemStyleForSubItems = False}
                 Dim reason As String = If(Not s.Exists, "", If(s.IsSafety, "An toàn", "Import"))
                 it.SubItems.Add(Loc.T(reason)).ForeColor = If(s.IsSafety, Palette.Blue, Palette.Orange)
                 it.SubItems.Add(If(s.Exists, ContentText(s), Loc.T("(chưa có summary)")))

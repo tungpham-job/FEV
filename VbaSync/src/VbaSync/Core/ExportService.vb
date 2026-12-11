@@ -99,7 +99,7 @@ Namespace Core
             Public Property TypeName As String
             ''' <summary>True: có trong manifest của lần export trước (đã export trước đây, nay không còn trong project). False: chưa từng export, có thể file mới tạo để import.</summary>
             Public Property WasExported As Boolean
-            ''' <summary>Ngày export (nhóm đã export) hoặc ngày sửa file (nhóm chưa từng export), dạng yyyy/MM/dd HH:mm.</summary>
+            ''' <summary>Ngày export (nhóm đã export) hoặc ngày sửa file (nhóm chưa từng export), dạng yyyy/MM/dd HH:mm:ss.</summary>
             Public Property Stamp As String
         End Class
 
@@ -115,7 +115,7 @@ Namespace Core
             Dim old As Manifest = Manifest.Load(outDir)
             Dim exportedAt As String = ""
             Dim stamp As DateTime
-            If old IsNot Nothing AndAlso DateTime.TryParse(old.ExportedAt, stamp) Then exportedAt = stamp.ToString("yyyy/MM/dd HH:mm")
+            If old IsNot Nothing AndAlso DateTime.TryParse(old.ExportedAt, stamp) Then exportedAt = stamp.ToString("yyyy/MM/dd HH:mm:ss")
 
             For Each p As String In Directory.GetFiles(codeDir).OrderBy(Function(x) x, StringComparer.OrdinalIgnoreCase)
                 Dim name As String = Path.GetFileName(p)
@@ -126,7 +126,7 @@ Namespace Core
                     .TypeName = If(ext = ".bas", "Module", If(ext = ".frm", "UserForm", "Class")),
                     .WasExported = old IsNot Nothing AndAlso old.Find(name) IsNot Nothing
                 }
-                s.Stamp = If(s.WasExported AndAlso exportedAt.Length > 0, exportedAt, File.GetLastWriteTime(p).ToString("yyyy/MM/dd HH:mm"))
+                s.Stamp = If(s.WasExported AndAlso exportedAt.Length > 0, exportedAt, File.GetLastWriteTime(p).ToString("yyyy/MM/dd HH:mm:ss"))
                 If ext = ".frm" Then
                     Dim frx As String = Path.ChangeExtension(name, ".frx")
                     If File.Exists(Path.Combine(codeDir, frx)) AndAlso Not keep.Contains(frx) Then s.Extra.Add(frx)

@@ -699,6 +699,8 @@ Namespace Forms
                 Next
             End If
             ShowCurrent()
+            ' Bấm Làm mới (F5) thì báo giờ cụ thể; lần đọc đầu khi mở cửa sổ (savedSnapshot = True) không báo
+            If Not savedSnapshot Then SetMessage("Đã làm mới lúc " & _liveAt.ToString("HH:mm:ss"))
         End Sub
 
 #End Region
@@ -733,9 +735,9 @@ Namespace Forms
             If Not hasOld Then oldText = ""
             Dim stamp As DateTime
             If _oldLive Then
-                _cardOld.Caption = "Cũ · code trong file VBA (đọc lúc " & _liveAt.ToString("HH:mm") & ")"
+                _cardOld.Caption = "Cũ · code trong file VBA (đọc lúc " & _liveAt.ToString("HH:mm:ss") & ")"
             ElseIf hasOld AndAlso _oldStamp.TryGetValue(en.Name, stamp) Then
-                _cardOld.Caption = "Cũ · bản lưu lúc " & stamp.ToString("HH:mm dd/MM")
+                _cardOld.Caption = "Cũ · bản lưu lúc " & stamp.ToString("HH:mm:ss dd/MM")
             Else
                 _cardOld.Caption = "Cũ · code trong file VBA"
             End If

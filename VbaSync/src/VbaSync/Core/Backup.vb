@@ -96,7 +96,7 @@ Namespace Core
                 Using fs As New FileStream(targetFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None)
                 End Using
                 safety = Create(dir, targetFile, Integer.MaxValue, New BackupMeta With {
-                    .IsSafety = True, .Note = "Trước khi khôi phục bản " & info.Time.ToString("HH:mm"), .RestoredFrom = Path.GetFileName(info.Folder)})
+                    .IsSafety = True, .Note = "Trước khi khôi phục bản " & info.Time.ToString("HH:mm:ss"), .RestoredFrom = Path.GetFileName(info.Folder)})
             End If
 
             File.Copy(src, targetFile, True)
