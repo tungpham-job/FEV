@@ -42,7 +42,13 @@ Namespace Forms
         Private _btnClean As RoundButton
         Private _modeTabs As SegmentedTabs
         Private _btnSettings As RoundButton
-        Private ReadOnly _tips As New ToolTip()
+        Private ReadOnly _tips As ToolTip = NewTip()
+
+        Private Shared Function NewTip() As ToolTip
+            Dim t As New ToolTip()
+            TipFont.Apply(t)
+            Return t
+        End Function
         Private _lblTitle As Label
         Private _cardFile As CardPanel
         Private _cardDir As CardPanel

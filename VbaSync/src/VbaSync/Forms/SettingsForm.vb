@@ -20,7 +20,13 @@ Namespace Forms
         Private ReadOnly _baseStyles As New Dictionary(Of Boolean, Dictionary(Of String, TokenStyle))
 
         Private _lblSub As Label
-        Private ReadOnly _tips As New ToolTip()
+        Private ReadOnly _tips As ToolTip = NewTip()
+
+        Private Shared Function NewTip() As ToolTip
+            Dim t As New ToolTip()
+            TipFont.Apply(t)
+            Return t
+        End Function
         Private _panel As RoundPanel
         Private _btnTabGeneral As SideTab
         Private _btnTabColor As SideTab

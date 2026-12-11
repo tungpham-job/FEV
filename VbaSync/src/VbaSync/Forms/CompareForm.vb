@@ -189,6 +189,7 @@ Namespace Forms
                 .Margin = New Padding(0, 7, 0, 0), .Font = New Font(Loc.FontName, 9.75F)
             }
             Dim navTips As New ToolTip()
+            TipFont.Apply(navTips)
             navTips.SetToolTip(_btnFirst, Loc.T("Đầu"))
             navTips.SetToolTip(_btnPrev, Loc.T("Trước"))
             navTips.SetToolTip(_btnNext, Loc.T("Sau"))
@@ -283,6 +284,7 @@ Namespace Forms
                 .Margin = New Padding(0, 7, 14, 0), .Font = New Font(Loc.FontName, 9.75F)
             }
             Dim tt As New ToolTip()
+            TipFont.Apply(tt)
             tt.SetToolTip(c, Loc.T(tip))
             Return c
         End Function
