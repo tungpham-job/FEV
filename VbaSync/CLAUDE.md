@@ -204,4 +204,6 @@ Sau này (chưa làm): nhiều file cùng lúc, kiểm tra References bị thi�
 
 - v7.42.6 nút Đặt lại thành phần này (Giao diện code) đặt lại cả Màu chữ, Màu nền, In đậm, In nghiêng của thành phần đang chọn về **bộ màu đã chọn gần nhất** (có sẵn hoặc của tôi, SettingsForm._baseStyles theo tone, chụp lúc mở nếu màu đang khớp một bộ, và mỗi lần áp/nhập bộ màu); chưa có bộ gốc (đang Tùy chỉnh từ lúc mở) hoặc sau Khôi phục mặc định thì về mặc định VS Code của tone. Bộ gốc chỉ nhớ trong lần mở Cài đặt, không lưu vào settings.
 
+- v7.42.8 Cài đặt > Giao diện code: hai nhãn `Bộ màu có sẵn` và `Thành phần của code` in đậm (các nhãn khác giữ thường).
+
 - v7.42.7 báo cáo HTML (ReportBuilder) tô màu cú pháp code bằng bộ **VS Code Light cố định** (AppSettings.PresetStyle(VsCodeLight, ...): chữ thường #000000, từ khóa #0000FF, chú thích #008000, chuỗi #A31515, số #098658, chỉ thị #AF00DB), không phụ thuộc tone hay Giao diện code trong Cài đặt. Dùng VbaHighlighter.Tokenize trên cả dòng rồi ghép với đoạn khác biệt trong dòng (.hl). Font vẫn Consolas, cỡ chữ vẫn do báo cáo quản lý (zoom).

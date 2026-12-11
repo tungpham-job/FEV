@@ -278,7 +278,7 @@ Namespace Forms
             _pageColor = New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
 
             ' Hàng trên cùng: cài đặt áp dụng cho toàn bộ code (bộ màu, font, cỡ chữ)
-            _pageColor.Controls.Add(NewLabel("Bộ màu có sẵn", 16, 12, Palette.Muted, 9.0F))
+            _pageColor.Controls.Add(NewLabel("Bộ màu có sẵn", 16, 12, Palette.Muted, 9.0F, True))
             _dropPreset = New DropBox() With {.Location = New Point(16, 32), .Size = New Size(240, 34), .Font = Font}
             _pageColor.Controls.Add(_dropPreset)
             _pageColor.Controls.Add(NewLabel("Font chữ code", 272, 12, Palette.Muted, 9.0F))
@@ -290,7 +290,7 @@ Namespace Forms
             ' Nét gạch mờ ngăn với phần tùy chỉnh theo từng thành phần
             _pageColor.Controls.Add(New Panel() With {.Location = New Point(16, 80), .Size = New Size(664, 1), .BackColor = Palette.RowLine})
 
-            _pageColor.Controls.Add(NewLabel("Thành phần của code", 16, 94, Palette.Muted, 9.0F))
+            _pageColor.Controls.Add(NewLabel("Thành phần của code", 16, 94, Palette.Muted, 9.0F, True))
             _list = New ListBox() With {
                 .Location = New Point(16, 116), .Size = New Size(212, 7 * 32 + 2), .DrawMode = DrawMode.OwnerDrawFixed,
                 .ItemHeight = 32, .BorderStyle = BorderStyle.FixedSingle, .IntegralHeight = False, .Font = Font,
