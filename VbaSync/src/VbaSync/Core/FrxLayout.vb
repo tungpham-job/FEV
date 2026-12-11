@@ -37,6 +37,7 @@ Namespace Core
                 End If
             Next
             If start < 0 Then Throw New InvalidDataException("Không phải file .frx dạng OLE")
+            Notes.Clear()
             Dim data(frxBytes.Length - start - 1) As Byte
             Array.Copy(frxBytes, start, data, 0, data.Length)
             Dim cfb As New CfbReader(data)
@@ -68,7 +69,14 @@ Namespace Core
             End Try
         End Function
 
+        ''' <summary>Các cảnh báo giải mã của lần đọc gần nhất (dùng khi kiểm tra).</summary>
+        Public Shared ReadOnly Notes As New List(Of String)()
+
+        ''' <summary>Chỉ dùng khi kiểm tra: ghi thêm toàn bộ byte dữ liệu ActiveX dạng hex.</summary>
+        Public Shared DebugRaw As Boolean
+
         Friend Shared Sub Note(msg As String)
+            Notes.Add(msg)
             LogOnce(msg)
         End Sub
     End Class
@@ -243,6 +251,8 @@ Namespace Core
         Public ClsidIndex As Integer
         Public Props As New List(Of FrxProp)()
         Public Children As New List(Of FrxCtl)()
+        ''' <summary>Các tab của TabStrip (kể cả TabStrip ẩn của MultiPage).</summary>
+        Public Tabs As List(Of FrxTab)
 
         ''' <summary>Đặt giá trị; đã có thì ghi đè tại chỗ (giữ thứ tự), chưa có thì thêm cuối.</summary>
         Public Sub SetProp(n As String, v As String)
@@ -257,6 +267,26 @@ Namespace Core
 
         Public Sub RemoveProp(n As String)
             Props.RemoveAll(Function(p) p.Name = n)
+        End Sub
+    End Class
+
+    Friend Class FrxTab
+        Public Caption As String = ""
+        Public Tip As String = ""
+        Public Name As String = ""
+        Public Tag As String = ""
+        Public Accelerator As String = ""
+        Public Flags As UInteger = 3UI
+
+        Public Sub EmitTo(c As FrxCtl, prefix As String)
+            c.SetProp(prefix & "Name", """" & Name & """")
+            c.SetProp(prefix & "Caption", """" & Caption & """")
+            c.SetProp(prefix & "ControlTipText", """" & Tip & """")
+            c.SetProp(prefix & "Tag", """" & Tag & """")
+            c.SetProp(prefix & "Accelerator", """" & Accelerator & """")
+            c.SetProp(prefix & "Visible", If((Flags And 1UI) <> 0UI, "True", "False"))
+            c.SetProp(prefix & "Enabled", If((Flags And 2UI) <> 0UI, "True", "False"))
+            If (Flags And Not 3UI) <> 0UI Then c.SetProp(prefix & "Flags", "&H" & Flags.ToString("X8"))
         End Sub
     End Class
 
@@ -408,8 +438,13 @@ Namespace Core
             form.SetProp("BorderColor", Col(&H80000012UI))
             form.SetProp("SpecialEffect", "0")
             form.SetProp("ScrollBars", "0")
+            form.SetProp("KeepScrollBarsVisible", "3")
             form.SetProp("Cycle", "0")
             form.SetProp("Zoom", "100")
+            form.SetProp("MousePointer", "0")
+            form.SetProp("PictureAlignment", "2")
+            form.SetProp("PictureSizeMode", "0")
+            form.SetProp("PictureTiling", "False")
             If Bit(m, 1) Then form.SetProp("BackColor", Col(r.U4()))
             If Bit(m, 2) Then form.SetProp("ForeColor", Col(r.U4()))
             If Bit(m, 3) Then r.U4() ' NextAvailableID: đổi khi thêm control nên bỏ để đỡ nhiễu
@@ -417,7 +452,12 @@ Namespace Core
             form.SetProp("Enabled", TF((boolProps And 4UI) <> 0UI))
             If Bit(m, 7) Then form.SetProp("BorderStyle", r.U1().ToString())
             If Bit(m, 8) Then form.SetProp("MousePointer", r.U1().ToString())
-            If Bit(m, 9) Then form.SetProp("ScrollBars", r.U1().ToString())
+            If Bit(m, 9) Then
+                ' 2 bit thấp: ScrollBars, 2 bit kế: KeepScrollBarsVisible
+                Dim sbv As Integer = r.U1()
+                form.SetProp("ScrollBars", (sbv And 3).ToString())
+                form.SetProp("KeepScrollBarsVisible", ((sbv >> 2) And 3).ToString())
+            End If
             If Bit(m, 13) Then r.U4() ' GroupCnt
             If Bit(m, 15) Then r.U2()
             If Bit(m, 16) Then form.SetProp("Cycle", r.U1().ToString())
@@ -507,13 +547,20 @@ Namespace Core
                 Else
                     c.Kind = KindOf(c.ClsidIndex)
                 End If
-                If c.Kind = "Frame" Then
-                    Dim subForm As FrxCtl = ParseForm(cfb, prefix & "i" & c.ID.ToString("00") & "/", c.Name, classes)
-                    For Each sp As FrxProp In subForm.Props
-                        Dim n As String = If(sp.Name = "InsideWidth", "Width", If(sp.Name = "InsideHeight", "Height", sp.Name))
-                        c.SetProp(n, sp.Value)
-                    Next
-                    c.Children = subForm.Children
+                ' Control chứa control khác: Frame, Page (trang của MultiPage), MultiPage có storage con "iNN"
+                If c.Kind = "Frame" OrElse c.Kind = "Form" OrElse c.Kind = "MultiPage" Then
+                    If c.Kind = "Form" Then c.Kind = "Page"
+                    Dim subPrefix As String = prefix & "i" & c.ID.ToString("00") & "/"
+                    If cfb.Find(subPrefix & "f") IsNot Nothing Then
+                        Dim subForm As FrxCtl = ParseForm(cfb, subPrefix, c.Name, classes)
+                        For Each sp As FrxProp In subForm.Props
+                            If c.Kind = "Page" AndAlso (sp.Name = "InsideWidth" OrElse sp.Name = "InsideHeight") Then Continue For
+                            Dim n As String = If(sp.Name = "InsideWidth", "Width", If(sp.Name = "InsideHeight", "Height", sp.Name))
+                            c.SetProp(n, sp.Value)
+                        Next
+                        c.Children = subForm.Children
+                        If c.Kind = "MultiPage" Then BuildMultiPage(cfb, subPrefix, c)
+                    End If
                 End If
                 If objSize > 0 Then
                     Try
@@ -529,11 +576,35 @@ Namespace Core
             Return form
         End Function
 
+        ''' <summary>CLSID lưu trong .frx của các control ActiveX hay dùng (Common Controls 6.0, RefEdit).</summary>
+        Private Shared ReadOnly KnownActiveX As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase) From {
+            {"BDD1F04B-858B-11D1-B16A-00C0F0283628", "ListView"},
+            {"C74190B6-8589-11D1-B16A-00C0F0283628", "TreeView"},
+            {"35053A22-8589-11D1-B16A-00C0F0283628", "ProgressBar"},
+            {"F08DF954-8592-11D1-B16A-00C0F0283628", "Slider"},
+            {"585AA280-ED8B-46B2-93AE-132ECFA1DAFC", "StatusBar"},
+            {"8E3867A3-8586-11D1-B16A-00C0F0283628", "StatusBar"},
+            {"9A948063-66C3-4F63-AB46-582EDAA35047", "TabStrip (Common Controls)"},
+            {"1EFB6596-857C-11D1-B16A-00C0F0283628", "TabStrip (Common Controls)"},
+            {"556C2772-F1AD-4DE1-8456-BD6E8F66113B", "ImageList"},
+            {"2C247F23-8591-11D1-B16A-00C0F0283628", "ImageList"},
+            {"8B2ADD10-33B7-4506-9569-0A1E1DBBEBAE", "Toolbar"},
+            {"66833FE6-8583-11D1-B16A-00C0F0283628", "Toolbar"},
+            {"20DD1B9E-87C4-11D1-8BE3-0000F8754DA1", "DTPicker"},
+            {"232E456A-87C3-11D1-8BE3-0000F8754DA1", "MonthView"},
+            {"603C7E80-87C2-11D1-8BE3-0000F8754DA1", "UpDown"},
+            {"FE38753A-44A3-11D1-B5B7-0000C09000C4", "FlatScrollBar"},
+            {"B09DE715-87C1-11D1-8BE3-0000F8754DA1", "Animation"},
+            {"00024512-0000-0000-C000-000000000046", "RefEdit"}
+        }
+
         Private Shared Function ClassInfo(b As Byte(), p As Integer, cb As Integer) As String
             ' Ba GUID cuối khối (CLSID, sự kiện, giao diện mặc định): nhận diện control ActiveX
             If cb < 52 Then Return "ActiveX"
             Dim clsid As New Guid(Sub2(b, p + cb - 48, 16))
             Dim iface As New Guid(Sub2(b, p + cb - 16, 16))
+            Dim name As String = Nothing
+            If KnownActiveX.TryGetValue(clsid.ToString(), name) Then Return name
             Dim i As String = iface.ToString().ToUpperInvariant()
             If i = "BDD1F049-858B-11D1-B16A-00C0F0283628" Then Return "ListView"
             If i = "C74190B4-8589-11D1-B16A-00C0F0283628" Then Return "TreeView"
@@ -668,7 +739,13 @@ Namespace Core
         End Function
 
         ' ---------------- Dữ liệu control trong stream o ----------------
+        Private Shared ReadOnly FormsKinds As New HashSet(Of String) From {
+            "TextBox", "ListBox", "ComboBox", "CheckBox", "OptionButton", "ToggleButton", "MorphData", "CommandButton", "Label",
+            "Image", "ScrollBar", "SpinButton", "TabStrip", "RefEdit"
+        }
+
         Private Shared Sub ParseObject(o As Byte(), p As Integer, size As Integer, c As FrxCtl)
+            If FormsKinds.Contains(c.Kind) Then c.SetProp("MousePointer", "0")
             Select Case c.Kind
                 Case "TextBox", "ListBox", "ComboBox", "CheckBox", "OptionButton", "ToggleButton", "MorphData"
                     MorphData(o, p, size, c)
@@ -679,7 +756,35 @@ Namespace Core
                 Case "Label"
                     LabelCtl(o, p, size, c)
                     Return
+                Case "Image"
+                    ImageCtl(o, p, size, c)
+                    Return
+                Case "ScrollBar"
+                    ScrollBarCtl(o, p, size, c)
+                    Return
+                Case "SpinButton"
+                    SpinButtonCtl(o, p, size, c)
+                    Return
+                Case "TabStrip"
+                    Dim tabs As List(Of FrxTab) = TabStripCtl(o, p, size, c)
+                    For i As Integer = 0 To tabs.Count - 1
+                        tabs(i).EmitTo(c, "Tab(" & i & ").")
+                    Next
+                    Return
+                Case "RefEdit"
+                    ' RefEdit lưu như TextBox của MS Forms (MorphData)
+                    If size >= 12 AndAlso o(p + 1) = 2 Then
+                        MorphData(o, p, size, c)
+                        c.Kind = "RefEdit"
+                        Return
+                    End If
             End Select
+            If FrxLayout.DebugRaw Then c.SetProp("Raw", BitConverter.ToString(o, p, size).Replace("-", " "))
+            ' Common Controls (MSCOMCTL/MSCOMCT2): giải mã thuộc tính chính, bỏ qua byte rác (địa chỉ bộ nhớ)
+            If size >= 32 AndAlso BitConverter.ToUInt32(o, p) = &H12344321UI AndAlso BitConverter.ToUInt16(o, p + &H16) = 6US Then
+                Comctl.Parse(Sub2(o, p, size), c)
+                Return
+            End If
             ' ActiveX: khối dữ liệu riêng của control. Đầu khối OLE có kích thước (HIMETRIC), phần còn lại chỉ so bằng mã băm
             If size >= 16 AndAlso BitConverter.ToUInt32(o, p) = &H12344321UI Then
                 c.SetProp("Width", Pt(BitConverter.ToInt32(o, p + 8)))
@@ -704,8 +809,6 @@ Namespace Core
             c.SetProp("ForeColor", Col(&H80000012UI))
             c.SetProp("BackColor", Col(&H8000000FUI))
             Various(&H1BUI, c)
-            c.RemoveProp("Locked")
-            c.RemoveProp("WordWrap")
             c.SetProp("TakeFocusOnClick", "True")
             c.SetProp("Accelerator", Q(""))
             c.SetProp("PicturePosition", "&H00070001")
@@ -716,10 +819,7 @@ Namespace Core
             Dim cap As UInteger = 0UI
             If Bit(m, 0) Then c.SetProp("ForeColor", Col(r.U4()))
             If Bit(m, 1) Then c.SetProp("BackColor", Col(r.U4()))
-            If Bit(m, 2) Then
-                Various(r.U4(), c)
-                c.RemoveProp("Locked")
-            End If
+            If Bit(m, 2) Then Various(r.U4(), c)
             If Bit(m, 3) Then cap = r.U4()
             If Bit(m, 4) Then c.SetProp("PicturePosition", "&H" & r.U4().ToString("X8"))
             If Bit(m, 6) Then c.SetProp("MousePointer", r.U1().ToString())
@@ -892,6 +992,9 @@ Namespace Core
                 c.SetProp("MaxLength", "0")
                 c.SetProp("ScrollBars", "0")
                 c.SetProp("PasswordChar", Q(""))
+                c.SetProp("MultiLine", TF((variousBits And &H80000000UI) <> 0UI))
+                c.SetProp("ShowDropButtonWhen", "0")
+                c.SetProp("DropButtonStyle", "1")
             End If
             If c.Kind = "ListBox" Then c.SetProp("MultiSelect", "0")
             If isButton Then
@@ -918,6 +1021,331 @@ Namespace Core
             End If
             If q2 < p + size Then q2 = ReadTextProps(b, q2, c)
             If q2 <> p + size Then FrxLayout.Note("Layout " & c.Name & ": parsed " & (q2 - p) & " of " & size)
+        End Sub
+
+        ' ---------------- Image, ScrollBar, SpinButton ----------------
+        Private Shared Sub ImageCtl(b As Byte(), p As Integer, size As Integer, c As FrxCtl)
+            c.SetProp("AutoSize", "False")
+            c.SetProp("BorderColor", Col(&H80000006UI))
+            c.SetProp("BackColor", Col(&H8000000FUI))
+            c.SetProp("BorderStyle", "1")
+            c.SetProp("SpecialEffect", "0")
+            c.SetProp("PictureSizeMode", "0")
+            c.SetProp("PictureAlignment", "2")
+            c.SetProp("PictureTiling", "False")
+            c.SetProp("Enabled", "True")
+            c.SetProp("BackStyle", "1")
+            Dim cb As Integer = BitConverter.ToUInt16(b, p + 2)
+            Dim m As UInteger = BitConverter.ToUInt32(b, p + 4)
+            Dim r As New FrxRd(b, p + 8)
+            If Bit(m, 2) Then c.SetProp("AutoSize", "True")
+            If Bit(m, 3) Then c.SetProp("BorderColor", Col(r.U4()))
+            If Bit(m, 4) Then c.SetProp("BackColor", Col(r.U4()))
+            If Bit(m, 5) Then c.SetProp("BorderStyle", r.U1().ToString())
+            If Bit(m, 6) Then c.SetProp("MousePointer", r.U1().ToString())
+            If Bit(m, 7) Then c.SetProp("PictureSizeMode", r.U1().ToString())
+            If Bit(m, 8) Then c.SetProp("SpecialEffect", r.U1().ToString())
+            If Bit(m, 10) Then r.U2()
+            If Bit(m, 11) Then c.SetProp("PictureAlignment", r.U1().ToString())
+            If Bit(m, 12) Then c.SetProp("PictureTiling", "True")
+            If Bit(m, 13) Then
+                Dim v As UInteger = r.U4()
+                c.SetProp("Enabled", TF((v And 2UI) <> 0UI))
+                c.SetProp("BackStyle", If((v And 8UI) <> 0UI, "1", "0"))
+                c.SetProp("(bits)", "&H" & v.ToString("X8"))
+            End If
+            If Bit(m, 14) Then r.U2()
+            r.Align(4)
+            If Bit(m, 9) Then
+                Dim w As Integer = r.S4()
+                Dim h As Integer = r.S4()
+                c.SetProp("Width", Pt(w))
+                c.SetProp("Height", Pt(h))
+            End If
+            Dim q2 As Integer = p + 4 + cb
+            If r.P <> q2 Then FrxLayout.Note("Layout " & c.Name & ": Image block " & (r.P - p) & " vs " & (4 + cb))
+            If Bit(m, 10) Then
+                c.SetProp("Picture", PicSig(b, q2))
+                q2 = SkipPicture(b, q2)
+            End If
+            If Bit(m, 14) Then
+                c.SetProp("MouseIcon", "(có)")
+                q2 = SkipPicture(b, q2)
+            End If
+            If q2 <> p + size Then FrxLayout.Note("Layout " & c.Name & ": parsed " & (q2 - p) & " of " & size)
+        End Sub
+
+        Private Shared Sub ScrollBarCtl(b As Byte(), p As Integer, size As Integer, c As FrxCtl)
+            c.SetProp("ForeColor", Col(&H80000012UI))
+            c.SetProp("BackColor", Col(&H8000000FUI))
+            c.SetProp("Enabled", "True")
+            c.SetProp("Min", "0")
+            c.SetProp("Max", "32767")
+            c.SetProp("Value", "0")
+            c.SetProp("SmallChange", "1")
+            c.SetProp("LargeChange", "1")
+            c.SetProp("Orientation", "-1")
+            c.SetProp("ProportionalThumb", "True")
+            c.SetProp("Delay", "50")
+            Dim cb As Integer = BitConverter.ToUInt16(b, p + 2)
+            Dim m As UInteger = BitConverter.ToUInt32(b, p + 4)
+            Dim r As New FrxRd(b, p + 8)
+            If Bit(m, 0) Then c.SetProp("ForeColor", Col(r.U4()))
+            If Bit(m, 1) Then c.SetProp("BackColor", Col(r.U4()))
+            If Bit(m, 2) Then
+                Dim v As UInteger = r.U4()
+                c.SetProp("Enabled", TF((v And 2UI) <> 0UI))
+                c.SetProp("(bits)", "&H" & v.ToString("X8"))
+            End If
+            If Bit(m, 4) Then c.SetProp("MousePointer", r.U1().ToString())
+            If Bit(m, 5) Then c.SetProp("Min", r.S4().ToString())
+            If Bit(m, 6) Then c.SetProp("Max", r.S4().ToString())
+            If Bit(m, 7) Then c.SetProp("Value", r.S4().ToString())
+            If Bit(m, 9) Then r.U4()
+            If Bit(m, 10) Then r.U4()
+            If Bit(m, 11) Then c.SetProp("SmallChange", r.S4().ToString())
+            If Bit(m, 12) Then c.SetProp("LargeChange", r.S4().ToString())
+            If Bit(m, 13) Then c.SetProp("Orientation", r.S4().ToString())
+            If Bit(m, 14) Then c.SetProp("ProportionalThumb", TF(r.S2() <> 0))
+            If Bit(m, 15) Then c.SetProp("Delay", r.S4().ToString())
+            If Bit(m, 16) Then r.U2()
+            r.Align(4)
+            If Bit(m, 3) Then
+                Dim w As Integer = r.S4()
+                Dim h As Integer = r.S4()
+                c.SetProp("Width", Pt(w))
+                c.SetProp("Height", Pt(h))
+            End If
+            Dim q2 As Integer = p + 4 + cb
+            If r.P <> q2 Then FrxLayout.Note("Layout " & c.Name & ": ScrollBar block " & (r.P - p) & " vs " & (4 + cb))
+            If Bit(m, 16) Then
+                c.SetProp("MouseIcon", "(có)")
+                q2 = SkipPicture(b, q2)
+            End If
+            If q2 <> p + size Then FrxLayout.Note("Layout " & c.Name & ": parsed " & (q2 - p) & " of " & size)
+        End Sub
+
+        Private Shared Sub SpinButtonCtl(b As Byte(), p As Integer, size As Integer, c As FrxCtl)
+            c.SetProp("ForeColor", Col(&H80000012UI))
+            c.SetProp("BackColor", Col(&H8000000FUI))
+            c.SetProp("Enabled", "True")
+            c.SetProp("Min", "0")
+            c.SetProp("Max", "100")
+            c.SetProp("Value", "0")
+            c.SetProp("SmallChange", "1")
+            c.SetProp("Orientation", "-1")
+            c.SetProp("Delay", "50")
+            Dim cb As Integer = BitConverter.ToUInt16(b, p + 2)
+            Dim m As UInteger = BitConverter.ToUInt32(b, p + 4)
+            Dim r As New FrxRd(b, p + 8)
+            If Bit(m, 0) Then c.SetProp("ForeColor", Col(r.U4()))
+            If Bit(m, 1) Then c.SetProp("BackColor", Col(r.U4()))
+            If Bit(m, 2) Then
+                Dim v As UInteger = r.U4()
+                c.SetProp("Enabled", TF((v And 2UI) <> 0UI))
+                c.SetProp("(bits)", "&H" & v.ToString("X8"))
+            End If
+            If Bit(m, 5) Then c.SetProp("Min", r.S4().ToString())
+            If Bit(m, 6) Then c.SetProp("Max", r.S4().ToString())
+            If Bit(m, 7) Then c.SetProp("Value", r.S4().ToString())
+            If Bit(m, 8) Then r.U4()
+            If Bit(m, 9) Then r.U4()
+            If Bit(m, 10) Then c.SetProp("SmallChange", r.S4().ToString())
+            If Bit(m, 11) Then c.SetProp("Orientation", r.S4().ToString())
+            If Bit(m, 12) Then c.SetProp("Delay", r.S4().ToString())
+            If Bit(m, 13) Then r.U2()
+            If Bit(m, 14) Then c.SetProp("MousePointer", r.U1().ToString())
+            r.Align(4)
+            If Bit(m, 3) Then
+                Dim w As Integer = r.S4()
+                Dim h As Integer = r.S4()
+                c.SetProp("Width", Pt(w))
+                c.SetProp("Height", Pt(h))
+            End If
+            Dim q2 As Integer = p + 4 + cb
+            If r.P <> q2 Then FrxLayout.Note("Layout " & c.Name & ": SpinButton block " & (r.P - p) & " vs " & (4 + cb))
+            If Bit(m, 13) Then
+                c.SetProp("MouseIcon", "(có)")
+                q2 = SkipPicture(b, q2)
+            End If
+            If q2 <> p + size Then FrxLayout.Note("Layout " & c.Name & ": parsed " & (q2 - p) & " of " & size)
+        End Sub
+
+        ' ---------------- TabStrip và MultiPage ----------------
+        ''' <summary>Đọc mảng chuỗi (mỗi chuỗi: số byte kèm cờ nén + nội dung, canh 4 byte) dài đúng total byte.</summary>
+        Private Shared Function ReadStrArray(r As FrxRd, total As UInteger) As List(Of String)
+            Dim list As New List(Of String)()
+            Dim stopAt As Integer = r.P + CInt(total)
+            While r.P < stopAt
+                Dim cnt As UInteger = r.U4()
+                list.Add(r.Str(cnt))
+            End While
+            r.P = stopAt
+            Return list
+        End Function
+
+        Private Shared Function TabStripCtl(b As Byte(), p As Integer, size As Integer, c As FrxCtl) As List(Of FrxTab)
+            c.SetProp("Value", "0")
+            c.SetProp("BackColor", Col(&H8000000FUI))
+            c.SetProp("ForeColor", Col(&H80000012UI))
+            c.SetProp("Style", "0")
+            c.SetProp("TabOrientation", "0")
+            c.SetProp("MultiRow", "False")
+            c.SetProp("TabFixedWidth", "0")
+            c.SetProp("TabFixedHeight", "0")
+            c.SetProp("Enabled", "True")
+            FontDefaults(c)
+            Dim cb As Integer = BitConverter.ToUInt16(b, p + 2)
+            Dim m As UInteger = BitConverter.ToUInt32(b, p + 4)
+            Dim r As New FrxRd(b, p + 8)
+            Dim itemsSize As UInteger = 0UI, tipSize As UInteger = 0UI, namesSize As UInteger = 0UI
+            Dim tagsSize As UInteger = 0UI, accSize As UInteger = 0UI, tabCount As Integer = 0
+            If Bit(m, 0) Then c.SetProp("Value", r.S4().ToString())
+            If Bit(m, 1) Then c.SetProp("BackColor", Col(r.U4()))
+            If Bit(m, 2) Then c.SetProp("ForeColor", Col(r.U4()))
+            If Bit(m, 5) Then itemsSize = r.U4()
+            If Bit(m, 6) Then c.SetProp("MousePointer", r.U1().ToString())
+            If Bit(m, 8) Then c.SetProp("TabOrientation", r.U4().ToString())
+            If Bit(m, 9) Then c.SetProp("Style", r.U4().ToString())
+            If Bit(m, 10) Then c.SetProp("MultiRow", "True")
+            If Bit(m, 11) Then c.SetProp("TabFixedWidth", Pt(r.S4()))
+            If Bit(m, 12) Then c.SetProp("TabFixedHeight", Pt(r.S4()))
+            If Bit(m, 15) Then tipSize = r.U4()
+            If Bit(m, 17) Then namesSize = r.U4()
+            If Bit(m, 18) Then
+                Dim v As UInteger = r.U4()
+                c.SetProp("Enabled", TF((v And 2UI) <> 0UI))
+                c.SetProp("(bits)", "&H" & v.ToString("X8"))
+            End If
+            If Bit(m, 20) Then r.U4() ' TabsAllocated: dung lượng cấp phát, không phải thuộc tính
+            If Bit(m, 21) Then tagsSize = r.U4()
+            If Bit(m, 22) Then tabCount = CInt(r.U4())
+            If Bit(m, 23) Then accSize = r.U4()
+            If Bit(m, 24) Then r.U2()
+            r.Align(4)
+            If Bit(m, 4) Then
+                Dim w As Integer = r.S4()
+                Dim h As Integer = r.S4()
+                c.SetProp("Width", Pt(w))
+                c.SetProp("Height", Pt(h))
+            End If
+            Dim items As List(Of String) = ReadStrArray(r, itemsSize)
+            Dim tips As List(Of String) = ReadStrArray(r, tipSize)
+            Dim names As List(Of String) = ReadStrArray(r, namesSize)
+            Dim tags As List(Of String) = ReadStrArray(r, tagsSize)
+            Dim accs As List(Of String) = ReadStrArray(r, accSize)
+            Dim q2 As Integer = p + 4 + cb
+            If r.P <> q2 Then FrxLayout.Note("Layout " & c.Name & ": TabStrip block " & (r.P - p) & " vs " & (4 + cb))
+            If Bit(m, 24) Then
+                c.SetProp("MouseIcon", "(có)")
+                q2 = SkipPicture(b, q2)
+            End If
+            If q2 < p + size Then q2 = ReadTextProps(b, q2, c)
+            c.RemoveProp("TextAlign")
+            Dim tabs As New List(Of FrxTab)()
+            For i As Integer = 0 To tabCount - 1
+                Dim t As New FrxTab()
+                If i < items.Count Then t.Caption = items(i)
+                If i < tips.Count Then t.Tip = tips(i)
+                If i < names.Count Then t.Name = names(i)
+                If i < tags.Count Then t.Tag = tags(i)
+                If i < accs.Count Then t.Accelerator = accs(i)
+                If q2 + 4 <= p + size Then
+                    t.Flags = BitConverter.ToUInt32(b, q2)
+                    q2 += 4
+                End If
+                tabs.Add(t)
+            Next
+            If q2 <> p + size Then FrxLayout.Note("Layout " & c.Name & ": parsed " & (q2 - p) & " of " & size)
+            c.Tabs = tabs
+            Return tabs
+        End Function
+
+        Private Shared ReadOnly SiteProps As New HashSet(Of String) From {
+            "Left", "Top", "Width", "Height", "TabIndex", "Visible", "TabStop", "Tag", "ControlTipText", "HelpContextID"
+        }
+
+        ''' <summary>
+        ''' MultiPage: storage con có một TabStrip ẩn (giữ Caption, tooltip... của từng trang và kiểu tab) và các Page (form con).
+        ''' Gộp thuộc tính TabStrip vào MultiPage, gán Caption... cho từng Page theo thứ tự trang trong stream "x".
+        ''' </summary>
+        Private Shared Sub BuildMultiPage(cfb As CfbReader, subPrefix As String, c As FrxCtl)
+            Dim ts As FrxCtl = c.Children.FirstOrDefault(Function(x) x.Kind = "TabStrip")
+            Dim pages As List(Of FrxCtl) = c.Children.Where(Function(x) x.Kind = "Page").ToList()
+            ' Thứ tự trang và hiệu ứng chuyển trang trong stream x
+            Dim order As New List(Of Integer)()
+            Dim pageProps As New List(Of Tuple(Of UInteger, UInteger, UInteger))()
+            Dim xe As CfbEntry = cfb.Find(subPrefix & "x")
+            If xe IsNot Nothing Then
+                Try
+                    Dim x As Byte() = cfb.Read(xe)
+                    Dim q As Integer = 0
+                    While q + 8 <= x.Length
+                        Dim cbx As Integer = BitConverter.ToUInt16(x, q + 2)
+                        Dim mx As UInteger = BitConverter.ToUInt32(x, q + 4)
+                        ' PageProperties và MultiPageProperties cùng dạng; MultiPageProperties là khối cuối, theo sau đúng PageCount ID trang
+                        Dim isLast As Boolean = cbx >= 8 AndAlso (mx And 2UI) <> 0UI AndAlso
+                            x.Length - (q + 4 + cbx) = 4 * CInt(BitConverter.ToUInt32(x, q + 8))
+                        If isLast Then
+                            ' MultiPageProperties: PageCount, ID, rồi danh sách ID trang
+                            Dim rr As New FrxRd(x, q + 8)
+                            Dim cnt As Integer = CInt(rr.U4())
+                            q += 4 + cbx
+                            For i As Integer = 0 To cnt - 1
+                                If q + 4 > x.Length Then Exit For
+                                order.Add(BitConverter.ToInt32(x, q))
+                                q += 4
+                            Next
+                            Exit While
+                        End If
+                        Dim rr2 As New FrxRd(x, q + 8)
+                        Dim te As UInteger = 0UI, tp As UInteger = 0UI
+                        If (mx And 2UI) <> 0UI Then te = rr2.U4()
+                        If (mx And 4UI) <> 0UI Then tp = rr2.U4()
+                        pageProps.Add(Tuple.Create(mx, te, tp))
+                        q += 4 + cbx
+                    End While
+                Catch ex As Exception
+                    FrxLayout.Note("Layout " & c.Name & ": MultiPage x: " & ex.Message)
+                End Try
+            End If
+            If order.Count = pages.Count Then
+                pages = order.Select(Function(id) pages.FirstOrDefault(Function(pg) pg.ID = id)).Where(Function(pg) pg IsNot Nothing).ToList()
+            End If
+            If ts IsNot Nothing Then
+                For Each tp As FrxProp In ts.Props
+                    If SiteProps.Contains(tp.Name) OrElse tp.Name.StartsWith("Tab(", StringComparison.Ordinal) Then Continue For
+                    c.SetProp(If(tp.Name = "BackColor" OrElse tp.Name = "ForeColor", tp.Name, tp.Name), tp.Value)
+                Next
+                c.Children.Remove(ts)
+            End If
+            ' MultiPage chỉ có các thuộc tính dưới đây; phần còn lại của form con là nội bộ
+            For Each n As String In {"Caption", "BorderStyle", "BorderColor", "SpecialEffect", "ScrollBars", "KeepScrollBarsVisible", "Cycle", "Zoom",
+                                     "DrawBuffer", "ScrollWidth", "ScrollHeight", "ScrollLeft", "ScrollTop", "PictureAlignment", "PictureSizeMode", "PictureTiling", "MousePointer"}
+                c.RemoveProp(n)
+            Next
+            Dim firstProp As Integer = Math.Max(0, pageProps.Count - pages.Count)
+            For i As Integer = 0 To pages.Count - 1
+                Dim pg As FrxCtl = pages(i)
+                ' Vị trí, kích thước, TabIndex... của site Page là nội bộ (do MultiPage quản lý)
+                For Each n As String In {"Left", "Top", "Width", "Height", "TabIndex", "TabStop", "Visible", "BorderStyle", "BorderColor", "SpecialEffect", "DrawBuffer"}
+                    pg.RemoveProp(n)
+                Next
+                pg.SetProp("Index", i.ToString())
+                If ts IsNot Nothing AndAlso ts.Tabs IsNot Nothing AndAlso i < ts.Tabs.Count Then
+                    Dim t As FrxTab = ts.Tabs(i)
+                    pg.SetProp("Caption", Q(t.Caption))
+                    pg.SetProp("ControlTipText", Q(t.Tip))
+                    pg.SetProp("Accelerator", Q(t.Accelerator))
+                    If t.Tag.Length > 0 Then pg.SetProp("Tag", Q(t.Tag))
+                    pg.SetProp("Visible", TF((t.Flags And 1UI) <> 0UI))
+                    pg.SetProp("Enabled", TF((t.Flags And 2UI) <> 0UI))
+                End If
+                If firstProp + i < pageProps.Count Then
+                    pg.SetProp("TransitionEffect", pageProps(firstProp + i).Item2.ToString())
+                    pg.SetProp("TransitionPeriod", pageProps(firstProp + i).Item3.ToString())
+                End If
+            Next
         End Sub
 
         ' ---------------- Xuất text để so sánh ----------------

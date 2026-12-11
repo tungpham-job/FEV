@@ -154,3 +154,7 @@ Chưa tự test được (lý do):
 
 
 - [ ] (v1.2.0) Sync: danh sách KHÔNG có dòng [Giao diện] (các mục B17 về Sync không còn áp dụng); tab Compare vẫn có dòng [Giao diện] cho mỗi UserForm.
+
+- [ ] (v1.2.1) Sync vẫn hoạt động như trước 1.1.0: Export, danh sách, Import, Xem khác biệt, Khôi phục backup; thư mục .vbasync_base chỉ chứa file text (không có .frx).
+
+- [ ] (v1.3.0) Tab Compare, trên BẢN SAO hai file Excel có UserForm dùng MultiPage/TabStrip/Image/ScrollBar/SpinButton và ActiveX (ListView, TreeView, DTPicker...): sửa vài thuộc tính trong Excel rồi so sánh, dòng `[Giao diện]` báo đúng thuộc tính đã sửa; lưu lại file mà không sửa gì thì dòng giao diện vẫn Giống nhau (không còn báo `Data` của ActiveX đổi).

@@ -630,11 +630,6 @@ Namespace Forms
                 texts(kv.Key) = kv.Value.Text
                 _oldStamp(kv.Key) = kv.Value.SavedAt
             Next
-            ' Giao diện UserForm "Cũ" (từ .frx đã lưu), khóa theo tên dòng [Giao diện]
-            For Each kv As KeyValuePair(Of String, SnapshotFile) In SnapshotStore.ReadLayouts(_dirPath)
-                texts(FileEntry.LayoutName(kv.Key)) = kv.Value.Text
-                _oldStamp(FileEntry.LayoutName(kv.Key)) = kv.Value.SavedAt
-            Next
             _old = texts
             _oldLive = False
             AppData.Log("Compare: using snapshot (" & texts.Count & " files)")
@@ -664,13 +659,6 @@ Namespace Forms
                             Dim path As String = IO.Path.Combine(tempDir, c.MainFile)
                             texts(c.MainFile) = Normalizer.ReadNormalized(path)
                             files.Add(New KeyValuePair(Of String, Byte())(c.MainFile, IO.File.ReadAllBytes(path)))
-                            For Each x As String In c.ExtraFiles
-                                If Not String.Equals(IO.Path.GetExtension(x), ".frx", StringComparison.OrdinalIgnoreCase) Then Continue For
-                                Dim frx As Byte() = IO.File.ReadAllBytes(IO.Path.Combine(tempDir, x))
-                                files.Add(New KeyValuePair(Of String, Byte())(x, frx))
-                                Dim lay As FrxLayoutResult = FrxLayout.TryRead(frx, IO.Path.GetFileNameWithoutExtension(x))
-                                If lay IsNot Nothing Then texts(FileEntry.LayoutName(c.MainFile)) = lay.Text
-                            Next
                         Next
                         If saveSnapshot Then
                             Try
@@ -725,11 +713,6 @@ Namespace Forms
             End Get
         End Property
 
-        ''' <summary>File "Mới" trong thư mục code của dòng; dòng giao diện lấy từ .frx của UserForm.</summary>
-        Private Function NewFilePath(en As FileEntry) As String
-            Return IO.Path.Combine(_codeDir, If(en.IsLayout, IO.Path.ChangeExtension(en.LayoutOf, ".frx"), en.Name))
-        End Function
-
         Private Sub MoveFile(delta As Integer)
             Dim n As Integer = _index + delta
             If n < 0 OrElse n >= _list.Count Then Return
@@ -758,22 +741,15 @@ Namespace Forms
             Else
                 _cardOld.Caption = "Cũ · code trong file VBA"
             End If
-            Dim newPath As String = NewFilePath(en)
+            Dim newPath As String = IO.Path.Combine(_codeDir, en.Name)
             Dim newText As String = ""
             Dim hasNew As Boolean = File.Exists(newPath)
             Dim newFormat As String = "Không có file"
             If hasNew Then
                 Try
-                    If en.IsLayout Then
-                        Dim lay As FrxLayoutResult = FrxLayout.TryReadFile(newPath, IO.Path.GetFileNameWithoutExtension(en.LayoutOf))
-                        If lay Is Nothing Then Throw New IOException("Không đọc được giao diện")
-                        newText = lay.Text
-                        newFormat = "Giao diện đọc từ .frx"
-                    Else
-                        Dim bytes As Byte() = File.ReadAllBytes(newPath)
-                        newFormat = Normalizer.DescribeFormat(bytes)
-                        newText = Normalizer.ReadNormalized(newPath)
-                    End If
+                    Dim bytes As Byte() = File.ReadAllBytes(newPath)
+                    newFormat = Normalizer.DescribeFormat(bytes)
+                    newText = Normalizer.ReadNormalized(newPath)
                 Catch ex As Exception
                     hasNew = False
                     newFormat = "Không đọc được"
@@ -789,7 +765,7 @@ Namespace Forms
             _legAdd.Count = res.AddedCount
             _legDel.Count = res.DeletedCount
             _legMov.Count = res.MovedCount
-            _view.SetInfo(Loc.T(If(hasOld, "Lines: " & res.Rows.Where(Function(r) r.OldNo > 0).Count() & " · " & If(en.IsLayout, "Giao diện đọc từ .frx", OldFormat), If(en.IsLayout, "Chưa có bản lưu giao diện, hãy Export lại", "Không có trong file VBA"))),
+            _view.SetInfo(Loc.T(If(hasOld, "Lines: " & res.Rows.Where(Function(r) r.OldNo > 0).Count() & " · " & OldFormat, "Không có trong file VBA")),
                           Loc.T(If(hasNew, "Lines: " & res.Rows.Where(Function(r) r.NewNo > 0).Count() & " · " & newFormat, newFormat)))
 
             _lblPos.Text = Loc.T("File " & (_index + 1) & " / " & _list.Count)
@@ -799,9 +775,7 @@ Namespace Forms
             _loading = True
             _toggle.Checked = en.Checked
             _loading = False
-            If en.IsLayout Then
-                SetMessage(If(res.Hunks.Count = 0, "Hai bên giống nhau", "Chỉ xem giao diện, muốn import hãy chọn dòng .frm ở danh sách chính"))
-            ElseIf Not hasNew Then
+            If Not hasNew Then
                 SetMessage("File đã xóa khỏi thư mục code, import sẽ bỏ qua", True)
             Else
                 ShowTickMessage(If(Not hasOld, "File chưa có trong file VBA, import sẽ thêm mới", If(res.Hunks.Count = 0, If(IgnoreNote(res).Length > 0, IgnoreNote(res), "Hai bên giống nhau"), "")))
@@ -840,7 +814,7 @@ Namespace Forms
             _btnLast.Enabled = hasHunks
             _btnPrev.Enabled = hasHunks AndAlso _view.CurrentHunk > 0
             _btnNext.Enabled = hasHunks AndAlso _view.CurrentHunk < _view.HunkCount - 1
-            _toggle.Enabled = Not _twoFile AndAlso _list.Count > 0 AndAlso Current.Status <> FileStatus.Deleted AndAlso Not Current.IsLayout
+            _toggle.Enabled = Not _twoFile AndAlso _list.Count > 0 AndAlso Current.Status <> FileStatus.Deleted
             _btnOpenNew.Enabled = _list.Count > 0
         End Sub
 
@@ -893,7 +867,7 @@ Namespace Forms
                 info.DirB = IO.Path.GetDirectoryName(_fileB)
                 info.TimeB = WrittenAt(_fileB)
             Else
-                Dim newPath As String = NewFilePath(en)
+                Dim newPath As String = IO.Path.Combine(_codeDir, en.Name)
                 info.CaptionA = "Cũ · code trong file VBA"
                 info.NameA = IO.Path.GetFileName(_filePath)
                 info.DirA = IO.Path.GetDirectoryName(_filePath)
@@ -911,7 +885,7 @@ Namespace Forms
 
         Private Sub OpenNewFile()
             If _list.Count = 0 Then Return
-            Dim path As String = NewFilePath(Current)
+            Dim path As String = IO.Path.Combine(_codeDir, Current.Name)
             If Not File.Exists(path) Then
                 SetMessage("File không có trong thư mục code", True)
                 Return

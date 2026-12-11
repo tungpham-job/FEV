@@ -136,12 +136,6 @@ Namespace Core
                     Dim raw As String = Normalizer.DecodeText(File.ReadAllBytes(Path.Combine(codeDir, item.FileName)))
                     raw = raw.Replace(vbCrLf, vbLf).Replace(vbCr, vbLf).Replace(vbLf, vbCrLf)
                     SnapshotStore.Put(plan.Dir, item.FileName, Cp932Lossy.GetBytes(raw))
-                    ' UserForm: lưu cả .frx vừa import để dòng [Giao diện] trở về Không đổi
-                    If String.Equals(Path.GetExtension(item.FileName), ".frm", StringComparison.OrdinalIgnoreCase) Then
-                        Dim frxName As String = Path.ChangeExtension(item.FileName, ".frx")
-                        Dim frxPath As String = Path.Combine(codeDir, frxName)
-                        If File.Exists(frxPath) Then SnapshotStore.Put(plan.Dir, frxName, File.ReadAllBytes(frxPath))
-                    End If
                 Catch ex As Exception
                     AppData.Log("Could not update the old snapshot of " & item.FileName & ": " & ex.Message)
                 End Try
