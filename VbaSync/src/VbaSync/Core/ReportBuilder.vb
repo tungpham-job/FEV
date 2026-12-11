@@ -35,7 +35,11 @@ Namespace Core
         Private Sub New()
         End Sub
 
-        Private Const Context As Integer = 3
+        Private Shared ReadOnly Property Context As Integer
+            Get
+                Return AppSettings.Current.ContextLines
+            End Get
+        End Property
 
         ''' <summary>Tên các ô Bỏ qua đang bật (đã dịch), cách nhau bằng dấu phẩy; rỗng nếu không có.</summary>
         Public Shared Function DescribeIgnore(opt As DiffOptions) As String

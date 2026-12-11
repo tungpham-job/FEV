@@ -34,6 +34,30 @@ Namespace Core
                 ' Không để lỗi ghi log làm hỏng thao tác chính
             End Try
         End Sub
+
+        ''' <summary>Xóa các dòng log cũ hơn số ngày giữ lại. Dòng không có mốc thời gian (phần tiếp của lỗi nhiều dòng) đi theo dòng đứng trước nó. Lỗi thì giữ nguyên file.</summary>
+        Public Shared Sub PurgeLog(keepDays As Integer)
+            Try
+                SyncLock _lock
+                    If Not File.Exists(LogPath) Then Return
+                    Dim cutoff As DateTime = DateTime.Now.AddDays(-keepDays)
+                    Dim lines As String() = File.ReadAllLines(LogPath, Encoding.UTF8)
+                    Dim keep As New List(Of String)(lines.Length)
+                    Dim keeping As Boolean = True
+                    For Each ln As String In lines
+                        Dim stamp As DateTime
+                        If ln.Length >= 19 AndAlso DateTime.TryParseExact(ln.Substring(0, 19), "yyyy-MM-dd HH:mm:ss",
+                                Globalization.CultureInfo.InvariantCulture, Globalization.DateTimeStyles.None, stamp) Then
+                            keeping = stamp >= cutoff
+                        End If
+                        If keeping Then keep.Add(ln)
+                    Next
+                    If keep.Count < lines.Length Then File.WriteAllLines(LogPath, keep, New UTF8Encoding(False))
+                End SyncLock
+            Catch
+                ' Dọn log lỗi thì để nguyên file
+            End Try
+        End Sub
     End Class
 
     Public Class RecentPair

@@ -38,6 +38,10 @@ Namespace Core
         Public Property BackupKeep As Integer = 10
         ''' <summary>Số mục tối đa của mỗi danh sách Gần đây (1–50).</summary>
         Public Property RecentKeep As Integer = 10
+        ''' <summary>Số ngày giữ dòng log trong vbasync.log (1–365); dòng cũ hơn bị xóa khi mở tool.</summary>
+        Public Property LogKeepDays As Integer = 30
+        ''' <summary>Số dòng giống nhau giữ quanh mỗi đoạn khác biệt khi bật Ẩn dòng giống nhau (0–20); áp cho cửa sổ so sánh và báo cáo HTML.</summary>
+        Public Property ContextLines As Integer = 3
         Public Property FontName As String = "Consolas"
         Public Property FontSize As Double = 10.0
         ''' <summary>Cửa sổ Compare: các ô Bỏ qua (nhớ lần chọn gần nhất).</summary>
@@ -184,19 +188,36 @@ Namespace Core
             If IsDark Then DarkStyles = d Else Styles = d
         End Sub
 
-        ''' <summary>Tên bộ màu có sẵn mà màu hiện tại đang khớp hoàn toàn; Nothing nếu đã chỉnh riêng.</summary>
+        ''' <summary>Áp một bộ màu của tôi (đã nhập) lên tone đang chọn; withFont thì áp cả font và cỡ chữ trong file.</summary>
+        Public Sub ApplyThemeFile(t As ThemeFile, withFont As Boolean)
+            Dim d As New Dictionary(Of String, TokenStyle)
+            For Each k As String In Keys
+                d(k) = t.Styles(k).Clone()
+            Next
+            If IsDark Then DarkStyles = d Else Styles = d
+            If withFont Then
+                If Not String.IsNullOrWhiteSpace(t.Font) Then FontName = t.Font
+                If t.FontSize > 0 Then FontSize = Math.Max(7.0, Math.Min(24.0, t.FontSize))
+            End If
+        End Sub
+
+        ''' <summary>Tên bộ màu (có sẵn hoặc của tôi) mà màu hiện tại đang khớp hoàn toàn; Nothing nếu đã chỉnh riêng.</summary>
         Public Function CurrentPresetName() As String
             For Each name As String In PresetNames(IsDark)
-                If MatchesPreset(name) Then Return name
+                If MatchesStyles(Function(k) PresetStyle(name, k, IsDark)) Then Return name
+            Next
+            For Each name As String In ThemeLibrary.Names(IsDark)
+                Dim t As ThemeFile = ThemeLibrary.Find(name, IsDark)
+                If t IsNot Nothing AndAlso MatchesStyles(Function(k) t.Styles(k)) Then Return name
             Next
             Return Nothing
         End Function
 
-        Private Function MatchesPreset(name As String) As Boolean
+        Private Function MatchesStyles(getStyle As Func(Of String, TokenStyle)) As Boolean
             For Each k As String In Keys
-                Dim a As TokenStyle = ActiveStyles(k), b As TokenStyle = PresetStyle(name, k, IsDark)
+                Dim a As TokenStyle = ActiveStyles(k), b As TokenStyle = getStyle(k)
                 If Not String.Equals(a.Fore, b.Fore, StringComparison.OrdinalIgnoreCase) OrElse
-                   Not String.Equals(a.Back, b.Back, StringComparison.OrdinalIgnoreCase) OrElse
+                   Not String.Equals(If(a.Back, ""), If(b.Back, ""), StringComparison.OrdinalIgnoreCase) OrElse
                    a.Bold <> b.Bold OrElse a.Italic <> b.Italic Then Return False
             Next
             Return True
@@ -228,6 +249,8 @@ Namespace Core
             Language = "vi"
             BackupKeep = 10
             RecentKeep = 10
+            LogKeepDays = 30
+            ContextLines = 3
             FontName = "Consolas"
             FontSize = 10.0
             Styles = New Dictionary(Of String, TokenStyle)
@@ -247,6 +270,8 @@ Namespace Core
             If Language <> "ja" Then Language = "vi"
             BackupKeep = Math.Max(1, Math.Min(50, BackupKeep))
             RecentKeep = Math.Max(1, Math.Min(50, RecentKeep))
+            LogKeepDays = Math.Max(1, Math.Min(365, LogKeepDays))
+            ContextLines = Math.Max(0, Math.Min(20, ContextLines))
             FontSize = Math.Max(7.0, Math.Min(24.0, FontSize))
             If String.IsNullOrWhiteSpace(FontName) Then FontName = "Consolas"
         End Sub

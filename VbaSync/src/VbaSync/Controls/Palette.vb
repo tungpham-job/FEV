@@ -34,6 +34,9 @@ Namespace Controls
         Public ReadOnly BtnGreen As Color = Pick("#1B7A4A", "#1A7F4F")
         Public ReadOnly BtnBlue As Color = Pick("#0B5CAD", "#2B6CB8")
         Public ReadOnly BtnOrange As Color = Pick("#C4650A", "#B45309")
+        ''' <summary>Nút vàng (Export không xóa file thừa): chữ tối #2B2100 trên nền vàng, tương phản trên 9:1 ở cả hai tone.</summary>
+        Public ReadOnly BtnAmber As Color = Pick("#F2B705", "#E0A100")
+        Public ReadOnly BtnAmberText As Color = ColorTranslator.FromHtml("#2B2100")
         ''' <summary>Viền thẻ file text ở tab Compare.</summary>
         Public ReadOnly Violet As Color = Pick("#9B86D6", "#B7A6EA")
         ''' <summary>Chữ nhãn [Text] trong menu Gần đây (đậm hơn Violet để đọc được trên nền trắng).</summary>
@@ -45,6 +48,11 @@ Namespace Controls
         Public ReadOnly ListSelect As Color = Pick("#E3F0EA", "#2B4A50")
         Public ReadOnly TabHover As Color = Pick("#E3E8E6", "#1E2728")
         Public ReadOnly SelGlow As Color = Pick("#CFE3DA", "#24493F")
+        ''' <summary>Nhãn nhỏ (badge) xanh lá / hổ phách, cùng bảng màu với nhãn trạng thái Mới / Đã sửa.</summary>
+        Public ReadOnly BadgeGreenBack As Color = Pick("#DDF3E6", "#1F3D30")
+        Public ReadOnly BadgeGreenFore As Color = Pick("#14653C", "#5FD0A0")
+        Public ReadOnly BadgeAmberBack As Color = Pick("#FFE9B8", "#4F3A0C")
+        Public ReadOnly BadgeAmberFore As Color = Pick("#A86200", "#FFB224")
         Public ReadOnly MsgRed As Color = Pick("#C0182B", "#FF7A85")
         Public ReadOnly MsgGreen As Color = Pick("#157A3E", "#5FD0A0")
         Public ReadOnly OnText As Color = Pick("#14653C", "#5FD0A0")

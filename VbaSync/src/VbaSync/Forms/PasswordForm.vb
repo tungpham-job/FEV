@@ -57,7 +57,7 @@ Namespace Forms
                 retry.Text = "Mật khẩu chưa đúng, thử lại (lần " & attempt & "/" & maxAttempts & ")"
             End If
 
-            Dim ok As New RoundButton() With {.Text = "OK", .Kind = ButtonKind.Blue, .BoldText = True, .Size = New Size(100, 34)}
+            Dim ok As New RoundButton() With {.Text = "OK", .Kind = ButtonKind.Green, .BoldText = True, .Size = New Size(100, 34)}
             Dim cancel As New RoundButton() With {.Text = "Hủy", .Size = New Size(100, 34)}
             ok.Location = New Point(ClientSize.Width - 22 - 100 - 12 - 100, 222)
             cancel.Location = New Point(ClientSize.Width - 22 - 100, 222)

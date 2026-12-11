@@ -120,3 +120,11 @@ Chưa tự test được (lý do):
 ### B15. Bộ màu có sẵn 4 kiểu mỗi tone (v7.41)
 - [ ] Tone Sáng: menu Bộ màu có sẵn đúng thứ tự VS Code Light, GitHub Light, Xcode Light, Solarized Light; tone Tối: VS Code Dark, GitHub Dark, Night Owl, Ayu Mirage. Chọn từng bộ: khung xem trước đổi màu; Lưu rồi mở Compare thấy đúng màu.
 - [ ] Khôi phục mặc định: Sáng về VS Code Light, Tối về VS Code Dark.
+
+### B16. v7.42: dọn file thừa, Xuất/Nhập bộ màu, cài đặt mới
+- [ ] Export vào thư mục có file thừa (xóa một component trong bản sao Excel rồi Export): hộp thoại dọn file thừa hiện đúng hai nhóm; `Export (Xóa file)` đưa file vào Thùng rác, thư mục `.vbasync_backup` còn nguyên; `Export (Không xóa file)` giữ file; `Hủy` không ghi gì.
+- [ ] Thư mục không có file thừa: Export như cũ, không hiện hộp thoại.
+- [ ] Hộp thoại thông báo, xác nhận, mật khẩu: nút chính xanh lá ở cả tone Sáng và Tối.
+- [ ] Giao diện code: Font và Cỡ chữ ở hàng trên cùng; Xuất... / Nhập... ở góc dưới bên trái.
+- [ ] Xuất bộ màu ra file, sửa tên, Nhập lại: hiện ở "Bộ màu của tôi", chọn áp được, ✕ xóa được; thử file JSON sai (báo một dòng); thử file tone khác.
+- [ ] Tab Chung: Giữ log, Mở thư mục log, số dòng quanh khác biệt; sau Lưu, `Ẩn dòng giống nhau` ở cửa sổ so sánh và báo cáo HTML dùng đúng số dòng.

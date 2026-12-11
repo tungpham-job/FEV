@@ -1001,13 +1001,34 @@ Namespace Forms
                     End If
                 End If
 
+                ' File code trong thư mục không còn thuộc project VBA: hỏi xóa (vào Thùng rác), mặc định chỉ tick nhóm đã export trước đây
+                Dim toDelete As List(Of ExportService.StaleFile) = Nothing
+                Dim stale As List(Of ExportService.StaleFile) = ExportService.FindStale(outDir, comps)
+                If stale.Count > 0 Then
+                    Using dlg As New StaleFilesDialog(IO.Path.GetFileName(outDir.TrimEnd("\"c)), stale)
+                        dlg.ShowDialog(Me)
+                        If dlg.Result = StaleFilesDialog.Choice.Cancel Then
+                            AppData.Log("Export bị hủy ở bước dọn file thừa")
+                            SetMessage("Đã hủy export")
+                            Return
+                        ElseIf dlg.Result = StaleFilesDialog.Choice.ExportDelete Then
+                            toDelete = dlg.TickedFiles()
+                        End If
+                    End Using
+                End If
+
                 ExportService.Commit(plan)
+                Dim removed As Integer = If(toDelete IsNot Nothing, ExportService.DeleteStale(outDir, toDelete), 0)
                 RecentFor(file).Add(file, outDir)
                 _entries = LoadKeepingTicks(outDir)
                 _current = Nothing
                 RefreshGrid()
-                SetMessage("Đã export " & comps.Count & " component lúc " & DateTime.Now.ToString("HH:mm"))
-                AppData.Log("Export xong: " & comps.Count & " component, ghi đè " & plan.Overwrites.Count & " file")
+                If removed > 0 Then
+                    SetMessage("Đã export " & comps.Count & " component, xóa " & removed & " file thừa lúc " & DateTime.Now.ToString("HH:mm"))
+                Else
+                    SetMessage("Đã export " & comps.Count & " component lúc " & DateTime.Now.ToString("HH:mm"))
+                End If
+                AppData.Log("Export xong: " & comps.Count & " component, ghi đè " & plan.Overwrites.Count & " file, xóa file thừa " & removed & " (còn " & (stale.Count - removed) & " file thừa được giữ)")
             Catch ex As Exception
                 AppData.Log(ex.ToString())
                 SetMessage("Export thất bại", True)

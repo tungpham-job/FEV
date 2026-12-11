@@ -30,6 +30,11 @@ Namespace Forms
         Private _pageColor As Panel
         Private _numKeep As NumericUpDown
         Private _numRecent As NumericUpDown
+        Private _numLog As NumericUpDown
+        Private _numContext As NumericUpDown
+        Private _btnOpenLog As RoundButton
+        Private _btnExportTheme As RoundButton
+        Private _btnImportTheme As RoundButton
         Private _dropPreset As DropBox
         Private _list As ListBox
         Private _dropFore As DropBox
@@ -63,7 +68,7 @@ Namespace Forms
             MinimizeBox = False
             ShowInTaskbar = False
             StartPosition = FormStartPosition.CenterParent
-            ClientSize = New Size(888, 600)
+            ClientSize = New Size(888, 660)
 
             BuildUi()
             Loc.Apply(Me)
@@ -96,7 +101,7 @@ Namespace Forms
             _lblSub = NewLabel("", 22, 46, Palette.Muted, 9.0F)
             Controls.Add(_lblSub)
 
-            _panel = New RoundPanel() With {.Location = New Point(171, 72), .Size = New Size(696, 460)}
+            _panel = New RoundPanel() With {.Location = New Point(171, 72), .Size = New Size(696, 520)}
             Controls.Add(_panel)
             _btnTabGeneral = New SideTab("Chung") With {.Bounds = New Rectangle(22, 82, 150, 40)}
             _btnTabColor = New SideTab("Giao diện code") With {.Bounds = New Rectangle(22, 124, 150, 40)}
@@ -108,21 +113,21 @@ Namespace Forms
             AddHandler _btnTabColor.Click, Sub() ShowTab(True)
 
             ' Phiên bản ở cuối cột tab, hiện ở mọi tab
-            Controls.Add(NewLabel("VbaSync", 26, 478, Palette.Muted, 9.0F, True))
-            Controls.Add(NewLabel(Loc.T("Phiên bản") & " " & AppInfo.VersionText(), 26, 497, Palette.Muted, 9.0F))
-            Controls.Add(NewLabel("Build " & AppInfo.BuildDateText(), 26, 515, Palette.Muted, 9.0F))
+            Controls.Add(NewLabel("VbaSync", 26, 538, Palette.Muted, 9.0F, True))
+            Controls.Add(NewLabel(Loc.T("Phiên bản") & " " & AppInfo.VersionText(), 26, 557, Palette.Muted, 9.0F))
+            Controls.Add(NewLabel("Build " & AppInfo.BuildDateText(), 26, 575, Palette.Muted, 9.0F))
 
             BuildGeneralPage()
             BuildColorPage()
 
             Dim reset As RoundButton = NewButton("Khôi phục mặc định")
-            reset.Location = New Point(22, 548)
+            reset.Location = New Point(22, 608)
             Dim save As RoundButton = NewButton("Lưu", ButtonKind.Dark)
             Dim cancel As RoundButton = NewButton("Hủy")
             save.Width = Math.Max(save.Width, 80)
             cancel.Width = Math.Max(cancel.Width, 80)
-            save.Location = New Point(866 - save.Width, 548)
-            cancel.Location = New Point(save.Left - 8 - cancel.Width, 548)
+            save.Location = New Point(866 - save.Width, 608)
+            cancel.Location = New Point(save.Left - 8 - cancel.Width, 608)
             Controls.Add(reset)
             Controls.Add(cancel)
             Controls.Add(save)
@@ -132,8 +137,17 @@ Namespace Forms
             CancelButton = Nothing
         End Sub
 
-        Private Function AddRow(y As Integer, title As String, last As Boolean) As Integer
-            _pageGeneral.Controls.Add(NewLabel(title, 16, y + 30, Palette.Ink, 10.5F, True))
+        Private Function AddRow(y As Integer, title As String, last As Boolean, Optional wrap As Boolean = False) As Integer
+            If wrap Then
+                ' Tiêu đề dài: tự xuống dòng trong khoảng trước cột điều khiển
+                Dim l As Label = NewLabel(title, 16, y + 12, Palette.Ink, 10.5F, True)
+                l.AutoSize = False
+                l.Size = New Size(ControlX - 26, 54)
+                l.TextAlign = ContentAlignment.MiddleLeft
+                _pageGeneral.Controls.Add(l)
+            Else
+                _pageGeneral.Controls.Add(NewLabel(title, 16, y + 30, Palette.Ink, 10.5F, True))
+            End If
             If Not last Then
                 _pageGeneral.Controls.Add(New Panel() With {.Location = New Point(16, y + 77), .Size = New Size(664, 1), .BackColor = Palette.RowLine})
             End If
@@ -149,8 +163,8 @@ Namespace Forms
 
         Private Const ControlX As Integer = 216
 
-        Private Function NewNumberBox(box As Panel) As NumericUpDown
-            Dim n As New NumericUpDown() With {.Minimum = 1, .Maximum = 50, .BorderStyle = BorderStyle.None, .Font = New Font(Loc.FontName, 10.5F), .Width = 100,
+        Private Function NewNumberBox(box As Panel, Optional min As Integer = 1, Optional max As Integer = 50) As NumericUpDown
+            Dim n As New NumericUpDown() With {.Minimum = min, .Maximum = max, .BorderStyle = BorderStyle.None, .Font = New Font(Loc.FontName, 10.5F), .Width = 100,
                 .BackColor = Palette.Surface, .ForeColor = Palette.Ink}
             n.Location = New Point(8, (box.Height - n.Height) \ 2)
             box.Controls.Add(n)
@@ -200,12 +214,35 @@ Namespace Forms
             _numKeep = NewNumberBox(box)
             _pageGeneral.Controls.Add(box)
             ty = y + 20
-            y = AddRow(y, "Lịch sử file gần đây (tối đa)", True)
+            y = AddRow(y, "Lịch sử file gần đây (tối đa)", False)
             Dim box2 As New Panel() With {.Location = New Point(ControlX, ty), .Size = New Size(116, 38), .BackColor = Color.Transparent}
             AddHandler box2.Paint, AddressOf PaintNumberBox
             _numRecent = NewNumberBox(box2)
             _pageGeneral.Controls.Add(box2)
+
+            ty = y + 20
+            y = AddRow(y, "Giữ log (ngày)", False)
+            Dim box3 As New Panel() With {.Location = New Point(ControlX, ty), .Size = New Size(116, 38), .BackColor = Color.Transparent}
+            AddHandler box3.Paint, AddressOf PaintNumberBox
+            _numLog = NewNumberBox(box3, 1, 365)
+            _pageGeneral.Controls.Add(box3)
+            _btnOpenLog = NewButton("Mở thư mục log")
+            _btnOpenLog.Height = 38
+            _btnOpenLog.Location = New Point(ControlX + 116 + 14, ty)
+            _pageGeneral.Controls.Add(_btnOpenLog)
+
+            ty = y + 20
+            y = AddRow(y, "Số dòng giống nhau quanh mỗi đoạn khác biệt khi ẩn", True, True)
+            Dim box4 As New Panel() With {.Location = New Point(ControlX, ty), .Size = New Size(116, 38), .BackColor = Color.Transparent}
+            AddHandler box4.Paint, AddressOf PaintNumberBox
+            _numContext = NewNumberBox(box4, 0, 20)
+            _pageGeneral.Controls.Add(box4)
             _panel.Controls.Add(_pageGeneral)
+
+            AddHandler _btnOpenLog.Click, Sub()
+                                              Dim err As String = ShellActions.RevealFile(AppData.LogPath)
+                                              If err IsNot Nothing Then MessageDialog.Show(Me, err, "Mở thư mục log", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                                          End Sub
 
             AddHandler _toneLight.Click, Sub()
                                              _work.Theme = "Light"
@@ -228,12 +265,22 @@ Namespace Forms
         Private Sub BuildColorPage()
             _pageColor = New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
 
+            ' Hàng trên cùng: cài đặt áp dụng cho toàn bộ code (bộ màu, font, cỡ chữ)
             _pageColor.Controls.Add(NewLabel("Bộ màu có sẵn", 16, 12, Palette.Muted, 9.0F))
-            _dropPreset = New DropBox() With {.Location = New Point(16, 32), .Size = New Size(212, 34), .Font = Font}
+            _dropPreset = New DropBox() With {.Location = New Point(16, 32), .Size = New Size(240, 34), .Font = Font}
             _pageColor.Controls.Add(_dropPreset)
-            _pageColor.Controls.Add(NewLabel("Thành phần của code", 16, 82, Palette.Muted, 9.0F))
+            _pageColor.Controls.Add(NewLabel("Font chữ code", 272, 12, Palette.Muted, 9.0F))
+            _pageColor.Controls.Add(NewLabel("Cỡ chữ", 528, 12, Palette.Muted, 9.0F))
+            _dropFont = New DropBox() With {.Location = New Point(272, 32), .Size = New Size(240, 34), .Font = Font}
+            _dropSize = New DropBox() With {.Location = New Point(528, 32), .Size = New Size(100, 34), .Font = Font}
+            _pageColor.Controls.Add(_dropFont)
+            _pageColor.Controls.Add(_dropSize)
+            ' Nét gạch mờ ngăn với phần tùy chỉnh theo từng thành phần
+            _pageColor.Controls.Add(New Panel() With {.Location = New Point(16, 80), .Size = New Size(664, 1), .BackColor = Palette.RowLine})
+
+            _pageColor.Controls.Add(NewLabel("Thành phần của code", 16, 94, Palette.Muted, 9.0F))
             _list = New ListBox() With {
-                .Location = New Point(16, 104), .Size = New Size(212, 7 * 32 + 2), .DrawMode = DrawMode.OwnerDrawFixed,
+                .Location = New Point(16, 116), .Size = New Size(212, 7 * 32 + 2), .DrawMode = DrawMode.OwnerDrawFixed,
                 .ItemHeight = 32, .BorderStyle = BorderStyle.FixedSingle, .IntegralHeight = False, .Font = Font,
                 .BackColor = Palette.Surface
             }
@@ -242,26 +289,29 @@ Namespace Forms
             Next
             _pageColor.Controls.Add(_list)
 
-            _pageColor.Controls.Add(NewLabel("Màu chữ", 246, 12, Palette.Muted, 9.0F))
-            _pageColor.Controls.Add(NewLabel("Màu nền", 466, 12, Palette.Muted, 9.0F))
-            _dropFore = New DropBox() With {.Location = New Point(246, 32), .Size = New Size(208, 34), .Font = Font}
-            _dropBack = New DropBox() With {.Location = New Point(466, 32), .Size = New Size(214, 34), .Font = Font}
-            _chkBold = New CheckBox() With {.Text = "In đậm", .AutoSize = True, .Location = New Point(246, 84), .BackColor = Color.Transparent}
-            _chkItalic = New CheckBox() With {.Text = "In nghiêng", .AutoSize = True, .Location = New Point(340, 84), .BackColor = Color.Transparent}
+            _pageColor.Controls.Add(NewLabel("Màu chữ", 246, 94, Palette.Muted, 9.0F))
+            _pageColor.Controls.Add(NewLabel("Màu nền", 466, 94, Palette.Muted, 9.0F))
+            _dropFore = New DropBox() With {.Location = New Point(246, 114), .Size = New Size(208, 34), .Font = Font}
+            _dropBack = New DropBox() With {.Location = New Point(466, 114), .Size = New Size(214, 34), .Font = Font}
+            _chkBold = New CheckBox() With {.Text = "In đậm", .AutoSize = True, .Location = New Point(246, 166), .BackColor = Color.Transparent}
+            _chkItalic = New CheckBox() With {.Text = "In nghiêng", .AutoSize = True, .Location = New Point(340, 166), .BackColor = Color.Transparent}
             _btnResetOne = NewButton("Đặt lại thành phần này")
             _btnResetOne.Height = 30
-            _btnResetOne.Location = New Point(680 - _btnResetOne.Width, 80)
+            _btnResetOne.Location = New Point(680 - _btnResetOne.Width, 162)
             _pageColor.Controls.AddRange(New Control() {_dropFore, _dropBack, _chkBold, _chkItalic, _btnResetOne})
 
-            _pageColor.Controls.Add(NewLabel("Font chữ code", 246, 126, Palette.Muted, 9.0F))
-            _pageColor.Controls.Add(NewLabel("Cỡ chữ", 574, 126, Palette.Muted, 9.0F))
-            _dropFont = New DropBox() With {.Location = New Point(246, 146), .Size = New Size(316, 34), .Font = Font}
-            _dropSize = New DropBox() With {.Location = New Point(574, 146), .Size = New Size(106, 34), .Font = Font}
-            _pageColor.Controls.Add(_dropFont)
-            _pageColor.Controls.Add(_dropSize)
-            _pageColor.Controls.Add(NewLabel("Xem trước", 246, 194, Palette.Muted, 9.0F))
-            _preview = New CodePreview() With {.Location = New Point(246, 214), .Size = New Size(434, 230), .Settings = _work}
+            _pageColor.Controls.Add(NewLabel("Xem trước", 246, 206, Palette.Muted, 9.0F))
+            _preview = New CodePreview() With {.Location = New Point(246, 226), .Size = New Size(434, 230), .Settings = _work}
             _pageColor.Controls.Add(_preview)
+
+            ' Xuất / Nhập bộ màu: góc dưới bên trái, dưới danh sách thành phần
+            _btnExportTheme = NewButton("Xuất...")
+            _btnImportTheme = NewButton("Nhập...")
+            _btnExportTheme.Size = New Size(100, 34)
+            _btnImportTheme.Size = New Size(100, 34)
+            _btnExportTheme.Location = New Point(16, 422)
+            _btnImportTheme.Location = New Point(124, 422)
+            _pageColor.Controls.AddRange(New Control() {_btnExportTheme, _btnImportTheme})
             _panel.Controls.Add(_pageColor)
 
             AddHandler _list.DrawItem, AddressOf DrawListItem
@@ -274,6 +324,8 @@ Namespace Forms
             AddHandler _btnResetOne.Click, Sub() ResetOne()
             AddHandler _dropFont.Click, Sub() ChooseFont()
             AddHandler _dropSize.Click, Sub() ChooseSize()
+            AddHandler _btnExportTheme.Click, Sub() ExportTheme()
+            AddHandler _btnImportTheme.Click, Sub() ImportTheme()
         End Sub
 
         Private Sub ShowTab(color As Boolean)
@@ -318,6 +370,8 @@ Namespace Forms
             _loading = True
             _numKeep.Value = _work.BackupKeep
             _numRecent.Value = _work.RecentKeep
+            _numLog.Value = _work.LogKeepDays
+            _numContext.Value = _work.ContextLines
             _toneLight.Selected = (_work.Theme <> "Dark")
             _toneDark.Selected = (_work.Theme = "Dark")
             _langVn.Selected = (_work.Language <> "ja")
@@ -434,7 +488,97 @@ Namespace Forms
                                                          RefreshAll()
                                                      End Sub)
             Next
+
+            ' Bộ màu của tôi (đã nhập): bấm tên để áp, bấm ✕ để quên (xóa file trong thư mục themes)
+            Dim mine As List(Of String) = ThemeLibrary.Names(_work.IsDark)
+            If mine.Count > 0 Then
+                menu.Items.Add(New ToolStripSeparator())
+                menu.Items.Add(New ToolStripMenuItem(Loc.T("Bộ màu của tôi")) With {.Enabled = False})
+                For Each name As String In mine
+                    Dim pick As String = name
+                    Dim it As New RecentMenuItem(pick)
+                    AddHandler it.Click, Sub()
+                                             Dim t As ThemeFile = ThemeLibrary.Find(pick, _work.IsDark)
+                                             If t IsNot Nothing Then
+                                                 _work.ApplyThemeFile(t, False)
+                                                 RefreshAll()
+                                             End If
+                                         End Sub
+                    AddHandler it.RemoveRequested, Sub()
+                                                       ThemeLibrary.Remove(pick, _work.IsDark)
+                                                       menu.Close()
+                                                       BeginInvoke(New Action(AddressOf ChoosePreset))
+                                                       RefreshAll()
+                                                   End Sub
+                    menu.Items.Add(it)
+                Next
+            End If
             menu.Show(_dropPreset, New Point(0, _dropPreset.Height + 2))
+        End Sub
+
+        Private Sub ExportTheme()
+            Dim name As String = If(_work.CurrentPresetName(), "Bộ màu của tôi")
+            Using dlg As New SaveFileDialog() With {
+                .Title = Loc.T("Xuất bộ màu"), .Filter = Loc.T("Bộ màu VbaSync") & " (*.json)|*.json",
+                .FileName = name & ".json", .InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                .OverwritePrompt = True, .DefaultExt = "json"}
+                If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
+                ' Tên bộ màu trong file lấy theo tên file đã chọn
+                Dim err As String = ThemeLibrary.Export(dlg.FileName, IO.Path.GetFileNameWithoutExtension(dlg.FileName), _work)
+                If err IsNot Nothing Then
+                    AppData.Log("Xuất bộ màu thất bại: " & err)
+                    MessageDialog.Show(Me, err, "Xuất bộ màu", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Else
+                    AppData.Log("Đã xuất bộ màu: " & dlg.FileName)
+                    MessageDialog.Show(Me, "Đã xuất bộ màu ra file:" & vbCrLf & dlg.FileName, "Xuất bộ màu", MessageBoxButtons.OK, MessageBoxIcon.Information)
+                End If
+            End Using
+        End Sub
+
+        Private Sub ImportTheme()
+            Dim path As String
+            Using dlg As New OpenFileDialog() With {
+                .Title = Loc.T("Nhập bộ màu"), .Filter = Loc.T("Bộ màu VbaSync") & " (*.json)|*.json", .CheckFileExists = True}
+                If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
+                path = dlg.FileName
+            End Using
+
+            Dim err As String = Nothing
+            Dim t As ThemeFile = Nothing
+            Try
+                t = ThemeLibrary.Parse(IO.File.ReadAllText(path, System.Text.Encoding.UTF8), err)
+            Catch ex As Exception
+                err = "Không đọc được file: " & ex.Message
+            End Try
+            If t Is Nothing Then
+                MessageDialog.Show(Me, err, "Nhập bộ màu", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Return
+            End If
+
+            Dim sameTone As Boolean = (t.IsDark = _work.IsDark)
+            Dim withFont As Boolean = False
+            Dim toneName As String = Loc.T(If(t.IsDark, "Tối", "Sáng"))
+            If sameTone Then
+                Dim info As String = "Nhập bộ màu """ & t.Name & """ (tone " & toneName & ")?" & vbCrLf &
+                    "Bộ màu được lưu vào ""Bộ màu của tôi"" và áp vào khung xem trước. Bấm Lưu ở Cài đặt mới có hiệu lực."
+                If MessageDialog.ShowWithCheck(Me, info, "Nhập bộ màu", "Áp cả font và cỡ chữ trong file", MessageBoxIcon.Question, withFont) <> DialogResult.Yes Then Return
+            Else
+                Dim cur As String = Loc.T(If(_work.IsDark, "Tối", "Sáng"))
+                Dim warn As String = "Bộ màu này dành cho tone " & toneName & ", còn tone hiện tại là " & cur & "." & vbCrLf &
+                    "Vẫn nhập? Bộ màu sẽ nằm trong danh sách của tone " & toneName & " và dùng khi bạn đổi tone."
+                If MessageDialog.Show(Me, warn, "Nhập bộ màu", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) <> DialogResult.Yes Then Return
+            End If
+
+            Dim saved As ThemeFile = ThemeLibrary.Import(path, err)
+            If saved Is Nothing Then
+                MessageDialog.Show(Me, err, "Nhập bộ màu", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Return
+            End If
+            AppData.Log("Đã nhập bộ màu """ & saved.Name & """ (" & saved.Tone & ")")
+            If sameTone Then
+                _work.ApplyThemeFile(saved, withFont)
+                RefreshAll()
+            End If
         End Sub
 
         Private Sub ChooseFont()
@@ -480,6 +624,8 @@ Namespace Forms
         Private Sub SaveAndClose()
             _work.BackupKeep = CInt(_numKeep.Value)
             _work.RecentKeep = CInt(_numRecent.Value)
+            _work.LogKeepDays = CInt(_numLog.Value)
+            _work.ContextLines = CInt(_numContext.Value)
             AppSettings.Current = _work
             _work.Save()
             AppData.Log("Đã lưu cài đặt")

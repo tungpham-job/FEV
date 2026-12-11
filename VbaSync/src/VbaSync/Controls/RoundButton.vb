@@ -10,6 +10,7 @@ Namespace Controls
         Blue
         Orange
         Dark
+        Amber
     End Enum
 
     Public Class RoundButton
@@ -127,6 +128,7 @@ Namespace Controls
                 Case ButtonKind.Blue : back = Palette.BtnBlue : fore = Color.White : border = Palette.BtnBlue
                 Case ButtonKind.Orange : back = Palette.BtnOrange : fore = Color.White : border = Palette.BtnOrange
                 Case ButtonKind.Dark : back = Palette.Dark : fore = Color.White : border = Palette.Dark
+                Case ButtonKind.Amber : back = Palette.BtnAmber : fore = Palette.BtnAmberText : border = Palette.BtnAmber
                 Case Else : back = Palette.BtnBack : fore = Palette.BtnText : border = Palette.BtnBorder
             End Select
 

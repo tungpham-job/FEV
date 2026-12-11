@@ -1,5 +1,6 @@
 ﻿Imports System.Runtime.InteropServices
 Imports System.Windows.Forms
+Imports VbaSync.Core
 Imports VbaSync.Forms
 
 Module Program
@@ -44,6 +45,7 @@ Module Program
         End Try
         Application.EnableVisualStyles()
         Application.SetCompatibleTextRenderingDefault(False)
+        AppData.PurgeLog(AppSettings.Current.LogKeepDays)
         Application.Run(New MainForm())
     End Sub
 

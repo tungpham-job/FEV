@@ -67,6 +67,8 @@ Namespace Controls
         Private _hunks As List(Of DiffHunk) = New List(Of DiffHunk)
         Private ReadOnly _vis As New List(Of Integer)
         Private _onlyDiff As Boolean
+        ''' <summary>Khi Ẩn dòng giống nhau: dòng nào đang hiện (dòng khác biệt và các dòng giữ quanh nó).</summary>
+        Private _shown As Boolean() = New Boolean() {}
         Private _cur As Integer = -1
         Private _maxW As Integer
         Private _barW As Integer = -1
@@ -209,8 +211,20 @@ Namespace Controls
 
         Private Sub RebuildVisible()
             _vis.Clear()
+            ' Ẩn dòng giống nhau vẫn giữ ContextLines dòng giống nhau quanh mỗi dòng khác biệt (Cài đặt, tab Chung)
+            Dim ctx As Integer = AppSettings.Current.ContextLines
+            Dim near(_rows.Count) As Boolean
+            _shown = near
+            If _onlyDiff Then
+                For i As Integer = 0 To _rows.Count - 1
+                    If _rows(i).Kind = RowKind.Same Then Continue For
+                    For k As Integer = Math.Max(0, i - ctx) To Math.Min(_rows.Count - 1, i + ctx)
+                        near(k) = True
+                    Next
+                Next
+            End If
             For i As Integer = 0 To _rows.Count - 1
-                If Not _onlyDiff OrElse _rows(i).Kind <> RowKind.Same Then _vis.Add(i)
+                If Not _onlyDiff OrElse near(i) Then _vis.Add(i)
             Next
             UpdateBars()
             If _sText.Length > 0 Then RebuildHits(False)
@@ -551,7 +565,7 @@ Namespace Controls
             Dim lines As New List(Of String)
             For i As Integer = r0 To Math.Min(r1, _rows.Count - 1)
                 Dim r As DiffRow = _rows(i)
-                If IsPad(_selSide, r) OrElse (_onlyDiff AndAlso r.Kind = RowKind.Same) Then Continue For
+                If IsPad(_selSide, r) OrElse (_onlyDiff AndAlso i < _shown.Length AndAlso Not _shown(i)) Then Continue For
                 Dim line As String = LineOf(_selSide, i)
                 Dim cs As Integer = If(i = r0, Math.Min(c0, line.Length), 0)
                 Dim ce As Integer = If(i = r1, Math.Min(c1, line.Length), line.Length)

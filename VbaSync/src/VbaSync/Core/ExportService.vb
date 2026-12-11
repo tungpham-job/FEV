@@ -80,6 +80,72 @@ Namespace Core
             End Try
         End Sub
 
+        ''' <summary>File code trong thư mục code không còn thuộc project VBA vừa export.</summary>
+        Public Class StaleFile
+            Public Property Name As String
+            ''' <summary>File đi kèm (.frx của UserForm).</summary>
+            Public Property Extra As New List(Of String)
+            Public Property TypeName As String
+            ''' <summary>True: có trong manifest của lần export trước (đã export trước đây, nay không còn trong project). False: chưa từng export, có thể file mới tạo để import.</summary>
+            Public Property WasExported As Boolean
+            ''' <summary>Ngày export (nhóm đã export) hoặc ngày sửa file (nhóm chưa từng export), dạng yyyy/MM/dd HH:mm.</summary>
+            Public Property Stamp As String
+        End Class
+
+        ''' <summary>Tìm .bas / .cls / .frm ở cấp trên cùng của thư mục code mà project VBA vừa export không có. .frx đi kèm .frm thừa; .frx lẻ không xét.</summary>
+        Public Shared Function FindStale(outDir As String, comps As List(Of ExportedComponent)) As List(Of StaleFile)
+            Dim list As New List(Of StaleFile)
+            If Not Directory.Exists(outDir) Then Return list
+            Dim keep As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+            For Each c As ExportedComponent In comps
+                keep.Add(c.MainFile)
+            Next
+            Dim old As Manifest = Manifest.Load(outDir)
+            Dim exportedAt As String = ""
+            Dim stamp As DateTime
+            If old IsNot Nothing AndAlso DateTime.TryParse(old.ExportedAt, stamp) Then exportedAt = stamp.ToString("yyyy/MM/dd HH:mm")
+
+            For Each p As String In Directory.GetFiles(outDir).OrderBy(Function(x) x, StringComparer.OrdinalIgnoreCase)
+                Dim name As String = Path.GetFileName(p)
+                Dim ext As String = Path.GetExtension(p).ToLowerInvariant()
+                If Array.IndexOf(CodeExtensions, ext) < 0 OrElse keep.Contains(name) Then Continue For
+                Dim s As New StaleFile With {
+                    .Name = name,
+                    .TypeName = If(ext = ".bas", "Module", If(ext = ".frm", "UserForm", "Class")),
+                    .WasExported = old IsNot Nothing AndAlso old.Find(name) IsNot Nothing
+                }
+                s.Stamp = If(s.WasExported AndAlso exportedAt.Length > 0, exportedAt, File.GetLastWriteTime(p).ToString("yyyy/MM/dd HH:mm"))
+                If ext = ".frm" Then
+                    Dim frx As String = Path.ChangeExtension(name, ".frx")
+                    If File.Exists(Path.Combine(outDir, frx)) AndAlso Not keep.Contains(frx) Then s.Extra.Add(frx)
+                End If
+                list.Add(s)
+            Next
+            Return list
+        End Function
+
+        ''' <summary>Chuyển các file thừa vào Thùng rác (khôi phục được). Trả về số file đã xóa; lỗi một file thì ghi log và bỏ qua file đó.</summary>
+        Public Shared Function DeleteStale(outDir As String, files As IEnumerable(Of StaleFile)) As Integer
+            Dim n As Integer = 0
+            For Each s As StaleFile In files
+                Dim all As New List(Of String) From {s.Name}
+                all.AddRange(s.Extra)
+                For Each f As String In all
+                    Try
+                        Dim p As String = Path.Combine(outDir, f)
+                        If File.Exists(p) Then
+                            Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(p, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                                                                               Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin)
+                        End If
+                    Catch ex As Exception
+                        AppData.Log("Không xóa được file thừa " & f & ": " & ex.Message)
+                    End Try
+                Next
+                n += 1
+            Next
+            Return n
+        End Function
+
         Private Shared ReadOnly CodeExtensions As String() = {".bas", ".cls", ".frm"}
 
         ''' <summary>So file trong thư mục với hash trong manifest: Không đổi, Đã sửa, Mới, Đã xóa. Không so với code trong Excel.</summary>

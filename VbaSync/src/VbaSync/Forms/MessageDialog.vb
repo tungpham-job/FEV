@@ -14,6 +14,7 @@ Namespace Forms
         Private _noAction As DialogResult = DialogResult.OK
         Private _defaultResult As DialogResult = DialogResult.OK
         Private _noteBox As TextBox
+        Private _chk As CheckBox
 
         Public Overloads Shared Function Show(owner As IWin32Window, text As String, caption As String,
                                     Optional buttons As MessageBoxButtons = MessageBoxButtons.OK,
@@ -35,9 +36,21 @@ Namespace Forms
             End Using
         End Function
 
+        ''' <summary>Hộp thoại Có/Không kèm một ô tick (mặc định bỏ tick). Giá trị ô tick chỉ lấy khi bấm Có.</summary>
+        Public Shared Function ShowWithCheck(owner As IWin32Window, text As String, caption As String, checkLabel As String,
+                                             icon As MessageBoxIcon, ByRef checked As Boolean) As DialogResult
+            Using dlg As New MessageDialog(Loc.T(text), Loc.T(caption), MessageBoxButtons.YesNo, icon, MessageBoxDefaultButton.Button1,
+                                           Nothing, Nothing, Loc.T(checkLabel))
+                Dim r As DialogResult = dlg.ShowDialog(owner)
+                If r = DialogResult.Yes Then checked = dlg._chk.Checked
+                Return r
+            End Using
+        End Function
+
         Private Sub New(text As String, caption As String, buttons As MessageBoxButtons,
                         icon As MessageBoxIcon, defaultButton As MessageBoxDefaultButton,
-                        Optional noteLabel As String = Nothing, Optional footer As String = Nothing)
+                        Optional noteLabel As String = Nothing, Optional footer As String = Nothing,
+                        Optional checkLabel As String = Nothing)
             Me.Text = caption
             Me.Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
@@ -106,6 +119,13 @@ Namespace Forms
                 Controls.AddRange(New Control() {lblNote, noteFrame, lblFooter})
                 contentBottom += 74 + 22
             End If
+            If checkLabel IsNot Nothing Then
+                _chk = New CheckBox() With {
+                    .Text = checkLabel, .AutoSize = True, .Location = New Point(textLeft, contentBottom + 14), .BackColor = Palette.Surface
+                }
+                Controls.Add(_chk)
+                contentBottom += 14 + 24
+            End If
             Dim barTop As Integer = contentBottom + 24
             Dim bar As New Panel() With {.Location = New Point(0, barTop), .Size = New Size(468, 64), .BackColor = Palette.Bg}
             Controls.Add(bar)
@@ -134,7 +154,7 @@ Namespace Forms
 
         Private Function MakeButton(caption As String, result As DialogResult, primary As Boolean) As RoundButton
             Dim b As New RoundButton() With {
-                .Text = caption, .Kind = If(primary, ButtonKind.Blue, ButtonKind.Normal), .BoldText = primary, .Size = New Size(96, 34)
+                .Text = caption, .Kind = If(primary, ButtonKind.Green, ButtonKind.Normal), .BoldText = primary, .Size = New Size(96, 34)
             }
             AddHandler b.Click, Sub() DialogResult = result
             Return b
