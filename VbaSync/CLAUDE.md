@@ -195,3 +195,5 @@ Sau này (chưa làm): nhiều file cùng lúc, kiểm tra References bị thi�
 - v7.42.1 đặt tên bộ màu khi Xuất: bấm `Xuất...` hiện `Forms/NameDialog.vb` (ô nhập sẵn tên bộ màu đang dùng, để trống nếu là Tùy chỉnh; bắt buộc nhập, tối đa 60 ký tự, bỏ khoảng trắng đầu/cuối; Enter = tiếp tục, Esc = hủy) rồi mới hiện hộp thoại Lưu file (tên file gợi ý = tên bộ màu, ký tự không hợp lệ thay bằng `_`). Tên được ghi vào trường `Name` của file, không còn lấy theo tên file.
 
 - v7.42.2 sửa lỗi hộp chọn màu (và mọi menu mở từ `DropBox`) hiện hai lần: `DropBox.OnMouseUp` gọi `OnClick` thủ công trong khi `Control` đã tự phát Click khi nhả chuột nên Click chạy 2 lần. Đã bỏ lời gọi thủ công (phím Space/Enter vẫn gọi `OnClick` ở `OnKeyUp`).
+
+- v7.42.3 nút đang chọn ở Cài đặt > Chung (Tone, Ngôn ngữ, `IconToggle`): nền xanh nhạt (`Palette.BadgeGreenBack`) và viền đậm 3px (Sáng `Palette.Dark`, Tối `Palette.BadgeGreenFore`); bỏ quầng sáng `SelGlow`. Nút chưa chọn giữ viền 2px.

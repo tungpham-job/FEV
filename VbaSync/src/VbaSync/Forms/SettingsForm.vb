@@ -678,19 +678,14 @@ Namespace Forms
             Dim g As Graphics = e.Graphics
             g.SmoothingMode = SmoothingMode.AntiAlias
             Dim outer As New Rectangle(0, 0, Width - 1, Height - 1)
-            If _selected Then
-                Using p As New Pen(Palette.SelGlow, 4)
-                    Using path As GraphicsPath = Palette.RoundRect(New Rectangle(2, 2, Width - 5, Height - 5), 6)
-                        g.DrawPath(p, path)
-                    End Using
-                End Using
-            End If
-            Dim r As Rectangle = Rectangle.Inflate(outer, -2, -2)
+            ' Đang chọn: nền xanh nhạt, viền đậm 3px; chưa chọn: viền 2px như cũ
+            Dim selBorder As Color = If(Palette.IsDark, Palette.BadgeGreenFore, Palette.Dark)
+            Dim r As Rectangle = Rectangle.Inflate(outer, If(_selected, -2, -2), If(_selected, -2, -2))
             Using path As GraphicsPath = Palette.RoundRect(r, 6)
-                Using b As New SolidBrush(If(_hover, Palette.BtnHover, Palette.BtnBack))
+                Using b As New SolidBrush(If(_selected, Palette.BadgeGreenBack, If(_hover, Palette.BtnHover, Palette.BtnBack)))
                     g.FillPath(b, path)
                 End Using
-                Using p As New Pen(If(_selected, Palette.Dark, Palette.BtnBorder), 2)
+                Using p As New Pen(If(_selected, selBorder, Palette.BtnBorder), If(_selected, 3.0F, 2.0F))
                     g.DrawPath(p, path)
                 End Using
             End Using
@@ -700,7 +695,7 @@ Namespace Forms
                 Case ToggleKind.Sun, ToggleKind.Moon
                     Using f As New Font("Segoe UI Symbol", 14.0F)
                         TextRenderer.DrawText(g, If(_kind = ToggleKind.Sun, ChrW(&H2600), ChrW(&H263E)), f, ClientRectangle,
-                                              If(_selected, Palette.Dark, Palette.Muted),
+                                              If(_selected, If(Palette.IsDark, Palette.Ink, Palette.Dark), Palette.Muted),
                                               TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
                     End Using
                 Case ToggleKind.FlagVn
