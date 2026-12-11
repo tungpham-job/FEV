@@ -193,3 +193,5 @@ Sau này (chưa làm): nhiều file cùng lúc, kiểm tra References bị thi�
   - Tab Chung có thêm `Giữ log (ngày)` (mặc định 30, 1–365, `AppData.PurgeLog` chạy khi mở tool), nút `Mở thư mục log`, `Số dòng giống nhau quanh mỗi đoạn khác biệt khi ẩn` (mặc định 3, 0–20, `AppSettings.ContextLines`). Thay đổi hành vi: `Ẩn dòng giống nhau` ở cửa sổ so sánh trước đây ẩn hết dòng giống nhau (0 dòng quanh), nay giữ 3 dòng như báo cáo HTML; đặt 0 để về như cũ.
 
 - v7.42.1 đặt tên bộ màu khi Xuất: bấm `Xuất...` hiện `Forms/NameDialog.vb` (ô nhập sẵn tên bộ màu đang dùng, để trống nếu là Tùy chỉnh; bắt buộc nhập, tối đa 60 ký tự, bỏ khoảng trắng đầu/cuối; Enter = tiếp tục, Esc = hủy) rồi mới hiện hộp thoại Lưu file (tên file gợi ý = tên bộ màu, ký tự không hợp lệ thay bằng `_`). Tên được ghi vào trường `Name` của file, không còn lấy theo tên file.
+
+- v7.42.2 sửa lỗi hộp chọn màu (và mọi menu mở từ `DropBox`) hiện hai lần: `DropBox.OnMouseUp` gọi `OnClick` thủ công trong khi `Control` đã tự phát Click khi nhả chuột nên Click chạy 2 lần. Đã bỏ lời gọi thủ công (phím Space/Enter vẫn gọi `OnClick` ở `OnKeyUp`).

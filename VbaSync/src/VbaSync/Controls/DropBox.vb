@@ -89,8 +89,9 @@ Namespace Controls
             MyBase.OnMouseDown(e)
         End Sub
 
+        ' Không gọi OnClick ở đây: Control (StandardClick) đã tự phát Click khi nhả chuột,
+        ' gọi thêm sẽ làm Click chạy hai lần (hộp chọn màu hiện lại lần nữa)
         Protected Overrides Sub OnMouseUp(e As MouseEventArgs)
-            If e.Button = MouseButtons.Left AndAlso Enabled AndAlso ClientRectangle.Contains(e.Location) Then OnClick(EventArgs.Empty)
             MyBase.OnMouseUp(e)
         End Sub
 

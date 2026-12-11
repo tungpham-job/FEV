@@ -129,3 +129,4 @@ Chưa tự test được (lý do):
 - [ ] Xuất bộ màu ra file, sửa tên, Nhập lại: hiện ở "Bộ màu của tôi", chọn áp được, ✕ xóa được; thử file JSON sai (báo một dòng); thử file tone khác.
 - [ ] Tab Chung: Giữ log, Mở thư mục log, số dòng quanh khác biệt; sau Lưu, `Ẩn dòng giống nhau` ở cửa sổ so sánh và báo cáo HTML dùng đúng số dòng.
 - [ ] (v7.42.1) Xuất...: hộp thoại đặt tên hiện trước hộp thoại Lưu file; để trống thì báo đỏ; tên có ký tự `/ \ :` vẫn nhập được, tên file gợi ý thay bằng `_`; Nhập lại file đó thì "Bộ màu của tôi" hiện đúng tên đã đặt (không phải tên file), kể cả khi đã đổi tên file.
+- [ ] (v7.42.2) Giao diện code: bấm ô Màu chữ / Màu nền, chọn màu, bấm OK (hoặc Hủy) một lần là hộp chọn màu đóng ngay, không hiện lại; ô Bộ màu có sẵn / Font / Cỡ chữ mở menu một lần.
