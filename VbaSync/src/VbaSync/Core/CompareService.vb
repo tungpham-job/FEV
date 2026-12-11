@@ -20,6 +20,13 @@ Namespace Core
         Public Property TextB As String = ""
         ''' <summary>Dấu tick ở cột Chọn (dùng cho Xuất HTML), chỉ có nghĩa với dòng khác Giống.</summary>
         Public Property Checked As Boolean
+        ''' <summary>Ghi chú thêm, ví dụ dòng giao diện có phần chưa đọc được khác nhau.</summary>
+        Public Property Note As String = ""
+
+        ''' <summary>Dòng giao diện khác nhau: ghi chú tên control có phần chưa đọc được cụ thể.</summary>
+        Friend Sub FillLayoutNote()
+            If TypeName = FileEntry.LayoutTypeName AndAlso Status = CmpStatus.Different Then Note = FrxLayout.OpaqueNote(TextA, TextB)
+        End Sub
     End Class
 
     ''' <summary>Kết quả quét một thư mục code: các file text cấp trên cùng và cờ có thư mục con chứa file (không được so sánh).</summary>
@@ -159,6 +166,7 @@ Namespace Core
                 item.LinesB = If(hasB, CountLines(item.TextB), 0)
                 item.Status = If(Not hasB, CmpStatus.OnlyA, If(Not hasA, CmpStatus.OnlyB,
                                  If(String.Equals(ta, tb, StringComparison.Ordinal), CmpStatus.Same, CmpStatus.Different)))
+                item.FillLayoutNote()
                 result.Add(item)
             Next
             Return result
@@ -218,6 +226,7 @@ Namespace Core
                 }
                 item.Status = If(Not HasB, CmpStatus.OnlyA, If(Not HasA, CmpStatus.OnlyB,
                                  If(String.Equals(TextA, TextB, StringComparison.Ordinal), CmpStatus.Same, CmpStatus.Different)))
+                item.FillLayoutNote()
                 Return item
             End Function
         End Class

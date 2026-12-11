@@ -9,6 +9,8 @@ Namespace Core
         Public Property TypeName As String = ""
         ''' <summary>Dòng ghi chú trạng thái (ví dụ "Chỉ có ở B"), rỗng nếu là Khác nhau.</summary>
         Public Property StatusNote As String = ""
+        ''' <summary>Ghi chú thêm sau dòng tóm tắt (ví dụ phần giao diện chưa đọc được cụ thể).</summary>
+        Public Property Note As String = ""
         Public Property LinesA As Integer
         Public Property LinesB As Integer
         ''' <summary>LastWriteTime của file bên Mới, chỉ ghi khi báo cáo gộp nhiều file không có thẻ File riêng cho từng file.</summary>
@@ -189,6 +191,7 @@ Namespace Core
                 If r.DeletedCount > 0 Then parts.Add(Loc.T("Xóa") & " " & r.DeletedCount)
                 If r.MovedCount > 0 Then parts.Add(Loc.T("Di chuyển") & " " & r.MovedCount)
             End If
+            If rf.Note.Length > 0 Then parts.Add(Loc.T(rf.Note))
             Return If(parts.Count = 0, Loc.T("Hai bên giống nhau"), String.Join(" · ", parts))
         End Function
 

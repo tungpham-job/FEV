@@ -1,4 +1,4 @@
-Imports System.Globalization
+﻿Imports System.Globalization
 Imports System.Security.Cryptography
 Imports System.Text
 
@@ -62,7 +62,8 @@ Namespace Core
             Dim noTextScan As Boolean = False
             If stub >= 0 Then
                 Junk(stub + 8, 4)
-                If _c.Kind <> "ImageList" Then
+                ' Control chưa hỗ trợ: không đoán cờ chung (có thể khác bố cục), chỉ bỏ byte rác rồi so bằng mã băm
+                If _c.Kind <> "ImageList" AndAlso Not _c.Kind.Contains("chưa hỗ trợ") Then
                     Bits(stub + 12, 0, 1, "BorderStyle")
                     Bits(stub + 12, 1, 1, "Enabled", True)
                     Bits(stub + 12, 2, 1, "Appearance")
@@ -229,7 +230,7 @@ Namespace Core
                 For i As Integer = 0 To 7
                     sb.Append(h(i).ToString("X2"))
                 Next
-                _c.SetProp("Data", "(" & rest.Count & " byte, " & sb.ToString() & ")")
+                _c.SetProp(FrxLayout.OpaqueProp, rest.Count & " byte, mã " & sb.ToString())
             End Using
         End Sub
 

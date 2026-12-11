@@ -492,6 +492,7 @@ Namespace Core
             Add("Không có file", "ファイルなし")
             Add("Giao diện", "レイアウト")
             Add("Giao diện (.frx)", "レイアウト (.frx)")
+            Add("Có khác nhau (chưa đọc được cụ thể): {0}", "相違あり（詳細は読み取れません）: {0}")
             Add("Không đọc được", "読み込めません")
             Add("Xuống dòng lẫn lộn", "改行コード混在")
             Add("Đang đọc file VBA, vui lòng đợi xong rồi đóng", "VBAファイルを読み込み中です。完了してから閉じてください")

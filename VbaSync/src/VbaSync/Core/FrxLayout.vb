@@ -10,6 +10,8 @@ Namespace Core
         Public Property Text As String = ""
         ''' <summary>Số control trên form (không tính chính form).</summary>
         Public Property ControlCount As Integer
+        ''' <summary>True nếu không đọc được cấu trúc, Text chỉ có mã băm của cả file.</summary>
+        Public Property Failed As Boolean
     End Class
 
     ''' <summary>
@@ -43,21 +45,40 @@ Namespace Core
             Dim cfb As New CfbReader(data)
             Dim root As FrxCtl = FrxParser.ParseForm(cfb, "", formName, Nothing)
             root.Kind = "Form"
+            ' Stream lạ mà bộ đọc không đi qua (trừ CompObj chỉ chứa tên lớp): vẫn so bằng mã băm
+            For Each e As CfbEntry In cfb.Entries
+                If e.Type <> 2 OrElse String.IsNullOrEmpty(e.FullPath) OrElse cfb.ReadPaths.Contains(e.FullPath) Then Continue For
+                If e.Name.EndsWith("CompObj", StringComparison.Ordinal) Then Continue For
+                Dim bytes As Byte() = cfb.Read(e)
+                root.SetProp("(Stream chưa đọc) " & e.FullPath.Replace(ChrW(1), ""), FrxParser.OpaqueValue(bytes, 0, bytes.Length))
+            Next
             Dim sb As New StringBuilder()
             Dim count As Integer = 0
             FrxParser.Emit(root, root.Name, sb, count)
             Return New FrxLayoutResult With {.Text = sb.ToString(), .ControlCount = Math.Max(0, count - 1)}
         End Function
 
-        ''' <summary>Đọc file .frx trên đĩa; trả về Nothing (và ghi log một lần) nếu không đọc được.</summary>
+        ''' <summary>Tên dòng thuộc tính cho phần dữ liệu chưa giải mã (so bằng mã băm).</summary>
+        Public Const OpaqueProp As String = "(Phần chưa đọc được)"
+
+        ''' <summary>Không đọc được cấu trúc: vẫn trả về văn bản có mã băm của cả file để so được Giống nhau / Khác nhau.</summary>
+        Private Shared Function Fallback(bytes As Byte(), formName As String) As FrxLayoutResult
+            Dim txt As String = "[Giao diện không đọc được] " & formName & vbCrLf &
+                                "    (Toàn bộ .frx) = " & FrxParser.OpaqueValue(bytes, 0, bytes.Length) & vbCrLf
+            Return New FrxLayoutResult With {.Text = txt, .ControlCount = 0, .Failed = True}
+        End Function
+
+        ''' <summary>Đọc file .frx trên đĩa; Nothing nếu không có file. Không đọc được cấu trúc thì trả về bản dự phòng (mã băm cả file).</summary>
         Public Shared Function TryReadFile(path As String, formName As String) As FrxLayoutResult
+            If Not File.Exists(path) Then Return Nothing
+            Dim bytes As Byte()
             Try
-                If Not File.Exists(path) Then Return Nothing
-                Return Read(File.ReadAllBytes(path), formName)
+                bytes = File.ReadAllBytes(path)
             Catch ex As Exception
-                LogOnce("Could not read layout of " & path & ": " & ex.Message)
+                LogOnce("Could not read file " & path & ": " & ex.Message)
                 Return Nothing
             End Try
+            Return TryRead(bytes, formName)
         End Function
 
         Public Shared Function TryRead(bytes As Byte(), formName As String) As FrxLayoutResult
@@ -65,8 +86,50 @@ Namespace Core
                 Return Read(bytes, formName)
             Catch ex As Exception
                 LogOnce("Could not read layout of " & formName & ": " & ex.Message)
-                Return Nothing
+                Return Fallback(bytes, formName)
             End Try
+        End Function
+
+        ''' <summary>
+        ''' So hai văn bản giao diện: liệt kê control có phần chưa đọc được khác nhau (dòng "(Phần chưa đọc được)", "(Stream chưa đọc)",
+        ''' "(Toàn bộ .frx)"). Trả về chuỗi rỗng nếu không có.
+        ''' </summary>
+        Public Shared Function OpaqueNote(textA As String, textB As String) As String
+            Dim a As Dictionary(Of String, String) = OpaqueLines(textA)
+            Dim b As Dictionary(Of String, String) = OpaqueLines(textB)
+            Dim names As New List(Of String)()
+            For Each k As String In a.Keys.Union(b.Keys)
+                Dim va As String = Nothing, vb As String = Nothing
+                a.TryGetValue(k, va)
+                b.TryGetValue(k, vb)
+                If va = vb Then Continue For
+                Dim ctl As String = k.Substring(0, k.IndexOf("|"c))
+                If Not names.Contains(ctl) Then names.Add(ctl)
+            Next
+            If names.Count = 0 Then Return ""
+            Return "Có khác nhau (chưa đọc được cụ thể): " & String.Join(", ", names)
+        End Function
+
+        Private Shared Function OpaqueLines(text As String) As Dictionary(Of String, String)
+            Dim d As New Dictionary(Of String, String)(StringComparer.Ordinal)
+            Dim cur As String = ""
+            For Each line As String In If(text, "").Split({vbCrLf, vbLf}, StringSplitOptions.None)
+                If line.StartsWith("[", StringComparison.Ordinal) Then
+                    Dim sp As Integer = line.IndexOf("] ", StringComparison.Ordinal)
+                    Dim path As String = If(sp >= 0, line.Substring(sp + 2), line)
+                    Dim gt As Integer = path.LastIndexOf(" > ", StringComparison.Ordinal)
+                    cur = If(gt >= 0, path.Substring(gt + 3), path)
+                    Continue For
+                End If
+                Dim t As String = line.TrimStart()
+                If t.StartsWith("(Phần chưa đọc được)", StringComparison.Ordinal) OrElse t.StartsWith("(Stream chưa đọc)", StringComparison.Ordinal) OrElse
+                   t.StartsWith("(Toàn bộ .frx)", StringComparison.Ordinal) Then
+                    Dim eq As Integer = t.IndexOf(" = ", StringComparison.Ordinal)
+                    Dim key As String = cur & "|" & If(eq >= 0, t.Substring(0, eq), t)
+                    d(key) = If(eq >= 0, t.Substring(eq + 3), "")
+                End If
+            Next
+            Return d
         End Function
 
         ''' <summary>Các cảnh báo giải mã của lần đọc gần nhất (dùng khi kiểm tra).</summary>
@@ -220,7 +283,11 @@ Namespace Core
             End While
         End Sub
 
+        ''' <summary>Các stream đã đọc (để tìm stream lạ chưa đọc).</summary>
+        Public ReadOnly ReadPaths As New HashSet(Of String)(StringComparer.Ordinal)
+
         Public Function Read(e As CfbEntry) As Byte()
+            ReadPaths.Add(e.FullPath)
             If e.Size < _miniCutoff Then Return ReadMini(e.Start, e.Size)
             Return ReadChain(e.Start, e.Size)
         End Function
@@ -414,7 +481,7 @@ Namespace Core
                 Case 47 : Return "ScrollBar"
                 Case 57 : Return "MultiPage"
             End Select
-            Return "Unknown#" & idx.ToString()
+            Return "Control Forms chưa hỗ trợ #" & idx.ToString()
         End Function
 
         ' ---------------- FormControl (stream f) ----------------
@@ -566,13 +633,17 @@ Namespace Core
                     Try
                         ParseObject(o, op, objSize, c)
                     Catch ex As Exception
-                        c.SetProp("!error", ex.Message)
+                        FrxLayout.Note("Layout " & c.Name & ": " & ex.Message)
+                        c.SetProp(FrxLayout.OpaqueProp, "lỗi giải mã, " & OpaqueValue(o, op, Math.Max(0, Math.Min(objSize, o.Length - op))))
                     End Try
                     op += objSize
                 End If
                 form.Children.Add(c)
             Next
             If op <> o.Length Then FrxLayout.Note("Layout " & prefix & "o: used " & op & " of " & o.Length)
+            ' Phần cuối của stream f (sau danh sách control) và của stream o chưa dùng: vẫn so bằng mã băm
+            If p < f.Length Then form.SetProp(FrxLayout.OpaqueProp & " [f]", OpaqueValue(f, p, f.Length - p))
+            If op < o.Length Then form.SetProp(FrxLayout.OpaqueProp & " [o]", OpaqueValue(o, op, o.Length - op))
             Return form
         End Function
 
@@ -602,7 +673,7 @@ Namespace Core
 
         Private Shared Function ClassInfo(b As Byte(), p As Integer, cb As Integer) As String
             ' Ba GUID cuối khối (CLSID, sự kiện, giao diện mặc định): nhận diện control ActiveX
-            If cb < 52 Then Return "ActiveX"
+            If cb < 52 Then Return "ActiveX chưa hỗ trợ (không rõ CLSID)"
             Dim clsid As New Guid(Sub2(b, p + cb - 48, 16))
             Dim iface As New Guid(Sub2(b, p + cb - 16, 16))
             Dim name As String = Nothing
@@ -610,7 +681,7 @@ Namespace Core
             Dim i As String = iface.ToString().ToUpperInvariant()
             If i = "BDD1F049-858B-11D1-B16A-00C0F0283628" Then Return "ListView"
             If i = "C74190B4-8589-11D1-B16A-00C0F0283628" Then Return "TreeView"
-            Return "ActiveX{" & clsid.ToString().ToUpperInvariant() & "}"
+            Return DescribeUnknown(clsid)
         End Function
 
         Private Shared Function SkipPicture(b As Byte(), p As Integer) As Integer
@@ -798,17 +869,17 @@ Namespace Core
                 c.SetProp("RegisterAsDropTarget", TF((wf And 8) <> 0))
                 Dim rest As Byte() = Sub2(o, p + 12, size - 12)
                 rest(&H44 - 12) = CByte(rest(&H44 - 12) And &HF0)
-                c.SetProp("Data", "(" & rest.Length & " byte, " & Hash(rest, 0, rest.Length) & ")")
+                c.SetProp(FrxLayout.OpaqueProp, OpaqueValue(rest, 0, rest.Length))
                 Return
             End If
             ' ActiveX: khối dữ liệu riêng của control. Đầu khối OLE có kích thước (HIMETRIC), phần còn lại chỉ so bằng mã băm
             If size >= 16 AndAlso BitConverter.ToUInt32(o, p) = &H12344321UI Then
                 c.SetProp("Width", Pt(BitConverter.ToInt32(o, p + 8)))
                 c.SetProp("Height", Pt(BitConverter.ToInt32(o, p + 12)))
-                c.SetProp("Data", "(" & (size - 16) & " byte, " & Hash(o, p + 16, size - 16) & ")")
+                c.SetProp(FrxLayout.OpaqueProp, OpaqueValue(o, p + 16, size - 16))
                 Return
             End If
-            c.SetProp("Data", "(" & size & " byte, " & Hash(o, p, size) & ")")
+            c.SetProp(FrxLayout.OpaqueProp, OpaqueValue(o, p, size))
         End Sub
 
         Private Shared Sub Various(v As UInteger, c As FrxCtl)
@@ -862,7 +933,7 @@ Namespace Core
             End If
             If q2 < p + size Then q2 = ReadTextProps(b, q2, c)
             c.RemoveProp("TextAlign")
-            If q2 <> p + size Then FrxLayout.Note("Layout " & c.Name & ": parsed " & (q2 - p) & " of " & size)
+            Leftover(b, p, q2, size, c)
         End Sub
 
         Private Shared Sub LabelCtl(b As Byte(), p As Integer, size As Integer, c As FrxCtl)
@@ -915,7 +986,7 @@ Namespace Core
                 q2 = SkipPicture(b, q2)
             End If
             If q2 < p + size Then q2 = ReadTextProps(b, q2, c)
-            If q2 <> p + size Then FrxLayout.Note("Layout " & c.Name & ": parsed " & (q2 - p) & " of " & size)
+            Leftover(b, p, q2, size, c)
         End Sub
 
         Private Shared Sub MorphData(b As Byte(), p As Integer, size As Integer, c As FrxCtl)
@@ -1067,8 +1138,54 @@ Namespace Core
                 q2 = SkipPicture(b, q2)
             End If
             If q2 < p + size Then q2 = ReadTextProps(b, q2, c)
-            If q2 <> p + size Then FrxLayout.Note("Layout " & c.Name & ": parsed " & (q2 - p) & " of " & size)
+            Leftover(b, p, q2, size, c)
         End Sub
+
+        ' ---------------- Lưới an toàn: phần chưa đọc được vẫn được so bằng mã băm ----------------
+        ''' <summary>Giá trị cho dòng (Phần chưa đọc được): "n byte, mã XXXXXXXXXXXXXXXX".</summary>
+        Friend Shared Function OpaqueValue(b As Byte(), p As Integer, n As Integer) As String
+            Return n & " byte, mã " & Hash(b, p, n)
+        End Function
+
+        ''' <summary>Đọc control xong mà còn byte chưa dùng (hoặc đọc lố): băm phần còn lại (hoặc cả khối) để thay đổi không bị bỏ sót.</summary>
+        Private Shared Sub Leftover(b As Byte(), p As Integer, q2 As Integer, size As Integer, c As FrxCtl)
+            Dim endPos As Integer = p + size
+            If q2 = endPos Then Return
+            FrxLayout.Note("Layout " & c.Name & ": parsed " & (q2 - p) & " of " & size)
+            If q2 < endPos Then
+                c.SetProp(FrxLayout.OpaqueProp, OpaqueValue(b, q2, endPos - q2))
+            Else
+                c.SetProp(FrxLayout.OpaqueProp, OpaqueValue(b, p, size))
+            End If
+        End Sub
+
+        ''' <summary>Khối thuộc tính không khớp kích thước khai báo: có thể đã đọc sai, băm cả khối của control.</summary>
+        Private Shared Sub BlockMismatch(b As Byte(), p As Integer, size As Integer, c As FrxCtl, detail As String)
+            FrxLayout.Note("Layout " & c.Name & ": " & detail)
+            c.SetProp(FrxLayout.OpaqueProp, OpaqueValue(b, p, size))
+        End Sub
+
+        ''' <summary>Tên dễ hiểu cho control ActiveX chưa hỗ trợ, tra CLSID trong registry của máy (cả nhánh 32 và 64 bit).</summary>
+        Private Shared Function DescribeUnknown(clsid As Guid) As String
+            Dim g As String = "{" & clsid.ToString().ToUpperInvariant() & "}"
+            Dim progId As String = Nothing
+            For Each view As Microsoft.Win32.RegistryView In {Microsoft.Win32.RegistryView.Registry32, Microsoft.Win32.RegistryView.Registry64}
+                Try
+                    Using root As Microsoft.Win32.RegistryKey = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.ClassesRoot, view)
+                        Using k As Microsoft.Win32.RegistryKey = root.OpenSubKey("CLSID\" & g & "\ProgID")
+                            If k IsNot Nothing Then progId = TryCast(k.GetValue(""), String)
+                        End Using
+                    End Using
+                Catch ex As Exception
+                    ' Không đọc được registry: dùng CLSID
+                End Try
+                If Not String.IsNullOrEmpty(progId) Then Exit For
+            Next
+            If String.IsNullOrEmpty(progId) Then Return "ActiveX chưa hỗ trợ " & g
+            Dim parts As String() = progId.Split("."c)
+            Dim shortName As String = If(parts.Length >= 2, parts(1), parts(0))
+            Return shortName & " (" & progId & ") · chưa hỗ trợ"
+        End Function
 
         ' ---------------- Image, ScrollBar, SpinButton ----------------
         Private Shared Sub ImageCtl(b As Byte(), p As Integer, size As Integer, c As FrxCtl)
@@ -1110,7 +1227,7 @@ Namespace Core
                 c.SetProp("Height", Pt(h))
             End If
             Dim q2 As Integer = p + 4 + cb
-            If r.P <> q2 Then FrxLayout.Note("Layout " & c.Name & ": Image block " & (r.P - p) & " vs " & (4 + cb))
+            If r.P <> q2 Then BlockMismatch(b, p, size, c, "Image block " & (r.P - p) & " vs " & (4 + cb))
             If Bit(m, 10) Then
                 c.SetProp("Picture", PicSig(b, q2))
                 q2 = SkipPicture(b, q2)
@@ -1119,7 +1236,7 @@ Namespace Core
                 c.SetProp("MouseIcon", "(có)")
                 q2 = SkipPicture(b, q2)
             End If
-            If q2 <> p + size Then FrxLayout.Note("Layout " & c.Name & ": parsed " & (q2 - p) & " of " & size)
+            Leftover(b, p, q2, size, c)
         End Sub
 
         Private Shared Sub ScrollBarCtl(b As Byte(), p As Integer, size As Integer, c As FrxCtl)
@@ -1164,12 +1281,12 @@ Namespace Core
                 c.SetProp("Height", Pt(h))
             End If
             Dim q2 As Integer = p + 4 + cb
-            If r.P <> q2 Then FrxLayout.Note("Layout " & c.Name & ": ScrollBar block " & (r.P - p) & " vs " & (4 + cb))
+            If r.P <> q2 Then BlockMismatch(b, p, size, c, "ScrollBar block " & (r.P - p) & " vs " & (4 + cb))
             If Bit(m, 16) Then
                 c.SetProp("MouseIcon", "(có)")
                 q2 = SkipPicture(b, q2)
             End If
-            If q2 <> p + size Then FrxLayout.Note("Layout " & c.Name & ": parsed " & (q2 - p) & " of " & size)
+            Leftover(b, p, q2, size, c)
         End Sub
 
         Private Shared Sub SpinButtonCtl(b As Byte(), p As Integer, size As Integer, c As FrxCtl)
@@ -1210,12 +1327,12 @@ Namespace Core
                 c.SetProp("Height", Pt(h))
             End If
             Dim q2 As Integer = p + 4 + cb
-            If r.P <> q2 Then FrxLayout.Note("Layout " & c.Name & ": SpinButton block " & (r.P - p) & " vs " & (4 + cb))
+            If r.P <> q2 Then BlockMismatch(b, p, size, c, "SpinButton block " & (r.P - p) & " vs " & (4 + cb))
             If Bit(m, 13) Then
                 c.SetProp("MouseIcon", "(có)")
                 q2 = SkipPicture(b, q2)
             End If
-            If q2 <> p + size Then FrxLayout.Note("Layout " & c.Name & ": parsed " & (q2 - p) & " of " & size)
+            Leftover(b, p, q2, size, c)
         End Sub
 
         ' ---------------- TabStrip và MultiPage ----------------
@@ -1282,7 +1399,7 @@ Namespace Core
             Dim tags As List(Of String) = ReadStrArray(r, tagsSize)
             Dim accs As List(Of String) = ReadStrArray(r, accSize)
             Dim q2 As Integer = p + 4 + cb
-            If r.P <> q2 Then FrxLayout.Note("Layout " & c.Name & ": TabStrip block " & (r.P - p) & " vs " & (4 + cb))
+            If r.P <> q2 Then BlockMismatch(b, p, size, c, "TabStrip block " & (r.P - p) & " vs " & (4 + cb))
             If Bit(m, 24) Then
                 c.SetProp("MouseIcon", "(có)")
                 q2 = SkipPicture(b, q2)
@@ -1303,7 +1420,7 @@ Namespace Core
                 End If
                 tabs.Add(t)
             Next
-            If q2 <> p + size Then FrxLayout.Note("Layout " & c.Name & ": parsed " & (q2 - p) & " of " & size)
+            Leftover(b, p, q2, size, c)
             c.Tabs = tabs
             Return tabs
         End Function

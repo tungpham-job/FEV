@@ -802,7 +802,8 @@ Namespace Forms
             _lblPos.Text = Loc.T("File " & (_index + 1) & " / " & _list.Count)
             UpdateNavState()
             UpdateHunkInfo()
-            SetMessage(en.Name & If(it.Status = CmpStatus.OnlyA, " · Chỉ có ở A", If(it.Status = CmpStatus.OnlyB, " · Chỉ có ở B", "")) & If(IgnoreNote(res).Length > 0, " · " & IgnoreNote(res), ""))
+            SetMessage(en.Name & If(it.Status = CmpStatus.OnlyA, " · Chỉ có ở A", If(it.Status = CmpStatus.OnlyB, " · Chỉ có ở B", "")) &
+                       If(IgnoreNote(res).Length > 0, " · " & IgnoreNote(res), "") & If(it.Note.Length > 0, " · " & it.Note, ""), it.Note.Length > 0)
         End Sub
 
         Private Sub UpdateNavState()
@@ -860,6 +861,7 @@ Namespace Forms
             If _twoFile Then
                 Dim st As CmpStatus = _pair(en.Name).Status
                 rf.StatusNote = If(st = CmpStatus.OnlyA, "Chỉ có ở A", If(st = CmpStatus.OnlyB, "Chỉ có ở B", ""))
+                rf.Note = _pair(en.Name).Note
                 info.NameA = IO.Path.GetFileName(_filePath)
                 info.DirA = IO.Path.GetDirectoryName(_filePath)
                 info.TimeA = WrittenAt(_filePath)

@@ -74,6 +74,7 @@ Namespace Forms
                 files.Add(New ReportFile With {
                     .Name = it.Name, .TypeName = it.TypeName, .LinesA = it.LinesA, .LinesB = it.LinesB,
                     .StatusNote = If(it.Status = CmpStatus.OnlyA, "Chỉ có ở A", If(it.Status = CmpStatus.OnlyB, "Chỉ có ở B", "")),
+                    .Note = it.Note,
                     .Result = DiffEngine.Compare(it.TextA, it.TextB, opt)
                 })
             Next
