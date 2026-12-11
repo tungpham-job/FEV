@@ -95,7 +95,7 @@ Namespace Core
                     End If
                 End If
             Catch ex As Exception
-                AppData.Log("Không đọc được " & fileName & ": " & ex.Message)
+                AppData.Log("Could not read " & fileName & ": " & ex.Message)
             End Try
             Return New RecentList() With {._fileName = fileName}
         End Function
@@ -103,7 +103,7 @@ Namespace Core
             Try
                 File.WriteAllText(FilePath, New JavaScriptSerializer().Serialize(Me), New UTF8Encoding(False))
             Catch ex As Exception
-                AppData.Log("Không ghi được " & _fileName & ": " & ex.Message)
+                AppData.Log("Could not write " & _fileName & ": " & ex.Message)
             End Try
         End Sub
 

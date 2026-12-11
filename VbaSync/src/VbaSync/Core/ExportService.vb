@@ -79,7 +79,7 @@ Namespace Core
                 SnapshotStore.ReplaceAll(plan.OutDir, plan.Components.Select(
                     Function(c) New KeyValuePair(Of String, Byte())(c.MainFile, File.ReadAllBytes(Path.Combine(plan.TempDir, c.MainFile)))).ToList())
             Catch ex As Exception
-                AppData.Log("Không lưu được bản Cũ cho so sánh: " & ex.Message)
+                AppData.Log("Could not save the old snapshot for compare: " & ex.Message)
             End Try
         End Sub
 
@@ -87,7 +87,7 @@ Namespace Core
             Try
                 If Directory.Exists(tempDir) Then Directory.Delete(tempDir, True)
             Catch ex As Exception
-                AppData.Log("Không xóa được thư mục tạm " & tempDir & ": " & ex.Message)
+                AppData.Log("Could not delete temp folder " & tempDir & ": " & ex.Message)
             End Try
         End Sub
 
@@ -150,7 +150,7 @@ Namespace Core
                                                                                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin)
                         End If
                     Catch ex As Exception
-                        AppData.Log("Không xóa được file thừa " & f & ": " & ex.Message)
+                        AppData.Log("Could not delete stale file " & f & ": " & ex.Message)
                     End Try
                 Next
                 n += 1

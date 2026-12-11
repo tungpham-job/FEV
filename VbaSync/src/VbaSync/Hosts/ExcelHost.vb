@@ -22,7 +22,7 @@ Namespace Hosts
         Friend Shared Sub CheckReferences(proj As Object, confirm As Func(Of List(Of String), Boolean), cancelMessage As String)
             Dim missing As List(Of String) = VbeCompiler.MissingReferences(proj)
             If missing.Count = 0 Then Return
-            Core.AppData.Log("Reference bị thiếu: " & String.Join(" | ", missing))
+            Core.AppData.Log("Missing references: " & String.Join(" | ", missing))
             If confirm IsNot Nothing AndAlso Not confirm(missing) Then
                 Throw New HostCancelException(cancelMessage)
             End If
@@ -205,7 +205,7 @@ Namespace Hosts
 
                 progress("Đang compile")
                 _LastCompile = VbeCompiler.Compile(xl.VBE, proj, pid, True)
-                Core.AppData.Log("Compile: " & If(_LastCompile.Ran, If(_LastCompile.HasError, "có lỗi: " & _LastCompile.Message.Replace(vbCrLf, " ") & " @ " & _LastCompile.Location.Replace(vbCrLf, " "), "OK"), "không chạy được: " & _LastCompile.Note))
+                Core.AppData.Log("Compile: " & If(_LastCompile.Ran, If(_LastCompile.HasError, "errors: " & _LastCompile.Message.Replace(vbCrLf, " ") & " @ " & _LastCompile.Location.Replace(vbCrLf, " "), "OK"), "not run: " & _LastCompile.Note))
 
                 progress("Đang lưu")
                 wb.Save()
@@ -299,14 +299,14 @@ Namespace Hosts
                 progress("Project VBA đang khóa, chờ nhập mật khẩu")
                 Dim pw As String = passwordProvider(attempt)
                 If pw Is Nothing Then
-                    Core.AppData.Log("Người dùng hủy nhập mật khẩu")
+                    Core.AppData.Log("User cancelled password entry")
                     Throw New HostException("Đã hủy: project VBA đang khóa và chưa nhập mật khẩu")
                 End If
 
                 progress("Đang mở khóa project, vui lòng không thao tác bàn phím và chuột")
                 Dim res As UnlockResult = VbeUnlocker.TryUnlock(xl, proj, pid, pw)
                 pw = Nothing
-                Core.AppData.Log("Mở khóa project VBA, lần " & attempt & ": " & res.ToString())
+                Core.AppData.Log("Unlock VBA project, attempt " & attempt & ": " & res.ToString())
 
                 Select Case res
                     Case UnlockResult.Success
@@ -373,7 +373,7 @@ Namespace Hosts
                 Try
                     Dim p As Process = Process.GetProcessById(pid)
                     If Not p.WaitForExit(8000) Then
-                        Core.AppData.Log("EXCEL.EXE (PID " & pid & ") không tự thoát, buộc đóng")
+                        Core.AppData.Log("EXCEL.EXE (PID " & pid & ") did not exit by itself, forced close")
                         p.Kill()
                     End If
                 Catch

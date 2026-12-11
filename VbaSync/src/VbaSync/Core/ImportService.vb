@@ -137,7 +137,7 @@ Namespace Core
                     raw = raw.Replace(vbCrLf, vbLf).Replace(vbCr, vbLf).Replace(vbLf, vbCrLf)
                     SnapshotStore.Put(plan.Dir, item.FileName, Cp932Lossy.GetBytes(raw))
                 Catch ex As Exception
-                    AppData.Log("Không cập nhật được bản Cũ của " & item.FileName & ": " & ex.Message)
+                    AppData.Log("Could not update the old snapshot of " & item.FileName & ": " & ex.Message)
                 End Try
             Next
             m.Save(plan.Dir)

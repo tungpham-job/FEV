@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 Imports System.Text
 Imports System.Web.Script.Serialization
 
@@ -203,7 +203,7 @@ Namespace Core
                     Try
                         File.Delete(p)
                     Catch ex As Exception
-                        AppData.Log("Không xóa được bộ màu " & p & ": " & ex.Message)
+                        AppData.Log("Could not delete theme " & p & ": " & ex.Message)
                     End Try
                 End If
             Next

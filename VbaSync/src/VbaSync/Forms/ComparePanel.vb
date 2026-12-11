@@ -784,7 +784,7 @@ Namespace Forms
             _recent.AddPair(a, b)
             SetBusy(True)
             SetMessage("Đang đọc code")
-            AppData.Log("So sánh hai file: " & a & " <> " & b)
+            AppData.Log("Compare two files: " & a & " <> " & b)
 
             Dim worker As New Thread(
                 Sub()
@@ -809,7 +809,7 @@ Namespace Forms
         Private Sub FinishCompare(result As List(Of CompareItem), errText As String)
             SetBusy(False)
             If errText IsNot Nothing Then
-                AppData.Log("So sánh hai file thất bại: " & errText.Replace(vbCrLf, " "))
+                AppData.Log("Compare two files failed: " & errText.Replace(vbCrLf, " "))
                 SetMessage("So sánh thất bại", True)
                 MessageDialog.Show(FindForm(), errText, "Không đọc được file VBA", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                 Return
@@ -825,7 +825,7 @@ Namespace Forms
             Else
                 SetMessage(If(diff = 0, "Hai file giống nhau", "Có " & diff & " component khác nhau"))
             End If
-            AppData.Log("So sánh hai file xong: " & _items.Count & " component, " & diff & " khác")
+            AppData.Log("Compare two files done: " & _items.Count & " components, " & diff & " different")
             FindForm()?.Activate()
         End Sub
 

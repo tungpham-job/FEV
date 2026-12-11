@@ -27,10 +27,10 @@ Namespace Forms
                 If dlg.ShowDialog(owner) <> DialogResult.OK Then Return Nothing
                 Try
                     File.WriteAllText(dlg.FileName, html, New UTF8Encoding(True))
-                    AppData.Log("Xuất báo cáo HTML: " & dlg.FileName)
+                    AppData.Log("Exported HTML report: " & dlg.FileName)
                     Return dlg.FileName
                 Catch ex As Exception
-                    AppData.Log("Không ghi được báo cáo HTML " & dlg.FileName & ": " & ex.Message)
+                    AppData.Log("Could not write HTML report " & dlg.FileName & ": " & ex.Message)
                     MessageDialog.Show(owner, ex.Message, "Không lưu được báo cáo", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     Return Nothing
                 End Try
@@ -53,7 +53,7 @@ Namespace Forms
                 If File.Exists(path) Then Return File.GetLastWriteTime(path)
                 If Directory.Exists(path) Then Return Directory.GetLastWriteTime(path)
             Catch ex As Exception
-                AppData.Log("Không đọc được LastWriteTime của " & path & ": " & ex.Message)
+                AppData.Log("Could not read LastWriteTime of " & path & ": " & ex.Message)
             End Try
             Return Nothing
         End Function
@@ -107,7 +107,7 @@ Namespace Forms
                         newText = Normalizer.ReadNormalized(newPath)
                     Catch ex As Exception
                         hasNew = False
-                        AppData.Log("Báo cáo: không đọc được " & newPath & ": " & ex.Message)
+                        AppData.Log("Report: could not read " & newPath & ": " & ex.Message)
                     End Try
                 End If
                 Dim res As DiffResult = DiffEngine.Compare(oldText, newText, opt)

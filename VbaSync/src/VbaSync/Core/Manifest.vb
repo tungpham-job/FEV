@@ -36,7 +36,7 @@ Namespace Core
                 If String.IsNullOrEmpty(dir) OrElse Not IO.File.Exists(p) Then Return Nothing
                 Return New JavaScriptSerializer().Deserialize(Of Manifest)(IO.File.ReadAllText(p, Encoding.UTF8))
             Catch ex As Exception
-                AppData.Log("Không đọc được manifest: " & ex.Message)
+                AppData.Log("Could not read manifest: " & ex.Message)
                 Return Nothing
             End Try
         End Function

@@ -967,7 +967,7 @@ Namespace Forms
 
             SetBusy(True)
             SetMessage("Đang export")
-            AppData.Log("Export bắt đầu: " & file & " -> " & outDir)
+            AppData.Log("Export started: " & file & " -> " & outDir)
             RecentFor(file).Add(file, outDir)
 
             Dim worker As New Thread(
@@ -1044,7 +1044,7 @@ Namespace Forms
                                  comps As List(Of ExportedComponent), errText As String)
             Try
                 If errText IsNot Nothing Then
-                    AppData.Log("Export thất bại: " & errText.Replace(vbCrLf, " "))
+                    AppData.Log("Export failed: " & errText.Replace(vbCrLf, " "))
                     SetMessage("Export thất bại", True)
                     MessageDialog.Show(Me, errText, "Export thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     Return
@@ -1059,7 +1059,7 @@ Namespace Forms
                         String.Join(vbCrLf, shown) & more & vbCrLf & vbCrLf & "Tiếp tục export?",
                         "Xác nhận ghi đè", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)
                     If ask <> DialogResult.Yes Then
-                        AppData.Log("Export bị hủy vì không đồng ý ghi đè")
+                        AppData.Log("Export cancelled: overwrite not confirmed")
                         SetMessage("Đã hủy export")
                         Return
                     End If
@@ -1072,7 +1072,7 @@ Namespace Forms
                     Using dlg As New StaleFilesDialog(IO.Path.GetFileName(outDir.TrimEnd("\"c)), stale)
                         dlg.ShowDialog(Me)
                         If dlg.Result = StaleFilesDialog.Choice.Cancel Then
-                            AppData.Log("Export bị hủy ở bước dọn file thừa")
+                            AppData.Log("Export cancelled at the stale-file cleanup step")
                             SetMessage("Đã hủy export")
                             Return
                         ElseIf dlg.Result = StaleFilesDialog.Choice.ExportDelete Then
@@ -1092,7 +1092,7 @@ Namespace Forms
                 Else
                     SetMessage("Đã export " & comps.Count & " component lúc " & DateTime.Now.ToString("HH:mm"))
                 End If
-                AppData.Log("Export xong: " & comps.Count & " component, ghi đè " & plan.Overwrites.Count & " file, xóa file thừa " & removed & " (còn " & (stale.Count - removed) & " file thừa được giữ)")
+                AppData.Log("Export done: " & comps.Count & " components, overwrote " & plan.Overwrites.Count & " files, deleted stale files " & removed & " (" & (stale.Count - removed) & " stale files kept)")
             Catch ex As Exception
                 AppData.Log(ex.ToString())
                 SetMessage("Export thất bại", True)
@@ -1132,7 +1132,7 @@ Namespace Forms
             End Try
 
             If plan.Problems.Count > 0 Then
-                AppData.Log("Import dừng vì tên file không hợp lệ: " & String.Join(" | ", plan.Problems))
+                AppData.Log("Import stopped, invalid file name: " & String.Join(" | ", plan.Problems))
                 SetMessage("Import dừng, có file không hợp lệ", True)
                 MessageDialog.Show(Me, "Không import được vì có file không hợp lệ (file VBA gốc chưa bị thay đổi):" & vbCrLf & vbCrLf &
                                    String.Join(vbCrLf & vbCrLf, plan.Problems), "Import dừng", MessageBoxButtons.OK, MessageBoxIcon.Warning)
@@ -1149,7 +1149,7 @@ Namespace Forms
             Dim doBackup As Boolean = _chkBackup.Checked
             Dim note As String = ""
             If Not ConfirmImport(plan, file, doBackup, note) Then
-                AppData.Log("Import bị hủy")
+                AppData.Log("Import cancelled")
                 SetMessage("Đã hủy import")
                 ExportService.CleanTemp(tempDir)
                 Return
@@ -1157,7 +1157,7 @@ Namespace Forms
 
             SetBusy(True)
             SetMessage("Đang import")
-            AppData.Log("Import bắt đầu: " & plan.Items.Count & " file vào " & file)
+            AppData.Log("Import started: " & plan.Items.Count & " files into " & file)
             RecentFor(file).Add(file, dir)
 
             Dim meta As New BackupMeta() With {.Note = note}
@@ -1240,7 +1240,7 @@ Namespace Forms
             Try
                 If errText IsNot Nothing Then
                     result = "Lỗi: " & errText.Replace(vbCrLf, " ")
-                    AppData.Log("Import thất bại: " & errText.Replace(vbCrLf, " "))
+                    AppData.Log("Import failed: " & errText.Replace(vbCrLf, " "))
                     SetMessage("Import thất bại", True)
                     MessageDialog.Show(Me, errText & If(_excelMode, vbCrLf & vbCrLf & "File VBA gốc chưa bị thay đổi.", ""), "Import thất bại",
                                     MessageBoxButtons.OK, MessageBoxIcon.Warning)
@@ -1249,7 +1249,7 @@ Namespace Forms
 
                 If modified Is Nothing OrElse Not IO.File.Exists(modified) OrElse New FileInfo(modified).Length = 0 Then
                     result = "Lỗi: không tạo được bản sao đã import"
-                    AppData.Log("Import thất bại: không có bản sao đã lưu")
+                    AppData.Log("Import failed: no saved copy")
                     SetMessage("Import thất bại", True)
                     MessageDialog.Show(Me, "Không tạo được bản sao đã import." & vbCrLf & "File VBA gốc chưa bị thay đổi.",
                                     "Import thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
@@ -1260,7 +1260,7 @@ Namespace Forms
                     If Not String.Equals(modified, file, StringComparison.OrdinalIgnoreCase) Then IO.File.Copy(modified, file, True)
                 Catch ex As Exception
                     result = "Lỗi: không ghi được vào file VBA (" & ex.Message & ")"
-                    AppData.Log("Không ghi đè file gốc: " & ex.Message)
+                    AppData.Log("Could not overwrite the original file: " & ex.Message)
                     SetMessage("Import thất bại", True)
                     MessageDialog.Show(Me, "Không ghi được vào file VBA (đang mở ở chương trình khác?):" & vbCrLf & ex.Message,
                                     "Import thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
@@ -1282,7 +1282,7 @@ Namespace Forms
                 result = "Thành công, " & If(compile Is Nothing OrElse Not compile.Ran, "chưa compile được", If(compile.HasError, "compile có lỗi", "compile OK"))
                 SetMessage("Đã import " & plan.Items.Count & " file lúc " & DateTime.Now.ToString("HH:mm") &
                            If(backup IsNot Nothing, " (đã backup)", "") & compileNote, compileFailed)
-                AppData.Log("Import xong: " & plan.Items.Count & " file" & If(backup IsNot Nothing, ", backup " & backup, ", không backup"))
+                AppData.Log("Import done: " & plan.Items.Count & " files" & If(backup IsNot Nothing, ", backup " & backup, ", no backup"))
                 If compileFailed Then
                     MessageDialog.Show(Me,
                         "Đã import và lưu, nhưng VBA báo lỗi khi compile:" & vbCrLf & vbCrLf & compile.Message &
@@ -1345,7 +1345,7 @@ Namespace Forms
                 _current = Nothing
                 RefreshGrid()
                 SetMessage("Đã khôi phục backup lúc " & chosen.Time.ToString("HH:mm:ss") & " ngày " & chosen.Time.ToString("yyyy-MM-dd"))
-                AppData.Log("Khôi phục " & chosen.Folder & " -> " & target & If(safety IsNot Nothing, ", backup trước đó " & safety, ""))
+                AppData.Log("Restored " & chosen.Folder & " -> " & target & If(safety IsNot Nothing, ", previous backup " & safety, ""))
             Catch ex As Exception
                 AppData.Log(ex.ToString())
                 SetMessage("Khôi phục thất bại", True)
@@ -1356,7 +1356,7 @@ Namespace Forms
                     Try
                         CadHost.Reload(target)
                     Catch ex As Exception
-                        AppData.Log("Không nạp lại project vào BricsCAD: " & ex.Message)
+                        AppData.Log("Could not reload the project into BricsCAD: " & ex.Message)
                         MessageDialog.Show(Me, "Đã gỡ project khỏi BricsCAD nhưng không nạp lại được:" & vbCrLf & ex.Message &
                                            vbCrLf & vbCrLf & "Hãy nạp lại file .dvb bằng lệnh VBALOAD.", "Nạp lại project",
                                            MessageBoxButtons.OK, MessageBoxIcon.Warning)

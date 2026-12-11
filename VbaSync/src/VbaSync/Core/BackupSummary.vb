@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 Imports System.Text
 Imports System.Text.RegularExpressions
 
@@ -62,7 +62,7 @@ Namespace Core
             Try
                 File.WriteAllText(Path.Combine(folder, FileName), sb.ToString(), Enc)
             Catch ex As Exception
-                AppData.Log("Không ghi được summary.txt: " & ex.Message)
+                AppData.Log("Could not write summary.txt: " & ex.Message)
             End Try
         End Sub
 
@@ -73,7 +73,7 @@ Namespace Core
                 Dim p As String = Path.Combine(folder, FileName)
                 If File.Exists(p) Then File.AppendAllText(p, Line(KeyResult, result) & vbCrLf, Enc)
             Catch ex As Exception
-                AppData.Log("Không ghi được kết quả vào summary.txt: " & ex.Message)
+                AppData.Log("Could not write result to summary.txt: " & ex.Message)
             End Try
         End Sub
 
@@ -102,7 +102,7 @@ Namespace Core
                 Next
                 info.Exists = True
             Catch ex As Exception
-                AppData.Log("Không đọc được summary.txt: " & ex.Message)
+                AppData.Log("Could not read summary.txt: " & ex.Message)
             End Try
             Return info
         End Function

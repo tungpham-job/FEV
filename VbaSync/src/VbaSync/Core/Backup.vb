@@ -80,7 +80,7 @@ Namespace Core
                 Try
                     Directory.Delete(all(i).Folder, True)
                 Catch ex As Exception
-                    AppData.Log("Không xóa được backup cũ " & all(i).Folder & ": " & ex.Message)
+                    AppData.Log("Could not delete old backup " & all(i).Folder & ": " & ex.Message)
                 End Try
             Next
         End Sub

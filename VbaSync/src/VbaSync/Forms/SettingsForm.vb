@@ -557,10 +557,10 @@ Namespace Forms
                 If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
                 Dim err As String = ThemeLibrary.Export(dlg.FileName, name, _work)
                 If err IsNot Nothing Then
-                    AppData.Log("Xuất bộ màu thất bại: " & err)
+                    AppData.Log("Theme export failed: " & err)
                     MessageDialog.Show(Me, err, "Xuất bộ màu", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                 Else
-                    AppData.Log("Đã xuất bộ màu: " & dlg.FileName)
+                    AppData.Log("Theme exported: " & dlg.FileName)
                     MessageDialog.Show(Me, "Đã xuất bộ màu ra file:" & vbCrLf & dlg.FileName, "Xuất bộ màu", MessageBoxButtons.OK, MessageBoxIcon.Information)
                 End If
             End Using
@@ -605,7 +605,7 @@ Namespace Forms
                 MessageDialog.Show(Me, err, "Nhập bộ màu", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                 Return
             End If
-            AppData.Log("Đã nhập bộ màu """ & saved.Name & """ (" & saved.Tone & ")")
+            AppData.Log("Theme imported """ & saved.Name & """ (" & saved.Tone & ")")
             If sameTone Then
                 _work.ApplyThemeFile(saved, withFont)
                 RememberBase()
@@ -661,7 +661,7 @@ Namespace Forms
             _work.ContextLines = CInt(_numContext.Value)
             AppSettings.Current = _work
             _work.Save()
-            AppData.Log("Đã lưu cài đặt")
+            AppData.Log("Settings saved")
             DialogResult = DialogResult.OK
         End Sub
 

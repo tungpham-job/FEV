@@ -299,7 +299,7 @@ Namespace Core
                     s = New JavaScriptSerializer().Deserialize(Of AppSettings)(File.ReadAllText(FilePath, Encoding.UTF8))
                 End If
             Catch ex As Exception
-                AppData.Log("Không đọc được settings.json: " & ex.Message)
+                AppData.Log("Could not read settings.json: " & ex.Message)
             End Try
             If s Is Nothing Then s = New AppSettings()
             s.Normalize()
@@ -310,7 +310,7 @@ Namespace Core
             Try
                 File.WriteAllText(FilePath, New JavaScriptSerializer().Serialize(Me), New UTF8Encoding(False))
             Catch ex As Exception
-                AppData.Log("Không ghi được settings.json: " & ex.Message)
+                AppData.Log("Could not write settings.json: " & ex.Message)
             End Try
         End Sub
     End Class

@@ -74,7 +74,7 @@ Namespace Hosts
 
             Dim exe As String = FindExe()
             progress("Đang mở BricsCAD ẩn (có thể mất một lúc)")
-            Core.AppData.Log("CAD: mở BricsCAD ẩn " & exe)
+            Core.AppData.Log("CAD: launching BricsCAD hidden " & exe)
             Dim proc As Process
             Try
                 proc = Process.Start(New ProcessStartInfo(exe) With {.UseShellExecute = True, .WindowStyle = ProcessWindowStyle.Hidden, .WorkingDirectory = IO.Path.GetDirectoryName(exe)})
@@ -100,7 +100,7 @@ Namespace Hosts
                     Try
                         Dim n As Integer = CInt(app.VBE.VBProjects.Count)
                         HideWindow(app)
-                        Core.AppData.Log("CAD: BricsCAD sẵn sàng sau " & sw.Elapsed.TotalSeconds.ToString("0") & "s")
+                        Core.AppData.Log("CAD: BricsCAD ready after " & sw.Elapsed.TotalSeconds.ToString("0") & "s")
                         launched = True
                         Return app
                     Catch
@@ -119,7 +119,7 @@ Namespace Hosts
             Try
                 app.Visible = False
             Catch ex As Exception
-                Core.AppData.Log("CAD: không ẩn được cửa sổ BricsCAD: " & ex.Message)
+                Core.AppData.Log("CAD: could not hide the BricsCAD window: " & ex.Message)
                 Try
                     app.WindowState = 2
                 Catch
@@ -151,9 +151,9 @@ Namespace Hosts
             If p Is Nothing Then Return
             Try
                 p.Kill()
-                Core.AppData.Log("CAD: đã dừng BricsCAD do VbaSync mở (PID " & p.Id & ")")
+                Core.AppData.Log("CAD: stopped BricsCAD launched by VbaSync (PID " & p.Id & ")")
             Catch ex As Exception
-                Core.AppData.Log("CAD: không dừng được BricsCAD do VbaSync mở: " & ex.Message)
+                Core.AppData.Log("CAD: could not stop BricsCAD launched by VbaSync: " & ex.Message)
             End Try
         End Sub
 
@@ -162,7 +162,7 @@ Namespace Hosts
             Try
                 app.Quit()
             Catch ex As Exception
-                Core.AppData.Log("CAD: Quit BricsCAD lỗi: " & ex.Message)
+                Core.AppData.Log("CAD: BricsCAD Quit failed: " & ex.Message)
             End Try
             Dim sw As Stopwatch = Stopwatch.StartNew()
             Do While IsLaunchedAlive() AndAlso sw.Elapsed.TotalSeconds < QuitWaitSeconds
@@ -172,7 +172,7 @@ Namespace Hosts
                 KillLaunched()
             Else
                 _launchedPid = 0
-                Core.AppData.Log("CAD: đã đóng BricsCAD do VbaSync mở sau " & sw.Elapsed.TotalSeconds.ToString("0.0") & "s")
+                Core.AppData.Log("CAD: closed BricsCAD launched by VbaSync after " & sw.Elapsed.TotalSeconds.ToString("0.0") & "s")
             End If
         End Sub
 
@@ -251,7 +251,7 @@ Namespace Hosts
                         Throw New HostException("Đã nạp " & IO.Path.GetFileName(filePath) & " nhưng không thấy project trong BricsCAD")
                     End If
                     s.LoadedByUs = True
-                    Core.AppData.Log("CAD: đã nạp " & filePath & " để thao tác")
+                    Core.AppData.Log("CAD: loaded " & filePath & " for processing")
                 End If
             Catch
                 CloseSession(s, filePath)
@@ -279,7 +279,7 @@ Namespace Hosts
                 Try
                     s.App.UnloadDVB(filePath)
                 Catch ex As Exception
-                    Core.AppData.Log("CAD: không gỡ được project đã nạp: " & ex.Message)
+                    Core.AppData.Log("CAD: could not unload the loaded project: " & ex.Message)
                 End Try
             End If
             ExcelHost.ReleaseCom(s.Project)
@@ -370,7 +370,7 @@ Namespace Hosts
 
                 progress("Đang compile")
                 _LastCompile = VbeCompiler.Compile(s.App.VBE, s.Project, CadPid(s.App), False)
-                Core.AppData.Log("CAD compile: " & If(_LastCompile.Ran, If(_LastCompile.HasError, "có lỗi: " & _LastCompile.Message.Replace(vbCrLf, " ") & " @ " & _LastCompile.Location.Replace(vbCrLf, " "), "OK"), "không chạy được: " & _LastCompile.Note))
+                Core.AppData.Log("CAD compile: " & If(_LastCompile.Ran, If(_LastCompile.HasError, "errors: " & _LastCompile.Message.Replace(vbCrLf, " ") & " @ " & _LastCompile.Location.Replace(vbCrLf, " "), "OK"), "not run: " & _LastCompile.Note))
 
                 progress("Đang lưu")
                 SaveProject(s)
@@ -441,7 +441,7 @@ Namespace Hosts
                 If n > 0 Then cm.DeleteLines(1, n)
                 If oldText.Length > 0 Then cm.AddFromString(oldText)
             Catch ex As Exception
-                Core.AppData.Log("CAD: không hoàn nguyên được " & name & ": " & ex.Message)
+                Core.AppData.Log("CAD: could not revert " & name & ": " & ex.Message)
             Finally
                 ExcelHost.ReleaseCom(cm)
                 ExcelHost.ReleaseCom(comp)
@@ -457,7 +457,7 @@ Namespace Hosts
                 If cur IsNot Nothing Then comps.Remove(cur)
                 oldTmp.Name = item.Name
             Catch ex As Exception
-                Core.AppData.Log("CAD: không hoàn nguyên được " & item.Name & ": " & ex.Message)
+                Core.AppData.Log("CAD: could not revert " & item.Name & ": " & ex.Message)
             End Try
         End Sub
 
@@ -490,7 +490,7 @@ Namespace Hosts
             Dim sw As Stopwatch = Stopwatch.StartNew()
             Do While sw.Elapsed.TotalSeconds < SaveWaitSeconds
                 If CBool(s.Project.Saved) Then
-                    Core.AppData.Log("CAD: đã lưu sau " & sw.Elapsed.TotalSeconds.ToString("0.0") & "s")
+                    Core.AppData.Log("CAD: saved after " & sw.Elapsed.TotalSeconds.ToString("0.0") & "s")
                     Return
                 End If
                 Thread.Sleep(200)

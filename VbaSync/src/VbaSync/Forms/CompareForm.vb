@@ -591,7 +591,7 @@ Namespace Forms
                     LoadSnapshot()
                     Return
                 Catch ex As Exception
-                    AppData.Log("So sánh: không đọc được bản lưu: " & ex.Message)
+                    AppData.Log("Compare: could not read snapshot: " & ex.Message)
                 End Try
             End If
             LoadLive(True)
@@ -632,7 +632,7 @@ Namespace Forms
             Next
             _old = texts
             _oldLive = False
-            AppData.Log("So sánh: dùng bản lưu (" & texts.Count & " file)")
+            AppData.Log("Compare: using snapshot (" & texts.Count & " files)")
             ShowCurrent()
         End Sub
 
@@ -643,7 +643,7 @@ Namespace Forms
             Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "compare_" & Guid.NewGuid().ToString("N"))
             SetBusy(True)
             SetMessage("Đang đọc code trong file VBA")
-            AppData.Log("So sánh: đọc code từ " & file)
+            AppData.Log("Compare: reading code from " & file)
 
             Dim worker As New Thread(
                 Sub()
@@ -664,7 +664,7 @@ Namespace Forms
                             Try
                                 SnapshotStore.ReplaceAll(_dirPath, files)
                             Catch ex As Exception
-                                AppData.Log("So sánh: không lưu được bản lưu: " & ex.Message)
+                                AppData.Log("Compare: could not save snapshot: " & ex.Message)
                             End Try
                         End If
                     Catch ex As HostException
@@ -684,7 +684,7 @@ Namespace Forms
         Private Sub FinishLoad(texts As Dictionary(Of String, String), errText As String, savedSnapshot As Boolean)
             SetBusy(False)
             If errText IsNot Nothing Then
-                AppData.Log("So sánh thất bại: " & errText.Replace(vbCrLf, " "))
+                AppData.Log("Compare failed: " & errText.Replace(vbCrLf, " "))
                 MessageDialog.Show(Me, errText, "Không đọc được file VBA", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                 If _old Is Nothing Then Close() Else SetMessage("Làm mới thất bại", True)
                 Return
@@ -751,7 +751,7 @@ Namespace Forms
                 Catch ex As Exception
                     hasNew = False
                     newFormat = "Không đọc được"
-                    AppData.Log("So sánh: không đọc được " & newPath & ": " & ex.Message)
+                    AppData.Log("Compare: could not read " & newPath & ": " & ex.Message)
                 End Try
             End If
 
@@ -839,7 +839,7 @@ Namespace Forms
             Try
                 If File.Exists(path) Then Return File.GetLastWriteTime(path)
             Catch ex As Exception
-                AppData.Log("Không đọc được LastWriteTime của " & path & ": " & ex.Message)
+                AppData.Log("Could not read LastWriteTime of " & path & ": " & ex.Message)
             End Try
             Return Nothing
         End Function
@@ -891,7 +891,7 @@ Namespace Forms
             Try
                 Process.Start(New ProcessStartInfo(path) With {.UseShellExecute = True})
             Catch ex As Exception
-                AppData.Log("So sánh: không mở được " & path & ": " & ex.Message)
+                AppData.Log("Compare: could not open " & path & ": " & ex.Message)
                 SetMessage("Không mở được file, máy chưa có ứng dụng mặc định cho loại này", True)
             End Try
         End Sub

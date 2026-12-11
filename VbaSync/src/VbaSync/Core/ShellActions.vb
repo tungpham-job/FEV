@@ -1,4 +1,4 @@
-Imports System.Diagnostics
+﻿Imports System.Diagnostics
 Imports System.IO
 Imports System.Windows.Forms
 
@@ -13,7 +13,7 @@ Namespace Core
                 Process.Start(New ProcessStartInfo(path) With {.UseShellExecute = True})
                 Return Nothing
             Catch ex As Exception
-                AppData.Log("Không mở được " & path & ": " & ex.Message)
+                AppData.Log("Could not open " & path & ": " & ex.Message)
                 Return "Không mở được file, máy chưa có ứng dụng mặc định cho loại này"
             End Try
         End Function
@@ -31,7 +31,7 @@ Namespace Core
                     Return Nothing
                 End If
             Catch ex As Exception
-                AppData.Log("Không mở được thư mục chứa " & path & ": " & ex.Message)
+                AppData.Log("Could not open containing folder of " & path & ": " & ex.Message)
             End Try
             Return "Không mở được thư mục chứa file"
         End Function
@@ -41,7 +41,7 @@ Namespace Core
                 Clipboard.SetText(path)
                 Return Nothing
             Catch ex As Exception
-                AppData.Log("Không sao chép được đường dẫn: " & ex.Message)
+                AppData.Log("Could not copy path: " & ex.Message)
                 Return "Không sao chép được đường dẫn"
             End Try
         End Function

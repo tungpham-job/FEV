@@ -1,4 +1,4 @@
-' File này làm việc với COM bằng late binding nên tắt Option Strict
+﻿' File này làm việc với COM bằng late binding nên tắt Option Strict
 Option Strict Off
 
 Imports System.Threading
@@ -159,7 +159,7 @@ Namespace Hosts
                     End Try
                 Next
             Catch ex As Exception
-                Core.AppData.Log("Không đọc được danh sách Reference: " & ex.Message)
+                Core.AppData.Log("Could not read the reference list: " & ex.Message)
             Finally
                 ExcelHost.ReleaseCom(refs)
             End Try

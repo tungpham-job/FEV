@@ -94,7 +94,7 @@ Namespace Core
                     End Try
                 Next
             Catch ex As Exception
-                AppData.Log("Không quét được thư mục " & dir & ": " & ex.Message)
+                AppData.Log("Could not scan folder " & dir & ": " & ex.Message)
             End Try
             Return res
         End Function
