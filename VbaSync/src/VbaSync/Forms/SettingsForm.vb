@@ -517,14 +517,19 @@ Namespace Forms
         End Sub
 
         Private Sub ExportTheme()
-            Dim name As String = If(_work.CurrentPresetName(), "Bộ màu của tôi")
+            ' Bước 1: đặt tên bộ màu (ghi vào file, không phụ thuộc tên file); bước 2: chọn nơi lưu
+            Dim name As String = NameDialog.Ask(Me, _work.CurrentPresetName())
+            If name Is Nothing Then Return
+            Dim safe As String = name
+            For Each c As Char In IO.Path.GetInvalidFileNameChars()
+                safe = safe.Replace(c, "_"c)
+            Next
             Using dlg As New SaveFileDialog() With {
                 .Title = Loc.T("Xuất bộ màu"), .Filter = Loc.T("Bộ màu VbaSync") & " (*.json)|*.json",
-                .FileName = name & ".json", .InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                .FileName = safe & ".json", .InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
                 .OverwritePrompt = True, .DefaultExt = "json"}
                 If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
-                ' Tên bộ màu trong file lấy theo tên file đã chọn
-                Dim err As String = ThemeLibrary.Export(dlg.FileName, IO.Path.GetFileNameWithoutExtension(dlg.FileName), _work)
+                Dim err As String = ThemeLibrary.Export(dlg.FileName, name, _work)
                 If err IsNot Nothing Then
                     AppData.Log("Xuất bộ màu thất bại: " & err)
                     MessageDialog.Show(Me, err, "Xuất bộ màu", MessageBoxButtons.OK, MessageBoxIcon.Warning)
