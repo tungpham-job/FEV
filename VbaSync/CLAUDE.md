@@ -139,6 +139,13 @@ So với hash lưu trong manifest lúc export/import gần nhất:
 - Nội dung màn hình `Cài đặt`.
 - Ứng dụng CAD có phải BricsCAD không (giai đoạn 6).
 
+## Đánh số phiên bản (SemVer MAJOR.MINOR.PATCH)
+- Từ khi đặt lại về **1.0.0**, đánh số theo SemVer; các ghi chú `v7.x` bên dưới là lịch sử theo cách đánh số cũ.
+- MAJOR: thay đổi lớn hoặc phá vỡ tương thích ngược (đặt MINOR và PATCH về 0).
+- MINOR: thêm tính năng hoặc cải tiến vẫn tương thích (đặt PATCH về 0).
+- PATCH: sửa lỗi nhỏ hoặc chỉnh sửa không đổi tính năng.
+- Mỗi lần ra phiên bản: sửa `<Version>` trong `VbaSync.vbproj`, thêm ghi chú vào đây và `docs/CHECKLIST_TEST.md`, báo kèm Summary gợi ý.
+
 ## Git
 - `VbaSync` nằm trong thư mục `GitHub\FEV`. Kiểm tra `git status` trước, nếu đã thuộc repo thì không chạy `git init`.
 - Không commit file trong `test/samples/`.
