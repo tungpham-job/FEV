@@ -133,6 +133,7 @@ Namespace Core
                     If stub >= 4 Then Junk(stub - 4, 4)
                 Case "StatusBar"
                     S32At16(&H1C, "Style")
+                    Bool16(&H20, "ShowTips")
                     Junk(&H22, 2)
                 Case "Toolbar"
                     Bits(&H1C, 0, 1, "ShowTips", True)
@@ -141,8 +142,11 @@ Namespace Core
                     Bits(&H1C, 4, 1, "Appearance")
                     Bits(&H2C, 0, 1, "Style")
                     Bits(&H2C, 5, 1, "TextAlignment")
+                    HiMF32(&H20, "ButtonWidth")
+                    HiMF32(&H24, "ButtonHeight")
                 Case "TabStrip (Common Controls)"
                     Bits(&H1C, 0, 1, "MultiRow", True)
+                    Bits(&H1C, 1, 1, "ShowTips", True)
                     Bits(&H1C, 3, 2, "TabWidthStyle")
                     HiM16(&H20, "TabFixedWidth")
                     HiM16(&H22, "TabFixedHeight")
@@ -171,15 +175,22 @@ Namespace Core
                     Bits(&H4C, 0, 1, "CheckBox", True)
                     Bits(&H4C, 1, 1, "UpDown", True)
                     Bits(&H4C, 3, 2, "Format")
+                    TailColors(&H50, tail, {"CalendarBackColor", "CalendarForeColor", "CalendarTitleForeColor", "CalendarTitleBackColor", "CalendarTrailingForeColor"})
                 Case "MonthView"
                     Bits(&H1C, 0, 1, "MultiSelect", True)
                     Bits(&H1C, 1, 1, "ShowToday", True)
                     Bits(&H1C, 2, 1, "ShowWeekNumbers", True)
+                    Bits(&H1C, 3, 4, "MonthColumns")
+                    Bits(&H1C, 7, 4, "MonthRows")
+                    Bits(&H1C, 11, 3, "StartOfWeek")
                     SysTime(&H20, "Value")
                     SysTime(&H30, "MaxDate")
                     SysTime(&H40, "MinDate")
+                    SysTime(&H50, "SelStart")
+                    SysTime(&H60, "SelEnd")
                     U16(&H70, "ScrollRate")
                     U16(&H72, "MaxSelCount")
+                    TailColors(&H74, tail, {"MonthBackColor", "TitleForeColor", "TitleBackColor", "TrailingForeColor"})
                 Case "CommonDialog"
                     ' COMDLG32.OCX: không có khối MouseIcon; chuỗi đọc theo tên nên không quét chuỗi chung
                     Bits(&H1C, 0, 1, "FontBold", True)
@@ -209,10 +220,49 @@ Namespace Core
                     S32(&H3C, "Increment")
                     S32(&H40, "Max")
                     S32(&H44, "Min")
-                    Junk(&H48, 8)
+                    ' Byte 0x48 và 0x4C lẫn địa chỉ rác: chỉ đọc đúng các bit đã xác định, phần còn lại bỏ qua
+                    Bits(&H48, 0, 1, "Alignment")
+                    Bits(&H48, 2, 1, "Orientation")
+                    Bits(&H4C, 2, 1, "Wrap", True)
+                    Bits(&H4C, 7, 1, "Enabled", True)
+                    For k As Integer = 0 To 7
+                        _ignore(&H48 + k) = CByte(_ignore(&H48 + k) Or If(k = 0, &HFA, If(k = 4, &H7B, &HFF)))
+                    Next
             End Select
 
             ' Chuỗi trong phần bộ sưu tập (cột, panel, nút, tab, CustomFormat, PathSeparator...)
+            ' Font riêng của control (StdFont) nằm sau chữ ký cuối; không có thì control dùng font chung của form
+            Dim afterTail As Integer = If(tail >= 0, tail + 12, -1)
+            If afterTail >= 0 AndAlso afterTail + 16 + 11 <= _b.Length AndAlso New Guid(SubBytes(afterTail, 16)) = StdFontGuid Then
+                Dim fontEnd As Integer = FrxParser.ReadGuidFont(_b, afterTail, _c)
+                If fontEnd > afterTail AndAlso fontEnd <= _b.Length Then
+                    Mark(afterTail, fontEnd - afterTail)
+                    afterTail = fontEnd
+                End If
+            End If
+            ' Chuỗi đơn ngay sau khối cờ chung: CustomFormat (DTPicker), PathSeparator (TreeView, rỗng = mặc định "\")
+            If stub >= 0 AndAlso (_c.Kind = "DTPicker" OrElse _c.Kind = "TreeView") AndAlso textFrom + 4 <= _b.Length Then
+                Dim n As Integer = BitConverter.ToInt32(_b, textFrom)
+                If n >= 0 AndAlso n <= 4096 AndAlso textFrom + 4 + 2 * n <= If(tail >= 0, tail, _b.Length) Then
+                    Dim s As String = Encoding.Unicode.GetString(_b, textFrom + 4, 2 * n)
+                    If _c.Kind = "TreeView" Then
+                        _c.SetProp("PathSeparator", """" & If(s.Length = 0, "\", s) & """")
+                    Else
+                        _c.SetProp("CustomFormat", """" & s & """")
+                    End If
+                    Mark(textFrom, 4 + 2 * n)
+                    noTextScan = True
+                End If
+            End If
+            ' Bộ sưu tập: chỉ nhận khi đọc khớp trọn vẹn, nếu không thì giữ nguyên để so bằng mã băm
+            If stub >= 0 AndAlso tail >= 0 Then
+                Select Case _c.Kind
+                    Case "StatusBar" : If TryCollection(AddressOf ParsePanels, stub + 28, tail) Then noTextScan = True
+                    Case "TabStrip (Common Controls)" : If TryCollection(AddressOf ParseTabs, stub + 32, tail) Then noTextScan = True
+                    Case "Toolbar" : If TryCollection(AddressOf ParseButtons, stub + 40, tail) Then noTextScan = True
+                    Case "ListView" : If afterTail >= 0 Then TryCollection(AddressOf ParseColumns, afterTail, _b.Length)
+                End Select
+            End If
             Dim texts As List(Of String) = If(noTextScan, New List(Of String)(), ScanTexts(textFrom, If(tail >= 0, tail, _b.Length)))
             For i As Integer = 0 To texts.Count - 1
                 _c.SetProp("Text(" & i & ")", """" & texts(i) & """")
@@ -290,6 +340,238 @@ Namespace Core
             If Not Fits(off, 4) Then Return
             _c.SetProp(name, Pt(BitConverter.ToInt32(_b, off)))
             Mark(off, 4)
+        End Sub
+
+        Private Shared ReadOnly StdFontGuid As New Guid("0BE35203-8F91-11CE-9DE3-00AA004BB851")
+
+        Private Function SubBytes(off As Integer, n As Integer) As Byte()
+            Dim r(n - 1) As Byte
+            Array.Copy(_b, off, r, 0, n)
+            Return r
+        End Function
+
+        ' ---------------- Bộ sưu tập (Panel, Tab, Button, ColumnHeader) ----------------
+        ''' <summary>Kết quả đọc thử một bộ sưu tập: thuộc tính và vùng byte (vùng nào chỉ bỏ một số bit thì kèm mặt nạ).</summary>
+        Private NotInheritable Class Pending
+            Public ReadOnly Props As New List(Of KeyValuePair(Of String, String))()
+            Public ReadOnly Marks As New List(Of Tuple(Of Integer, Integer, Byte))()
+            Public Sub Prop(n As String, v As String)
+                Props.Add(New KeyValuePair(Of String, String)(n, v))
+            End Sub
+            Public Sub MarkAll(off As Integer, n As Integer)
+                For i As Integer = 0 To n - 1
+                    Marks.Add(Tuple.Create(off + i, 1, CByte(&HFF)))
+                Next
+            End Sub
+            Public Sub MarkBits(off As Integer, mask As Byte)
+                Marks.Add(Tuple.Create(off, 1, mask))
+            End Sub
+        End Class
+
+        ''' <summary>Đọc thử bộ sưu tập trong [from, until): hàm đọc phải dừng đúng tại until; khớp thì ghi thuộc tính và đánh dấu byte.</summary>
+        Private Function TryCollection(parse As Func(Of Integer, Integer, Pending, Boolean), from As Integer, until As Integer) As Boolean
+            Dim pd As New Pending()
+            Dim ok As Boolean
+            Try
+                ok = from >= 0 AndAlso from <= until AndAlso until <= _b.Length AndAlso parse(from, until, pd)
+            Catch ex As Exception
+                ok = False
+            End Try
+            If Not ok Then
+                FrxLayout.Note("Layout " & _c.Name & ": collection not recognized")
+                Return False
+            End If
+            For Each kv In pd.Props
+                _c.SetProp(kv.Key, kv.Value)
+            Next
+            For Each m In pd.Marks
+                _ignore(m.Item1) = CByte(_ignore(m.Item1) Or m.Item3)
+            Next
+            Return True
+        End Function
+
+        Private Function U32At(p As Integer) As UInteger
+            Return BitConverter.ToUInt32(_b, p)
+        End Function
+
+        ''' <summary>Chuỗi [số ký tự 32 bit][UTF-16]; Nothing nếu vượt giới hạn.</summary>
+        Private Function UStr(ByRef p As Integer, until As Integer, pd As Pending) As String
+            If p + 4 > until Then Return Nothing
+            Dim n As Long = BitConverter.ToInt32(_b, p)
+            If n < 0 OrElse n > 4096 OrElse p + 4 + 2 * n > until Then Return Nothing
+            Dim s As String = Encoding.Unicode.GetString(_b, p + 4, CInt(2 * n))
+            pd.MarkAll(p, CInt(4 + 2 * n))
+            p += CInt(4 + 2 * n)
+            Return s
+        End Function
+
+        ''' <summary>Các chuỗi có mặt theo mặt nạ, đọc lần lượt theo thứ tự cho trước (tên, bit).</summary>
+        Private Function MaskedStrings(ByRef p As Integer, until As Integer, pd As Pending, prefix As String,
+                                       order As (Name As String, BitNo As Integer)(), skipName As String) As Boolean
+            If p + 4 > until Then Return False
+            Dim mask As UInteger = U32At(p)
+            pd.MarkAll(p, 4)
+            p += 4
+            For Each it In order
+                If (mask And (1UI << it.BitNo)) = 0UI Then
+                    If it.Name <> skipName Then pd.Prop(prefix & it.Name, """""")
+                    Continue For
+                End If
+                Dim s As String = UStr(p, until, pd)
+                If s Is Nothing Then Return False
+                If it.Name <> skipName Then pd.Prop(prefix & it.Name, """" & s & """")
+            Next
+            Return True
+        End Function
+
+        ''' <summary>StatusBar: SimpleText, số panel, mỗi panel: cờ (Style, Alignment, Bevel, Enabled, AutoSize, Visible), Width, MinWidth, chuỗi; cuối cùng 4 byte.</summary>
+        Private Function ParsePanels(p As Integer, until As Integer, pd As Pending) As Boolean
+            Dim simple As String = UStr(p, until, pd)
+            If simple Is Nothing Then Return False
+            pd.Prop("SimpleText", """" & simple & """")
+            If p + 4 > until Then Return False
+            Dim count As Integer = CInt(U32At(p))
+            If count < 0 OrElse count > 1000 Then Return False
+            pd.MarkAll(p, 4)
+            p += 4
+            pd.Prop("Panels.Count", count.ToString(CultureInfo.InvariantCulture))
+            ' Thứ tự chuỗi: Text, (chữ đang hiển thị, ví dụ ngày giờ: bỏ qua vì đổi theo ngày lưu), Key, Tag, ToolTipText
+            Dim order As (Name As String, BitNo As Integer)() = {("Text", 0), ("(hiển thị)", 1), ("Key", 2), ("Tag", 3), ("ToolTipText", 4)}
+            For i As Integer = 1 To count
+                If p + 16 > until Then Return False
+                Dim pre As String = "Panel(" & i & ")."
+                Dim fl As UInteger = U32At(p)
+                pd.Prop(pre & "Style", (fl And 7UI).ToString())
+                pd.Prop(pre & "Alignment", ((fl >> 3) And 3UI).ToString())
+                pd.Prop(pre & "Bevel", ((fl >> 5) And 3UI).ToString())
+                pd.Prop(pre & "Enabled", If((fl And &H80UI) <> 0UI, "True", "False"))
+                pd.Prop(pre & "AutoSize", ((fl >> 8) And 3UI).ToString())
+                pd.Prop(pre & "Visible", If((fl And &H400UI) <> 0UI, "True", "False"))
+                pd.MarkBits(p, &HFF)
+                pd.MarkBits(p + 1, &H7)
+                pd.Prop(pre & "Width", Pt(BitConverter.ToInt32(_b, p + 4)))
+                pd.Prop(pre & "MinWidth", Pt(BitConverter.ToInt32(_b, p + 8)))
+                pd.MarkAll(p + 4, 8)
+                p += 12
+                If Not MaskedStrings(p, until, pd, pre, order, "(hiển thị)") Then Return False
+            Next
+            If p + 4 <> until Then Return False
+            Return True
+        End Function
+
+        ''' <summary>TabStrip (Common Controls): 4 byte, số tab, mỗi tab: 4 byte (ảnh), chuỗi Caption/Key/Tag/ToolTipText, 2 byte.</summary>
+        Private Function ParseTabs(p As Integer, until As Integer, pd As Pending) As Boolean
+            If p + 4 > until Then Return False
+            Dim count As Integer = CInt(U32At(p))
+            If count < 0 OrElse count > 1000 Then Return False
+            pd.MarkAll(p, 4)
+            p += 4
+            pd.Prop("Tabs.Count", count.ToString(CultureInfo.InvariantCulture))
+            Dim order As (Name As String, BitNo As Integer)() = {("Caption", 0), ("Key", 1), ("Tag", 2), ("ToolTipText", 3)}
+            For i As Integer = 1 To count
+                If p + 4 > until Then Return False
+                p += 4
+                If Not MaskedStrings(p, until, pd, "Tab(" & i & ").", order, Nothing) Then Return False
+                If p + 2 > until Then Return False
+                p += 2
+            Next
+            Return p = until
+        End Function
+
+        ''' <summary>Toolbar: số nút, mỗi nút: cờ (Enabled, Visible), Style, Value, Width, chuỗi Caption/Key/Tag/Description/ToolTipText, 4 byte.</summary>
+        Private Function ParseButtons(p As Integer, until As Integer, pd As Pending) As Boolean
+            If p + 4 > until Then Return False
+            Dim count As Integer = CInt(U32At(p))
+            If count < 0 OrElse count > 1000 Then Return False
+            pd.MarkAll(p, 4)
+            p += 4
+            pd.Prop("Buttons.Count", count.ToString(CultureInfo.InvariantCulture))
+            Dim order As (Name As String, BitNo As Integer)() = {("Caption", 0), ("Key", 1), ("Tag", 4), ("Description", 2), ("ToolTipText", 3)}
+            For i As Integer = 1 To count
+                If p + 16 > until Then Return False
+                Dim pre As String = "Button(" & i & ")."
+                Dim fl As Integer = BitConverter.ToUInt16(_b, p)
+                pd.Prop(pre & "Enabled", If((fl And 1) <> 0, "True", "False"))
+                pd.Prop(pre & "Visible", If((fl And 2) <> 0, "True", "False"))
+                pd.Prop(pre & "Style", BitConverter.ToUInt16(_b, p + 6).ToString())
+                pd.Prop(pre & "Value", BitConverter.ToUInt16(_b, p + 8).ToString())
+                pd.Prop(pre & "Width", BitConverter.ToSingle(_b, p + 12).ToString("0.##", CultureInfo.InvariantCulture))
+                ' Byte 0-3 và 10-11 có lẫn giá trị rác ở nút vừa thêm: chỉ dùng 2 bit cờ, bỏ phần còn lại
+                pd.MarkAll(p, 4)
+                pd.MarkAll(p + 6, 10)
+                p += 16
+                If Not MaskedStrings(p, until, pd, pre, order, Nothing) Then Return False
+                If p + 4 > until Then Return False
+                p += 4
+            Next
+            Return p = until
+        End Function
+
+        ''' <summary>ListView: số cột (16 bit), mỗi cột: chỉ số, Alignment, Width, độ dài Text/Key/Tag, Key (UTF-16), Text (ANSI có ký tự kết thúc), Tag (UTF-16).</summary>
+        Private Function ParseColumns(p As Integer, until As Integer, pd As Pending) As Boolean
+            If p = until Then Return True
+            If p + 2 > until Then Return False
+            Dim count As Integer = BitConverter.ToUInt16(_b, p)
+            pd.MarkAll(p, 2)
+            p += 2
+            pd.Prop("ColumnHeaders.Count", count.ToString(CultureInfo.InvariantCulture))
+            For i As Integer = 1 To count
+                If p + 36 > until Then Return False
+                Dim pre As String = "Column(" & i & ")."
+                pd.Prop(pre & "Alignment", BitConverter.ToInt32(_b, p + 4).ToString())
+                pd.Prop(pre & "Width", Pt(BitConverter.ToInt32(_b, p + 8)))
+                Dim textLen As Integer = BitConverter.ToInt32(_b, p + 12)
+                Dim keyLen As Integer = BitConverter.ToInt32(_b, p + 16)
+                Dim tagLen As Integer = BitConverter.ToInt32(_b, p + 20)
+                Dim total As Integer = BitConverter.ToInt32(_b, p + 28)
+                If textLen < 0 OrElse keyLen < 0 OrElse tagLen < 0 OrElse total <> textLen + keyLen + tagLen Then Return False
+                If p + 32 + total > until Then Return False
+                pd.MarkAll(p + 2, 2)
+                pd.MarkAll(p + 4, 8)
+                pd.MarkAll(p + 12, 12)
+                pd.MarkAll(p + 28, 4)
+                Dim q As Integer = p + 32
+                pd.Prop(pre & "Key", """" & Encoding.Unicode.GetString(_b, q, keyLen) & """")
+                q += keyLen
+                Dim txt As String = If(textLen > 0, Encoding.Default.GetString(_b, q, textLen).TrimEnd(ChrW(0)), "")
+                pd.Prop(pre & "Text", """" & txt & """")
+                q += textLen
+                pd.Prop(pre & "Tag", """" & Encoding.Unicode.GetString(_b, q, tagLen) & """")
+                q += tagLen
+                pd.MarkAll(p + 32, total)
+                p = q
+            Next
+            Return p = until
+        End Function
+
+        ''' <summary>Số thực HIMETRIC → point.</summary>
+        Private Sub HiMF32(off As Integer, name As String)
+            If Not Fits(off, 4) Then Return
+            Dim v As Double = BitConverter.ToSingle(_b, off) * 72.0 / 2540.0
+            _c.SetProp(name, (Math.Round(v * 4.0) / 4.0).ToString("0.##", CultureInfo.InvariantCulture))
+            Mark(off, 4)
+        End Sub
+
+        ''' <summary>
+        ''' Màu tùy chọn của DTPicker/MonthView: số 32 bit tại maskOff đánh dấu màu nào đã đặt (bit thấp trước),
+        ''' các màu đã đặt nằm liền nhau ngay trước chữ ký cuối, theo thứ tự bit.
+        ''' </summary>
+        Private Sub TailColors(maskOff As Integer, tail As Integer, names As String())
+            If Not Fits(maskOff, 4) OrElse tail < 0 Then Return
+            Dim mask As UInteger = BitConverter.ToUInt32(_b, maskOff)
+            Mark(maskOff, 4)
+            Dim n As Integer = 0
+            For i As Integer = 0 To names.Length - 1
+                If (mask And (1UI << i)) <> 0UI Then n += 1
+            Next
+            Dim p As Integer = tail - 4 * n
+            If p < maskOff + 4 Then Return
+            For i As Integer = 0 To names.Length - 1
+                If (mask And (1UI << i)) = 0UI Then Continue For
+                _c.SetProp(names(i), "&H" & BitConverter.ToUInt32(_b, p).ToString("X8") & "&")
+                Mark(p, 4)
+                p += 4
+            Next
         End Sub
 
         Private Sub HiM16(off As Integer, name As String)

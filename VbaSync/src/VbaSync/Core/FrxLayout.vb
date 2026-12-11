@@ -698,7 +698,7 @@ Namespace Core
         Private Shared ReadOnly StdFontGuid As New Guid("0BE35203-8F91-11CE-9DE3-00AA004BB851")
         Private Shared ReadOnly TextPropsGuid As New Guid("AFC20920-DA4E-11CE-B943-00AA006887B4")
 
-        Private Shared Function ReadGuidFont(b As Byte(), p As Integer, c As FrxCtl) As Integer
+        Friend Shared Function ReadGuidFont(b As Byte(), p As Integer, c As FrxCtl) As Integer
             Dim g As New Guid(Sub2(b, p, 16))
             p += 16
             If g = StdFontGuid Then

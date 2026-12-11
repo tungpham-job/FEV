@@ -166,3 +166,5 @@ Chưa tự test được (lý do):
 - [ ] (v1.5.0) Tab Compare với hai bản sao `.dvb` (hoặc `.xlsm`) có UserForm dùng CommonDialog/WebBrowser: sửa DialogTitle, Filter, InitDir, CancelError... trong BricsCAD rồi so sánh, dòng `[Giao diện]` báo đúng tên thuộc tính và giá trị mới.
 
 - [ ] (v1.6.0) Tab Compare, so hai thư mục (bản sao) chứa cùng UserForm `.frm` + `.frx`: (a) form có control lạ (ví dụ MSFlexGrid từ file cũ) hiện tên `... · chưa hỗ trợ`; sửa control đó rồi so: dòng `[Giao diện]` Khác nhau, mở chi tiết thì thanh dưới báo `Có khác nhau (chưa đọc được cụ thể): tên control` (chữ đỏ), Xuất HTML có câu này ở dòng tóm tắt; (b) thay `.frx` bằng file hỏng thì vẫn có dòng `[Giao diện]` và báo khác nhau; (c) giao diện tiếng Nhật hiện bản dịch.
+
+- [ ] (v1.7.0) Tab Compare, form có ListView/StatusBar/Toolbar/TabStrip CC/DTPicker/MonthView/UpDown (bản sao): đổi Font của control (chọn font mới trong cửa sổ Properties), thêm/sửa cột, panel, nút, tab, đổi màu lịch, CustomFormat, Wrap của UpDown; so sánh thì dòng `[Giao diện]` hiện đúng tên thuộc tính (ví dụ `Column(1).Width`, `Panel(1).Text`, `Font.Name`); lưu lại không sửa gì thì Giống nhau.
