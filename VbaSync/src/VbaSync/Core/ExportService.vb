@@ -18,9 +18,11 @@ Namespace Core
 
         ''' <summary>Thư mục con của thư mục code chứa các file code (.bas .cls .frm .frx). Manifest, .vbasync_base và .vbasync_backup nằm ở thư mục code (cha của nó).</summary>
         Public Const ExportDirName As String = ".vbasync_export"
+        ''' <summary>Thư mục trung gian chứa ExportDirName (v7.42.15): file code nằm ở &lt;code&gt;\.AllowedFolder\.vbasync_export\.</summary>
+        Public Const AllowedFolderName As String = ".AllowedFolder"
 
         Public Shared Function CodeDirOf(rootDir As String) As String
-            Return Path.Combine(rootDir, ExportDirName)
+            Return Path.Combine(rootDir, AllowedFolderName, ExportDirName)
         End Function
 
         Public Shared Function Prepare(sourceFile As String, tempDir As String, outDir As String,
