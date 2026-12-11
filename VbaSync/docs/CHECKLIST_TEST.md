@@ -160,3 +160,7 @@ Chưa tự test được (lý do):
 - [ ] (v1.3.0) Tab Compare, trên BẢN SAO hai file Excel có UserForm dùng MultiPage/TabStrip/Image/ScrollBar/SpinButton và ActiveX (ListView, TreeView, DTPicker...): sửa vài thuộc tính trong Excel rồi so sánh, dòng `[Giao diện]` báo đúng thuộc tính đã sửa; lưu lại file mà không sửa gì thì dòng giao diện vẫn Giống nhau (không còn báo `Data` của ActiveX đổi).
 
 - [ ] (v1.3.1) Tab Compare với hai bản sao `.dvb` có UserForm (đã sửa giao diện ở một bản trong BricsCAD): dòng `[Giao diện]` báo đúng thuộc tính đã sửa, Font hiển thị đúng.
+
+- [ ] (v1.4.0) Tab Compare với hai bản sao `.dvb` có UserForm dùng MultiPage/TabStrip/ListView/TreeView...: sửa thuộc tính trong BricsCAD (kể cả TripleState, Alignment của CheckBox, ColumnHeads của ListBox), so sánh thì dòng `[Giao diện]` báo đúng; lưu lại `.dvb` mà không sửa gì (mở BricsCAD lần khác) thì dòng giao diện vẫn Giống nhau.
+
+- [ ] (v1.5.0) Tab Compare với hai bản sao `.dvb` (hoặc `.xlsm`) có UserForm dùng CommonDialog/WebBrowser: sửa DialogTitle, Filter, InitDir, CancelError... trong BricsCAD rồi so sánh, dòng `[Giao diện]` báo đúng tên thuộc tính và giá trị mới.

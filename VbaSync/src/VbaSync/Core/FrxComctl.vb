@@ -59,6 +59,7 @@ Namespace Core
             Dim tail As Integer = Find(_b, TailSig, &H1C, True)
             If tail >= 0 Then Junk(tail + 8, 4)
             Dim textFrom As Integer = &H1C
+            Dim noTextScan As Boolean = False
             If stub >= 0 Then
                 Junk(stub + 8, 4)
                 If _c.Kind <> "ImageList" Then
@@ -178,6 +179,29 @@ Namespace Core
                     SysTime(&H40, "MinDate")
                     U16(&H70, "ScrollRate")
                     U16(&H72, "MaxSelCount")
+                Case "CommonDialog"
+                    ' COMDLG32.OCX: không có khối MouseIcon; chuỗi đọc theo tên nên không quét chuỗi chung
+                    Bits(&H1C, 0, 1, "FontBold", True)
+                    Bits(&H1C, 1, 1, "FontItalic", True)
+                    Bits(&H1C, 2, 1, "FontStrikethru", True)
+                    Bits(&H1C, 3, 1, "FontUnderline", True)
+                    Bits(&H1C, 4, 1, "CancelError", True)
+                    Bits(&H1C, 5, 1, "PrinterDefault", True)
+                    U16(&H20, "FromPage")
+                    U16(&H22, "ToPage")
+                    U16(&H24, "Min")
+                    U16(&H26, "Max")
+                    U16(&H28, "Copies")
+                    U16(&H2A, "HelpCommand")
+                    U16(&H2C, "MaxFileSize")
+                    U16(&H2E, "FilterIndex")
+                    S32(&H30, "Orientation")
+                    S32(&H38, "HelpContext")
+                    S32(&H3C, "Flags")
+                    F32(&H40, "FontSize")
+                    Color(&H44, "Color")
+                    DialogStrings(&H48)
+                    noTextScan = True
                 Case "UpDown"
                     ' UpDown (MSCOMCT2) không có khối MouseIcon; byte 0x48-0x4F có lẫn địa chỉ bộ nhớ nên bỏ qua
                     S32(&H34, "Value")
@@ -188,7 +212,7 @@ Namespace Core
             End Select
 
             ' Chuỗi trong phần bộ sưu tập (cột, panel, nút, tab, CustomFormat, PathSeparator...)
-            Dim texts As List(Of String) = ScanTexts(textFrom, If(tail >= 0, tail, _b.Length))
+            Dim texts As List(Of String) = If(noTextScan, New List(Of String)(), ScanTexts(textFrom, If(tail >= 0, tail, _b.Length)))
             For i As Integer = 0 To texts.Count - 1
                 _c.SetProp("Text(" & i & ")", """" & texts(i) & """")
             Next
@@ -196,8 +220,8 @@ Namespace Core
             ' Phần còn lại chưa giải mã: so bằng mã băm (bỏ đầu khối, byte rác và các trường đã đọc)
             Dim rest As New List(Of Byte)()
             For i As Integer = &H1C To _b.Length - 1
-                Dim v As Byte = CByte(_b(i) And Not _ignore(i))
-                rest.Add(v)
+                If _ignore(i) = &HFF Then Continue For ' byte đã đọc hết hoặc byte rác: bỏ hẳn
+                rest.Add(CByte(_b(i) And Not _ignore(i)))
             Next
             Using sha As SHA256 = SHA256.Create()
                 Dim h As Byte() = sha.ComputeHash(rest.ToArray())
@@ -312,6 +336,31 @@ Namespace Core
             Dim full As UInteger = m << shift
             For k As Integer = 0 To 3
                 _ignore(off + k) = CByte(_ignore(off + k) Or ((full >> (8 * k)) And &HFFUI))
+            Next
+        End Sub
+
+        ''' <summary>
+        ''' Chuỗi của CommonDialog: số 32 bit đánh dấu chuỗi nào có (bit 0 DefaultExt, 1 DialogTitle, 2 FileName, 3 Filter,
+        ''' 4 FontName, 5 HelpFile, 6 InitDir, 7 HelpKey), sau đó các chuỗi có mặt nối nhau theo thứ tự tên ABC.
+        ''' </summary>
+        Private Sub DialogStrings(off As Integer)
+            If off + 4 > _b.Length Then Return
+            Dim mask As UInteger = BitConverter.ToUInt32(_b, off)
+            Mark(off, 4)
+            Dim order As (Name As String, BitNo As Integer)() = {
+                ("DefaultExt", 0), ("DialogTitle", 1), ("FileName", 2), ("Filter", 3), ("FontName", 4), ("HelpFile", 5), ("HelpKey", 7), ("InitDir", 6)}
+            Dim p As Integer = off + 4
+            For Each it In order
+                If (mask And (1UI << it.BitNo)) = 0UI Then
+                    _c.SetProp(it.Name, """""")
+                    Continue For
+                End If
+                If p + 4 > _b.Length Then Exit For
+                Dim n As Integer = BitConverter.ToInt32(_b, p)
+                If n < 0 OrElse p + 4 + 2 * n > _b.Length Then Exit For
+                _c.SetProp(it.Name, """" & Encoding.Unicode.GetString(_b, p + 4, 2 * n) & """")
+                Mark(p, 4 + 2 * n)
+                p += 4 + 2 * n
             Next
         End Sub
 

@@ -595,7 +595,9 @@ Namespace Core
             {"603C7E80-87C2-11D1-8BE3-0000F8754DA1", "UpDown"},
             {"FE38753A-44A3-11D1-B5B7-0000C09000C4", "FlatScrollBar"},
             {"B09DE715-87C1-11D1-8BE3-0000F8754DA1", "Animation"},
-            {"00024512-0000-0000-C000-000000000046", "RefEdit"}
+            {"00024512-0000-0000-C000-000000000046", "RefEdit"},
+            {"F9043C85-F6F2-101A-A3C9-08002B2F49FB", "CommonDialog"},
+            {"8856F961-340A-11D0-A96B-00C04FD705A2", "WebBrowser"}
         }
 
         Private Shared Function ClassInfo(b As Byte(), p As Integer, cb As Integer) As String
@@ -783,6 +785,20 @@ Namespace Core
             ' Common Controls (MSCOMCTL/MSCOMCT2): giải mã thuộc tính chính, bỏ qua byte rác (địa chỉ bộ nhớ)
             If size >= 32 AndAlso BitConverter.ToUInt32(o, p) = &H12344321UI AndAlso BitConverter.ToUInt16(o, p + &H16) = 6US Then
                 Comctl.Parse(Sub2(o, p, size), c)
+                Return
+            End If
+            ' WebBrowser (Shell.Explorer.2): [kích thước khối][cx][cy] HIMETRIC, byte 0x44 chứa 4 cờ
+            If c.Kind = "WebBrowser" AndAlso size >= &H48 Then
+                c.SetProp("Width", Pt(BitConverter.ToInt32(o, p + 4)))
+                c.SetProp("Height", Pt(BitConverter.ToInt32(o, p + 8)))
+                Dim wf As Byte = o(p + &H44)
+                c.SetProp("Offline", TF((wf And 1) <> 0))
+                c.SetProp("Silent", TF((wf And 2) <> 0))
+                c.SetProp("RegisterAsBrowser", TF((wf And 4) <> 0))
+                c.SetProp("RegisterAsDropTarget", TF((wf And 8) <> 0))
+                Dim rest As Byte() = Sub2(o, p + 12, size - 12)
+                rest(&H44 - 12) = CByte(rest(&H44 - 12) And &HF0)
+                c.SetProp("Data", "(" & rest.Length & " byte, " & Hash(rest, 0, rest.Length) & ")")
                 Return
             End If
             ' ActiveX: khối dữ liệu riêng của control. Đầu khối OLE có kích thước (HIMETRIC), phần còn lại chỉ so bằng mã băm
@@ -998,13 +1014,43 @@ Namespace Core
                 c.SetProp("DropButtonStyle", "1")
             End If
             If c.Kind = "ListBox" Then c.SetProp("MultiSelect", "0")
+            ' Các cờ khác trong VariousPropertyBits (MS-OFORMS): bit 10 ColumnHeads, 11 IntegralHeight, 12 MatchRequired,
+            ' 13 Alignment (bật = trái), 19 DragBehavior, 20 EnterKeyBehavior, 21 EnterFieldBehavior, 22 TabKeyBehavior,
+            ' 26 SelectionMargin, 27 AutoWordSelect, 29 HideSelection, 30 AutoTab
+            Dim vb As UInteger = variousBits
+            Dim f As Func(Of Integer, String) = Function(bitNo) TF((vb And (1UI << bitNo)) <> 0UI)
+            If c.Kind = "ListBox" OrElse c.Kind = "ComboBox" Then
+                c.SetProp("ColumnHeads", f(10))
+                c.SetProp("IntegralHeight", f(11))
+            End If
+            If c.Kind = "ComboBox" Then c.SetProp("MatchRequired", f(12))
+            If c.Kind = "CheckBox" OrElse c.Kind = "OptionButton" Then c.SetProp("Alignment", If((vb And (1UI << 13)) <> 0UI, "0", "1"))
+            If c.Kind = "TextBox" OrElse c.Kind = "ComboBox" Then
+                c.SetProp("DragBehavior", If((vb And (1UI << 19)) <> 0UI, "1", "0"))
+                c.SetProp("EnterFieldBehavior", If((vb And (1UI << 21)) <> 0UI, "1", "0"))
+                c.SetProp("SelectionMargin", f(26))
+                c.SetProp("AutoWordSelect", f(27))
+                c.SetProp("HideSelection", f(29))
+                c.SetProp("AutoTab", f(30))
+            End If
+            If c.Kind = "TextBox" Then
+                c.SetProp("IntegralHeight", f(11))
+                c.SetProp("EnterKeyBehavior", f(20))
+                c.SetProp("TabKeyBehavior", f(22))
+            End If
             If isButton Then
                 c.SetProp("GroupName", Q(group))
                 c.SetProp("Accelerator", Q(""))
             End If
             For Each tp As FrxProp In tmp.Props
-                c.SetProp(tp.Name, tp.Value)
+                ' Với CheckBox/OptionButton/ToggleButton, trường MultiSelect lưu TripleState
+                If isButton AndAlso tp.Name = "MultiSelect" Then
+                    c.SetProp("TripleState", TF(tp.Value <> "0"))
+                Else
+                    c.SetProp(tp.Name, tp.Value)
+                End If
             Next
+            If isButton AndAlso c.Props.All(Function(x) x.Name <> "TripleState") Then c.SetProp("TripleState", "False")
             If isButton Then
                 c.SetProp("Value", If(value = "1", "True", If(value = "0" OrElse value = "", "False", Q(value))))
             Else
