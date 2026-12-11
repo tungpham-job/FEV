@@ -158,3 +158,5 @@ Chưa tự test được (lý do):
 - [ ] (v1.2.1) Sync vẫn hoạt động như trước 1.1.0: Export, danh sách, Import, Xem khác biệt, Khôi phục backup; thư mục .vbasync_base chỉ chứa file text (không có .frx).
 
 - [ ] (v1.3.0) Tab Compare, trên BẢN SAO hai file Excel có UserForm dùng MultiPage/TabStrip/Image/ScrollBar/SpinButton và ActiveX (ListView, TreeView, DTPicker...): sửa vài thuộc tính trong Excel rồi so sánh, dòng `[Giao diện]` báo đúng thuộc tính đã sửa; lưu lại file mà không sửa gì thì dòng giao diện vẫn Giống nhau (không còn báo `Data` của ActiveX đổi).
+
+- [ ] (v1.3.1) Tab Compare với hai bản sao `.dvb` có UserForm (đã sửa giao diện ở một bản trong BricsCAD): dòng `[Giao diện]` báo đúng thuộc tính đã sửa, Font hiển thị đúng.

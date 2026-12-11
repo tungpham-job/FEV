@@ -987,6 +987,7 @@ Namespace Core
             If c.Kind = "ComboBox" Then
                 c.SetProp("ShowDropButtonWhen", "2")
                 c.SetProp("DropButtonStyle", "1")
+                c.SetProp("MaxLength", "0")
             End If
             If c.Kind = "TextBox" Then
                 c.SetProp("MaxLength", "0")
