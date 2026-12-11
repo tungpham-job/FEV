@@ -16,6 +16,8 @@ Namespace Forms
         Private ReadOnly _work As AppSettings = AppSettings.Current.Clone()
         Private _key As String = "Comment"
         Private _loading As Boolean
+        ' Bộ màu gốc của mỗi tone (chụp lúc mở nếu đang khớp một bộ có sẵn, và mỗi khi áp một bộ màu) để Đặt lại thành phần quay về đó
+        Private ReadOnly _baseStyles As New Dictionary(Of Boolean, Dictionary(Of String, TokenStyle))
 
         Private _lblSub As Label
         Private ReadOnly _tips As New ToolTip()
@@ -75,7 +77,17 @@ Namespace Forms
             Palette.Skin(Me)
             ShowTab(False)
             _list.SelectedIndex = Array.IndexOf(AppSettings.Keys, _key)
+            If _work.CurrentPresetName() IsNot Nothing Then RememberBase()
             RefreshAll()
+        End Sub
+
+        ''' <summary>Ghi nhớ màu hiện tại của tone đang chọn làm bộ màu gốc cho nút Đặt lại thành phần.</summary>
+        Private Sub RememberBase()
+            Dim d As New Dictionary(Of String, TokenStyle)
+            For Each k As String In AppSettings.Keys
+                d(k) = _work.ActiveStyles(k).Clone()
+            Next
+            _baseStyles(_work.IsDark) = d
         End Sub
 
 #Region "Dựng giao diện"
@@ -474,7 +486,13 @@ Namespace Forms
         End Sub
 
         Private Sub ResetOne()
-            _work.ActiveStyles(_key) = _work.DefaultStyle(_key)
+            ' Về bộ màu đã chọn gần nhất (có sẵn hoặc của tôi); chưa có thì về mặc định VS Code
+            Dim snap As Dictionary(Of String, TokenStyle) = Nothing
+            If _baseStyles.TryGetValue(_work.IsDark, snap) AndAlso snap.ContainsKey(_key) Then
+                _work.ActiveStyles(_key) = snap(_key).Clone()
+            Else
+                _work.ActiveStyles(_key) = _work.DefaultStyle(_key)
+            End If
             RefreshAll()
         End Sub
 
@@ -485,6 +503,7 @@ Namespace Forms
                 Dim pick As String = name
                 menu.Items.Add(Loc.T(pick), Nothing, Sub()
                                                          _work.ApplyPreset(pick)
+                                                         RememberBase()
                                                          RefreshAll()
                                                      End Sub)
             Next
@@ -501,6 +520,7 @@ Namespace Forms
                                              Dim t As ThemeFile = ThemeLibrary.Find(pick, _work.IsDark)
                                              If t IsNot Nothing Then
                                                  _work.ApplyThemeFile(t, False)
+                                                 RememberBase()
                                                  RefreshAll()
                                              End If
                                          End Sub
@@ -582,6 +602,7 @@ Namespace Forms
             AppData.Log("Đã nhập bộ màu """ & saved.Name & """ (" & saved.Tone & ")")
             If sameTone Then
                 _work.ApplyThemeFile(saved, withFont)
+                RememberBase()
                 RefreshAll()
             End If
         End Sub
@@ -623,6 +644,7 @@ Namespace Forms
                                   "Thay đổi chỉ có hiệu lực sau khi bấm Lưu.", "Khôi phục mặc định",
                                   MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return
             _work.ResetAll()
+            _baseStyles.Clear()
             RefreshAll()
         End Sub
 

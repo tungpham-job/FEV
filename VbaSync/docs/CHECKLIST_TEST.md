@@ -133,3 +133,4 @@ Chưa tự test được (lý do):
 - [ ] (v7.42.3) Cài đặt > Chung: nút Tone và Ngôn ngữ đang chọn có nền xanh nhạt + viền dày 3px, nút còn lại nền thường, ở cả tone Sáng và Tối; bấm đổi qua lại thì đổi theo.
 - [ ] (v7.42.4) Menu Đổi: thẻ File VBA (Sync) và thẻ A/B (Compare) có mục `Chọn file...`; thẻ Thư mục code (Sync) có `Chọn thư mục...`; bản Nhật hiện đúng ファイルを選択... / フォルダーを選択...; mở hộp thoại tương ứng như trước.
 - [ ] (v7.42.5) Nút chuyển SYNC MODE / COMPARE MODE: dạng viên thuốc viền xanh, ô đang chọn tô đặc, ô kia chữ xanh; rê chuột ô kia nền xanh nhạt; mờ khi đang bận; đúng ở cả tone Sáng và Tối; thanh tiêu đề không bị lệch.
+- [ ] (v7.42.6) Giao diện code: chọn bộ Solarized Light, sửa màu Chú thích, bấm `Đặt lại thành phần này` thì về màu Solarized (không về VS Code); các thành phần khác không đổi; mở Cài đặt lúc đang Tùy chỉnh thì nút về VS Code.

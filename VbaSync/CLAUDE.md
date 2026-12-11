@@ -201,3 +201,5 @@ Sau này (chưa làm): nhiều file cùng lúc, kiểm tra References bị thi�
 - v7.42.4 menu Đổi ▾: mục Chọn khác... đổi thành Chọn file... ở các thẻ chọn file (Sync thẻ File VBA, Compare thẻ A/B); thẻ Thư mục code của Sync đổi thành Chọn thư mục... (vì mục này chọn thư mục). RecentMenu.Populate có tham số otherCaption.
 
 - v7.42.5 nút chuyển MODE (SegmentedTabs) đổi sang dạng viên thuốc: viền màu nhấn 2px bao cả cụm (Sáng Palette.Green, Tối Palette.BadgeGreenFore), ô đang chọn tô đặc (Sáng Palette.Dark, Tối Palette.BtnGreen) chữ trắng đậm, ô còn lại chữ màu nhấn, rê chuột nền xanh nhạt; không có icon, caption vẫn SYNC MODE / COMPARE MODE. Thay cho mô tả khay trắng viền xám ở v7.12.
+
+- v7.42.6 nút Đặt lại thành phần này (Giao diện code) đặt lại cả Màu chữ, Màu nền, In đậm, In nghiêng của thành phần đang chọn về **bộ màu đã chọn gần nhất** (có sẵn hoặc của tôi, SettingsForm._baseStyles theo tone, chụp lúc mở nếu màu đang khớp một bộ, và mỗi lần áp/nhập bộ màu); chưa có bộ gốc (đang Tùy chỉnh từ lúc mở) hoặc sau Khôi phục mặc định thì về mặc định VS Code của tone. Bộ gốc chỉ nhớ trong lần mở Cài đặt, không lưu vào settings.
