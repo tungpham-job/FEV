@@ -250,6 +250,7 @@ Namespace Core
             Add("Mở file", "ファイルを開く")
             Add("Mở thư mục chứa file", "ファイルの場所を開く")
             Add("Sao chép đường dẫn", "パスをコピー")
+            Add("Sao chép đường dẫn thư mục .AllowedFolder", ".AllowedFolder フォルダーのパスをコピー")
             Add("Mở file A (cũ)", "ファイルAを開く（旧）")
             Add("Mở file B (mới)", "ファイルBを開く（新）")
             Add("Mở thư mục chứa file A", "ファイルAの場所を開く")

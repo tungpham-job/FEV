@@ -49,6 +49,7 @@ Namespace Forms
         Private _btnFileChange As RoundButton
         Private _btnFileOpen As RoundButton
         Private _btnDirChange As RoundButton
+        Private _btnDirCopy As RoundButton
         Private _btnExport As RoundButton
         Private _btnImport As RoundButton
         Private _alert As RoundPanel
@@ -294,6 +295,20 @@ Namespace Forms
 
             _cardDir = New CardPanel() With {.Caption = "Thư mục code", .AccentColor = Palette.Orange, .Dock = DockStyle.Fill}
             _btnDirChange = NewButton("Đổi ▼")
+            ' Nút Copy (vuông, chỉ có biểu tượng) bên trái nút Đổi: chép đường dẫn thư mục .AllowedFolder
+            _btnDirCopy = NewButton("")
+            If FontFamily.Families.Any(Function(f) f.Name = "Segoe MDL2 Assets") Then
+                _btnDirCopy.SymbolFamily = "Segoe MDL2 Assets"
+                _btnDirCopy.SymbolSize = 13.0F
+                _btnDirCopy.SymbolText = ChrW(&HE8C8)
+            Else
+                _btnDirCopy.SymbolSize = 12.0F
+                _btnDirCopy.SymbolText = Char.ConvertFromUtf32(&H1F4CB)
+            End If
+            _btnDirCopy.Size = New Size(_btnDirChange.Height, _btnDirChange.Height)
+            _btnDirCopy.Enabled = False
+            _tips.SetToolTip(_btnDirCopy, Loc.T("Sao chép đường dẫn thư mục .AllowedFolder"))
+            _cardDir.AddButton(_btnDirCopy)
             _cardDir.AddButton(_btnDirChange)
             _cardDir.ButtonsTopRight = True
             AddHandler _cardFile.FilesDropped, Sub(s, p) OnFileDropped(p)
@@ -322,6 +337,7 @@ Namespace Forms
             t.Controls.Add(_cardDir, 2, 0)
 
             AddHandler _btnFileOpen.Click, Sub() OpenFileFolder()
+            AddHandler _btnDirCopy.Click, Sub() CopyAllowedFolderPath()
             AddHandler _btnFileChange.Click, Sub() ShowRecentMenu(_fileMenu, _btnFileChange, True)
             AddHandler _btnDirChange.Click, Sub() ShowRecentMenu(_dirMenu, _btnDirChange, False)
             AddHandler _btnExport.Click, Sub() StartExport()
@@ -885,7 +901,19 @@ Namespace Forms
             _cardFile.Stamp = CardPanel.StampOf(path)
         End Sub
 
+        ''' <summary>Nút Copy ở thẻ Thư mục code: chép đường dẫn "thư mục code\.AllowedFolder" vào clipboard (thư mục chưa tồn tại vẫn chép).</summary>
+        Private Sub CopyAllowedFolderPath()
+            If _dirPath.Length = 0 Then Return
+            Dim err As String = ShellActions.CopyPath(IO.Path.Combine(_dirPath, ExportService.AllowedFolderName))
+            If err IsNot Nothing Then
+                SetMessage(err, True)
+            Else
+                SetMessage("Đã sao chép đường dẫn")
+            End If
+        End Sub
+
         Private Sub SetDirCard(path As String)
+            _btnDirCopy.Enabled = path.Length > 0
             If path.Length = 0 Then
                 _cardDir.Title = "Chưa chọn thư mục"
                 _cardDir.SubPath = Loc.T(If(_filePath.Length > 0, "Bấm Đổi rồi chọn Mặc định hoặc Chọn thư mục...", "Kéo thả thư mục vào đây hoặc bấm Đổi"))
