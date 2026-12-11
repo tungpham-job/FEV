@@ -64,6 +64,76 @@ Namespace Core
             Return E(If(s, "").Replace(vbTab, "    "))
         End Function
 
+        ' Báo cáo luôn dùng bộ màu VS Code Light, không theo Giao diện code đang chọn trong Cài đặt
+        Private Const ReportPreset As String = AppSettings.VsCodeLight
+        Private Shared ReadOnly KindClass As String() = {"", "k", "c", "s", "u", "d"}
+
+        ''' <summary>CSS màu code của báo cáo (VS Code Light): màu chữ thường cho ô code và một lớp cho mỗi loại token.</summary>
+        Private Shared Function CodeCss() As String
+            Dim sb As New StringBuilder()
+            Dim keys As String() = {"Normal", "Keyword", "Comment", "String", "Number", "Directive"}
+            For i As Integer = 0 To keys.Length - 1
+                Dim st As TokenStyle = AppSettings.PresetStyle(ReportPreset, keys(i), False)
+                Dim rule As String = "color:" & st.Fore & If(st.Bold, ";font-weight:bold", "") & If(st.Italic, ";font-style:italic", "")
+                If i = 0 Then
+                    sb.Append("td.t{").Append(rule).Append("}")
+                Else
+                    sb.Append("td.t .").Append(KindClass(i)).Append("{").Append(rule).Append("}")
+                End If
+            Next
+            Return sb.ToString()
+        End Function
+
+        ''' <summary>HTML của một dòng code: tô màu cú pháp trên cả dòng, đoạn khác biệt trong dòng bọc bằng b.hl.</summary>
+        Private Shared Function CodeHtml(text As String, segs As List(Of DiffSegment)) As String
+            Dim full As String
+            Dim changed As Boolean()
+            If segs IsNot Nothing AndAlso segs.Count > 0 Then
+                Dim sbFull As New StringBuilder()
+                For Each s As DiffSegment In segs
+                    sbFull.Append(If(s.Text, "").Replace(vbTab, "    "))
+                Next
+                full = sbFull.ToString()
+                changed = New Boolean(full.Length - 1) {}
+                Dim pos As Integer = 0
+                For Each s As DiffSegment In segs
+                    Dim len As Integer = If(s.Text, "").Replace(vbTab, "    ").Length
+                    If s.Changed Then
+                        For k As Integer = pos To pos + len - 1
+                            changed(k) = True
+                        Next
+                    End If
+                    pos += len
+                Next
+            Else
+                full = If(text, "").Replace(vbTab, "    ")
+                changed = New Boolean(full.Length - 1) {}
+            End If
+            If full.Length = 0 Then Return ""
+
+            Dim kinds As Integer() = New Integer(full.Length - 1) {}
+            For Each sp As TokenSpan In VbaHighlighter.Tokenize(full)
+                For k As Integer = sp.Start To Math.Min(sp.Start + sp.Length, full.Length) - 1
+                    kinds(k) = CInt(sp.Kind)
+                Next
+            Next
+
+            Dim sb As New StringBuilder()
+            Dim i As Integer = 0
+            While i < full.Length
+                Dim j As Integer = i + 1
+                While j < full.Length AndAlso kinds(j) = kinds(i) AndAlso changed(j) = changed(i)
+                    j += 1
+                End While
+                Dim h As String = E(full.Substring(i, j - i))
+                If kinds(i) > 0 AndAlso kinds(i) < KindClass.Length Then h = "<span class=""" & KindClass(kinds(i)) & """>" & h & "</span>"
+                If changed(i) Then h = "<b class=""hl"">" & h & "</b>"
+                sb.Append(h)
+                i = j
+            End While
+            Return sb.ToString()
+        End Function
+
         Private Shared Function Stamp(value As DateTime?) As String
             Return If(value.HasValue, value.Value.ToString("yyyy/MM/dd HH:mm:ss"), "-")
         End Function
@@ -73,7 +143,7 @@ Namespace Core
             sb.Append("<!DOCTYPE html><html lang=""").Append(If(Loc.IsJa, "ja", "vi")).AppendLine("""><head><meta charset=""utf-8"">")
             sb.AppendLine("<meta name=""viewport"" content=""width=device-width, initial-scale=1"">")
             sb.AppendLine("<meta name=""color-scheme"" content=""light"">")
-            sb.Append("<title>VbaSync Diff report</title><style>").Append(Css).Append("</style></head><body>")
+            sb.Append("<title>VbaSync Diff report</title><style>").Append(Css).Append(CodeCss()).Append("</style></head><body>")
             sb.Append("<div class=""tools"" hidden><button type=""button"" id=""zo"" title=""").Append(T("Thu nhỏ chữ")).Append(""">A−</button><span id=""pct"">100%</span>")
             sb.Append("<button type=""button"" id=""zi"" title=""").Append(T("Phóng to chữ")).Append(""">A+</button><button type=""button"" id=""zr"" title=""").Append(T("Về cỡ chữ mặc định (Ctrl+0)")).AppendLine(""">↺</button></div><div class=""wrap"">")
 
@@ -239,17 +309,7 @@ Namespace Core
             If icon.Length > 0 Then sb.Append(ReportBuilder.Icon(icon))
             sb.Append("</td><td class=""t").Append(c).Append(""">")
             If Not isPad Then
-                If segs IsNot Nothing AndAlso segs.Count > 0 Then
-                    For Each s As DiffSegment In segs
-                        If s.Changed Then
-                            sb.Append("<b class=""hl"">").Append(Code(s.Text)).Append("</b>")
-                        Else
-                            sb.Append(Code(s.Text))
-                        End If
-                    Next
-                Else
-                    sb.Append(Code(text))
-                End If
+                sb.Append(CodeHtml(text, segs))
             End If
             sb.Append("</td>")
         End Sub
