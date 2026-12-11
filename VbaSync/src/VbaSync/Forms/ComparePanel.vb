@@ -617,7 +617,7 @@ Namespace Forms
         End Sub
         ''' <summary>Bộ lọc hộp thoại chọn file: tất cả loại hỗ trợ, file VBA, file text, mọi file.</summary>
         Private Shared Function FileFilter() As String
-            Const vba As String = "*.xlsm;*.xlam;*.dvb"
+            Const vba As String = "*.xlsm;*.xlam;*.xlsx;*.dvb"
             Dim txt As String = CompareService.TextPattern()
             Return Loc.T("File hỗ trợ") & " (" & vba & ";" & txt & ")|" & vba & ";" & txt & "|" &
                    Loc.T("File VBA") & " (" & vba & ")|" & vba & "|" &
@@ -680,12 +680,12 @@ Namespace Forms
             If Not CompareService.IsDir(items(0)) Then
                 For Each p As String In items
                     If Not CompareService.IsSupported(p) Then
-                        SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .dvb và file text (txt, csv, bas, lsp, json...)", True)
+                        SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .xlsx, .dvb và file text (txt, csv, bas, lsp, json...)", True)
                         Return
                     End If
                 Next
                 If Not CompareService.Compatible(items(0), items(1)) Then
-                    SetMessage("Hai file phải cùng loại: .xlsm/.xlam, .dvb, hoặc file text cùng đuôi", True)
+                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx), .dvb, hoặc file text cùng đuôi", True)
                     Return
                 End If
             End If
@@ -723,11 +723,11 @@ Namespace Forms
             End If
             If Not CompareService.IsDir(path) Then
                 If Not CompareService.IsSupported(path) Then
-                    SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .dvb và file text (txt, csv, bas, lsp, json...)", True)
+                    SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .xlsx, .dvb và file text (txt, csv, bas, lsp, json...)", True)
                     Return
                 End If
                 If other.Length > 0 AndAlso Not CompareService.Compatible(path, other) Then
-                    SetMessage("Hai file phải cùng loại: .xlsm/.xlam, .dvb, hoặc file text cùng đuôi", True)
+                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx), .dvb, hoặc file text cùng đuôi", True)
                     Return
                 End If
             End If

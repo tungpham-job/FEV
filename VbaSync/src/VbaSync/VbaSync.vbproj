@@ -5,7 +5,7 @@
     <TargetFramework>net48</TargetFramework>
     <RootNamespace>VbaSync</RootNamespace>
     <AssemblyName>VbaSync</AssemblyName>
-    <Version>1.7.0</Version>
+    <Version>1.8.0</Version>
     <StartupObject>VbaSync.Program</StartupObject>
     <MyType>Empty</MyType>
     <OptionExplicit>On</OptionExplicit>
@@ -19,6 +19,8 @@
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Xml.Linq" />
   </ItemGroup>
 
   <ItemGroup>

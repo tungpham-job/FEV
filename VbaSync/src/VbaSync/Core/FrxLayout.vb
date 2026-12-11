@@ -1,4 +1,4 @@
-Imports System.Globalization
+﻿Imports System.Globalization
 Imports System.IO
 Imports System.Security.Cryptography
 Imports System.Text
@@ -614,6 +614,16 @@ Namespace Core
                 Else
                     c.Kind = KindOf(c.ClsidIndex)
                 End If
+                ' Dữ liệu của chính control trong stream o (MultiPage: thông tin tab) đọc trước, rồi mới tới storage con
+                If objSize > 0 Then
+                    Try
+                        ParseObject(o, op, objSize, c)
+                    Catch ex As Exception
+                        FrxLayout.Note("Layout " & c.Name & ": " & ex.Message)
+                        c.SetProp(FrxLayout.OpaqueProp, "lỗi giải mã, " & OpaqueValue(o, op, Math.Max(0, Math.Min(objSize, o.Length - op))))
+                    End Try
+                    op += objSize
+                End If
                 ' Control chứa control khác: Frame, Page (trang của MultiPage), MultiPage có storage con "iNN"
                 If c.Kind = "Frame" OrElse c.Kind = "Form" OrElse c.Kind = "MultiPage" Then
                     If c.Kind = "Form" Then c.Kind = "Page"
@@ -628,15 +638,6 @@ Namespace Core
                         c.Children = subForm.Children
                         If c.Kind = "MultiPage" Then BuildMultiPage(cfb, subPrefix, c)
                     End If
-                End If
-                If objSize > 0 Then
-                    Try
-                        ParseObject(o, op, objSize, c)
-                    Catch ex As Exception
-                        FrxLayout.Note("Layout " & c.Name & ": " & ex.Message)
-                        c.SetProp(FrxLayout.OpaqueProp, "lỗi giải mã, " & OpaqueValue(o, op, Math.Max(0, Math.Min(objSize, o.Length - op))))
-                    End Try
-                    op += objSize
                 End If
                 form.Children.Add(c)
             Next
@@ -817,7 +818,7 @@ Namespace Core
             "Image", "ScrollBar", "SpinButton", "TabStrip", "RefEdit"
         }
 
-        Private Shared Sub ParseObject(o As Byte(), p As Integer, size As Integer, c As FrxCtl)
+        Friend Shared Sub ParseObject(o As Byte(), p As Integer, size As Integer, c As FrxCtl)
             If FormsKinds.Contains(c.Kind) Then c.SetProp("MousePointer", "0")
             Select Case c.Kind
                 Case "TextBox", "ListBox", "ComboBox", "CheckBox", "OptionButton", "ToggleButton", "MorphData"
@@ -838,6 +839,14 @@ Namespace Core
                 Case "SpinButton"
                     SpinButtonCtl(o, p, size, c)
                     Return
+                Case "MultiPage"
+                    ' Một số file lưu thông tin tab của MultiPage ngay trong stream o của form chứa nó (dạng TabStrip)
+                    If size >= 8 AndAlso o(p + 1) = 2 Then
+                        TabStripCtl(o, p, size, c)
+                        c.RemoveProp("Width")
+                        c.RemoveProp("Height")
+                        Return
+                    End If
                 Case "TabStrip"
                     Dim tabs As List(Of FrxTab) = TabStripCtl(o, p, size, c)
                     For i As Integer = 0 To tabs.Count - 1
@@ -1342,7 +1351,10 @@ Namespace Core
             Dim stopAt As Integer = r.P + CInt(total)
             While r.P < stopAt
                 Dim cnt As UInteger = r.U4()
-                list.Add(r.Str(cnt))
+                ' Trong mảng chuỗi, độ dài là số ký tự (chữ không nén chiếm 2 byte mỗi ký tự), khác chuỗi thường đếm theo byte
+                Dim chars As UInteger = cnt And &H7FFFFFFFUI
+                Dim comp As Boolean = (cnt And &H80000000UI) <> 0UI
+                list.Add(r.Str(If(comp, cnt, chars * 2UI)))
             End While
             r.P = stopAt
             Return list
@@ -1435,6 +1447,8 @@ Namespace Core
         ''' </summary>
         Private Shared Sub BuildMultiPage(cfb As CfbReader, subPrefix As String, c As FrxCtl)
             Dim ts As FrxCtl = c.Children.FirstOrDefault(Function(x) x.Kind = "TabStrip")
+            ' Không có TabStrip ẩn trong storage con: dùng tab đã đọc từ stream o của form chứa MultiPage
+            Dim ownTabs As List(Of FrxTab) = If(ts Is Nothing, c.Tabs, Nothing)
             Dim pages As List(Of FrxCtl) = c.Children.Where(Function(x) x.Kind = "Page").ToList()
             ' Thứ tự trang và hiệu ứng chuyển trang trong stream x
             Dim order As New List(Of Integer)()
@@ -1496,8 +1510,10 @@ Namespace Core
                     pg.RemoveProp(n)
                 Next
                 pg.SetProp("Index", i.ToString())
-                If ts IsNot Nothing AndAlso ts.Tabs IsNot Nothing AndAlso i < ts.Tabs.Count Then
-                    Dim t As FrxTab = ts.Tabs(i)
+                ' Không có TabStrip ẩn trong storage con: dùng tab đã đọc từ stream o của form chứa MultiPage
+                Dim tabList As List(Of FrxTab) = If(ts IsNot Nothing, ts.Tabs, c.Tabs)
+                If tabList IsNot Nothing AndAlso i < tabList.Count Then
+                    Dim t As FrxTab = tabList(i)
                     pg.SetProp("Caption", Q(t.Caption))
                     pg.SetProp("ControlTipText", Q(t.Tip))
                     pg.SetProp("Accelerator", Q(t.Accelerator))

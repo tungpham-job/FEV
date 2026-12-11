@@ -72,7 +72,7 @@ Namespace Core
         End Function
         Public Shared Function IsVbaFile(path As String) As Boolean
             Dim e As String = Ext(path)
-            Return e = ".xlsm" OrElse e = ".xlam" OrElse e = ".dvb"
+            Return e = ".xlsm" OrElse e = ".xlam" OrElse e = ".xlsx" OrElse e = ".dvb"
         End Function
 
         Public Shared Function IsDir(path As String) As Boolean
@@ -144,8 +144,9 @@ Namespace Core
                                    passwordProvider As Func(Of String, Integer, String)) As List(Of CompareItem)
             If IsDir(fileA) AndAlso IsDir(fileB) Then Return RunFolders(fileA, fileB)
             If IsText(fileA) AndAlso IsText(fileB) Then Return RunText(fileA, fileB)
-            Dim a As Side = ReadSide(fileA, "A", progress, passwordProvider)
-            Dim b As Side = ReadSide(fileB, "B", progress, passwordProvider)
+            ' .xlsx không có VBA: không mở Excel, chỉ so nội dung workbook
+            Dim a As Side = If(HasVba(fileA), ReadSide(fileA, "A", progress, passwordProvider), New Side())
+            Dim b As Side = If(HasVba(fileB), ReadSide(fileB, "B", progress, passwordProvider), New Side())
 
             Dim names As New List(Of String)(a.Order)
             For Each n As String In b.Order
@@ -169,8 +170,48 @@ Namespace Core
                 item.FillLayoutNote()
                 result.Add(item)
             Next
+            If XlsxReader.IsOpenXml(fileA) AndAlso XlsxReader.IsOpenXml(fileB) Then
+                If progress IsNot Nothing Then progress("Đang đọc nội dung workbook")
+                AddWorkbookItems(result, XlsxReader.Read(fileA), XlsxReader.Read(fileB))
+            End If
             Return result
         End Function
+
+        Private Shared Function HasVba(path As String) As Boolean
+            Return Ext(path) <> ".xlsx"
+        End Function
+
+        ''' <summary>Thêm các dòng nội dung workbook (danh sách sheet, tên vùng, ô từng sheet, phần chưa đọc cụ thể), ghép theo tên.</summary>
+        Private Shared Sub AddWorkbookItems(result As List(Of CompareItem), pa As List(Of WorkbookPart), pb As List(Of WorkbookPart))
+            Dim da As Dictionary(Of String, WorkbookPart) = pa.ToDictionary(Function(x) x.Name, StringComparer.Ordinal)
+            Dim db As Dictionary(Of String, WorkbookPart) = pb.ToDictionary(Function(x) x.Name, StringComparer.Ordinal)
+            Dim names As New List(Of String)(pa.Select(Function(x) x.Name))
+            ' Phần chỉ có ở B (sheet mới) chèn trước dòng [Khác] cuối danh sách
+            Dim insertAt As Integer = names.IndexOf(XlsxReader.OtherName)
+            For Each p As WorkbookPart In pb
+                If da.ContainsKey(p.Name) Then Continue For
+                If insertAt >= 0 Then
+                    names.Insert(insertAt, p.Name)
+                    insertAt += 1
+                Else
+                    names.Add(p.Name)
+                End If
+            Next
+            For Each n As String In names
+                Dim a As WorkbookPart = Nothing, b As WorkbookPart = Nothing
+                Dim hasA As Boolean = da.TryGetValue(n, a)
+                Dim hasB As Boolean = db.TryGetValue(n, b)
+                Dim item As New CompareItem With {
+                    .Name = n, .TypeName = If(hasA, a.TypeName, b.TypeName),
+                    .TextA = If(hasA, a.Text, ""), .TextB = If(hasB, b.Text, ""),
+                    .LinesA = If(hasA, a.Count, 0), .LinesB = If(hasB, b.Count, 0)
+                }
+                item.Status = If(Not hasB, CmpStatus.OnlyA, If(Not hasA, CmpStatus.OnlyB,
+                                 If(String.Equals(item.TextA, item.TextB, StringComparison.Ordinal), CmpStatus.Same, CmpStatus.Different)))
+                If item.Status = CmpStatus.Different AndAlso item.TypeName = XlsxReader.OtherType Then item.Note = XlsxReader.OtherNote(item.TextA, item.TextB)
+                result.Add(item)
+            Next
+        End Sub
 
         ''' <summary>So sánh hai thư mục code theo tên file (cấp trên cùng, file text), không mở Excel/CAD.</summary>
         Private Shared Function RunFolders(dirA As String, dirB As String) As List(Of CompareItem)
