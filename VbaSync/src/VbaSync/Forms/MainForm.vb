@@ -575,6 +575,8 @@ Namespace Forms
                 Sub(s, e)
                     If e.KeyCode <> Keys.Space OrElse e.Control OrElse e.Alt OrElse _busy Then Return
                     If _grid.CurrentCell Is Nothing OrElse _grid.CurrentCell.ColumnIndex = 0 Then Return
+                    Dim cur As FileEntry = TryCast(_grid.CurrentRow.Tag, FileEntry)
+                    If cur IsNot Nothing AndAlso cur.IsLayout Then Return
                     Dim c As DataGridViewCell = _grid.CurrentRow.Cells(0)
                     c.Value = Not CBool(c.Value)
                     e.Handled = True
@@ -1462,9 +1464,15 @@ Namespace Forms
                 _grid.Rows.Clear()
                 For Each en As FileEntry In _entries
                     If Not Matches(en) Then Continue For
-                    Dim idx As Integer = _grid.Rows.Add(en.Checked, en.Name, en.TypeName,
-                                                        StatusStyle.Of(en.Status).Text, en.ModifiedAt, en.Lines.ToString())
+                    Dim idx As Integer = _grid.Rows.Add(en.Checked, en.Name, Loc.T(en.TypeName),
+                                                        StatusStyle.Of(en.Status).Text, en.ModifiedAt,
+                                                        If(en.IsLayout, en.Lines & " control", en.Lines.ToString()))
                     _grid.Rows(idx).Tag = en
+                    If en.IsLayout Then
+                        ' Dòng giao diện chỉ để xem: không có checkbox, import chọn qua dòng .frm
+                        _grid.Rows(idx).Cells(0) = New DataGridViewTextBoxCell() With {.Value = "—"}
+                        _grid.Rows(idx).Cells(0).ReadOnly = True
+                    End If
                 Next
 
                 Dim target As DataGridViewRow = Nothing
@@ -1545,6 +1553,7 @@ Namespace Forms
 
         Private Sub ApplyCheck(predicate As Func(Of FileEntry, Boolean))
             For Each en As FileEntry In _entries
+                If en.IsLayout Then Continue For
                 If Matches(en) Then en.Checked = predicate(en)
             Next
             RefreshGrid()
@@ -1552,7 +1561,7 @@ Namespace Forms
 
         ''' <summary>Các file đã tích checkbox (cùng dấu tick với Import) và khác Không đổi, theo thứ tự danh sách.</summary>
         Private Function SelectedForReport() As List(Of FileEntry)
-            Return _entries.Where(Function(x) x.Checked AndAlso x.Status <> FileStatus.Unchanged).ToList()
+            Return _entries.Where(Function(x) x.Checked AndAlso Not x.IsLayout AndAlso x.Status <> FileStatus.Unchanged).ToList()
         End Function
 
         ''' <summary>Xuất các file đang chọn thành một báo cáo HTML có mục lục.</summary>
@@ -1654,7 +1663,8 @@ Namespace Forms
         End Sub
 
         Private Function RowFilePath(en As FileEntry) As String
-            Return If(_dirPath.Length > 0, IO.Path.Combine(ExportService.CodeDirOf(_dirPath), en.Name), "")
+            Dim fileName As String = If(en.IsLayout, IO.Path.ChangeExtension(en.LayoutOf, ".frx"), en.Name)
+            Return If(_dirPath.Length > 0, IO.Path.Combine(ExportService.CodeDirOf(_dirPath), fileName), "")
         End Function
 
         Private Function OpenRowFile(path As String) As String
@@ -1723,7 +1733,7 @@ Namespace Forms
         Private Sub OnGridCellValueChanged(sender As Object, e As DataGridViewCellEventArgs)
             If _rebuilding OrElse e.RowIndex < 0 OrElse e.ColumnIndex <> 0 Then Return
             Dim en As FileEntry = TryCast(_grid.Rows(e.RowIndex).Tag, FileEntry)
-            If en Is Nothing Then Return
+            If en Is Nothing OrElse en.IsLayout Then Return
             en.Checked = CBool(_grid.Rows(e.RowIndex).Cells(0).Value)
             UpdateSummary()
         End Sub

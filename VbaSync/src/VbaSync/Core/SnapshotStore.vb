@@ -52,9 +52,36 @@ Namespace Core
             Dim r As String = RootOf(dir)
             If Not Directory.Exists(r) Then Return result
             For Each f As String In Directory.GetFiles(r)
+                ' .frx là nhị phân (giao diện UserForm), không đọc như text; xem ReadLayouts
+                If String.Equals(Path.GetExtension(f), ".frx", StringComparison.OrdinalIgnoreCase) Then Continue For
                 result(Path.GetFileName(f)) = New SnapshotFile With {
                     .Text = Normalizer.ReadNormalized(f), .SavedAt = File.GetLastWriteTime(f)
                 }
+            Next
+            Return result
+        End Function
+
+        ''' <summary>Giao diện "Cũ" của UserForm (đọc từ .frx đã lưu); Nothing nếu chưa có bản lưu .frx (export cũ) hoặc không đọc được.</summary>
+        Public Shared Function ReadLayout(dir As String, frmFile As String) As FrxLayoutResult
+            Try
+                Dim p As String = Path.Combine(RootOf(dir), Path.ChangeExtension(frmFile, ".frx"))
+                If Not File.Exists(p) Then Return Nothing
+                Return FrxLayout.TryRead(File.ReadAllBytes(p), Path.GetFileNameWithoutExtension(frmFile))
+            Catch ex As Exception
+                AppData.Log("Could not read the saved layout of " & frmFile & ": " & ex.Message)
+                Return Nothing
+            End Try
+        End Function
+
+        ''' <summary>Mọi giao diện "Cũ" đã lưu: khóa là tên .frm, kèm lúc ghi.</summary>
+        Public Shared Function ReadLayouts(dir As String) As Dictionary(Of String, SnapshotFile)
+            Dim result As New Dictionary(Of String, SnapshotFile)(StringComparer.OrdinalIgnoreCase)
+            Dim r As String = RootOf(dir)
+            If Not Directory.Exists(r) Then Return result
+            For Each f As String In Directory.GetFiles(r, "*.frx")
+                Dim frm As String = Path.ChangeExtension(Path.GetFileName(f), ".frm")
+                Dim lay As FrxLayoutResult = FrxLayout.TryRead(File.ReadAllBytes(f), Path.GetFileNameWithoutExtension(f))
+                If lay IsNot Nothing Then result(frm) = New SnapshotFile With {.Text = lay.Text, .SavedAt = File.GetLastWriteTime(f)}
             Next
             Return result
         End Function

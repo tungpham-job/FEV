@@ -19,6 +19,22 @@ Namespace Core
         Public Property ModifiedAt As String
         Public Property Lines As Integer
         Public Property Checked As Boolean
+        ''' <summary>Dòng giao diện của một UserForm (đọc từ .frx): tên file .frm tương ứng; rỗng với dòng thường. Dòng này chỉ để xem, không tick được.</summary>
+        Public Property LayoutOf As String = ""
+
+        Public ReadOnly Property IsLayout As Boolean
+            Get
+                Return LayoutOf.Length > 0
+            End Get
+        End Property
+
+        ''' <summary>Tên hiển thị của dòng giao diện, ví dụ "fr_SetType [Giao diện]".</summary>
+        Public Shared Function LayoutName(frmFile As String) As String
+            Return IO.Path.GetFileNameWithoutExtension(frmFile) & " [" & Loc.T("Giao diện") & "]"
+        End Function
+
+        ''' <summary>Tên loại của dòng giao diện (dùng chung cho Sync và Compare).</summary>
+        Public Const LayoutTypeName As String = "Giao diện (.frx)"
     End Class
 
     Public NotInheritable Class StatusStyle

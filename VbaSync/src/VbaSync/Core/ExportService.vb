@@ -76,8 +76,17 @@ Namespace Core
 
             ' Bản "Cũ" cho cửa sổ so sánh; lỗi ở đây không làm hỏng export
             Try
-                SnapshotStore.ReplaceAll(plan.OutDir, plan.Components.Select(
-                    Function(c) New KeyValuePair(Of String, Byte())(c.MainFile, File.ReadAllBytes(Path.Combine(plan.TempDir, c.MainFile)))).ToList())
+                Dim snap As New List(Of KeyValuePair(Of String, Byte()))()
+                For Each c As ExportedComponent In plan.Components
+                    snap.Add(New KeyValuePair(Of String, Byte())(c.MainFile, File.ReadAllBytes(Path.Combine(plan.TempDir, c.MainFile))))
+                    ' .frx của UserForm: để so sánh giao diện (dòng [Giao diện])
+                    For Each x As String In c.ExtraFiles
+                        If String.Equals(Path.GetExtension(x), ".frx", StringComparison.OrdinalIgnoreCase) Then
+                            snap.Add(New KeyValuePair(Of String, Byte())(x, File.ReadAllBytes(Path.Combine(plan.TempDir, x))))
+                        End If
+                    Next
+                Next
+                SnapshotStore.ReplaceAll(plan.OutDir, snap)
             Catch ex As Exception
                 AppData.Log("Could not save the old snapshot for compare: " & ex.Message)
             End Try
@@ -160,6 +169,22 @@ Namespace Core
 
         Private Shared ReadOnly CodeExtensions As String() = {".bas", ".cls", ".frm"}
 
+        ''' <summary>
+        ''' Thêm dòng giao diện (đọc từ .frx) ngay sau dòng .frm: Đã sửa nếu giao diện hiện tại khác bản .frx đã lưu lúc export/import gần nhất.
+        ''' Chưa có bản .frx đã lưu (export bằng bản cũ) thì coi là Không đổi cho tới lần Export/Import kế tiếp.
+        ''' </summary>
+        Private Shared Sub AddLayoutEntry(list As List(Of FileEntry), dir As String, codeDir As String, frmFile As String)
+            Dim frxPath As String = Path.Combine(codeDir, Path.ChangeExtension(frmFile, ".frx"))
+            Dim cur As FrxLayoutResult = FrxLayout.TryReadFile(frxPath, Path.GetFileNameWithoutExtension(frmFile))
+            If cur Is Nothing Then Return
+            Dim old As FrxLayoutResult = SnapshotStore.ReadLayout(dir, frmFile)
+            list.Add(New FileEntry With {
+                .Name = FileEntry.LayoutName(frmFile), .LayoutOf = frmFile, .TypeName = FileEntry.LayoutTypeName,
+                .Status = If(old Is Nothing OrElse String.Equals(old.Text, cur.Text, StringComparison.Ordinal), FileStatus.Unchanged, FileStatus.Modified),
+                .ModifiedAt = File.GetLastWriteTime(frxPath).ToString("yyyy/MM/dd HH:mm:ss"), .Lines = cur.ControlCount
+            })
+        End Sub
+
         ''' <summary>So file trong thư mục với hash trong manifest: Không đổi, Đã sửa, Mới, Đã xóa. Không so với code trong Excel.</summary>
         Public Shared Function LoadEntries(dir As String) As List(Of FileEntry)
             Dim list As New List(Of FileEntry)()
@@ -183,6 +208,7 @@ Namespace Core
                                    FileStatus.Unchanged, FileStatus.Modified)
                 End If
                 list.Add(en)
+                ' v1.2.0: dòng [Giao diện] không hiện ở Sync (chỉ giữ ở tab Compare); AddLayoutEntry giữ lại để dùng khi cần
             Next
 
             If Directory.Exists(codeDir) Then

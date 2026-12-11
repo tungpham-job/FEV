@@ -1,4 +1,4 @@
-# VBA Export / Import Tool
+﻿# VBA Export / Import Tool
 
 Ứng dụng Windows để export code VBA ra file text, sửa bên ngoài (Claude Code), so sánh và import ngược lại.
 Hỗ trợ Excel (`.xlsm`, `.xlam`) trước, CAD VBA (`.dvb`) sau.
@@ -232,3 +232,11 @@ Sau này (chưa làm): nhiều file cùng lúc, kiểm tra References bị thi�
 - v7.42.8 Cài đặt > Giao diện code: hai nhãn `Bộ màu có sẵn` và `Thành phần của code` in đậm, cùng font, cỡ (10.5), màu `Palette.Ink` như tiêu đề ở tab Chung (v7.42.10; các nhãn khác giữ thường, màu xám).
 
 - v7.42.7 báo cáo HTML (ReportBuilder) tô màu cú pháp code bằng bộ **VS Code Light cố định** (AppSettings.PresetStyle(VsCodeLight, ...): chữ thường #000000, từ khóa #0000FF, chú thích #008000, chuỗi #A31515, số #098658, chỉ thị #AF00DB), không phụ thuộc tone hay Giao diện code trong Cài đặt. Dùng VbaHighlighter.Tokenize trên cả dòng rồi ghép với đoạn khác biệt trong dòng (.hl). Font vẫn Consolas, cỡ chữ vẫn do báo cáo quản lý (zoom).
+
+- v1.1.0 giao diện UserForm đọc trực tiếp từ `.frx` (không mở Excel/CAD): `Core/FrxLayout.vb` đọc OLE Compound File + MS-OFORMS (vị trí, kích thước, Caption, Font, màu, TabIndex, Visible...; control ActiveX như ListView chỉ có Left/Top/Width/Height, phần còn lại so bằng mã băm) thành văn bản `[Loại] Form > Control` + thuộc tính để diff như code. Danh sách Sync có thêm dòng `<tên> [Giao diện]` (loại `Giao diện (.frx)`, cột Dòng = số control) ngay sau dòng `.frm`: không có checkbox (hiện "—"), chỉ xem (nhấp đúp / `Xem khác biệt` mở cửa sổ so sánh chỉ gồm thuộc tính control; nút `← Import file này` mờ). Import UserForm vẫn chọn qua dòng `.frm` (import cả `.frm` + `.frx`). `Chọn file đã sửa`, `Chọn tất cả`, `Bỏ chọn`, Space, `Import (n)`, `Xuất HTML (n)` bỏ qua dòng giao diện; bộ lọc vẫn đếm dòng này; chuột phải mở/sao chép đường dẫn `.frx`. `.frx` được lưu thêm vào `.vbasync_base` lúc Export, Import và lần đọc trực tiếp ở Compare (`SnapshotStore.ReadLayout/ReadLayouts`; `ReadAll` bỏ `.frx`); UserForm đã export bằng bản cũ chưa có `.frx` trong base thì dòng giao diện là Không đổi cho tới lần Export/Import kế tiếp. Tab Compare (hai file Excel/CAD hoặc hai thư mục) cũng có dòng `[Giao diện]` cho mỗi `.frm` có `.frx`; ở tab này dòng đó vẫn tick được (chỉ để Xuất HTML). Đã kiểm chứng trên `fr_SetType.frx` (23 control, đối chiếu với Excel Designer: 414 giá trị khớp, 8 chỗ chỉ khác cách ghi) và trên bản sao đã sửa (đúng 4 thay đổi, không báo thừa). Chưa kiểm chứng: MultiPage/TabStrip/Image/SpinButton/ScrollBar, `.frx` của BricsCAD, form khác ngoài mẫu. Không đọc được `.frx` thì bỏ dòng giao diện và ghi log, không ảnh hưởng phần còn lại.
+
+- v1.1.1: bỏ việc Chọn file đã sửa tự tick .frm khi chỉ dòng giao diện Đã sửa (không ai sửa trực tiếp .frx, nên không cần import riêng trường hợp chỉ .frx đổi). Dòng giao diện vẫn hiện để xem.
+
+
+- v1.2.0: ẩn dòng `[Giao diện]` ở tab Sync (ExportService.LoadEntries không gọi AddLayoutEntry nữa); chỉ còn ở tab Compare (hai file Excel/CAD hoặc hai thư mục). Phần lưu `.frx` vào `.vbasync_base` và xử lý dòng giao diện trong Sync vẫn còn trong code nhưng không được dùng. Các mô tả dòng giao diện ở Sync trong ghi chú v1.1.0 và v1.1.1 không còn áp dụng.
+

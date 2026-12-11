@@ -194,8 +194,53 @@ Namespace Core
                 item.Status = If(Not hasB, CmpStatus.OnlyA, If(Not hasA, CmpStatus.OnlyB,
                                  If(String.Equals(ta, tb, StringComparison.Ordinal), CmpStatus.Same, CmpStatus.Different)))
                 result.Add(item)
+                ' File .frm có .frx cạnh nó (ở một hoặc cả hai bên): thêm dòng giao diện
+                If String.Equals(IO.Path.GetExtension(n), ".frm", StringComparison.OrdinalIgnoreCase) Then
+                    Dim lt As LayoutPair = ReadLayoutPair(If(hasA, pa, Nothing), If(hasB, pb, Nothing))
+                    If lt IsNot Nothing Then result.Add(lt.ToItem(n))
+                End If
             Next
             Return result
+        End Function
+
+        Private NotInheritable Class LayoutPair
+            Public TextA As String = ""
+            Public TextB As String = ""
+            Public HasA As Boolean
+            Public HasB As Boolean
+            Public CountA As Integer
+            Public CountB As Integer
+
+            Public Function ToItem(frmName As String) As CompareItem
+                Dim item As New CompareItem With {
+                    .Name = FileEntry.LayoutName(frmName), .TypeName = FileEntry.LayoutTypeName,
+                    .TextA = TextA, .TextB = TextB, .LinesA = CountA, .LinesB = CountB
+                }
+                item.Status = If(Not HasB, CmpStatus.OnlyA, If(Not HasA, CmpStatus.OnlyB,
+                                 If(String.Equals(TextA, TextB, StringComparison.Ordinal), CmpStatus.Same, CmpStatus.Different)))
+                Return item
+            End Function
+        End Class
+
+        Private Shared Function ReadLayoutPair(frmA As String, frmB As String) As LayoutPair
+            Dim r As New LayoutPair()
+            If frmA IsNot Nothing Then
+                Dim l As FrxLayoutResult = FrxLayout.TryReadFile(IO.Path.ChangeExtension(frmA, ".frx"), IO.Path.GetFileNameWithoutExtension(frmA))
+                If l IsNot Nothing Then
+                    r.HasA = True
+                    r.TextA = l.Text
+                    r.CountA = l.ControlCount
+                End If
+            End If
+            If frmB IsNot Nothing Then
+                Dim l As FrxLayoutResult = FrxLayout.TryReadFile(IO.Path.ChangeExtension(frmB, ".frx"), IO.Path.GetFileNameWithoutExtension(frmB))
+                If l IsNot Nothing Then
+                    r.HasB = True
+                    r.TextB = l.Text
+                    r.CountB = l.ControlCount
+                End If
+            End If
+            Return If(r.HasA OrElse r.HasB, r, Nothing)
         End Function
 
         Private Shared Function CountLines(text As String) As Integer
@@ -220,6 +265,16 @@ Namespace Core
                     s.Texts(c.MainFile) = Normalizer.ReadNormalized(IO.Path.Combine(tempDir, c.MainFile))
                     s.Types(c.MainFile) = c.TypeName
                     s.Order.Add(c.MainFile)
+                    ' UserForm: thêm dòng giao diện đọc từ .frx (không cần mở Excel/CAD thêm)
+                    For Each x As String In c.ExtraFiles
+                        If Not String.Equals(IO.Path.GetExtension(x), ".frx", StringComparison.OrdinalIgnoreCase) Then Continue For
+                        Dim lay As FrxLayoutResult = FrxLayout.TryReadFile(IO.Path.Combine(tempDir, x), IO.Path.GetFileNameWithoutExtension(x))
+                        If lay Is Nothing Then Continue For
+                        Dim ln As String = FileEntry.LayoutName(c.MainFile)
+                        s.Texts(ln) = lay.Text
+                        s.Types(ln) = FileEntry.LayoutTypeName
+                        s.Order.Add(ln)
+                    Next
                 Next
             Finally
                 ExportService.CleanTemp(tempDir)
