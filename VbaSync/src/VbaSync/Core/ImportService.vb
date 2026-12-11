@@ -45,9 +45,10 @@ Namespace Core
             Dim plan As New Plan With {.Dir = dir}
             Dim prepDir As String = Path.Combine(tempDir, "src")
             Directory.CreateDirectory(prepDir)
+            Dim codeDir As String = ExportService.CodeDirOf(dir)
 
             For Each en As FileEntry In entries
-                Dim p As String = Path.Combine(dir, en.Name)
+                Dim p As String = Path.Combine(codeDir, en.Name)
                 If en.Status = FileStatus.Deleted OrElse Not File.Exists(p) Then
                     plan.Skipped.Add(en.Name)
                     Continue For
@@ -118,9 +119,10 @@ Namespace Core
         Public Shared Sub CommitManifest(plan As Plan)
             Dim m As Manifest = Manifest.Load(plan.Dir)
             If m Is Nothing Then m = New Manifest()
+            Dim codeDir As String = ExportService.CodeDirOf(plan.Dir)
 
             For Each item As ImportItem In plan.Items
-                Dim text As String = Normalizer.ReadNormalized(Path.Combine(plan.Dir, item.FileName))
+                Dim text As String = Normalizer.ReadNormalized(Path.Combine(codeDir, item.FileName))
                 Dim e As ManifestEntry = m.Find(item.FileName)
                 If e Is Nothing Then
                     e = New ManifestEntry With {.Name = item.Name, .TypeName = item.TypeName, .File = item.FileName}
@@ -131,7 +133,7 @@ Namespace Core
 
                 ' Bản "Cũ" sau import: đúng như Excel sẽ chứa (CP932, ký tự không lưu được thành ?)
                 Try
-                    Dim raw As String = Normalizer.DecodeText(File.ReadAllBytes(Path.Combine(plan.Dir, item.FileName)))
+                    Dim raw As String = Normalizer.DecodeText(File.ReadAllBytes(Path.Combine(codeDir, item.FileName)))
                     raw = raw.Replace(vbCrLf, vbLf).Replace(vbCr, vbLf).Replace(vbLf, vbCrLf)
                     SnapshotStore.Put(plan.Dir, item.FileName, Cp932Lossy.GetBytes(raw))
                 Catch ex As Exception

@@ -16,13 +16,21 @@ Namespace Core
             Public Property Overwrites As New List(Of String)
         End Class
 
+        ''' <summary>Thư mục con của thư mục code chứa các file code (.bas .cls .frm .frx). Manifest, .vbasync_base và .vbasync_backup nằm ở thư mục code (cha của nó).</summary>
+        Public Const ExportDirName As String = ".vbasync_export"
+
+        Public Shared Function CodeDirOf(rootDir As String) As String
+            Return Path.Combine(rootDir, ExportDirName)
+        End Function
+
         Public Shared Function Prepare(sourceFile As String, tempDir As String, outDir As String,
                                        comps As List(Of ExportedComponent)) As Plan
             Dim plan As New Plan With {.TempDir = tempDir, .OutDir = outDir, .SourceFile = sourceFile, .Components = comps}
             Dim old As Manifest = Manifest.Load(outDir)
+            Dim codeDir As String = CodeDirOf(outDir)
 
             For Each c As ExportedComponent In comps
-                Dim existing As String = Path.Combine(outDir, c.MainFile)
+                Dim existing As String = Path.Combine(codeDir, c.MainFile)
                 If Not File.Exists(existing) Then Continue For
 
                 Dim newHash As String = Normalizer.HashFile(Path.Combine(tempDir, c.MainFile))
@@ -39,7 +47,8 @@ Namespace Core
         End Function
 
         Public Shared Sub Commit(plan As Plan)
-            Directory.CreateDirectory(plan.OutDir)
+            Dim codeDir As String = CodeDirOf(plan.OutDir)
+            Directory.CreateDirectory(codeDir)
 
             Dim manifest As New Manifest With {
                 .Host = "Excel", .SourceFile = plan.SourceFile,
@@ -50,10 +59,10 @@ Namespace Core
                 Dim files As New List(Of String) From {c.MainFile}
                 files.AddRange(c.ExtraFiles)
                 For Each f As String In files
-                    File.Copy(Path.Combine(plan.TempDir, f), Path.Combine(plan.OutDir, f), True)
+                    File.Copy(Path.Combine(plan.TempDir, f), Path.Combine(codeDir, f), True)
                 Next
 
-                Dim main As String = Path.Combine(plan.OutDir, c.MainFile)
+                Dim main As String = Path.Combine(codeDir, c.MainFile)
                 Dim text As String = Normalizer.ReadNormalized(main)
                 manifest.Entries.Add(New ManifestEntry With {
                     .Name = c.Name, .TypeName = c.TypeName, .File = c.MainFile,
@@ -95,7 +104,8 @@ Namespace Core
         ''' <summary>Tìm .bas / .cls / .frm ở cấp trên cùng của thư mục code mà project VBA vừa export không có. .frx đi kèm .frm thừa; .frx lẻ không xét.</summary>
         Public Shared Function FindStale(outDir As String, comps As List(Of ExportedComponent)) As List(Of StaleFile)
             Dim list As New List(Of StaleFile)
-            If Not Directory.Exists(outDir) Then Return list
+            Dim codeDir As String = CodeDirOf(outDir)
+            If Not Directory.Exists(codeDir) Then Return list
             Dim keep As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
             For Each c As ExportedComponent In comps
                 keep.Add(c.MainFile)
@@ -105,7 +115,7 @@ Namespace Core
             Dim stamp As DateTime
             If old IsNot Nothing AndAlso DateTime.TryParse(old.ExportedAt, stamp) Then exportedAt = stamp.ToString("yyyy/MM/dd HH:mm")
 
-            For Each p As String In Directory.GetFiles(outDir).OrderBy(Function(x) x, StringComparer.OrdinalIgnoreCase)
+            For Each p As String In Directory.GetFiles(codeDir).OrderBy(Function(x) x, StringComparer.OrdinalIgnoreCase)
                 Dim name As String = Path.GetFileName(p)
                 Dim ext As String = Path.GetExtension(p).ToLowerInvariant()
                 If Array.IndexOf(CodeExtensions, ext) < 0 OrElse keep.Contains(name) Then Continue For
@@ -117,7 +127,7 @@ Namespace Core
                 s.Stamp = If(s.WasExported AndAlso exportedAt.Length > 0, exportedAt, File.GetLastWriteTime(p).ToString("yyyy/MM/dd HH:mm"))
                 If ext = ".frm" Then
                     Dim frx As String = Path.ChangeExtension(name, ".frx")
-                    If File.Exists(Path.Combine(outDir, frx)) AndAlso Not keep.Contains(frx) Then s.Extra.Add(frx)
+                    If File.Exists(Path.Combine(codeDir, frx)) AndAlso Not keep.Contains(frx) Then s.Extra.Add(frx)
                 End If
                 list.Add(s)
             Next
@@ -132,7 +142,7 @@ Namespace Core
                 all.AddRange(s.Extra)
                 For Each f As String In all
                     Try
-                        Dim p As String = Path.Combine(outDir, f)
+                        Dim p As String = Path.Combine(CodeDirOf(outDir), f)
                         If File.Exists(p) Then
                             Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(p, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
                                                                                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin)
@@ -153,11 +163,12 @@ Namespace Core
             Dim list As New List(Of FileEntry)()
             Dim m As Manifest = Manifest.Load(dir)
             If m Is Nothing Then Return list
+            Dim codeDir As String = CodeDirOf(dir)
 
             Dim known As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
             For Each e As ManifestEntry In m.Entries
                 known.Add(e.File)
-                Dim p As String = Path.Combine(dir, e.File)
+                Dim p As String = Path.Combine(codeDir, e.File)
                 Dim en As New FileEntry With {.Name = e.File, .TypeName = e.TypeName, .Lines = e.Lines}
                 If Not File.Exists(p) Then
                     en.Status = FileStatus.Deleted
@@ -172,8 +183,8 @@ Namespace Core
                 list.Add(en)
             Next
 
-            If Directory.Exists(dir) Then
-                For Each p As String In Directory.GetFiles(dir).OrderBy(Function(x) x, StringComparer.OrdinalIgnoreCase)
+            If Directory.Exists(codeDir) Then
+                For Each p As String In Directory.GetFiles(codeDir).OrderBy(Function(x) x, StringComparer.OrdinalIgnoreCase)
                     Dim name As String = Path.GetFileName(p)
                     If known.Contains(name) Then Continue For
                     Dim ext As String = Path.GetExtension(p).ToLowerInvariant()

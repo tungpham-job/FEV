@@ -1578,7 +1578,7 @@ Namespace Forms
             Dim menu As New ContextMenuStrip() With {.Font = New Font(Loc.FontName, 9.75F)}
             Dim open As New ToolStripMenuItem(Loc.T("Mở file")) With {.Enabled = File.Exists(path), .ShortcutKeyDisplayString = "Enter"}
             AddHandler open.Click, Sub() DoRowAction(AddressOf OpenRowFile, "Đã mở file")
-            Dim reveal As New ToolStripMenuItem(Loc.T("Mở thư mục chứa file")) With {.Enabled = Directory.Exists(_dirPath)}
+            Dim reveal As New ToolStripMenuItem(Loc.T("Mở thư mục chứa file")) With {.Enabled = path.Length > 0 AndAlso Directory.Exists(ExportService.CodeDirOf(_dirPath))}
             AddHandler reveal.Click, Sub() DoRowAction(AddressOf ShellActions.RevealFile, "Đã mở thư mục chứa file")
             Dim copy As New ToolStripMenuItem(Loc.T("Sao chép đường dẫn")) With {.Enabled = path.Length > 0, .ShortcutKeyDisplayString = "Ctrl+C"}
             AddHandler copy.Click, Sub() DoRowAction(AddressOf ShellActions.CopyPath, "Đã sao chép đường dẫn")
@@ -1591,7 +1591,7 @@ Namespace Forms
         End Sub
 
         Private Function RowFilePath(en As FileEntry) As String
-            Return If(_dirPath.Length > 0, IO.Path.Combine(_dirPath, en.Name), "")
+            Return If(_dirPath.Length > 0, IO.Path.Combine(ExportService.CodeDirOf(_dirPath), en.Name), "")
         End Function
 
         Private Function OpenRowFile(path As String) As String

@@ -99,7 +99,7 @@ Namespace Forms
                 Dim sf As SnapshotFile = Nothing
                 Dim hasOld As Boolean = snap.TryGetValue(en.Name, sf)
                 If hasOld Then oldText = sf.Text
-                Dim newPath As String = Path.Combine(dirPath, en.Name)
+                Dim newPath As String = Path.Combine(ExportService.CodeDirOf(dirPath), en.Name)
                 Dim newText As String = ""
                 Dim hasNew As Boolean = File.Exists(newPath)
                 If hasNew Then

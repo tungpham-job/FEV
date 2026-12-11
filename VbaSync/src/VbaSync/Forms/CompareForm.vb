@@ -20,6 +20,8 @@ Namespace Forms
         Private _index As Integer
         Private ReadOnly _filePath As String
         Private ReadOnly _dirPath As String
+        ''' <summary>Thư mục chứa file code "Mới": chế độ Sync là .vbasync_export trong thư mục code; chế độ hai file là thư mục của File B.</summary>
+        Private ReadOnly _codeDir As String
         Private _old As Dictionary(Of String, String)
         Private _busy As Boolean
         Private ReadOnly _excel As Boolean
@@ -65,6 +67,7 @@ Namespace Forms
             _filePath = fileA
             _fileB = fileB
             _dirPath = IO.Path.GetDirectoryName(fileB)
+            _codeDir = _dirPath
             _excel = excel
             InitForm()
         End Sub
@@ -74,6 +77,7 @@ Namespace Forms
             _index = Math.Max(0, _list.IndexOf(start))
             _filePath = filePath
             _dirPath = dirPath
+            _codeDir = ExportService.CodeDirOf(dirPath)
             _excel = excel
             InitForm()
         End Sub
@@ -462,7 +466,7 @@ Namespace Forms
                 .Title = IO.Path.GetFileName(_filePath), .SubPath = IO.Path.GetDirectoryName(_filePath)
             }
             _cardNew = New CardPanel() With {
-                .Caption = "Mới · file trong thư mục code", .AccentColor = Palette.Orange, .SubPath = _dirPath
+                .Caption = "Mới · file trong thư mục code", .AccentColor = Palette.Orange, .SubPath = _codeDir
             }
             _btnOpenNew = NewButton("Mở")
             _cardNew.AddButton(_btnOpenNew)
@@ -733,7 +737,7 @@ Namespace Forms
             Else
                 _cardOld.Caption = "Cũ · code trong file VBA"
             End If
-            Dim newPath As String = IO.Path.Combine(_dirPath, en.Name)
+            Dim newPath As String = IO.Path.Combine(_codeDir, en.Name)
             Dim newText As String = ""
             Dim hasNew As Boolean = File.Exists(newPath)
             Dim newFormat As String = "Không có file"
@@ -859,14 +863,14 @@ Namespace Forms
                 info.DirB = IO.Path.GetDirectoryName(_fileB)
                 info.TimeB = WrittenAt(_fileB)
             Else
-                Dim newPath As String = IO.Path.Combine(_dirPath, en.Name)
+                Dim newPath As String = IO.Path.Combine(_codeDir, en.Name)
                 info.CaptionA = "Cũ · code trong file VBA"
                 info.NameA = IO.Path.GetFileName(_filePath)
                 info.DirA = IO.Path.GetDirectoryName(_filePath)
                 info.TimeA = WrittenAt(_filePath)
                 info.CaptionB = "Mới · file trong thư mục code"
                 info.NameB = en.Name
-                info.DirB = _dirPath
+                info.DirB = _codeDir
                 info.TimeB = WrittenAt(newPath)
                 If Not File.Exists(newPath) Then rf.StatusNote = "Không có file"
             End If
@@ -877,7 +881,7 @@ Namespace Forms
 
         Private Sub OpenNewFile()
             If _list.Count = 0 Then Return
-            Dim path As String = IO.Path.Combine(_dirPath, Current.Name)
+            Dim path As String = IO.Path.Combine(_codeDir, Current.Name)
             If Not File.Exists(path) Then
                 SetMessage("File không có trong thư mục code", True)
                 Return
