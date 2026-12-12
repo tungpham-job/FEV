@@ -503,7 +503,10 @@ Namespace Forms
             t.Controls.Add(left, 0, 0)
             t.Controls.Add(right, 2, 0)
 
-            AddHandler _fAll.Click, Sub() SetFilter(Nothing)
+            AddHandler _fAll.Click, Sub()
+                                        ResetSortGlyphs()
+                                        SetFilter(Nothing)
+                                    End Sub
             AddHandler _fMod.Click, Sub() SetFilter(FileStatus.Modified)
             AddHandler _fNew.Click, Sub() SetFilter(FileStatus.NewFile)
             AddHandler _fBad.Click, Sub() SetFilter(FileStatus.Conflict)
@@ -1545,6 +1548,13 @@ Namespace Forms
         Private Sub SetFilter(status As FileStatus?)
             _filter = status
             RefreshGrid()
+        End Sub
+
+        ''' <summary>Nút Tất cả: bỏ dấu sắp xếp trên tiêu đề cột; RefreshGrid dựng lại các dòng theo thứ tự của _entries (thứ tự lúc Export xong).</summary>
+        Private Sub ResetSortGlyphs()
+            For Each col As DataGridViewColumn In _grid.Columns
+                col.HeaderCell.SortGlyphDirection = SortOrder.None
+            Next
         End Sub
 
         Private Sub ClearAllChecks()

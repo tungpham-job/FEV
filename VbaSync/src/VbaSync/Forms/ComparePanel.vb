@@ -368,7 +368,10 @@ Namespace Forms
             t.Controls.Add(left, 0, 0)
             t.Controls.Add(right, 2, 0)
 
-            AddHandler _fAll.Click, Sub() SetFilter(Nothing)
+            AddHandler _fAll.Click, Sub()
+                                        ResetSortGlyphs()
+                                        SetFilter(Nothing)
+                                    End Sub
             AddHandler _fDiff.Click, Sub() SetFilter(CmpStatus.Different)
             AddHandler _fA.Click, Sub() SetFilter(CmpStatus.OnlyA)
             AddHandler _fB.Click, Sub() SetFilter(CmpStatus.OnlyB)
@@ -897,6 +900,13 @@ Namespace Forms
         Private Sub SetFilter(status As CmpStatus?)
             _filter = status
             RefreshGrid()
+        End Sub
+
+        ''' <summary>Nút Tất cả: bỏ dấu sắp xếp trên tiêu đề cột; RefreshGrid dựng lại các dòng theo thứ tự của _items (thứ tự lúc Compare xong).</summary>
+        Private Sub ResetSortGlyphs()
+            For Each col As DataGridViewColumn In _grid.Columns
+                col.HeaderCell.SortGlyphDirection = SortOrder.None
+            Next
         End Sub
 
         Private Sub RefreshGrid()
