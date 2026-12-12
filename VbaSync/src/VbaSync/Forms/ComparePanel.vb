@@ -27,6 +27,7 @@ Namespace Forms
         Private _filter As CmpStatus?
         Private _busy As Boolean
         Private _progress As ProgressDialog
+        Private _cancel As CancelSource
         Private _rebuilding As Boolean
         Private _resettingWeights As Boolean
         Private _hasResult As Boolean
@@ -546,6 +547,23 @@ Namespace Forms
             _progress = Nothing
         End Sub
 
+        Private Sub RequestCancel()
+            Dim src As CancelSource = _cancel
+            If Not _busy OrElse src Is Nothing OrElse src.Requested Then Return
+            src.Cancel()
+            _progress?.SetCancelling()
+            SetMessage("Đang hủy so sánh")
+            AppData.Log("Cancel requested: compare")
+            ' Quá 3 giây vẫn chưa dừng (Excel đang mở hoặc chuyển file) thì dừng đúng tiến trình Excel do VbaSync tạo; so sánh chỉ đọc nên file gốc không bị ảnh hưởng
+            Dim watchdog As New System.Windows.Forms.Timer() With {.Interval = 3000}
+            AddHandler watchdog.Tick, Sub()
+                                          watchdog.Stop()
+                                          watchdog.Dispose()
+                                          If _busy AndAlso ReferenceEquals(src, _cancel) Then src.KillRegistered()
+                                      End Sub
+            watchdog.Start()
+        End Sub
+
 #End Region
 
 #Region "Chọn file"
@@ -803,17 +821,26 @@ Namespace Forms
             _recent.AddPair(a, b)
             SetBusy(True)
             SetMessage("Đang đọc code")
-            _progress = ProgressDialog.Begin(FindForm(), ProgressTracker.ForCompare(a, b))
+            Dim cancel As New CancelSource()
+            _cancel = cancel
+            _progress = ProgressDialog.Begin(FindForm(), ProgressTracker.ForCompare(a, b), True)
+            If _progress IsNot Nothing Then AddHandler _progress.CancelClicked, Sub() RequestCancel()
             AppData.Log("Compare two files: " & a & " <> " & b)
 
             Dim worker As New Thread(
                 Sub()
+                    CancelSource.Current = cancel
                     Dim result As List(Of CompareItem) = Nothing
                     Dim errText As String = Nothing
                     Try
                         result = CompareService.Run(a, b, Sub(msg) PostToUi(Sub() Report(msg)),
                                                     Function(file, attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))),
                                                     Function(file, attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt, True)))))
+                        If cancel.Requested Then Throw New HostCancelException("Đã hủy so sánh")
+                    Catch ex As Exception When cancel.Requested
+                        ' Gồm cả lỗi COM do Excel bị dừng theo yêu cầu hủy
+                        PostToUi(Sub() FinishCancelCompare())
+                        Return
                     Catch ex As HostException
                         errText = ex.Message
                     Catch ex As Exception
@@ -825,6 +852,13 @@ Namespace Forms
             worker.SetApartmentState(ApartmentState.STA)
             worker.IsBackground = False
             worker.Start()
+        End Sub
+
+        Private Sub FinishCancelCompare()
+            SetBusy(False)
+            SetMessage("Đã hủy so sánh")
+            AppData.Log("Compare cancelled")
+            FindForm()?.Activate()
         End Sub
 
         Private Sub FinishCompare(result As List(Of CompareItem), errText As String)

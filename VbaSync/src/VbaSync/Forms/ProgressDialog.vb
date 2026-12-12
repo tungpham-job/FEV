@@ -24,14 +24,19 @@ Namespace Forms
         Private _revealed As Boolean
         Private _suspended As Boolean
         Private _ended As Boolean
+        Private ReadOnly _btnCancel As RoundButton
+
+        ''' <summary>Người dùng bấm nút Hủy trên hộp thoại.</summary>
+        Public Event CancelClicked As EventHandler
 
         ''' <summary>Bắt đầu hiện tiến độ cho một tác vụ. tracker = Nothing thì trả về Nothing (không có tiến trình để hiện).</summary>
-        Public Shared Function Begin(owner As Form, tracker As ProgressTracker) As ProgressDialog
+        ''' <param name="canCancel">False thì không hiện nút Hủy (tác vụ chưa hủy an toàn được).</param>
+        Public Shared Function Begin(owner As Form, tracker As ProgressTracker, Optional canCancel As Boolean = False) As ProgressDialog
             If tracker Is Nothing OrElse owner Is Nothing Then Return Nothing
-            Return New ProgressDialog(owner, tracker)
+            Return New ProgressDialog(owner, tracker, canCancel)
         End Function
 
-        Private Sub New(owner As Form, tracker As ProgressTracker)
+        Private Sub New(owner As Form, tracker As ProgressTracker, canCancel As Boolean)
             _owner = owner
             _tracker = tracker
             AutoScaleMode = AutoScaleMode.None
@@ -40,9 +45,19 @@ Namespace Forms
             StartPosition = FormStartPosition.Manual
             BackColor = Palette.Surface
             Font = New Font(Loc.FontName, 9.75F)
-            _view = New ProgressView(tracker) With {.Dock = DockStyle.Fill}
+            _view = New ProgressView(tracker)
+            _view.Dock = DockStyle.Top
+            _view.Height = _view.PreferredHeight
             Controls.Add(_view)
-            ClientSize = New Size(ProgressView.DialogWidth, _view.PreferredHeight)
+            Dim h As Integer = _view.PreferredHeight
+            If canCancel Then
+                _btnCancel = New RoundButton() With {.Text = "Hủy", .Size = New Size(96, 34), .TabStop = False}
+                _btnCancel.Location = New Point(ProgressView.DialogWidth - 26 - _btnCancel.Width, h - 6)
+                AddHandler _btnCancel.Click, Sub() RaiseEvent CancelClicked(Me, EventArgs.Empty)
+                Controls.Add(_btnCancel)
+                h += 34 + 18
+            End If
+            ClientSize = New Size(ProgressView.DialogWidth, h)
             AddHandler tracker.Changed, Sub() _view.Invalidate()
             _delay = New Timer() With {.Interval = ShowDelayMs}
             AddHandler _delay.Tick, Sub()
@@ -82,6 +97,13 @@ Namespace Forms
             Dim ob As Rectangle = _owner.RectangleToScreen(_owner.ClientRectangle)
             Location = New Point(ob.Left + (ob.Width - Width) \ 2, ob.Top + (ob.Height - Height) \ 2)
             Show(_dim)
+        End Sub
+
+        ''' <summary>Sau khi bấm Hủy: nút mờ và đổi chữ, chờ tác vụ dừng ở điểm an toàn kế tiếp.</summary>
+        Public Sub SetCancelling()
+            If _btnCancel Is Nothing Then Return
+            _btnCancel.Text = "Đang hủy"
+            _btnCancel.Enabled = False
         End Sub
 
         ''' <summary>Ẩn tạm khi cần hiện hộp thoại khác (mật khẩu, xác nhận) để không chồng lên nhau.</summary>

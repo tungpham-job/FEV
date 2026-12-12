@@ -305,6 +305,7 @@ Namespace Hosts
                 comps = s.Project.VBComponents
                 Dim count As Integer = CInt(comps.Count)
                 For i As Integer = 1 To count
+                    CancelSource.Check()
                     Dim comp As Object = comps.Item(i)
                     Try
                         Dim name As String = CStr(comp.Name)

@@ -57,22 +57,43 @@ Namespace Core
                 .ExportedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
             }
 
-            For Each c As ExportedComponent In plan.Components
-                Dim files As New List(Of String) From {c.MainFile}
-                files.AddRange(c.ExtraFiles)
-                For Each f As String In files
-                    File.Copy(Path.Combine(plan.TempDir, f), Path.Combine(codeDir, f), True)
+            ' Nhật ký hoàn nguyên: (file đích, bản cũ chép tạm hoặc Nothing nếu file chưa có). Lỗi giữa chừng (đầy đĩa, file bị khóa) thì trả thư mục code về như trước
+            Dim undo As New List(Of String())()
+            Try
+                For Each c As ExportedComponent In plan.Components
+                    Dim files As New List(Of String) From {c.MainFile}
+                    files.AddRange(c.ExtraFiles)
+                    For Each f As String In files
+                        Dim dest As String = Path.Combine(codeDir, f)
+                        If File.Exists(dest) Then
+                            Dim bak As String = Path.Combine(plan.TempDir, "_undo_" & undo.Count)
+                            File.Copy(dest, bak, True)
+                            undo.Add(New String() {dest, bak})
+                        Else
+                            undo.Add(New String() {dest, Nothing})
+                        End If
+                        File.Copy(Path.Combine(plan.TempDir, f), dest, True)
+                    Next
+
+                    Dim main As String = Path.Combine(codeDir, c.MainFile)
+                    Dim text As String = Normalizer.ReadNormalized(main)
+                    manifest.Entries.Add(New ManifestEntry With {
+                        .Name = c.Name, .TypeName = c.TypeName, .File = c.MainFile,
+                        .Sha256 = Normalizer.HashText(text), .Lines = Normalizer.CountLines(text)
+                    })
                 Next
 
-                Dim main As String = Path.Combine(codeDir, c.MainFile)
-                Dim text As String = Normalizer.ReadNormalized(main)
-                manifest.Entries.Add(New ManifestEntry With {
-                    .Name = c.Name, .TypeName = c.TypeName, .File = c.MainFile,
-                    .Sha256 = Normalizer.HashText(text), .Lines = Normalizer.CountLines(text)
-                })
-            Next
-
-            manifest.Save(plan.OutDir)
+                manifest.Save(plan.OutDir)
+            Catch
+                For i As Integer = undo.Count - 1 To 0 Step -1
+                    Try
+                        If undo(i)(1) Is Nothing Then File.Delete(undo(i)(0)) Else File.Copy(undo(i)(1), undo(i)(0), True)
+                    Catch ex As Exception
+                        AppData.Log("Could not roll back " & undo(i)(0) & ": " & ex.Message)
+                    End Try
+                Next
+                Throw
+            End Try
 
             ' Bản "Cũ" cho cửa sổ so sánh; lỗi ở đây không làm hỏng export
             Try

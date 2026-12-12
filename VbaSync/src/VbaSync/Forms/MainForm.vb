@@ -37,6 +37,7 @@ Namespace Forms
         Private _cadRecent As RecentList
         Private _busy As Boolean
         Private _progress As ProgressDialog
+        Private _cancel As CancelSource
 
         Private _syncPanel As TableLayoutPanel
         Private _comparePanel As ComparePanel
@@ -966,6 +967,39 @@ Namespace Forms
             _progress = Nothing
         End Sub
 
+        ''' <summary>Hiện hộp thoại tiến độ; canCancel = False thì không có nút Hủy. confirmText khác Nothing thì hỏi xác nhận trước khi hủy.</summary>
+        Private Sub BeginProgress(tracker As ProgressTracker, canCancel As Boolean, task As String, confirmText As String)
+            _progress = ProgressDialog.Begin(Me, tracker, canCancel)
+            If _progress Is Nothing OrElse Not canCancel Then Return
+            AddHandler _progress.CancelClicked, Sub() RequestCancel(task, confirmText)
+        End Sub
+
+        Private Sub RequestCancel(task As String, confirmText As String)
+            Dim src As CancelSource = _cancel
+            If Not _busy OrElse src Is Nothing OrElse src.Requested Then Return
+            If confirmText IsNot Nothing Then
+                _progress?.Suspend()
+                Dim ok As Boolean = MessageDialog.Show(Me, confirmText, "Hủy " & task, MessageBoxButtons.YesNo,
+                                                     MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) = DialogResult.Yes
+                _progress?.ResumeShow()
+                If Not ok Then Return
+            End If
+            ' Tác vụ có thể đã xong trong lúc hộp thoại xác nhận đang mở
+            If Not _busy OrElse Not ReferenceEquals(src, _cancel) Then Return
+            src.Cancel()
+            _progress?.SetCancelling()
+            SetMessage("Đang hủy " & task)
+            AppData.Log("Cancel requested: " & task)
+            ' Quá 3 giây vẫn chưa dừng (lệnh COM của Excel đang chạy dở) thì dừng đúng tiến trình Excel do VbaSync tạo
+            Dim watchdog As New System.Windows.Forms.Timer() With {.Interval = 3000}
+            AddHandler watchdog.Tick, Sub()
+                                          watchdog.Stop()
+                                          watchdog.Dispose()
+                                          If _busy AndAlso ReferenceEquals(src, _cancel) Then src.KillRegistered()
+                                      End Sub
+            watchdog.Start()
+        End Sub
+
         Private Sub StartExport()
             If _busy Then Return
             If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
@@ -981,12 +1015,15 @@ Namespace Forms
 
             SetBusy(True)
             SetMessage("Đang export")
-            _progress = ProgressDialog.Begin(Me, ProgressTracker.ForExport(Not _excelMode))
+            Dim cancel As New CancelSource()
+            _cancel = cancel
+            BeginProgress(ProgressTracker.ForExport(Not _excelMode), True, "export", Nothing)
             AppData.Log("Export started: " & file & " -> " & outDir)
             RecentFor(file).Add(file, outDir)
 
             Dim worker As New Thread(
                 Sub()
+                    CancelSource.Current = cancel
                     Dim comps As List(Of ExportedComponent) = Nothing
                     Dim errText As String = Nothing
                     Try
@@ -994,6 +1031,11 @@ Namespace Forms
                             file, tempDir, Sub(msg) PostToUi(Sub() Report(msg)),
                             Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))),
                             Function(refs) CBool(Invoke(New Func(Of Boolean)(Function() ConfirmMissingRefs(refs, False)))))
+                        If cancel.Requested Then Throw New HostCancelException("Đã hủy export")
+                    Catch ex As Exception When cancel.Requested
+                        ' Gồm cả lỗi COM do Excel bị dừng theo yêu cầu hủy
+                        PostToUi(Sub() FinishCancel(tempDir, "Đã hủy export"))
+                        Return
                     Catch ex As HostCancelException
                         PostToUi(Sub() FinishCancel(tempDir, ex.Message))
                         Return
@@ -1188,7 +1230,11 @@ Namespace Forms
 
             SetBusy(True)
             SetMessage("Đang import")
-            _progress = ProgressDialog.Begin(Me, ProgressTracker.ForImport(Not _excelMode, doBackup))
+            Dim cancel As New CancelSource()
+            _cancel = cancel
+            ' Excel: làm trên bản sao tạm nên hủy được tới khi ghi đè file gốc. CAD: sửa trực tiếp project trong BricsCAD, chưa hủy an toàn được
+            BeginProgress(ProgressTracker.ForImport(Not _excelMode, doBackup), _excelMode, "import",
+                          "Hủy import?" & vbCrLf & "File VBA và thư mục code sẽ không bị thay đổi (bản backup đã tạo vẫn được giữ).")
             AppData.Log("Import started: " & plan.Items.Count & " files into " & file)
             RecentFor(file).Add(file, dir)
 
@@ -1200,6 +1246,7 @@ Namespace Forms
 
             Dim worker As New Thread(
                 Sub()
+                    CancelSource.Current = cancel
                     Dim modified As String = Nothing
                     Dim backup As String = Nothing
                     Dim errText As String = Nothing
@@ -1212,6 +1259,11 @@ Namespace Forms
                             file, IO.Path.Combine(tempDir, "work"), plan.Items, Sub(msg) PostToUi(Sub() Report(msg)),
                             Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))),
                             Function(refs) CBool(Invoke(New Func(Of Boolean)(Function() ConfirmMissingRefs(refs, True)))))
+                        If cancel.Requested Then Throw New HostCancelException("Đã hủy import")
+                    Catch ex As Exception When cancel.Requested
+                        BackupSummary.AppendResult(backup, "Hủy giữa chừng")
+                        PostToUi(Sub() FinishCancel(tempDir, "Đã hủy import"))
+                        Return
                     Catch ex As HostCancelException
                         BackupSummary.AppendResult(backup, "Hủy giữa chừng")
                         PostToUi(Sub() FinishCancel(tempDir, ex.Message))
@@ -1266,6 +1318,26 @@ Namespace Forms
                                    MessageBoxDefaultButton.Button2) = DialogResult.Yes
         End Function
 
+        ''' <summary>Ghi đè file gốc: chép bản mới sang tên tạm cạnh file gốc rồi thay thế bằng File.Replace, nên file gốc không bao giờ bị ghi dở. Không dùng được File.Replace (ví dụ ổ mạng) thì chép đè như trước.</summary>
+        Private Shared Sub ReplaceFileSafely(source As String, target As String)
+            Dim tmp As String = target & ".vbasync_tmp"
+            IO.File.Copy(source, tmp, True)
+            Try
+                IO.File.Replace(tmp, target, Nothing)
+            Catch ex As IOException
+                ' File gốc đang bị khóa: giữ nguyên, báo lỗi
+                Try : IO.File.Delete(tmp) : Catch : End Try
+                Throw
+            Catch ex As Exception
+                Try
+                    AppData.Log("File.Replace failed, falling back to copy: " & ex.Message)
+                    IO.File.Copy(source, target, True)
+                Finally
+                    Try : IO.File.Delete(tmp) : Catch : End Try
+                End Try
+            End Try
+        End Sub
+
         Private Sub FinishImport(file As String, dir As String, tempDir As String, plan As ImportService.Plan,
                                  modified As String, backup As String, errText As String, compile As CompileResult)
             Dim result As String = "Lỗi không xác định"
@@ -1290,7 +1362,7 @@ Namespace Forms
                 End If
 
                 Try
-                    If Not String.Equals(modified, file, StringComparison.OrdinalIgnoreCase) Then IO.File.Copy(modified, file, True)
+                    If Not String.Equals(modified, file, StringComparison.OrdinalIgnoreCase) Then ReplaceFileSafely(modified, file)
                 Catch ex As Exception
                     result = "Lỗi: không ghi được vào file VBA (" & ex.Message & ")"
                     AppData.Log("Could not overwrite the original file: " & ex.Message)

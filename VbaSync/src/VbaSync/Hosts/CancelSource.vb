@@ -1,0 +1,97 @@
+Namespace Hosts
+
+    ''' <summary>
+    ''' Yêu cầu hủy một tác vụ nền (Export, Import Excel, Compare). Luồng nền gán <see cref="Current"/> lúc bắt đầu; các host gọi
+    ''' <see cref="Check"/> ở những điểm an toàn (giữa các component...) và đăng ký tiến trình Excel do VbaSync tạo để có thể dừng khi một lệnh COM chạy quá lâu.
+    ''' </summary>
+    Public NotInheritable Class CancelSource
+
+        <ThreadStatic>
+        Private Shared _current As CancelSource
+
+        Private Class Tracked
+            Public Pid As Integer
+            Public Started As DateTime
+        End Class
+
+        Private ReadOnly _tracked As New List(Of Tracked)()
+        Private ReadOnly _lock As New Object()
+        Private _requested As Boolean
+
+        ''' <summary>Nguồn hủy của tác vụ đang chạy trên luồng hiện tại (Nothing nếu không có).</summary>
+        Public Shared Property Current As CancelSource
+            Get
+                Return _current
+            End Get
+            Set(value As CancelSource)
+                _current = value
+            End Set
+        End Property
+
+        Public ReadOnly Property Requested As Boolean
+            Get
+                SyncLock _lock
+                    Return _requested
+                End SyncLock
+            End Get
+        End Property
+
+        Public Sub Cancel()
+            SyncLock _lock
+                _requested = True
+            End SyncLock
+        End Sub
+
+        ''' <summary>Ném HostCancelException nếu tác vụ trên luồng này đã bị yêu cầu hủy.</summary>
+        Public Shared Sub Check()
+            Dim c As CancelSource = _current
+            If c IsNot Nothing AndAlso c.Requested Then Throw New HostCancelException("Đã hủy")
+        End Sub
+
+        ''' <summary>Ghi nhận tiến trình Excel do VbaSync tạo (kèm giờ bắt đầu để không dừng nhầm tiến trình khác dùng lại PID).</summary>
+        Public Shared Sub RegisterPid(pid As Integer)
+            Dim c As CancelSource = _current
+            If c Is Nothing OrElse pid <= 0 Then Return
+            Dim started As DateTime = DateTime.MinValue
+            Try
+                started = Process.GetProcessById(pid).StartTime
+            Catch
+                Return
+            End Try
+            SyncLock c._lock
+                c._tracked.Add(New Tracked With {.Pid = pid, .Started = started})
+            End SyncLock
+        End Sub
+
+        Public Shared Sub UnregisterPid(pid As Integer)
+            Dim c As CancelSource = _current
+            If c Is Nothing Then Return
+            SyncLock c._lock
+                c._tracked.RemoveAll(Function(t) t.Pid = pid)
+            End SyncLock
+        End Sub
+
+        ''' <summary>Dừng các tiến trình Excel đã đăng ký (chỉ những tiến trình do VbaSync tạo). Gọi khi đã hủy mà lệnh COM vẫn chưa trả về.</summary>
+        Public Function KillRegistered() As Integer
+            Dim list As List(Of Tracked)
+            SyncLock _lock
+                list = New List(Of Tracked)(_tracked)
+            End SyncLock
+            Dim n As Integer = 0
+            For Each t As Tracked In list
+                Try
+                    Dim p As Process = Process.GetProcessById(t.Pid)
+                    If p.StartTime = t.Started AndAlso String.Equals(p.ProcessName, "EXCEL", StringComparison.OrdinalIgnoreCase) Then
+                        p.Kill()
+                        n += 1
+                        Core.AppData.Log("Cancel: stopped EXCEL.EXE (PID " & t.Pid & ") started by VbaSync")
+                    End If
+                Catch
+                End Try
+            Next
+            Return n
+        End Function
+
+    End Class
+
+End Namespace

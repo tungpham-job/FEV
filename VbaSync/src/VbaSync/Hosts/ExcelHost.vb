@@ -94,12 +94,14 @@ Namespace Hosts
                     Throw New HostException("Không khởi tạo được Excel. Máy đã cài Excel chưa?" & vbCrLf & ex.Message)
                 End Try
                 pid = GetPid(xl)
+                CancelSource.RegisterPid(pid)
 
                 xl.Visible = False
                 xl.DisplayAlerts = False
                 xl.AutomationSecurity = msoAutomationSecurityForceDisable
                 xl.EnableEvents = False
 
+                CancelSource.Check()
                 progress("Đang mở file (chỉ đọc)")
                 Try
                     wbs = xl.Workbooks
@@ -134,6 +136,7 @@ Namespace Hosts
                 comps = proj.VBComponents
                 Dim count As Integer = CInt(comps.Count)
                 For i As Integer = 1 To count
+                    CancelSource.Check()
                     Dim comp As Object = comps.Item(i)
                     Try
                         Dim name As String = CStr(comp.Name)
@@ -200,12 +203,14 @@ Namespace Hosts
                     Throw New HostException("Không khởi tạo được Excel. Máy đã cài Excel chưa?" & vbCrLf & ex.Message)
                 End Try
                 pid = GetPid(xl)
+                CancelSource.RegisterPid(pid)
 
                 xl.Visible = False
                 xl.DisplayAlerts = False
                 xl.AutomationSecurity = msoAutomationSecurityForceDisable
                 xl.EnableEvents = False
 
+                CancelSource.Check()
                 progress("Đang mở bản sao tạm của file")
                 Try
                     wbs = xl.Workbooks
@@ -235,6 +240,7 @@ Namespace Hosts
 
                 comps = proj.VBComponents
                 For i As Integer = 0 To items.Count - 1
+                    CancelSource.Check()
                     Dim item As ImportItem = items(i)
                     progress("Đang import " & item.Name & " (" & (i + 1) & "/" & items.Count & ")")
                     If item.IsDocument Then
@@ -244,10 +250,12 @@ Namespace Hosts
                     End If
                 Next
 
+                CancelSource.Check()
                 progress("Đang compile")
                 _LastCompile = VbeCompiler.Compile(xl.VBE, proj, pid, True)
                 Core.AppData.Log("Compile: " & If(_LastCompile.Ran, If(_LastCompile.HasError, "errors: " & _LastCompile.Message.Replace(vbCrLf, " ") & " @ " & _LastCompile.Location.Replace(vbCrLf, " "), "OK"), "not run: " & _LastCompile.Note))
 
+                CancelSource.Check()
                 progress("Đang lưu")
                 wb.Save()
             Catch ex As HostException
@@ -409,6 +417,7 @@ Namespace Hosts
             GC.WaitForPendingFinalizers()
             GC.Collect()
 
+            CancelSource.UnregisterPid(pid)
             ' Chỉ đụng tới đúng tiến trình Excel do tool tạo
             If pid > 0 Then
                 Try

@@ -183,7 +183,9 @@ Namespace Core
             End If
             ' .xlsx không có VBA: không mở Excel, chỉ so nội dung workbook
             Dim a As Side = If(HasVba(fileA), ReadSide(fileA, "A", progress, passwordProvider, openPw), New Side())
+            Hosts.CancelSource.Check()
             Dim b As Side = If(HasVba(fileB), ReadSide(fileB, "B", progress, passwordProvider, openPw), New Side())
+            Hosts.CancelSource.Check()
 
             Dim names As New List(Of String)(a.Order)
             For Each n As String In b.Order
@@ -212,7 +214,9 @@ Namespace Core
                 ' Một bên là .xls hoặc đặt mật khẩu mở: cả hai đều qua Excel (lưu thành .xlsm tạm) để so cùng một cách
                 Dim convert As Boolean = Not (ReadsDirectly(fileA) AndAlso ReadsDirectly(fileB))
                 Dim pa As List(Of WorkbookPart) = ReadWorkbook(fileA, "A", progress, openPw, convert)
+                Hosts.CancelSource.Check()
                 Dim pb As List(Of WorkbookPart) = ReadWorkbook(fileB, "B", progress, openPw, convert)
+                Hosts.CancelSource.Check()
                 AddWorkbookItems(result, pa, pb)
             End If
             Return result

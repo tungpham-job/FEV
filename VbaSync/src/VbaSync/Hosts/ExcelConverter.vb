@@ -33,10 +33,12 @@ Namespace Hosts
                     Throw New HostException("Không khởi tạo được Excel. Máy đã cài Excel chưa?" & vbCrLf & ex.Message)
                 End Try
                 pid = ExcelHost.GetPid(xl)
+                CancelSource.RegisterPid(pid)
                 xl.Visible = False
                 xl.DisplayAlerts = False
                 xl.AutomationSecurity = 3
                 xl.EnableEvents = False
+                CancelSource.Check()
                 progress("Đang mở file (chỉ đọc)")
                 wbs = xl.Workbooks
                 wb = ExcelHost.OpenWorkbook(wbs, filePath, openPassword, progress)
