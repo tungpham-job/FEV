@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Mockup: thông báo Check for Update</title>
+<style>
+body{font-family:"Segoe UI",sans-serif;background:#e4e7ea;margin:20px;color:#1f2937;font-size:13px}
+h2{font-size:15px;margin:24px 0 4px}.note{font-size:12px;color:#5b6670;margin:0 0 10px;max-width:800px;line-height:1.5}
+.row{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.cap{font-size:12px;font-weight:600;margin-bottom:6px}
+.dlg{width:470px;background:#fff;border:1px solid #9aa3ad;border-radius:8px;box-shadow:0 4px 16px #0003;overflow:hidden}
+.tb{height:30px;line-height:30px;padding:0 10px 0 12px;font-size:12px;display:flex;justify-content:space-between;background:#fff}
+.tb span:last-child{color:#555;font-size:16px}
+.body{display:flex;gap:16px;padding:18px 22px 20px 22px;min-height:70px}
+.ic{flex:none;width:32px;height:32px;border-radius:16px;background:#1f4e9c;color:#fff;font-weight:700;text-align:center;line-height:32px;font-family:serif;font-size:19px}
+.q{background:#1f4e9c}
+.txt{font-size:13.5px;line-height:1.55;padding-top:3px}
+.bar{background:#f0f1f3;padding:12px 16px;display:flex;justify-content:flex-end;gap:10px}
+.b{height:34px;line-height:32px;min-width:96px;text-align:center;border-radius:6px;box-sizing:border-box;border:1px solid #c5cad3;background:#fff;font-size:13px}
+.g{background:#1b7a4a;border-color:#1b7a4a;color:#fff;font-weight:700}
+.arrow{align-self:center;font-size:26px;color:#6b7280}
+.mut{color:#6b7280}.rec{outline:2px dashed #f59e0b;outline-offset:5px}
+</style></head><body>
+<p class="note">Hộp thoại có dạng như hộp thoại hiện có của VbaSync (tiêu đề "Check for Update", biểu tượng xanh, nút xanh lá). Chỉ nội dung và số dòng thay đổi.</p>
+
+<h2>1. Hộp thoại "Có bản mới" (hỏi xác nhận): tách thành 3 dòng</h2>
+<p class="note">Câu "Tải về và cập nhật?" tách riêng một dòng; câu "Ứng dụng sẽ tự khởi động lại..." xuống dòng thứ ba. Nút Có / Không giữ nguyên.</p>
+<div class="row">
+ <div><div class="cap">Hiện tại (2 dòng, dòng 2 dài bị bẻ tự động)</div>
+  <div class="dlg"><div class="tb"><span>Check for Update</span><span>×</span></div>
+   <div class="body"><div class="ic q">?</div><div class="txt">Có bản mới 1.20.1 (hiện tại 1.20.0).<br>Tải về và cập nhật? Ứng dụng sẽ tự khởi động lại, thay đổi chưa lưu trong Cài đặt sẽ mất.</div></div>
+   <div class="bar"><div class="b g">Có</div><div class="b">Không</div></div></div></div>
+ <div class="arrow">→</div>
+ <div><div class="cap">Sau khi sửa (3 dòng)</div>
+  <div class="dlg rec"><div class="tb"><span>Check for Update</span><span>×</span></div>
+   <div class="body"><div class="ic q">?</div><div class="txt">Có bản mới 1.20.1 (hiện tại 1.20.0).<br>Tải về và cập nhật?<br>Ứng dụng sẽ tự khởi động lại, thay đổi chưa lưu trong Cài đặt sẽ mất.</div></div>
+   <div class="bar"><div class="b g">Có</div><div class="b">Không</div></div></div></div>
+</div>
+
+<h2>2. Hộp thoại mới: hiện sau khi cập nhật xong và ứng dụng đã khởi động lại</h2>
+<p class="note">Hiện một lần, ngay khi cửa sổ chính của bản mới đã hiện ra (không chặn lúc khởi động). Chỉ hiện khi ứng dụng được khởi động bởi chính quá trình cập nhật; mở VbaSync bình thường thì không hiện. Số phiên bản là số của bản vừa cập nhật (ví dụ 1.20.1 nếu bạn cập nhật từ 1.20.0 lên 1.20.1). Nút OK xanh lá, một nút duy nhất.</p>
+<div class="row">
+ <div><div class="cap">Tiếng Việt</div>
+  <div class="dlg rec"><div class="tb"><span>Check for Update</span><span>×</span></div>
+   <div class="body"><div class="ic">i</div><div class="txt">Bạn đã cập nhật bản mới nhất (Version 1.20.1).</div></div>
+   <div class="bar"><div class="b g">OK</div></div></div></div>
+ <div><div class="cap">日本語 (bản dịch tôi đề xuất)</div>
+  <div class="dlg"><div class="tb"><span>Check for Update</span><span>×</span></div>
+   <div class="body"><div class="ic">i</div><div class="txt">最新版に更新しました（Version 1.20.1）。</div></div>
+   <div class="bar"><div class="b g">OK</div></div></div></div>
+</div>
+
+<p class="note" style="margin-top:18px"><b>Lưu ý để bạn xác nhận:</b><br>
+• Trong yêu cầu bạn gõ "cập nhât" (dấu mũ ở chữ "nhật" thiếu dấu nặng). Tôi sửa thành <b>"cập nhật"</b>. Nếu bạn muốn giữ nguyên chữ gốc, hãy nói rõ.<br>
+• Số trong ví dụ yêu cầu là 1.20.0; trong thực tế số này sẽ là phiên bản đang chạy sau khi cập nhật (số của bản mới), nên tôi minh họa bằng 1.20.1.<br>
+• Thông báo 2 dùng tiêu đề "Check for Update" như các hộp thoại khác của chức năng này.<br>
+• Chưa kiểm chứng: cách hộp thoại hiển thị thật trong VbaSync (mockup chỉ mô phỏng), và việc bản mới khởi động rồi hiện thông báo (sẽ thử sau khi sửa).</p>
+</body></html>

@@ -701,7 +701,8 @@ Namespace Forms
                 Return
             End If
             Dim ask As String = "Có bản mới " & info.Version.ToString() & " (hiện tại " & AppInfo.VersionText() & ")." & vbCrLf &
-                                "Tải về và cập nhật? Ứng dụng sẽ tự khởi động lại, thay đổi chưa lưu trong Cài đặt sẽ mất."
+                                "Tải về và cập nhật?" & vbCrLf &
+                                "Ứng dụng sẽ tự khởi động lại, thay đổi chưa lưu trong Cài đặt sẽ mất."
             If MessageDialog.Show(Me, ask, UpdateCaption, MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then
                 _updating = False
                 Return

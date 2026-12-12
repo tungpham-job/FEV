@@ -546,8 +546,9 @@ Namespace Core
             Add("Không kiểm tra được bản mới:" & vbCrLf & "{0}", "最新版を確認できませんでした：" & vbCrLf & "{0}")
             Add("Chưa có bản phát hành hợp lệ trên GitHub Releases.", "GitHub Releases に有効なリリースがまだありません。")
             Add("Bạn đang dùng bản mới nhất (Version {0}).", "最新版をご利用中です（Version {0}）。")
-            Add("Có bản mới {0} (hiện tại {1})." & vbCrLf & "Tải về và cập nhật? Ứng dụng sẽ tự khởi động lại, thay đổi chưa lưu trong Cài đặt sẽ mất.",
-                "新しいバージョン {0} があります（現在 {1}）。" & vbCrLf & "ダウンロードして更新しますか？アプリは自動的に再起動し、設定の未保存の変更は失われます。")
+            Add("Có bản mới {0} (hiện tại {1})." & vbCrLf & "Tải về và cập nhật?" & vbCrLf & "Ứng dụng sẽ tự khởi động lại, thay đổi chưa lưu trong Cài đặt sẽ mất.",
+                "新しいバージョン {0} があります（現在 {1}）。" & vbCrLf & "ダウンロードして更新しますか？" & vbCrLf & "アプリは自動的に再起動し、設定の未保存の変更は失われます。")
+            Add("Bạn đã cập nhật bản mới nhất (Version {0}).", "最新版に更新しました（Version {0}）。")
             Add("Không ghi được vào thư mục chứa ứng dụng nên không thể cập nhật:" & vbCrLf & "{0}", "アプリのフォルダーに書き込めないため更新できません：" & vbCrLf & "{0}")
             Add("Cập nhật không thành công, ứng dụng cũ vẫn được giữ nguyên:" & vbCrLf & "{0}", "更新に失敗しました。元のアプリはそのまま残っています：" & vbCrLf & "{0}")
             Add("Xem trước", "プレビュー")

@@ -203,3 +203,4 @@ Chưa tự test được (lý do):
 - [ ] v1.20.3: chế độ Tối: Làm mới (F5), So sánh (F5), Xem khác biệt, Xuất HTML (khi bật), Lưu trong Cài đặt cùng màu xanh lá với nút OK; nút chưa bật vẫn xám.
 - [ ] v1.20.4: Làm mới (F5) ở tab Sync và cửa sổ so sánh: không tô nền, viền và chữ xanh lá, cả Sáng và Tối; rê chuột/nhấn có phủ nhẹ; khi bị tắt thì mờ; icon ↻ trong cửa sổ so sánh vẫn đúng chỗ; chữ xanh đọc rõ trên nền Tối.
 - [ ] v1.20.5: Làm mới (F5), Xem khác biệt, Xuất HTML ở tab Sync, tab Compare và cửa sổ so sánh: không tô nền, viền và chữ xanh (Sáng #166A3F, Tối #4CC38A); Xem khác biệt/Xuất HTML khi chưa bật vẫn là nút thường xám, khi bật đổi sang viền xanh; rê chuột và nhấn có phủ nhẹ; icon ↻ đúng chỗ; So sánh (F5) và Lưu vẫn xanh đặc.
+- [ ] v1.20.6: Check for Update: hộp thoại có bản mới hiện 3 dòng; bấm Có, sau khi ứng dụng khởi động lại hiện đúng một lần `Bạn đã cập nhật bản mới nhất (Version x)` (x = số bản mới); mở VbaSync bình thường không hiện; thử tiếng Nhật.

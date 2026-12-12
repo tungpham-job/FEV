@@ -11,9 +11,9 @@ Nút chữ xanh "Check for Update" ở chân cửa sổ Cài đặt (v1.20.0). C
 ## Luồng chạy
 1. Bấm chữ: hỏi GitHub ở luồng nền (chữ đổi thành "Checking..."). Lỗi mạng hoặc dữ liệu hỏng thì hiện thông báo lỗi.
 2. So số phiên bản (3 số) với bản đang chạy. Không có bản mới thì báo đang dùng bản mới nhất.
-3. Có bản mới thì hỏi Có/Không (nhắc thay đổi chưa lưu trong Cài đặt sẽ mất). Có thì kiểm tra thư mục chứa exe ghi được, tải về `VbaSync.exe.new` cạnh exe (chữ hiện "Downloading n%").
+3. Có bản mới thì hỏi Có/Không, nội dung 3 dòng: `Có bản mới x (hiện tại y).` / `Tải về và cập nhật?` / `Ứng dụng sẽ tự khởi động lại, thay đổi chưa lưu trong Cài đặt sẽ mất.` Có thì kiểm tra thư mục chứa exe ghi được, tải về `VbaSync.exe.new` cạnh exe (chữ hiện "Downloading n%").
 4. Kiểm tra toàn vẹn, bất kỳ lỗi nào thì xóa file tạm và dừng: đúng kích thước, đúng SHA-256, đầu file là `MZ`, `FileVersion` trong file khớp tag.
-5. Thay exe: đổi tên `VbaSync.exe` đang chạy thành `VbaSync.exe.bak` (Windows cho đổi tên exe đang chạy), đổi `.new` thành `VbaSync.exe`, chạy bản mới với tham số `--updated`. Bản mới còn sống sau 4 giây thì app cũ thoát.
+5. Thay exe: đổi tên `VbaSync.exe` đang chạy thành `VbaSync.exe.bak` (Windows cho đổi tên exe đang chạy), đổi `.new` thành `VbaSync.exe`, chạy bản mới với tham số `--updated`. Bản mới còn sống sau 4 giây thì app cũ thoát. Bản mới thấy tham số `--updated` thì hiện một lần `Bạn đã cập nhật bản mới nhất (Version x).` sau khi cửa sổ chính hiện (`MainForm.OnShown`).
 6. Rollback: đổi tên lỗi, không chạy được bản mới, hoặc bản mới thoát trong 4 giây thì xóa bản mới, đổi `.bak` về `VbaSync.exe`, báo lỗi, app cũ vẫn chạy. `VbaSync.exe.bak` được giữ lại sau khi cập nhật thành công, dùng để quay về thủ công (đổi tên lại), bị ghi đè ở lần cập nhật sau.
 
 ## An toàn

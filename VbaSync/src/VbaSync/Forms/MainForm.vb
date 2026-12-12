@@ -1494,6 +1494,14 @@ Namespace Forms
                                        ResetColumnWeights()
                                        _grid.Invalidate()
                                    End Sub))
+            ' Khởi động lại sau Check for Update (tham số --updated): báo đã cập nhật một lần
+            If Array.IndexOf(Environment.GetCommandLineArgs(), "--updated") >= 0 Then
+                BeginInvoke(New Action(Sub()
+                                           AppData.Log("Started after update: " & AppInfo.VersionText())
+                                           MessageDialog.Show(Me, "Bạn đã cập nhật bản mới nhất (Version " & AppInfo.VersionText() & ").",
+                                                              "Check for Update", MessageBoxButtons.OK, MessageBoxIcon.Information)
+                                       End Sub))
+            End If
         End Sub
 
         Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
