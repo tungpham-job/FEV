@@ -676,6 +676,10 @@ Namespace Core
             Dim x As New XDocument(doc)
             Dim root As XElement = x.Root
             root.Attributes().Where(Function(a) a.IsNamespaceDeclaration OrElse a.Name.LocalName = "Ignorable").Remove()
+            For Each ex As XElement In root.Elements(NsMain + "extLst").Elements(NsMain + "ext").ToList()
+                ex.Elements().Where(Function(k) k.Name.LocalName = "conditionalFormattings" OrElse k.Name.LocalName = "dataValidations" OrElse k.Name.LocalName = "sparklineGroups").ToList().ForEach(Sub(k) k.Remove())
+                If Not ex.HasElements Then ex.Remove()
+            Next
             ' Đã đọc cụ thể ở phần "Định dạng" (hàng, cột, ô gộp, khung nhìn, in ấn, bảo vệ, định dạng từng ô) nên không đưa vào mã băm nữa
             For Each tag As String In {"sheetPr", "sheetFormatPr", "cols", "mergeCells", "sheetViews", "printOptions", "pageMargins", "pageSetup",
                                        "headerFooter", "rowBreaks", "colBreaks", "sheetProtection", "protectedRanges", "phoneticPr", "ignoredErrors", "sheetData",
@@ -1176,7 +1180,41 @@ Namespace Core
                         CollectSub(entries, r.Target, "comments", buckets, sheetName, used)
                     Case "drawing"
                         ReadDrawing(entries, r.Target, used, lines, buckets, sheetName)
+                    Case "vmlDrawing"
+                        ReadVml(entries, r.Target, used, lines, buckets, sheetName)
+                    Case "threadedComment"
+                        Dim thd As XDocument = LoadXml(entries, r.Target, used)
+                        If thd Is Nothing Then Continue For
+                        For Each tc As XElement In thd.Root.Elements().Where(Function(x) x.Name.LocalName = "threadedComment")
+                            Dim tx As XElement = LocalKid(tc, "text")
+                            lines.Add("Ghi chú chuỗi " & CStr(tc.Attribute("ref")) & " (người " & CStr(tc.Attribute("personId")) & ", " & CStr(tc.Attribute("dT")) &
+                                      If(CStr(tc.Attribute("parentId")) IsNot Nothing, ", trả lời", "") & If(IsTrue(CStr(tc.Attribute("done"))), ", đã xong", "") & ") : " & Quote(If(tx Is Nothing, "", tx.Value)))
+                        Next
+                        CollectSub(entries, r.Target, "threadedComment", buckets, sheetName, used)
+                    Case "pivotTable"
+                        ReadPivot(entries, r.Target, used, dxfs, lines, buckets, sheetName)
+                    Case "slicer"
+                        Dim sd As XDocument = LoadXml(entries, r.Target, used)
+                        If sd Is Nothing Then Continue For
+                        For Each sl As XElement In sd.Root.Elements()
+                            lines.Add("Slicer : " & Flat(sl))
+                        Next
+                        CollectSub(entries, r.Target, "slicer", buckets, sheetName, used)
                 End Select
+            Next
+            For Each ex As XElement In root.Elements(NsMain + "extLst").Elements(NsMain + "ext")
+                For Each k As XElement In ex.Elements().ToList()
+                    Dim ln As String = k.Name.LocalName
+                    If ln = "conditionalFormattings" OrElse ln = "dataValidations" OrElse ln = "sparklineGroups" Then
+                        For Each item As XElement In k.Elements()
+                            Dim cp As New XElement(item)
+                            For Each rr As XElement In cp.Descendants().Where(Function(x) x.Name.LocalName = "cfRule")
+                                rr.SetAttributeValue("id", Nothing)
+                            Next
+                            lines.Add("Mở rộng (" & ln & ") : " & Flat(cp))
+                        Next
+                    End If
+                Next
             Next
             lines.Sort(StringComparer.Ordinal)
             For Each l As String In lines
@@ -1297,6 +1335,84 @@ Namespace Core
             Next
             Return sb.ToString()
         End Function
+
+        ''' <summary>VML của sheet: hộp ghi chú, control biểu mẫu (nút, checkbox, danh sách...: macro gán, ô liên kết) và hình xem trước ActiveX; mỗi hình một dòng.</summary>
+        Private Shared Sub ReadVml(entries As Dictionary(Of String, ZipArchiveEntry), part As String, used As HashSet(Of String), lines As List(Of String),
+                                   buckets As SortedDictionary(Of String, List(Of String)), sheetName As String)
+            Dim vd As XDocument = Nothing
+            Try
+                vd = LoadXml(entries, part, used)
+            Catch ex As Exception
+                vd = Nothing
+            End Try
+            If vd Is Nothing Then
+                Collect(entries, part, sheetName & " · vmlDrawing", buckets, used, False)
+                Return
+            End If
+            For Each r In GetRels(entries, part, used)
+                If Not r.External Then Collect(entries, r.Target, sheetName & " · vmlDrawing", buckets, used, True)
+            Next
+            For Each sh As XElement In vd.Root.Descendants().Where(Function(x) x.Name.LocalName = "shape")
+                Dim cd As XElement = LocalKid(sh, "ClientData")
+                Dim sbl As New StringBuilder("Hình VML")
+                If cd IsNot Nothing Then
+                    sbl.Append(" [").Append(CStr(cd.Attribute("ObjectType"))).Append("]")
+                    For Each k As XElement In cd.Elements()
+                        Select Case k.Name.LocalName
+                            Case "Anchor", "Row", "Column", "FmlaMacro", "FmlaLink", "FmlaRange", "FmlaGroup", "Checked", "Min", "Max", "Inc", "Page", "Val", "Sel",
+                                 "Dx", "SelType", "MultiSel", "LCT", "Visible", "AutoFill", "AutoLine", "Locked", "LockText", "PrintObject", "Disabled", "DropLines", "NoThreeD"
+                                sbl.Append(" ").Append(k.Name.LocalName).Append("=").Append(k.Value.Trim().Replace(vbCr, "").Replace(vbLf, ""))
+                        End Select
+                    Next
+                End If
+                Dim tb As XElement = LocalKid(sh, "textbox")
+                If tb IsNot Nothing Then
+                    Dim txt As String = tb.Value.Trim()
+                    If txt.Length > 0 Then sbl.Append(" chữ ").Append(Quote(txt))
+                End If
+                Dim norm As New XElement(sh)
+                For Each x As XElement In norm.Descendants().Where(Function(q) q.Name.LocalName = "imagedata").ToList()
+                    x.Remove()
+                Next
+                norm.Attributes().Where(Function(a) a.Name.LocalName = "id" OrElse a.Name.LocalName = "spid" OrElse a.Name.LocalName = "relid").Remove()
+                StripIds(norm)
+                sbl.Append(" · chi tiết ").Append(OpaqueText(Regex.Replace(norm.ToString(SaveOptions.DisableFormatting), "z-index:\d+;?", "")))
+                lines.Add(sbl.ToString())
+            Next
+        End Sub
+
+        ''' <summary>Pivot table: định nghĩa (bỏ số phiên bản và mã cache) và nguồn/trường của pivot cache.</summary>
+        Private Shared Sub ReadPivot(entries As Dictionary(Of String, ZipArchiveEntry), part As String, used As HashSet(Of String), dxfs As List(Of String),
+                                     lines As List(Of String), buckets As SortedDictionary(Of String, List(Of String)), sheetName As String)
+            Dim pd As XDocument = LoadXml(entries, part, used)
+            If pd Is Nothing Then Return
+            Dim copy As XElement = WithDxf(pd.Root, dxfs)
+            For Each a As String In {"cacheId", "createdVersion", "updatedVersion", "minRefreshableVersion", "refreshedVersion"}
+                copy.SetAttributeValue(a, Nothing)
+            Next
+            lines.Add("Pivot : " & Flat(copy))
+            For Each r In GetRels(entries, part, used)
+                If r.External OrElse Not entries.ContainsKey(r.Target) Then Continue For
+                If r.TypeShort = "pivotCacheDefinition" Then
+                    Dim cdoc As XDocument = LoadXml(entries, r.Target, used)
+                    If cdoc Is Nothing Then Continue For
+                    Dim sbl As New StringBuilder("Pivot cache : ")
+                    Dim src As XElement = LocalKid(cdoc.Root, "cacheSource")
+                    If src IsNot Nothing Then sbl.Append(Flat(src))
+                    Dim cf As XElement = LocalKid(cdoc.Root, "cacheFields")
+                    If cf IsNot Nothing Then sbl.Append(" · trường ").Append(String.Join(", ", cf.Elements().Select(Function(x) CStr(x.Attribute("name")))))
+                    sbl.Append(" · recordCount=").Append(CStr(cdoc.Root.Attribute("recordCount")))
+                    For Each cr In GetRels(entries, r.Target, used)
+                        If cr.External OrElse Not entries.ContainsKey(cr.Target) Then Continue For
+                        used.Add(cr.Target)
+                        If cr.TypeShort = "pivotCacheRecords" Then sbl.Append(" · dữ liệu ").Append(NormalizedHash(entries, cr.Target))
+                    Next
+                    lines.Add(sbl.ToString())
+                Else
+                    Collect(entries, r.Target, sheetName & " · pivotTable (phần phụ)", buckets, used, False)
+                End If
+            Next
+        End Sub
 
         ' ---------------- Tiện ích ----------------
         Private Shared Function LoadXml(entries As Dictionary(Of String, ZipArchiveEntry), path As String, used As HashSet(Of String)) As XDocument
