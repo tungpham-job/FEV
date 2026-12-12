@@ -146,6 +146,7 @@ Namespace Forms
             lnkUpdate.Cursor = Cursors.Hand
             lnkUpdate.Top = reset.Top + (reset.Height - lnkUpdate.Height) \ 2
             Controls.Add(lnkUpdate)
+            AddHandler lnkUpdate.Click, Sub() CheckForUpdate(lnkUpdate)
             Dim save As RoundButton = NewButton("Lưu", ButtonKind.Dark)
             Dim cancel As RoundButton = NewButton("Hủy")
             save.Width = Math.Max(save.Width, 80)
@@ -650,6 +651,97 @@ Namespace Forms
             Next
             menu.Show(_dropSize, New Point(0, _dropSize.Height + 2))
         End Sub
+
+#Region "Check for Update"
+
+        Private _updating As Boolean
+        Private Const UpdateCaption As String = "Check for Update"
+
+        Private Sub Post(a As Action)
+            Try
+                If Not IsDisposed AndAlso IsHandleCreated Then BeginInvoke(a)
+            Catch
+            End Try
+        End Sub
+
+        ''' <summary>Bấm "Check for Update": hỏi GitHub Releases ở luồng nền, báo kết quả, nếu có bản mới và được xác nhận thì tải, kiểm tra, thay exe và khởi động lại.</summary>
+        Private Sub CheckForUpdate(lnk As Label)
+            If _updating Then Return
+            _updating = True
+            Dim oldText As String = lnk.Text
+            lnk.Text = "Checking..."
+            Threading.Tasks.Task.Run(Sub()
+                                         Dim info As UpdateInfo = Nothing
+                                         Dim err As String = Nothing
+                                         Try
+                                             info = UpdateService.FetchLatest()
+                                         Catch ex As Exception
+                                             err = ex.Message
+                                         End Try
+                                         Post(Sub() OnUpdateChecked(lnk, oldText, info, err))
+                                     End Sub)
+        End Sub
+
+        Private Sub OnUpdateChecked(lnk As Label, oldText As String, info As UpdateInfo, err As String)
+            lnk.Text = oldText
+            If err IsNot Nothing Then
+                AppData.Log("Update check failed: " & err)
+                _updating = False
+                MessageDialog.Show(Me, "Không kiểm tra được bản mới:" & vbCrLf & err, UpdateCaption, MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Return
+            End If
+            If info Is Nothing Then
+                _updating = False
+                MessageDialog.Show(Me, "Chưa có bản phát hành hợp lệ trên GitHub Releases.", UpdateCaption, MessageBoxButtons.OK, MessageBoxIcon.Information)
+                Return
+            End If
+            If Not UpdateService.IsNewer(info) Then
+                _updating = False
+                MessageDialog.Show(Me, "Bạn đang dùng bản mới nhất (Version " & AppInfo.VersionText() & ").", UpdateCaption, MessageBoxButtons.OK, MessageBoxIcon.Information)
+                Return
+            End If
+            Dim ask As String = "Có bản mới " & info.Version.ToString() & " (hiện tại " & AppInfo.VersionText() & ")." & vbCrLf &
+                                "Tải về và cập nhật? Ứng dụng sẽ tự khởi động lại, thay đổi chưa lưu trong Cài đặt sẽ mất."
+            If MessageDialog.Show(Me, ask, UpdateCaption, MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then
+                _updating = False
+                Return
+            End If
+            Dim exe As String = Application.ExecutablePath
+            If Not UpdateService.CanWriteDir(IO.Path.GetDirectoryName(exe)) Then
+                _updating = False
+                MessageDialog.Show(Me, "Không ghi được vào thư mục chứa ứng dụng nên không thể cập nhật:" & vbCrLf & IO.Path.GetDirectoryName(exe), UpdateCaption, MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Return
+            End If
+            Enabled = False
+            Threading.Tasks.Task.Run(Sub() DownloadAndInstall(lnk, oldText, info, exe))
+        End Sub
+
+        Private Sub DownloadAndInstall(lnk As Label, oldText As String, info As UpdateInfo, exe As String)
+            Dim tmp As String = exe & ".new"
+            Dim err As String = Nothing
+            Dim ok As Boolean = False
+            Try
+                UpdateService.DownloadAndVerify(info, tmp, Sub(p As Integer) Post(Sub() lnk.Text = "Downloading " & p & "%"))
+                Post(Sub() lnk.Text = "Installing...")
+                ok = UpdateService.Install(exe, tmp, err)
+            Catch ex As Exception
+                err = ex.Message
+            End Try
+            Post(Sub()
+                     lnk.Text = oldText
+                     If ok Then
+                         AppData.Log("Updated " & AppInfo.VersionText() & " -> " & info.Version.ToString())
+                         Application.Exit()
+                     Else
+                         AppData.Log("Update failed: " & err)
+                         Enabled = True
+                         _updating = False
+                         MessageDialog.Show(Me, "Cập nhật không thành công, ứng dụng cũ vẫn được giữ nguyên:" & vbCrLf & err, UpdateCaption, MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                     End If
+                 End Sub)
+        End Sub
+
+#End Region
 
         Private Sub ResetAll()
             If MessageDialog.Show(Me, "Đưa mọi cài đặt (tone màu, ngôn ngữ, màu code, font, số bản backup, lịch sử gần đây) về mặc định?" & vbCrLf &

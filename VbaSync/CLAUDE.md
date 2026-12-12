@@ -1,4 +1,4 @@
-﻿# VBA Export / Import Tool
+# VBA Export / Import Tool
 
 Ứng dụng Windows để export code VBA ra file text, sửa bên ngoài (Claude Code), so sánh và import ngược lại.
 Hỗ trợ Excel (`.xlsm`, `.xlam`) trước, CAD VBA (`.dvb`) sau.
@@ -36,6 +36,7 @@ VbaSync/
 - compare.md: đọc khi sửa cửa sổ so sánh (`CompareForm`, `DiffView`), tab Compare, Find, Xuất HTML, thuật toán diff.
 - compare-options.md: đọc khi sửa Tùy chọn so sánh (đối tượng, mục Bỏ qua, dòng chú thích) của tab Compare.
 - syntax-highlight.md: đọc khi thêm/sửa tô màu cú pháp (`CodeLexer`, `VbaHighlighter`), file text mới (`.py .js ...`).
+- auto-update.md: đọc khi sửa `Check for Update` (`UpdateService`), quy ước tag/asset GitHub Releases, `build_release.bat`.
 - settings.md: đọc khi sửa Cài đặt, tone Sáng/Tối, ngôn ngữ Nhật (`Loc.vb`), Giao diện code.
 - frx-layout.md: đọc khi sửa so sánh giao diện UserForm từ `.frx` (`FrxLayout`, `FrxComctl`).
 - workbook-compare.md: đọc khi sửa so nội dung workbook Excel (`XlsxReader`), `.xls`, file đặt mật khẩu mở.

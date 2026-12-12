@@ -53,6 +53,9 @@ if errorlevel 1 (
 if exist release\DiffPlex.dll del release\DiffPlex.dll
 if exist release\VbaSync.pdb del release\VbaSync.pdb
 
+REM SHA-256 de Check for Update kiem tra toan ven
+powershell -NoProfile -Command "(Get-FileHash 'release\VbaSync.exe' -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii 'release\VbaSync.exe.sha256'"
+
 echo.
 echo Xong. Ban phat hanh: release\VbaSync.exe
 dir /b release
