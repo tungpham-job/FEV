@@ -617,7 +617,7 @@ Namespace Forms
         End Sub
         ''' <summary>Bộ lọc hộp thoại chọn file: tất cả loại hỗ trợ, file VBA, file text, mọi file.</summary>
         Private Shared Function FileFilter() As String
-            Const vba As String = "*.xlsm;*.xlam;*.xlsx;*.dvb"
+            Const vba As String = "*.xlsm;*.xlam;*.xlsx;*.xls;*.dvb"
             Dim txt As String = CompareService.TextPattern()
             Return Loc.T("File hỗ trợ") & " (" & vba & ";" & txt & ")|" & vba & ";" & txt & "|" &
                    Loc.T("File VBA") & " (" & vba & ")|" & vba & "|" &
@@ -680,12 +680,12 @@ Namespace Forms
             If Not CompareService.IsDir(items(0)) Then
                 For Each p As String In items
                     If Not CompareService.IsSupported(p) Then
-                        SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .xlsx, .dvb và file text (txt, csv, bas, lsp, json...)", True)
+                        SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .xlsx, .xls, .dvb và file text (txt, csv, bas, lsp, json...)", True)
                         Return
                     End If
                 Next
                 If Not CompareService.Compatible(items(0), items(1)) Then
-                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx), .dvb, hoặc file text cùng đuôi", True)
+                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx/.xls), .dvb, hoặc file text cùng đuôi", True)
                     Return
                 End If
             End If
@@ -723,11 +723,11 @@ Namespace Forms
             End If
             If Not CompareService.IsDir(path) Then
                 If Not CompareService.IsSupported(path) Then
-                    SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .xlsx, .dvb và file text (txt, csv, bas, lsp, json...)", True)
+                    SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .xlsx, .xls, .dvb và file text (txt, csv, bas, lsp, json...)", True)
                     Return
                 End If
                 If other.Length > 0 AndAlso Not CompareService.Compatible(path, other) Then
-                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx), .dvb, hoặc file text cùng đuôi", True)
+                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx/.xls), .dvb, hoặc file text cùng đuôi", True)
                     Return
                 End If
             End If
@@ -759,10 +759,10 @@ Namespace Forms
 
 #Region "So sánh"
 
-        Private Function AskPassword(file As String, attempt As Integer) As String
+        Private Function AskPassword(file As String, attempt As Integer, Optional forFile As Boolean = False) As String
             Dim owner As Form = FindForm()
             owner?.Activate()
-            Using dlg As New PasswordForm(IO.Path.GetFileName(file), attempt, 3, If(String.Equals(file, _fileA, StringComparison.OrdinalIgnoreCase), "A", "B"))
+            Using dlg As New PasswordForm(IO.Path.GetFileName(file), attempt, 3, If(String.Equals(file, _fileA, StringComparison.OrdinalIgnoreCase), "A", "B"), forFile)
                 If dlg.ShowDialog(owner) = DialogResult.OK Then Return dlg.Password
                 Return Nothing
             End Using
@@ -792,7 +792,8 @@ Namespace Forms
                     Dim errText As String = Nothing
                     Try
                         result = CompareService.Run(a, b, Sub(msg) PostToUi(Sub() SetMessage(msg)),
-                                                    Function(file, attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))))
+                                                    Function(file, attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))),
+                                                    Function(file, attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt, True)))))
                     Catch ex As HostException
                         errText = ex.Message
                     Catch ex As Exception

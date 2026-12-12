@@ -778,6 +778,11 @@ Namespace Core
         End Function
 
         Private Shared Sub StripVolatile(root As XElement)
+            ' Mã ngẫu nhiên Excel tạo lại mỗi lần lưu/chuyển định dạng: creationId, uniqueId (biểu đồ), id của trường chữ (a:fld)
+            root.Descendants().Where(Function(e) e.Name.LocalName = "creationId" OrElse e.Name.LocalName = "uniqueId").ToList().ForEach(Sub(e) e.Remove())
+            For Each f As XElement In root.DescendantsAndSelf().Where(Function(e) e.Name.LocalName = "fld")
+                f.SetAttributeValue("id", Nothing)
+            Next
             root.Descendants().Where(Function(e) IsVolatileNs(e.Name.NamespaceName)).ToList().ForEach(Sub(e) e.Remove())
             ' mc:AlternateContent chỉ còn rỗng sau khi bỏ x15ac:absPath (đường dẫn thư mục chứa file)
             root.Descendants().Where(Function(e) e.Name.LocalName = "AlternateContent" AndAlso Not e.Descendants().Any(Function(d) d.Name.LocalName <> "Choice" AndAlso d.Name.LocalName <> "Fallback")).ToList().ForEach(Sub(e) e.Remove())
@@ -1327,6 +1332,18 @@ Namespace Core
             Next
             StripVolatile(clone)
             StripIds(clone)
+            ' Mã trục (axId/crossAx) là số ngẫu nhiên mỗi lần lưu: đánh số lại theo thứ tự xuất hiện
+            Dim axMap As New Dictionary(Of String, String)(StringComparer.Ordinal)
+            For Each e As XElement In clone.Descendants().Where(Function(x) x.Name.LocalName = "axId" OrElse x.Name.LocalName = "crossAx")
+                Dim v As String = CStr(e.Attribute("val"))
+                If v Is Nothing Then Continue For
+                Dim n As String = Nothing
+                If Not axMap.TryGetValue(v, n) Then
+                    n = "ax" & axMap.Count
+                    axMap(v) = n
+                End If
+                e.SetAttributeValue("val", n)
+            Next
             sb.Append(" · mã ").Append(OpaqueText(clone.ToString(SaveOptions.DisableFormatting)))
             Dim lb As New SortedDictionary(Of String, List(Of String))(StringComparer.Ordinal)
             CollectSub(entries, part, "chart", lb, sheetName, used)

@@ -18,6 +18,45 @@ Namespace Hosts
 
         Public ReadOnly Property LastCompile As CompileResult Implements IVbaHost.LastCompile
 
+        ''' <summary>Hỏi mật khẩu mở file khi file Excel đặt mật khẩu (nhận số lần thử, trả về mật khẩu hoặc Nothing nếu hủy). Không có thì báo lỗi như trước.</summary>
+        Public Property OpenPasswordProvider As Func(Of Integer, String)
+
+        Private Const MaxOpenTries As Integer = 3
+
+        ''' <summary>Mở file chỉ đọc; nếu không mở được vì mật khẩu mở file (file OOXML không phải ZIP, hoặc .xls) thì hỏi mật khẩu tối đa 3 lần.</summary>
+        Friend Shared Function OpenWorkbook(wbs As Object, filePath As String, provider As Func(Of Integer, String), progress As Action(Of String)) As Object
+            Dim firstErr As Exception = Nothing
+            ' File đã biết là đặt mật khẩu mở thì hỏi ngay (mở không mật khẩu sẽ treo ở hộp thoại ẩn của Excel)
+            Dim encrypted As Boolean = provider IsNot Nothing AndAlso Core.FileProbe.IsEncryptedWorkbook(filePath)
+            If Not encrypted Then
+                Try
+                    Return wbs.Open(filePath, 0, True)
+                Catch ex As Exception
+                    firstErr = ex
+                End Try
+            End If
+            If provider Is Nothing OrElse (Not encrypted AndAlso Core.FileProbe.IsZip(filePath)) Then
+                Throw New HostException("Không mở được file bằng Excel (file hỏng, hoặc đặt mật khẩu mở file)." & vbCrLf & If(firstErr Is Nothing, "", firstErr.Message))
+            End If
+            For attempt As Integer = 1 To MaxOpenTries
+                progress("File đặt mật khẩu mở, chờ nhập mật khẩu")
+                Dim pw As String = provider(attempt)
+                If pw Is Nothing Then
+                    Core.AppData.Log("User cancelled workbook open password entry")
+                    Throw New HostException("Đã hủy: file đặt mật khẩu mở và chưa nhập mật khẩu")
+                End If
+                Try
+                    Dim wb As Object = wbs.Open(filePath, 0, True, Type.Missing, pw)
+                    pw = Nothing
+                    Return wb
+                Catch ex As Exception
+                    pw = Nothing
+                    Core.AppData.Log("Open workbook with password failed, attempt " & attempt)
+                End Try
+            Next
+            Throw New HostException("Nhập sai mật khẩu mở file " & MaxOpenTries & " lần, hoặc file bị hỏng")
+        End Function
+
         ''' <summary>Có Reference MISSING thì hỏi người dùng (nếu có callback), không đồng ý thì hủy.</summary>
         Friend Shared Sub CheckReferences(proj As Object, confirm As Func(Of List(Of String), Boolean), cancelMessage As String)
             Dim missing As List(Of String) = VbeCompiler.MissingReferences(proj)
@@ -64,7 +103,9 @@ Namespace Hosts
                 progress("Đang mở file (chỉ đọc)")
                 Try
                     wbs = xl.Workbooks
-                    wb = wbs.Open(filePath, 0, True)
+                    wb = OpenWorkbook(wbs, filePath, OpenPasswordProvider, progress)
+                Catch ex As HostException
+                    Throw
                 Catch ex As Exception
                     Throw New HostException("Không mở được file bằng Excel (file hỏng, hoặc đặt mật khẩu mở file)." & vbCrLf & ex.Message)
                 End Try
@@ -323,7 +364,7 @@ Namespace Hosts
         End Sub
 
         ''' <summary>File đang được mở nơi khác (thường là Excel của người dùng) thì không export.</summary>
-        Private Shared Sub CheckNotOpenElsewhere(path As String)
+        Friend Shared Sub CheckNotOpenElsewhere(path As String)
             Try
                 Using fs As New FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None)
                 End Using
@@ -332,7 +373,7 @@ Namespace Hosts
             End Try
         End Sub
 
-        Private Shared Function GetPid(xl As Object) As Integer
+        Friend Shared Function GetPid(xl As Object) As Integer
             Try
                 Dim pid As Integer = 0
                 GetWindowThreadProcessId(New IntPtr(CInt(xl.Hwnd)), pid)
@@ -349,7 +390,7 @@ Namespace Hosts
             End Try
         End Sub
 
-        Private Shared Sub CloseExcel(xl As Object, wbs As Object, wb As Object, proj As Object, comps As Object, pid As Integer)
+        Friend Shared Sub CloseExcel(xl As Object, wbs As Object, wb As Object, proj As Object, comps As Object, pid As Integer)
             Try
                 If wb IsNot Nothing Then wb.Close(False)
             Catch

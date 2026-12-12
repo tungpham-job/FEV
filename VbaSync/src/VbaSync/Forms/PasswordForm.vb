@@ -13,8 +13,8 @@ Namespace Forms
 
         Public Property Password As String
 
-        Public Sub New(fileName As String, attempt As Integer, maxAttempts As Integer, Optional side As String = "")
-            Text = "Project VBA đang khóa"
+        Public Sub New(fileName As String, attempt As Integer, maxAttempts As Integer, Optional side As String = "", Optional forFile As Boolean = False)
+            Text = If(forFile, "File Excel đặt mật khẩu mở", "Project VBA đang khóa")
             Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
             Font = New Font(Loc.FontName, 9.75F)
@@ -29,12 +29,12 @@ Namespace Forms
             ClientSize = New Size(460, 268)
 
             Dim title As New Label() With {
-                .Text = "Nhập mật khẩu project VBA", .AutoSize = True, .Location = New Point(22, 18),
+                .Text = If(forFile, "Nhập mật khẩu mở file", "Nhập mật khẩu project VBA"), .AutoSize = True, .Location = New Point(22, 18),
                 .Font = New Font(Loc.FontName, 12.0F, FontStyle.Bold)
             }
             Dim info As New Label() With {
                 .Text = If(side.Length > 0, "File " & side & ": ", "File: ") & fileName & vbCrLf &
-                        "Mật khẩu chỉ dùng một lần để mở khóa khi export hoặc import, không được lưu lại.",
+                        If(forFile, "Mật khẩu chỉ dùng một lần để mở file khi so sánh, không được lưu lại.", "Mật khẩu chỉ dùng một lần để mở khóa khi export hoặc import, không được lưu lại."),
                 .Location = New Point(22, 50), .Size = New Size(416, 58), .ForeColor = Palette.Muted
             }
             Dim lbl As New Label() With {.Text = "Mật khẩu", .AutoSize = True, .Location = New Point(22, 118)}

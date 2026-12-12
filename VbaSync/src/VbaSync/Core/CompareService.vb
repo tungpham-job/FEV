@@ -72,7 +72,30 @@ Namespace Core
         End Function
         Public Shared Function IsVbaFile(path As String) As Boolean
             Dim e As String = Ext(path)
-            Return e = ".xlsm" OrElse e = ".xlam" OrElse e = ".xlsx" OrElse e = ".dvb"
+            Return e = ".xlsm" OrElse e = ".xlam" OrElse e = ".xlsx" OrElse e = ".xls" OrElse e = ".dvb"
+        End Function
+
+        Private Shared Function IsExcelFile(path As String) As Boolean
+            Return IsVbaFile(path) AndAlso Not IsCad(path)
+        End Function
+
+        ''' <summary>File Open XML không mã hóa: đọc thẳng gói ZIP, không cần Excel. .xls và file đặt mật khẩu mở phải qua Excel.</summary>
+        Private Shared Function ReadsDirectly(path As String) As Boolean
+            Return XlsxReader.IsOpenXml(path) AndAlso FileProbe.IsZip(path)
+        End Function
+
+        Private Shared Function ReadWorkbook(file As String, tag As String, progress As Action(Of String),
+                                             openPw As Func(Of String, Integer, String), convert As Boolean) As List(Of WorkbookPart)
+            If Not convert Then Return XlsxReader.Read(file)
+            Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "cmpx_" & Guid.NewGuid().ToString("N"))
+            Try
+                Dim pwFn As Func(Of Integer, String) = Nothing
+                If openPw IsNot Nothing Then pwFn = Function(attempt As Integer) openPw(file, attempt)
+                Dim converted As String = ExcelConverter.ConvertToTemp(file, tempDir, Sub(m) progress(tag & " · " & m), pwFn)
+                Return XlsxReader.Read(converted)
+            Finally
+                ExportService.CleanTemp(tempDir)
+            End Try
         End Function
 
         Public Shared Function IsDir(path As String) As Boolean
@@ -140,13 +163,27 @@ Namespace Core
             Return New List(Of CompareItem) From {item}
         End Function
 
+        ''' <param name="openPasswordProvider">Hỏi mật khẩu mở file Excel (file, số lần thử → mật khẩu hoặc Nothing nếu hủy); Nothing thì file đặt mật khẩu mở báo lỗi.
+        ''' Mật khẩu nhập đúng được nhớ trong bộ nhớ suốt lần so sánh để không hỏi lại khi đọc code và nội dung của cùng một file.</param>
         Public Shared Function Run(fileA As String, fileB As String, progress As Action(Of String),
-                                   passwordProvider As Func(Of String, Integer, String)) As List(Of CompareItem)
+                                   passwordProvider As Func(Of String, Integer, String),
+                                   Optional openPasswordProvider As Func(Of String, Integer, String) = Nothing) As List(Of CompareItem)
             If IsDir(fileA) AndAlso IsDir(fileB) Then Return RunFolders(fileA, fileB)
             If IsText(fileA) AndAlso IsText(fileB) Then Return RunText(fileA, fileB)
+            Dim openCache As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+            Dim openPw As Func(Of String, Integer, String) = Nothing
+            If openPasswordProvider IsNot Nothing Then
+                openPw = Function(f, attempt)
+                             Dim c As String = Nothing
+                             If attempt = 1 AndAlso openCache.TryGetValue(f, c) Then Return c
+                             Dim p As String = openPasswordProvider(f, attempt)
+                             If p Is Nothing Then openCache.Remove(f) Else openCache(f) = p
+                             Return p
+                         End Function
+            End If
             ' .xlsx không có VBA: không mở Excel, chỉ so nội dung workbook
-            Dim a As Side = If(HasVba(fileA), ReadSide(fileA, "A", progress, passwordProvider), New Side())
-            Dim b As Side = If(HasVba(fileB), ReadSide(fileB, "B", progress, passwordProvider), New Side())
+            Dim a As Side = If(HasVba(fileA), ReadSide(fileA, "A", progress, passwordProvider, openPw), New Side())
+            Dim b As Side = If(HasVba(fileB), ReadSide(fileB, "B", progress, passwordProvider, openPw), New Side())
 
             Dim names As New List(Of String)(a.Order)
             For Each n As String In b.Order
@@ -170,9 +207,13 @@ Namespace Core
                 item.FillLayoutNote()
                 result.Add(item)
             Next
-            If XlsxReader.IsOpenXml(fileA) AndAlso XlsxReader.IsOpenXml(fileB) Then
+            If IsExcelFile(fileA) AndAlso IsExcelFile(fileB) Then
                 If progress IsNot Nothing Then progress("Đang đọc nội dung workbook")
-                AddWorkbookItems(result, XlsxReader.Read(fileA), XlsxReader.Read(fileB))
+                ' Một bên là .xls hoặc đặt mật khẩu mở: cả hai đều qua Excel (lưu thành .xlsm tạm) để so cùng một cách
+                Dim convert As Boolean = Not (ReadsDirectly(fileA) AndAlso ReadsDirectly(fileB))
+                Dim pa As List(Of WorkbookPart) = ReadWorkbook(fileA, "A", progress, openPw, convert)
+                Dim pb As List(Of WorkbookPart) = ReadWorkbook(fileB, "B", progress, openPw, convert)
+                AddWorkbookItems(result, pa, pb)
             End If
             Return result
         End Function
@@ -303,8 +344,10 @@ Namespace Core
         End Function
 
         Private Shared Function ReadSide(file As String, tag As String, progress As Action(Of String),
-                                         passwordProvider As Func(Of String, Integer, String)) As Side
+                                         passwordProvider As Func(Of String, Integer, String),
+                                         Optional openPw As Func(Of String, Integer, String) = Nothing) As Side
             Dim host As IVbaHost = If(IsCad(file), DirectCast(New CadHost(), IVbaHost), New ExcelHost())
+            If TypeOf host Is ExcelHost AndAlso openPw IsNot Nothing Then DirectCast(host, ExcelHost).OpenPasswordProvider = Function(attempt) openPw(file, attempt)
             Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "cmp2_" & Guid.NewGuid().ToString("N"))
             Dim s As New Side()
             Try
