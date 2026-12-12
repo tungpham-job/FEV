@@ -57,4 +57,6 @@ echo.
 echo Xong. Ban phat hanh: release\VbaSync.exe
 dir /b release
 echo.
+echo Dang mo thu muc release...
+explorer /select,"%~dp0release\VbaSync.exe"
 pause
