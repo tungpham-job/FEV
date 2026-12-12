@@ -216,10 +216,12 @@ Namespace Forms
                 .Dock = DockStyle.Fill, .Height = 36, .Margin = New Padding(0, 0, 0, 14), .Padding = New Padding(14, 0, 14, 0)
             }
             _lnkOpts = New Label() With {
-                .Text = Loc.T("Mở rộng"), .AutoSize = True, .Dock = DockStyle.Right, .TextAlign = ContentAlignment.MiddleRight,
+                .Text = Loc.T("Mở rộng"), .AutoSize = False, .Dock = DockStyle.Right, .TextAlign = ContentAlignment.MiddleRight,
                 .ForeColor = Palette.Blue, .BackColor = Color.Transparent, .Cursor = Cursors.Hand,
-                .Font = New Font(Loc.FontName, 9.75F, FontStyle.Underline Or FontStyle.Bold)
+                .Font = New Font(Loc.FontName, 9.75F, FontStyle.Underline)
             }
+            ' Dock Right + AutoSize=False: nhãn cao bằng khung nên chữ nằm giữa chiều cao
+            _lnkOpts.Width = TextRenderer.MeasureText(_lnkOpts.Text, _lnkOpts.Font).Width + 8
             _lblOpts = New Label() With {
                 .AutoSize = False, .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleLeft, .AutoEllipsis = True,
                 .ForeColor = Palette.Ink, .BackColor = Color.Transparent, .Font = New Font(Loc.FontName, 9.75F)

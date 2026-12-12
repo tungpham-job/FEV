@@ -1,4 +1,4 @@
-Namespace Core
+﻿Namespace Core
 
     ''' <summary>Loại cặp file ở tab Compare, quyết định hộp thoại Tùy chọn so sánh hiện những mục nào.</summary>
     Public Enum CompareKind
@@ -10,10 +10,10 @@ Namespace Core
     ''' <summary>Tùy chọn so sánh của tab Compare: đối tượng so sánh (Code, Giao diện, Workbook) và các mục Bỏ qua. Lưu trong settings.json.</summary>
     Public NotInheritable Class CompareOptions
         Public Property Code As Boolean = True
-        Public Property Layout As Boolean = True
-        Public Property Values As Boolean = True
-        Public Property Format As Boolean = True
-        Public Property Objects As Boolean = True
+        Public Property Layout As Boolean
+        Public Property Values As Boolean
+        Public Property Format As Boolean
+        Public Property Objects As Boolean
         Public Property IgnoreSpace As Boolean
         Public Property IgnoreCase As Boolean
         Public Property IgnoreBlank As Boolean

@@ -1,4 +1,4 @@
-Imports System.Drawing
+﻿Imports System.Drawing
 Imports System.Windows.Forms
 Imports VbaSync.Controls
 Imports VbaSync.Core
@@ -9,7 +9,7 @@ Namespace Forms
     Public NotInheritable Class CompareOptionsDialog
         Inherits Form
 
-        Private Const W As Integer = 540
+        Private Const W As Integer = 620
         Private ReadOnly _kind As CompareKind
         Private ReadOnly _code As CheckBox
         Private ReadOnly _layout As CheckBox
@@ -23,6 +23,8 @@ Namespace Forms
         Private ReadOnly _comment As CheckBox
         Private ReadOnly _ok As RoundButton
         Private _y As Integer = 20
+        Private _frame As RoundPanel
+        Private _frameTop As Integer
         Private _loading As Boolean
 
         ''' <summary>Tùy chọn sau khi bấm OK.</summary>
@@ -52,11 +54,12 @@ Namespace Forms
             Palette.Skin(Me)
             KeyPreview = True
 
-            AddTitle("Tùy chọn so sánh", 11.5F, Palette.Ink)
-            _y += 4
+            Dim kindName As String = If(kind = CompareKind.Excel, "Excel", If(kind = CompareKind.Cad, "CAD", Loc.T("Text, thư mục")))
+            AddTitle(Loc.T("Loại file so sánh") & ": " & kindName, 11.5F)
+            _y += 2
 
             If kind <> CompareKind.Text Then
-                AddTitle("Đối tượng so sánh", 10.0F, Palette.Ink)
+                BeginFrame("Đối tượng so sánh", Nothing)
                 _code = AddCheck("Code VBA", If(kind = CompareKind.Cad, "Module, Class, UserForm, ThisDrawing", "Module, Class, UserForm, ThisWorkbook, Sheet"), 0)
                 _layout = AddCheck("Giao diện UserForm", "Control, vị trí, Caption, Font... đọc từ file .frx", 0)
                 If kind = CompareKind.Excel Then
@@ -65,15 +68,16 @@ Namespace Forms
                     _format = AddCheck("Định dạng và bố cục", "Font, nền, viền, số, căn lề, ô gộp, độ rộng cột, chiều cao hàng, in ấn", 22)
                     _objects = AddCheck("Đối tượng và quy tắc", "Hình, biểu đồ, ghi chú, nút macro, validation, định dạng có điều kiện, bảng, pivot", 22)
                 End If
-                AddSeparator()
+                EndFrame()
             End If
 
-            AddTitle("Bỏ qua khi so sánh", 10.0F, Palette.Ink)
+            BeginFrame("Bỏ qua khi so sánh", If(kind = CompareKind.Text, Nothing, "(áp cho Code và Giao diện)"))
             _space = AddCheck("Khoảng trắng đầu/cuối dòng", Nothing, 0)
             _case = AddCheck("Khác biệt hoa/thường", Nothing, 0)
             _blank = AddCheck("Dòng trống", Nothing, 0)
             _comment = AddCheck("Dòng chú thích, comment", Nothing, 0)
-            _y += 8
+            EndFrame()
+            _y += 4
 
             Dim bar As New Panel() With {.Location = New Point(0, _y), .Size = New Size(W, 64), .BackColor = Palette.Bg}
             Controls.Add(bar)
@@ -96,43 +100,65 @@ Namespace Forms
             Apply(current)
         End Sub
 
-        Private Sub AddTitle(text As String, size As Single, color As Color)
+        Private Sub AddTitle(text As String, size As Single)
             Controls.Add(New Label() With {
-                .Text = Loc.T(text), .AutoSize = True, .Location = New Point(24, _y), .BackColor = Palette.Surface, .ForeColor = color,
+                .Text = text, .AutoSize = True, .Location = New Point(24, _y), .BackColor = Palette.Surface, .ForeColor = Palette.Ink,
                 .Font = New Font(Loc.FontName, size, FontStyle.Bold)})
             _y += CInt(size * 2.1F) + 4
         End Sub
 
-        Private Sub AddSeparator()
+        ''' <summary>Mở một Frame bo góc có viền (tiêu đề đậm, chú thích nhỏ màu xám cạnh tiêu đề); các control thêm sau nằm trong Frame cho tới EndFrame.</summary>
+        Private Sub BeginFrame(title As String, note As String)
+            _frame = New RoundPanel() With {
+                .Location = New Point(24, _y), .Width = W - 48, .FillColor = Palette.Surface, .BorderColor = Palette.Line, .Radius = 8}
+            Controls.Add(_frame)
+            _frameTop = _y
+            _y = 12
+            Dim t As New Label() With {
+                .Text = Loc.T(title), .AutoSize = True, .Location = New Point(14, _y), .BackColor = Palette.Surface, .ForeColor = Palette.Ink,
+                .Font = New Font(Loc.FontName, 10.0F, FontStyle.Bold)}
+            _frame.Controls.Add(t)
+            If note IsNot Nothing Then
+                _frame.Controls.Add(New Label() With {
+                    .Text = Loc.T(note), .AutoSize = True, .Location = New Point(t.PreferredWidth + 14, _y + 2), .BackColor = Palette.Surface,
+                    .ForeColor = Palette.Muted, .Font = New Font(Loc.FontName, 9.0F)})
+            End If
+            _y += 28
+        End Sub
+
+        Private Sub EndFrame()
             _y += 6
-            Controls.Add(New Panel() With {.Location = New Point(24, _y), .Size = New Size(W - 48, 1), .BackColor = Palette.Line})
-            _y += 14
+            _frame.Height = _y
+            _y = _frameTop + _frame.Height + 12
+            _frame = Nothing
         End Sub
 
         Private Function AddCheck(text As String, help As String, indent As Integer) As CheckBox
+            Dim host As Control = If(_frame IsNot Nothing, DirectCast(_frame, Control), Me)
+            Dim x As Integer = If(_frame IsNot Nothing, 14, 24)
             Dim c As New CheckBox() With {
-                .Text = Loc.T(text), .AutoSize = True, .Location = New Point(24 + indent, _y), .BackColor = Palette.Surface,
+                .Text = Loc.T(text), .AutoSize = True, .Location = New Point(x + indent, _y), .BackColor = Palette.Surface,
                 .ForeColor = Palette.Ink, .Font = New Font(Loc.FontName, 9.75F)}
-            Controls.Add(c)
+            host.Controls.Add(c)
             _y += 24
             If help IsNot Nothing Then
-                Controls.Add(New Label() With {
-                    .Text = Loc.T(help), .AutoSize = False, .Location = New Point(24 + indent + 21, _y - 2), .Size = New Size(W - 48 - indent - 21, 18),
+                host.Controls.Add(New Label() With {
+                    .Text = Loc.T(help), .AutoSize = False, .Location = New Point(x + indent + 21, _y - 2), .Size = New Size(W - 48 - 28 - indent - 21, 18),
                     .ForeColor = Palette.Muted, .BackColor = Palette.Surface, .Font = New Font(Loc.FontName, 9.0F)})
                 _y += 22
             End If
             Return c
         End Function
-
         Private Sub Apply(o As CompareOptions)
             _loading = True
             If _code IsNot Nothing Then _code.Checked = o.Code
             If _layout IsNot Nothing Then _layout.Checked = o.Layout
             If _workbook IsNot Nothing Then
-                _values.Checked = o.Values
-                _format.Checked = o.Format
-                _objects.Checked = o.Objects
+                ' Workbook tắt: ba mục con hiện đã tick (mờ) để bật Workbook là có sẵn cả ba
                 _workbook.Checked = o.Workbook
+                _values.Checked = o.Values OrElse Not o.Workbook
+                _format.Checked = o.Format OrElse Not o.Workbook
+                _objects.Checked = o.Objects OrElse Not o.Workbook
             End If
             _space.Checked = o.IgnoreSpace
             _case.Checked = o.IgnoreCase
