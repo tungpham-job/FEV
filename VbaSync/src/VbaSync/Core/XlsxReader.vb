@@ -27,6 +27,7 @@ Namespace Core
         End Sub
 
         Public Const CellsType As String = "Ô trong sheet"
+        Public Const FormatType As String = "Định dạng và bố cục"
         Public Const SheetsType As String = "Sheet"
         Public Const NamesType As String = "Tên vùng"
         Public Const OtherType As String = "Khác (chưa đọc cụ thể)"
@@ -46,6 +47,10 @@ Namespace Core
 
         Public Shared Function SheetCellsName(sheet As String) As String
             Return "[Sheet] " & sheet & " · Giá trị"
+        End Function
+
+        Public Shared Function SheetFormatName(sheet As String) As String
+            Return "[Sheet] " & sheet & " · Định dạng"
         End Function
 
         ''' <summary>Đọc file; không đọc được (mật khẩu mở file, hỏng...) thì trả về một phần dự phòng chứa mã băm cả file.</summary>
@@ -102,11 +107,16 @@ Namespace Core
             Dim strs As New List(Of String)()
             Dim dateStyles As New HashSet(Of Integer)()
             Dim styleTarget As String = Nothing
+            Dim rich As New Dictionary(Of Integer, String)()
             For Each kv In RelTargets(entries, wbDir & "_rels/" & IO.Path.GetFileName(wbPath) & ".rels", wbDir)
-                If kv.Key.EndsWith("/sharedStrings", StringComparison.Ordinal) Then strs = LoadShared(entries, kv.Value, used)
+                If kv.Key.EndsWith("/sharedStrings", StringComparison.Ordinal) Then
+                    strs = LoadShared(entries, kv.Value, used)
+                    rich = LoadRich(entries, kv.Value, used)
+                End If
                 If kv.Key.EndsWith("/styles", StringComparison.Ordinal) Then styleTarget = kv.Value
             Next
             If styleTarget IsNot Nothing Then dateStyles = LoadDateStyles(entries, styleTarget)
+            Dim styleTexts As List(Of String) = If(styleTarget IsNot Nothing, LoadStyleTexts(entries, styleTarget), New List(Of String)())
 
             Dim parts As New List(Of WorkbookPart)()
             ' Định dạng ô so theo nội dung (Excel có thể thêm/xếp lại bảng style khi lưu nên số thứ tự style không ổn định)
@@ -141,6 +151,12 @@ Namespace Core
                             parts.Add(New WorkbookPart With {
                                 .Name = SheetCellsName(name), .TypeName = If(kind = "worksheet", CellsType, "Sheet " & kind), .Text = cellsText.ToString(), .Count = count
                             })
+                            If kind = "worksheet" Then
+                                Dim fmtText As New StringBuilder()
+                                Dim fmtCount As Integer = ReadLayout(sheetDoc, styleTexts, fmtText)
+                                fmtCount += ReadFormats(sheetDoc, rich, styleTexts, fmtText)
+                                parts.Add(New WorkbookPart With {.Name = SheetFormatName(name), .TypeName = FormatType, .Text = fmtText.ToString(), .Count = fmtCount})
+                            End If
                             Dim resid As String = SheetResidual(sheetDoc, styleSigs)
                            net.Add(New KeyValuePair(Of String, String)(name & " · thiết lập sheet (ngoài giá trị ô)", OpaqueText(resid)))
                             SheetObjects(entries, target, sheetDoc, name, used, net)
@@ -648,6 +664,11 @@ Namespace Core
         Private Shared Function SheetResidual(doc As XDocument, styleSigs As List(Of String)) As String
             Dim x As New XDocument(doc)
             Dim root As XElement = x.Root
+            ' Đã đọc cụ thể ở phần "Định dạng" (hàng, cột, ô gộp, khung nhìn, in ấn, bảo vệ, định dạng từng ô) nên không đưa vào mã băm nữa
+            For Each tag As String In {"sheetPr", "sheetFormatPr", "cols", "mergeCells", "sheetViews", "printOptions", "pageMargins", "pageSetup",
+                                       "headerFooter", "rowBreaks", "colBreaks", "sheetProtection", "protectedRanges", "phoneticPr", "ignoredErrors", "sheetData"}
+                root.Elements(NsMain + tag).Remove()
+            Next
             Dim data As XElement = root.Element(NsMain + "sheetData")
             If data IsNot Nothing Then
                 For Each row As XElement In data.Elements(NsMain + "row")
@@ -747,6 +768,309 @@ Namespace Core
                 e.Attributes().Where(Function(a) IsVolatileAttr(a)).ToList().ForEach(Sub(a) a.Remove())
             Next
         End Sub
+
+        ' ---------------- Định dạng và bố cục (giai đoạn 2) ----------------
+        ''' <summary>Biểu diễn một phần tử XML thành một dòng chữ ổn định (bỏ mã liên kết, mã đổi theo lần lưu), dùng để so và để đọc.</summary>
+        Private Shared Function Flat(e As XElement) As String
+            Dim sb As New StringBuilder()
+            FlatTo(e, sb)
+            Return sb.ToString()
+        End Function
+
+        Private Shared Sub FlatTo(e As XElement, sb As StringBuilder)
+            Dim attrs As New List(Of String)()
+            For Each a As XAttribute In e.Attributes()
+                If a.IsNamespaceDeclaration OrElse a.Name.Namespace = NsRel OrElse a.Name.NamespaceName = "http://www.w3.org/XML/1998/namespace" OrElse IsVolatileAttr(a) Then Continue For
+                attrs.Add(a.Name.LocalName & "=" & a.Value)
+            Next
+            attrs.Sort(StringComparer.Ordinal)
+            sb.Append(e.Name.LocalName)
+            If attrs.Count = 1 AndAlso attrs(0).StartsWith("val=", StringComparison.Ordinal) Then
+                sb.Append("=").Append(attrs(0).Substring(4))
+            ElseIf attrs.Count > 0 Then
+                sb.Append("(").Append(String.Join(", ", attrs)).Append(")")
+            End If
+            Dim kids As List(Of XElement) = e.Elements().Where(Function(k) Not IsVolatileNs(k.Name.NamespaceName)).ToList()
+            If kids.Count > 0 Then
+                sb.Append("{")
+                For i As Integer = 0 To kids.Count - 1
+                    If i > 0 Then sb.Append("; ")
+                    FlatTo(kids(i), sb)
+                Next
+                sb.Append("}")
+            ElseIf e.Value.Length > 0 Then
+                sb.Append(" ").Append(Quote(e.Value))
+            End If
+        End Sub
+
+        Private Shared Function ColNum(ref As String) As Integer
+            Dim n As Integer = 0
+            For Each ch As Char In ref
+                If Not Char.IsLetter(ch) Then Exit For
+                n = n * 26 + (Asc(Char.ToUpperInvariant(ch)) - 64)
+            Next
+            Return n
+        End Function
+
+        Private Shared Function ColName(n As Integer) As String
+            Dim s As String = ""
+            Do While n > 0
+                Dim m As Integer = (n - 1) Mod 26
+                s = Chr(65 + m) & s
+                n = (n - 1) \ 26
+            Loop
+            Return s
+        End Function
+
+        ''' <summary>Văn bản định dạng của từng style ô (cellXfs): font, nền, viền, định dạng số, căn lề, bảo vệ, tên kiểu; không phụ thuộc số thứ tự.</summary>
+        Private Shared Function LoadStyleTexts(entries As Dictionary(Of String, ZipArchiveEntry), path As String) As List(Of String)
+            Dim result As New List(Of String)()
+            Dim ze As ZipArchiveEntry = Nothing
+            If Not entries.TryGetValue(path, ze) Then Return result
+            Dim doc As XDocument
+            Using st As Stream = ze.Open()
+                doc = XDocument.Load(st)
+            End Using
+            Dim root As XElement = doc.Root
+            Dim listOf As Func(Of String, String, List(Of XElement)) =
+                Function(container, item)
+                    Dim c As XElement = root.Element(NsMain + container)
+                    If c Is Nothing Then Return New List(Of XElement)()
+                    Return c.Elements(NsMain + item).ToList()
+                End Function
+            Dim fonts As List(Of XElement) = listOf("fonts", "font")
+            Dim fills As List(Of XElement) = listOf("fills", "fill")
+            Dim borders As List(Of XElement) = listOf("borders", "border")
+            Dim fmts As New Dictionary(Of String, String)(StringComparer.Ordinal)
+            Dim nf As XElement = root.Element(NsMain + "numFmts")
+            If nf IsNot Nothing Then
+                For Each n As XElement In nf.Elements(NsMain + "numFmt")
+                    fmts(CStr(n.Attribute("numFmtId"))) = CStr(n.Attribute("formatCode"))
+                Next
+            End If
+            Dim styleNames As New Dictionary(Of String, String)(StringComparer.Ordinal)
+            Dim cs As XElement = root.Element(NsMain + "cellStyles")
+            If cs IsNot Nothing Then
+                For Each n As XElement In cs.Elements(NsMain + "cellStyle")
+                    Dim xid As String = CStr(n.Attribute("xfId"))
+                    If xid IsNot Nothing AndAlso Not styleNames.ContainsKey(xid) Then styleNames(xid) = CStr(n.Attribute("name"))
+                Next
+            End If
+            Dim at As Func(Of List(Of XElement), String, XElement) =
+                Function(lst, id)
+                    Dim i As Integer
+                    If id IsNot Nothing AndAlso Integer.TryParse(id, i) AndAlso i >= 0 AndAlso i < lst.Count Then Return lst(i)
+                    Return Nothing
+                End Function
+            Dim xfs As XElement = root.Element(NsMain + "cellXfs")
+            If xfs Is Nothing Then Return result
+            For Each xf As XElement In xfs.Elements(NsMain + "xf")
+                Dim p As New List(Of String)()
+                Dim nfId As String = CStr(xf.Attribute("numFmtId"))
+                If nfId IsNot Nothing AndAlso nfId <> "0" Then
+                    Dim code As String = Nothing
+                    p.Add("số " & If(fmts.TryGetValue(nfId, code), code, "dựng sẵn #" & nfId))
+                End If
+                Dim fo As XElement = at(fonts, CStr(xf.Attribute("fontId")))
+                If fo IsNot Nothing Then p.Add(Flat(fo))
+                Dim fi As XElement = at(fills, CStr(xf.Attribute("fillId")))
+                If fi IsNot Nothing Then
+                    Dim ft As String = Flat(fi)
+                    If ft <> "fill{patternFill(patternType=none)}" Then p.Add("nền" & ft.Substring(4))
+                End If
+                Dim bo As XElement = at(borders, CStr(xf.Attribute("borderId")))
+                If bo IsNot Nothing Then
+                    Dim bt As String = Flat(bo)
+                    If bt <> "border{left; right; top; bottom; diagonal}" Then p.Add("viền" & bt.Substring(6))
+                End If
+                Dim al As XElement = xf.Element(NsMain + "alignment")
+                If al IsNot Nothing Then p.Add("căn" & Flat(al).Substring(9))
+                Dim pr As XElement = xf.Element(NsMain + "protection")
+                If pr IsNot Nothing Then p.Add("bảo vệ" & Flat(pr).Substring(10))
+                If IsTrue(CStr(xf.Attribute("quotePrefix"))) Then p.Add("tiền tố nháy đơn")
+                Dim sn As String = Nothing
+                If styleNames.TryGetValue(CStr(xf.Attribute("xfId")), sn) Then p.Add("kiểu có tên " & sn)
+                result.Add(String.Join(" · ", p))
+            Next
+            Return result
+        End Function
+
+        ''' <summary>Chuỗi dùng chung có chữ định dạng riêng từng đoạn (r) hoặc phiên âm (rPh): số thứ tự → nội dung (gồm định dạng).</summary>
+        Private Shared Function LoadRich(entries As Dictionary(Of String, ZipArchiveEntry), path As String, used As HashSet(Of String)) As Dictionary(Of Integer, String)
+            Dim result As New Dictionary(Of Integer, String)()
+            Dim doc As XDocument = LoadXml(entries, path, used)
+            If doc Is Nothing Then Return result
+            Dim i As Integer = 0
+            For Each si As XElement In doc.Root.Elements(NsMain + "si")
+                If si.Element(NsMain + "r") IsNot Nothing OrElse si.Element(NsMain + "rPh") IsNot Nothing Then result(i) = Flat(si)
+                i += 1
+            Next
+            Return result
+        End Function
+
+        ''' <summary>Định dạng từng ô (gộp các ô liền nhau cùng định dạng trong một hàng): "A1:C1 : font ... · nền ...".</summary>
+        Private Shared Function ReadFormats(doc As XDocument, rich As Dictionary(Of Integer, String), styleTexts As List(Of String), sb As StringBuilder) As Integer
+            Dim data As XElement = doc.Root.Element(NsMain + "sheetData")
+            If data Is Nothing Then Return 0
+            Dim defText As String = If(styleTexts.Count > 0, styleTexts(0), "")
+            Dim count As Integer = 0
+            For Each row As XElement In data.Elements(NsMain + "row")
+                Dim cells As New List(Of Tuple(Of String, Integer, String))()
+                For Each c As XElement In row.Elements(NsMain + "c")
+                    Dim p As New List(Of String)()
+                    Dim s As Integer
+                    If Integer.TryParse(CStr(c.Attribute("s")), s) AndAlso s > 0 AndAlso s < styleTexts.Count AndAlso styleTexts(s) <> defText Then p.Add(styleTexts(s))
+                    Dim t As String = CStr(c.Attribute("t"))
+                    If t = "s" Then
+                        Dim v As XElement = c.Element(NsMain + "v")
+                        Dim idx As Integer
+                        Dim rt As String = Nothing
+                        If v IsNot Nothing AndAlso Integer.TryParse(v.Value, idx) AndAlso rich.TryGetValue(idx, rt) Then p.Add("chữ định dạng riêng " & rt)
+                    ElseIf t = "inlineStr" Then
+                        Dim ie As XElement = c.Element(NsMain + "is")
+                        If ie IsNot Nothing AndAlso (ie.Element(NsMain + "r") IsNot Nothing OrElse ie.Element(NsMain + "rPh") IsNot Nothing) Then p.Add("chữ định dạng riêng " & Flat(ie))
+                    End If
+                    If p.Count = 0 Then Continue For
+                    Dim ref As String = CStr(c.Attribute("r"))
+                    cells.Add(Tuple.Create(ref, ColNum(ref), String.Join(" · ", p)))
+                Next
+                Dim i As Integer = 0
+                While i < cells.Count
+                    Dim j As Integer = i
+                    While j + 1 < cells.Count AndAlso cells(j + 1).Item2 = cells(j).Item2 + 1 AndAlso cells(j + 1).Item3 = cells(i).Item3
+                        j += 1
+                    End While
+                    sb.Append(cells(i).Item1)
+                    If j > i Then sb.Append(":").Append(cells(j).Item1)
+                    sb.Append(" : ").Append(cells(i).Item3).Append(vbCrLf)
+                    count += 1
+                    i = j + 1
+                End While
+            Next
+            Return count
+        End Function
+
+        ''' <summary>Bố cục sheet: thuộc tính sheet, cột, hàng, ô gộp, khung nhìn, in ấn, bảo vệ. Mỗi mục một dòng.</summary>
+        Private Shared Function ReadLayout(doc As XDocument, styleTexts As List(Of String), sb As StringBuilder) As Integer
+            Dim root As XElement = doc.Root
+            Dim defText As String = If(styleTexts.Count > 0, styleTexts(0), "")
+            Dim count As Integer = 0
+            Dim styleOf As Func(Of XElement, String) =
+                Function(e)
+                    Dim s As Integer
+                    If Integer.TryParse(CStr(e.Attribute("s")), s) AndAlso s > 0 AndAlso s < styleTexts.Count AndAlso styleTexts(s) <> defText Then Return "kiểu " & styleTexts(s)
+                    Return Nothing
+                End Function
+            Dim addLine As Action(Of String) = Sub(line)
+                                                   sb.Append(line).Append(vbCrLf)
+                                                   count += 1
+                                               End Sub
+            For Each pair In {Tuple.Create("sheetPr", "Thuộc tính sheet"), Tuple.Create("sheetFormatPr", "Mặc định hàng/cột")}
+                Dim e As XElement = root.Element(NsMain + pair.Item1)
+                If e IsNot Nothing Then addLine(pair.Item2 & " : " & Flat(e))
+            Next
+            ' Cột (mở rộng từng cột rồi gộp lại, vì Excel có thể chia/gộp khoảng cột khác nhau khi lưu)
+            Dim colTexts As New SortedDictionary(Of Integer, String)()
+            Dim cols As XElement = root.Element(NsMain + "cols")
+            If cols IsNot Nothing Then
+                For Each col As XElement In cols.Elements(NsMain + "col")
+                    Dim mn As Integer, mx As Integer
+                    If Not Integer.TryParse(CStr(col.Attribute("min")), mn) OrElse Not Integer.TryParse(CStr(col.Attribute("max")), mx) Then Continue For
+                    If mx > 16384 Then mx = 16384
+                    Dim p As New List(Of String)()
+                    If col.Attribute("width") IsNot Nothing Then p.Add("rộng " & CStr(col.Attribute("width")))
+                    If IsTrue(CStr(col.Attribute("hidden"))) Then p.Add("ẩn")
+                    Dim ol As Integer
+                    If Integer.TryParse(CStr(col.Attribute("outlineLevel")), ol) AndAlso ol > 0 Then p.Add("nhóm " & ol)
+                    If IsTrue(CStr(col.Attribute("collapsed"))) Then p.Add("thu gọn")
+                    If IsTrue(CStr(col.Attribute("phonetic"))) Then p.Add("phiên âm")
+                    Dim st As String = styleOf(col)
+                    If st IsNot Nothing Then p.Add(st)
+                    If p.Count = 0 Then Continue For
+                    Dim text As String = String.Join(" · ", p)
+                    For i As Integer = mn To mx
+                        colTexts(i) = text
+                    Next
+                Next
+            End If
+            Dim keys As List(Of Integer) = colTexts.Keys.ToList()
+            Dim a As Integer = 0
+            While a < keys.Count
+                Dim b As Integer = a
+                While b + 1 < keys.Count AndAlso keys(b + 1) = keys(b) + 1 AndAlso colTexts(keys(b + 1)) = colTexts(keys(a))
+                    b += 1
+                End While
+                addLine("Cột " & ColName(keys(a)) & If(b > a, ":" & ColName(keys(b)), "") & " : " & colTexts(keys(a)))
+                a = b + 1
+            End While
+            ' Hàng (chỉ chiều cao đặt tay, ẩn, nhóm, định dạng cả hàng; chiều cao tự động đổi theo nội dung nên bỏ)
+            Dim rowItems As New List(Of Tuple(Of Integer, String))()
+            Dim data As XElement = root.Element(NsMain + "sheetData")
+            If data IsNot Nothing Then
+                For Each row As XElement In data.Elements(NsMain + "row")
+                    Dim rn As Integer
+                    If Not Integer.TryParse(CStr(row.Attribute("r")), rn) Then Continue For
+                    Dim p As New List(Of String)()
+                    If IsTrue(CStr(row.Attribute("customHeight"))) AndAlso row.Attribute("ht") IsNot Nothing Then p.Add("cao " & CStr(row.Attribute("ht")))
+                    If IsTrue(CStr(row.Attribute("hidden"))) Then p.Add("ẩn")
+                    Dim ol As Integer
+                    If Integer.TryParse(CStr(row.Attribute("outlineLevel")), ol) AndAlso ol > 0 Then p.Add("nhóm " & ol)
+                    If IsTrue(CStr(row.Attribute("collapsed"))) Then p.Add("thu gọn")
+                    If IsTrue(CStr(row.Attribute("customFormat"))) Then
+                        Dim st As String = styleOf(row)
+                        If st IsNot Nothing Then p.Add(st)
+                    End If
+                    If IsTrue(CStr(row.Attribute("thickTop"))) Then p.Add("viền dày trên")
+                    If IsTrue(CStr(row.Attribute("thickBot"))) Then p.Add("viền dày dưới")
+                    If IsTrue(CStr(row.Attribute("ph"))) Then p.Add("phiên âm")
+                    If p.Count > 0 Then rowItems.Add(Tuple.Create(rn, String.Join(" · ", p)))
+                Next
+            End If
+            Dim ri As Integer = 0
+            While ri < rowItems.Count
+                Dim rj As Integer = ri
+                While rj + 1 < rowItems.Count AndAlso rowItems(rj + 1).Item1 = rowItems(rj).Item1 + 1 AndAlso rowItems(rj + 1).Item2 = rowItems(ri).Item2
+                    rj += 1
+                End While
+                addLine("Hàng " & rowItems(ri).Item1 & If(rj > ri, ":" & rowItems(rj).Item1, "") & " : " & rowItems(ri).Item2)
+                ri = rj + 1
+            End While
+            ' Ô gộp
+            Dim merges As New List(Of String)()
+            Dim mc As XElement = root.Element(NsMain + "mergeCells")
+            If mc IsNot Nothing Then
+                For Each m As XElement In mc.Elements(NsMain + "mergeCell")
+                    merges.Add(CStr(m.Attribute("ref")))
+                Next
+            End If
+            merges.Sort(StringComparer.Ordinal)
+            For Each m As String In merges
+                addLine("Ô gộp " & m)
+            Next
+            ' Khung nhìn (bỏ ô đang chọn và vị trí cuộn)
+            Dim views As XElement = root.Element(NsMain + "sheetViews")
+            If views IsNot Nothing Then
+                For Each sv As XElement In views.Elements(NsMain + "sheetView")
+                    Dim copy As New XElement(sv)
+                    copy.SetAttributeValue("tabSelected", Nothing)
+                    copy.SetAttributeValue("topLeftCell", Nothing)
+                    copy.Elements(NsMain + "selection").Remove()
+                    For Each pane As XElement In copy.Elements(NsMain + "pane")
+                        pane.SetAttributeValue("topLeftCell", Nothing)
+                        pane.SetAttributeValue("activePane", Nothing)
+                    Next
+                    addLine("Khung nhìn : " & Flat(copy))
+                Next
+            End If
+            For Each pair In {Tuple.Create("printOptions", "In ấn"), Tuple.Create("pageMargins", "In ấn"), Tuple.Create("pageSetup", "In ấn"),
+                              Tuple.Create("headerFooter", "In ấn"), Tuple.Create("rowBreaks", "In ấn"), Tuple.Create("colBreaks", "In ấn"),
+                              Tuple.Create("sheetProtection", "Bảo vệ sheet"), Tuple.Create("protectedRanges", "Bảo vệ sheet"),
+                              Tuple.Create("phoneticPr", "Phiên âm"), Tuple.Create("ignoredErrors", "Bỏ qua cảnh báo lỗi")}
+                Dim e As XElement = root.Element(NsMain + pair.Item1)
+                If e IsNot Nothing Then addLine(pair.Item2 & " : " & Flat(e))
+            Next
+            Return count
+        End Function
 
         ' ---------------- Tiện ích ----------------
         Private Shared Function LoadXml(entries As Dictionary(Of String, ZipArchiveEntry), path As String, used As HashSet(Of String)) As XDocument
