@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>VbaSync – Phạm vi so sánh</title>
+<style>
+:root{color-scheme:light}
+body{font:13px/1.45 "Segoe UI","Yu Gothic UI",sans-serif;background:#EEF1F0;margin:0;padding:20px;color:#1d2b28}
+.card{background:#fff;border-radius:10px;padding:18px 20px;box-shadow:0 1px 3px #0002}
+h1{font-size:18px;margin:0 0 2px}.sub{color:#5a6a67;margin-bottom:12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.chip{border:1px solid #b9c4c1;background:#fff;border-radius:14px;padding:3px 11px;cursor:pointer;font:inherit}
+.chip.on{background:#143D36;color:#fff;border-color:#143D36}
+.sum{display:flex;gap:10px;margin:8px 0 12px;flex-wrap:wrap}
+.sum div{padding:6px 12px;border-radius:8px;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th{background:#143D36;color:#fff;text-align:left;padding:6px 8px;position:sticky;top:0;white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid #e3e8e6;vertical-align:top}
+tr.grp td{background:#f1f5f3;font-weight:700;color:#143D36}
+.b{display:inline-block;border-radius:4px;padding:1px 7px;font-weight:600;white-space:nowrap}
+.full{background:#DDF3E6;color:#14653C}.part{background:#FFE9B8;color:#A86200}.hash{background:#FFD9D9;color:#a02020}.none{background:#e6e6e6;color:#555}
+.ex{background:#DDF3E6;color:#14653C}.cad{background:#CCE5FF;color:#0B5CAD}.both{background:#e8e0fa;color:#5a47a8}
+.note{color:#5a6a67;font-size:12px;margin-top:10px}
+</style></head><body><div class="card">
+<h1>Phạm vi so sánh của VbaSync</h1>
+<div class="sub">Tab Compare · Phiên bản 1.12.1 · Số liệu và kiểm chứng lấy từ ghi chú phiên bản trong CLAUDE.md; "Đã kiểm chứng" ghi rõ chỗ nào chỉ thử bằng script trên bản sao, chưa xem trong giao diện</div>
+
+<div class="sum" id="sum"></div>
+<div class="bar">
+Đối tượng: <button class="chip on" data-k="o" data-v="">Tất cả</button><button class="chip" data-k="o" data-v="ex">Excel</button><button class="chip" data-k="o" data-v="cad">CAD (.dvb)</button><button class="chip" data-k="o" data-v="both">Cả hai / file text</button>
+&nbsp; Mức: <button class="chip on" data-k="l" data-v="">Tất cả</button><button class="chip" data-k="l" data-v="full">Đầy đủ</button><button class="chip" data-k="l" data-v="part">Một phần</button><button class="chip" data-k="l" data-v="hash">Chỉ báo có đổi</button><button class="chip" data-k="l" data-v="none">Chưa / bỏ qua</button>
+</div>
+
+<table id="t"><thead><tr>
+<th>Đối tượng</th><th>Nhóm</th><th>Thành phần</th><th>Mức hỗ trợ</th><th>Cách phân biệt</th><th>Đọc từ đâu</th><th>Hiện ở dòng nào trong Compare</th><th>Đã kiểm chứng</th><th>Giới hạn / ghi chú</th><th>Từ bản</th>
+</tr></thead><tbody id="tb"></tbody></table>
+<div class="note">Mức hỗ trợ: <b>Đầy đủ</b> = đọc cụ thể, báo đúng thay đổi · <b>Một phần</b> = đọc được phần chính, phần còn lại so mã băm · <b>Chỉ báo có đổi</b> = biết có khác nhưng không nói khác gì (so mã băm) · <b>Chưa / bỏ qua</b> = không so (do chưa làm, ngoài phạm vi, hoặc bỏ qua có chủ ý vì đổi sau mỗi lần lưu).<br>
+Chưa làm gì ở màn hình Sync liên quan bảng này: bảng chỉ mô tả tab Compare. Bản dịch tiếng Nhật các dòng mới do Claude soạn, chưa được người Nhật kiểm tra.</div>
+</div>
+<script>
+var E='<span class="b ex">Excel</span>',C='<span class="b cad">CAD</span>',B='<span class="b both">Cả hai</span>',T='<span class="b both">File text</span>';
+var L={full:'<span class="b full">Đầy đủ</span>',part:'<span class="b part">Một phần</span>',hash:'<span class="b hash">Chỉ báo có đổi</span>',none:'<span class="b none">Chưa</span>',skip:'<span class="b none">Bỏ qua</span>',out:'<span class="b none">Ngoài phạm vi</span>'};
+// [nhóm tiêu đề] hoặc [o, lớp lọc, nhóm, thành phần, mức, cách, đọc từ, hiện ở, kiểm chứng, giới hạn, bản]
+var R=[
+["#Code VBA"],
+['ex','full',E,'Code','Module, Class, UserForm (.bas .cls .frm), ThisWorkbook, Sheet','full','So từng dòng (DiffPlex), nhận dòng di chuyển','Export qua Excel (COM), macro tắt','Từng component','Excel thật','Cần bật Trust access; project khóa mật khẩu phải nhập; file đang mở trong Excel bị chặn','1.0'],
+['cad','full',C,'Code','Module, Class, UserForm, ThisDrawing','full','So từng dòng','BricsCAD (COM, tự mở ẩn nếu chưa chạy)','Từng component','BricsCAD V19 (Compare thật chưa thử dạng ẩn)','Project khóa mật khẩu chưa hỗ trợ','1.0'],
+['ex','full',E,'Code','Code VBA của .xls','full','So từng dòng','Export qua Excel','Từng component','Cùng đường với .xlsm','Chưa thử .xls có VBA thật','1.12'],
+["#Giao diện UserForm (.frx)"],
+['ex','full',E,'Giao diện UserForm','Control Forms 2.0 (vị trí, Caption, Font, màu, TabIndex, MultiPage, Frame…)','full','Giải mã cấu trúc .frx (MS-OFORMS) thành văn bản','File .frx','[Giao diện] cạnh .frm','Đối chiếu Excel 523/523, sửa 60 thuộc tính báo đúng','Chỉ tab Compare','1.1–1.3'],
+['cad','full',C,'Giao diện UserForm','Control Forms 2.0 trong .dvb','full','Giải mã .frx, giống Excel','File .frx','[Giao diện]','BricsCAD V19: 588/588 khớp','MultiPage/TabStrip trong BricsCAD chưa thử','1.3–1.4'],
+['both','part',B,'Giao diện UserForm','ActiveX Common Controls (ListView, TreeView, StatusBar, Toolbar, DTPicker, MonthView, ProgressBar, Slider, ImageList…)','part','Giải mã thuộc tính chính và bộ sưu tập; phần còn lại so mã băm','File .frx','[Giao diện] + "(Phần chưa đọc được)"','Excel 523/523, BricsCAD 588/588, 160+135 bước dò','Chi tiết cột/panel/nút một phần; ảnh ImageList theo mã băm; Office 64-bit chưa thử','1.3–1.7'],
+['both','part',B,'Giao diện UserForm','CommonDialog, WebBrowser','part','Giải mã thuộc tính chính','File .frx','[Giao diện]','BricsCAD 43/43 khớp','Underline/Strikethru của CommonDialog suy theo vị trí','1.5'],
+['both','none',B,'Giao diện UserForm','MSFlexGrid, MaskEdBox, RichTextBox, Animation','none','Tên lấy từ registry; chỉ so mã băm dữ liệu','File .frx','"Có khác nhau (chưa đọc được cụ thể): tên"','Đã thử bằng dữ liệu tổng hợp','Windows chặn tạo control nên chưa giải mã','1.6'],
+['both','hash',B,'Giao diện UserForm','Control lạ / .frx hỏng','hash','Mã băm phần chưa đọc; cả file hỏng có dòng dự phòng','File .frx','[Giao diện không đọc được]','Cắt cụt / file rác đã thử','—','1.6'],
+["#Nội dung workbook Excel (.xlsx .xlsm .xlam .xls)"],
+['ex','full',E,'Cấu trúc','Danh sách sheet: thứ tự, ẩn/ẩn sâu, màu tab','full','Đọc giá trị, so từng dòng','Gói Open XML','[Workbook] Danh sách sheet','Bản sao 23 sheet','—','1.8'],
+['ex','full',E,'Cấu trúc','Tên vùng (Workbook / Sheet, ẩn)','full','Đọc giá trị','Gói Open XML','[Tên vùng]','Có','—','1.8'],
+['ex','full',E,'Ô','Giá trị, công thức, công thức mảng, ngày','full','Đọc giá trị','Gói Open XML','[Sheet] … · Giá trị','Lưu lại không sửa: Giống; sửa ô báo đúng','Công thức chia sẻ: ô con chỉ ghi "chia sẻ #n"','1.8'],
+['ex','full',E,'Ô','Định dạng: font, nền, viền, số, căn lề, khóa/ẩn; chữ định dạng riêng, furigana','full','Giải mã style thành chữ (không phụ thuộc số thứ tự)','Gói Open XML','[Sheet] … · Định dạng','Sửa trong Excel: báo đúng','Định nghĩa kiểu có tên (cellStyles) và theme chưa so','1.9'],
+['ex','full',E,'Bố cục','Ô gộp, độ rộng cột, chiều cao hàng, ẩn hàng/cột, nhóm, khung nhìn (zoom, đường lưới, cố định), in ấn, bảo vệ sheet','full','Giải mã cấu trúc','Gói Open XML','[Sheet] … · Định dạng','Sửa trong Excel: báo đúng','Chiều cao hàng tự động bỏ qua (đổi theo nội dung)','1.9'],
+['ex','full',E,'Quy tắc','Kiểm tra dữ liệu, định dạng có điều kiện, hyperlink, bộ lọc, sắp xếp, bảng (ListObject)','full','Giải mã; số dxf thay bằng nội dung','Gói Open XML','[Sheet] … · Đối tượng','Thêm trong Excel: báo đúng','—','1.10'],
+['ex','full',E,'Đối tượng','Ghi chú (comment) và ghi chú dạng chuỗi (threaded)','full','Giải mã tác giả + chữ','Gói Open XML','[Sheet] … · Đối tượng','Thêm trong Excel: báo đúng','Danh sách người (persons) chỉ báo có đổi','1.10–1.11'],
+['ex','full',E,'Đối tượng','Hình, ảnh, nhóm hình: tên, vị trí, chữ, macro gán, ảnh','full','Giải mã; ảnh theo mã băm nội dung','Gói Open XML','[Sheet] … · Đối tượng','278 hình/ảnh trên bản sao, lưu lại không sửa: Giống','SmartArt chỉ báo có đổi','1.10'],
+['ex','full',E,'Đối tượng','Biểu đồ: loại, chuỗi số liệu, tiêu đề, phần còn lại theo mã băm','full','Giải mã + mã băm (bỏ cache giá trị, mã trục)','Gói Open XML','[Sheet] … · Đối tượng','Biểu đồ cột, scatter đã thử','Combo/nhiều trục chưa thử','1.10'],
+['ex','full',E,'Đối tượng','Nút/checkbox biểu mẫu: macro gán, ô liên kết; hộp ghi chú','full','Giải mã VML','Gói Open XML','[Sheet] … · Đối tượng (Hình VML)','Thêm trong Excel: báo đúng','Danh sách/thanh cuộn biểu mẫu chưa thử','1.11'],
+['ex','part',E,'Đối tượng','Pivot table, thanh dữ liệu / sparkline / bộ biểu tượng (x14), slicer của sheet','part','Giải mã định nghĩa; dữ liệu cache theo mã băm','Gói Open XML','Pivot / Pivot cache / Mở rộng (…)','1 pivot đơn giản, 1 thanh dữ liệu','Slicer, timeline, pivot dùng chung cache chưa thử','1.11'],
+['ex','hash',E,'Đối tượng','Control ActiveX trên sheet','hash','So theo tên + dữ liệu (MS Forms giải mã, bỏ byte đệm)','Gói Open XML + .bin','[Khác] · ActiveX <tên>','140 control: lưu lại không sửa Giống','Không nói rõ đổi thuộc tính nào (vị trí đã đọc ở dòng VML)','1.8'],
+['ex','hash',E,'Workbook','Liên kết ngoài, kết nối dữ liệu, theme, kiểu có tên, thiết lập tính toán, bảo vệ cấu trúc workbook, cache slicer','hash','Mã băm theo loại','Gói Open XML','[Khác] · Workbook …','Lưu lại không sửa: Giống','Không nói rõ đổi gì','1.8'],
+['ex','hash',E,'Khác','printerSettings, persons, SmartArt, extLst khác, phần lạ trong gói','hash','Mã băm','Gói Open XML','[Khác]','—','—','1.8'],
+["#Định dạng file Excel"],
+['ex','full',E,'Định dạng file','.xlsx / .xlsm / .xlam không mã hóa','full','Đọc thẳng gói ZIP (không mở Excel, đọc được khi file đang mở)','Gói Open XML','Mọi dòng trên','Bản sao 23 sheet; 0,6–1 giây','Chưa thử file hàng trăm nghìn ô','1.8'],
+['ex','full',E,'Định dạng file','.xls (BIFF)','full','Excel mở chỉ đọc, lưu thành .xlsm tạm rồi đọc như Open XML; nếu một bên phải qua Excel thì cả hai bên qua Excel','Excel (COM)','Mọi dòng trên','.xls ↔ .xls: 96/96 Giống','Mất ~30–40 giây; file đang mở trong Excel bị chặn; so .xlsx với .xls báo khác biệt thật do định dạng .xls','1.12'],
+['ex','full',E,'Định dạng file','File đặt mật khẩu mở (.xls / .xlsx / .xlsm / .xlam)','full','Nhận ra mã hóa trước khi mở, hỏi mật khẩu tối đa 3 lần, nhớ trong bộ nhớ một lần so sánh','Excel (COM)','Mọi dòng trên','Có mật khẩu ↔ không mật khẩu cùng nội dung: Giống; sai 3 lần: báo lỗi','Hộp thoại chưa xem trong giao diện thật; mật khẩu chỉnh sửa chưa thử','1.12'],
+['ex','hash',E,'Định dạng file','File hỏng / không đọc được','hash','Một dòng [Khác] với mã băm cả file','—','[Khác]','File hỏng đã thử','—','1.8'],
+['ex','none',E,'Định dạng file','.xlsb, .xlt, .csv-như-bảng-tính','none','Không so như workbook (.csv so như file text)','—','—','—','.xlsb chưa hỗ trợ','—'],
+["#File text và thư mục"],
+['both','full',T,'File text','.txt .csv .bas .cls .frm .lsp .scr .dcl .dxf .vbs .hta .json .xml .ini .md .log .sql .bat .ps1 .prm','full','So từng dòng; tự nhận CP932 / UTF-8','Đọc thẳng file','1 dòng (tên chung hoặc A ⇄ B)','.lsp, .prm, .csv…','Hai file phải cùng đuôi','7.10'],
+['cad','full',C,'File text','.lst (CP932, cột ngăn cách bằng tab)','full','So từng dòng','Đọc thẳng file','1 dòng','Bản sao B_MEMLIST.LST: sửa 1 dòng báo đúng 1 dòng','—','1.12.1'],
+['cad','part',C,'File text','.cui (XML UTF-8 của BricsCAD)','part','So từng dòng dạng text (chưa hiểu cấu trúc menu/macro)','Đọc thẳng file','1 dòng','Bản sao fdis.cui: sửa 1 tên macro báo khác','BricsCAD ghi lại khác thứ tự sẽ báo nhiều dòng (chưa kiểm chứng)','1.12.1'],
+['both','full',B,'Thư mục','So hai thư mục theo tên file (chỉ file text cấp trên cùng)','full','So từng file text','Đọc thẳng file','Từng file','Có','Bỏ thư mục con và thư mục bắt đầu bằng dấu chấm; thư mục con có file thì cảnh báo','7.32'],
+["#Không so / ngoài phạm vi"],
+['ex','none',E,'Bỏ qua','Ô đang chọn, vị trí cuộn, tab đang chọn, thuộc tính tài liệu, calcChain, ảnh xem trước control, mã ngẫu nhiên Excel tạo lại (creationId, uniqueId, axId)','skip','Đổi sau mỗi lần lưu nên bỏ để tránh báo sai','—','—','Lưu lại không sửa → Giống','—','1.8–1.12'],
+['ex','none',E,'Ngoài phạm vi','Giá trị tính lại, dữ liệu ngoài khi làm mới','out','Chỉ so giá trị lưu sẵn trong file','—','—','—','—','—'],
+['cad','none',C,'Ngoài phạm vi','Bản vẽ .dwg, menu/ribbon dạng cấu trúc, thiết lập BricsCAD','out','Không so (.dwg không đọc được)','—','—','—','.cui chỉ so như text','—'],
+['cad','none',C,'Ngoài phạm vi','Project .dvb khóa mật khẩu','out','Chưa hỗ trợ (báo lỗi)','—','—','—','—','—']
+];
+var tb=document.getElementById('tb'),cnt={full:0,part:0,hash:0,none:0},html='';
+R.forEach(function(r){
+ if(r[0].charAt(0)=='#'){html+='<tr class="grp"><td colspan="10">'+r[0].slice(1)+'</td></tr>';return;}
+ var lvl=r[1]; cnt[lvl]++;
+ var key=r[5]; var lab=(key=='skip'||key=='out')?L[key]:L[key];
+ html+='<tr data-o="'+r[0]+'" data-l="'+lvl+'"><td>'+r[2]+'</td><td>'+r[3]+'</td><td>'+r[4]+'</td><td>'+lab+'</td><td>'+r[6]+'</td><td>'+r[7]+'</td><td>'+r[8]+'</td><td>'+r[9]+'</td><td>'+r[10]+'</td><td>'+r[11]+'</td></tr>';
+});
+tb.innerHTML=html;
+document.getElementById('sum').innerHTML='<div class="full">Đầy đủ: '+cnt.full+'</div><div class="part">Một phần: '+cnt.part+'</div><div class="hash">Chỉ báo "có đổi": '+cnt.hash+'</div><div class="none">Chưa / bỏ qua / ngoài phạm vi: '+cnt.none+'</div>';
+var f={o:"",l:""};
+document.querySelectorAll(".chip").forEach(function(c){c.onclick=function(){
+ document.querySelectorAll('.chip[data-k="'+c.dataset.k+'"]').forEach(function(x){x.classList.remove("on")});c.classList.add("on");f[c.dataset.k]=c.dataset.v;
+ document.querySelectorAll("#tb tr:not(.grp)").forEach(function(r){var okO=!f.o||r.dataset.o==f.o||(f.o!="both"&&r.dataset.o=="both"),okL=!f.l||r.dataset.l==f.l;r.style.display=okO&&okL?"":"none"});}});
+</script></body></html>

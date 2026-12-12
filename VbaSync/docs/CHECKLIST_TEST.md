@@ -1,4 +1,4 @@
-﻿# Checklist kiểm tra VbaSync (v7.35)
+# Checklist kiểm tra VbaSync (v7.35)
 
 Chỉ test trên bản sao file Excel/CAD, không bao giờ trên file gốc.
 
@@ -175,3 +175,4 @@ Chưa tự test được (lý do):
 - [ ] (v1.11.0) Tab Compare, hai bản sao file Excel: thêm nút gán macro, checkbox có ô liên kết, thanh dữ liệu, ghi chú chuỗi, pivot table → dòng `[Sheet] <tên> · Đối tượng` hiện `Hình VML [Button] ... FmlaMacro=...`, `Mở rộng (conditionalFormattings)`, `Ghi chú chuỗi`, `Pivot`, `Pivot cache`; lưu lại không sửa thì Giống nhau
 - [ ] (v1.12.0) Tab Compare: (a) chọn hai bản sao `.xls` giống nhau → mọi dòng Giống nhau; (b) một file `.xlsx` hoặc `.xls` đặt mật khẩu mở → hiện hộp thoại "File Excel đặt mật khẩu mở", nhập đúng thì so sánh được, nhập sai 3 lần hoặc bấm Hủy thì báo lỗi; (c) so `.xlsx` với `.xls` cùng nội dung → có khác biệt do định dạng; (d) sau khi so không còn EXCEL.EXE
 - [ ] (v1.12.1) Tab Compare: chọn/kéo thả hai bản sao `.lst` (hoặc `.cui`) → nhận được, so từng dòng, chữ Nhật không vỡ; hai bản giống nhau thì Giống nhau
+- [ ] (v1.13.0) Export, Import, Compare (hai file Excel hoặc CAD; thử cả file lớn như 耐震計算ソフト): sau khoảng 0,5 giây hiện hộp thoại giữa cửa sổ, nền che mờ; danh sách bước ✔ xong / ▶ đang chạy (kèm `i/n · tên`) / bước chờ thụt lề không icon; % tăng dần; xong thì hộp thoại tự đóng. (a) thử tab Compare hai thư mục và hai file text: không hiện hộp thoại; (b) file có mật khẩu mở hoặc project khóa: hộp thoại ẩn khi hiện hộp mật khẩu rồi hiện lại, việc nhập mật khẩu tự động vẫn chạy được; (c) tone Tối và giao diện tiếng Nhật hiện đúng; (d) kéo cửa sổ khi đang chạy thì lớp che mờ đi theo.

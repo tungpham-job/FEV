@@ -36,6 +36,7 @@ Namespace Forms
         Private _excelRecent As RecentList
         Private _cadRecent As RecentList
         Private _busy As Boolean
+        Private _progress As ProgressDialog
 
         Private _syncPanel As TableLayoutPanel
         Private _comparePanel As ComparePanel
@@ -950,6 +951,19 @@ Namespace Forms
             If busy Then _btnImport.Enabled = False Else UpdateSummary()
             UpdateCleanButton()
             ShowMessage()
+            If Not busy Then EndProgress()
+        End Sub
+
+        ''' <summary>Thông báo tiến trình từ luồng nền: hiện ở thanh trạng thái và cập nhật hộp thoại tiến độ.</summary>
+        Private Sub Report(msg As String)
+            SetMessage(msg)
+            _progress?.Feed(msg)
+        End Sub
+
+        Private Sub EndProgress()
+            If _progress Is Nothing Then Return
+            _progress.Finish()
+            _progress = Nothing
         End Sub
 
         Private Sub StartExport()
@@ -967,6 +981,7 @@ Namespace Forms
 
             SetBusy(True)
             SetMessage("Đang export")
+            _progress = ProgressDialog.Begin(Me, ProgressTracker.ForExport(Not _excelMode))
             AppData.Log("Export started: " & file & " -> " & outDir)
             RecentFor(file).Add(file, outDir)
 
@@ -976,7 +991,7 @@ Namespace Forms
                     Dim errText As String = Nothing
                     Try
                         comps = host.Export(
-                            file, tempDir, Sub(msg) PostToUi(Sub() SetMessage(msg)),
+                            file, tempDir, Sub(msg) PostToUi(Sub() Report(msg)),
                             Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))),
                             Function(refs) CBool(Invoke(New Func(Of Boolean)(Function() ConfirmMissingRefs(refs, False)))))
                     Catch ex As HostCancelException
@@ -1008,14 +1023,28 @@ Namespace Forms
         End Function
 
         Private Function AskPassword(file As String, attempt As Integer) As String
-            Activate()
-            Using dlg As New PasswordForm(IO.Path.GetFileName(file), attempt, 3)
-                If dlg.ShowDialog(Me) = DialogResult.OK Then Return dlg.Password
-                Return Nothing
-            End Using
+            _progress?.Suspend()
+            Try
+                Activate()
+                Using dlg As New PasswordForm(IO.Path.GetFileName(file), attempt, 3)
+                    If dlg.ShowDialog(Me) = DialogResult.OK Then Return dlg.Password
+                    Return Nothing
+                End Using
+            Finally
+                _progress?.ResumeShow()
+            End Try
         End Function
 
         Private Function ConfirmMissingRefs(refs As List(Of String), forImport As Boolean) As Boolean
+            _progress?.Suspend()
+            Try
+                Return ConfirmMissingRefsCore(refs, forImport)
+            Finally
+                _progress?.ResumeShow()
+            End Try
+        End Function
+
+        Private Function ConfirmMissingRefsCore(refs As List(Of String), forImport As Boolean) As Boolean
             Activate()
             Dim shown As IEnumerable(Of String) = refs.Take(10).Select(Function(r) "  " & r)
             Dim more As String = If(refs.Count > 10, vbCrLf & "  ... và " & (refs.Count - 10) & " reference khác", "")
@@ -1028,6 +1057,7 @@ Namespace Forms
         End Function
 
         Private Sub FinishCancel(tempDir As String, message As String)
+            EndProgress()
             AppData.Log(message)
             SetMessage(message)
             ExportService.CleanTemp(tempDir)
@@ -1042,6 +1072,7 @@ Namespace Forms
 
         Private Sub FinishExport(file As String, outDir As String, tempDir As String,
                                  comps As List(Of ExportedComponent), errText As String)
+            EndProgress()
             Try
                 If errText IsNot Nothing Then
                     AppData.Log("Export failed: " & errText.Replace(vbCrLf, " "))
@@ -1157,6 +1188,7 @@ Namespace Forms
 
             SetBusy(True)
             SetMessage("Đang import")
+            _progress = ProgressDialog.Begin(Me, ProgressTracker.ForImport(Not _excelMode, doBackup))
             AppData.Log("Import started: " & plan.Items.Count & " files into " & file)
             RecentFor(file).Add(file, dir)
 
@@ -1173,11 +1205,11 @@ Namespace Forms
                     Dim errText As String = Nothing
                     Try
                         If doBackup Then
-                            PostToUi(Sub() SetMessage("Đang backup"))
+                            PostToUi(Sub() Report("Đang backup"))
                             backup = BackupService.Create(dir, file, AppSettings.Current.BackupKeep, meta)
                         End If
                         modified = host.Import(
-                            file, IO.Path.Combine(tempDir, "work"), plan.Items, Sub(msg) PostToUi(Sub() SetMessage(msg)),
+                            file, IO.Path.Combine(tempDir, "work"), plan.Items, Sub(msg) PostToUi(Sub() Report(msg)),
                             Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))),
                             Function(refs) CBool(Invoke(New Func(Of Boolean)(Function() ConfirmMissingRefs(refs, True)))))
                     Catch ex As HostCancelException
@@ -1237,6 +1269,7 @@ Namespace Forms
         Private Sub FinishImport(file As String, dir As String, tempDir As String, plan As ImportService.Plan,
                                  modified As String, backup As String, errText As String, compile As CompileResult)
             Dim result As String = "Lỗi không xác định"
+            EndProgress()
             Try
                 If errText IsNot Nothing Then
                     result = "Lỗi: " & errText.Replace(vbCrLf, " ")

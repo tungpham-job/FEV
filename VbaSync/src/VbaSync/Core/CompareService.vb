@@ -222,6 +222,13 @@ Namespace Core
             Return Ext(path) <> ".xlsx"
         End Function
 
+        ''' <summary>Các bước tiến trình của Run: {đọc code A, đọc code B, đọc nội dung workbook}. Nothing nếu là so sánh thư mục hoặc file text (không có tiến trình).</summary>
+        Public Shared Function ProgressPlan(fileA As String, fileB As String) As Boolean()
+            If IsDir(fileA) AndAlso IsDir(fileB) Then Return Nothing
+            If IsText(fileA) AndAlso IsText(fileB) Then Return Nothing
+            Return New Boolean() {HasVba(fileA), HasVba(fileB), IsExcelFile(fileA) AndAlso IsExcelFile(fileB)}
+        End Function
+
         ''' <summary>Thêm các dòng nội dung workbook (danh sách sheet, tên vùng, ô từng sheet, phần chưa đọc cụ thể), ghép theo tên.</summary>
         Private Shared Sub AddWorkbookItems(result As List(Of CompareItem), pa As List(Of WorkbookPart), pb As List(Of WorkbookPart))
             Dim da As Dictionary(Of String, WorkbookPart) = pa.ToDictionary(Function(x) x.Name, StringComparer.Ordinal)

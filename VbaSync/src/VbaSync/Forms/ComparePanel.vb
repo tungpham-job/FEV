@@ -26,6 +26,7 @@ Namespace Forms
         Private _current As CompareItem
         Private _filter As CmpStatus?
         Private _busy As Boolean
+        Private _progress As ProgressDialog
         Private _rebuilding As Boolean
         Private _resettingWeights As Boolean
         Private _hasResult As Boolean
@@ -530,6 +531,19 @@ Namespace Forms
             Cursor = If(busy, Cursors.AppStarting, Cursors.Default)
             UpdateButtons()
             RaiseEvent BusyChanged(busy)
+            If Not busy Then EndProgress()
+        End Sub
+
+        ''' <summary>Thông báo tiến trình từ luồng nền: hiện ở thanh trạng thái và cập nhật hộp thoại tiến độ.</summary>
+        Private Sub Report(msg As String)
+            SetMessage(msg)
+            _progress?.Feed(msg)
+        End Sub
+
+        Private Sub EndProgress()
+            If _progress Is Nothing Then Return
+            _progress.Finish()
+            _progress = Nothing
         End Sub
 
 #End Region
@@ -761,11 +775,16 @@ Namespace Forms
 
         Private Function AskPassword(file As String, attempt As Integer, Optional forFile As Boolean = False) As String
             Dim owner As Form = FindForm()
-            owner?.Activate()
-            Using dlg As New PasswordForm(IO.Path.GetFileName(file), attempt, 3, If(String.Equals(file, _fileA, StringComparison.OrdinalIgnoreCase), "A", "B"), forFile)
-                If dlg.ShowDialog(owner) = DialogResult.OK Then Return dlg.Password
-                Return Nothing
-            End Using
+            _progress?.Suspend()
+            Try
+                owner?.Activate()
+                Using dlg As New PasswordForm(IO.Path.GetFileName(file), attempt, 3, If(String.Equals(file, _fileA, StringComparison.OrdinalIgnoreCase), "A", "B"), forFile)
+                    If dlg.ShowDialog(owner) = DialogResult.OK Then Return dlg.Password
+                    Return Nothing
+                End Using
+            Finally
+                _progress?.ResumeShow()
+            End Try
         End Function
 
         Private Sub PostToUi(action As Action)
@@ -784,6 +803,7 @@ Namespace Forms
             _recent.AddPair(a, b)
             SetBusy(True)
             SetMessage("Đang đọc code")
+            _progress = ProgressDialog.Begin(FindForm(), ProgressTracker.ForCompare(a, b))
             AppData.Log("Compare two files: " & a & " <> " & b)
 
             Dim worker As New Thread(
@@ -791,7 +811,7 @@ Namespace Forms
                     Dim result As List(Of CompareItem) = Nothing
                     Dim errText As String = Nothing
                     Try
-                        result = CompareService.Run(a, b, Sub(msg) PostToUi(Sub() SetMessage(msg)),
+                        result = CompareService.Run(a, b, Sub(msg) PostToUi(Sub() Report(msg)),
                                                     Function(file, attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))),
                                                     Function(file, attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt, True)))))
                     Catch ex As HostException
