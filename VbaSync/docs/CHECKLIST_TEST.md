@@ -192,3 +192,5 @@ Chưa tự test được (lý do):
 
 - [ ] v1.19.1: cửa sổ so sánh: ô Ẩn dòng giống nhau nằm cùng hàng với ⏮ ▲ ▼ ⏭ và 
  / tổng; tick vẫn ẩn dòng giống nhau; cửa sổ hai file không còn hàng trống bên dưới.
+
+- [ ] v1.19.2: cửa sổ so sánh: `n / tổng`, `Ẩn dòng giống nhau` và `File x / Y` cùng một trục giữa với các nút; hai nhãn in đậm cùng cỡ; ô tick cách `n / tổng` 64px; thử cả tab Sync và Compare, tone Tối, tiếng Nhật.

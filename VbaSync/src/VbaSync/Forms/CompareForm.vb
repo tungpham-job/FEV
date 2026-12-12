@@ -28,6 +28,7 @@ Namespace Forms
 
         Private _btnPrevFile As RoundButton
         Private _btnNextFile As RoundButton
+        Private Const NavLabelSize As Single = 11.25F
         Private _lblPos As Label
         Private _cardOld As CardPanel
         Private _cardNew As CardPanel
@@ -182,8 +183,7 @@ Namespace Forms
             _btnPrev = NewButton("", symbol:="▲")
             _btnNext = NewButton("", symbol:="▼")
             _btnLast = NewButton("", symbol:="⏭")
-            _lblHunk = NewLabel("0 / 0", Palette.Ink, 9.75F, True)
-            _lblHunk.Margin = New Padding(6, 8, 18, 0)
+            _lblHunk = NewLabel("0 / 0", Palette.Ink, NavLabelSize, True)
             _chkOnly = New CheckBox() With {
                 .Text = "Ẩn dòng giống nhau", .AutoSize = True, .BackColor = Color.Transparent,
                 .Margin = New Padding(0, 7, 0, 0), .Font = New Font(Loc.FontName, 9.75F)
@@ -199,18 +199,20 @@ Namespace Forms
                 b.Margin = New Padding(0, 0, 8, 0)
                 left.Controls.Add(b)
             Next
+            Dim navH As Integer = _btnFirst.Height
+            _lblHunk.Margin = New Padding(6, Math.Max(0, (navH - _lblHunk.GetPreferredSize(Size.Empty).Height) \ 2), 0, 0)
+            _chkOnly.Margin = New Padding(64, Math.Max(0, (navH - _chkOnly.GetPreferredSize(Size.Empty).Height) \ 2), 0, 0)
             left.Controls.Add(_lblHunk)
-            _chkOnly.Margin = New Padding(0, 7, 0, 0)
             left.Controls.Add(_chkOnly)
 
             Dim right As FlowLayoutPanel = NewFlow(AnchorStyles.Right)
             _btnRefresh = NewButton("Làm mới (F5)", ButtonKind.Dark, True, "↻")
             _btnPrevFile = NewButton("‹ File trước")
-            _lblPos = NewLabel("", Palette.Muted)
+            _lblPos = NewLabel("", Palette.Muted, NavLabelSize, True)
             _btnNextFile = NewButton("File sau ›")
             _btnRefresh.Width = Math.Max(_btnRefresh.Width, 130)
             _btnRefresh.Margin = New Padding(13, 0, 0, 0)
-            _lblPos.Margin = New Padding(14, 8, 14, 0)
+            _lblPos.Margin = New Padding(14, Math.Max(0, (_btnPrevFile.Height - _lblPos.GetPreferredSize(New Size(0, 0)).Height) \ 2), 14, 0)
             _btnExport = NewButton("Xuất HTML", ButtonKind.Dark, True)
             _btnExport.Margin = New Padding(0, 0, 13, 0)
             right.Controls.Add(_btnExport)
