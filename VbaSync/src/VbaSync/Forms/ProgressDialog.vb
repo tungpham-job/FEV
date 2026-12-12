@@ -52,10 +52,11 @@ Namespace Forms
             Dim h As Integer = _view.PreferredHeight
             If canCancel Then
                 _btnCancel = New RoundButton() With {.Text = "Hủy", .Size = New Size(96, 34), .TabStop = False}
-                _btnCancel.Location = New Point(ProgressView.DialogWidth - 26 - _btnCancel.Width, h - 6)
+                ' Nút nằm hẳn bên dưới khung vẽ (khung được thêm trước nên nằm trên nút trong z-order, đặt chồng lên sẽ bị che phần trên)
+                _btnCancel.Location = New Point(ProgressView.DialogWidth - 26 - _btnCancel.Width, h + 2)
                 AddHandler _btnCancel.Click, Sub() RaiseEvent CancelClicked(Me, EventArgs.Empty)
                 Controls.Add(_btnCancel)
-                h += 34 + 18
+                h += 2 + 34 + 18
             End If
             ClientSize = New Size(ProgressView.DialogWidth, h)
             AddHandler tracker.Changed, Sub() _view.Invalidate()
