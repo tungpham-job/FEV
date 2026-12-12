@@ -131,9 +131,9 @@ Namespace Forms
             AddHandler _btnTabColor.Click, Sub() ShowTab(True)
 
             ' Phiên bản ở cuối cột tab, hiện ở mọi tab
-            Controls.Add(NewLabel("VbaSync", 26, 538, Palette.Muted, 9.0F, True))
-            Controls.Add(NewLabel("Version " & AppInfo.VersionText(), 26, 557, Palette.Muted, 9.0F))
-            Controls.Add(NewLabel("Build " & AppInfo.BuildDateText(), 26, 575, Palette.Muted, 9.0F))
+            Controls.Add(NewLabel("VbaSync", 26, 553, Palette.Muted, 9.0F, True))
+            Controls.Add(NewLabel("Version " & AppInfo.VersionText(), 26, 572, Palette.Muted, 9.0F))
+            Controls.Add(NewLabel("Build " & AppInfo.BuildDateText(), 26, 590, Palette.Muted, 9.0F))
 
             BuildGeneralPage()
             BuildColorPage()
