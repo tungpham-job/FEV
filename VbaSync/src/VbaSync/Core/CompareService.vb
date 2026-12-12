@@ -79,7 +79,8 @@ Namespace Core
             {".txt", "Text"}, {".csv", "CSV"}, {".bas", "Module"}, {".cls", "Class"}, {".frm", "UserForm"},
             {".lsp", "AutoLISP"}, {".scr", "Script"}, {".dcl", "DCL"}, {".dxf", "DXF"}, {".vbs", "VBScript"}, {".hta", "HTA"},
             {".json", "JSON"}, {".xml", "XML"}, {".ini", "INI"}, {".md", "Markdown"}, {".log", "Log"},
-            {".sql", "SQL"}, {".bat", "Batch"}, {".ps1", "PowerShell"}, {".prm", "PRM"}, {".lst", "LST"}, {".cui", "CUI"}
+            {".sql", "SQL"}, {".bat", "Batch"}, {".ps1", "PowerShell"}, {".prm", "PRM"}, {".lst", "LST"}, {".cui", "CUI"},
+            {".py", "Python"}, {".js", "JavaScript"}, {".css", "CSS"}, {".html", "HTML"}, {".htm", "HTML"}, {".yaml", "YAML"}, {".yml", "YAML"}
         }
 
         ''' <summary>Mẫu lọc cho hộp thoại chọn file, ví dụ "*.txt;*.csv;...".</summary>

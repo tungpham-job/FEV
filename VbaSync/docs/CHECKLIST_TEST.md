@@ -185,3 +185,5 @@ Chưa tự test được (lý do):
 - [ ] (v1.17.2) Tab Compare: chữ "Mở rộng" ở dòng tóm tắt không đậm và nằm giữa chiều cao khung.
 - [ ] (v1.17.3) Tab Compare: chữ "Mở rộng" không có gạch chân.
 - [ ] (v1.17.4) Tab Compare: dòng tóm tắt có nút "Tùy chọn" (icon thanh trượt) nằm giữa chiều cao khung, bấm mở hộp thoại, rê chuột hiện gợi ý, mờ khi đang so sánh; icon hiện đúng trên máy của bạn (nếu thiếu font thì hiện ⚙).
+
+- [ ] v1.18.0: Tab Compare chọn 2 file `.py` (rồi `.js .css .html .yaml`): so sánh được, nhấp đúp mở cửa sổ chi tiết, code tô màu đúng ngôn ngữ (từ khóa, chú thích, chuỗi, số); `.txt` không tô màu; Excel/CAD vẫn tô kiểu VBA. Xuất HTML có tô màu. Tùy chọn "Dòng chú thích" bỏ qua `#` ở `.py/.yaml`, `//` ở `.js`.

@@ -182,6 +182,9 @@ Namespace Controls
             End Get
         End Property
 
+        ''' <summary>Ngôn ngữ tô màu code, mặc định VBA; CompareForm đặt theo đuôi file đang xem.</summary>
+        Public Property Language As CodeLang = CodeLang.Vba
+
         Public Property OnlyDiff As Boolean
             Get
                 Return _onlyDiff
@@ -821,7 +824,7 @@ Namespace Controls
         ''' <summary>Vẽ một dòng theo từng đoạn màu; vị trí mỗi đoạn tính từ độ rộng phần đứng trước nên khớp với bôi chọn.</summary>
         Private Sub DrawColored(g As Graphics, line As String, tx As Integer, y As Integer)
             Dim cursor As Integer = 0
-            For Each sp As TokenSpan In VbaHighlighter.Tokenize(line)
+            For Each sp As TokenSpan In CodeLexer.Tokenize(line, Language)
                 If sp.Start > cursor Then DrawRun(g, line, cursor, sp.Start - cursor, TokenKind.Normal, tx, y)
                 DrawRun(g, line, sp.Start, sp.Length, sp.Kind, tx, y)
                 cursor = sp.Start + sp.Length

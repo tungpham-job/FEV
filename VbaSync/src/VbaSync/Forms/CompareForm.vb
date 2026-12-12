@@ -773,6 +773,7 @@ Namespace Forms
             _lastOld = oldText
             _lastNew = newText
             Dim res As DiffResult = DiffEngine.Compare(oldText, newText, IgnoreOptions())
+            _view.Language = CodeLexer.LangOf(en.Name)
             _view.SetResult(res)
             _legMod.Count = res.ModifiedCount
             _legAdd.Count = res.AddedCount
@@ -804,6 +805,7 @@ Namespace Forms
             _lastOld = it.TextA
             _lastNew = it.TextB
             Dim res As DiffResult = DiffEngine.Compare(it.TextA, it.TextB, IgnoreOptions())
+            _view.Language = CodeLexer.LangOf(en.Name)
             _view.SetResult(res)
             _legMod.Count = res.ModifiedCount
             _legAdd.Count = res.AddedCount

@@ -88,6 +88,8 @@ Namespace Core
         End Function
 
         ''' <summary>HTML của một dòng code: tô màu cú pháp trên cả dòng, đoạn khác biệt trong dòng bọc bằng b.hl.</summary>
+        Private Shared _lang As CodeLang = CodeLang.Vba
+
         Private Shared Function CodeHtml(text As String, segs As List(Of DiffSegment)) As String
             Dim full As String
             Dim changed As Boolean()
@@ -115,7 +117,7 @@ Namespace Core
             If full.Length = 0 Then Return ""
 
             Dim kinds As Integer() = New Integer(full.Length - 1) {}
-            For Each sp As TokenSpan In VbaHighlighter.Tokenize(full)
+            For Each sp As TokenSpan In CodeLexer.Tokenize(full, _lang)
                 For k As Integer = sp.Start To Math.Min(sp.Start + sp.Length, full.Length) - 1
                     kinds(k) = CInt(sp.Kind)
                 Next
@@ -215,6 +217,7 @@ Namespace Core
         Private Shared Sub AppendFile(sb As StringBuilder, rf As ReportFile, index As Integer)
             Dim rows As List(Of DiffRow) = If(rf.Result Is Nothing, New List(Of DiffRow)(), rf.Result.Rows)
             Dim hasDiff As Boolean = rf.Result IsNot Nothing AndAlso rf.Result.Hunks.Count > 0
+            _lang = CodeLexer.LangOf(rf.Name)
             sb.Append("<section class=""file""><div class=""chead""><h2 id=""f").Append(index).Append(""">").Append(E(rf.Name)).Append(" <small>")
             Dim bits As New List(Of String)()
             If rf.TypeName.Length > 0 Then bits.Add(rf.TypeName)

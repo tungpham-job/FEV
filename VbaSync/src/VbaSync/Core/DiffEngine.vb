@@ -72,6 +72,9 @@ Namespace Core
         Bat
         PowerShell
         Xml
+        Hash
+        Js
+        Css
     End Enum
 
     ''' <summary>Nhận biết dòng chỉ có chú thích theo loại file (đuôi file). Chú thích ở cuối dòng code không tính.</summary>
@@ -95,7 +98,10 @@ Namespace Core
                 Case ".sql" : Return CommentKind.Sql
                 Case ".bat" : Return CommentKind.Bat
                 Case ".ps1" : Return CommentKind.PowerShell
-                Case ".xml", ".cui", ".hta" : Return CommentKind.Xml
+                Case ".xml", ".cui", ".hta", ".html", ".htm" : Return CommentKind.Xml
+                Case ".py", ".yaml", ".yml" : Return CommentKind.Hash
+                Case ".js" : Return CommentKind.Js
+                Case ".css" : Return CommentKind.Css
                 Case Else : Return CommentKind.None
             End Select
         End Function
@@ -121,6 +127,12 @@ Namespace Core
                     Return t(0) = "#"c
                 Case CommentKind.Xml
                     Return t.StartsWith("<!--", StringComparison.Ordinal) AndAlso t.EndsWith("-->", StringComparison.Ordinal)
+                Case CommentKind.Hash
+                    Return t(0) = "#"c
+                Case CommentKind.Js
+                    Return t.StartsWith("//", StringComparison.Ordinal) OrElse (t.StartsWith("/*", StringComparison.Ordinal) AndAlso t.EndsWith("*/", StringComparison.Ordinal))
+                Case CommentKind.Css
+                    Return t.StartsWith("/*", StringComparison.Ordinal) AndAlso t.EndsWith("*/", StringComparison.Ordinal)
             End Select
             Return False
         End Function

@@ -1,0 +1,511 @@
+﻿Imports System.IO
+
+Namespace Core
+
+    Public Enum CodeLang
+        None
+        Vba
+        Sql
+        Python
+        JavaScript
+        Css
+        Html
+        Xml
+        Json
+        Yaml
+        Ini
+        Bat
+        PowerShell
+        Lisp
+        Dcl
+    End Enum
+
+    ''' <summary>
+    ''' Tô màu một dòng code theo ngôn ngữ, không giữ trạng thái giữa các dòng (chuỗi nhiều dòng và chú thích khối nhiều dòng chưa hỗ trợ).
+    ''' Kết quả dùng chung 6 thành phần màu của TokenKind. VBA do VbaHighlighter xử lý.
+    ''' Nguồn từ khóa: Python 3 Language Reference (Lexical analysis 2.3.1), MDN JavaScript Lexical grammar, Microsoft Learn (T-SQL reserved keywords,
+    ''' about_language_keywords của PowerShell, lệnh cmd if/for/call/rem), YAML 1.2.2 (Core Schema), json.org, WHATWG HTML, MDN CSS at-rule.
+    ''' Chưa đối chiếu được với tài liệu Autodesk: danh sách từ khóa AutoLISP (chỉ vài hàm điều khiển cơ bản) và DCL (chỉ nhận tên tile sau dấu :).
+    ''' </summary>
+    Public NotInheritable Class CodeLexer
+        Private Sub New()
+        End Sub
+
+        Private Const MaxLineLength As Integer = 3000
+
+        Private Shared Function Set_(words As String, Optional ignoreCase As Boolean = False) As HashSet(Of String)
+            Return New HashSet(Of String)(words.Split(New Char() {" "c}, StringSplitOptions.RemoveEmptyEntries),
+                                          If(ignoreCase, StringComparer.OrdinalIgnoreCase, StringComparer.Ordinal))
+        End Function
+
+        Private Shared ReadOnly PyKw As HashSet(Of String) = Set_(
+            "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield")
+
+        Private Shared ReadOnly JsKw As HashSet(Of String) = Set_(
+            "break case catch class const continue debugger default delete do else export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with " &
+            "let static yield await enum implements interface package private protected public")
+
+        Private Shared ReadOnly SqlKw As HashSet(Of String) = Set_(
+            "ADD ALL ALTER AND ANY AS ASC AUTHORIZATION BACKUP BEGIN BETWEEN BREAK BROWSE BULK BY CASCADE CASE CHECK CHECKPOINT CLOSE CLUSTERED COALESCE COLLATE COLUMN COMMIT COMPUTE CONSTRAINT CONTAINS CONTAINSTABLE CONTINUE CONVERT CREATE CROSS " &
+            "CURRENT CURRENT_DATE CURRENT_TIME CURRENT_TIMESTAMP CURRENT_USER CURSOR DATABASE DBCC DEALLOCATE DECLARE DEFAULT DELETE DENY DESC DISK DISTINCT DISTRIBUTED DOUBLE DROP DUMP ELSE END ERRLVL ESCAPE EXCEPT EXEC EXECUTE EXISTS EXIT EXTERNAL " &
+            "FETCH FILE FILLFACTOR FOR FOREIGN FREETEXT FREETEXTTABLE FROM FULL FUNCTION GOTO GRANT GROUP HAVING HOLDLOCK IDENTITY IDENTITY_INSERT IDENTITYCOL IF IN INDEX INNER INSERT INTERSECT INTO IS JOIN KEY KILL LEFT LIKE LINENO LOAD MERGE " &
+            "NATIONAL NOCHECK NONCLUSTERED NOT NULL NULLIF OF OFF OFFSETS ON OPEN OPENDATASOURCE OPENQUERY OPENROWSET OPENXML OPTION OR ORDER OUTER OVER PERCENT PIVOT PLAN PRECISION PRIMARY PRINT PROC PROCEDURE PUBLIC RAISERROR READ READTEXT " &
+            "RECONFIGURE REFERENCES REPLICATION RESTORE RESTRICT RETURN REVERT REVOKE RIGHT ROLLBACK ROWCOUNT ROWGUIDCOL RULE SAVE SCHEMA SECURITYAUDIT SELECT SEMANTICKEYPHRASETABLE SEMANTICSIMILARITYDETAILSTABLE SEMANTICSIMILARITYTABLE SESSION_USER " &
+            "SET SETUSER SHUTDOWN SOME STATISTICS SYSTEM_USER TABLE TABLESAMPLE TEXTSIZE THEN TO TOP TRAN TRANSACTION TRIGGER TRUNCATE TRY_CONVERT TSEQUAL UNION UNIQUE UNPIVOT UPDATE UPDATETEXT USE USER VALUES VARYING VIEW WAITFOR WHEN WHERE WHILE WITH WITHIN WRITETEXT",
+            True)
+
+        Private Shared ReadOnly PsKw As HashSet(Of String) = Set_(
+            "begin break catch class clean continue data do dynamicparam else elseif end enum exit filter finally for foreach function hidden if in param process return static switch throw trap try until using while",
+            True)
+
+        Private Shared ReadOnly BatKw As HashSet(Of String) = Set_(
+            "break call echo endlocal exit for goto if pause popd pushd rem set setlocal shift else do in not exist defined errorlevel cmdextversion equ neq lss leq gtr geq",
+            True)
+
+        ' Chưa đối chiếu tài liệu Autodesk (trang trợ giúp không truy cập được): chỉ các hàm điều khiển cơ bản và hằng T/nil
+        Private Shared ReadOnly LispKw As HashSet(Of String) = Set_(
+            "defun setq if cond while repeat progn foreach lambda quote function and or not nil t load command", True)
+
+        Private Shared ReadOnly YamlLit As HashSet(Of String) = Set_("true True TRUE false False FALSE null Null NULL ~")
+        Private Shared ReadOnly JsonLit As HashSet(Of String) = Set_("true false null")
+
+        ''' <summary>Đuôi file không tô màu (text thường hoặc dữ liệu); đuôi lạ hoặc không có đuôi coi là VBA như trước đây.</summary>
+        Private Shared ReadOnly PlainExt As HashSet(Of String) = Set_(".txt .csv .md .log .lst .prm .dxf", True)
+
+        Public Shared Function LangOf(fileName As String) As CodeLang
+            Dim ext As String = ""
+            Try
+                ext = Path.GetExtension(If(fileName, "")).ToLowerInvariant()
+            Catch
+            End Try
+            Select Case ext
+                Case ".sql" : Return CodeLang.Sql
+                Case ".py" : Return CodeLang.Python
+                Case ".js" : Return CodeLang.JavaScript
+                Case ".css" : Return CodeLang.Css
+                Case ".html", ".htm", ".hta" : Return CodeLang.Html
+                Case ".xml", ".cui" : Return CodeLang.Xml
+                Case ".json" : Return CodeLang.Json
+                Case ".yaml", ".yml" : Return CodeLang.Yaml
+                Case ".ini" : Return CodeLang.Ini
+                Case ".bat" : Return CodeLang.Bat
+                Case ".ps1" : Return CodeLang.PowerShell
+                Case ".lsp", ".scr", ".mnl" : Return CodeLang.Lisp
+                Case ".dcl" : Return CodeLang.Dcl
+            End Select
+            If PlainExt.Contains(ext) Then Return CodeLang.None
+            Return CodeLang.Vba
+        End Function
+
+        Public Shared Function Tokenize(line As String, lang As CodeLang) As List(Of TokenSpan)
+            Select Case lang
+                Case CodeLang.Vba : Return VbaHighlighter.Tokenize(line)
+                Case CodeLang.None : Return New List(Of TokenSpan)
+            End Select
+            Dim res As New List(Of TokenSpan)
+            If String.IsNullOrEmpty(line) OrElse line.Length > MaxLineLength Then Return res
+            Select Case lang
+                Case CodeLang.Html, CodeLang.Xml : Markup(line, res, lang = CodeLang.Html)
+                Case Else : Generic(line, res, lang)
+            End Select
+            Return res
+        End Function
+
+        Private Shared Sub Add(list As List(Of TokenSpan), start As Integer, length As Integer, kind As TokenKind)
+            If length <= 0 Then Return
+            list.Add(New TokenSpan With {.Start = start, .Length = length, .Kind = kind})
+        End Sub
+
+        Private Shared Function IsIdentChar(c As Char, lang As CodeLang) As Boolean
+            If Char.IsLetterOrDigit(c) OrElse c = "_"c Then Return True
+            If lang = CodeLang.Lisp Then Return "-*:?!+/<>=.".IndexOf(c) >= 0
+            If lang = CodeLang.Css OrElse lang = CodeLang.Yaml Then Return c = "-"c
+            Return False
+        End Function
+
+        Private Shared Function StartsAt(s As String, i As Integer, token As String) As Boolean
+            Return String.CompareOrdinal(s, i, token, 0, token.Length) = 0
+        End Function
+
+        Private Shared Function StartsAtCI(s As String, i As Integer, token As String) As Boolean
+            Return String.Compare(s, i, token, 0, token.Length, StringComparison.OrdinalIgnoreCase) = 0
+        End Function
+
+        ''' <summary>Cuối chuỗi bắt đầu ở i (ký tự mở là line(i)); không thấy ký tự đóng thì tới hết dòng.</summary>
+        Private Shared Function EndOfString(s As String, i As Integer, q As Char, backslash As Boolean, doubled As Boolean, backtick As Boolean) As Integer
+            Dim j As Integer = i + 1
+            While j < s.Length
+                Dim c As Char = s(j)
+                If backslash AndAlso c = "\"c Then
+                    j += 2
+                ElseIf backtick AndAlso c = "`"c Then
+                    j += 2
+                ElseIf c = q Then
+                    If doubled AndAlso j + 1 < s.Length AndAlso s(j + 1) = q Then
+                        j += 2
+                    Else
+                        Return j + 1
+                    End If
+                Else
+                    j += 1
+                End If
+            End While
+            Return s.Length
+        End Function
+
+        Private Shared Function EndOfNumber(s As String, i As Integer, lang As CodeLang) As Integer
+            Dim j As Integer = i
+            While j < s.Length AndAlso (Char.IsLetterOrDigit(s(j)) OrElse s(j) = "_"c OrElse (s(j) = "."c AndAlso Not (j + 1 < s.Length AndAlso s(j + 1) = "."c)))
+                ' dấu mũ khoa học có dấu: 1e+5, 1E-3
+                j += 1
+                If j < s.Length AndAlso (s(j) = "+"c OrElse s(j) = "-"c) AndAlso (s(j - 1) = "e"c OrElse s(j - 1) = "E"c) AndAlso
+                   j + 1 < s.Length AndAlso Char.IsDigit(s(j + 1)) AndAlso Not (s(i) = "0"c AndAlso i + 1 < s.Length AndAlso (s(i + 1) = "x"c OrElse s(i + 1) = "X"c)) Then j += 1
+            End While
+            If lang = CodeLang.Css AndAlso j < s.Length AndAlso s(j) = "%"c Then j += 1
+            Return j
+        End Function
+
+        Private Shared Sub Generic(line As String, res As List(Of TokenSpan), lang As CodeLang)
+            Dim n As Integer = line.Length
+            Dim i As Integer = 0
+            While i < n AndAlso (line(i) = " "c OrElse line(i) = vbTab)
+                i += 1
+            End While
+            If i >= n Then Return
+            Dim first As Integer = i
+            Dim ci As Boolean = lang = CodeLang.Sql OrElse lang = CodeLang.PowerShell OrElse lang = CodeLang.Bat OrElse lang = CodeLang.Lisp
+
+            ' --- phần đầu dòng ---
+            Select Case lang
+                Case CodeLang.Python
+                    If line(i) = "@"c Then
+                        Dim j As Integer = i + 1
+                        While j < n AndAlso (IsIdentChar(line(j), lang) OrElse line(j) = "."c)
+                            j += 1
+                        End While
+                        Add(res, i, j - i, TokenKind.Directive)
+                        i = j
+                    Else
+                        For Each soft As String In New String() {"match", "case"}
+                            If StartsAt(line, i, soft) AndAlso i + soft.Length < n AndAlso line(i + soft.Length) = " "c Then
+                                Add(res, i, soft.Length, TokenKind.Keyword)
+                                i += soft.Length
+                                Exit For
+                            End If
+                        Next
+                    End If
+                Case CodeLang.JavaScript
+                    If i = 0 AndAlso StartsAt(line, 0, "#!") Then
+                        Add(res, 0, n, TokenKind.Directive)
+                        Return
+                    End If
+                Case CodeLang.Yaml
+                    If i = 0 AndAlso (StartsAt(line, 0, "---") OrElse StartsAt(line, 0, "...")) AndAlso (n = 3 OrElse line(3) = " "c OrElse line(3) = vbTab) Then
+                        Add(res, 0, 3, TokenKind.Directive)
+                        i = 3
+                    ElseIf i = 0 AndAlso line(0) = "%"c Then
+                        Dim j As Integer = 1
+                        While j < n AndAlso Char.IsLetter(line(j))
+                            j += 1
+                        End While
+                        Add(res, 0, j, TokenKind.Directive)
+                        i = j
+                    End If
+                Case CodeLang.Ini
+                    If line(i) = "["c Then
+                        Dim e As Integer = line.IndexOf("]"c, i)
+                        If e > i Then
+                            Add(res, i, e - i + 1, TokenKind.Directive)
+                            i = e + 1
+                        End If
+                    ElseIf line(i) = ";"c OrElse line(i) = "#"c Then
+                        Add(res, i, n - i, TokenKind.Comment)
+                        Return
+                    End If
+                Case CodeLang.Bat
+                    If line(i) = "@"c Then i += 1
+                    If i < n Then
+                        If StartsAt(line, i, "::") Then
+                            Add(res, i, n - i, TokenKind.Comment)
+                            Return
+                        ElseIf StartsAtCI(line, i, "rem") AndAlso (i + 3 = n OrElse line(i + 3) = " "c OrElse line(i + 3) = vbTab) Then
+                            Add(res, i, n - i, TokenKind.Comment)
+                            Return
+                        ElseIf line(i) = ":"c Then
+                            Add(res, i, n - i, TokenKind.Directive)
+                            Return
+                        End If
+                    End If
+                Case CodeLang.Sql
+                    If StartsAtCI(line, i, "GO") AndAlso line.Substring(i).TrimEnd().Length <= 2 Then
+                        Add(res, i, 2, TokenKind.Keyword)
+                        Return
+                    End If
+            End Select
+
+            ' --- quét ---
+            While i < n
+                Dim c As Char = line(i)
+                Dim prevIdent As Boolean = i > 0 AndAlso IsIdentChar(line(i - 1), lang)
+
+                ' chú thích
+                Dim cmtEnd As Integer = -1
+                Select Case lang
+                    Case CodeLang.Python, CodeLang.PowerShell
+                        If c = "#"c Then cmtEnd = n
+                        If lang = CodeLang.PowerShell AndAlso StartsAt(line, i, "<#") Then
+                            Dim e As Integer = line.IndexOf("#>", i + 2, StringComparison.Ordinal)
+                            cmtEnd = If(e < 0, n, e + 2)
+                        End If
+                    Case CodeLang.Yaml
+                        If c = "#"c AndAlso (i = 0 OrElse line(i - 1) = " "c OrElse line(i - 1) = vbTab) Then cmtEnd = n
+                    Case CodeLang.JavaScript, CodeLang.Dcl
+                        If StartsAt(line, i, "//") Then cmtEnd = n
+                        If StartsAt(line, i, "/*") Then
+                            Dim e As Integer = line.IndexOf("*/", i + 2, StringComparison.Ordinal)
+                            cmtEnd = If(e < 0, n, e + 2)
+                        End If
+                    Case CodeLang.Css
+                        If StartsAt(line, i, "/*") Then
+                            Dim e As Integer = line.IndexOf("*/", i + 2, StringComparison.Ordinal)
+                            cmtEnd = If(e < 0, n, e + 2)
+                        End If
+                    Case CodeLang.Sql
+                        If StartsAt(line, i, "--") Then cmtEnd = n
+                        If StartsAt(line, i, "/*") Then
+                            Dim e As Integer = line.IndexOf("*/", i + 2, StringComparison.Ordinal)
+                            cmtEnd = If(e < 0, n, e + 2)
+                        End If
+                    Case CodeLang.Lisp
+                        If StartsAt(line, i, ";|") Then
+                            Dim e As Integer = line.IndexOf("|;", i + 2, StringComparison.Ordinal)
+                            cmtEnd = If(e < 0, n, e + 2)
+                        ElseIf c = ";"c Then
+                            cmtEnd = n
+                        End If
+                End Select
+                If cmtEnd >= 0 Then
+                    Add(res, i, cmtEnd - i, TokenKind.Comment)
+                    i = cmtEnd
+                    Continue While
+                End If
+
+                ' chuỗi
+                Dim isQuote As Boolean = False
+                Select Case lang
+                    Case CodeLang.Json : isQuote = c = """"c
+                    Case CodeLang.Lisp : isQuote = c = """"c
+                    Case CodeLang.Bat : isQuote = c = """"c
+                    Case CodeLang.Sql : isQuote = c = "'"c OrElse c = """"c
+                    Case CodeLang.JavaScript : isQuote = c = "'"c OrElse c = """"c OrElse c = "`"c
+                    Case Else : isQuote = c = "'"c OrElse c = """"c
+                End Select
+                If isQuote Then
+                    Dim e As Integer
+                    If lang = CodeLang.Python AndAlso i + 2 < n AndAlso line(i + 1) = c AndAlso line(i + 2) = c Then
+                        Dim close As Integer = line.IndexOf(New String(c, 3), i + 3, StringComparison.Ordinal)
+                        e = If(close < 0, n, close + 3)
+                    ElseIf lang = CodeLang.Sql OrElse (lang = CodeLang.Ini) OrElse lang = CodeLang.Bat Then
+                        e = EndOfString(line, i, c, False, lang = CodeLang.Sql, False)
+                    ElseIf lang = CodeLang.PowerShell Then
+                        e = EndOfString(line, i, c, False, True, c = """"c)
+                    ElseIf lang = CodeLang.Yaml Then
+                        e = EndOfString(line, i, c, c = """"c, c = "'"c, False)
+                    Else
+                        e = EndOfString(line, i, c, True, False, False)
+                    End If
+                    ' tiền tố chuỗi Python (r, b, f, t, u và ghép): gộp vào chuỗi
+                    Add(res, i, e - i, TokenKind.StringLit)
+                    i = e
+                    Continue While
+                End If
+
+                ' định danh / từ khóa
+                If Char.IsLetter(c) OrElse c = "_"c Then
+                    Dim j As Integer = i
+                    While j < n AndAlso IsIdentChar(line(j), lang)
+                        j += 1
+                    End While
+                    Dim word As String = line.Substring(i, j - i)
+                    ' tiền tố chuỗi Python
+                    If lang = CodeLang.Python AndAlso j < n AndAlso (line(j) = "'"c OrElse line(j) = """"c) AndAlso word.Length <= 2 AndAlso
+                       word.All(Function(ch) "rRbBfFtTuU".IndexOf(ch) >= 0) Then
+                        Dim q As Char = line(j)
+                        Dim e As Integer
+                        If j + 2 < n AndAlso line(j + 1) = q AndAlso line(j + 2) = q Then
+                            Dim close As Integer = line.IndexOf(New String(q, 3), j + 3, StringComparison.Ordinal)
+                            e = If(close < 0, n, close + 3)
+                        Else
+                            e = EndOfString(line, j, q, Not word.ToLowerInvariant().Contains("r"), False, False)
+                        End If
+                        Add(res, i, e - i, TokenKind.StringLit)
+                        i = e
+                        Continue While
+                    End If
+                    Dim isKw As Boolean = False
+                    Dim afterDot As Boolean = i > 0 AndAlso line(i - 1) = "."c AndAlso lang <> CodeLang.Lisp
+                    Select Case lang
+                        Case CodeLang.Python : isKw = PyKw.Contains(word)
+                        Case CodeLang.JavaScript : isKw = JsKw.Contains(word)
+                        Case CodeLang.Sql : isKw = SqlKw.Contains(word)
+                        Case CodeLang.PowerShell : isKw = PsKw.Contains(word) AndAlso (i = 0 OrElse line(i - 1) <> "-"c AndAlso line(i - 1) <> "$"c)
+                        Case CodeLang.Bat : isKw = BatKw.Contains(word) AndAlso (i = 0 OrElse line(i - 1) <> "%"c)
+                        Case CodeLang.Lisp : isKw = LispKw.Contains(word) AndAlso (i = 0 OrElse line(i - 1) = "("c OrElse line(i - 1) = "'"c OrElse line(i - 1) = " "c)
+                        Case CodeLang.Json : isKw = JsonLit.Contains(word)
+                        Case CodeLang.Yaml : isKw = YamlLit.Contains(word) AndAlso Not PrevIsWordish(line, i) AndAlso NextEndsValue(line, j)
+                    End Select
+                    If isKw AndAlso Not afterDot Then Add(res, i, j - i, TokenKind.Keyword)
+                    i = j
+                    Continue While
+                End If
+
+                ' số
+                If Char.IsDigit(c) AndAlso Not prevIdent Then
+                    Dim j As Integer = EndOfNumber(line, i, lang)
+                    Add(res, i, j - i, TokenKind.Number)
+                    i = j
+                    Continue While
+                End If
+                If c = "-"c AndAlso (lang = CodeLang.Json OrElse lang = CodeLang.Yaml) AndAlso i + 1 < n AndAlso Char.IsDigit(line(i + 1)) AndAlso Not prevIdent Then
+                    Dim j As Integer = EndOfNumber(line, i + 1, lang)
+                    Add(res, i, j - i, TokenKind.Number)
+                    i = j
+                    Continue While
+                End If
+
+                ' đặc thù từng ngôn ngữ
+                If lang = CodeLang.Css Then
+                    If c = "@"c Then
+                        Dim j As Integer = i + 1
+                        While j < n AndAlso (Char.IsLetterOrDigit(line(j)) OrElse line(j) = "-"c)
+                            j += 1
+                        End While
+                        Add(res, i, j - i, TokenKind.Directive)
+                        i = j
+                        Continue While
+                    ElseIf c = "#"c Then
+                        Dim j As Integer = i + 1
+                        While j < n AndAlso Uri.IsHexDigit(line(j))
+                            j += 1
+                        End While
+                        If (j - i - 1 = 3 OrElse j - i - 1 = 4 OrElse j - i - 1 = 6 OrElse j - i - 1 = 8) AndAlso (j >= n OrElse Not Char.IsLetterOrDigit(line(j))) Then
+                            Add(res, i, j - i, TokenKind.Number)
+                            i = j
+                            Continue While
+                        End If
+                    ElseIf c = "!"c AndAlso StartsAtCI(line, i, "!important") Then
+                        Add(res, i, 10, TokenKind.Keyword)
+                        i += 10
+                        Continue While
+                    ElseIf c = "-"c AndAlso i + 1 < n AndAlso (Char.IsDigit(line(i + 1)) OrElse (line(i + 1) = "."c AndAlso i + 2 < n AndAlso Char.IsDigit(line(i + 2)))) AndAlso Not prevIdent Then
+                        Dim j As Integer = EndOfNumber(line, i + 1, lang)
+                        Add(res, i, j - i, TokenKind.Number)
+                        i = j
+                        Continue While
+                    End If
+                    If c = "."c AndAlso i + 1 < n AndAlso Char.IsDigit(line(i + 1)) AndAlso Not prevIdent Then
+                        Dim j As Integer = EndOfNumber(line, i + 1, lang)
+                        Add(res, i, j - i, TokenKind.Number)
+                        i = j
+                        Continue While
+                    End If
+                ElseIf lang = CodeLang.Dcl AndAlso c = ":"c Then
+                    Dim j As Integer = i + 1
+                    While j < n AndAlso line(j) = " "c
+                        j += 1
+                    End While
+                    Dim k As Integer = j
+                    While k < n AndAlso IsIdentChar(line(k), lang)
+                        k += 1
+                    End While
+                    If k > j Then
+                        Add(res, i, k - i, TokenKind.Keyword)
+                        i = k
+                        Continue While
+                    End If
+                ElseIf lang = CodeLang.Bat AndAlso c = "%"c Then
+                    Dim e As Integer = line.IndexOf("%"c, i + 1)
+                    If e > i + 1 Then
+                        Add(res, i, e - i + 1, TokenKind.Directive)
+                        i = e + 1
+                        Continue While
+                    ElseIf i + 1 < n AndAlso (Char.IsDigit(line(i + 1)) OrElse line(i + 1) = "~"c OrElse line(i + 1) = "*"c) Then
+                        Dim j As Integer = i + 1
+                        While j < n AndAlso (Char.IsLetterOrDigit(line(j)) OrElse line(j) = "~"c OrElse line(j) = "*"c)
+                            j += 1
+                        End While
+                        Add(res, i, j - i, TokenKind.Directive)
+                        i = j
+                        Continue While
+                    End If
+                End If
+                i += 1
+            End While
+        End Sub
+
+        Private Shared Function PrevIsWordish(s As String, i As Integer) As Boolean
+            Return i > 0 AndAlso (Char.IsLetterOrDigit(s(i - 1)) OrElse s(i - 1) = "_"c OrElse s(i - 1) = "."c)
+        End Function
+
+        ''' <summary>Giá trị YAML là từ đơn: sau nó chỉ còn khoảng trắng, dấu phẩy, ], } hoặc chú thích.</summary>
+        Private Shared Function NextEndsValue(s As String, j As Integer) As Boolean
+            Dim k As Integer = j
+            While k < s.Length AndAlso (s(k) = " "c OrElse s(k) = vbTab)
+                k += 1
+            End While
+            Return k >= s.Length OrElse s(k) = ","c OrElse s(k) = "]"c OrElse s(k) = "}"c OrElse s(k) = "#"c
+        End Function
+
+        ''' <summary>HTML và XML: tên thẻ là Keyword, giá trị thuộc tính trong ngoặc là chuỗi, chú thích, doctype và &lt;? ?&gt; theo từng dòng.</summary>
+        Private Shared Sub Markup(line As String, res As List(Of TokenSpan), isHtml As Boolean)
+            Dim n As Integer = line.Length
+            Dim i As Integer = 0
+            Dim inTag As Boolean = False
+            While i < n
+                Dim c As Char = line(i)
+                If Not inTag Then
+                    If StartsAt(line, i, "<!--") Then
+                        Dim e As Integer = line.IndexOf("-->", i + 4, StringComparison.Ordinal)
+                        Dim stop_ As Integer = If(e < 0, n, e + 3)
+                        Add(res, i, stop_ - i, TokenKind.Comment)
+                        i = stop_
+                    ElseIf StartsAt(line, i, "<?") OrElse (StartsAt(line, i, "<!") AndAlso Not StartsAt(line, i, "<!--")) Then
+                        Dim e As Integer = line.IndexOf(">"c, i)
+                        Dim stop_ As Integer = If(e < 0, n, e + 1)
+                        Add(res, i, stop_ - i, TokenKind.Directive)
+                        i = stop_
+                    ElseIf c = "<"c AndAlso i + 1 < n AndAlso (Char.IsLetter(line(i + 1)) OrElse line(i + 1) = "/"c) Then
+                        Dim j As Integer = i + 1
+                        If line(j) = "/"c Then j += 1
+                        Dim k As Integer = j
+                        While k < n AndAlso (Char.IsLetterOrDigit(line(k)) OrElse "-_:.".IndexOf(line(k)) >= 0)
+                            k += 1
+                        End While
+                        If k > j Then
+                            Add(res, j, k - j, TokenKind.Keyword)
+                            inTag = True
+                            i = k
+                        Else
+                            i += 1
+                        End If
+                    Else
+                        i += 1
+                    End If
+                Else
+                    If c = """"c OrElse c = "'"c Then
+                        Dim e As Integer = line.IndexOf(c, i + 1)
+                        Dim stop_ As Integer = If(e < 0, n, e + 1)
+                        Add(res, i, stop_ - i, TokenKind.StringLit)
+                        i = stop_
+                    ElseIf c = ">"c Then
+                        inTag = False
+                        i += 1
+                    Else
+                        i += 1
+                    End If
+                End If
+            End While
+        End Sub
+    End Class
+
+End Namespace
