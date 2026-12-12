@@ -200,6 +200,8 @@ Namespace Forms
                 left.Controls.Add(b)
             Next
             left.Controls.Add(_lblHunk)
+            _chkOnly.Margin = New Padding(0, 7, 0, 0)
+            left.Controls.Add(_chkOnly)
 
             Dim right As FlowLayoutPanel = NewFlow(AnchorStyles.Right)
             _btnRefresh = NewButton("Làm mới (F5)", ButtonKind.Dark, True, "↻")
@@ -269,15 +271,13 @@ Namespace Forms
             f.Controls.Add(_chkSpace)
             f.Controls.Add(_chkCase)
             f.Controls.Add(_chkBlank)
-            _chkOnly.Margin = New Padding(20, 7, 0, 0)
-            outer.Controls.Add(_chkOnly)
             ' Cửa sổ hai file: các mục Bỏ qua lấy từ Tùy chọn so sánh ở tab Compare, không chỉnh ở đây
             If _twoFile Then
                 lbl.Visible = False
                 _chkSpace.Visible = False
                 _chkCase.Visible = False
                 _chkBlank.Visible = False
-                _chkOnly.Margin = New Padding(0, 7, 0, 0)
+                outer.Visible = False
             End If
             Dim h As EventHandler = Sub(sender As Object, e As EventArgs) OnIgnoreChanged()
             AddHandler _chkSpace.CheckedChanged, h
