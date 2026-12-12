@@ -27,6 +27,14 @@ Namespace Core
     ''' about_language_keywords của PowerShell, lệnh cmd if/for/call/rem), YAML 1.2.2 (Core Schema), json.org, WHATWG HTML, MDN CSS at-rule.
     ''' Chưa đối chiếu được với tài liệu Autodesk: danh sách từ khóa AutoLISP (chỉ vài hàm điều khiển cơ bản) và DCL (chỉ nhận tên tile sau dấu :).
     ''' </summary>
+    ''' <summary>Trạng thái cuối dòng để tô tiếp dòng sau: Kind 0 không có, 1 chú thích khối, 2 chuỗi ba nháy (Python), 3 template JS hoặc chuỗi nối bằng \, 4 here-string PowerShell, 5 block scalar YAML.</summary>
+    Public Structure LexState
+        Public Kind As Integer
+        Public Quote As Char
+        Public Depth As Integer
+        Public Indent As Integer
+    End Structure
+
     Public NotInheritable Class CodeLexer
         Private Sub New()
         End Sub
@@ -66,6 +74,7 @@ Namespace Core
         Private Shared ReadOnly LispKw As HashSet(Of String) = Set_(
             "defun setq if cond while repeat progn foreach lambda quote function and or not nil t load command", True)
 
+        Private Shared ReadOnly YamlBlockHeader As New System.Text.RegularExpressions.Regex("(?:^|[:\-]\s+)[|>](?:[1-9][+\-]?|[+\-][1-9]?)?\s*(?:#.*)?$")
         Private Shared ReadOnly YamlLit As HashSet(Of String) = Set_("true True TRUE false False FALSE null Null NULL ~")
         Private Shared ReadOnly JsonLit As HashSet(Of String) = Set_("true false null")
 
@@ -98,6 +107,12 @@ Namespace Core
         End Function
 
         Public Shared Function Tokenize(line As String, lang As CodeLang) As List(Of TokenSpan)
+            Dim st As LexState
+            Return Tokenize(line, lang, st)
+        End Function
+
+        ''' <summary>Tô một dòng, nhận trạng thái đầu dòng (st) và trả lại trạng thái cuối dòng cũng qua st.</summary>
+        Public Shared Function Tokenize(line As String, lang As CodeLang, ByRef st As LexState) As List(Of TokenSpan)
             Select Case lang
                 Case CodeLang.Vba : Return VbaHighlighter.Tokenize(line)
                 Case CodeLang.None : Return New List(Of TokenSpan)
@@ -105,10 +120,138 @@ Namespace Core
             Dim res As New List(Of TokenSpan)
             If String.IsNullOrEmpty(line) OrElse line.Length > MaxLineLength Then Return res
             Select Case lang
-                Case CodeLang.Html, CodeLang.Xml : Markup(line, res, lang = CodeLang.Html)
-                Case Else : Generic(line, res, lang)
+                Case CodeLang.Html, CodeLang.Xml : Markup(line, res, lang = CodeLang.Html, st)
+                Case Else : Generic(line, res, lang, st)
             End Select
             Return res
+        End Function
+
+        ''' <summary>Trạng thái đầu mỗi dòng của một bên (side 0 = Cũ, 1 = Mới), khóa là số dòng; chỉ có mục khi trạng thái khác mặc định.</summary>
+        Public Shared Function StatesOf(rows As List(Of DiffRow), side As Integer, lang As CodeLang) As Dictionary(Of Integer, LexState)
+            Dim res As New Dictionary(Of Integer, LexState)
+            If lang = CodeLang.Vba OrElse lang = CodeLang.None Then Return res
+            Dim lines As New SortedDictionary(Of Integer, String)
+            For Each r As DiffRow In rows
+                Dim no As Integer = If(side = 0, r.OldNo, r.NewNo)
+                If no > 0 AndAlso Not lines.ContainsKey(no) Then lines(no) = If(If(side = 0, r.OldText, r.NewText), "")
+            Next
+            Dim st As LexState
+            For Each kv In lines
+                If st.Kind <> 0 Then res(kv.Key) = st
+                Tokenize(kv.Value, lang, st)
+            Next
+            Return res
+        End Function
+
+        Private Shared Function BlockOpen(lang As CodeLang) As String
+            Select Case lang
+                Case CodeLang.Css, CodeLang.JavaScript, CodeLang.Dcl, CodeLang.Sql : Return "/*"
+                Case CodeLang.PowerShell : Return "<#"
+                Case CodeLang.Lisp : Return ";|"
+            End Select
+            Return Nothing
+        End Function
+
+        Private Shared Function BlockClose(lang As CodeLang) As String
+            Select Case lang
+                Case CodeLang.PowerShell : Return "#>"
+                Case CodeLang.Lisp : Return "|;"
+                Case CodeLang.Html, CodeLang.Xml : Return "-->"
+            End Select
+            Return "*/"
+        End Function
+
+        ''' <summary>Tìm chỗ kết thúc chú thích khối từ vị trí from: trả về vị trí sau dấu đóng, hoặc -1 nếu chưa đóng. T-SQL cho lồng nhau (depth đếm cấp).</summary>
+        Private Shared Function ScanBlock(s As String, from As Integer, close As String, nested As Boolean, ByRef depth As Integer) As Integer
+            Dim j As Integer = from
+            While j < s.Length
+                If nested AndAlso StartsAt(s, j, "/*") Then
+                    depth += 1
+                    j += 2
+                ElseIf StartsAt(s, j, close) Then
+                    depth -= 1
+                    j += close.Length
+                    If depth <= 0 Then
+                        depth = 0
+                        Return j
+                    End If
+                Else
+                    j += 1
+                End If
+            End While
+            Return -1
+        End Function
+
+        ''' <summary>Python: tìm ba nháy đóng từ vị trí from, dấu \ bỏ qua ký tự sau nó; -1 nếu chưa đóng.</summary>
+        Private Shared Function FindTriple(s As String, from As Integer, q As Char) As Integer
+            Dim j As Integer = from
+            While j < s.Length
+                If s(j) = "\"c Then
+                    j += 2
+                ElseIf s(j) = q AndAlso j + 2 < s.Length AndAlso s(j + 1) = q AndAlso s(j + 2) = q Then
+                    Return j + 3
+                Else
+                    j += 1
+                End If
+            End While
+            Return -1
+        End Function
+
+        ''' <summary>Tiếp tục trạng thái từ dòng trước; trả về vị trí cần tô tiếp (n nếu cả dòng đã xử lý).</summary>
+        Private Shared Function ResumeState(line As String, res As List(Of TokenSpan), lang As CodeLang, ByRef st As LexState) As Integer
+            Dim n As Integer = line.Length
+            Select Case st.Kind
+                Case 1
+                    Dim e As Integer = ScanBlock(line, 0, BlockClose(lang), lang = CodeLang.Sql, st.Depth)
+                    If e < 0 Then
+                        Add(res, 0, n, TokenKind.Comment)
+                        Return n
+                    End If
+                    Add(res, 0, e, TokenKind.Comment)
+                    st = New LexState()
+                    Return e
+                Case 2
+                    Dim e As Integer = FindTriple(line, 0, st.Quote)
+                    If e < 0 Then
+                        Add(res, 0, n, TokenKind.StringLit)
+                        Return n
+                    End If
+                    Add(res, 0, e, TokenKind.StringLit)
+                    st = New LexState()
+                    Return e
+                Case 3
+                    Dim e As Integer = EndOfString(line, -1, st.Quote, True, False, False)
+                    If e < 0 Then
+                        Add(res, 0, n, TokenKind.StringLit)
+                        If st.Quote <> "`"c AndAlso Not line.EndsWith("\", StringComparison.Ordinal) Then st = New LexState()
+                        Return n
+                    End If
+                    Add(res, 0, e, TokenKind.StringLit)
+                    st = New LexState()
+                    Return e
+                Case 4
+                    If n >= 2 AndAlso line(0) = st.Quote AndAlso line(1) = "@"c Then
+                        Add(res, 0, 2, TokenKind.StringLit)
+                        st = New LexState()
+                        Return 2
+                    End If
+                    Add(res, 0, n, TokenKind.StringLit)
+                    Return n
+                Case 5
+                    If line.Trim().Length = 0 Then Return n
+                    Dim ind As Integer = 0
+                    While ind < n AndAlso (line(ind) = " "c OrElse line(ind) = vbTab)
+                        ind += 1
+                    End While
+                    If ind > st.Indent Then
+                        Add(res, ind, n - ind, TokenKind.StringLit)
+                        Return n
+                    End If
+                    st = New LexState()
+                    Return 0
+            End Select
+            st = New LexState()
+            Return 0
         End Function
 
         Private Shared Sub Add(list As List(Of TokenSpan), start As Integer, length As Integer, kind As TokenKind)
@@ -150,7 +293,7 @@ Namespace Core
                     j += 1
                 End If
             End While
-            Return s.Length
+            Return -1
         End Function
 
         Private Shared Function EndOfNumber(s As String, i As Integer, lang As CodeLang) As Integer
@@ -165,17 +308,27 @@ Namespace Core
             Return j
         End Function
 
-        Private Shared Sub Generic(line As String, res As List(Of TokenSpan), lang As CodeLang)
+        Private Shared Sub Generic(line As String, res As List(Of TokenSpan), lang As CodeLang, ByRef st As LexState)
             Dim n As Integer = line.Length
             Dim i As Integer = 0
+            If st.Kind <> 0 Then
+                i = ResumeState(line, res, lang, st)
+                If i >= n Then Return
+            End If
+            Dim atStart As Boolean = (i = 0)
             While i < n AndAlso (line(i) = " "c OrElse line(i) = vbTab)
                 i += 1
             End While
             If i >= n Then Return
             Dim first As Integer = i
+            If atStart AndAlso lang = CodeLang.Yaml AndAlso line(first) <> "#"c AndAlso YamlBlockHeader.IsMatch(line) Then
+                st.Kind = 5
+                st.Indent = first
+            End If
             Dim ci As Boolean = lang = CodeLang.Sql OrElse lang = CodeLang.PowerShell OrElse lang = CodeLang.Bat OrElse lang = CodeLang.Lisp
 
             ' --- phần đầu dòng ---
+            If atStart Then
             Select Case lang
                 Case CodeLang.Python
                     If line(i) = "@"c Then
@@ -242,6 +395,7 @@ Namespace Core
                         Return
                     End If
             End Select
+            End If
 
             ' --- quét ---
             While i < n
@@ -250,40 +404,31 @@ Namespace Core
 
                 ' chú thích
                 Dim cmtEnd As Integer = -1
-                Select Case lang
-                    Case CodeLang.Python, CodeLang.PowerShell
-                        If c = "#"c Then cmtEnd = n
-                        If lang = CodeLang.PowerShell AndAlso StartsAt(line, i, "<#") Then
-                            Dim e As Integer = line.IndexOf("#>", i + 2, StringComparison.Ordinal)
-                            cmtEnd = If(e < 0, n, e + 2)
-                        End If
-                    Case CodeLang.Yaml
-                        If c = "#"c AndAlso (i = 0 OrElse line(i - 1) = " "c OrElse line(i - 1) = vbTab) Then cmtEnd = n
-                    Case CodeLang.JavaScript, CodeLang.Dcl
-                        If StartsAt(line, i, "//") Then cmtEnd = n
-                        If StartsAt(line, i, "/*") Then
-                            Dim e As Integer = line.IndexOf("*/", i + 2, StringComparison.Ordinal)
-                            cmtEnd = If(e < 0, n, e + 2)
-                        End If
-                    Case CodeLang.Css
-                        If StartsAt(line, i, "/*") Then
-                            Dim e As Integer = line.IndexOf("*/", i + 2, StringComparison.Ordinal)
-                            cmtEnd = If(e < 0, n, e + 2)
-                        End If
-                    Case CodeLang.Sql
-                        If StartsAt(line, i, "--") Then cmtEnd = n
-                        If StartsAt(line, i, "/*") Then
-                            Dim e As Integer = line.IndexOf("*/", i + 2, StringComparison.Ordinal)
-                            cmtEnd = If(e < 0, n, e + 2)
-                        End If
-                    Case CodeLang.Lisp
-                        If StartsAt(line, i, ";|") Then
-                            Dim e As Integer = line.IndexOf("|;", i + 2, StringComparison.Ordinal)
-                            cmtEnd = If(e < 0, n, e + 2)
-                        ElseIf c = ";"c Then
-                            cmtEnd = n
-                        End If
-                End Select
+                Dim bo As String = BlockOpen(lang)
+                If bo IsNot Nothing AndAlso StartsAt(line, i, bo) Then
+                    st.Depth = 1
+                    Dim eb As Integer = ScanBlock(line, i + bo.Length, BlockClose(lang), lang = CodeLang.Sql, st.Depth)
+                    If eb < 0 Then
+                        st.Kind = 1
+                        cmtEnd = n
+                    Else
+                        st.Depth = 0
+                        cmtEnd = eb
+                    End If
+                Else
+                    Select Case lang
+                        Case CodeLang.Python, CodeLang.PowerShell
+                            If c = "#"c Then cmtEnd = n
+                        Case CodeLang.Yaml
+                            If c = "#"c AndAlso (i = 0 OrElse line(i - 1) = " "c OrElse line(i - 1) = vbTab) Then cmtEnd = n
+                        Case CodeLang.JavaScript, CodeLang.Dcl
+                            If StartsAt(line, i, "//") Then cmtEnd = n
+                        Case CodeLang.Sql
+                            If StartsAt(line, i, "--") Then cmtEnd = n
+                        Case CodeLang.Lisp
+                            If c = ";"c Then cmtEnd = n
+                    End Select
+                End If
                 If cmtEnd >= 0 Then
                     Add(res, i, cmtEnd - i, TokenKind.Comment)
                     i = cmtEnd
@@ -300,26 +445,44 @@ Namespace Core
                     Case CodeLang.JavaScript : isQuote = c = "'"c OrElse c = """"c OrElse c = "`"c
                     Case Else : isQuote = c = "'"c OrElse c = """"c
                 End Select
+                If lang = CodeLang.PowerShell AndAlso c = "@"c AndAlso i + 1 < n AndAlso (line(i + 1) = """"c OrElse line(i + 1) = "'"c) AndAlso line.Substring(i + 2).Trim().Length = 0 Then
+                    Add(res, i, n - i, TokenKind.StringLit)
+                    st.Kind = 4
+                    st.Quote = line(i + 1)
+                    i = n
+                    Continue While
+                End If
                 If isQuote Then
                     Dim e As Integer
                     If lang = CodeLang.Python AndAlso i + 2 < n AndAlso line(i + 1) = c AndAlso line(i + 2) = c Then
-                        Dim close As Integer = line.IndexOf(New String(c, 3), i + 3, StringComparison.Ordinal)
-                        e = If(close < 0, n, close + 3)
-                    ElseIf lang = CodeLang.Sql OrElse (lang = CodeLang.Ini) OrElse lang = CodeLang.Bat Then
-                        e = EndOfString(line, i, c, False, lang = CodeLang.Sql, False)
-                    ElseIf lang = CodeLang.PowerShell Then
-                        e = EndOfString(line, i, c, False, True, c = """"c)
-                    ElseIf lang = CodeLang.Yaml Then
-                        e = EndOfString(line, i, c, c = """"c, c = "'"c, False)
+                        e = FindTriple(line, i + 3, c)
+                        If e < 0 Then
+                            e = n
+                            st.Kind = 2
+                            st.Quote = c
+                        End If
                     Else
-                        e = EndOfString(line, i, c, True, False, False)
+                        If lang = CodeLang.Sql OrElse lang = CodeLang.Ini OrElse lang = CodeLang.Bat Then
+                            e = EndOfString(line, i, c, False, lang = CodeLang.Sql, False)
+                        ElseIf lang = CodeLang.PowerShell Then
+                            e = EndOfString(line, i, c, False, True, c = """"c)
+                        ElseIf lang = CodeLang.Yaml Then
+                            e = EndOfString(line, i, c, c = """"c, c = "'"c, False)
+                        Else
+                            e = EndOfString(line, i, c, True, False, False)
+                        End If
+                        If e < 0 Then
+                            e = n
+                            If c = "`"c OrElse ((lang = CodeLang.Python OrElse lang = CodeLang.JavaScript) AndAlso line.EndsWith("\", StringComparison.Ordinal)) Then
+                                st.Kind = 3
+                                st.Quote = c
+                            End If
+                        End If
                     End If
-                    ' tiền tố chuỗi Python (r, b, f, t, u và ghép): gộp vào chuỗi
                     Add(res, i, e - i, TokenKind.StringLit)
                     i = e
                     Continue While
                 End If
-
                 ' định danh / từ khóa
                 If Char.IsLetter(c) OrElse c = "_"c Then
                     Dim j As Integer = i
@@ -333,10 +496,22 @@ Namespace Core
                         Dim q As Char = line(j)
                         Dim e As Integer
                         If j + 2 < n AndAlso line(j + 1) = q AndAlso line(j + 2) = q Then
-                            Dim close As Integer = line.IndexOf(New String(q, 3), j + 3, StringComparison.Ordinal)
-                            e = If(close < 0, n, close + 3)
+                            e = FindTriple(line, j + 3, q)
+                            If e < 0 Then
+                                e = n
+                                st.Kind = 2
+                                st.Quote = q
+                            End If
                         Else
-                            e = EndOfString(line, j, q, Not word.ToLowerInvariant().Contains("r"), False, False)
+                            Dim isRaw As Boolean = word.ToLowerInvariant().Contains("r")
+                            e = EndOfString(line, j, q, True, False, False)
+                            If e < 0 Then
+                                e = n
+                                If Not isRaw AndAlso line.EndsWith("\", StringComparison.Ordinal) Then
+                                    st.Kind = 3
+                                    st.Quote = q
+                                End If
+                            End If
                         End If
                         Add(res, i, e - i, TokenKind.StringLit)
                         i = e
@@ -457,16 +632,27 @@ Namespace Core
         End Function
 
         ''' <summary>HTML và XML: tên thẻ là Keyword, giá trị thuộc tính trong ngoặc là chuỗi, chú thích, doctype và &lt;? ?&gt; theo từng dòng.</summary>
-        Private Shared Sub Markup(line As String, res As List(Of TokenSpan), isHtml As Boolean)
+        Private Shared Sub Markup(line As String, res As List(Of TokenSpan), isHtml As Boolean, ByRef st As LexState)
             Dim n As Integer = line.Length
             Dim i As Integer = 0
             Dim inTag As Boolean = False
+            If st.Kind = 1 Then
+                Dim ec As Integer = line.IndexOf("-->", StringComparison.Ordinal)
+                If ec < 0 Then
+                    Add(res, 0, n, TokenKind.Comment)
+                    Return
+                End If
+                Add(res, 0, ec + 3, TokenKind.Comment)
+                i = ec + 3
+                st = New LexState()
+            End If
             While i < n
                 Dim c As Char = line(i)
                 If Not inTag Then
                     If StartsAt(line, i, "<!--") Then
                         Dim e As Integer = line.IndexOf("-->", i + 4, StringComparison.Ordinal)
                         Dim stop_ As Integer = If(e < 0, n, e + 3)
+                        If e < 0 Then st.Kind = 1
                         Add(res, i, stop_ - i, TokenKind.Comment)
                         i = stop_
                     ElseIf StartsAt(line, i, "<?") OrElse (StartsAt(line, i, "<!") AndAlso Not StartsAt(line, i, "<!--")) Then

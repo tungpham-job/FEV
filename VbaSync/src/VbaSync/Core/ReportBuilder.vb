@@ -89,8 +89,16 @@ Namespace Core
 
         ''' <summary>HTML của một dòng code: tô màu cú pháp trên cả dòng, đoạn khác biệt trong dòng bọc bằng b.hl.</summary>
         Private Shared _lang As CodeLang = CodeLang.Vba
+        Private Shared _oldSt As Dictionary(Of Integer, LexState)
+        Private Shared _newSt As Dictionary(Of Integer, LexState)
 
-        Private Shared Function CodeHtml(text As String, segs As List(Of DiffSegment)) As String
+        Private Shared Function StateOfLine(d As Dictionary(Of Integer, LexState), no As Integer) As LexState
+            Dim st As LexState
+            If d IsNot Nothing Then d.TryGetValue(no, st)
+            Return st
+        End Function
+
+        Private Shared Function CodeHtml(text As String, segs As List(Of DiffSegment), lexState As LexState) As String
             Dim full As String
             Dim changed As Boolean()
             If segs IsNot Nothing AndAlso segs.Count > 0 Then
@@ -117,7 +125,7 @@ Namespace Core
             If full.Length = 0 Then Return ""
 
             Dim kinds As Integer() = New Integer(full.Length - 1) {}
-            For Each sp As TokenSpan In CodeLexer.Tokenize(full, _lang)
+            For Each sp As TokenSpan In CodeLexer.Tokenize(full, _lang, lexState)
                 For k As Integer = sp.Start To Math.Min(sp.Start + sp.Length, full.Length) - 1
                     kinds(k) = CInt(sp.Kind)
                 Next
@@ -218,6 +226,8 @@ Namespace Core
             Dim rows As List(Of DiffRow) = If(rf.Result Is Nothing, New List(Of DiffRow)(), rf.Result.Rows)
             Dim hasDiff As Boolean = rf.Result IsNot Nothing AndAlso rf.Result.Hunks.Count > 0
             _lang = CodeLexer.LangOf(rf.Name)
+            _oldSt = CodeLexer.StatesOf(rows, 0, _lang)
+            _newSt = CodeLexer.StatesOf(rows, 1, _lang)
             sb.Append("<section class=""file""><div class=""chead""><h2 id=""f").Append(index).Append(""">").Append(E(rf.Name)).Append(" <small>")
             Dim bits As New List(Of String)()
             If rf.TypeName.Length > 0 Then bits.Add(rf.TypeName)
@@ -303,20 +313,20 @@ Namespace Core
             End Select
             Dim tr As String = If(far, "<tr class=""far"">", If(hunk, "<tr class=""hk"">", If(r.Kind <> RowKind.Same, "<tr class=""ch"">", "<tr>")))
             left.Append(tr)
-            AppendSide(left, lc, If(r.OldNo > 0, r.OldNo.ToString(), ""), li, r.OldText, r.OldSegs, lc = "pad")
+            AppendSide(left, lc, If(r.OldNo > 0, r.OldNo.ToString(), ""), li, r.OldText, r.OldSegs, lc = "pad", StateOfLine(_oldSt, r.OldNo))
             left.AppendLine("</tr>")
             right.Append(tr)
-            AppendSide(right, rc, If(r.NewNo > 0, r.NewNo.ToString(), ""), ri, r.NewText, r.NewSegs, rc = "pad")
+            AppendSide(right, rc, If(r.NewNo > 0, r.NewNo.ToString(), ""), ri, r.NewText, r.NewSegs, rc = "pad", StateOfLine(_newSt, r.NewNo))
             right.AppendLine("</tr>")
         End Sub
 
-        Private Shared Sub AppendSide(sb As StringBuilder, cls As String, no As String, icon As String, text As String, segs As List(Of DiffSegment), isPad As Boolean)
+        Private Shared Sub AppendSide(sb As StringBuilder, cls As String, no As String, icon As String, text As String, segs As List(Of DiffSegment), isPad As Boolean, lexState As LexState)
             Dim c As String = If(cls.Length > 0, " " & cls, "")
             sb.Append("<td class=""n").Append(c).Append(""">").Append(no).Append("</td><td class=""i").Append(c).Append(""">")
             If icon.Length > 0 Then sb.Append(ReportBuilder.Icon(icon))
             sb.Append("</td><td class=""t").Append(c).Append(""">")
             If Not isPad Then
-                sb.Append(CodeHtml(text, segs))
+                sb.Append(CodeHtml(text, segs, lexState))
             End If
             sb.Append("</td>")
         End Sub

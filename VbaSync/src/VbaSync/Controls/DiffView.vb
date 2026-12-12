@@ -64,6 +64,8 @@ Namespace Controls
         Private ReadOnly _miCopy As New ToolStripMenuItem(Loc.T("Copy"))
         Private ReadOnly _miAll As New ToolStripMenuItem(Loc.T("Chọn tất cả"))
         Private _rows As List(Of DiffRow) = New List(Of DiffRow)
+        Private _oldSt As Dictionary(Of Integer, LexState)
+        Private _newSt As Dictionary(Of Integer, LexState)
         Private _hunks As List(Of DiffHunk) = New List(Of DiffHunk)
         Private ReadOnly _vis As New List(Of Integer)
         Private _onlyDiff As Boolean
@@ -200,6 +202,8 @@ Namespace Controls
 
         Public Sub SetResult(res As DiffResult)
             _rows = res.Rows
+            _oldSt = CodeLexer.StatesOf(_rows, 0, Language)
+            _newSt = CodeLexer.StatesOf(_rows, 1, Language)
             _hunks = res.Hunks
             _maxW = MeasureWidest()
             RebuildVisible()
@@ -822,9 +826,17 @@ Namespace Controls
         End Sub
 
         ''' <summary>Vẽ một dòng theo từng đoạn màu; vị trí mỗi đoạn tính từ độ rộng phần đứng trước nên khớp với bôi chọn.</summary>
-        Private Sub DrawColored(g As Graphics, line As String, tx As Integer, y As Integer)
+        Private Function StateAt(row As DiffRow, side As Integer) As LexState
+            Dim st As LexState
+            Dim d As Dictionary(Of Integer, LexState) = If(side = 0, _oldSt, _newSt)
+            Dim no As Integer = If(side = 0, row.OldNo, row.NewNo)
+            If d IsNot Nothing Then d.TryGetValue(no, st)
+            Return st
+        End Function
+
+        Private Sub DrawColored(g As Graphics, line As String, tx As Integer, y As Integer, st As LexState)
             Dim cursor As Integer = 0
-            For Each sp As TokenSpan In CodeLexer.Tokenize(line, Language)
+            For Each sp As TokenSpan In CodeLexer.Tokenize(line, Language, st)
                 If sp.Start > cursor Then DrawRun(g, line, cursor, sp.Start - cursor, TokenKind.Normal, tx, y)
                 DrawRun(g, line, sp.Start, sp.Length, sp.Kind, tx, y)
                 cursor = sp.Start + sp.Length
@@ -928,7 +940,7 @@ Namespace Controls
                         End If
                     Next
                 End If
-                If text.Length > 0 Then DrawColored(g, Disp(text), tx, y)
+                If text.Length > 0 Then DrawColored(g, Disp(text), tx, y, StateAt(row, side))
                 g.Restore(state)
             End If
 
