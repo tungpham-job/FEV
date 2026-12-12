@@ -218,7 +218,7 @@ Namespace Forms
             _lnkOpts = New Label() With {
                 .Text = Loc.T("Mở rộng"), .AutoSize = False, .Dock = DockStyle.Right, .TextAlign = ContentAlignment.MiddleRight,
                 .ForeColor = Palette.Blue, .BackColor = Color.Transparent, .Cursor = Cursors.Hand,
-                .Font = New Font(Loc.FontName, 9.75F, FontStyle.Underline)
+                .Font = New Font(Loc.FontName, 9.75F)
             }
             ' Dock Right + AutoSize=False: nhãn cao bằng khung nên chữ nằm giữa chiều cao
             _lnkOpts.Width = TextRenderer.MeasureText(_lnkOpts.Text, _lnkOpts.Font).Width + 8
