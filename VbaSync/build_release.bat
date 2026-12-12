@@ -46,7 +46,7 @@ if errorlevel 1 (
     echo.
     echo BUILD LOI. Xem thong bao phia tren.
     echo.
-    pause
+    if /i not "%~1"=="nopause" pause
     exit /b 1
 )
 
@@ -60,6 +60,8 @@ echo.
 echo Xong. Ban phat hanh: release\VbaSync.exe
 dir /b release
 echo.
+REM Tham so "nopause" (do publish_release.bat goi): khong mo Explorer, khong dung o cuoi
+if /i "%~1"=="nopause" exit /b 0
 echo Dang mo thu muc release...
 explorer /select,"%~dp0release\VbaSync.exe"
 pause
