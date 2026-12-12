@@ -1,4 +1,4 @@
-Namespace Hosts
+﻿Namespace Hosts
 
     ''' <summary>
     ''' Yêu cầu hủy một tác vụ nền (Export, Import Excel, Compare). Luồng nền gán <see cref="Current"/> lúc bắt đầu; các host gọi
@@ -11,6 +11,7 @@ Namespace Hosts
 
         Private Class Tracked
             Public Pid As Integer
+            Public Name As String
             Public Started As DateTime
         End Class
 
@@ -48,8 +49,8 @@ Namespace Hosts
             If c IsNot Nothing AndAlso c.Requested Then Throw New HostCancelException("Đã hủy")
         End Sub
 
-        ''' <summary>Ghi nhận tiến trình Excel do VbaSync tạo (kèm giờ bắt đầu để không dừng nhầm tiến trình khác dùng lại PID).</summary>
-        Public Shared Sub RegisterPid(pid As Integer)
+        ''' <summary>Ghi nhận tiến trình Excel (hoặc BricsCAD) do VbaSync tạo (kèm giờ bắt đầu để không dừng nhầm tiến trình khác dùng lại PID).</summary>
+        Public Shared Sub RegisterPid(pid As Integer, Optional processName As String = "EXCEL")
             Dim c As CancelSource = _current
             If c Is Nothing OrElse pid <= 0 Then Return
             Dim started As DateTime = DateTime.MinValue
@@ -59,7 +60,7 @@ Namespace Hosts
                 Return
             End Try
             SyncLock c._lock
-                c._tracked.Add(New Tracked With {.Pid = pid, .Started = started})
+                c._tracked.Add(New Tracked With {.Pid = pid, .Name = processName, .Started = started})
             End SyncLock
         End Sub
 
@@ -71,7 +72,7 @@ Namespace Hosts
             End SyncLock
         End Sub
 
-        ''' <summary>Dừng các tiến trình Excel đã đăng ký (chỉ những tiến trình do VbaSync tạo). Gọi khi đã hủy mà lệnh COM vẫn chưa trả về.</summary>
+        ''' <summary>Dừng các tiến trình đã đăng ký (chỉ những tiến trình Excel/BricsCAD do VbaSync tạo). Gọi khi đã hủy mà lệnh COM vẫn chưa trả về.</summary>
         Public Function KillRegistered() As Integer
             Dim list As List(Of Tracked)
             SyncLock _lock
@@ -81,10 +82,10 @@ Namespace Hosts
             For Each t As Tracked In list
                 Try
                     Dim p As Process = Process.GetProcessById(t.Pid)
-                    If p.StartTime = t.Started AndAlso String.Equals(p.ProcessName, "EXCEL", StringComparison.OrdinalIgnoreCase) Then
+                    If p.StartTime = t.Started AndAlso String.Equals(p.ProcessName, t.Name, StringComparison.OrdinalIgnoreCase) Then
                         p.Kill()
                         n += 1
-                        Core.AppData.Log("Cancel: stopped EXCEL.EXE (PID " & t.Pid & ") started by VbaSync")
+                        Core.AppData.Log("Cancel: stopped " & t.Name & " (PID " & t.Pid & ") started by VbaSync")
                     End If
                 Catch
                 End Try

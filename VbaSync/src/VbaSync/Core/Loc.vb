@@ -622,6 +622,8 @@ Namespace Core
             Add("Hủy import?", "インポートを中止しますか？")
             Add("File VBA và thư mục code sẽ không bị thay đổi (bản backup đã tạo vẫn được giữ).", "VBAファイルとコードフォルダーは変更されません（作成済みのバックアップは残ります）。")
             Add("Đã hủy so sánh", "比較を中止しました")
+            Add("Project .dvb đã gỡ khỏi BricsCAD, hãy nạp lại nếu cần", ".dvb プロジェクトをBricsCADから解除しました。必要に応じて読み込み直してください")
+            Add("Đang gỡ project gốc khỏi BricsCAD", "元のプロジェクトをBricsCADから解除中")
             Add("Mở Excel và file", "Excelとファイルを開く")
             Add("Mở Excel, mở bản sao tạm", "Excelを起動し、一時コピーを開く")
             Add("Mở BricsCAD và nạp project", "BricsCADを起動し、プロジェクトを読み込む")

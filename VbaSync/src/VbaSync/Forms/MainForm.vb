@@ -38,6 +38,8 @@ Namespace Forms
         Private _busy As Boolean
         Private _progress As ProgressDialog
         Private _cancel As CancelSource
+        ''' <summary>Ghi chú thêm cho thông báo khi Import CAD đã gỡ project gốc khỏi BricsCAD của người dùng.</summary>
+        Private _cadNote As String = ""
 
         Private _syncPanel As TableLayoutPanel
         Private _comparePanel As ComparePanel
@@ -1101,7 +1103,7 @@ Namespace Forms
         Private Sub FinishCancel(tempDir As String, message As String)
             EndProgress()
             AppData.Log(message)
-            SetMessage(message)
+            SetMessage(message & _cadNote)
             ExportService.CleanTemp(tempDir)
             SetBusy(False)
             Activate()
@@ -1232,8 +1234,9 @@ Namespace Forms
             SetMessage("Đang import")
             Dim cancel As New CancelSource()
             _cancel = cancel
-            ' Excel: làm trên bản sao tạm nên hủy được tới khi ghi đè file gốc. CAD: sửa trực tiếp project trong BricsCAD, chưa hủy an toàn được
-            BeginProgress(ProgressTracker.ForImport(Not _excelMode, doBackup), _excelMode, "import",
+            ' Excel và CAD đều làm trên bản sao tạm nên hủy được tới khi ghi đè file gốc
+            _cadNote = ""
+            BeginProgress(ProgressTracker.ForImport(Not _excelMode, doBackup), True, "import",
                           "Hủy import?" & vbCrLf & "File VBA và thư mục code sẽ không bị thay đổi (bản backup đã tạo vẫn được giữ).")
             AppData.Log("Import started: " & plan.Items.Count & " files into " & file)
             RecentFor(file).Add(file, dir)
@@ -1273,6 +1276,9 @@ Namespace Forms
                     Catch ex As Exception
                         errText = "Lỗi không mong đợi: " & ex.Message
                         AppData.Log(ex.ToString())
+                    Finally
+                        Dim cad As CadHost = TryCast(host, CadHost)
+                        If cad IsNot Nothing AndAlso cad.OriginalUnloaded Then _cadNote = " · Project .dvb đã gỡ khỏi BricsCAD, hãy nạp lại nếu cần"
                     End Try
                     PostToUi(Sub() FinishImport(file, dir, tempDir, plan, modified, backup, errText, host.LastCompile))
                 End Sub)
@@ -1386,7 +1392,7 @@ Namespace Forms
                                                If(compile.HasError, " · Compile có lỗi", " · Compile OK"))
                 result = "Thành công, " & If(compile Is Nothing OrElse Not compile.Ran, "chưa compile được", If(compile.HasError, "compile có lỗi", "compile OK"))
                 SetMessage("Đã import " & plan.Items.Count & " file lúc " & DateTime.Now.ToString("HH:mm:ss") &
-                           If(backup IsNot Nothing, " (đã backup)", "") & compileNote, compileFailed)
+                           If(backup IsNot Nothing, " (đã backup)", "") & compileNote & _cadNote, compileFailed)
                 AppData.Log("Import done: " & plan.Items.Count & " files" & If(backup IsNot Nothing, ", backup " & backup, ", no backup"))
                 If compileFailed Then
                     MessageDialog.Show(Me,

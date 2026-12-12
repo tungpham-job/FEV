@@ -87,10 +87,16 @@ Namespace Hosts
             Catch
                 _launchedStart = DateTime.MinValue
             End Try
+            CancelSource.RegisterPid(proc.Id, "bricscad")
 
             Dim sw As Stopwatch = Stopwatch.StartNew()
             Do While sw.Elapsed.TotalSeconds < StartTimeoutSeconds
                 Thread.Sleep(1000)
+                Dim cancelSrc As CancelSource = CancelSource.Current
+                If cancelSrc IsNot Nothing AndAlso cancelSrc.Requested Then
+                    KillLaunched()
+                    Throw New HostCancelException("Đã hủy")
+                End If
                 If Not IsLaunchedAlive() Then
                     _launchedPid = 0
                     Throw New HostException("BricsCAD đã tắt ngay sau khi mở. Hãy thử mở BricsCAD bằng tay rồi thử lại.")
@@ -147,6 +153,7 @@ Namespace Hosts
         ''' <summary>Dừng tiến trình BricsCAD do VbaSync mở (chỉ đúng tiến trình đó, không đụng BricsCAD của người dùng).</summary>
         Private Shared Sub KillLaunched()
             Dim p As Process = LaunchedProcess()
+            CancelSource.UnregisterPid(_launchedPid)
             _launchedPid = 0
             If p Is Nothing Then Return
             Try
@@ -171,6 +178,7 @@ Namespace Hosts
             If IsLaunchedAlive() Then
                 KillLaunched()
             Else
+                CancelSource.UnregisterPid(_launchedPid)
                 _launchedPid = 0
                 Core.AppData.Log("CAD: closed BricsCAD launched by VbaSync after " & sw.Elapsed.TotalSeconds.ToString("0.0") & "s")
             End If
@@ -342,59 +350,131 @@ Namespace Hosts
             Return result
         End Function
 
-        ''' <summary>Sửa trực tiếp project trong BricsCAD rồi lưu .dvb. Trả về chính filePath (không có bản sao tạm).</summary>
+        ''' <summary>
+        ''' Import vào bản sao tạm của file .dvb (nạp bản sao vào BricsCAD, sửa, compile, lưu rồi gỡ) và trả về đường dẫn bản sao; file .dvb gốc chưa bị ghi.
+        ''' Nếu bản gốc đang nạp trong BricsCAD thì gỡ trước (để hai project cùng tên không lẫn nhau) và không nạp lại.
+        ''' </summary>
         Public Function Import(filePath As String, workDir As String, items As List(Of ImportItem), progress As Action(Of String),
                                Optional passwordProvider As Func(Of Integer, String) = Nothing,
                                Optional confirmMissingRefs As Func(Of List(Of String), Boolean) = Nothing) As String _
             Implements IVbaHost.Import
 
             _LastCompile = Nothing
-            Dim s As Session = OpenSession(filePath, progress)
+            _OriginalUnloaded = False
+            If Not File.Exists(filePath) Then
+                Throw New HostException("Không tìm thấy file: " & filePath)
+            End If
+            Directory.CreateDirectory(workDir)
+            Dim copyPath As String = Path.Combine(workDir, Path.GetFileName(filePath))
+            File.Copy(filePath, copyPath, True)
+            CancelSource.Check()
+
+            Dim s As New Session()
             Dim comps As Object = Nothing
-            Dim touched As Boolean = False
             Try
-                If Not CBool(s.Project.Saved) Then
-                    Throw New HostException(
-                        "Project trong BricsCAD có thay đổi chưa lưu, import lúc này sẽ lẫn với thay đổi đó." & vbCrLf &
-                        "Hãy lưu (hoặc bỏ) thay đổi trong VBA IDE rồi thử lại. File .dvb chưa bị thay đổi.")
+                Dim launched As Boolean = False
+                s.App = GetApp(progress, True, launched)
+                s.LaunchedByUs = launched
+                CancelSource.Check()
+
+                ' Bản gốc đang nạp (do người dùng): chỉ gỡ khi không có thay đổi chưa lưu, vì bản sao tạm lấy từ file trên đĩa
+                Dim orig As Object = FindProject(s.App, filePath)
+                If orig IsNot Nothing Then
+                    Try
+                        If Not CBool(orig.Saved) Then
+                            Throw New HostException(
+                                "Project trong BricsCAD có thay đổi chưa lưu, import lúc này sẽ lẫn với thay đổi đó." & vbCrLf &
+                                "Hãy lưu (hoặc bỏ) thay đổi trong VBA IDE rồi thử lại. File .dvb chưa bị thay đổi.")
+                        End If
+                    Finally
+                        ExcelHost.ReleaseCom(orig)
+                    End Try
+                    progress("Đang gỡ project gốc khỏi BricsCAD")
+                    Try
+                        s.App.UnloadDVB(filePath)
+                    Catch ex As Exception
+                        Throw New HostException("BricsCAD không gỡ được project để import (đóng form/cửa sổ code của project rồi thử lại):" & vbCrLf & ex.Message & vbCrLf & "File .dvb chưa bị thay đổi.")
+                    End Try
+                    _OriginalUnloaded = True
+                    Core.AppData.Log("CAD: unloaded the original project " & filePath & " before importing into a temp copy")
+                End If
+                CancelSource.Check()
+
+                progress("Đang nạp project vào BricsCAD")
+                Try
+                    s.App.LoadDVB(copyPath)
+                Catch ex As Exception
+                    Throw New HostException("BricsCAD không nạp được bản sao tạm của " & Path.GetFileName(filePath) & ":" & vbCrLf & ex.Message & vbCrLf & "File .dvb chưa bị thay đổi.")
+                End Try
+                s.LoadedByUs = True
+                s.Project = FindProject(s.App, copyPath)
+                If s.Project Is Nothing Then
+                    Throw New HostException("Đã nạp bản sao tạm của " & Path.GetFileName(filePath) & " nhưng không thấy project trong BricsCAD. File .dvb chưa bị thay đổi.")
+                End If
+
+                If CInt(s.Project.Protection) = vbextProtectionLocked Then
+                    Throw New HostException("Project VBA trong file .dvb đang khóa bằng mật khẩu, chưa hỗ trợ project khóa của CAD. File .dvb chưa bị thay đổi.")
                 End If
 
                 ExcelHost.CheckReferences(s.Project, confirmMissingRefs, "Đã hủy import")
 
                 comps = s.Project.VBComponents
                 For i As Integer = 0 To items.Count - 1
+                    CancelSource.Check()
                     Dim item As ImportItem = items(i)
                     progress("Đang import " & item.Name & " (" & (i + 1) & "/" & items.Count & ")")
-                    touched = True
                     ImportOne(comps, item, i)
                 Next
 
+                CancelSource.Check()
                 progress("Đang compile")
                 _LastCompile = VbeCompiler.Compile(s.App.VBE, s.Project, CadPid(s.App), False)
                 Core.AppData.Log("CAD compile: " & If(_LastCompile.Ran, If(_LastCompile.HasError, "errors: " & _LastCompile.Message.Replace(vbCrLf, " ") & " @ " & _LastCompile.Location.Replace(vbCrLf, " "), "OK"), "not run: " & _LastCompile.Note))
 
+                CancelSource.Check()
                 progress("Đang lưu")
                 SaveProject(s)
             Catch ex As HostCancelException
                 Throw
             Catch ex As HostException
-                Throw New HostException(ex.Message & If(touched AndAlso Not ex.Message.Contains("chưa bị thay đổi"), SavedNote(s), ""))
+                Throw New HostException(ex.Message & If(ex.Message.Contains("chưa bị thay đổi"), "", vbCrLf & vbCrLf & "File .dvb chưa bị thay đổi (code chỉ sửa trên bản sao tạm)."))
             Catch ex As Exception
-                Throw New HostException("Lỗi khi import: " & ex.Message & If(touched, SavedNote(s), ""))
+                Throw New HostException("Lỗi khi import: " & ex.Message & vbCrLf & vbCrLf & "File .dvb chưa bị thay đổi (code chỉ sửa trên bản sao tạm).")
             Finally
                 ExcelHost.ReleaseCom(comps)
-                CloseSession(s, filePath)
+                CloseImportSession(s, copyPath)
             End Try
-            Return filePath
+            Return copyPath
         End Function
 
-        Private Shared Function SavedNote(s As Session) As String
-            If s.LaunchedByUs Then
-                Return vbCrLf & vbCrLf & "BricsCAD do VbaSync mở đã được đóng nên thay đổi chưa lưu đã bị bỏ, file .dvb chưa bị thay đổi."
+        ''' <summary>True nếu lần Import gần nhất đã gỡ project gốc khỏi BricsCAD của người dùng (không nạp lại).</summary>
+        Public ReadOnly Property OriginalUnloaded As Boolean
+
+        ''' <summary>Đóng phiên Import: lưu bản tạm nếu chưa lưu (gỡ project chưa lưu thì BricsCAD hỏi lưu bằng hộp thoại ẩn, đo được treo hơn 2 phút), gỡ bản tạm, đóng BricsCAD nếu do VbaSync mở.</summary>
+        Private Shared Sub CloseImportSession(s As Session, workPath As String)
+            If s Is Nothing Then Return
+            If s.App IsNot Nothing AndAlso s.Project IsNot Nothing Then
+                Try
+                    If Not CBool(s.Project.Saved) Then SaveProject(s)
+                Catch ex As Exception
+                    Core.AppData.Log("CAD: could not save the temp copy before unloading: " & ex.Message)
+                End Try
             End If
-            Return vbCrLf & vbCrLf & "Code trong BricsCAD có thể đã bị sửa một phần nhưng chưa lưu vào file .dvb. " &
-                   "Đừng lưu project trong VBA IDE; hãy nạp lại file .dvb hoặc dùng Khôi phục backup."
-        End Function
+            If s.App IsNot Nothing AndAlso s.LoadedByUs Then
+                Try
+                    s.App.UnloadDVB(workPath)
+                Catch ex As Exception
+                    Core.AppData.Log("CAD: could not unload the temp copy: " & ex.Message)
+                End Try
+            End If
+            ExcelHost.ReleaseCom(s.Project)
+            If s.App IsNot Nothing AndAlso s.LaunchedByUs Then QuitLaunched(s.App)
+            ExcelHost.ReleaseCom(s.App)
+            s.Project = Nothing
+            s.App = Nothing
+            GC.Collect()
+            GC.WaitForPendingFinalizers()
+        End Sub
 
         Private Shared Sub ImportOne(comps As Object, item As ImportItem, index As Integer)
             If item.IsDocument Then
