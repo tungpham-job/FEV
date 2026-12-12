@@ -385,7 +385,7 @@ Namespace Forms
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
 
-            _btnDiff = NewButton("Xem khác biệt", ButtonKind.Dark, True)
+            _btnDiff = NewButton("Xem khác biệt", ButtonKind.Outline, True)
             Dim diffSize As Size = _btnDiff.Size
             _btnDiff.Kind = ButtonKind.Normal
             _btnDiff.BoldText = False
@@ -407,7 +407,7 @@ Namespace Forms
             }
             left.Controls.Add(box)
             left.Controls.Add(_btnDiff)
-            _btnExport = NewButton("Xuất HTML (00)", ButtonKind.Dark, True)
+            _btnExport = NewButton("Xuất HTML (00)", ButtonKind.Outline, True)
             Dim expSize As Size = _btnExport.Size
             _btnExport.Text = "Xuất HTML (0)"
             _btnExport.Kind = ButtonKind.Normal
@@ -565,12 +565,12 @@ Namespace Forms
             _btnSelNone.Enabled = Not _busy AndAlso _items.Any(Function(x) x.Checked)
             Dim canDiff As Boolean = Not _busy AndAlso _current IsNot Nothing AndAlso _current.Status <> CmpStatus.Same
             _btnDiff.Enabled = canDiff
-            _btnDiff.Kind = If(canDiff, ButtonKind.Dark, ButtonKind.Normal)
+            _btnDiff.Kind = If(canDiff, ButtonKind.Outline, ButtonKind.Normal)
             _btnDiff.BoldText = canDiff
             Dim nSel As Integer = If(_busy, 0, SelectedForReport().Count)
             _btnExport.Text = "Xuất HTML (" & nSel & ")"
             _btnExport.Enabled = nSel > 0
-            _btnExport.Kind = If(nSel > 0, ButtonKind.Dark, ButtonKind.Normal)
+            _btnExport.Kind = If(nSel > 0, ButtonKind.Outline, ButtonKind.Normal)
             _btnExport.BoldText = nSel > 0
             _hiddenTicked = _items.Where(Function(x) x.Checked AndAlso x.Status <> CmpStatus.Same AndAlso Not Matches(x)).Count()
             ShowMessage()

@@ -455,7 +455,7 @@ Namespace Forms
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
 
-            _btnDiff = NewButton("Xem khác biệt", ButtonKind.Dark, True)
+            _btnDiff = NewButton("Xem khác biệt", ButtonKind.Outline, True)
             ' Chừa sẵn độ rộng cho chữ đậm lúc nút nổi bật, để nút không đổi kích thước khi bật/tắt
             Dim diffSize As Size = _btnDiff.Size
             _btnDiff.Kind = ButtonKind.Normal
@@ -478,7 +478,7 @@ Namespace Forms
             }
             left.Controls.Add(box)
             left.Controls.Add(_btnDiff)
-            _btnReport = NewButton("Xuất HTML (00)", ButtonKind.Dark, True)
+            _btnReport = NewButton("Xuất HTML (00)", ButtonKind.Outline, True)
             Dim repSize As Size = _btnReport.Size
             _btnReport.Text = "Xuất HTML (0)"
             _btnReport.Kind = ButtonKind.Normal
@@ -1648,12 +1648,12 @@ Namespace Forms
 
             Dim canDiff As Boolean = _current IsNot Nothing AndAlso _current.Status <> FileStatus.Unchanged
             _btnDiff.Enabled = canDiff
-            _btnDiff.Kind = If(canDiff, ButtonKind.Dark, ButtonKind.Normal)
+            _btnDiff.Kind = If(canDiff, ButtonKind.Outline, ButtonKind.Normal)
             _btnDiff.BoldText = canDiff
             Dim nRep As Integer = If(_busy, 0, SelectedForReport().Count)
             _btnReport.Text = "Xuất HTML (" & nRep & ")"
             _btnReport.Enabled = nRep > 0
-            _btnReport.Kind = If(nRep > 0, ButtonKind.Dark, ButtonKind.Normal)
+            _btnReport.Kind = If(nRep > 0, ButtonKind.Outline, ButtonKind.Normal)
             _btnReport.BoldText = nRep > 0
 
             _alert.Visible = conflicts.Count > 0

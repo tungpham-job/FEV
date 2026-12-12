@@ -32,6 +32,8 @@ Namespace Controls
         Public ReadOnly Orange As Color = Pick("#C4650A", "#E48D2B")
         ''' <summary>Nền nút đặc có chữ trắng (Export, Import...): tone Tối dùng màu đậm hơn để chữ trắng đạt tương phản 4.5:1.</summary>
         Public ReadOnly BtnGreen As Color = Pick("#1B7A4A", "#1A7F4F")
+        ' Viền và chữ của nút Outline (không tô nền): Sáng #166A3F, Tối #4CC38A
+        Public ReadOnly BtnOutline As Color = Pick("#166A3F", "#4CC38A")
         Public ReadOnly BtnBlue As Color = Pick("#0B5CAD", "#2B6CB8")
         Public ReadOnly BtnOrange As Color = Pick("#C4650A", "#B45309")
         ''' <summary>Nút vàng (Export không xóa file thừa): chữ tối #2B2100 trên nền vàng, tương phản trên 9:1 ở cả hai tone.</summary>

@@ -202,3 +202,4 @@ Chưa tự test được (lý do):
 - [ ] v1.20.2: chế độ Sáng: các nút Làm mới (F5), So sánh (F5), Xem khác biệt, Xuất HTML (khi bật), Lưu trong Cài đặt có màu xanh lá giống nút OK, chữ trắng đọc rõ; nút chưa bật vẫn xám, nút bị mờ vẫn mờ; chế độ Tối không đổi màu.
 - [ ] v1.20.3: chế độ Tối: Làm mới (F5), So sánh (F5), Xem khác biệt, Xuất HTML (khi bật), Lưu trong Cài đặt cùng màu xanh lá với nút OK; nút chưa bật vẫn xám.
 - [ ] v1.20.4: Làm mới (F5) ở tab Sync và cửa sổ so sánh: không tô nền, viền và chữ xanh lá, cả Sáng và Tối; rê chuột/nhấn có phủ nhẹ; khi bị tắt thì mờ; icon ↻ trong cửa sổ so sánh vẫn đúng chỗ; chữ xanh đọc rõ trên nền Tối.
+- [ ] v1.20.5: Làm mới (F5), Xem khác biệt, Xuất HTML ở tab Sync, tab Compare và cửa sổ so sánh: không tô nền, viền và chữ xanh (Sáng #166A3F, Tối #4CC38A); Xem khác biệt/Xuất HTML khi chưa bật vẫn là nút thường xám, khi bật đổi sang viền xanh; rê chuột và nhấn có phủ nhẹ; icon ↻ đúng chỗ; So sánh (F5) và Lưu vẫn xanh đặc.

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Mockup: nút Làm mới (F5) không tô nền</title>
+<style>
+body{font-family:"Segoe UI",sans-serif;margin:20px;background:#e4e7ea;color:#1f2937;font-size:13px}
+h1{font-size:17px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 4px}.note{font-size:12px;color:#5b6670;margin:0 0 8px;max-width:820px;line-height:1.5}
+.pane{width:780px;border-radius:8px;padding:12px 16px;margin-bottom:6px}
+.light{background:#eef1f0;border:1px solid #cfd6d3;color:#1f2937}.dark{background:#14191a;border:1px solid #2c3736;color:#d7dedb}
+.row{display:flex;align-items:center;gap:14px;margin:8px 0}
+.lab{width:210px;font-size:12px;line-height:1.4}.lab b{display:block}
+.nb{height:34px;line-height:32px;box-sizing:border-box;border-radius:6px;padding:0 12px;font-size:13px}
+.light .nb{background:#fff;border:1px solid #c5cad3;color:#1f2937}.dark .nb{background:#1e2526;border:1px solid #38423f;color:#d7dedb}
+.ob{height:34px;line-height:30px;box-sizing:border-box;border-radius:6px;border:1.5px solid;padding:0 18px;font-weight:700;font-size:13px;background:transparent;white-space:nowrap}
+.ob i{font-style:normal;margin-right:10px;font-weight:400}
+.hov{margin-left:8px}
+.tag{font-size:11px;padding:1px 7px;border-radius:9px;background:#dde5e1;color:#2a3b34;margin-left:6px}.dark .tag{background:#26302e;color:#b6c7c0}
+.rec{outline:2px dashed #f59e0b;outline-offset:6px}
+</style></head><body>
+<h1>Nút Làm mới (F5): không tô nền, chỉ viền và chữ xanh</h1>
+<p class="note">Mỗi hàng là một phương án màu viền và chữ. "Rê chuột" là khi con trỏ đang ở trên nút (phủ nhẹ cùng màu xanh, độ trong suốt 14%). Số "độ tương phản" là tỷ lệ WCAG giữa màu xanh và màu nền của cửa sổ (Sáng #EEF1F0, Tối #14191A): từ 4,5 trở lên là đọc thoải mái với chữ thường, từ 3 trở lên là mức tối thiểu cho chữ lớn/đậm. Khung cam nét đứt là phương án tôi đề xuất.</p>
+
+<h2>Chế độ Sáng</h2>
+<div class="pane light">
+ <div class="row"><div class="lab"><b>L1: #1B7A4A (hiện tại)</b>độ tương phản 4,7</div>
+  <div class="nb">Chọn file đã sửa</div><div class="nb">Bỏ chọn</div><div style="flex:1"></div>
+  <div class="ob rec" style="color:#1b7a4a;border-color:#1b7a4a"><i>↻</i>Làm mới (F5)</div><div class="ob hov" style="color:#1b7a4a;border-color:#1b7a4a;background:#1b7a4a24"><i>↻</i>Rê chuột</div></div>
+ <div class="row"><div class="lab"><b>L2: #166A3F (đậm hơn)</b>độ tương phản 5,8</div>
+  <div class="nb">Chọn file đã sửa</div><div class="nb">Bỏ chọn</div><div style="flex:1"></div>
+  <div class="ob" style="color:#166a3f;border-color:#166a3f"><i>↻</i>Làm mới (F5)</div><div class="ob hov" style="color:#166a3f;border-color:#166a3f;background:#166a3f24"><i>↻</i>Rê chuột</div></div>
+ <div class="row"><div class="lab"><b>L3: #115C35 (đậm nhất)</b>độ tương phản 7,1</div>
+  <div class="nb">Chọn file đã sửa</div><div class="nb">Bỏ chọn</div><div style="flex:1"></div>
+  <div class="ob" style="color:#115c35;border-color:#115c35"><i>↻</i>Làm mới (F5)</div><div class="ob hov" style="color:#115c35;border-color:#115c35;background:#115c3524"><i>↻</i>Rê chuột</div></div>
+</div>
+
+<h2>Chế độ Tối</h2>
+<div class="pane dark">
+ <div class="row"><div class="lab"><b>D1: #1A7F4F (hiện tại)</b>độ tương phản 3,5, hơi chìm</div>
+  <div class="nb">Chọn file đã sửa</div><div class="nb">Bỏ chọn</div><div style="flex:1"></div>
+  <div class="ob" style="color:#1a7f4f;border-color:#1a7f4f"><i>↻</i>Làm mới (F5)</div><div class="ob hov" style="color:#1a7f4f;border-color:#1a7f4f;background:#1a7f4f24"><i>↻</i>Rê chuột</div></div>
+ <div class="row"><div class="lab"><b>D2: #2FA36B</b>độ tương phản 5,6</div>
+  <div class="nb">Chọn file đã sửa</div><div class="nb">Bỏ chọn</div><div style="flex:1"></div>
+  <div class="ob rec" style="color:#2fa36b;border-color:#2fa36b"><i>↻</i>Làm mới (F5)</div><div class="ob hov" style="color:#2fa36b;border-color:#2fa36b;background:#2fa36b24"><i>↻</i>Rê chuột</div></div>
+ <div class="row"><div class="lab"><b>D3: #4CC38A</b>độ tương phản 8,0</div>
+  <div class="nb">Chọn file đã sửa</div><div class="nb">Bỏ chọn</div><div style="flex:1"></div>
+  <div class="ob" style="color:#4cc38a;border-color:#4cc38a"><i>↻</i>Làm mới (F5)</div><div class="ob hov" style="color:#4cc38a;border-color:#4cc38a;background:#4cc38a24"><i>↻</i>Rê chuột</div></div>
+ <div class="row"><div class="lab"><b>D4: #5FD0A0 (xanh mint)</b>độ tương phản 9,3, cùng màu viền công tắc SYNC/COMPARE</div>
+  <div class="nb">Chọn file đã sửa</div><div class="nb">Bỏ chọn</div><div style="flex:1"></div>
+  <div class="ob" style="color:#5fd0a0;border-color:#5fd0a0"><i>↻</i>Làm mới (F5)</div><div class="ob hov" style="color:#5fd0a0;border-color:#5fd0a0;background:#5fd0a024"><i>↻</i>Rê chuột</div></div>
+</div>
+
+<p class="note" style="margin-top:14px"><b>Đề xuất:</b> chế độ Sáng giữ L1 (#1B7A4A, đã khớp màu nút OK và đạt 4,7); chế độ Tối dùng D2 (#2FA36B, đạt 5,6 mà vẫn là xanh lá, không bị chói như mint). D4 nổi bật nhất nhưng trùng màu viền công tắc chế độ, dễ gây rối khi chọn phương án màu cho công tắc.<br>
+Chưa kiểm chứng: màu hiển thị thật trong VbaSync (mockup gần đúng, tùy màn hình) và hiệu ứng rê chuột thật.</p>
+</body></html>

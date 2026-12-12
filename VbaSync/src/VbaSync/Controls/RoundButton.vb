@@ -11,7 +11,7 @@ Namespace Controls
         Orange
         Dark
         Amber
-        ''' <summary>Không tô nền, chỉ viền và chữ xanh lá (BtnGreen); rê chuột/nhấn thì phủ nhẹ màu xanh.</summary>
+        ''' <summary>Không tô nền, chỉ viền và chữ xanh lá (BtnOutline); rê chuột/nhấn thì phủ nhẹ màu xanh.</summary>
         Outline
     End Enum
 
@@ -133,7 +133,7 @@ Namespace Controls
                     ' Cả hai chế độ Sáng/Tối dùng xanh lá của nút OK (BtnGreen)
                     back = Palette.BtnGreen : fore = Color.White : border = Palette.BtnGreen
                 Case ButtonKind.Amber : back = Palette.BtnAmber : fore = Palette.BtnAmberText : border = Palette.BtnAmber
-                Case ButtonKind.Outline : back = Color.Transparent : fore = Palette.BtnGreen : border = Palette.BtnGreen
+                Case ButtonKind.Outline : back = Color.Transparent : fore = Palette.BtnOutline : border = Palette.BtnOutline
                 Case Else : back = Palette.BtnBack : fore = Palette.BtnText : border = Palette.BtnBorder
             End Select
 
@@ -142,9 +142,9 @@ Namespace Controls
                 If Not Enabled Then
                     fore = Fade(fore) : border = Fade(border)
                 ElseIf _down Then
-                    back = Color.FromArgb(70, Palette.BtnGreen)
+                    back = Color.FromArgb(70, Palette.BtnOutline)
                 ElseIf _hover Then
-                    back = Color.FromArgb(36, Palette.BtnGreen)
+                    back = Color.FromArgb(36, Palette.BtnOutline)
                 End If
                 Return
             End If
