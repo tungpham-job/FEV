@@ -336,3 +336,5 @@ Sau này (chưa làm): nhiều file cùng lúc, kiểm tra References bị thi�
 - v1.17.2 chữ "Mở rộng" ở dòng tóm tắt Tùy chọn so sánh (tab Compare): bỏ nét đậm (chỉ gạch chân, màu xanh), canh giữa theo chiều cao khung (nhãn `AutoSize = False` + `Dock = Right` nên cao bằng khung; trước đây AutoSize làm chữ bị đẩy lên trên). Chưa xem trong cửa sổ VbaSync thật.
 
 - v1.17.3 chữ "Mở rộng" ở dòng tóm tắt Tùy chọn so sánh bỏ gạch chân (chỉ còn màu xanh, không đậm, canh giữa); con trỏ vẫn là bàn tay.
+
+- v1.17.4 chữ "Mở rộng" ở dòng tóm tắt Tùy chọn so sánh đổi thành nút "Tùy chọn" có icon thanh trượt (`RoundButton`, Segoe MDL2 U+E9E9, dự phòng ⚙; mockup `docs/mockup/CompareOptionsIcon.html` phương án F), cao 30, nằm giữa chiều cao khung và sát lề phải; gợi ý khi rê chuột "Tùy chọn so sánh"; mờ khi đang so sánh. Bấm vào dòng chữ tóm tắt vẫn mở hộp thoại. Đã dựng ComparePanel trong script và chụp hình để kiểm tra vị trí; chưa xem trong cửa sổ VbaSync thật.

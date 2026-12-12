@@ -622,6 +622,7 @@ Namespace Core
             Add("Hủy import?", "インポートを中止しますか？")
             Add("File VBA và thư mục code sẽ không bị thay đổi (bản backup đã tạo vẫn được giữ).", "VBAファイルとコードフォルダーは変更されません（作成済みのバックアップは残ります）。")
             Add("Đã hủy so sánh", "比較を中止しました")
+            Add("Tùy chọn", "オプション")
             Add("Loại file so sánh", "比較ファイルの種類")
             Add("Text, thư mục", "テキスト・フォルダー")
             Add("(áp cho Code và Giao diện)", "（コードとレイアウトに適用）")

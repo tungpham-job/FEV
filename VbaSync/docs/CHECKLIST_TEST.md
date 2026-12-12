@@ -184,3 +184,4 @@ Chưa tự test được (lý do):
 - [ ] (v1.17.1) Hộp thoại Tùy chọn so sánh: tiêu đề "Loại file so sánh: ..." đúng theo loại file (Excel, CAD, Text/thư mục), hai nhóm nằm trong Frame có viền, mặc định chỉ Code bật (bấm Đặt lại mặc định để về mặc định), tick Workbook thì ba mục con bật.
 - [ ] (v1.17.2) Tab Compare: chữ "Mở rộng" ở dòng tóm tắt không đậm và nằm giữa chiều cao khung.
 - [ ] (v1.17.3) Tab Compare: chữ "Mở rộng" không có gạch chân.
+- [ ] (v1.17.4) Tab Compare: dòng tóm tắt có nút "Tùy chọn" (icon thanh trượt) nằm giữa chiều cao khung, bấm mở hộp thoại, rê chuột hiện gợi ý, mờ khi đang so sánh; icon hiện đúng trên máy của bạn (nếu thiếu font thì hiện ⚙).

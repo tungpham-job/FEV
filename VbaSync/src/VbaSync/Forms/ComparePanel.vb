@@ -208,37 +208,53 @@ Namespace Forms
 
         Private _opts As CompareOptions = CompareOptions.FromSettings()
         Private _lblOpts As Label
-        Private _lnkOpts As Label
+        Private _btnOpts As RoundButton
 
-        ''' <summary>Dòng tóm tắt Tùy chọn so sánh dưới hai thẻ; bấm Mở rộng để mở hộp thoại.</summary>
+        ''' <summary>Dòng tóm tắt Tùy chọn so sánh dưới hai thẻ; nút "Tùy chọn" (icon thanh trượt + chữ) mở hộp thoại.</summary>
         Private Function BuildOptionsBar() As Control
             Dim host As New RoundPanel() With {
-                .Dock = DockStyle.Fill, .Height = 36, .Margin = New Padding(0, 0, 0, 14), .Padding = New Padding(14, 0, 14, 0)
+                .Dock = DockStyle.Fill, .Height = 44, .Margin = New Padding(0, 0, 0, 14), .Padding = New Padding(14, 0, 8, 0)
             }
-            _lnkOpts = New Label() With {
-                .Text = Loc.T("Mở rộng"), .AutoSize = False, .Dock = DockStyle.Right, .TextAlign = ContentAlignment.MiddleRight,
-                .ForeColor = Palette.Blue, .BackColor = Color.Transparent, .Cursor = Cursors.Hand,
-                .Font = New Font(Loc.FontName, 9.75F)
-            }
-            ' Dock Right + AutoSize=False: nhãn cao bằng khung nên chữ nằm giữa chiều cao
-            _lnkOpts.Width = TextRenderer.MeasureText(_lnkOpts.Text, _lnkOpts.Font).Width + 8
+            _btnOpts = NewButton("Tùy chọn")
+            If FontFamily.Families.Any(Function(f) f.Name = "Segoe MDL2 Assets") Then
+                _btnOpts.SymbolFamily = "Segoe MDL2 Assets"
+                _btnOpts.SymbolSize = 12.0F
+                _btnOpts.SymbolText = ChrW(&HE9E9)
+            Else
+                _btnOpts.SymbolText = ChrW(&H2699)
+            End If
+            _btnOpts.Height = 30
+            Dim tt As New ToolTip()
+            TipFont.Apply(tt)
+            tt.SetToolTip(_btnOpts, Loc.T("Tùy chọn so sánh"))
             _lblOpts = New Label() With {
                 .AutoSize = False, .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleLeft, .AutoEllipsis = True,
                 .ForeColor = Palette.Ink, .BackColor = Color.Transparent, .Font = New Font(Loc.FontName, 9.75F)
             }
             host.Controls.Add(_lblOpts)
-            host.Controls.Add(_lnkOpts)
-            AddHandler _lnkOpts.Click, Sub() ShowOptionsDialog()
+            host.Controls.Add(_btnOpts)
+            ' Nút nằm giữa chiều cao khung, sát lề phải
+            Dim place As Action =
+                Sub()
+                    _btnOpts.Location = New Point(host.Width - _btnOpts.Width - 8, (host.Height - _btnOpts.Height) \ 2)
+                    _lblOpts.Width = Math.Max(0, _btnOpts.Left - 14 - 8)
+                End Sub
+            _lblOpts.Dock = DockStyle.None
+            _lblOpts.Location = New Point(14, 0)
+            AddHandler host.Resize, Sub() place()
+            AddHandler _btnOpts.SizeChanged, Sub() place()
+            AddHandler host.SizeChanged, Sub() _lblOpts.Height = host.Height
+            place()
+            AddHandler _btnOpts.Click, Sub() ShowOptionsDialog()
             AddHandler _lblOpts.Click, Sub() ShowOptionsDialog()
             Return host
         End Function
-
         Private Sub UpdateOptionsBar()
             Dim kind As CompareKind = CompareService.KindOf(_fileA)
             If _fileA.Length = 0 AndAlso _fileB.Length > 0 Then kind = CompareService.KindOf(_fileB)
             If _fileA.Length = 0 AndAlso _fileB.Length = 0 Then kind = CompareKind.Excel
             _lblOpts.Text = _opts.Summary(kind)
-            _lnkOpts.Enabled = Not _busy
+            _btnOpts.Enabled = Not _busy
         End Sub
 
         Private Sub ShowOptionsDialog()
@@ -542,7 +558,7 @@ Namespace Forms
             _btnChangeB.Enabled = Not _busy
             _btnSwap.Enabled = Not _busy AndAlso (_fileA.Length > 0 OrElse _fileB.Length > 0)
             _btnRun.Enabled = Not _busy AndAlso _fileA.Length > 0 AndAlso _fileB.Length > 0 AndAlso _opts.HasTarget(CompareService.KindOf(_fileA))
-            If _lnkOpts IsNot Nothing Then _lnkOpts.Enabled = Not _busy
+            If _btnOpts IsNot Nothing Then _btnOpts.Enabled = Not _busy
             Dim hasRows As Boolean = Not _busy AndAlso _items.Any(Function(x) x.Status <> CmpStatus.Same)
             _btnSelDiff.Enabled = hasRows
             _btnSelAll.Enabled = hasRows
