@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Mockup: Font chữ thẳng hàng với Màu chữ</title>
+<style>
+body{font-family:"Segoe UI",sans-serif;background:#eef0f3;margin:20px;color:#1f2937}
+h2{font-size:15px;margin:22px 0 6px}
+.note{font-size:12px;color:#6b7280;margin:0 0 8px}
+.p{position:relative;width:696px;height:240px;background:#fff;border:1px solid #d5d9df;border-radius:6px}
+.l{position:absolute;font-size:12px;color:#6b7280}.b{font-size:14px;color:#111;font-weight:600}
+.d{position:absolute;height:34px;border:1px solid #c5cad3;border-radius:6px;background:#fff;box-sizing:border-box;padding:7px 10px;font-size:13px}
+.d:after{content:"▾";position:absolute;right:10px;color:#6b7280}
+.s{position:absolute;left:16px;width:664px;top:80px;height:1px;background:#e5e7eb}
+.list{position:absolute;left:16px;top:116px;width:212px;height:118px;border:1px solid #c5cad3;box-sizing:border-box;font-size:13px;padding:6px 10px;color:#6b7280}
+.g{position:absolute;top:0;bottom:0;border-left:1px dashed #f59e0b;opacity:.8}
+.tag{position:absolute;top:2px;font-size:10px;color:#b45309}
+</style></head><body>
+<p class="note">Cài đặt › Giao diện code. Đường cam nét đứt = trục căn thẳng. Hiện tại: "Font chữ code" bắt đầu ở x=272 còn "Màu chữ" ở x=246 nên lệch nhau 26px.</p>
+
+<h2>Hiện tại (để so sánh)</h2>
+<div class="p">
+ <div class="l b" style="left:16px;top:10px">Bộ màu có sẵn</div><div class="d" style="left:16px;top:32px;width:240px">Mặc định</div>
+ <div class="l" style="left:272px;top:12px">Font chữ code</div><div class="d" style="left:272px;top:32px;width:240px">Consolas</div>
+ <div class="l" style="left:528px;top:12px">Cỡ chữ</div><div class="d" style="left:528px;top:32px;width:100px">10</div>
+ <div class="s"></div>
+ <div class="l b" style="left:16px;top:94px">Thành phần của code</div>
+ <div class="l" style="left:246px;top:96px">Màu chữ</div><div class="d" style="left:246px;top:114px;width:208px">Xanh dương</div>
+ <div class="l" style="left:466px;top:96px">Màu nền</div><div class="d" style="left:466px;top:114px;width:214px">Trong suốt</div>
+ <div class="list">Từ khóa…</div>
+ <div class="g" style="left:246px"></div><div class="g" style="left:272px;border-color:#ef4444"></div>
+</div>
+
+<h2>Phương án A: chia 3 cột chung với phần dưới (khuyến nghị)</h2>
+<p class="note">Bộ màu 16–228 (cùng cột với danh sách), Font chữ code 246–454 (cùng cột Màu chữ, cùng rộng 208), Cỡ chữ 466–680 (cùng cột Màu nền, rộng 214). Mép trái và phải của mọi ô thẳng hàng.</p>
+<div class="p">
+ <div class="l b" style="left:16px;top:10px">Bộ màu có sẵn</div><div class="d" style="left:16px;top:32px;width:212px">Mặc định</div>
+ <div class="l" style="left:246px;top:12px">Font chữ code</div><div class="d" style="left:246px;top:32px;width:208px">Consolas</div>
+ <div class="l" style="left:466px;top:12px">Cỡ chữ</div><div class="d" style="left:466px;top:32px;width:214px">10</div>
+ <div class="s"></div>
+ <div class="l b" style="left:16px;top:94px">Thành phần của code</div>
+ <div class="l" style="left:246px;top:96px">Màu chữ</div><div class="d" style="left:246px;top:114px;width:208px">Xanh dương</div>
+ <div class="l" style="left:466px;top:96px">Màu nền</div><div class="d" style="left:466px;top:114px;width:214px">Trong suốt</div>
+ <div class="list">Từ khóa…</div>
+ <div class="g" style="left:16px"></div><div class="g" style="left:246px"></div><div class="g" style="left:466px"></div><div class="g" style="left:680px"></div>
+</div>
+
+<h2>Phương án B: Font thẳng cột Màu chữ, giữ Bộ màu rộng 240</h2>
+<p class="note">Chỉ dời Font chữ code về x=246 (rộng 208) và Cỡ chữ về x=466 (rộng 100). Bộ màu thu lại 212 để không đè lên Font. Còn trống bên phải Cỡ chữ.</p>
+<div class="p">
+ <div class="l b" style="left:16px;top:10px">Bộ màu có sẵn</div><div class="d" style="left:16px;top:32px;width:212px">Mặc định</div>
+ <div class="l" style="left:246px;top:12px">Font chữ code</div><div class="d" style="left:246px;top:32px;width:208px">Consolas</div>
+ <div class="l" style="left:466px;top:12px">Cỡ chữ</div><div class="d" style="left:466px;top:32px;width:100px">10</div>
+ <div class="s"></div>
+ <div class="l b" style="left:16px;top:94px">Thành phần của code</div>
+ <div class="l" style="left:246px;top:96px">Màu chữ</div><div class="d" style="left:246px;top:114px;width:208px">Xanh dương</div>
+ <div class="l" style="left:466px;top:96px">Màu nền</div><div class="d" style="left:466px;top:114px;width:214px">Trong suốt</div>
+ <div class="list">Từ khóa…</div>
+ <div class="g" style="left:246px"></div><div class="g" style="left:466px"></div>
+</div>
+
+<h2>Phương án C: Font + Cỡ chữ nằm trong cột "Màu chữ", Cỡ chữ sát lề phải</h2>
+<p class="note">Font chữ code 246–454 thẳng cột Màu chữ. Cỡ chữ rộng 100 đặt sát lề phải (580–680), thẳng mép phải với Màu nền. Hai nhãn "Font chữ code" và "Màu chữ" cùng mép trái.</p>
+<div class="p">
+ <div class="l b" style="left:16px;top:10px">Bộ màu có sẵn</div><div class="d" style="left:16px;top:32px;width:212px">Mặc định</div>
+ <div class="l" style="left:246px;top:12px">Font chữ code</div><div class="d" style="left:246px;top:32px;width:208px">Consolas</div>
+ <div class="l" style="left:580px;top:12px">Cỡ chữ</div><div class="d" style="left:580px;top:32px;width:100px">10</div>
+ <div class="s"></div>
+ <div class="l b" style="left:16px;top:94px">Thành phần của code</div>
+ <div class="l" style="left:246px;top:96px">Màu chữ</div><div class="d" style="left:246px;top:114px;width:208px">Xanh dương</div>
+ <div class="l" style="left:466px;top:96px">Màu nền</div><div class="d" style="left:466px;top:114px;width:214px">Trong suốt</div>
+ <div class="list">Từ khóa…</div>
+ <div class="g" style="left:246px"></div><div class="g" style="left:580px"></div><div class="g" style="left:680px"></div>
+</div>
+</body></html>

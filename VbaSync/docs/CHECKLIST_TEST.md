@@ -194,3 +194,4 @@ Chưa tự test được (lý do):
  / tổng; tick vẫn ẩn dòng giống nhau; cửa sổ hai file không còn hàng trống bên dưới.
 
 - [ ] v1.19.2: cửa sổ so sánh: `n / tổng`, `Ẩn dòng giống nhau` và `File x / Y` cùng một trục giữa với các nút; hai nhãn in đậm cùng cỡ; ô tick cách `n / tổng` 64px; thử cả tab Sync và Compare, tone Tối, tiếng Nhật.
+- [ ] v1.19.3: Cài đặt > Giao diện code: Font chữ code thẳng cột Màu chữ, Cỡ chữ thẳng cột Màu nền; cột trái và nút Xuất/Nhập rộng hơn, hai nút vừa khít bề ngang cột trái; Xem trước không bị cắt; thử tone Tối, tiếng Nhật.

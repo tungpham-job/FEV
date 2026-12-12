@@ -1,11 +1,11 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
     <RootNamespace>VbaSync</RootNamespace>
     <AssemblyName>VbaSync</AssemblyName>
-    <Version>1.19.2</Version>
+    <Version>1.19.3</Version>
     <StartupObject>VbaSync.Program</StartupObject>
     <MyType>Empty</MyType>
     <OptionExplicit>On</OptionExplicit>

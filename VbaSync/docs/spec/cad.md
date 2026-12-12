@@ -1,0 +1,11 @@
+﻿# CAD (.dvb) và BricsCAD
+
+<!-- Chép nguyên văn từ CLAUDE.md cũ (bản sao lưu: docs/spec/_CLAUDE.md.bak). Không diễn đạt lại. -->
+
+## CAD (.dvb): BricsCAD (đã kiểm chứng trên BricsCAD Platinum 21.1, VBA 32-bit)
+- `CadHost` nối BricsCAD đang chạy qua COM `BricscadApp.AcadApplication` (GetActiveObject, không tự mở BricsCAD). Tìm project theo `FileName`; project `default` không có file nên bỏ qua. File `.dvb` chưa nạp thì tool tự `LoadDVB` rồi `UnloadDVB` sau khi xong.
+- Export: giống Excel (CP932, CRLF, `.frm` + `.frx`, `ThisDrawing` là Document).
+- Import: sửa trực tiếp project trong BricsCAD (không có bản sao tạm). Từ chối chạy nếu project có thay đổi chưa lưu. Lỗi giữa chừng thì hoàn nguyên file đang xử lý và báo code trong BricsCAD có thể đã sửa một phần nhưng chưa lưu. Lưu bằng lệnh Save của VBE (`CommandBars.FindControl(Missing, 3)`, caption `&Save <tên project>` phải khớp tên project, đợi `Saved = True` tối đa 20 giây); `VBProject` không có `.Save`.
+- Khôi phục backup: gỡ project (`UnloadDVB`), ghi đè file, nạp lại (`LoadDVB`).
+- Project khóa mật khẩu của CAD: chưa hỗ trợ (báo lỗi). Mỗi chế độ có danh sách gần đây riêng (`recent_cad.json`).
+- Chưa kiểm chứng: compile VBA sau import, file `.dvb` ở chế độ chỉ đọc, nhiều project cùng tên.
