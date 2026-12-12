@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Mockup: công tắc SYNC / COMPARE MODE (chế độ Tối)</title>
+<style>
+body{font-family:"Segoe UI",sans-serif;background:#0d1211;margin:20px;color:#d7dedb;font-size:13px}
+h2{font-size:15px;margin:24px 0 2px;color:#fff}.note{font-size:12px;color:#8a9a95;margin:0 0 8px;max-width:760px;line-height:1.5}
+.bar{width:760px;height:76px;background:#171e1d;border:1px solid #2c3736;border-radius:8px;position:relative}
+.sw{position:absolute;right:150px;top:17px;width:338px;height:42px;border:2px solid #5fd0a0;border-radius:22px;box-sizing:border-box;display:flex;padding:3px;gap:0}
+.sw div{flex:1;text-align:center;line-height:34px;border-radius:18px;letter-spacing:.5px;font-size:13px}
+.sel{font-weight:700;color:#fff}.un{color:#5fd0a0}
+.btn{position:absolute;top:21px;height:34px;line-height:34px;border-radius:7px;color:#fff;font-weight:700;padding:0 20px;font-size:13px}
+.title{position:absolute;left:16px;top:24px;font-size:16px;font-weight:700;color:#fff}
+.tag{position:absolute;right:12px;bottom:4px;font-size:11px;color:#8a9a95}
+.sw2{right:150px}
+.sw.o div.sel{background:transparent;border:2px solid #5fd0a0;line-height:30px}
+</style></head><body>
+<p class="note">Chế độ Tối, thanh trên cùng của cửa sổ chính. Nút xanh lá bên phải (#1A7F4F, như nút Làm mới F5 và OK) đặt cạnh để so với màu ô SYNC MODE đang chọn. Công tắc hiện cũng đang #1A7F4F nên trùng màu với các nút nhóm 1. Mỗi phương án chỉ đổi màu ô đang chọn (và chữ ô chưa chọn nếu cần); viền ngoài, kích thước, chữ giữ nguyên.</p>
+
+<h2>Hiện tại: #1A7F4F (trùng nút nhóm 1)</h2>
+<div class="bar"><div class="title">Đồng bộ code Excel VBA</div>
+ <div class="sw"><div class="sel" style="background:#1a7f4f">SYNC MODE</div><div class="un">COMPARE MODE</div></div>
+ <div class="btn" style="right:16px;background:#1a7f4f">Làm mới (F5)</div></div>
+
+<h2>Phương án 1: xanh ngọc #2E7D68 (màu cũ của nút Dark trong chế độ Tối)</h2>
+<p class="note">Gần nhất với giao diện cũ, hơi ngả lam nên khác nút xanh lá nhưng vẫn cùng họ màu. Độ khác biệt nhẹ.</p>
+<div class="bar"><div class="title">Đồng bộ code Excel VBA</div>
+ <div class="sw"><div class="sel" style="background:#2e7d68">SYNC MODE</div><div class="un">COMPARE MODE</div></div>
+ <div class="btn" style="right:16px;background:#1a7f4f">Làm mới (F5)</div></div>
+
+<h2>Phương án 2: xanh lục lam #0E7490</h2>
+<p class="note">Ngả hẳn sang lam nên phân biệt rõ với nút xanh lá, nhưng vẫn hòa với viền mint #5FD0A0 của công tắc.</p>
+<div class="bar"><div class="title">Đồng bộ code Excel VBA</div>
+ <div class="sw"><div class="sel" style="background:#0e7490">SYNC MODE</div><div class="un">COMPARE MODE</div></div>
+ <div class="btn" style="right:16px;background:#1a7f4f">Làm mới (F5)</div></div>
+
+<h2>Phương án 3: xanh dương #2F6FB5</h2>
+<p class="note">Khác nút xanh lá nhiều nhất. Chữ ô chưa chọn và viền đổi sang xanh dương nhạt (#8DB8E8) cho đồng bộ.</p>
+<div class="bar"><div class="title">Đồng bộ code Excel VBA</div>
+ <div class="sw" style="border-color:#8db8e8"><div class="sel" style="background:#2f6fb5">SYNC MODE</div><div class="un" style="color:#8db8e8">COMPARE MODE</div></div>
+ <div class="btn" style="right:16px;background:#1a7f4f">Làm mới (F5)</div></div>
+
+<h2>Phương án 4: không tô nền, chỉ viền và chữ mint</h2>
+<p class="note">Ô đang chọn trong suốt, viền mint #5FD0A0 và chữ trắng đậm, nên không còn là một khối màu giống nút bấm. Phân biệt bằng kiểu dáng thay vì đổi màu.</p>
+<div class="bar"><div class="title">Đồng bộ code Excel VBA</div>
+ <div class="sw o"><div class="sel">SYNC MODE</div><div class="un">COMPARE MODE</div></div>
+ <div class="btn" style="right:16px;background:#1a7f4f">Làm mới (F5)</div></div>
+
+<p class="note" style="margin-top:18px">Chế độ Sáng không đổi (công tắc đang dùng xanh đậm #143D36, khác nút xanh lá #1B7A4A). Chưa kiểm chứng: màu thật trên cửa sổ VbaSync (mockup chỉ gần đúng), độ tương phản chữ trắng trên từng màu.</p>
+</body></html>

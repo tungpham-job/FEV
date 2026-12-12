@@ -410,7 +410,7 @@ Namespace Forms
             t.Controls.Add(_btnSelAll, 1, 0)
             t.Controls.Add(_btnSelNone, 2, 0)
 
-            _btnRefresh = NewButton("Làm mới (F5)", ButtonKind.Dark, True)
+            _btnRefresh = NewButton("Làm mới (F5)", ButtonKind.Outline, True)
             _btnRefresh.SymbolText = "↻"
             _btnRefresh.Anchor = AnchorStyles.Right
             t.Controls.Add(_btnRefresh, 3, 0)

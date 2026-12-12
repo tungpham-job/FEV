@@ -206,7 +206,7 @@ Namespace Forms
             left.Controls.Add(_chkOnly)
 
             Dim right As FlowLayoutPanel = NewFlow(AnchorStyles.Right)
-            _btnRefresh = NewButton("Làm mới (F5)", ButtonKind.Dark, True, "↻")
+            _btnRefresh = NewButton("Làm mới (F5)", ButtonKind.Outline, True, "↻")
             _btnPrevFile = NewButton("‹ File trước")
             _lblPos = NewLabel("", Palette.Muted, NavLabelSize, True)
             _btnNextFile = NewButton("File sau ›")

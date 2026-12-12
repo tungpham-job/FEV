@@ -11,6 +11,8 @@ Namespace Controls
         Orange
         Dark
         Amber
+        ''' <summary>Không tô nền, chỉ viền và chữ xanh lá (BtnGreen); rê chuột/nhấn thì phủ nhẹ màu xanh.</summary>
+        Outline
     End Enum
 
     Public Class RoundButton
@@ -127,10 +129,25 @@ Namespace Controls
                 Case ButtonKind.Green : back = Palette.BtnGreen : fore = Color.White : border = Palette.BtnGreen
                 Case ButtonKind.Blue : back = Palette.BtnBlue : fore = Color.White : border = Palette.BtnBlue
                 Case ButtonKind.Orange : back = Palette.BtnOrange : fore = Color.White : border = Palette.BtnOrange
-                Case ButtonKind.Dark : back = Palette.Dark : fore = Color.White : border = Palette.Dark
+                Case ButtonKind.Dark
+                    ' Cả hai chế độ Sáng/Tối dùng xanh lá của nút OK (BtnGreen)
+                    back = Palette.BtnGreen : fore = Color.White : border = Palette.BtnGreen
                 Case ButtonKind.Amber : back = Palette.BtnAmber : fore = Palette.BtnAmberText : border = Palette.BtnAmber
+                Case ButtonKind.Outline : back = Color.Transparent : fore = Palette.BtnGreen : border = Palette.BtnGreen
                 Case Else : back = Palette.BtnBack : fore = Palette.BtnText : border = Palette.BtnBorder
             End Select
+
+            If _kind = ButtonKind.Outline Then
+                ' Không tô nền: chỉ mờ viền/chữ khi bị tắt, phủ nhẹ khi rê chuột/nhấn
+                If Not Enabled Then
+                    fore = Fade(fore) : border = Fade(border)
+                ElseIf _down Then
+                    back = Color.FromArgb(70, Palette.BtnGreen)
+                ElseIf _hover Then
+                    back = Color.FromArgb(36, Palette.BtnGreen)
+                End If
+                Return
+            End If
 
             If Not Enabled Then
                 If _kind = ButtonKind.Normal Then
@@ -155,9 +172,11 @@ Namespace Controls
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias
             Dim r As New Rectangle(0, 0, Width - 1, Height - 1)
             Using path As GraphicsPath = Palette.RoundRect(r, 6)
-                Using b As New SolidBrush(back)
-                    e.Graphics.FillPath(b, path)
-                End Using
+                If back.A > 0 Then
+                    Using b As New SolidBrush(back)
+                        e.Graphics.FillPath(b, path)
+                    End Using
+                End If
                 Using p As New Pen(border)
                     e.Graphics.DrawPath(p, path)
                 End Using
