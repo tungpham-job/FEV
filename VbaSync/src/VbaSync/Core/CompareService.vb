@@ -46,6 +46,26 @@ Namespace Core
             Public ReadOnly Order As New List(Of String)()
         End Class
 
+        ''' <summary>Loại cặp file đang chọn: thư mục và file text là Text, .dvb là Cad, còn lại Excel.</summary>
+        Public Shared Function KindOf(path As String) As CompareKind
+            If path.Length = 0 OrElse IsDir(path) OrElse IsText(path) Then Return CompareKind.Text
+            Return If(IsCad(path), CompareKind.Cad, CompareKind.Excel)
+        End Function
+
+        ''' <summary>Dòng nội dung workbook (không áp dụng các mục Bỏ qua, luôn so chặt).</summary>
+        Public Shared Function IsWorkbookPart(typeName As String) As Boolean
+            Return typeName = XlsxReader.CellsType OrElse typeName = XlsxReader.FormatType OrElse typeName = XlsxReader.ObjectsType OrElse
+                typeName = XlsxReader.SheetsType OrElse typeName = XlsxReader.NamesType OrElse typeName = XlsxReader.OtherType OrElse
+                typeName.StartsWith("Sheet ", StringComparison.Ordinal)
+        End Function
+
+        ''' <summary>Trạng thái một cặp nội dung: giống nhau (chặt, hoặc sau khi bỏ qua các mục đã chọn), khác, hoặc chỉ có một bên.</summary>
+        Private Shared Function StatusOf(hasA As Boolean, hasB As Boolean, ta As String, tb As String, ign As DiffOptions) As CmpStatus
+            If Not hasB Then Return CmpStatus.OnlyA
+            If Not hasA Then Return CmpStatus.OnlyB
+            Return If(DiffEngine.AreEquivalent(ta, tb, ign), CmpStatus.Same, CmpStatus.Different)
+        End Function
+
         Public Shared Function IsCad(path As String) As Boolean
             Return String.Equals(IO.Path.GetExtension(path), ".dvb", StringComparison.OrdinalIgnoreCase)
         End Function
@@ -149,7 +169,7 @@ Namespace Core
             Dim n As String = Nothing
             Return If(TextTypes.TryGetValue(Ext(path), n), n, "Text")
         End Function
-        Private Shared Function RunText(fileA As String, fileB As String) As List(Of CompareItem)
+        Private Shared Function RunText(fileA As String, fileB As String, opts As CompareOptions) As List(Of CompareItem)
             Dim ta As String = Normalizer.ReadNormalized(fileA)
             Dim tb As String = Normalizer.ReadNormalized(fileB)
             Dim na As String = IO.Path.GetFileName(fileA)
@@ -159,7 +179,7 @@ Namespace Core
                 .TypeName = TextTypeName(fileA), .TextA = ta, .TextB = tb,
                 .LinesA = CountLines(ta), .LinesB = CountLines(tb)
             }
-            item.Status = If(String.Equals(ta, tb, StringComparison.Ordinal), CmpStatus.Same, CmpStatus.Different)
+            item.Status = StatusOf(True, True, ta, tb, opts.Diff().ForFile(na))
             Return New List(Of CompareItem) From {item}
         End Function
 
@@ -167,9 +187,15 @@ Namespace Core
         ''' Mật khẩu nhập đúng được nhớ trong bộ nhớ suốt lần so sánh để không hỏi lại khi đọc code và nội dung của cùng một file.</param>
         Public Shared Function Run(fileA As String, fileB As String, progress As Action(Of String),
                                    passwordProvider As Func(Of String, Integer, String),
-                                   Optional openPasswordProvider As Func(Of String, Integer, String) = Nothing) As List(Of CompareItem)
-            If IsDir(fileA) AndAlso IsDir(fileB) Then Return RunFolders(fileA, fileB)
-            If IsText(fileA) AndAlso IsText(fileB) Then Return RunText(fileA, fileB)
+                                   Optional openPasswordProvider As Func(Of String, Integer, String) = Nothing,
+                                   Optional opts As CompareOptions = Nothing) As List(Of CompareItem)
+            If opts Is Nothing Then opts = CompareOptions.Defaults()
+            If IsDir(fileA) AndAlso IsDir(fileB) Then Return RunFolders(fileA, fileB, opts)
+            If IsText(fileA) AndAlso IsText(fileB) Then Return RunText(fileA, fileB, opts)
+            Dim plan As Boolean() = ProgressPlan(fileA, fileB, opts)
+            If Not (plan(0) OrElse plan(1) OrElse plan(2)) Then
+                Throw New HostException("Không có đối tượng nào áp dụng cho loại file này (file không có VBA), hãy chọn Workbook trong Tùy chọn so sánh")
+            End If
             Dim openCache As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
             Dim openPw As Func(Of String, Integer, String) = Nothing
             If openPasswordProvider IsNot Nothing Then
@@ -182,9 +208,9 @@ Namespace Core
                          End Function
             End If
             ' .xlsx không có VBA: không mở Excel, chỉ so nội dung workbook
-            Dim a As Side = If(HasVba(fileA), ReadSide(fileA, "A", progress, passwordProvider, openPw), New Side())
+            Dim a As Side = If(plan(0), ReadSide(fileA, "A", progress, passwordProvider, openPw), New Side())
             Hosts.CancelSource.Check()
-            Dim b As Side = If(HasVba(fileB), ReadSide(fileB, "B", progress, passwordProvider, openPw), New Side())
+            Dim b As Side = If(plan(1), ReadSide(fileB, "B", progress, passwordProvider, openPw), New Side())
             Hosts.CancelSource.Check()
 
             Dim names As New List(Of String)(a.Order)
@@ -198,18 +224,20 @@ Namespace Core
                 Dim tb As String = Nothing
                 Dim hasA As Boolean = a.Texts.TryGetValue(n, ta)
                 Dim hasB As Boolean = b.Texts.TryGetValue(n, tb)
+                Dim isLayout As Boolean = String.Equals(If(hasA, a.Types(n), b.Types(n)), FileEntry.LayoutTypeName, StringComparison.Ordinal)
+                If isLayout AndAlso Not opts.Layout Then Continue For
+                If Not isLayout AndAlso Not opts.Code Then Continue For
                 Dim item As New CompareItem With {
                     .Name = n, .TypeName = If(hasA, a.Types(n), b.Types(n)),
                     .TextA = If(ta, ""), .TextB = If(tb, "")
                 }
                 item.LinesA = If(hasA, CountLines(item.TextA), 0)
                 item.LinesB = If(hasB, CountLines(item.TextB), 0)
-                item.Status = If(Not hasB, CmpStatus.OnlyA, If(Not hasA, CmpStatus.OnlyB,
-                                 If(String.Equals(ta, tb, StringComparison.Ordinal), CmpStatus.Same, CmpStatus.Different)))
+                item.Status = StatusOf(hasA, hasB, ta, tb, opts.Diff().ForFile(n))
                 item.FillLayoutNote()
                 result.Add(item)
             Next
-            If IsExcelFile(fileA) AndAlso IsExcelFile(fileB) Then
+            If plan(2) Then
                 If progress IsNot Nothing Then progress("Đang đọc nội dung workbook")
                 ' Một bên là .xls hoặc đặt mật khẩu mở: cả hai đều qua Excel (lưu thành .xlsm tạm) để so cùng một cách
                 Dim convert As Boolean = Not (ReadsDirectly(fileA) AndAlso ReadsDirectly(fileB))
@@ -217,7 +245,8 @@ Namespace Core
                 Hosts.CancelSource.Check()
                 Dim pb As List(Of WorkbookPart) = ReadWorkbook(fileB, "B", progress, openPw, convert)
                 Hosts.CancelSource.Check()
-                AddWorkbookItems(result, pa, pb)
+                AddWorkbookItems(result, pa.Where(Function(x) opts.IncludesWorkbookType(x.TypeName)).ToList(),
+                                 pb.Where(Function(x) opts.IncludesWorkbookType(x.TypeName)).ToList())
             End If
             Return result
         End Function
@@ -227,10 +256,12 @@ Namespace Core
         End Function
 
         ''' <summary>Các bước tiến trình của Run: {đọc code A, đọc code B, đọc nội dung workbook}. Nothing nếu là so sánh thư mục hoặc file text (không có tiến trình).</summary>
-        Public Shared Function ProgressPlan(fileA As String, fileB As String) As Boolean()
+        Public Shared Function ProgressPlan(fileA As String, fileB As String, Optional opts As CompareOptions = Nothing) As Boolean()
             If IsDir(fileA) AndAlso IsDir(fileB) Then Return Nothing
             If IsText(fileA) AndAlso IsText(fileB) Then Return Nothing
-            Return New Boolean() {HasVba(fileA), HasVba(fileB), IsExcelFile(fileA) AndAlso IsExcelFile(fileB)}
+            If opts Is Nothing Then opts = CompareOptions.Defaults()
+            Dim needVba As Boolean = opts.Code OrElse opts.Layout
+            Return New Boolean() {HasVba(fileA) AndAlso needVba, HasVba(fileB) AndAlso needVba, IsExcelFile(fileA) AndAlso IsExcelFile(fileB) AndAlso opts.Workbook}
         End Function
 
         ''' <summary>Thêm các dòng nội dung workbook (danh sách sheet, tên vùng, ô từng sheet, phần chưa đọc cụ thể), ghép theo tên.</summary>
@@ -266,7 +297,7 @@ Namespace Core
         End Sub
 
         ''' <summary>So sánh hai thư mục code theo tên file (cấp trên cùng, file text), không mở Excel/CAD.</summary>
-        Private Shared Function RunFolders(dirA As String, dirB As String) As List(Of CompareItem)
+        Private Shared Function RunFolders(dirA As String, dirB As String, opts As CompareOptions) As List(Of CompareItem)
             Dim fa As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
             Dim fb As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
             Dim names As New List(Of String)()
@@ -292,8 +323,7 @@ Namespace Core
                     .Name = n, .TypeName = TextTypeName(If(hasA, pa, pb)), .TextA = ta, .TextB = tb,
                     .LinesA = If(hasA, CountLines(ta), 0), .LinesB = If(hasB, CountLines(tb), 0)
                 }
-                item.Status = If(Not hasB, CmpStatus.OnlyA, If(Not hasA, CmpStatus.OnlyB,
-                                 If(String.Equals(ta, tb, StringComparison.Ordinal), CmpStatus.Same, CmpStatus.Different)))
+                item.Status = StatusOf(hasA, hasB, ta, tb, opts.Diff().ForFile(n))
                 result.Add(item)
                 ' File .frm có .frx cạnh nó (ở một hoặc cả hai bên): thêm dòng giao diện
                 If String.Equals(IO.Path.GetExtension(n), ".frm", StringComparison.OrdinalIgnoreCase) Then

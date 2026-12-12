@@ -1,0 +1,109 @@
+﻿<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>VbaSync – Mockup tùy chọn Compare, phương án D (MOCKUP)</title>
+<style>
+:root{color-scheme:light}
+body{font:13px/1.45 "Segoe UI","Yu Gothic UI",sans-serif;background:#EEF1F0;margin:0;padding:20px;color:#1d2b28}
+h1{font-size:18px;margin:0 0 4px}.sub{color:#5a6a67;margin-bottom:14px;max-width:1000px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:16px}
+.opt{background:#fff;border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px #0002}
+.opt h2{font-size:15px;margin:0 0 2px;color:#143D36}.opt .d{color:#5a6a67;margin-bottom:8px;font-size:12.5px}
+.lbl{font-size:11px;font-weight:700;color:#143D36;margin:8px 0 3px}
+.win{border:1px solid #cfd8d5;border-radius:8px;background:#EEF1F0;overflow:hidden;position:relative;font-size:12px;height:470px}
+.body{padding:8px 10px}
+.cards{display:flex;gap:8px;align-items:center}
+.c{flex:1;background:#fff;border:1px solid #cfd8d5;border-top:3px solid #1B7A4A;border-radius:6px;padding:4px 8px;font-size:11px;color:#5a6a67}
+.c.o{border-top-color:#9A4B00}.c.b{border-top-color:#0B5CAD}.c.v{border-top-color:#9B86D6}
+.btn{border-radius:14px;padding:3px 12px;font-weight:600;color:#fff;font-size:12px;white-space:nowrap;background:#1B7A4A}
+.btn.b{background:#0B5CAD}.btn.g{background:#fff;color:#1d2b28;border:1px solid #b9c4c1;font-weight:500}
+.summary{background:#f4f8f6;border:1px solid #cfd8d5;border-radius:6px;padding:4px 10px;color:#143D36;display:flex;justify-content:space-between;margin-top:8px}
+.summary a{color:#0B5CAD;font-weight:600;text-decoration:underline}
+.list{background:#fff;border:1px solid #cfd8d5;border-radius:6px;margin-top:8px;height:60px;color:#9aa5a2;display:flex;align-items:center;padding-left:10px}
+.ck{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.ck i{width:13px;height:13px;border:1.5px solid #7a8a87;border-radius:3px;display:inline-block;background:#fff;position:relative;flex:none}
+.ck i.on{background:#0B5CAD;border-color:#0B5CAD}.ck i.on:after{content:"✓";color:#fff;font-size:10px;position:absolute;left:1px;top:-3px;font-style:normal}
+.dim{position:absolute;inset:0;background:#0000002e}
+.dlg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:8px;box-shadow:0 4px 18px #0004;padding:12px 14px;width:500px}
+.dlg h3{margin:0 0 6px;font-size:13px}
+.sec{border:1px solid #dfe6e3;border-radius:6px;padding:6px 10px;margin:6px 0}
+.sec .t{font-weight:700;color:#143D36;margin-bottom:3px}
+.it{padding:2px 0}.help{color:#6b7a77;font-size:11px;margin:0 0 2px 19px}
+.sub2{margin-left:19px;border-left:2px solid #dfe6e3;padding-left:10px;margin-top:2px}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.foot .r{display:flex;gap:8px}.lnk{color:#0B5CAD}
+.tag{display:inline-block;border-radius:4px;padding:0 6px;font-size:10.5px;font-weight:700;margin-left:6px}
+.tx{background:#DDF3E6;color:#14653C}.cd{background:#CCE5FF;color:#0B5CAD}.tt{background:#e8e0fa;color:#5a47a8}
+.mut{color:#8a9693;font-size:11.5px}
+.note{background:#fff;border-radius:10px;padding:12px 16px;margin-top:16px;box-shadow:0 1px 3px #0002;font-size:12.5px}
+.note li{margin:3px 0}
+</style></head><body>
+<h1>Phương án D: dòng tóm tắt + hộp thoại "Tùy chọn so sánh"</h1>
+<div class="sub">Mockup, chưa có code. Dòng tóm tắt luôn hiện dưới hai thẻ; bấm <b>Mở rộng</b> thì mở hộp thoại giữa màn hình. Nhóm con của Workbook xếp dọc, mỗi mục có ghi chú. Hộp thoại tự đổi theo loại file đang chọn.</div>
+
+<div class="grid">
+
+<div class="opt"><h2>1. Excel <span class="tag tx">.xlsm .xlam .xlsx .xls</span></h2>
+<div class="d">Đủ ba đối tượng. Tick/bỏ tick Workbook thì ba mục con bật/mờ theo.</div>
+<div class="win"><div class="body">
+<div class="cards"><div class="c">File A (Cũ) · 耐震計算ソフト.xlsm</div><div class="btn">So sánh</div><div class="btn g">Đổi bên</div><div class="c o">File B (Mới) · 耐震計算ソフト_new.xlsm</div></div>
+<div class="summary"><span>Đối tượng: Code · Giao diện · Workbook (giá trị, định dạng, đối tượng) &nbsp;|&nbsp; Bỏ qua: Khoảng trắng đầu/cuối, Dòng trống</span><a>Mở rộng</a></div>
+<div class="list">Danh sách kết quả…</div></div>
+<div class="dim"></div>
+<div class="dlg"><h3>Tùy chọn so sánh</h3>
+<div class="sec"><div class="t">Đối tượng so sánh</div>
+<div class="it"><span class="ck"><i class="on"></i>Code VBA</span></div><div class="help">Module, Class, UserForm, ThisWorkbook, Sheet</div>
+<div class="it"><span class="ck"><i class="on"></i>Giao diện UserForm</span></div><div class="help">Control, vị trí, Caption, Font… đọc từ file .frx</div>
+<div class="it"><span class="ck"><i class="on"></i>Nội dung workbook</span></div><div class="help">Chọn phần cần so bên dưới (bỏ bớt để so nhanh hơn với file lớn)</div>
+<div class="sub2">
+<div class="it"><span class="ck"><i class="on"></i>Giá trị và công thức</span></div><div class="help">Giá trị ô, công thức, tên vùng, danh sách sheet</div>
+<div class="it"><span class="ck"><i class="on"></i>Định dạng và bố cục</span></div><div class="help">Font, nền, viền, số, căn lề, ô gộp, độ rộng cột, chiều cao hàng, in ấn</div>
+<div class="it"><span class="ck"><i class="on"></i>Đối tượng và quy tắc</span></div><div class="help">Hình, biểu đồ, ghi chú, nút macro, validation, định dạng có điều kiện, bảng, pivot</div>
+</div></div>
+<div class="sec"><div class="t">Bỏ qua khi so sánh <span class="mut">(áp cho Code và Giao diện)</span></div>
+<div class="it"><span class="ck"><i class="on"></i>Khoảng trắng đầu/cuối dòng</span></div>
+<div class="it"><span class="ck"><i></i>Khác biệt hoa/thường</span></div>
+<div class="it"><span class="ck"><i class="on"></i>Dòng trống</span></div><div class="it"><span class="ck"><i></i>Dòng chú thích, comment</span></div><div class="help">VBA: dòng bắt đầu bằng ' hoặc Rem; LISP: dòng bắt đầu bằng ;</div></div>
+<div class="foot"><span class="lnk">Đặt lại mặc định</span><span class="r"><span class="btn g">Hủy</span><span class="btn">OK</span></span></div></div></div></div>
+
+<div class="opt"><h2>2. CAD <span class="tag cd">.dvb</span></h2>
+<div class="d">Không có Workbook (không có mục con), chỉ Code và Giao diện.</div>
+<div class="win" style="height:400px"><div class="body">
+<div class="cards"><div class="c b">File A (Cũ) · QASProject.dvb</div><div class="btn b">So sánh</div><div class="btn g">Đổi bên</div><div class="c o">File B (Mới) · QASProject_new.dvb</div></div>
+<div class="summary"><span>Đối tượng: Code · Giao diện &nbsp;|&nbsp; Bỏ qua: (không)</span><a>Mở rộng</a></div>
+<div class="list">Danh sách kết quả…</div></div>
+<div class="dim"></div>
+<div class="dlg"><h3>Tùy chọn so sánh</h3>
+<div class="sec"><div class="t">Đối tượng so sánh</div>
+<div class="it"><span class="ck"><i class="on"></i>Code VBA</span></div><div class="help">Module, Class, UserForm, ThisDrawing</div>
+<div class="it"><span class="ck"><i class="on"></i>Giao diện UserForm</span></div><div class="help">Control, vị trí, Caption, Font… đọc từ file .frx</div></div>
+<div class="sec"><div class="t">Bỏ qua khi so sánh <span class="mut">(áp cho Code và Giao diện)</span></div>
+<div class="it"><span class="ck"><i></i>Khoảng trắng đầu/cuối dòng</span></div>
+<div class="it"><span class="ck"><i></i>Khác biệt hoa/thường</span></div>
+<div class="it"><span class="ck"><i></i>Dòng trống</span></div><div class="it"><span class="ck"><i></i>Dòng chú thích, comment</span></div><div class="help">VBA: dòng bắt đầu bằng ' hoặc Rem; LISP: dòng bắt đầu bằng ;</div></div>
+<div class="foot"><span class="lnk">Đặt lại mặc định</span><span class="r"><span class="btn g">Hủy</span><span class="btn">OK</span></span></div></div></div></div>
+
+<div class="opt"><h2>3. TEXT và thư mục <span class="tag tt">.txt .csv .bas .lsp .cui ...</span></h2>
+<div class="d">Không có nhóm Đối tượng (luôn chỉ so nội dung), chỉ còn nhóm Bỏ qua.</div>
+<div class="win" style="height:330px"><div class="body">
+<div class="cards"><div class="c v">File A (Cũ) · B_MEMLIST.LST</div><div class="btn" style="background:#5a47a8">So sánh</div><div class="btn g">Đổi bên</div><div class="c o">File B (Mới) · B_MEMLIST_new.LST</div></div>
+<div class="summary"><span>Bỏ qua: Khoảng trắng đầu/cuối, Dòng trống</span><a>Mở rộng</a></div>
+<div class="list">Danh sách kết quả…</div></div>
+<div class="dim"></div>
+<div class="dlg" style="width:440px"><h3>Tùy chọn so sánh</h3>
+<div class="sec"><div class="t">Bỏ qua khi so sánh</div>
+<div class="it"><span class="ck"><i class="on"></i>Khoảng trắng đầu/cuối dòng</span></div>
+<div class="it"><span class="ck"><i></i>Khác biệt hoa/thường</span></div>
+<div class="it"><span class="ck"><i class="on"></i>Dòng trống</span></div><div class="it"><span class="ck"><i></i>Dòng chú thích, comment</span></div><div class="help">VBA: dòng bắt đầu bằng ' hoặc Rem; LISP: dòng bắt đầu bằng ;</div></div>
+<div class="foot"><span class="lnk">Đặt lại mặc định</span><span class="r"><span class="btn g">Hủy</span><span class="btn">OK</span></span></div></div></div></div>
+
+</div>
+
+<div class="note"><b>Ghi chú hành vi (để bạn duyệt)</b>
+<ul>
+<li>Dòng tóm tắt luôn hiện; riêng file text/thư mục chỉ có phần "Bỏ qua". Nút OK luôn xanh lá đậm như các hộp thoại khác.</li>
+<li>Mặc định: mọi Đối tượng bật; Bỏ qua tắt hết. Mọi lựa chọn nhớ trong <code>settings.json</code>.</li>
+<li>Bỏ tick Workbook thì ba mục con mờ đi; bỏ hết Code, Giao diện, Workbook thì nút OK mờ (phải chọn ít nhất một).</li>
+<li>Mở hộp thoại khi chưa chọn file: hiển thị bản Excel (đầy đủ nhất); chọn file xong thì dòng tóm tắt và hộp thoại tự đổi theo loại.</li>
+<li>Đổi tùy chọn sau khi đã so sánh: hiện thanh nhắc "Tùy chọn đã đổi, bấm So sánh để cập nhật", không tự so lại.</li>
+<li>Mục "Bỏ qua" gồm 4 mục: Khoảng trắng đầu/cuối, Hoa thường, Dòng trống, Dòng chú thích/comment (chỉ nhận dạng dòng chỉ có chú thích; chú thích ở cuối dòng code giữ nguyên).</li>
+</ul></div>
+</body></html>

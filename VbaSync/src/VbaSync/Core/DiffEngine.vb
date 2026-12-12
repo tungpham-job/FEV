@@ -40,11 +40,96 @@ Namespace Core
         Public Property IgnoreSpace As Boolean
         Public Property IgnoreCase As Boolean
         Public Property IgnoreBlank As Boolean
+        ''' <summary>Bỏ qua dòng chỉ có chú thích; kiểu chú thích theo loại file (CommentKind).</summary>
+        Public Property IgnoreComment As Boolean
+        Public Property CommentKind As CommentKind = CommentKind.None
         Public ReadOnly Property Any As Boolean
             Get
-                Return IgnoreSpace OrElse IgnoreCase OrElse IgnoreBlank
+                Return IgnoreSpace OrElse IgnoreCase OrElse IgnoreBlank OrElse (IgnoreComment AndAlso CommentKind <> CommentKind.None)
             End Get
         End Property
+
+        ''' <summary>Bản sao đặt kiểu chú thích theo tên file (đuôi file); tên không có đuôi nhận biết được thì không bỏ qua chú thích.</summary>
+        Public Function ForFile(name As String) As DiffOptions
+            Return New DiffOptions With {.IgnoreSpace = IgnoreSpace, .IgnoreCase = IgnoreCase, .IgnoreBlank = IgnoreBlank,
+                                         .IgnoreComment = IgnoreComment, .CommentKind = CommentRules.KindOf(name)}
+        End Function
+
+        ''' <summary>Dòng nên bị bỏ qua hoàn toàn (dòng trống hoặc dòng chú thích khi tùy chọn tương ứng bật).</summary>
+        Public Function SkipsLine(line As String) As Boolean
+            If IgnoreBlank AndAlso line.Trim().Length = 0 Then Return True
+            Return IgnoreComment AndAlso CommentRules.IsComment(line, CommentKind)
+        End Function
+    End Class
+
+    Public Enum CommentKind
+        None
+        Vba
+        Lisp
+        Dcl
+        Ini
+        Sql
+        Bat
+        PowerShell
+        Xml
+    End Enum
+
+    ''' <summary>Nhận biết dòng chỉ có chú thích theo loại file (đuôi file). Chú thích ở cuối dòng code không tính.</summary>
+    Public NotInheritable Class CommentRules
+        Private Sub New()
+        End Sub
+
+        Public Shared Function KindOf(name As String) As CommentKind
+            If String.IsNullOrEmpty(name) Then Return CommentKind.None
+            Dim ext As String
+            Try
+                ext = System.IO.Path.GetExtension(name).ToLowerInvariant()
+            Catch
+                Return CommentKind.None
+            End Try
+            Select Case ext
+                Case ".bas", ".cls", ".frm", ".vbs" : Return CommentKind.Vba
+                Case ".lsp", ".scr", ".mnl" : Return CommentKind.Lisp
+                Case ".dcl" : Return CommentKind.Dcl
+                Case ".ini" : Return CommentKind.Ini
+                Case ".sql" : Return CommentKind.Sql
+                Case ".bat" : Return CommentKind.Bat
+                Case ".ps1" : Return CommentKind.PowerShell
+                Case ".xml", ".cui", ".hta" : Return CommentKind.Xml
+                Case Else : Return CommentKind.None
+            End Select
+        End Function
+
+        Public Shared Function IsComment(line As String, kind As CommentKind) As Boolean
+            If kind = CommentKind.None Then Return False
+            Dim t As String = line.Trim()
+            If t.Length = 0 Then Return False
+            Select Case kind
+                Case CommentKind.Vba
+                    Return t(0) = "'"c OrElse StartsWithWord(t, "Rem")
+                Case CommentKind.Lisp
+                    Return t(0) = ";"c
+                Case CommentKind.Dcl
+                    Return t.StartsWith("//", StringComparison.Ordinal)
+                Case CommentKind.Ini
+                    Return t(0) = ";"c OrElse t(0) = "#"c
+                Case CommentKind.Sql
+                    Return t.StartsWith("--", StringComparison.Ordinal)
+                Case CommentKind.Bat
+                    Return t.StartsWith("::", StringComparison.Ordinal) OrElse StartsWithWord(t, "rem")
+                Case CommentKind.PowerShell
+                    Return t(0) = "#"c
+                Case CommentKind.Xml
+                    Return t.StartsWith("<!--", StringComparison.Ordinal) AndAlso t.EndsWith("-->", StringComparison.Ordinal)
+            End Select
+            Return False
+        End Function
+
+        ''' <summary>Dòng bắt đầu bằng từ khóa (Rem) đứng riêng: hết dòng hoặc theo sau là khoảng trắng.</summary>
+        Private Shared Function StartsWithWord(t As String, word As String) As Boolean
+            If Not t.StartsWith(word, StringComparison.OrdinalIgnoreCase) Then Return False
+            Return t.Length = word.Length OrElse Char.IsWhiteSpace(t(word.Length))
+        End Function
     End Class
 
     Public Class DiffResult
@@ -304,6 +389,28 @@ Namespace Core
             Public Kind As RowKind
         End Class
 
+        ''' <summary>True nếu hai văn bản giống nhau sau khi bỏ qua các mục đã chọn (nhanh hơn dựng diff đầy đủ; kết quả khớp với Hunks.Count = 0).</summary>
+        Public Shared Function AreEquivalent(a As String, b As String, opt As DiffOptions) As Boolean
+            If String.Equals(a, b, StringComparison.Ordinal) Then Return True
+            If opt Is Nothing OrElse Not opt.Any Then Return False
+            Dim ka As List(Of String) = EffectiveKeys(a, opt)
+            Dim kb As List(Of String) = EffectiveKeys(b, opt)
+            If ka.Count <> kb.Count Then Return False
+            For i As Integer = 0 To ka.Count - 1
+                If Not String.Equals(ka(i), kb(i), StringComparison.Ordinal) Then Return False
+            Next
+            Return True
+        End Function
+
+        Private Shared Function EffectiveKeys(text As String, opt As DiffOptions) As List(Of String)
+            Dim res As New List(Of String)()
+            For Each line As String In SplitLines(text)
+                If opt.SkipsLine(line) Then Continue For
+                res.Add(Key(line, opt))
+            Next
+            Return res
+        End Function
+
         Private Shared Function Key(line As String, opt As DiffOptions) As String
             Dim k As String = line
             If opt Is Nothing Then Return k
@@ -322,12 +429,12 @@ Namespace Core
             Dim ko As New List(Of String)()
             Dim kn As New List(Of String)()
             For i As Integer = 0 To oldLines.Count - 1
-                If opt.IgnoreBlank AndAlso oldLines(i).Trim().Length = 0 Then Continue For
+                If opt.SkipsLine(oldLines(i)) Then Continue For
                 fo.Add(i)
                 ko.Add(Key(oldLines(i), opt))
             Next
             For i As Integer = 0 To newLines.Count - 1
-                If opt.IgnoreBlank AndAlso newLines(i).Trim().Length = 0 Then Continue For
+                If opt.SkipsLine(newLines(i)) Then Continue For
                 fn.Add(i)
                 kn.Add(Key(newLines(i), opt))
             Next

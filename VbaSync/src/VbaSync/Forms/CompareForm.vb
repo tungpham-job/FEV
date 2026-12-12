@@ -271,6 +271,14 @@ Namespace Forms
             f.Controls.Add(_chkBlank)
             _chkOnly.Margin = New Padding(20, 7, 0, 0)
             outer.Controls.Add(_chkOnly)
+            ' Cửa sổ hai file: các mục Bỏ qua lấy từ Tùy chọn so sánh ở tab Compare, không chỉnh ở đây
+            If _twoFile Then
+                lbl.Visible = False
+                _chkSpace.Visible = False
+                _chkCase.Visible = False
+                _chkBlank.Visible = False
+                _chkOnly.Margin = New Padding(0, 7, 0, 0)
+            End If
             Dim h As EventHandler = Sub(sender As Object, e As EventArgs) OnIgnoreChanged()
             AddHandler _chkSpace.CheckedChanged, h
             AddHandler _chkCase.CheckedChanged, h
@@ -290,6 +298,11 @@ Namespace Forms
         End Function
 
         Private Function IgnoreOptions() As DiffOptions
+            ' Cửa sổ mở từ tab Compare dùng Tùy chọn so sánh (kiểu chú thích theo file đang xem)
+            If _twoFile Then
+                If _list.Count = 0 OrElse CompareService.IsWorkbookPart(Current.TypeName) Then Return New DiffOptions()
+                Return CompareOptions.FromSettings().Diff().ForFile(Current.Name)
+            End If
             Return New DiffOptions With {.IgnoreSpace = _chkSpace.Checked, .IgnoreCase = _chkCase.Checked, .IgnoreBlank = _chkBlank.Checked}
         End Function
 

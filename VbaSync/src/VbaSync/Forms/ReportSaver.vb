@@ -68,14 +68,15 @@ Namespace Forms
 
         ''' <summary>Tab Compare: các component đã chọn (mất thứ tự chọn, giữ thứ tự danh sách).</summary>
         Public Shared Function ForCompare(items As IEnumerable(Of CompareItem), fileA As String, fileB As String) As String
-            Dim opt As DiffOptions = SavedOptions()
+            ' Tab Compare dùng Tùy chọn so sánh đã lưu; kiểu chú thích theo từng file
+            Dim opt As DiffOptions = CompareOptions.FromSettings().Diff()
             Dim files As New List(Of ReportFile)()
             For Each it As CompareItem In items
                 files.Add(New ReportFile With {
                     .Name = it.Name, .TypeName = it.TypeName, .LinesA = it.LinesA, .LinesB = it.LinesB,
                     .StatusNote = If(it.Status = CmpStatus.OnlyA, "Chỉ có ở A", If(it.Status = CmpStatus.OnlyB, "Chỉ có ở B", "")),
                     .Note = it.Note,
-                    .Result = DiffEngine.Compare(it.TextA, it.TextB, opt)
+                    .Result = DiffEngine.Compare(it.TextA, it.TextB, If(CompareService.IsWorkbookPart(it.TypeName), Nothing, opt.ForFile(it.Name)))
                 })
             Next
             Dim info As New ReportInfo With {

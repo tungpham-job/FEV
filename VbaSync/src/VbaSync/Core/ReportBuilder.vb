@@ -50,6 +50,7 @@ Namespace Core
                 If opt.IgnoreSpace Then parts.Add(Loc.T("Khoảng trắng đầu/cuối"))
                 If opt.IgnoreCase Then parts.Add(Loc.T("Hoa thường"))
                 If opt.IgnoreBlank Then parts.Add(Loc.T("Dòng trống"))
+                If opt.IgnoreComment Then parts.Add(Loc.T("Dòng chú thích, comment"))
             End If
             Return String.Join(", ", parts)
         End Function

@@ -1,4 +1,4 @@
-Imports System.Text.RegularExpressions
+﻿Imports System.Text.RegularExpressions
 
 Namespace Core
 
@@ -61,8 +61,8 @@ Namespace Core
         End Function
 
         ''' <summary>Nothing nếu không có bước nào đáng hiện (so sánh thư mục hoặc file text: rất nhanh, không có tiến trình).</summary>
-        Public Shared Function ForCompare(fileA As String, fileB As String) As ProgressTracker
-            Dim plan As Boolean() = CompareService.ProgressPlan(fileA, fileB)
+        Public Shared Function ForCompare(fileA As String, fileB As String, Optional opts As CompareOptions = Nothing) As ProgressTracker
+            Dim plan As Boolean() = CompareService.ProgressPlan(fileA, fileB, opts)
             If plan Is Nothing Then Return Nothing
             Dim t As New ProgressTracker("Đang so sánh")
             Dim wA As Integer = If(plan(2), 35, 50)

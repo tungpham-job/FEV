@@ -48,6 +48,16 @@ Namespace Core
         Public Property IgnoreSpace As Boolean
         Public Property IgnoreCase As Boolean
         Public Property IgnoreBlank As Boolean
+        ''' <summary>Tab Compare: Tùy chọn so sánh (đối tượng so sánh và các mục Bỏ qua), chọn trước khi bấm So sánh.</summary>
+        Public Property CmpCode As Boolean = True
+        Public Property CmpLayout As Boolean = True
+        Public Property CmpValues As Boolean = True
+        Public Property CmpFormat As Boolean = True
+        Public Property CmpObjects As Boolean = True
+        Public Property CmpIgnoreSpace As Boolean
+        Public Property CmpIgnoreCase As Boolean
+        Public Property CmpIgnoreBlank As Boolean
+        Public Property CmpIgnoreComment As Boolean
         ''' <summary>Các file đang chọn trên thẻ ở lần dùng trước (tab Sync: file VBA + thư mục code; tab Compare: File A và B).</summary>
         Public Property SyncSaved As Boolean
         Public Property SyncFile As String = ""

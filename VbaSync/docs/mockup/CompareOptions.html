@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>VbaSync – Mockup tùy chọn Compare (MOCKUP)</title>
+<style>
+:root{color-scheme:light}
+body{font:13px/1.45 "Segoe UI","Yu Gothic UI",sans-serif;background:#EEF1F0;margin:0;padding:20px;color:#1d2b28}
+h1{font-size:18px;margin:0 0 4px}.sub{color:#5a6a67;margin-bottom:14px;max-width:1000px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(620px,1fr));gap:16px}
+.opt{background:#fff;border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px #0002}
+.opt h2{font-size:15px;margin:0 0 2px;color:#143D36}.opt .d{color:#5a6a67;margin-bottom:10px;font-size:12.5px}
+.lbl{font-size:11px;font-weight:700;color:#143D36;margin:10px 0 3px}
+.win{border:1px solid #cfd8d5;border-radius:8px;background:#EEF1F0;overflow:hidden;position:relative;font-size:12px}
+.body{padding:8px 10px}
+.cards{display:flex;gap:8px;align-items:center}
+.c{flex:1;background:#fff;border:1px solid #cfd8d5;border-top:3px solid #1B7A4A;border-radius:6px;padding:4px 8px;font-size:11px;color:#5a6a67}
+.c.o{border-top-color:#9A4B00}
+.btn{border-radius:14px;padding:3px 12px;font-weight:600;color:#fff;font-size:12px;white-space:nowrap;background:#1B7A4A}
+.btn.g{background:#fff;color:#1d2b28;border:1px solid #b9c4c1;font-weight:500}
+.opts{background:#fff;border:1px solid #cfd8d5;border-radius:6px;margin-top:8px;padding:6px 10px}
+.row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:2px 0}
+.row b{color:#143D36;min-width:84px;display:inline-block}
+.ck{display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+.ck i{width:13px;height:13px;border:1.5px solid #7a8a87;border-radius:3px;display:inline-block;background:#fff;position:relative}
+.ck i.on{background:#0B5CAD;border-color:#0B5CAD}.ck i.on:after{content:"✓";color:#fff;font-size:10px;position:absolute;left:1px;top:-3px;font-style:normal}
+.ck.off{color:#9aa5a2}.ck.off i{background:#eef0ef;border-color:#c5cdcb}
+.tag{display:inline-block;border-radius:4px;padding:0 6px;font-size:10.5px;font-weight:700}
+.tx{background:#DDF3E6;color:#14653C}.cd{background:#CCE5FF;color:#0B5CAD}.tt{background:#e8e0fa;color:#5a47a8}
+.list{background:#fff;border:1px solid #cfd8d5;border-radius:6px;margin-top:8px;height:34px;color:#9aa5a2;display:flex;align-items:center;padding-left:10px}
+.pop{position:absolute;background:#fff;border:1px solid #b9c4c1;border-radius:8px;box-shadow:0 6px 18px #0003;padding:10px 12px;z-index:3;width:340px}
+.pop h4{margin:0 0 4px;font-size:12px;color:#143D36}.pop hr{border:0;border-top:1px solid #e3e8e6;margin:6px 0}
+.summary{background:#f4f8f6;border:1px dashed #b9c4c1;border-radius:6px;padding:3px 8px;color:#143D36}
+.dim{position:absolute;inset:0;background:#0000002e}
+.dlg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:8px;box-shadow:0 4px 18px #0004;padding:12px 14px;width:470px}
+.dlg h3{margin:0 0 6px;font-size:13px}.sec{border:1px solid #dfe6e3;border-radius:6px;padding:6px 10px;margin:6px 0}
+.sec .t{font-weight:700;color:#143D36;margin-bottom:2px}.help{color:#6b7a77;font-size:11px;margin:0 0 2px 18px}
+.sub2{margin-left:20px;color:#3a4a47}
+.pros{font-size:12px;margin-top:10px}.pros b{color:#143D36}
+.note{background:#fff;border-radius:10px;padding:12px 16px;margin-top:16px;box-shadow:0 1px 3px #0002;font-size:12.5px}
+.note li{margin:3px 0}
+table.s{border-collapse:collapse;width:100%;font-size:12px;margin-top:6px}
+table.s th{background:#143D36;color:#fff;text-align:left;padding:4px 8px}table.s td{padding:4px 8px;border-bottom:1px solid #e3e8e6;vertical-align:top}
+</style></head><body>
+<h1>Tùy chọn cho tab COMPARE MODE: bỏ qua gì, so sánh gì</h1>
+<div class="sub">Mockup, chưa có code. Mọi phương án có cùng nội dung: <b>Đối tượng so sánh</b> (Excel: Code · Giao diện · Workbook; CAD .dvb: Code · Giao diện; file text và thư mục: không hiện, mặc định chỉ code) và <b>Bỏ qua</b> (chọn trước khi bấm So sánh). Chỉ khác nhau ở chỗ đặt. Các tùy chọn được nhớ trong <code>settings.json</code> cho lần mở sau.</div>
+
+<div class="grid">
+
+<div class="opt"><h2>A. Thanh tùy chọn luôn hiện, nằm giữa hai thẻ và danh sách</h2>
+<div class="d">Luôn thấy mọi tùy chọn, bấm là đổi ngay. Hàng "Đối tượng" tự đổi theo loại file đang chọn.</div>
+<div class="lbl">Hai file Excel (.xlsm .xlam .xlsx .xls)</div>
+<div class="win"><div class="body"><div class="cards"><div class="c">File A (Cũ)</div><div class="btn">So sánh</div><div class="btn g">Đổi bên</div><div class="c o">File B (Mới)</div></div>
+<div class="opts"><div class="row"><b>Đối tượng</b><span class="ck"><i class="on"></i>Code</span><span class="ck"><i class="on"></i>Giao diện</span><span class="ck"><i class="on"></i>Workbook</span></div>
+<div class="row"><b>Bỏ qua</b><span class="ck"><i class="on"></i>Khoảng trắng đầu/cuối</span><span class="ck"><i></i>Hoa thường</span><span class="ck"><i class="on"></i>Dòng trống</span><span class="ck"><i></i>Dòng chú thích</span></div></div>
+<div class="list">Danh sách kết quả…</div></div></div>
+<div class="lbl">Hai file CAD (.dvb)</div>
+<div class="win"><div class="body"><div class="opts" style="margin-top:0"><div class="row"><b>Đối tượng</b><span class="ck"><i class="on"></i>Code</span><span class="ck"><i class="on"></i>Giao diện</span><span class="ck off"><i></i>Workbook</span><span style="color:#9aa5a2">(không áp dụng cho .dvb, ẩn đi)</span></div>
+<div class="row"><b>Bỏ qua</b><span class="ck"><i></i>Khoảng trắng đầu/cuối</span><span class="ck"><i></i>Hoa thường</span><span class="ck"><i></i>Dòng trống</span><span class="ck"><i></i>Dòng chú thích</span></div></div></div></div>
+<div class="lbl">File text hoặc thư mục</div>
+<div class="win"><div class="body"><div class="opts" style="margin-top:0"><div class="row" style="color:#9aa5a2"><b>Đối tượng</b>(ẩn cả hàng, chỉ so nội dung)</div>
+<div class="row"><b>Bỏ qua</b><span class="ck"><i></i>Khoảng trắng đầu/cuối</span><span class="ck"><i></i>Hoa thường</span><span class="ck"><i></i>Dòng trống</span><span class="ck"><i></i>Dòng chú thích</span></div></div></div></div>
+<div class="pros"><b>Ưu:</b> thấy và đổi nhanh nhất, không cần mở thêm gì. <b>Nhược:</b> chiếm thêm hai hàng, màn hình thấp thì danh sách bị hẹp lại.</div></div>
+
+<div class="opt"><h2>B. Nút "Tùy chọn ▾" cạnh So sánh, mở bảng nhỏ</h2>
+<div class="d">Gọn: chỉ thêm một nút, kèm dòng tóm tắt đang chọn gì. Bảng nhỏ giống menu Đổi ▾ hiện tại.</div>
+<div class="win" style="height:310px"><div class="body"><div class="cards"><div class="c">File A (Cũ)</div><div class="btn">So sánh</div><div class="btn g" style="background:#143D36;color:#fff;border-color:#143D36">Tùy chọn ▾</div><div class="btn g">Đổi bên</div><div class="c o">File B (Mới)</div></div>
+<div class="summary" style="margin-top:8px">Đối tượng: Code, Giao diện, Workbook · Bỏ qua: Khoảng trắng đầu/cuối, Dòng trống</div>
+<div class="list">Danh sách kết quả…</div>
+<div class="pop" style="left:44%;top:44px"><h4>Đối tượng so sánh <span class="tag tx">Excel</span></h4>
+<div class="row"><span class="ck"><i class="on"></i>Code</span><span class="ck"><i class="on"></i>Giao diện</span><span class="ck"><i class="on"></i>Workbook</span></div><hr>
+<h4>Bỏ qua khi so sánh</h4>
+<div class="row"><span class="ck"><i class="on"></i>Khoảng trắng đầu/cuối</span></div><div class="row"><span class="ck"><i></i>Hoa thường</span></div><div class="row"><span class="ck"><i class="on"></i>Dòng trống</span></div><div class="row"><span class="ck"><i></i>Dòng chú thích</span></div>
+<hr><div class="row" style="justify-content:space-between"><span style="color:#0B5CAD">Đặt lại mặc định</span><span class="btn" style="padding:2px 14px">Xong</span></div></div></div></div>
+<div class="pros"><b>Ưu:</b> gọn, ít chiếm chỗ, vẫn thấy tóm tắt. <b>Nhược:</b> thêm một bước bấm; với file CAD bảng chỉ có hai ô ở nhóm Đối tượng, file text thì nhóm đó ẩn.</div></div>
+
+<div class="opt"><h2>C. Nút ⚙ mở hộp thoại "Tùy chọn so sánh" có mô tả</h2>
+<div class="d">Hộp thoại giữa màn hình, mỗi mục có một dòng giải thích và nhóm con cho Workbook. Hợp nếu sau này thêm nhiều tùy chọn.</div>
+<div class="win" style="height:430px"><div class="body"><div class="cards"><div class="c">File A (Cũ)</div><div class="btn">So sánh</div><div class="btn g">⚙</div><div class="c o">File B (Mới)</div></div><div class="list">Danh sách kết quả…</div></div>
+<div class="dim"></div><div class="dlg"><h3>Tùy chọn so sánh</h3>
+<div class="sec"><div class="t">Đối tượng so sánh (Excel)</div>
+<div class="row"><span class="ck"><i class="on"></i>Code VBA</span></div><div class="help">Module, Class, UserForm, ThisWorkbook, Sheet</div>
+<div class="row"><span class="ck"><i class="on"></i>Giao diện UserForm</span></div><div class="help">Control, vị trí, Caption, Font… đọc từ file .frx</div>
+<div class="row"><span class="ck"><i class="on"></i>Nội dung workbook</span></div>
+<div class="sub2"><span class="ck"><i class="on"></i>Giá trị và công thức</span> &nbsp; <span class="ck"><i class="on"></i>Định dạng và bố cục</span> &nbsp; <span class="ck"><i class="on"></i>Đối tượng và quy tắc</span></div></div>
+<div class="sec"><div class="t">Bỏ qua khi so sánh</div>
+<div class="row"><span class="ck"><i class="on"></i>Khoảng trắng đầu/cuối dòng</span></div><div class="row"><span class="ck"><i></i>Khác biệt hoa/thường</span></div><div class="row"><span class="ck"><i class="on"></i>Dòng trống</span></div><div class="row"><span class="ck"><i></i>Dòng chú thích VBA (bắt đầu bằng ')</span></div></div>
+<div class="row" style="justify-content:flex-end;margin-top:6px"><span class="btn g">Đặt lại mặc định</span><span class="btn g">Hủy</span><span class="btn">OK</span></div></div></div>
+<div class="pros"><b>Ưu:</b> rõ ràng nhất, có chỗ giải thích và nhóm con (chọn riêng giá trị / định dạng / đối tượng của workbook). <b>Nhược:</b> phải mở hộp thoại mỗi lần muốn đổi.</div></div>
+
+<div class="opt"><h2>D. Thanh tùy chọn thu gọn được (mặc định gọn một dòng)</h2>
+<div class="d">Dòng tóm tắt luôn hiện; bấm ▸ mới mở ra đầy đủ như phương án A. Cân bằng giữa A và B.</div>
+<div class="lbl">Đang thu gọn</div>
+<div class="win"><div class="body"><div class="cards"><div class="c">File A</div><div class="btn">So sánh</div><div class="c o">File B</div></div>
+<div class="summary" style="margin-top:8px;display:flex;justify-content:space-between"><span>▸ Tùy chọn: Code · Giao diện · Workbook &nbsp;|&nbsp; Bỏ qua: Khoảng trắng đầu/cuối, Dòng trống</span><span style="color:#0B5CAD">Mở rộng</span></div><div class="list">Danh sách kết quả…</div></div></div>
+<div class="lbl">Đang mở rộng</div>
+<div class="win"><div class="body"><div class="summary" style="display:flex;justify-content:space-between"><span>▾ Tùy chọn so sánh</span><span style="color:#0B5CAD">Thu gọn</span></div>
+<div class="opts" style="margin-top:4px"><div class="row"><b>Đối tượng</b><span class="ck"><i class="on"></i>Code</span><span class="ck"><i class="on"></i>Giao diện</span><span class="ck"><i class="on"></i>Workbook</span></div>
+<div class="row"><b>Bỏ qua</b><span class="ck"><i class="on"></i>Khoảng trắng đầu/cuối</span><span class="ck"><i></i>Hoa thường</span><span class="ck"><i class="on"></i>Dòng trống</span><span class="ck"><i></i>Dòng chú thích</span></div></div></div></div>
+<div class="pros"><b>Ưu:</b> mặc định gọn, vẫn nhìn thấy đang bật gì, mở nhanh khi cần. <b>Nhược:</b> phải dựng thêm control thu/mở.</div></div>
+
+</div>
+
+<div class="note"><b>Đề xuất thêm các mục "Bỏ qua" (bạn xác nhận mục nào cần):</b>
+<table class="s"><tr><th>Mục</th><th>Áp dụng cho</th><th>Ý nghĩa</th><th>Đề xuất</th></tr>
+<tr><td>Khoảng trắng đầu/cuối</td><td>Code, text</td><td>Dòng chỉ khác khoảng trắng/tab ở đầu hoặc cuối (thụt lề) coi là giống</td><td>Có (bạn đã nêu)</td></tr>
+<tr><td>Hoa thường</td><td>Code, text</td><td>Chỉ khác chữ hoa/thường coi là giống</td><td>Có (bạn đã nêu)</td></tr>
+<tr><td>Dòng trống</td><td>Code, text</td><td>Thêm/bớt dòng trống không tính là khác biệt</td><td>Có (bạn đã nêu)</td></tr>
+<tr><td>Dòng chú thích VBA</td><td>Code (.bas .cls .frm .lsp...)</td><td>Dòng bắt đầu bằng <code>'</code> (VBA) hoặc <code>;</code> (LISP) bị bỏ qua; ví dụ sửa lời giải thích không báo khác</td><td>Nên có</td></tr>
+<tr><td>Nhiều khoảng trắng liên tiếp</td><td>Code, text</td><td><code>a  =  b</code> coi giống <code>a = b</code> (khác "đầu/cuối": bỏ qua cả khoảng trắng ở giữa)</td><td>Nên có</td></tr>
+<tr><td>Dòng Attribute / header .frm</td><td>Code</td><td>Bỏ qua dòng <code>Attribute VB_...</code> và <code>VERSION 5.00</code>, <code>Begin ...</code> đầu .frm (thường chỉ đổi do Excel ghi lại)</td><td>Cân nhắc</td></tr>
+<tr><td>Vị trí, kích thước control</td><td>Giao diện</td><td>Bỏ qua Left/Top/Width/Height, chỉ so thuộc tính khác (Caption, Font, màu...)</td><td>Cân nhắc</td></tr>
+<tr><td>TabIndex</td><td>Giao diện</td><td>Bỏ qua thứ tự Tab (BricsCAD tự đánh số lại khi lưu)</td><td>Cân nhắc</td></tr>
+<tr><td>Định dạng ô, bố cục</td><td>Workbook</td><td>Chỉ so giá trị và công thức, bỏ qua định dạng, độ rộng cột, in ấn (đã có ở phương án C dạng nhóm con)</td><td>Nên có (qua nhóm con Workbook)</td></tr>
+<tr><td>Sheet ẩn / tên sheet theo mẫu</td><td>Workbook</td><td>Bỏ qua sheet có tên khớp mẫu (ví dụ <code>Sheet*</code>, <code>_tmp*</code>)</td><td>Để sau</td></tr></table></div>
+
+<div class="note"><b>Cần bạn xác nhận khi chọn phương án</b>
+<ul>
+<li><b>Phạm vi áp dụng "Bỏ qua":</b> hiện tại 3 ô bỏ qua chỉ có ở cửa sổ so sánh chi tiết và không ảnh hưởng danh sách ở tab Compare (danh sách vẫn so nghiêm ngặt). Mockup này đưa chúng lên trước khi bấm So sánh, nên danh sách cũng theo: file chỉ khác khoảng trắng sẽ hiện <b>Giống nhau</b>. Cửa sổ chi tiết mở từ tab Compare dùng đúng các tùy chọn này (không còn hàng Bỏ qua riêng ở đó); cửa sổ chi tiết của tab Sync giữ nguyên.</li>
+<li><b>Đổi tùy chọn sau khi đã so sánh:</b> kết quả cũ hiện thanh nhắc "Tùy chọn đã đổi, bấm So sánh để cập nhật" (không tự so lại, vì so sánh Excel có thể mất vài chục giây).</li>
+<li><b>Bỏ chọn hết Đối tượng:</b> nút So sánh bị mờ (cần chọn ít nhất một).</li>
+<li><b>Giao diện chỉ có khi so file .xlsm / .xlam / .dvb có UserForm</b> (.xlsx và .xls không có VBA nên không có Code và Giao diện, chỉ Workbook): tùy chọn nào không áp dụng cho loại file đang chọn thì ẩn hoặc mờ.</li>
+<li><b>Tốc độ:</b> bỏ chọn "Workbook" khi so hai file Excel lớn sẽ nhanh hơn rõ (đặc biệt <code>.xls</code> và file mật khẩu không cần chuyển qua Excel nếu chỉ so Code, nhưng Code vẫn phải mở Excel).</li>
+<li><b>Hộp thoại tiến độ:</b> các bước chỉ hiện cho đối tượng đã chọn.</li>
+</ul></div>
+</body></html>

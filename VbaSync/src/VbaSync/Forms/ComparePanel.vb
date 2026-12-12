@@ -91,17 +91,18 @@ Namespace Forms
         Public Sub New()
             BackColor = Color.Transparent
             Dim root As New TableLayoutPanel() With {
-                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 5, .BackColor = Color.Transparent
+                .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 6, .BackColor = Color.Transparent
             }
             root.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-            For i As Integer = 0 To 4
-                root.RowStyles.Add(If(i = 2, New RowStyle(SizeType.Percent, 100), New RowStyle(SizeType.AutoSize)))
+            For i As Integer = 0 To 5
+                root.RowStyles.Add(If(i = 3, New RowStyle(SizeType.Percent, 100), New RowStyle(SizeType.AutoSize)))
             Next
             root.Controls.Add(BuildCards(), 0, 0)
-            root.Controls.Add(BuildToolbar(), 0, 1)
-            root.Controls.Add(BuildGrid(), 0, 2)
-            root.Controls.Add(BuildFilterRow(), 0, 3)
-            root.Controls.Add(BuildFooter(), 0, 4)
+            root.Controls.Add(BuildOptionsBar(), 0, 1)
+            root.Controls.Add(BuildToolbar(), 0, 2)
+            root.Controls.Add(BuildGrid(), 0, 3)
+            root.Controls.Add(BuildFilterRow(), 0, 4)
+            root.Controls.Add(BuildFooter(), 0, 5)
             Controls.Add(root)
             Palette.SkinMenu(_menuA)
             Palette.SkinMenu(_menuB)
@@ -204,6 +205,51 @@ Namespace Forms
             AddHandler _btnSwap.Click, Sub() SwapSides()
             Return t
         End Function
+
+        Private _opts As CompareOptions = CompareOptions.FromSettings()
+        Private _lblOpts As Label
+        Private _lnkOpts As Label
+
+        ''' <summary>Dòng tóm tắt Tùy chọn so sánh dưới hai thẻ; bấm Mở rộng để mở hộp thoại.</summary>
+        Private Function BuildOptionsBar() As Control
+            Dim host As New RoundPanel() With {
+                .Dock = DockStyle.Fill, .Height = 36, .Margin = New Padding(0, 0, 0, 14), .Padding = New Padding(14, 0, 14, 0)
+            }
+            _lnkOpts = New Label() With {
+                .Text = Loc.T("Mở rộng"), .AutoSize = True, .Dock = DockStyle.Right, .TextAlign = ContentAlignment.MiddleRight,
+                .ForeColor = Palette.Blue, .BackColor = Color.Transparent, .Cursor = Cursors.Hand,
+                .Font = New Font(Loc.FontName, 9.75F, FontStyle.Underline Or FontStyle.Bold)
+            }
+            _lblOpts = New Label() With {
+                .AutoSize = False, .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleLeft, .AutoEllipsis = True,
+                .ForeColor = Palette.Ink, .BackColor = Color.Transparent, .Font = New Font(Loc.FontName, 9.75F)
+            }
+            host.Controls.Add(_lblOpts)
+            host.Controls.Add(_lnkOpts)
+            AddHandler _lnkOpts.Click, Sub() ShowOptionsDialog()
+            AddHandler _lblOpts.Click, Sub() ShowOptionsDialog()
+            Return host
+        End Function
+
+        Private Sub UpdateOptionsBar()
+            Dim kind As CompareKind = CompareService.KindOf(_fileA)
+            If _fileA.Length = 0 AndAlso _fileB.Length > 0 Then kind = CompareService.KindOf(_fileB)
+            If _fileA.Length = 0 AndAlso _fileB.Length = 0 Then kind = CompareKind.Excel
+            _lblOpts.Text = _opts.Summary(kind)
+            _lnkOpts.Enabled = Not _busy
+        End Sub
+
+        Private Sub ShowOptionsDialog()
+            If _busy Then Return
+            Dim kind As CompareKind = If(_fileA.Length > 0, CompareService.KindOf(_fileA), If(_fileB.Length > 0, CompareService.KindOf(_fileB), CompareKind.Excel))
+            Dim res As CompareOptions = CompareOptionsDialog.Ask(FindForm(), kind, _opts)
+            If res Is Nothing Then Return
+            _opts = res
+            _opts.SaveToSettings()
+            UpdateOptionsBar()
+            UpdateButtons()
+            If _hasResult Then SetMessage("Tùy chọn đã đổi, bấm So sánh để cập nhật")
+        End Sub
 
         ''' <summary>Hàng nút chọn dòng để Xuất HTML (cùng kiểu hàng nút của tab Sync).</summary>
         Private Function BuildToolbar() As Control
@@ -455,6 +501,7 @@ Namespace Forms
             Dim byFile As Boolean = CompareService.IsDir(_fileA) OrElse CompareService.IsText(_fileA)
             _grid.Columns(1).HeaderText = Loc.T(If(byFile, "Tên file", "Tên component"))
             _grid.Invalidate()
+            UpdateOptionsBar()
         End Sub
 
         ''' <summary>Thư mục cam, Excel xanh lá, CAD xanh dương, file text tím nhạt, chưa chọn thì xám nhạt.</summary>
@@ -492,7 +539,8 @@ Namespace Forms
             _btnChangeA.Enabled = Not _busy
             _btnChangeB.Enabled = Not _busy
             _btnSwap.Enabled = Not _busy AndAlso (_fileA.Length > 0 OrElse _fileB.Length > 0)
-            _btnRun.Enabled = Not _busy AndAlso _fileA.Length > 0 AndAlso _fileB.Length > 0
+            _btnRun.Enabled = Not _busy AndAlso _fileA.Length > 0 AndAlso _fileB.Length > 0 AndAlso _opts.HasTarget(CompareService.KindOf(_fileA))
+            If _lnkOpts IsNot Nothing Then _lnkOpts.Enabled = Not _busy
             Dim hasRows As Boolean = Not _busy AndAlso _items.Any(Function(x) x.Status <> CmpStatus.Same)
             _btnSelDiff.Enabled = hasRows
             _btnSelAll.Enabled = hasRows
@@ -826,7 +874,8 @@ Namespace Forms
             SetMessage("Đang đọc code")
             Dim cancel As New CancelSource()
             _cancel = cancel
-            _progress = ProgressDialog.Begin(FindForm(), ProgressTracker.ForCompare(a, b), True)
+            Dim opts As CompareOptions = _opts
+            _progress = ProgressDialog.Begin(FindForm(), ProgressTracker.ForCompare(a, b, opts), True)
             If _progress IsNot Nothing Then AddHandler _progress.CancelClicked, Sub() RequestCancel()
             AppData.Log("Compare two files: " & a & " <> " & b)
 
@@ -838,7 +887,8 @@ Namespace Forms
                     Try
                         result = CompareService.Run(a, b, Sub(msg) PostToUi(Sub() Report(msg)),
                                                     Function(file, attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt)))),
-                                                    Function(file, attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt, True)))))
+                                                    Function(file, attempt) CStr(Invoke(New Func(Of String)(Function() AskPassword(file, attempt, True)))),
+                                                    opts)
                         If cancel.Requested Then Throw New HostCancelException("Đã hủy so sánh")
                     Catch ex As Exception When cancel.Requested
                         ' Gồm cả lỗi COM do Excel bị dừng theo yêu cầu hủy
