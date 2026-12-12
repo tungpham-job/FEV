@@ -5,7 +5,7 @@
     <TargetFramework>net48</TargetFramework>
     <RootNamespace>VbaSync</RootNamespace>
     <AssemblyName>VbaSync</AssemblyName>
-    <Version>1.12.0</Version>
+    <Version>1.12.1</Version>
     <StartupObject>VbaSync.Program</StartupObject>
     <MyType>Empty</MyType>
     <OptionExplicit>On</OptionExplicit>

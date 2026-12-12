@@ -59,7 +59,7 @@ Namespace Core
             {".txt", "Text"}, {".csv", "CSV"}, {".bas", "Module"}, {".cls", "Class"}, {".frm", "UserForm"},
             {".lsp", "AutoLISP"}, {".scr", "Script"}, {".dcl", "DCL"}, {".dxf", "DXF"}, {".vbs", "VBScript"}, {".hta", "HTA"},
             {".json", "JSON"}, {".xml", "XML"}, {".ini", "INI"}, {".md", "Markdown"}, {".log", "Log"},
-            {".sql", "SQL"}, {".bat", "Batch"}, {".ps1", "PowerShell"}, {".prm", "PRM"}
+            {".sql", "SQL"}, {".bat", "Batch"}, {".ps1", "PowerShell"}, {".prm", "PRM"}, {".lst", "LST"}, {".cui", "CUI"}
         }
 
         ''' <summary>Mẫu lọc cho hộp thoại chọn file, ví dụ "*.txt;*.csv;...".</summary>
