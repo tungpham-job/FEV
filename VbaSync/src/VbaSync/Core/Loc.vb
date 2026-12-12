@@ -494,6 +494,7 @@ Namespace Core
             Add("Giao diện (.frx)", "レイアウト (.frx)")
             Add("Ô trong sheet", "シートのセル")
             Add("Định dạng và bố cục", "書式とレイアウト")
+            Add("Đối tượng và quy tắc", "オブジェクトとルール")
             Add("Sheet", "シート")
             Add("Tên vùng", "名前の定義")
             Add("Khác (chưa đọc cụ thể)", "その他（詳細未解析）")

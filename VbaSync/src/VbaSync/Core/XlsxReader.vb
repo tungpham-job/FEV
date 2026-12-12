@@ -28,6 +28,7 @@ Namespace Core
 
         Public Const CellsType As String = "Ô trong sheet"
         Public Const FormatType As String = "Định dạng và bố cục"
+        Public Const ObjectsType As String = "Đối tượng và quy tắc"
         Public Const SheetsType As String = "Sheet"
         Public Const NamesType As String = "Tên vùng"
         Public Const OtherType As String = "Khác (chưa đọc cụ thể)"
@@ -47,6 +48,10 @@ Namespace Core
 
         Public Shared Function SheetCellsName(sheet As String) As String
             Return "[Sheet] " & sheet & " · Giá trị"
+        End Function
+
+        Public Shared Function SheetObjectsName(sheet As String) As String
+            Return "[Sheet] " & sheet & " · Đối tượng"
         End Function
 
         Public Shared Function SheetFormatName(sheet As String) As String
@@ -117,6 +122,7 @@ Namespace Core
             Next
             If styleTarget IsNot Nothing Then dateStyles = LoadDateStyles(entries, styleTarget)
             Dim styleTexts As List(Of String) = If(styleTarget IsNot Nothing, LoadStyleTexts(entries, styleTarget), New List(Of String)())
+            Dim dxfs As List(Of String) = LoadDxfs(entries, styleTarget)
 
             Dim parts As New List(Of WorkbookPart)()
             ' Định dạng ô so theo nội dung (Excel có thể thêm/xếp lại bảng style khi lưu nên số thứ tự style không ổn định)
@@ -156,6 +162,11 @@ Namespace Core
                                 Dim fmtCount As Integer = ReadLayout(sheetDoc, styleTexts, fmtText)
                                 fmtCount += ReadFormats(sheetDoc, rich, styleTexts, fmtText)
                                 parts.Add(New WorkbookPart With {.Name = SheetFormatName(name), .TypeName = FormatType, .Text = fmtText.ToString(), .Count = fmtCount})
+                            End If
+                            If kind = "worksheet" Then
+                                Dim objText As New StringBuilder()
+                                Dim objCount As Integer = ReadObjects(entries, target, sheetDoc, dxfs, name, used, net, objText)
+                                parts.Add(New WorkbookPart With {.Name = SheetObjectsName(name), .TypeName = ObjectsType, .Text = objText.ToString(), .Count = objCount})
                             End If
                             Dim resid As String = SheetResidual(sheetDoc, styleSigs)
                            net.Add(New KeyValuePair(Of String, String)(name & " · thiết lập sheet (ngoài giá trị ô)", OpaqueText(resid)))
@@ -355,7 +366,7 @@ Namespace Core
             lines.Sort(Function(x, y) String.CompareOrdinal(x.Key, y.Key))
             For Each r In rels
                 If r.External Then
-                    AddBucket(buckets, sheetName & " · " & r.TypeShort, "liên kết ngoài " & r.Target)
+                    If r.TypeShort <> "hyperlink" Then AddBucket(buckets, sheetName & " · " & r.TypeShort, "liên kết ngoài " & r.Target)
                     Continue For
                 End If
                 If used.Contains(r.Target) Then Continue For
@@ -664,9 +675,11 @@ Namespace Core
         Private Shared Function SheetResidual(doc As XDocument, styleSigs As List(Of String)) As String
             Dim x As New XDocument(doc)
             Dim root As XElement = x.Root
+            root.Attributes().Where(Function(a) a.IsNamespaceDeclaration OrElse a.Name.LocalName = "Ignorable").Remove()
             ' Đã đọc cụ thể ở phần "Định dạng" (hàng, cột, ô gộp, khung nhìn, in ấn, bảo vệ, định dạng từng ô) nên không đưa vào mã băm nữa
             For Each tag As String In {"sheetPr", "sheetFormatPr", "cols", "mergeCells", "sheetViews", "printOptions", "pageMargins", "pageSetup",
-                                       "headerFooter", "rowBreaks", "colBreaks", "sheetProtection", "protectedRanges", "phoneticPr", "ignoredErrors", "sheetData"}
+                                       "headerFooter", "rowBreaks", "colBreaks", "sheetProtection", "protectedRanges", "phoneticPr", "ignoredErrors", "sheetData",
+                                       "hyperlinks", "dataValidations", "conditionalFormatting", "autoFilter", "sortState", "tableParts", "drawing", "legacyDrawing"}
                 root.Elements(NsMain + tag).Remove()
             Next
             Dim data As XElement = root.Element(NsMain + "sheetData")
@@ -780,7 +793,7 @@ Namespace Core
         Private Shared Sub FlatTo(e As XElement, sb As StringBuilder)
             Dim attrs As New List(Of String)()
             For Each a As XAttribute In e.Attributes()
-                If a.IsNamespaceDeclaration OrElse a.Name.Namespace = NsRel OrElse a.Name.NamespaceName = "http://www.w3.org/XML/1998/namespace" OrElse IsVolatileAttr(a) Then Continue For
+                If a.IsNamespaceDeclaration OrElse a.Name.Namespace = NsRel OrElse a.Name.NamespaceName = "http://www.w3.org/XML/1998/namespace" OrElse a.Name.LocalName = "Ignorable" OrElse IsVolatileAttr(a) Then Continue For
                 attrs.Add(a.Name.LocalName & "=" & a.Value)
             Next
             attrs.Sort(StringComparer.Ordinal)
@@ -1070,6 +1083,219 @@ Namespace Core
                 If e IsNot Nothing Then addLine(pair.Item2 & " : " & Flat(e))
             Next
             Return count
+        End Function
+
+        ' ---------------- Đối tượng và quy tắc (giai đoạn 3) ----------------
+        Private Shared Function LocalKid(e As XElement, name As String) As XElement
+            Return e.Elements().FirstOrDefault(Function(k) k.Name.LocalName = name)
+        End Function
+
+        ''' <summary>Văn bản của từng dxf (định dạng khác biệt dùng cho định dạng có điều kiện và bảng), theo thứ tự.</summary>
+        Private Shared Function LoadDxfs(entries As Dictionary(Of String, ZipArchiveEntry), path As String) As List(Of String)
+            Dim result As New List(Of String)()
+            Dim ze As ZipArchiveEntry = Nothing
+            If path Is Nothing OrElse Not entries.TryGetValue(path, ze) Then Return result
+            Dim doc As XDocument
+            Using st As Stream = ze.Open()
+                doc = XDocument.Load(st)
+            End Using
+            Dim d As XElement = doc.Root.Element(NsMain + "dxfs")
+            If d Is Nothing Then Return result
+            For Each x As XElement In d.Elements(NsMain + "dxf")
+                result.Add(Flat(x))
+            Next
+            Return result
+        End Function
+
+        ''' <summary>Thay thuộc tính ...DxfId bằng nội dung dxf tương ứng (số thứ tự dxf do Excel đánh số lại khi lưu).</summary>
+        Private Shared Function WithDxf(e As XElement, dxfs As List(Of String)) As XElement
+            Dim copy As New XElement(e)
+            For Each x As XElement In copy.DescendantsAndSelf().ToList()
+                For Each a As XAttribute In x.Attributes().Where(Function(t) t.Name.LocalName.EndsWith("DxfId", StringComparison.OrdinalIgnoreCase)).ToList()
+                    Dim i As Integer
+                    Dim txt As String = If(Integer.TryParse(a.Value, i) AndAlso i >= 0 AndAlso i < dxfs.Count, dxfs(i), "#" & a.Value)
+                    Dim nm As String = a.Name.LocalName.Substring(0, a.Name.LocalName.Length - 2)
+                    a.Remove()
+                    x.SetAttributeValue(nm, txt)
+                Next
+            Next
+            Return copy
+        End Function
+
+        ''' <summary>
+        ''' Quy tắc và đối tượng của sheet: liên kết, kiểm tra dữ liệu, định dạng có điều kiện, bộ lọc, bảng, ghi chú (comment), hình/ảnh/biểu đồ.
+        ''' Mỗi mục một dòng, sắp xếp theo nội dung (Excel đánh số lại mã khi lưu).
+        ''' </summary>
+        Private Shared Function ReadObjects(entries As Dictionary(Of String, ZipArchiveEntry), sheetPart As String, doc As XDocument, dxfs As List(Of String),
+                                            sheetName As String, used As HashSet(Of String), net As List(Of KeyValuePair(Of String, String)),
+                                            sb As StringBuilder) As Integer
+            Dim root As XElement = doc.Root
+            Dim lines As New List(Of String)()
+            Dim buckets As New SortedDictionary(Of String, List(Of String))(StringComparer.Ordinal)
+            Dim rels As List(Of Rel) = GetRels(entries, sheetPart, used)
+            Dim byId As Dictionary(Of String, Rel) = rels.GroupBy(Function(r) r.Id).ToDictionary(Function(g) g.Key, Function(g) g.First())
+            For Each h As XElement In root.Elements(NsMain + "hyperlinks").Elements(NsMain + "hyperlink")
+                Dim line As String = "Liên kết : " & Flat(h)
+                Dim rid As String = CStr(h.Attribute(NsRel + "id"))
+                Dim hr As Rel = Nothing
+                If rid IsNot Nothing AndAlso byId.TryGetValue(rid, hr) Then line &= " → " & hr.Target
+                lines.Add(line)
+            Next
+            For Each dv As XElement In root.Elements(NsMain + "dataValidations").Elements(NsMain + "dataValidation")
+                lines.Add("Kiểm tra dữ liệu : " & Flat(dv))
+            Next
+            For Each cf As XElement In root.Elements(NsMain + "conditionalFormatting")
+                lines.Add("Định dạng có điều kiện : " & Flat(WithDxf(cf, dxfs)))
+            Next
+            For Each pair In {Tuple.Create("autoFilter", "Bộ lọc"), Tuple.Create("sortState", "Sắp xếp")}
+                Dim e As XElement = root.Element(NsMain + pair.Item1)
+                If e IsNot Nothing Then lines.Add(pair.Item2 & " : " & Flat(e))
+            Next
+            For Each r As Rel In rels
+                If r.External OrElse Not entries.ContainsKey(r.Target) Then Continue For
+                Select Case r.TypeShort
+                    Case "table"
+                        Dim td As XDocument = LoadXml(entries, r.Target, used)
+                        If td Is Nothing Then Continue For
+                        Dim copy As XElement = WithDxf(td.Root, dxfs)
+                        copy.SetAttributeValue("id", Nothing)
+                        lines.Add("Bảng : " & Flat(copy))
+                        CollectSub(entries, r.Target, "table", buckets, sheetName, used)
+                    Case "comments"
+                        Dim cd As XDocument = LoadXml(entries, r.Target, used)
+                        If cd Is Nothing Then Continue For
+                        Dim authors As List(Of String) = cd.Root.Elements(NsMain + "authors").Elements(NsMain + "author").Select(Function(a) a.Value).ToList()
+                        For Each cm As XElement In cd.Root.Elements(NsMain + "commentList").Elements(NsMain + "comment")
+                            Dim ai As Integer
+                            Dim author As String = If(Integer.TryParse(CStr(cm.Attribute("authorId")), ai) AndAlso ai >= 0 AndAlso ai < authors.Count, authors(ai), "")
+                            Dim te As XElement = cm.Element(NsMain + "text")
+                            Dim l As String = "Ghi chú " & CStr(cm.Attribute("ref")) & " (" & author & ") : " & Quote(If(te Is Nothing, "", RichText(te)))
+                            If te IsNot Nothing AndAlso te.Element(NsMain + "r") IsNot Nothing Then l &= " · định dạng chữ " & OpaqueText(Flat(te))
+                            lines.Add(l)
+                        Next
+                        CollectSub(entries, r.Target, "comments", buckets, sheetName, used)
+                    Case "drawing"
+                        ReadDrawing(entries, r.Target, used, lines, buckets, sheetName)
+                End Select
+            Next
+            lines.Sort(StringComparer.Ordinal)
+            For Each l As String In lines
+                sb.Append(l).Append(vbCrLf)
+            Next
+            For Each kv In buckets
+                net.Add(New KeyValuePair(Of String, String)(kv.Key, BucketValue(kv.Value)))
+            Next
+            Return lines.Count
+        End Function
+
+        ''' <summary>Các phần phụ của một phần đã đọc (không thuộc loại đã giải mã) vào lưới an toàn.</summary>
+        Private Shared Sub CollectSub(entries As Dictionary(Of String, ZipArchiveEntry), part As String, label As String,
+                                      buckets As SortedDictionary(Of String, List(Of String)), sheetName As String, used As HashSet(Of String))
+            For Each r In GetRels(entries, part, used)
+                If r.External Then
+                    AddBucket(buckets, sheetName & " · " & label & " (phần phụ)", "liên kết ngoài " & r.Target)
+                ElseIf Not used.Contains(r.Target) Then
+                    Collect(entries, r.Target, sheetName & " · " & label & " (phần phụ)", buckets, used, False)
+                End If
+            Next
+        End Sub
+
+        Private Shared Function Marker(m As XElement) As String
+            Dim v As Func(Of String, String) = Function(n) If(LocalKid(m, n) Is Nothing, "0", LocalKid(m, n).Value)
+            Dim c As Integer, r As Integer
+            Integer.TryParse(v("col"), c)
+            Integer.TryParse(v("row"), r)
+            Return ColName(c + 1) & (r + 1) & "+" & v("colOff") & "," & v("rowOff")
+        End Function
+
+        ''' <summary>Hình, ảnh, biểu đồ, nhóm... trong drawing: mỗi neo một dòng (tên, loại, vị trí, chữ, macro, ảnh/biểu đồ, mã chi tiết).</summary>
+        Private Shared Sub ReadDrawing(entries As Dictionary(Of String, ZipArchiveEntry), part As String, used As HashSet(Of String), lines As List(Of String),
+                                       buckets As SortedDictionary(Of String, List(Of String)), sheetName As String)
+            Dim dd As XDocument = LoadXml(entries, part, used)
+            If dd Is Nothing Then Return
+            Dim drels As Dictionary(Of String, Rel) = GetRels(entries, part, used).GroupBy(Function(r) r.Id).ToDictionary(Function(g) g.Key, Function(g) g.First())
+            Dim kinds As String() = {"sp", "pic", "graphicFrame", "grpSp", "cxnSp"}
+            For Each anchor As XElement In dd.Root.Elements()
+                Dim obj As XElement = anchor.Descendants().FirstOrDefault(Function(e) kinds.Contains(e.Name.LocalName))
+                Dim sbl As New StringBuilder()
+                If obj Is Nothing Then
+                    sbl.Append("Hình (không rõ loại)")
+                Else
+                    Dim nv As XElement = obj.Descendants().FirstOrDefault(Function(e) e.Name.LocalName = "cNvPr")
+                    sbl.Append("Hình """).Append(If(nv Is Nothing, "", CStr(nv.Attribute("name")))).Append(""" [").Append(obj.Name.LocalName).Append("]")
+                    Dim descr As String = If(nv Is Nothing, Nothing, CStr(nv.Attribute("descr")))
+                    If Not String.IsNullOrEmpty(descr) Then sbl.Append(" mô tả ").Append(Quote(descr))
+                    If obj.Attribute("macro") IsNot Nothing AndAlso CStr(obj.Attribute("macro")).Length > 0 Then sbl.Append(" macro ").Append(CStr(obj.Attribute("macro")))
+                End If
+                Dim fromEl As XElement = LocalKid(anchor, "from")
+                Dim toEl As XElement = LocalKid(anchor, "to")
+                Dim extEl As XElement = LocalKid(anchor, "ext")
+                sbl.Append(" ").Append(anchor.Name.LocalName)
+                If fromEl IsNot Nothing Then sbl.Append(" ").Append(Marker(fromEl))
+                If toEl IsNot Nothing Then sbl.Append(" → ").Append(Marker(toEl))
+                If extEl IsNot Nothing Then sbl.Append(" cỡ ").Append(CStr(extEl.Attribute("cx"))).Append("x").Append(CStr(extEl.Attribute("cy")))
+                If CStr(anchor.Attribute("editAs")) IsNot Nothing Then sbl.Append(" editAs=").Append(CStr(anchor.Attribute("editAs")))
+                If obj IsNot Nothing Then
+                    Dim txt As String = String.Join("", obj.Descendants().Where(Function(e) e.Name.LocalName = "t").Select(Function(e) e.Value))
+                    If txt.Length > 0 Then sbl.Append(" chữ ").Append(Quote(txt))
+                End If
+                For Each a As XAttribute In anchor.Descendants().SelectMany(Function(e) e.Attributes()).Where(Function(x) x.Name.Namespace = NsRel).ToList()
+                    Dim r As Rel = Nothing
+                    If Not drels.TryGetValue(a.Value, r) Then Continue For
+                    If r.External Then
+                        sbl.Append(" liên kết ").Append(r.Target)
+                    ElseIf r.TypeShort = "image" AndAlso entries.ContainsKey(r.Target) Then
+                        used.Add(r.Target)
+                        sbl.Append(" ảnh ").Append(Opaque(ReadBytes(entries(r.Target))))
+                    ElseIf r.TypeShort = "chart" AndAlso entries.ContainsKey(r.Target) Then
+                        sbl.Append(" biểu đồ ").Append(ChartSummary(entries, r.Target, used, buckets, sheetName))
+                    ElseIf entries.ContainsKey(r.Target) AndAlso Not used.Contains(r.Target) Then
+                        Collect(entries, r.Target, sheetName & " · drawing (phần phụ)", buckets, used, False)
+                    End If
+                Next
+                Dim norm As New XElement(anchor)
+                For Each e As XElement In norm.Descendants().Where(Function(x) x.Name.LocalName = "creationId").ToList()
+                    e.Remove()
+                Next
+                For Each e As XElement In norm.Descendants().Where(Function(x) x.Name.LocalName = "cNvPr").ToList()
+                    e.SetAttributeValue("id", Nothing)
+                Next
+                StripVolatile(norm)
+                StripIds(norm)
+                sbl.Append(" · chi tiết ").Append(OpaqueText(norm.ToString(SaveOptions.DisableFormatting)))
+                lines.Add(sbl.ToString())
+            Next
+            CollectSub(entries, part, "drawing", buckets, sheetName, used)
+        End Sub
+
+        ''' <summary>Biểu đồ: loại, các chuỗi số liệu (công thức vùng ô), tiêu đề, mã băm phần còn lại (bỏ bộ nhớ đệm giá trị).</summary>
+        Private Shared Function ChartSummary(entries As Dictionary(Of String, ZipArchiveEntry), part As String, used As HashSet(Of String),
+                                             buckets As SortedDictionary(Of String, List(Of String)), sheetName As String) As String
+            Dim cd As XDocument = LoadXml(entries, part, used)
+            If cd Is Nothing Then Return "(không đọc được)"
+            Dim sb As New StringBuilder()
+            Dim plot As XElement = cd.Root.Descendants().FirstOrDefault(Function(e) e.Name.LocalName = "plotArea")
+            If plot IsNot Nothing Then
+                sb.Append(String.Join("+", plot.Elements().Where(Function(e) e.Name.LocalName.EndsWith("Chart", StringComparison.Ordinal)).Select(Function(e) e.Name.LocalName)))
+                Dim sers As List(Of String) = plot.Descendants().Where(Function(e) e.Name.LocalName = "ser").
+                    Select(Function(s) String.Join(",", s.Descendants().Where(Function(e) e.Name.LocalName = "f").Select(Function(e) e.Value))).ToList()
+                sb.Append(" ser{").Append(String.Join("; ", sers)).Append("}")
+            End If
+            Dim title As XElement = cd.Root.Descendants().FirstOrDefault(Function(e) e.Name.LocalName = "title")
+            If title IsNot Nothing Then sb.Append(" tiêu đề ").Append(Quote(String.Join("", title.Descendants().Where(Function(e) e.Name.LocalName = "t").Select(Function(e) e.Value))))
+            Dim clone As New XElement(cd.Root)
+            For Each e As XElement In clone.Descendants().Where(Function(x) x.Name.LocalName = "numCache" OrElse x.Name.LocalName = "strCache" OrElse x.Name.LocalName = "multiLvlStrCache").ToList()
+                e.Remove()
+            Next
+            StripVolatile(clone)
+            StripIds(clone)
+            sb.Append(" · mã ").Append(OpaqueText(clone.ToString(SaveOptions.DisableFormatting)))
+            Dim lb As New SortedDictionary(Of String, List(Of String))(StringComparer.Ordinal)
+            CollectSub(entries, part, "chart", lb, sheetName, used)
+            For Each kv In lb
+                sb.Append(" · phụ ").Append(BucketValue(kv.Value))
+            Next
+            Return sb.ToString()
         End Function
 
         ' ---------------- Tiện ích ----------------
