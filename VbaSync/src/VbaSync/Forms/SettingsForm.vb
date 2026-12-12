@@ -132,14 +132,20 @@ Namespace Forms
 
             ' Phiên bản ở cuối cột tab, hiện ở mọi tab
             Controls.Add(NewLabel("VbaSync", 26, 538, Palette.Muted, 9.0F, True))
-            Controls.Add(NewLabel(Loc.T("Phiên bản") & " " & AppInfo.VersionText(), 26, 557, Palette.Muted, 9.0F))
+            Controls.Add(NewLabel("Version " & AppInfo.VersionText(), 26, 557, Palette.Muted, 9.0F))
             Controls.Add(NewLabel("Build " & AppInfo.BuildDateText(), 26, 575, Palette.Muted, 9.0F))
 
             BuildGeneralPage()
             BuildColorPage()
 
             Dim reset As RoundButton = NewButton("Khôi phục mặc định")
-            reset.Location = New Point(22, 608)
+            reset.Location = New Point(_panel.Left, 608)
+            ' Liên kết cố định tiếng Anh, chiếm vị trí cũ của nút Khôi phục; hành động khi bấm sẽ gắn sau
+            Dim lnkUpdate As Label = NewLabel("Check for Update", 26, 608, Color.FromArgb(&H0, &H67, &HC0), 9.75F)
+            lnkUpdate.Font = New Font(Loc.FontName, 9.75F, FontStyle.Underline)
+            lnkUpdate.Cursor = Cursors.Hand
+            lnkUpdate.Top = reset.Top + (reset.Height - lnkUpdate.Height) \ 2
+            Controls.Add(lnkUpdate)
             Dim save As RoundButton = NewButton("Lưu", ButtonKind.Dark)
             Dim cancel As RoundButton = NewButton("Hủy")
             save.Width = Math.Max(save.Width, 80)

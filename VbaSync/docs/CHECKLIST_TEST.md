@@ -195,3 +195,4 @@ Chưa tự test được (lý do):
 
 - [ ] v1.19.2: cửa sổ so sánh: `n / tổng`, `Ẩn dòng giống nhau` và `File x / Y` cùng một trục giữa với các nút; hai nhãn in đậm cùng cỡ; ô tick cách `n / tổng` 64px; thử cả tab Sync và Compare, tone Tối, tiếng Nhật.
 - [ ] v1.19.3: Cài đặt > Giao diện code: Font chữ code thẳng cột Màu chữ, Cỡ chữ thẳng cột Màu nền; cột trái và nút Xuất/Nhập rộng hơn, hai nút vừa khít bề ngang cột trái; Xem trước không bị cắt; thử tone Tối, tiếng Nhật.
+- [ ] v1.19.4: Cài đặt: chân cửa sổ có `Check for Update` (xanh, gạch chân) ở góc trái, nút `Khôi phục mặc định` thẳng mép trái khung nội dung; ba dòng `VbaSync / Version / Build` và `Check for Update` giữ tiếng Anh khi đổi sang Việt/Nhật; nút Khôi phục/Hủy/Lưu vẫn đổi ngôn ngữ; thử tone Tối.

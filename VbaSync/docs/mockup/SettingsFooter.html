@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Mockup: chân cửa sổ Cài đặt</title>
+<style>
+body{font-family:"Segoe UI",sans-serif;background:#eef0f3;margin:20px;color:#1f2937}
+h2{font-size:15px;margin:22px 0 4px}.note{font-size:12px;color:#6b7280;margin:0 0 8px;max-width:890px}
+.w{position:relative;width:890px;height:150px;background:#f1f3f5;border:1px solid #c9ced6;border-radius:8px;overflow:hidden}
+.card{position:absolute;left:172px;top:0;width:696px;height:78px;background:#fff;border:1px solid #e1e4e8;border-top:none;border-radius:0 0 10px 10px}
+.ver{position:absolute;left:30px;top:8px;font-size:12px;color:#444;line-height:19px}
+.btn{position:absolute;top:92px;height:34px;box-sizing:border-box;border:1px solid #c5cad3;border-radius:6px;background:#fff;text-align:center;line-height:32px;font-size:13px}
+.pri{background:#17392f;color:#fff;border-color:#17392f;font-weight:600}
+.lnk{position:absolute;top:92px;height:34px;line-height:34px;font-size:13px;color:#0067c0;white-space:nowrap}
+.u{text-decoration:underline}
+.ico{font-family:"Segoe MDL2 Assets","Segoe UI Symbol",sans-serif;margin-right:6px}
+</style></head><body>
+<p class="note">Chân cửa sổ Cài đặt (phần thấp nhất, cùng kích thước thật 890 px). Chữ "Kiểm tra cập nhật" dùng xanh liên kết của Windows (#0067C0). Hiện tại nút "Khôi phục mặc định" nằm bên trái (x=23); ở 3 phương án dưới, nút này dời sang phải và chữ xanh chiếm vị trí cũ.</p>
+
+<h2>Hiện tại</h2>
+<div class="w"><div class="card"></div><div class="ver">VbaSync<br>Phiên bản 1.19.3</div>
+ <div class="btn" style="left:23px;width:132px">Khôi phục mặc định</div>
+ <div class="btn" style="left:699px;width:80px">Hủy</div><div class="btn pri" style="left:787px;width:80px">Lưu</div></div>
+
+<h2>Phương án A: gom cả 3 nút bên phải, chữ xanh gạch chân</h2>
+<p class="note">Khôi phục mặc định – Hủy – Lưu nằm liền một cụm ở lề phải (cách nhau 8px). Chữ xanh ở x=23, có gạch chân thường trực nên nhìn là liên kết ngay.</p>
+<div class="w"><div class="card"></div><div class="ver">VbaSync<br>Phiên bản 1.19.3</div>
+ <div class="lnk u" style="left:25px">Kiểm tra cập nhật</div>
+ <div class="btn" style="left:559px;width:132px">Khôi phục mặc định</div>
+ <div class="btn" style="left:699px;width:80px">Hủy</div><div class="btn pri" style="left:787px;width:80px">Lưu</div></div>
+
+<h2>Phương án B: nút Khôi phục tách riêng khỏi Hủy / Lưu, chữ xanh không gạch chân</h2>
+<p class="note">Khôi phục mặc định (thao tác phá hủy nhẹ) cách Hủy 32px để tránh bấm nhầm. Chữ xanh không gạch chân, chỉ gạch khi rê chuột.</p>
+<div class="w"><div class="card"></div><div class="ver">VbaSync<br>Phiên bản 1.19.3</div>
+ <div class="lnk" style="left:25px">Kiểm tra cập nhật</div>
+ <div class="btn" style="left:535px;width:132px">Khôi phục mặc định</div>
+ <div class="btn" style="left:699px;width:80px">Hủy</div><div class="btn pri" style="left:787px;width:80px">Lưu</div></div>
+
+<h2>Phương án C: chữ xanh có biểu tượng làm mới, cụm 3 nút liền</h2>
+<p class="note">Như A nhưng chữ xanh có biểu tượng ↻ phía trước (Segoe MDL2 U+E72C, dự phòng ký tự ↻), không gạch chân.</p>
+<div class="w"><div class="card"></div><div class="ver">VbaSync<br>Phiên bản 1.19.3</div>
+ <div class="lnk" style="left:25px"><span class="ico">&#xE72C;</span>Kiểm tra cập nhật</div>
+ <div class="btn" style="left:559px;width:132px">Khôi phục mặc định</div>
+ <div class="btn" style="left:699px;width:80px">Hủy</div><div class="btn pri" style="left:787px;width:80px">Lưu</div></div>
+</body></html>
