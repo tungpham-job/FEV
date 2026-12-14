@@ -260,11 +260,29 @@ Namespace Forms
         Public Rows As Integer = 8
         ''' <summary>Dải ô của dòng đang xem (được viền cam).</summary>
         Public FocusC1, FocusR1, FocusC2, FocusR2 As Integer
+        ''' <summary>Giá trị ô của bên này (từ mục Giá trị cùng sheet); Nothing thì chữ trong ô là địa chỉ ô.</summary>
+        Public Values As Dictionary(Of Long, PvCell)
+        Public ShowAddress As Boolean
 
         Public Sub New()
             SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
             BackColor = Palette.Surface
         End Sub
+
+        ''' <summary>Chữ hiển thị của ô: giá trị thật (bỏ nháy kép của chuỗi) hoặc địa chỉ ô.</summary>
+        Private Function CellLabel(col As Integer, row As Integer, ByRef isNumber As Boolean) As String
+            isNumber = False
+            If Values Is Nothing OrElse ShowAddress Then Return PvSheetFmt.ColName(col) & row
+            Dim cv As PvCell = Nothing
+            If Not Values.TryGetValue(CLng(row) * 100000L + col, cv) Then Return ""
+            Dim v As String = cv.Value
+            If v.Length >= 2 AndAlso v.StartsWith("""", StringComparison.Ordinal) AndAlso v.EndsWith("""", StringComparison.Ordinal) Then
+                Return v.Substring(1, v.Length - 2)
+            End If
+            Dim d As Double
+            isNumber = Double.TryParse(v, Globalization.NumberStyles.Float, Globalization.CultureInfo.InvariantCulture, d)
+            Return v
+        End Function
 
         Private Shared Function ColPx(f As PvSheetFmt, c As Integer) As Integer
             Return CInt(f.ColWidth(c) * 7 + 5)
@@ -341,11 +359,12 @@ Namespace Forms
                         End If
                         g.DrawRectangle(grid, rc)
                         ' chữ mẫu = địa chỉ ô, theo font/màu/căn lề đã đọc
-                        Dim label As String = PvSheetFmt.ColName(If(mg IsNot Nothing, mg(0), c)) & If(mg IsNot Nothing, mg(1), r)
+                        Dim isNum As Boolean
+                        Dim label As String = CellLabel(If(mg IsNot Nothing, mg(0), c), If(mg IsNot Nothing, mg(1), r), isNum)
                         Dim fs As FontStyle = FontStyle.Regular
                         Dim fcol As Color = Palette.Ink
                         Dim sz As Single = 11
-                        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.Bottom Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine
+                        Dim flags As TextFormatFlags = If(isNum, TextFormatFlags.Right, TextFormatFlags.Left) Or TextFormatFlags.Bottom Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine
                         If fmt IsNot Nothing Then
                             If fmt.Bold Then fs = fs Or FontStyle.Bold
                             If fmt.Italic Then fs = fs Or FontStyle.Italic
@@ -357,7 +376,7 @@ Namespace Forms
                             Select Case fmt.HAlign
                                 Case "center", "centerContinuous" : flags = flags Or TextFormatFlags.HorizontalCenter
                                 Case "right" : flags = flags Or TextFormatFlags.Right
-                                Case Else : flags = flags Or TextFormatFlags.Left
+                                Case Else : flags = flags Or If(isNum, TextFormatFlags.Right, TextFormatFlags.Left)
                             End Select
                             Select Case fmt.VAlign
                                 Case "center" : flags = flags Or TextFormatFlags.VerticalCenter

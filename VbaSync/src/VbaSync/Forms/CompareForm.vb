@@ -56,6 +56,8 @@ Namespace Forms
         Private _legAdd As LegendItem
         Private _legDel As LegendItem
         Private _lblMsg As Label
+        Private _msgHost As Panel
+        Private _btnPreview As RoundButton
 
         ' Chế độ hai file: A (trái) và B (phải) đều là file VBA, chỉ để xem
         Private ReadOnly _twoFile As Boolean
@@ -559,11 +561,20 @@ Namespace Forms
             ' Chiếm cột giữa và tự cắt bằng dấu ... khi dài, tránh AutoSize đo thiếu độ rộng làm mất chữ cuối (tên file tiếng Nhật)
             _lblMsg.AutoSize = False
             _lblMsg.AutoEllipsis = True
-            _lblMsg.Dock = DockStyle.Fill
             _lblMsg.TextAlign = ContentAlignment.MiddleLeft
             _legMov.Margin = New Padding(0)
 
-            t.Controls.Add(_lblMsg, 1, 0)
+            ' Nút Preview nằm ngay sau dòng chữ ở góc dưới bên trái; mở Preview cho khối khác biệt đang chọn
+            _btnPreview = NewButton("Preview", ButtonKind.Outline, True)
+            _btnPreview.Visible = False
+            AddHandler _btnPreview.Click, Sub() ShowPreviewOfCurrent()
+            ' Chiều cao cố định bằng nút để hàng chân trang không bị dãn (Panel mặc định cao 100 px)
+            _msgHost = New Panel() With {.Dock = DockStyle.Fill, .Margin = New Padding(0), .BackColor = Color.Transparent, .Size = New Size(10, _btnPreview.Height), .MinimumSize = New Size(10, _btnPreview.Height)}
+            _msgHost.Controls.Add(_lblMsg)
+            _msgHost.Controls.Add(_btnPreview)
+            AddHandler _msgHost.Resize, Sub() LayoutMsg()
+
+            t.Controls.Add(_msgHost, 1, 0)
             t.Controls.Add(leg, 2, 0)
             Return t
         End Function
@@ -573,6 +584,32 @@ Namespace Forms
         Private Sub SetMessage(text As String, Optional alert As Boolean = False)
             _lblMsg.Text = Loc.T(text)
             _lblMsg.ForeColor = If(alert, MsgRed, MsgGreen)
+            LayoutMsg()
+        End Sub
+
+        ''' <summary>Đặt dòng chữ ở trái và nút Preview ngay sau chữ; chữ dài thì cắt bằng dấu ... để nút vẫn thấy được.</summary>
+        Private Sub LayoutMsg()
+            If _msgHost Is Nothing OrElse _lblMsg Is Nothing Then Return
+            Dim host As Size = _msgHost.ClientSize
+            Dim btnW As Integer = If(_btnPreview.Visible, _btnPreview.Width + 10, 0)
+            Dim want As Integer = TextRenderer.MeasureText(_lblMsg.Text, _lblMsg.Font).Width + 12
+            Dim w As Integer = Math.Max(20, Math.Min(want, host.Width - btnW))
+            _lblMsg.SetBounds(0, 0, w, host.Height)
+            _btnPreview.Location = New Point(w + 10, Math.Max(0, (host.Height - _btnPreview.Height) \ 2))
+        End Sub
+
+        ''' <summary>Nút Preview hiện cho dòng Excel/giao diện, bật khi có khối khác biệt.</summary>
+        Private Sub UpdatePreviewButton()
+            If _btnPreview Is Nothing Then Return
+            _btnPreview.Visible = _view.PreviewEnabled
+            _btnPreview.Enabled = _view.PreviewEnabled AndAlso _view.HunkCount > 0 AndAlso Not _busy
+            LayoutMsg()
+        End Sub
+
+        Private Sub ShowPreviewOfCurrent()
+            Dim i As Integer = _view.CurrentHunk
+            If i < 0 OrElse i >= _view.Hunks.Count Then Return
+            ShowPreview(_view.Hunks(i).First)
         End Sub
 
         Private Sub PostToUi(action As Action)
@@ -582,7 +619,7 @@ Namespace Forms
 
         Private Sub SetBusy(busy As Boolean)
             _busy = busy
-            For Each b As RoundButton In {_btnRefresh, _btnExport, _btnOpenNew, _btnFirst, _btnPrev, _btnNext, _btnLast, _btnPrevFile, _btnNextFile}
+            For Each b As RoundButton In {_btnRefresh, _btnExport, _btnOpenNew, _btnFirst, _btnPrev, _btnNext, _btnLast, _btnPrevFile, _btnNextFile, _btnPreview}
                 b.Enabled = Not busy
             Next
             _chkOnly.Enabled = Not busy
@@ -787,6 +824,7 @@ Namespace Forms
             _view.PreviewEnabled = IsPreviewType(en.TypeName)
             UpdateLangLabel(en.Name)
             _view.SetResult(res)
+            UpdatePreviewButton()
             _legMod.Count = res.ModifiedCount
             _legAdd.Count = res.AddedCount
             _legDel.Count = res.DeletedCount
@@ -821,6 +859,7 @@ Namespace Forms
             _view.PreviewEnabled = IsPreviewType(en.TypeName)
             UpdateLangLabel(en.Name)
             _view.SetResult(res)
+            UpdatePreviewButton()
             _legMod.Count = res.ModifiedCount
             _legAdd.Count = res.AddedCount
             _legDel.Count = res.DeletedCount
@@ -846,6 +885,7 @@ Namespace Forms
             _btnNext.Enabled = hasHunks AndAlso _view.CurrentHunk < _view.HunkCount - 1
             _toggle.Enabled = Not _twoFile AndAlso _list.Count > 0 AndAlso Current.Status <> FileStatus.Deleted
             _btnOpenNew.Enabled = _list.Count > 0
+            UpdatePreviewButton()
         End Sub
 
         Private Sub UpdateHunkInfo()
@@ -894,7 +934,18 @@ Namespace Forms
             If start < 0 Then Return
             Dim nameA As String = IO.Path.GetFileName(_filePath)
             Dim nameB As String = If(_twoFile, IO.Path.GetFileName(_fileB), en.Name)
-            Dim pv As New PreviewForm(en.TypeName, en.Name, _lastOld, _lastNew, blocks, start, nameA, nameB)
+            ' Định dạng: lấy giá trị ô của cùng sheet (mục Giá trị) để vẽ chữ thật trong ô
+            Dim valA As String = Nothing
+            Dim valB As String = Nothing
+            If _twoFile AndAlso en.TypeName = XlsxReader.FormatType AndAlso en.Name.EndsWith(" · Định dạng", StringComparison.Ordinal) Then
+                Dim vn As String = en.Name.Substring(0, en.Name.Length - " · Định dạng".Length) & " · Giá trị"
+                Dim vi As CompareItem = Nothing
+                If _pair.TryGetValue(vn, vi) Then
+                    valA = vi.TextA
+                    valB = vi.TextB
+                End If
+            End If
+            Dim pv As New PreviewForm(en.TypeName, en.Name, _lastOld, _lastNew, blocks, start, nameA, nameB, valA, valB)
             pv.Show(Me)
         End Sub
         Private Function EffectiveLang(fileName As String) As CodeLang

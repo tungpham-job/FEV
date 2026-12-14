@@ -38,6 +38,9 @@ Namespace Forms
         Private _fmtB As PvSheetFmt
         Private _shapesA As List(Of PvShape)
         Private _shapesB As List(Of PvShape)
+        Private _valA As Dictionary(Of Long, PvCell)
+        Private _valB As Dictionary(Of Long, PvCell)
+        Private _chkAddr As CheckBox
         Private _fgA As PvFmtGrid
         Private _fgB As PvFmtGrid
         Private _scA As PvShapeCanvas
@@ -64,7 +67,8 @@ Namespace Forms
         Private _loading As Boolean
 
         Public Sub New(typeName As String, entryName As String, textA As String, textB As String,
-                       diffBlocks As List(Of List(Of DiffRow)), startIndex As Integer, nameA As String, nameB As String)
+                       diffBlocks As List(Of List(Of DiffRow)), startIndex As Integer, nameA As String, nameB As String,
+                       Optional valuesA As String = Nothing, Optional valuesB As String = Nothing)
             _typeName = typeName
             _entryName = entryName
             _textA = If(textA, "")
@@ -93,6 +97,11 @@ Namespace Forms
                 _kind = 3
                 _fmtA = PvSheetFmt.Parse(_linesA)
                 _fmtB = PvSheetFmt.Parse(_linesB)
+                ' Giá trị ô của cùng sheet (mục Giá trị) để lưới Định dạng hiện chữ thật thay cho địa chỉ ô
+                If valuesA IsNot Nothing OrElse valuesB IsNot Nothing Then
+                    _valA = ParseCells(SplitLines(If(valuesA, "")))
+                    _valB = ParseCells(SplitLines(If(valuesB, "")))
+                End If
             ElseIf typeName = XlsxReader.ObjectsType Then
                 _kind = 4
                 _shapesA = ParseShapes(_linesA)
@@ -283,6 +292,10 @@ Namespace Forms
                 _chkFormula = New CheckBox() With {.Text = Loc.T("Hiện công thức"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(0, 6, 0, 0)}
                 AddHandler _chkFormula.CheckedChanged, Sub() ShowCurrent()
                 opt.Controls.Add(_chkFormula)
+            ElseIf _kind = 3 AndAlso _valA IsNot Nothing Then
+                _chkAddr = New CheckBox() With {.Text = Loc.T("Hiện địa chỉ ô"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(0, 6, 0, 0)}
+                AddHandler _chkAddr.CheckedChanged, Sub() ShowCurrent()
+                opt.Controls.Add(_chkAddr)
             ElseIf _kind = 2 OrElse _kind = 4 Then
                 _chkOverlay = New CheckBox() With {.Text = Loc.T("Chồng lớp"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(0, 6, 0, 0)}
                 AddHandler _chkOverlay.CheckedChanged, Sub() ApplyOverlayMode()
@@ -689,6 +702,8 @@ Namespace Forms
                 g.Own = If(g.IsOld, _fmtA, _fmtB)
                 g.Other = If(g.IsOld, _fmtB, _fmtA)
                 g.C0 = c0 : g.R0 = r0 : g.Cols = 5 : g.Rows = 8
+                g.Values = If(g.IsOld, _valA, _valB)
+                g.ShowAddress = _chkAddr IsNot Nothing AndAlso _chkAddr.Checked
                 g.FocusC1 = fc1 : g.FocusR1 = fr1 : g.FocusC2 = fc2 : g.FocusR2 = fr2
                 g.Invalidate()
             Next
@@ -696,7 +711,7 @@ Namespace Forms
             _capA.Text = Loc.T("A · Cũ") & " — " & addr
             _capB.Text = Loc.T("B · Mới") & " — " & addr
             FillPieceTable(rows)
-            _note.Text = Loc.T("Chữ trong ô là địa chỉ ô; màu theme xấp xỉ; góc xanh là ô có định dạng khác bên kia; viền cam là vùng của dòng đang xem")
+            _note.Text = If(_valA IsNot Nothing, Loc.T("Chữ trong ô là giá trị lưu trong file (chưa áp định dạng số, không tính lại công thức); màu theme xấp xỉ; góc xanh là ô có định dạng khác bên kia; viền cam là vùng của dòng đang xem"), Loc.T("Chữ trong ô là địa chỉ ô; màu theme xấp xỉ; góc xanh là ô có định dạng khác bên kia; viền cam là vùng của dòng đang xem"))
         End Sub
 
         ' ---------- Đối tượng và quy tắc (hình theo neo) ----------
@@ -929,11 +944,30 @@ Namespace Forms
                     Dim pa As String = a.FirstOrDefault(Function(x) KeyOf(x) = k)
                     Dim pb As String = b.FirstOrDefault(Function(x) KeyOf(x) = k)
                     If pa = pb Then Continue For
-                    _list.Items.Add(New ListViewItem(New String() {headText & k, If(pa, Loc.T("(không có)")), If(pb, Loc.T("(không có)"))}))
+                    _list.Items.Add(New ListViewItem(New String() {headText & FmtKeyName(k), If(pa, Loc.T("(không có)")), If(pb, Loc.T("(không có)"))}))
                 Next
             Next
             FitCols(_list, 1, 3, 3)
         End Sub
+        ''' <summary>Tên đầy đủ của thành phần trong bảng Định dạng (dòng văn bản dùng tên viết tắt).</summary>
+        Private Function FmtKeyName(k As String) As String
+            If _kind <> 3 Then Return k
+            Select Case k
+                Case "(vị trí)" : Return Loc.T("Vùng áp dụng")
+                Case "số" : Return Loc.T("Định dạng số")
+                Case "font" : Return Loc.T("Phông chữ")
+                Case "nền" : Return Loc.T("Màu nền")
+                Case "viền" : Return Loc.T("Đường viền")
+                Case "căn" : Return Loc.T("Căn lề (ngang, dọc)")
+                Case "bảo" : Return Loc.T("Bảo vệ ô (khóa, ẩn)")
+                Case "kiểu" : Return Loc.T("Kiểu ô (style)")
+                Case "rộng" : Return Loc.T("Độ rộng cột")
+                Case "cao" : Return Loc.T("Chiều cao hàng")
+                Case "Ô" : Return Loc.T("Ô gộp")
+            End Select
+            Return k
+        End Function
+
         Private Shared Function Pieces(line As String) As List(Of String)
             Dim res As New List(Of String)
             If String.IsNullOrEmpty(line) Then Return res

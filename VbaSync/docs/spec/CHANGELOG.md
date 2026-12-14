@@ -109,3 +109,17 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - Khối nhiều dòng được xem cùng lúc: Ô trong sheet liệt kê mọi ô của khối; Định dạng vẽ vùng hợp của các dòng và bảng thành phần có tên dòng ở đầu mỗi mục; hình có neo vẽ mọi hình của khối (`PvShapeCanvas.Extra/PeerExtra`); thẻ gộp theo từng dòng với tiền tố [i]; danh sách sheet liệt kê mọi dòng của khối. Tối đa 60 dòng đầu mỗi khối được vẽ.
 - Mã: `DiffView.Hunks`; `CompareForm.ShowPreview` dựng danh sách khối; `PreviewForm` nhận `List(Of List(Of DiffRow))`, thêm `CurRows`, `MergeCards`, `ParseFocus`.
 - Chưa kiểm chứng: khối rất dài (hơn 60 dòng) chỉ hiện 60 dòng đầu; giao diện UserForm (.frx) chọn dòng theo dòng đầu của khối; chuột phải trong Compare thật, tiếng Nhật, chế độ tối chưa xem.
+
+### v1.26.0 - Nút Preview ở góc dưới cửa sổ Compare
+- Thêm nút "Preview" ngay sau dòng chữ tên mục ở góc dưới bên trái cửa sổ Compare (`CompareForm._btnPreview`, `LayoutMsg`, `UpdatePreviewButton`, `ShowPreviewOfCurrent`). Nút chỉ hiện với mục có Preview (Ô trong sheet, Định dạng, Đối tượng, Danh sách sheet, Tên vùng, giao diện .frx), bật khi có khối khác biệt, mở Preview ở khối đang chọn (số 1 / N ở thanh điều hướng). Dòng chữ dài thì cắt bằng "..." để nút vẫn thấy.
+- Chưa kiểm chứng: thử bằng cửa sổ dựng từ dữ liệu mẫu, chưa thử với so sánh thật hai file; tiếng Nhật và chế độ tối chưa xem.
+
+### v1.27.0 - Preview Định dạng: tên thành phần đầy đủ và giá trị thật trong ô
+- Bảng thành phần của Preview Định dạng dùng tên đầy đủ thay cho tên viết tắt: (vị trí) → Vùng áp dụng, số → Định dạng số, font → Phông chữ, nền → Màu nền, viền → Đường viền, căn → Căn lề (ngang, dọc), bảo → Bảo vệ ô (khóa, ẩn), kiểu → Kiểu ô (style), rộng → Độ rộng cột, cao → Chiều cao hàng, Ô → Ô gộp (`PreviewForm.FmtKeyName`). Dòng văn bản trong Compare giữ nguyên.
+- Lưới Định dạng hiện giá trị thật của ô thay cho địa chỉ ô: lấy từ mục `· Giá trị` cùng sheet (`CompareForm.ShowPreview` truyền `valuesA/valuesB` cho `PreviewForm`, `PvFmtGrid.Values`). Số căn phải khi định dạng chưa chọn căn lề; có tùy chọn "Hiện địa chỉ ô". Không tìm thấy mục Giá trị thì vẫn hiện địa chỉ ô như trước.
+- Chưa kiểm chứng: giá trị là bản lưu trong file, chưa áp định dạng số (ví dụ `0.0_);[Red]\(0.0\)`), không tính lại công thức; ô gộp lấy giá trị ô đầu; tiếng Nhật và chế độ tối chưa xem; chưa thử với so sánh thật hai file.
+
+### v1.27.1 - Sửa chân trang Compare bị dãn cao, nút Preview cùng kiểu Xuất HTML
+- Lỗi 1.26.0: vùng chứa dòng chữ + nút Preview (`_msgHost`, Panel Dock Fill) có kích thước mặc định 100 px nên hàng chân trang (AutoSize) dãn cao bất thường. Đặt chiều cao bằng chiều cao nút.
+- Nút Preview dùng kiểu `ButtonKind.Outline`, chữ đậm như nút "Xuất HTML".
+- Đã chụp thử: chân trang trở lại chiều cao cũ, nút cùng kiểu Xuất HTML.
