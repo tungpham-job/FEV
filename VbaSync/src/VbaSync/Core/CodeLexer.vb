@@ -18,6 +18,7 @@ Namespace Core
         PowerShell
         Lisp
         Dcl
+        Markdown
     End Enum
 
     ''' <summary>
@@ -79,7 +80,7 @@ Namespace Core
         Private Shared ReadOnly JsonLit As HashSet(Of String) = Set_("true false null")
 
         ''' <summary>Đuôi file không tô màu (text thường hoặc dữ liệu); đuôi lạ hoặc không có đuôi coi là VBA như trước đây.</summary>
-        Private Shared ReadOnly PlainExt As HashSet(Of String) = Set_(".txt .csv .md .log .lst .prm .dxf", True)
+        Private Shared ReadOnly PlainExt As HashSet(Of String) = Set_(".txt .csv .log .lst .prm .dxf", True)
 
         Public Shared Function LangOf(fileName As String) As CodeLang
             Dim ext As String = ""
@@ -101,6 +102,7 @@ Namespace Core
                 Case ".ps1" : Return CodeLang.PowerShell
                 Case ".lsp", ".scr", ".mnl" : Return CodeLang.Lisp
                 Case ".dcl" : Return CodeLang.Dcl
+                Case ".md", ".markdown" : Return CodeLang.Markdown
             End Select
             If PlainExt.Contains(ext) Then Return CodeLang.None
             Return CodeLang.Vba
@@ -121,6 +123,7 @@ Namespace Core
             If String.IsNullOrEmpty(line) OrElse line.Length > MaxLineLength Then Return res
             Select Case lang
                 Case CodeLang.Html, CodeLang.Xml : Markup(line, res, lang = CodeLang.Html, st)
+                Case CodeLang.Markdown : Markdown(line, res, st)
                 Case Else : Generic(line, res, lang, st)
             End Select
             Return res
@@ -156,7 +159,7 @@ Namespace Core
             Select Case lang
                 Case CodeLang.PowerShell : Return "#>"
                 Case CodeLang.Lisp : Return "|;"
-                Case CodeLang.Html, CodeLang.Xml : Return "-->"
+                Case CodeLang.Html, CodeLang.Xml, CodeLang.Markdown : Return "-->"
             End Select
             Return "*/"
         End Function
@@ -307,6 +310,165 @@ Namespace Core
             If lang = CodeLang.Css AndAlso j < s.Length AndAlso s(j) = "%"c Then j += 1
             Return j
         End Function
+
+        Private Shared Function RunLen(s As String, i As Integer, c As Char) As Integer
+            Dim j As Integer = i
+            While j < s.Length AndAlso s(j) = c
+                j += 1
+            End While
+            Return j - i
+        End Function
+
+        ''' <summary>
+        ''' Markdown theo cách chia màu A: tiêu đề = Từ khóa; **đậm**, *nghiêng* = Chỉ thị; `code`, khối ``` và [chữ](url) = Chuỗi; dấu danh sách và dấu | của bảng = Số;
+        ''' trích dẫn >, đường kẻ ---, chú thích HTML = Chú thích. Trạng thái: Kind 6 = trong khối rào (Quote = ký tự rào, Depth = độ dài rào), Kind 1 = chú thích HTML nhiều dòng.
+        ''' Chỉ các trường hợp thông dụng của CommonMark; danh sách lồng, bảng nhiều dòng, HTML nhúng và khối thụt 4 dấu cách chưa xử lý.
+        ''' </summary>
+        Private Shared Sub Markdown(line As String, res As List(Of TokenSpan), ByRef st As LexState)
+            Dim n As Integer = line.Length
+            Dim i As Integer = 0
+            If st.Kind = 6 Then
+                Dim t6 As String = line.TrimStart()
+                Dim r6 As Integer = RunLen(t6, 0, st.Quote)
+                If n - t6.Length <= 3 AndAlso r6 >= st.Depth AndAlso t6.Substring(r6).Trim().Length = 0 Then st = New LexState()
+                Add(res, 0, n, TokenKind.StringLit)
+                Return
+            End If
+            If st.Kind = 1 Then
+                i = ResumeState(line, res, CodeLang.Markdown, st)
+                If i >= n Then Return
+            Else
+                Dim t As String = line.TrimStart()
+                Dim lead As Integer = n - t.Length
+                If t.Length = 0 Then Return
+                If lead <= 3 Then
+                    Dim c0 As Char = t(0)
+                    If c0 = "`"c OrElse c0 = "~"c Then
+                        Dim r As Integer = RunLen(t, 0, c0)
+                        If r >= 3 Then
+                            st.Kind = 6 : st.Quote = c0 : st.Depth = r
+                            Add(res, 0, n, TokenKind.StringLit)
+                            Return
+                        End If
+                    End If
+                    If c0 = "#"c Then
+                        Dim r As Integer = RunLen(t, 0, "#"c)
+                        If r <= 6 AndAlso (r = t.Length OrElse t(r) = " "c OrElse t(r) = ControlChars.Tab) Then
+                            Add(res, lead, n - lead, TokenKind.Keyword)
+                            Return
+                        End If
+                    End If
+                    If c0 = ">"c Then
+                        Add(res, lead, n - lead, TokenKind.Comment)
+                        Return
+                    End If
+                End If
+                ' Đường kẻ ngang: ba dấu - * _ giống nhau trở lên, chỉ kèm dấu cách
+                If (t(0) = "-"c OrElse t(0) = "*"c OrElse t(0) = "_"c) Then
+                    Dim cnt As Integer = 0
+                    Dim ok As Boolean = True
+                    For Each ch As Char In t
+                        If ch = t(0) Then
+                            cnt += 1
+                        ElseIf ch <> " "c AndAlso ch <> ControlChars.Tab Then
+                            ok = False : Exit For
+                        End If
+                    Next
+                    If ok AndAlso cnt >= 3 Then
+                        Add(res, lead, n - lead, TokenKind.Comment)
+                        Return
+                    End If
+                End If
+                ' Dòng ngăn cách tiêu đề bảng: chỉ gồm | - : và dấu cách
+                If t.IndexOf("-"c) >= 0 AndAlso t.IndexOf("|"c) >= 0 AndAlso t.Trim("|"c, "-"c, ":"c, " "c, ControlChars.Tab).Length = 0 Then
+                    Add(res, lead, n - lead, TokenKind.Number)
+                    Return
+                End If
+                i = lead
+                If (t(0) = "-"c OrElse t(0) = "*"c OrElse t(0) = "+"c) AndAlso t.Length > 1 AndAlso (t(1) = " "c OrElse t(1) = ControlChars.Tab) Then
+                    Add(res, lead, 1, TokenKind.Number)
+                    i = lead + 1
+                Else
+                    Dim d As Integer = 0
+                    While d < t.Length AndAlso Char.IsDigit(t(d))
+                        d += 1
+                    End While
+                    If d > 0 AndAlso d <= 9 AndAlso d + 1 < t.Length AndAlso (t(d) = "."c OrElse t(d) = ")"c) AndAlso (t(d + 1) = " "c OrElse t(d + 1) = ControlChars.Tab) Then
+                        Add(res, lead, d + 1, TokenKind.Number)
+                        i = lead + d + 1
+                    End If
+                End If
+            End If
+
+            While i < n
+                Dim c As Char = line(i)
+                Select Case c
+                    Case "\"c
+                        i += 2
+                    Case "`"c
+                        Dim r As Integer = RunLen(line, i, "`"c)
+                        Dim e As Integer = line.IndexOf(New String("`"c, r), i + r, StringComparison.Ordinal)
+                        If e > 0 Then
+                            Add(res, i, e + r - i, TokenKind.StringLit)
+                            i = e + r
+                        Else
+                            i += r
+                        End If
+                    Case "<"c
+                        If String.CompareOrdinal(line, i, "<!--", 0, 4) = 0 Then
+                            Dim e As Integer = line.IndexOf("-->", i + 4, StringComparison.Ordinal)
+                            If e >= 0 Then
+                                Add(res, i, e + 3 - i, TokenKind.Comment)
+                                i = e + 3
+                            Else
+                                Add(res, i, n - i, TokenKind.Comment)
+                                st.Kind = 1
+                                Return
+                            End If
+                        Else
+                            i += 1
+                        End If
+                    Case "*"c, "_"c
+                        Dim r As Integer = Math.Min(RunLen(line, i, c), 2)
+                        Dim okOpen As Boolean = i + r < n AndAlso line(i + r) <> " "c AndAlso (c = "*"c OrElse i = 0 OrElse Not Char.IsLetterOrDigit(line(i - 1)))
+                        Dim closeAt As Integer = -1
+                        If okOpen Then
+                            Dim fromAt As Integer = i + r
+                            Dim tag As String = New String(c, r)
+                            Do
+                                Dim e As Integer = line.IndexOf(tag, fromAt, StringComparison.Ordinal)
+                                If e < 0 Then Exit Do
+                                Dim after As Integer = e + r
+                                If e > i + r AndAlso line(e - 1) <> " "c AndAlso (c = "*"c OrElse after >= n OrElse Not Char.IsLetterOrDigit(line(after))) AndAlso (r = 2 OrElse after >= n OrElse line(after) <> c) Then
+                                    closeAt = e
+                                    Exit Do
+                                End If
+                                fromAt = e + 1
+                            Loop
+                        End If
+                        If closeAt > 0 Then
+                            Add(res, i, closeAt + r - i, TokenKind.Directive)
+                            i = closeAt + r
+                        Else
+                            i += Math.Max(1, RunLen(line, i, c))
+                        End If
+                    Case "["c
+                        Dim m As Integer = line.IndexOf("](", i + 1, StringComparison.Ordinal)
+                        Dim e As Integer = If(m > 0, line.IndexOf(")"c, m + 2), -1)
+                        If m > 0 AndAlso e > 0 AndAlso line.IndexOf("["c, i + 1, m - i - 1) < 0 Then
+                            Add(res, i, e + 1 - i, TokenKind.StringLit)
+                            i = e + 1
+                        Else
+                            i += 1
+                        End If
+                    Case "|"c
+                        Add(res, i, 1, TokenKind.Number)
+                        i += 1
+                    Case Else
+                        i += 1
+                End Select
+            End While
+        End Sub
 
         Private Shared Sub Generic(line As String, res As List(Of TokenSpan), lang As CodeLang, ByRef st As LexState)
             Dim n As Integer = line.Length

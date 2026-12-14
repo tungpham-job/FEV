@@ -16,6 +16,8 @@ Namespace Core
         ''' <summary>LastWriteTime của file bên Mới, chỉ ghi khi báo cáo gộp nhiều file không có thẻ File riêng cho từng file.</summary>
         Public Property WrittenB As DateTime? = Nothing
         Public Property Result As DiffResult
+        ''' <summary>Ngôn ngữ tô màu do người dùng chọn, Nothing = theo đuôi file.</summary>
+        Public Property Language As CodeLang? = Nothing
     End Class
 
     ''' <summary>Thông tin hai bên ở đầu báo cáo.</summary>
@@ -225,7 +227,7 @@ Namespace Core
         Private Shared Sub AppendFile(sb As StringBuilder, rf As ReportFile, index As Integer)
             Dim rows As List(Of DiffRow) = If(rf.Result Is Nothing, New List(Of DiffRow)(), rf.Result.Rows)
             Dim hasDiff As Boolean = rf.Result IsNot Nothing AndAlso rf.Result.Hunks.Count > 0
-            _lang = CodeLexer.LangOf(rf.Name)
+            _lang = If(rf.Language.HasValue, rf.Language.Value, CodeLexer.LangOf(rf.Name))
             _oldSt = CodeLexer.StatesOf(rows, 0, _lang)
             _newSt = CodeLexer.StatesOf(rows, 1, _lang)
             sb.Append("<section class=""file""><div class=""chead""><h2 id=""f").Append(index).Append(""">").Append(E(rf.Name)).Append(" <small>")

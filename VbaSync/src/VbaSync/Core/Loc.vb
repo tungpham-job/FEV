@@ -549,6 +549,10 @@ Namespace Core
             Add("Có bản mới {0} (hiện tại {1})." & vbCrLf & "Tải về và cập nhật?" & vbCrLf & "Ứng dụng sẽ tự khởi động lại, thay đổi chưa lưu trong Cài đặt sẽ mất.",
                 "新しいバージョン {0} があります（現在 {1}）。" & vbCrLf & "ダウンロードして更新しますか？" & vbCrLf & "アプリは自動的に再起動し、設定の未保存の変更は失われます。")
             Add("Bạn đã cập nhật bản mới nhất (Version {0}).", "最新版に更新しました（Version {0}）。")
+            Add("Tự động", "自動")
+            Add("Tự động (theo đuôi file)", "自動（拡張子に従う）")
+            Add("Văn bản thường", "プレーンテキスト")
+            Add("Văn bản thường (không tô màu)", "プレーンテキスト（色分けなし）")
             Add("Không ghi được vào thư mục chứa ứng dụng nên không thể cập nhật:" & vbCrLf & "{0}", "アプリのフォルダーに書き込めないため更新できません：" & vbCrLf & "{0}")
             Add("Cập nhật không thành công, ứng dụng cũ vẫn được giữ nguyên:" & vbCrLf & "{0}", "更新に失敗しました。元のアプリはそのまま残っています：" & vbCrLf & "{0}")
             Add("Xem trước", "プレビュー")

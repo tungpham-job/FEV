@@ -44,6 +44,9 @@ Namespace Forms
         Private _btnLast As RoundButton
         Private _lblHunk As Label
         Private _chkOnly As CheckBox
+        Private _dropLang As DropBox
+        ''' <summary>Ngôn ngữ do người dùng chọn cho cửa sổ này, Nothing = tự động theo đuôi file.</summary>
+        Private _langPick As CodeLang? = Nothing
         Private _btnRefresh As RoundButton
         Private _btnExport As RoundButton
         Private _view As DiffView
@@ -204,6 +207,8 @@ Namespace Forms
             _chkOnly.Margin = New Padding(64, Math.Max(0, (navH - _chkOnly.GetPreferredSize(Size.Empty).Height) \ 2), 0, 0)
             left.Controls.Add(_lblHunk)
             left.Controls.Add(_chkOnly)
+            _dropLang = New DropBox() With {.Size = New Size(210, navH), .Font = New Font(Loc.FontName, 9.75F), .Margin = New Padding(16, 0, 0, 0)}
+            left.Controls.Add(_dropLang)
 
             Dim right As FlowLayoutPanel = NewFlow(AnchorStyles.Right)
             _btnRefresh = NewButton("Làm mới (F5)", ButtonKind.Outline, True, "↻")
@@ -229,6 +234,7 @@ Namespace Forms
             AddHandler _btnNext.Click, Sub() _view.GoNext()
             AddHandler _btnLast.Click, Sub() _view.GoLast()
             AddHandler _chkOnly.CheckedChanged, Sub() _view.OnlyDiff = _chkOnly.Checked
+            AddHandler _dropLang.Click, Sub() ChooseLanguage()
             AddHandler _btnRefresh.Click, Sub() LoadLive(False)
             AddHandler _btnExport.Click, Sub() ExportReport()
             AddHandler _btnPrevFile.Click, Sub() MoveFile(-1)
@@ -579,6 +585,7 @@ Namespace Forms
                 b.Enabled = Not busy
             Next
             _chkOnly.Enabled = Not busy
+            _dropLang.Enabled = Not busy
             _chkSpace.Enabled = Not busy
             _chkCase.Enabled = Not busy
             _chkBlank.Enabled = Not busy
@@ -775,7 +782,8 @@ Namespace Forms
             _lastOld = oldText
             _lastNew = newText
             Dim res As DiffResult = DiffEngine.Compare(oldText, newText, IgnoreOptions())
-            _view.Language = CodeLexer.LangOf(en.Name)
+            _view.Language = EffectiveLang(en.Name)
+            UpdateLangLabel(en.Name)
             _view.SetResult(res)
             _legMod.Count = res.ModifiedCount
             _legAdd.Count = res.AddedCount
@@ -807,7 +815,8 @@ Namespace Forms
             _lastOld = it.TextA
             _lastNew = it.TextB
             Dim res As DiffResult = DiffEngine.Compare(it.TextA, it.TextB, IgnoreOptions())
-            _view.Language = CodeLexer.LangOf(en.Name)
+            _view.Language = EffectiveLang(en.Name)
+            UpdateLangLabel(en.Name)
             _view.SetResult(res)
             _legMod.Count = res.ModifiedCount
             _legAdd.Count = res.AddedCount
@@ -864,6 +873,63 @@ Namespace Forms
             Return Nothing
         End Function
 
+        Private Function EffectiveLang(fileName As String) As CodeLang
+            Return If(_langPick.HasValue, _langPick.Value, CodeLexer.LangOf(fileName))
+        End Function
+
+        Private Shared Function LangName(l As CodeLang) As String
+            Select Case l
+                Case CodeLang.None : Return Loc.T("Văn bản thường")
+                Case CodeLang.Vba : Return "VBA"
+                Case CodeLang.Sql : Return "SQL"
+                Case CodeLang.Python : Return "Python"
+                Case CodeLang.JavaScript : Return "JavaScript"
+                Case CodeLang.Css : Return "CSS"
+                Case CodeLang.Html : Return "HTML"
+                Case CodeLang.Xml : Return "XML"
+                Case CodeLang.Json : Return "JSON"
+                Case CodeLang.Yaml : Return "YAML"
+                Case CodeLang.Ini : Return "INI"
+                Case CodeLang.Bat : Return "Batch"
+                Case CodeLang.PowerShell : Return "PowerShell"
+                Case CodeLang.Lisp : Return "AutoLISP"
+                Case CodeLang.Dcl : Return "DCL"
+                Case CodeLang.Markdown : Return "Markdown"
+            End Select
+            Return l.ToString()
+        End Function
+
+        ''' <summary>Nhãn ô ngôn ngữ: "Tự động: X" khi theo đuôi file, hoặc tên ngôn ngữ đã chọn.</summary>
+        Private Sub UpdateLangLabel(fileName As String)
+            _dropLang.Text = If(_langPick.HasValue, "{ } " & LangName(_langPick.Value), "{ } " & Loc.T("Tự động") & ": " & LangName(CodeLexer.LangOf(fileName)))
+        End Sub
+
+        Private Sub ChooseLanguage()
+            If _busy OrElse _list.Count = 0 Then Return
+            Dim menu As New ContextMenuStrip() With {.Font = New Font(Loc.FontName, 9.75F)}
+            Palette.SkinMenu(menu)
+            Dim auto As New ToolStripMenuItem(Loc.T("Tự động (theo đuôi file)")) With {.Checked = Not _langPick.HasValue}
+            AddHandler auto.Click, Sub() ApplyLanguage(Nothing)
+            menu.Items.Add(auto)
+            For Each l As CodeLang In New CodeLang() {CodeLang.Vba, CodeLang.Sql, CodeLang.Python, CodeLang.JavaScript, CodeLang.Css, CodeLang.Html, CodeLang.Xml,
+                                                      CodeLang.Json, CodeLang.Yaml, CodeLang.Ini, CodeLang.Bat, CodeLang.PowerShell, CodeLang.Lisp, CodeLang.Dcl, CodeLang.Markdown}
+                Dim pick As CodeLang = l
+                Dim it As New ToolStripMenuItem(LangName(pick)) With {.Checked = (_langPick.HasValue AndAlso _langPick.Value = pick)}
+                AddHandler it.Click, Sub() ApplyLanguage(pick)
+                menu.Items.Add(it)
+            Next
+            Dim plain As New ToolStripMenuItem(Loc.T("Văn bản thường (không tô màu)")) With {.Checked = (_langPick.HasValue AndAlso _langPick.Value = CodeLang.None)}
+            AddHandler plain.Click, Sub() ApplyLanguage(CodeLang.None)
+            menu.Items.Add(plain)
+            menu.Show(_dropLang, New Point(0, _dropLang.Height))
+        End Sub
+
+        Private Sub ApplyLanguage(lang As CodeLang?)
+            _langPick = lang
+            Dim en As FileEntry = Current
+            _view.SetLanguage(EffectiveLang(en.Name))
+            UpdateLangLabel(en.Name)
+        End Sub
         ''' <summary>Xuất file đang xem thành báo cáo HTML (theo các ô Bỏ qua đang chọn).</summary>
         Private Sub ExportReport()
             If _busy OrElse _list.Count = 0 Then Return
@@ -871,7 +937,7 @@ Namespace Forms
             Dim opt As DiffOptions = IgnoreOptions()
             Dim res As DiffResult = DiffEngine.Compare(_lastOld, _lastNew, opt)
             Dim rf As New ReportFile With {
-                .Name = en.Name, .TypeName = en.TypeName, .Result = res,
+                .Name = en.Name, .TypeName = en.TypeName, .Result = res, .Language = _langPick,
                 .LinesA = res.Rows.Where(Function(r) r.OldNo > 0).Count(), .LinesB = res.Rows.Where(Function(r) r.NewNo > 0).Count()
             }
             Dim info As New ReportInfo With {.IgnoreNote = ReportBuilder.DescribeIgnore(opt)}

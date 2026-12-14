@@ -200,6 +200,16 @@ Namespace Controls
             End Set
         End Property
 
+        ''' <summary>Đổi ngôn ngữ tô màu cho kết quả đang hiển thị (giữ nguyên vị trí cuộn và đoạn khác biệt hiện tại).</summary>
+        Public Sub SetLanguage(lang As CodeLang)
+            Language = lang
+            If _rows IsNot Nothing Then
+                _oldSt = CodeLexer.StatesOf(_rows, 0, Language)
+                _newSt = CodeLexer.StatesOf(_rows, 1, Language)
+            End If
+            Invalidate()
+        End Sub
+
         Public Sub SetResult(res As DiffResult)
             _rows = res.Rows
             _oldSt = CodeLexer.StatesOf(_rows, 0, Language)

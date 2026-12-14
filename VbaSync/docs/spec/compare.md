@@ -1,4 +1,4 @@
-﻿# Cửa sổ so sánh và chế độ Compare (nền tảng)
+# Cửa sổ so sánh và chế độ Compare (nền tảng)
 
 <!-- Chép nguyên văn từ CLAUDE.md cũ (bản sao lưu: docs/spec/_CLAUDE.md.bak). Không diễn đạt lại. -->
 
@@ -26,3 +26,4 @@
 - Kéo thả (v7.10): thả file từ Explorer vào thẻ (`CardPanel.FilesDropped`, viền đậm khi rê vào, thả ở đâu trong thẻ cũng được). Compare: thẻ A/B nhận 1 file (kiểm tra cùng loại như khi chọn); Sync: thẻ File VBA nhận 1 file `.xlsm/.xlam/.dvb`, thẻ Thư mục code nhận 1 thư mục. Thả nhiều mục thì báo lỗi. Thẻ chưa chọn hiện gợi ý "Kéo thả ... vào đây hoặc bấm Đổi".
 - `CompareService` export từng file ra thư mục tạm (dùng lại ExcelHost/CadHost, hỏi mật khẩu riêng cho từng file), đọc và chuẩn hóa nội dung rồi xóa thư mục tạm; không ghi gì vào hai file, không ghi manifest hay backup.
 - Chi tiết mở bằng `CompareForm` ở chế độ hai file (constructor riêng): nhãn A/B, không có nút Import/Giữ bản trong file và Làm mới. Hạn chế: nội dung đọc một lần lúc bấm `So sánh`; muốn đọc lại thì bấm `So sánh` lần nữa.
+- Ô Ngôn ngữ code (v1.21.0): `DropBox` sau "Ẩn dòng giống nhau"; Nothing = tự động theo đuôi file; chọn thì áp cho mọi file của cửa sổ, không lưu vào settings; Xuất HTML dùng ngôn ngữ đó.
