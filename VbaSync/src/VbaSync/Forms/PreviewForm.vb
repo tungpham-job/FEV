@@ -268,7 +268,7 @@ Namespace Forms
 #Region "Dựng giao diện"
 
         Private Shared Function NewButton(text As String, Optional kind As ButtonKind = ButtonKind.Normal, Optional bold As Boolean = False) As RoundButton
-            Dim b As New RoundButton() With {.Text = text, .Kind = kind, .BoldText = bold}
+            Dim b As New RoundButton() With {.Text = Loc.T(text), .Kind = kind, .BoldText = bold}
             b.Size = b.GetPreferredSize(Size.Empty)
             b.Width = Math.Max(b.Width, 90)
             Return b
@@ -443,7 +443,7 @@ Namespace Forms
             If _rows.Count = 0 Then Return
             _loading = True
             Try
-                _title.Text = Loc.T("Khối") & " " & (_index + 1) & " / " & _rows.Count & If(_rows(_index).Count > 1, " · " & _rows(_index).Count & " " & Loc.T("dòng"), "") & " · " & _entryName
+                _title.Text = Loc.T("Khối") & " " & (_index + 1) & " / " & _rows.Count & If(_rows(_index).Count > 1, " · " & _rows(_index).Count & " " & Loc.T("dòng"), "") & " · " & Loc.T(_entryName)
                 _btnPrev.Enabled = _index > 0
                 _btnNext.Enabled = _index < _rows.Count - 1
                 Select Case _kind
@@ -895,7 +895,7 @@ Namespace Forms
                     Dim pa As String() = If(br.OldNo > 0, br.OldText.Split(New String() {" · "}, StringSplitOptions.None), New String() {})
                     Dim pb As String() = If(br.NewNo > 0, br.NewText.Split(New String() {" · "}, StringSplitOptions.None), New String() {})
                     Dim nm As String = If(pb.Length > 0, pb(0), If(pa.Length > 0, pa(0), ""))
-                    _list.Items.Add(New ListViewItem(New String() {nm, If(pa.Length > 0, String.Join(" · ", pa.Skip(1)), none), If(pb.Length > 0, String.Join(" · ", pb.Skip(1)), none)}))
+                    _list.Items.Add(New ListViewItem(New String() {nm, If(pa.Length > 0, Loc.TData(String.Join(" · ", pa.Skip(1))), none), If(pb.Length > 0, Loc.TData(String.Join(" · ", pb.Skip(1))), none)}))
                 Next
                 FitCols(_list, 2, 3, 3)
                 _note.Text = Loc.T("Thanh tab dựng từ danh sách sheet; xanh là sheet thêm, đỏ là sheet bỏ, vàng là đổi trạng thái hoặc màu tab")
@@ -908,8 +908,8 @@ Namespace Forms
         ' ---------- Các loại khác: bảng thuộc tính của dòng ----------
         Private Sub ShowPieces()
             Dim r As DiffRow = CurRow()
-            _boxA.Text = If(r.OldNo > 0, r.OldText, "")
-            _boxB.Text = If(r.NewNo > 0, r.NewText, "")
+            _boxA.Text = If(r.OldNo > 0, Loc.TData(r.OldText), "")
+            _boxB.Text = If(r.NewNo > 0, Loc.TData(r.NewText), "")
             _boxA.Select(0, 0)
             _boxB.Select(0, 0)
             _capA.Text = Loc.T("A · Cũ") & If(r.OldNo > 0, " — " & Loc.T("dòng") & " " & r.OldNo, "")
@@ -938,13 +938,13 @@ Namespace Forms
                 If rows.Count > 1 Then
                     Dim src As String = If(r.NewNo > 0, r.NewText, r.OldText)
                     Dim ix As Integer = src.IndexOf(" : ", StringComparison.Ordinal)
-                    headText = If(ix > 0, src.Substring(0, ix), If(src.Length > 28, src.Substring(0, 28) & "…", src)) & " · "
+                    headText = Loc.TData(If(ix > 0, src.Substring(0, ix), If(src.Length > 28, src.Substring(0, 28) & "…", src))) & " · "
                 End If
                 For Each k As String In keys
                     Dim pa As String = a.FirstOrDefault(Function(x) KeyOf(x) = k)
                     Dim pb As String = b.FirstOrDefault(Function(x) KeyOf(x) = k)
                     If pa = pb Then Continue For
-                    _list.Items.Add(New ListViewItem(New String() {headText & FmtKeyName(k), If(pa, Loc.T("(không có)")), If(pb, Loc.T("(không có)"))}))
+                    _list.Items.Add(New ListViewItem(New String() {headText & FmtKeyName(k), If(pa IsNot Nothing, Loc.TData(pa), Loc.T("(không có)")), If(pb IsNot Nothing, Loc.TData(pb), Loc.T("(không có)"))}))
                 Next
             Next
             FitCols(_list, 1, 3, 3)

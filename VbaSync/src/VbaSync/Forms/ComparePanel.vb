@@ -984,7 +984,7 @@ Namespace Forms
                 _grid.Rows.Clear()
                 For Each it As CompareItem In _items
                     If Not Matches(it) Then Continue For
-                    Dim idx As Integer = _grid.Rows.Add(it.Checked, it.Name, it.TypeName, StatusText(it.Status),
+                    Dim idx As Integer = _grid.Rows.Add(it.Checked, Loc.T(it.Name), Loc.T(it.TypeName), StatusText(it.Status),
                                                         If(it.Status = CmpStatus.OnlyB, "—", it.LinesA.ToString()),
                                                         If(it.Status = CmpStatus.OnlyA, "—", it.LinesB.ToString()))
                     _grid.Rows(idx).Tag = it

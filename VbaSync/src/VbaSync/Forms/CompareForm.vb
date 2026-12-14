@@ -56,7 +56,6 @@ Namespace Forms
         Private _legAdd As LegendItem
         Private _legDel As LegendItem
         Private _lblMsg As Label
-        Private _msgHost As Panel
         Private _btnPreview As RoundButton
 
         ' Chế độ hai file: A (trái) và B (phải) đều là file VBA, chỉ để xem
@@ -221,8 +220,15 @@ Namespace Forms
             _btnRefresh.Margin = New Padding(13, 0, 0, 0)
             _lblPos.Margin = New Padding(14, Math.Max(0, (_btnPrevFile.Height - _lblPos.GetPreferredSize(New Size(0, 0)).Height) \ 2), 14, 0)
             _btnExport = NewButton("Xuất HTML", ButtonKind.Outline, True)
-            _btnExport.Margin = New Padding(0, 0, 13, 0)
+            _btnExport.Margin = New Padding(0, 0, 16, 0)
+            _btnPreview = NewButton("Preview", ButtonKind.Outline, True)
+            _btnPreview.Margin = New Padding(0, 0, 16, 0)
+            _btnPreview.Enabled = False
+            AddHandler _btnPreview.Click, Sub() ShowPreviewOfCurrent()
+            right.Controls.Add(_btnPreview)
             right.Controls.Add(_btnExport)
+            ' Vạch ngăn giữa nhóm hành động (Preview, Xuất HTML) và nhóm điều hướng file
+            right.Controls.Add(New Panel() With {.Width = 1, .Height = 22, .BackColor = Palette.Muted, .Margin = New Padding(0, Math.Max(0, (navH - 22) \ 2), 16, 0)})
             right.Controls.Add(_btnPrevFile)
             right.Controls.Add(_lblPos)
             right.Controls.Add(_btnNextFile)
@@ -248,6 +254,8 @@ Namespace Forms
         Private _chkCase As CheckBox
         Private _chkBlank As CheckBox
         Private _lastOld As String = ""
+        ' Hàng gốc (tiếng Việt) khi khung diff đang hiện bản dịch tiếng Nhật; Preview cần bản gốc để đọc từ khóa
+        Private _origRows As List(Of DiffRow) = Nothing
         Private _lastNew As String = ""
 
         ''' <summary>Hàng các ô Bỏ qua khác biệt không quan trọng và ô Ẩn dòng giống nhau; lần chọn được nhớ trong settings.</summary>
@@ -564,17 +572,8 @@ Namespace Forms
             _lblMsg.TextAlign = ContentAlignment.MiddleLeft
             _legMov.Margin = New Padding(0)
 
-            ' Nút Preview nằm ngay sau dòng chữ ở góc dưới bên trái; mở Preview cho khối khác biệt đang chọn
-            _btnPreview = NewButton("Preview", ButtonKind.Outline, True)
-            _btnPreview.Visible = False
-            AddHandler _btnPreview.Click, Sub() ShowPreviewOfCurrent()
-            ' Chiều cao cố định bằng nút để hàng chân trang không bị dãn (Panel mặc định cao 100 px)
-            _msgHost = New Panel() With {.Dock = DockStyle.Fill, .Margin = New Padding(0), .BackColor = Color.Transparent, .Size = New Size(10, _btnPreview.Height), .MinimumSize = New Size(10, _btnPreview.Height)}
-            _msgHost.Controls.Add(_lblMsg)
-            _msgHost.Controls.Add(_btnPreview)
-            AddHandler _msgHost.Resize, Sub() LayoutMsg()
-
-            t.Controls.Add(_msgHost, 1, 0)
+            _lblMsg.Dock = DockStyle.Fill
+            t.Controls.Add(_lblMsg, 1, 0)
             t.Controls.Add(leg, 2, 0)
             Return t
         End Function
@@ -584,28 +583,13 @@ Namespace Forms
         Private Sub SetMessage(text As String, Optional alert As Boolean = False)
             _lblMsg.Text = Loc.T(text)
             _lblMsg.ForeColor = If(alert, MsgRed, MsgGreen)
-            LayoutMsg()
         End Sub
 
-        ''' <summary>Đặt dòng chữ ở trái và nút Preview ngay sau chữ; chữ dài thì cắt bằng dấu ... để nút vẫn thấy được.</summary>
-        Private Sub LayoutMsg()
-            If _msgHost Is Nothing OrElse _lblMsg Is Nothing Then Return
-            Dim host As Size = _msgHost.ClientSize
-            Dim btnW As Integer = If(_btnPreview.Visible, _btnPreview.Width + 10, 0)
-            Dim want As Integer = TextRenderer.MeasureText(_lblMsg.Text, _lblMsg.Font).Width + 12
-            Dim w As Integer = Math.Max(20, Math.Min(want, host.Width - btnW))
-            _lblMsg.SetBounds(0, 0, w, host.Height)
-            _btnPreview.Location = New Point(w + 10, Math.Max(0, (host.Height - _btnPreview.Height) \ 2))
-        End Sub
-
-        ''' <summary>Nút Preview hiện cho dòng Excel/giao diện, bật khi có khối khác biệt.</summary>
+        ''' <summary>Nút Preview ở thanh trên (trước Xuất HTML): luôn hiện, chỉ bật với mục có Preview và có khối khác biệt.</summary>
         Private Sub UpdatePreviewButton()
             If _btnPreview Is Nothing Then Return
-            _btnPreview.Visible = _view.PreviewEnabled
             _btnPreview.Enabled = _view.PreviewEnabled AndAlso _view.HunkCount > 0 AndAlso Not _busy
-            LayoutMsg()
         End Sub
-
         Private Sub ShowPreviewOfCurrent()
             Dim i As Integer = _view.CurrentHunk
             If i < 0 OrElse i >= _view.Hunks.Count Then Return
@@ -787,7 +771,7 @@ Namespace Forms
             End If
             If _list.Count = 0 OrElse _old Is Nothing Then Return
             Dim en As FileEntry = Current
-            Text = "Compare · " & en.Name
+            Text = Loc.T("Compare · " & en.Name)
             _cardNew.Title = en.Name
 
             Dim oldText As String = ""
@@ -850,11 +834,12 @@ Namespace Forms
             If _list.Count = 0 Then Return
             Dim en As FileEntry = Current
             Dim it As CompareItem = _pair(en.Name)
-            Text = "Compare · " & en.Name
+            Text = Loc.T("Compare · " & en.Name)
 
             _lastOld = it.TextA
             _lastNew = it.TextB
             Dim res As DiffResult = DiffEngine.Compare(it.TextA, it.TextB, IgnoreOptions())
+            LocalizeData(res, en.TypeName)
             _view.Language = EffectiveLang(en.Name)
             _view.PreviewEnabled = IsPreviewType(en.TypeName)
             UpdateLangLabel(en.Name)
@@ -916,6 +901,16 @@ Namespace Forms
             Return Nothing
         End Function
 
+        ''' <summary>Ngôn ngữ Nhật: dịch chữ hiển thị của các dòng do XlsxReader sinh ra; giữ bản gốc trong _origRows cho Preview.</summary>
+        Private Sub LocalizeData(res As DiffResult, typeName As String)
+            _origRows = Nothing
+            If Not Loc.IsJa Then Return
+            If typeName <> XlsxReader.FormatType AndAlso typeName <> XlsxReader.ObjectsType AndAlso typeName <> XlsxReader.SheetsType AndAlso
+               typeName <> XlsxReader.NamesType AndAlso typeName <> XlsxReader.OtherType Then Return
+            _origRows = res.Rows.Select(Function(r) New DiffRow With {.Kind = r.Kind, .OldNo = r.OldNo, .NewNo = r.NewNo, .OldText = r.OldText, .NewText = r.NewText, .OldSegs = r.OldSegs, .NewSegs = r.NewSegs}).ToList()
+            DiffEngine.Retext(res, AddressOf Loc.TData)
+        End Sub
+
         Private Shared Function IsPreviewType(typeName As String) As Boolean
             Return typeName = XlsxReader.CellsType OrElse typeName = XlsxReader.FormatType OrElse typeName = XlsxReader.ObjectsType OrElse typeName = XlsxReader.SheetsType OrElse typeName = XlsxReader.NamesType OrElse typeName = FileEntry.LayoutTypeName
         End Function
@@ -929,7 +924,7 @@ Namespace Forms
             Dim start As Integer = -1
             For Each h As DiffHunk In _view.Hunks
                 If rowIndex >= h.First AndAlso rowIndex <= h.Last Then start = blocks.Count
-                blocks.Add(_view.Rows.Skip(h.First).Take(h.Last - h.First + 1).ToList())
+                blocks.Add(If(_origRows IsNot Nothing AndAlso _origRows.Count = _view.Rows.Count, _origRows, _view.Rows).Skip(h.First).Take(h.Last - h.First + 1).ToList())
             Next
             If start < 0 Then Return
             Dim nameA As String = IO.Path.GetFileName(_filePath)
@@ -1011,6 +1006,7 @@ Namespace Forms
             Dim en As FileEntry = Current
             Dim opt As DiffOptions = IgnoreOptions()
             Dim res As DiffResult = DiffEngine.Compare(_lastOld, _lastNew, opt)
+            LocalizeData(res, en.TypeName)
             Dim rf As New ReportFile With {
                 .Name = en.Name, .TypeName = en.TypeName, .Result = res, .Language = _langPick,
                 .LinesA = res.Rows.Where(Function(r) r.OldNo > 0).Count(), .LinesB = res.Rows.Where(Function(r) r.NewNo > 0).Count()

@@ -33,3 +33,4 @@
 - Preview (v1.25.0): đếm theo khối khác biệt như Compare (`DiffView.Hunks` → `PreviewForm(blocks)`); khối nhiều dòng vẽ/liệt kê đồng thời, tối đa 60 dòng đầu. Chưa kiểm chứng: khối rất dài; UserForm chọn theo dòng đầu của khối.
 - Preview (v1.26.0): nút "Preview" ở chân cửa sổ Compare, sau dòng chữ tên mục (`CompareForm._btnPreview`), mở khối đang chọn.
 - Preview (v1.27.0): `PreviewForm(..., valuesA, valuesB)` nhận text mục Giá trị cùng sheet để `PvFmtGrid` vẽ chữ thật; `FmtKeyName` đổi tên thành phần Định dạng. Chưa kiểm chứng: chưa áp định dạng số, chưa tính lại công thức.
+- v1.29.0: khi ngôn ngữ Nhật, `CompareForm.LocalizeData` dịch chữ hiển thị các dòng Định dạng/Đối tượng/Sheet/Tên vùng/Khác bằng `Loc.TData` (qua `DiffEngine.Retext`); Preview luôn dùng hàng gốc `_origRows`. Thanh trên: Preview, Xuất HTML, vạch ngăn, nhóm điều hướng file.

@@ -1,4 +1,4 @@
-﻿# Cài đặt, tone, ngôn ngữ, giao diện code
+# Cài đặt, tone, ngôn ngữ, giao diện code
 
 <!-- Chép nguyên văn từ CLAUDE.md cũ (bản sao lưu: docs/spec/_CLAUDE.md.bak). Không diễn đạt lại. -->
 
@@ -9,3 +9,5 @@
 - `Giao diện code`: màu chữ, màu nền, in đậm/nghiêng cho Văn bản thường, Từ khóa, Chú thích, Chuỗi, Số, Chỉ thị, và Nền khung code; font (mặc định Consolas) và cỡ chữ; khung xem trước. Màu nền các dòng khác biệt (sửa/thêm/xóa/đệm) cố định, không chỉnh.
 - Cửa sổ Compare tô màu cú pháp VBA bằng `VbaHighlighter` (từng dòng, không giữ trạng thái). Cài đặt có hiệu lực ở cửa sổ Compare mở sau khi lưu.
 - Chưa kiểm chứng: font tỉ lệ (không monospace) kết hợp in đậm/nghiêng có thể lệch bôi chọn, hiệu năng tô màu với file rất lớn.
+- v1.28.0: `Loc.EntryNames` dịch nhãn cuối tên mục Excel ("· Giá trị/Định dạng/Đối tượng"); RoundButton không được `Loc.Apply` dịch, phải gọi `Loc.T` khi tạo nút. Nội dung dòng do XlsxReader sinh (Cột, Hàng, Ô gộp...) chưa dịch.
+- v1.29.0: `Loc.TData` dịch nội dung dòng XlsxReader khi hiển thị (bảng tiền tố/từ khóa trong Loc.vb); thêm từ khóa mới vào XlsxReader thì thêm vào bảng này.

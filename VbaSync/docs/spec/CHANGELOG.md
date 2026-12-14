@@ -123,3 +123,20 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - Lỗi 1.26.0: vùng chứa dòng chữ + nút Preview (`_msgHost`, Panel Dock Fill) có kích thước mặc định 100 px nên hàng chân trang (AutoSize) dãn cao bất thường. Đặt chiều cao bằng chiều cao nút.
 - Nút Preview dùng kiểu `ButtonKind.Outline`, chữ đậm như nút "Xuất HTML".
 - Đã chụp thử: chân trang trở lại chiều cao cũ, nút cùng kiểu Xuất HTML.
+
+### v1.28.0 - Nút Preview lên thanh trên; rà soát tiếng Nhật cho Compare/Preview
+- Nút "Preview" chuyển từ chân trang lên thanh trên của cửa sổ Compare, đứng trước "Xuất HTML" (luôn hiện, mờ khi mục không có Preview hoặc không có khối khác biệt). Chân trang trở lại như cũ (dòng chữ chiếm cột giữa).
+- Tên mục Excel hiển thị theo ngôn ngữ: `Loc.TLine` có bước `EntryNames` đổi "[Sheet] tên · Giá trị / Định dạng / Đối tượng" thành "[シート] tên · 値 / 書式 / オブジェクト" (tên sheet giữ nguyên); thêm `[Workbook] Danh sách sheet`, `[Tên vùng]`, `[Khác] ...`.
+- Danh sách so sánh (`ComparePanel`) dịch cột tên và cột loại (`Loc.T`); tiêu đề cửa sổ Compare, tiêu đề "Khối x / n" của Preview dịch tên mục.
+- Nút của Preview (Trước, Sau, Đóng) qua `Loc.T` (RoundButton không được `Loc.Apply` dịch tự động); thêm khóa cho thẻ (giữa, ngoài khoảng, Danh sách, Số nguyên, Số thập phân, Ngày, Giờ, Độ dài chữ, Công thức tùy chỉnh, Bất kỳ giá trị).
+- Chưa dịch: nội dung dòng do `XlsxReader` sinh ra (Cột, Hàng, Ô gộp, rộng, viền, căn, bảo vệ...) hiển thị trong khung diff và trong bảng Preview; đây là dữ liệu so sánh nên chưa đổi, chờ quyết định.
+- Chưa kiểm chứng: chỉ chụp thử cửa sổ Compare/Preview với ngôn ngữ Nhật đặt trong bộ nhớ; chưa rà từng cửa sổ khác của ứng dụng.
+
+### v1.29.0 - Dịch nội dung các dòng so sánh Excel sang tiếng Nhật; vạch ngăn thanh trên Compare
+- Thanh trên của Compare: Preview ↔ Xuất HTML cách 12 px, sau Xuất HTML có vạch ngăn mảnh (18 px hai bên) rồi tới nhóm điều hướng file.
+- `Loc.TData` dịch khi hiển thị các dòng do `XlsxReader` sinh ra (Cột, Hàng, Ô gộp, rộng, cao, viền, căn, bảo vệ, Khung nhìn, In ấn, Bảo vệ sheet, Phiên âm, Liên kết, Kiểm tra dữ liệu, Ghi chú, Hình..., trạng thái sheet ẩn/hiện) khi ngôn ngữ là Nhật; chỉ áp cho loại Định dạng, Đối tượng, Sheet, Tên vùng, Khác.
+- `CompareForm.LocalizeData` dịch kết quả diff bằng `DiffEngine.Retext` (tính lại đoạn tô); dữ liệu so sánh và khóa không đổi. Bản gốc tiếng Việt giữ trong `_origRows` để Preview vẫn đọc được từ khóa; bảng thành phần và hộp văn bản của Preview dịch khi hiển thị. Xuất HTML dùng bản dịch.
+- Chưa dịch: giao diện .frx (`FrxLayout`), khung diff của file không phải Excel. Chưa kiểm chứng hết mọi mẫu dòng (chỉ chụp thử mục Định dạng của một file mẫu); phần còn lại chưa kiểm chứng với ngôn ngữ Nhật.
+
+### v1.29.1 - Chỉnh khoảng cách thanh trên Compare
+- Preview ↔ Xuất HTML 16 px; sau Xuất HTML: 16 px + vạch ngăn + 16 px rồi tới nhóm File trước / File 1 / 1 / File sau (trước đó 12 và 18 px). Chưa kiểm chứng ở độ rộng tối thiểu của cửa sổ.

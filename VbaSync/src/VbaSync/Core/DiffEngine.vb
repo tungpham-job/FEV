@@ -547,6 +547,19 @@ Namespace Core
             Next
         End Sub
 
+        ''' <summary>Đổi chữ hiển thị của từng dòng (vd. dịch sang tiếng Nhật), số dòng và loại hàng giữ nguyên; dòng Modified tính lại đoạn tô.</summary>
+        Public Shared Sub Retext(res As DiffResult, f As Func(Of String, String))
+            For Each row As DiffRow In res.Rows
+                If row.OldNo > 0 Then row.OldText = f(row.OldText)
+                If row.NewNo > 0 Then row.NewText = f(row.NewText)
+                If row.OldSegs IsNot Nothing AndAlso row.NewSegs IsNot Nothing Then
+                    Dim m As SideBySideDiffModel = New SideBySideDiffBuilder(New Differ()).BuildDiffModel(row.OldText, row.NewText, False)
+                    row.OldSegs = ToSegments(m.OldText.Lines(0))
+                    row.NewSegs = ToSegments(m.NewText.Lines(0))
+                End If
+            Next
+        End Sub
+
         Private Shared Function ToSegments(piece As DiffPiece) As List(Of DiffSegment)
             Dim segs As New List(Of DiffSegment)
             If piece.SubPieces Is Nothing OrElse piece.SubPieces.Count = 0 Then

@@ -85,10 +85,101 @@ Namespace Core
             Next
         End Sub
 
+        ' ---- Dòng nội dung do XlsxReader sinh ra (Cột, Hàng, Ô gộp, rộng, viền...): chỉ dịch khi hiển thị, không đổi dữ liệu so sánh ----
+        Private ReadOnly DataColRx As New Regex("^(Cột|Hàng) (\S+) : ", RegexOptions.Compiled)
+
+        Private ReadOnly DataLinePrefix As String()() = {
+            New String() {"Mặc định hàng/cột : ", "行/列の既定値 : "}, New String() {"Thuộc tính sheet : ", "シートのプロパティ : "},
+            New String() {"Khung nhìn : ", "表示設定 : "}, New String() {"In ấn : ", "印刷 : "},
+            New String() {"Bảo vệ sheet : ", "シート保護 : "}, New String() {"Phiên âm : ", "ふりがな : "},
+            New String() {"Bỏ qua cảnh báo lỗi : ", "エラーチェックの無視 : "}, New String() {"Liên kết : ", "ハイパーリンク : "},
+            New String() {"Kiểm tra dữ liệu : ", "入力規則 : "}, New String() {"Định dạng có điều kiện : ", "条件付き書式 : "},
+            New String() {"Bộ lọc : ", "フィルター : "}, New String() {"Sắp xếp : ", "並べ替え : "}, New String() {"Bảng : ", "テーブル : "},
+            New String() {"Ghi chú chuỗi ", "スレッドコメント "}, New String() {"Ghi chú ", "コメント "}, New String() {"Mở rộng (", "拡張 ("},
+            New String() {"Hình VML", "VMLオブジェクト"}, New String() {"Hình (không rõ loại)", "図形（種類不明）"}, New String() {"Hình """, "図形 """},
+            New String() {"Ô gộp ", "結合セル "}, New String() {"Phần khác: ", "その他の部分: "}}
+
+        Private ReadOnly DataExact As New Dictionary(Of String, String)(StringComparer.Ordinal) From {
+            {"ẩn", "非表示"}, {"hiện", "表示"}, {"ẩn sâu (veryHidden)", "完全非表示 (veryHidden)"}, {"thu gọn", "折りたたみ"}, {"phiên âm", "ふりがな"},
+            {"viền dày trên", "太い上罫線"}, {"viền dày dưới", "太い下罫線"}, {"tiền tố nháy đơn", "先頭のアポストロフィ"}}
+
+        Private ReadOnly DataPartPrefix As String()() = {
+            New String() {"rộng ", "幅 "}, New String() {"cao ", "高さ "}, New String() {"nhóm ", "グループ "},
+            New String() {"số dựng sẵn #", "数値書式 組み込み #"}, New String() {"số ", "数値書式 "},
+            New String() {"nền{", "塗りつぶし{"}, New String() {"viền{", "罫線{"}, New String() {"căn(", "配置("}, New String() {"bảo vệ(", "保護("},
+            New String() {"kiểu có tên ", "名前付きスタイル "}, New String() {"chữ định dạng riêng ", "リッチテキスト "},
+            New String() {"màu tab ", "シート見出しの色 "}, New String() {"thiết lập sheet (ngoài giá trị ô)", "シート設定（セルの値以外）"},
+            New String() {"thiết lập (ngoài danh sách sheet và tên vùng)", "設定（シート一覧と名前の定義以外）"},
+            New String() {"chi tiết ", "詳細 "}, New String() {"mã ", "コード "}, New String() {"phụ ", "補助 "}, New String() {"trường ", "フィールド "},
+            New String() {"dữ liệu ", "データ "}, New String() {"định dạng chữ ", "文字書式 "}}
+
+        Private ReadOnly DataInline As String()() = {
+            New String() {" mô tả ", " 説明 "}, New String() {" cỡ ", " サイズ "}, New String() {" chữ ", " 文字 "}, New String() {" liên kết ", " リンク "},
+            New String() {" ảnh ", " 画像 "}, New String() {" biểu đồ ", " グラフ "}, New String() {" tiêu đề ", " タイトル "},
+            New String() {" = liên kết ngoài ", " = 外部リンク "}, New String() {"(không đọc được)", "(読み取り不可)"}, New String() {", trả lời", ", 返信"},
+            New String() {", đã xong", ", 完了"}, New String() {"(người ", "(ユーザー "}, New String() {" (phần phụ)", "（補助部分）"}}
+
+        Private Function TDataPart(part As String, Optional depth As Integer = 0) As String
+            Dim ex As String = Nothing
+            If DataExact.TryGetValue(part, ex) Then Return ex
+            If part.StartsWith("kiểu ", StringComparison.Ordinal) AndAlso Not part.StartsWith("kiểu có tên ", StringComparison.Ordinal) Then
+                Return "スタイル " & TDataPart(part.Substring(5), depth + 1)
+            End If
+            For Each p As String() In DataPartPrefix
+                If part.StartsWith(p(0), StringComparison.Ordinal) Then Return p(1) & part.Substring(p(0).Length)
+            Next
+            If depth = 0 Then
+                Dim k As Integer = part.IndexOf(" : ", StringComparison.Ordinal)
+                If k > 0 AndAlso k < 60 Then Return part.Substring(0, k + 3) & TDataPart(part.Substring(k + 3), 1)
+            End If
+            Return part
+        End Function
+
+        ''' <summary>Dịch một dòng nội dung so sánh Excel (Định dạng/Đối tượng/Sheet/Tên vùng) sang tiếng Nhật khi giao diện là tiếng Nhật; ngôn ngữ khác trả nguyên.</summary>
+        Public Function TData(line As String) As String
+            If Not IsJa OrElse String.IsNullOrEmpty(line) Then Return line
+            Dim s As String = line
+            Dim m As System.Text.RegularExpressions.Match = DataColRx.Match(s)
+            If m.Success Then
+                s = If(m.Groups(1).Value = "Cột", "列 ", "行 ") & m.Groups(2).Value & " : " & s.Substring(m.Length)
+            Else
+                For Each p As String() In DataLinePrefix
+                    If s.StartsWith(p(0), StringComparison.Ordinal) Then s = p(1) & s.Substring(p(0).Length) : Exit For
+                Next
+            End If
+            Dim parts As String() = s.Split(New String() {" · "}, StringSplitOptions.None)
+            For i As Integer = 0 To parts.Length - 1
+                parts(i) = TDataPart(parts(i))
+            Next
+            s = String.Join(" · ", parts)
+            Dim segs As String() = s.Split(""""c)
+            For i As Integer = 0 To segs.Length - 1 Step 2
+                For Each p As String() In DataInline
+                    segs(i) = segs(i).Replace(p(0), p(1))
+                Next
+            Next
+            Return String.Join("""", segs)
+        End Function
+
+        ' Tên mục so sánh Excel: "[Sheet] tên · Giá trị / Định dạng / Đối tượng" (tên sheet giữ nguyên, chỉ dịch phần nhãn)
+        Private ReadOnly EntryRx As New Regex("\[Sheet\] (.+?) · (Giá trị|Định dạng|Đối tượng)(?= · |$)", RegexOptions.Compiled)
+
+        Private Function EntryNames(core As String) As String
+            If Not core.Contains("[Sheet] ") Then Return core
+            Return EntryRx.Replace(core, Function(m As System.Text.RegularExpressions.Match) As String
+                                             Dim lab As String = m.Groups(2).Value
+                                             lab = If(lab = "Giá trị", "値", If(lab = "Định dạng", "書式", "オブジェクト"))
+                                             Return "[シート] " & m.Groups(1).Value & " · " & lab
+                                         End Function)
+        End Function
+
         Private Function TLine(line As String) As String
             Dim core As String = line.Trim()
             If core.Length = 0 Then Return line
             Dim lead As String = line.Substring(0, line.Length - line.TrimStart().Length)
+            Dim pre As String = EntryNames(core)
+            Dim named As Boolean = Not String.Equals(pre, core, StringComparison.Ordinal)
+            core = pre
 
             Dim r As String = Match(core)
             If r Is Nothing AndAlso core.Contains(" · ") Then
@@ -102,7 +193,7 @@ Namespace Core
                 If any Then r = String.Join(" · ", parts)
             End If
             If r Is Nothing Then r = BySentence(core)
-            If r Is Nothing Then Return line
+            If r Is Nothing Then Return If(named, lead & core, line)
             Return lead & r
         End Function
 
@@ -554,6 +645,22 @@ Namespace Core
             Add("Khác biệt", "差分")
             Add("Hiện công thức", "数式を表示")
             Add("Chồng lớp", "重ね表示")
+            Add("[Workbook] Danh sách sheet", "[ブック] シート一覧")
+            Add("[Tên vùng]", "[名前の定義]")
+            Add("[Khác] Phần chưa đọc cụ thể", "[その他] 詳細未解析の部分")
+            Add("‹ Trước", "‹ 前へ")
+            Add("Đóng", "閉じる")
+            Add("giữa", "間")
+            Add("ngoài khoảng", "範囲外")
+            Add("Danh sách", "リスト")
+            Add("Số nguyên", "整数")
+            Add("Số thập phân", "小数点数")
+            Add("Ngày", "日付")
+            Add("Giờ", "時刻")
+            Add("Độ dài chữ", "文字列の長さ")
+            Add("Công thức tùy chỉnh", "ユーザー設定")
+            Add("Bất kỳ giá trị", "すべての値")
+            Add("Sau ›", "次へ ›")
             Add("Định dạng số", "数値の書式")
             Add("Phông chữ", "フォント")
             Add("Đường viền", "罫線")

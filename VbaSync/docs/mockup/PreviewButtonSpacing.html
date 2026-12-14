@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Mockup: khoảng cách nút Preview / Xuất HTML</title>
+<style>
+body{font-family:"Segoe UI",Arial,sans-serif;background:#e4e7ea;margin:20px;color:#1f2937;font-size:13px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:15px;margin:24px 0 4px;border-left:4px solid #1b7a4a;padding-left:8px}
+.note{font-size:12px;color:#5b6670;margin:0 0 8px;max-width:980px;line-height:1.55}
+.bar{width:960px;background:#f5f6f7;border:1px solid #cfd6d3;border-radius:6px;padding:12px 16px;display:flex;align-items:center;justify-content:flex-end}
+.btn{height:32px;line-height:30px;box-sizing:border-box;border:1.5px solid #166a3f;color:#166a3f;font-weight:700;border-radius:6px;padding:0 16px;background:#fff;white-space:nowrap}
+.btn.dis{opacity:.45}
+.nav{border:1px solid #c5cad3;color:#555;font-weight:400;border-radius:6px;padding:0 14px;height:32px;line-height:30px;box-sizing:border-box;background:#fff}
+.pos{font-weight:700;margin:0 12px;color:#333}
+.gap{display:inline-block;position:relative;height:32px}
+.gap i{position:absolute;left:0;right:0;top:36px;text-align:center;font:10.5px Consolas,monospace;color:#c0392b;border-top:1px solid #c0392b;font-style:normal;padding-top:1px}
+.sep{width:1px;height:22px;background:#bfc6cc;display:inline-block}
+.cur{background:#fff3c4;padding:1px 6px;border-radius:3px}
+table{border-collapse:collapse;background:#fff;font-size:12px;width:980px}td,th{border:1px solid #d5d9df;padding:4px 9px;text-align:left}th{background:#f1f3f5}
+.rec{color:#14653c;font-weight:700}
+</style></head><body>
+<h1>Khoảng cách giữa nút Preview và Xuất HTML</h1>
+<p class="note">Hiện tại: Preview ↔ Xuất HTML cách <b>8 px</b>, Xuất HTML ↔ ‹ File trước cách <b>13 px</b>. Các mockup dưới đây vẽ góc phải thanh trên của cửa sổ Compare, số đỏ là khoảng cách (px). Các nút cao 32 px như thật.</p>
+
+<h2>Hiện tại</h2>
+<div class="bar" style="padding-bottom:30px"><span class="btn dis">Preview</span><span class="gap" style="width:8px"><i>8</i></span><span class="btn">Xuất HTML</span><span class="gap" style="width:13px"><i>13</i></span><span class="nav">‹ File trước</span><span class="pos">File 1 / 1</span><span class="nav">File sau ›</span></div>
+
+<h2>Phương án A — dãn đều 16 px</h2>
+<p class="note">Cả hai khoảng giữa Preview, Xuất HTML và File trước đều 16 px. Gọn, đều, thay đổi ít nhất.</p>
+<div class="bar" style="padding-bottom:30px"><span class="btn dis">Preview</span><span class="gap" style="width:16px"><i>16</i></span><span class="btn">Xuất HTML</span><span class="gap" style="width:16px"><i>16</i></span><span class="nav">‹ File trước</span><span class="pos">File 1 / 1</span><span class="nav">File sau ›</span></div>
+
+<h2>Phương án B — dãn rộng 24 px giữa hai nút xanh</h2>
+<p class="note">Preview và Xuất HTML là hai nút hành động nên cách nhau rộng hơn (24 px), nhóm điều hướng file vẫn cách 16 px.</p>
+<div class="bar" style="padding-bottom:30px"><span class="btn dis">Preview</span><span class="gap" style="width:24px"><i>24</i></span><span class="btn">Xuất HTML</span><span class="gap" style="width:16px"><i>16</i></span><span class="nav">‹ File trước</span><span class="pos">File 1 / 1</span><span class="nav">File sau ›</span></div>
+
+<h2>Phương án C — thêm vạch ngăn giữa nhóm hành động và nhóm điều hướng file</h2>
+<p class="note">Preview và Xuất HTML cách 12 px, sau đó vạch ngăn mảnh, rồi nhóm File trước / File 1 / 1 / File sau. Phân nhóm rõ nhất, nhưng thêm một chi tiết trang trí.</p>
+<div class="bar" style="padding-bottom:30px"><span class="btn dis">Preview</span><span class="gap" style="width:12px"><i>12</i></span><span class="btn">Xuất HTML</span><span class="gap" style="width:18px"><i>18</i></span><span class="sep"></span><span class="gap" style="width:18px"><i>18</i></span><span class="nav">‹ File trước</span><span class="pos">File 1 / 1</span><span class="nav">File sau ›</span></div>
+
+<h2>So sánh nhanh</h2>
+<table><tr><th></th><th>A. Đều 16</th><th>B. Rộng 24 giữa hai nút</th><th>C. Có vạch ngăn</th></tr>
+<tr><th>Cách Preview ↔ Xuất HTML</th><td>16 px</td><td>24 px</td><td>12 px</td></tr>
+<tr><th>Cách Xuất HTML ↔ File trước</th><td>16 px</td><td>16 px</td><td>18 + vạch + 18 px</td></tr>
+<tr><th>Rộng thêm so với hiện tại</th><td>+11 px</td><td>+19 px</td><td>+48 px</td></tr>
+<tr><th>Ưu</th><td>Đơn giản, đều</td><td>Hai nút xanh tách rõ</td><td>Chia nhóm rõ ràng</td></tr>
+<tr><th>Nhược</th><td>Nhóm chưa tách rõ</td><td>Khoảng không đều</td><td>Tốn chỗ, thêm trang trí</td></tr></table>
+<p class="note" style="margin-top:8px">Cả ba đều không làm đổi chiều cao thanh. Khi cửa sổ thu hẹp, thanh phải rộng thêm đúng số px ở hàng "Rộng thêm"; chưa kiểm chứng ở độ rộng tối thiểu của cửa sổ Compare và tiếng Nhật (chữ nút dài hơn).</p>
+</body></html>
