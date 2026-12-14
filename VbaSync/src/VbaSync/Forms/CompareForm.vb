@@ -530,6 +530,7 @@ Namespace Forms
             t.Controls.Add(_view, 0, 0)
             t.Controls.Add(_nav, 1, 0)
             AddHandler _view.CurrentChanged, Sub() UpdateHunkInfo()
+            AddHandler _view.PreviewRequested, Sub(idx) ShowPreview(idx)
             AddHandler _view.Resize, Sub() AlignCards()
             AddHandler _nav.Resize, Sub() AlignCards()
             AddHandler _view.HandleCreated, Sub() AlignCards()
@@ -783,6 +784,7 @@ Namespace Forms
             _lastNew = newText
             Dim res As DiffResult = DiffEngine.Compare(oldText, newText, IgnoreOptions())
             _view.Language = EffectiveLang(en.Name)
+            _view.PreviewEnabled = IsPreviewType(en.TypeName)
             UpdateLangLabel(en.Name)
             _view.SetResult(res)
             _legMod.Count = res.ModifiedCount
@@ -816,6 +818,7 @@ Namespace Forms
             _lastNew = it.TextB
             Dim res As DiffResult = DiffEngine.Compare(it.TextA, it.TextB, IgnoreOptions())
             _view.Language = EffectiveLang(en.Name)
+            _view.PreviewEnabled = IsPreviewType(en.TypeName)
             UpdateLangLabel(en.Name)
             _view.SetResult(res)
             _legMod.Count = res.ModifiedCount
@@ -873,6 +876,27 @@ Namespace Forms
             Return Nothing
         End Function
 
+        Private Shared Function IsPreviewType(typeName As String) As Boolean
+            Return typeName = XlsxReader.CellsType OrElse typeName = XlsxReader.FormatType OrElse typeName = XlsxReader.ObjectsType OrElse typeName = XlsxReader.SheetsType OrElse typeName = XlsxReader.NamesType OrElse typeName = FileEntry.LayoutTypeName
+        End Function
+
+        ''' <summary>Mở cửa sổ Preview cho dòng khác biệt được bấm chuột phải (chỉ các dòng của sheet Excel và giao diện .frx).</summary>
+        Private Sub ShowPreview(rowIndex As Integer)
+            If _list.Count = 0 OrElse rowIndex < 0 OrElse rowIndex >= _view.Rows.Count Then Return
+            Dim en As FileEntry = Current
+            ' Preview đếm theo khối khác biệt, giống số 1 / N ở thanh điều hướng của Compare
+            Dim blocks As New List(Of List(Of DiffRow))()
+            Dim start As Integer = -1
+            For Each h As DiffHunk In _view.Hunks
+                If rowIndex >= h.First AndAlso rowIndex <= h.Last Then start = blocks.Count
+                blocks.Add(_view.Rows.Skip(h.First).Take(h.Last - h.First + 1).ToList())
+            Next
+            If start < 0 Then Return
+            Dim nameA As String = IO.Path.GetFileName(_filePath)
+            Dim nameB As String = If(_twoFile, IO.Path.GetFileName(_fileB), en.Name)
+            Dim pv As New PreviewForm(en.TypeName, en.Name, _lastOld, _lastNew, blocks, start, nameA, nameB)
+            pv.Show(Me)
+        End Sub
         Private Function EffectiveLang(fileName As String) As CodeLang
             Return If(_langPick.HasValue, _langPick.Value, CodeLexer.LangOf(fileName))
         End Function

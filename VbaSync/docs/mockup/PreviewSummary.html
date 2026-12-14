@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Tóm tắt chức năng Preview (v1.24.0)</title>
+<style>
+body{font-family:"Segoe UI",sans-serif;background:#e4e7ea;margin:20px;color:#1f2937;font-size:13px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:15px;margin:26px 0 4px;border-left:4px solid #1b7a4a;padding-left:8px}
+.note{font-size:12px;color:#5b6670;margin:0 0 8px;max-width:1000px;line-height:1.55}
+.flow{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.step{background:#fff;border:1px solid #cfd6d3;border-radius:6px;padding:6px 10px}.arrow{color:#1b7a4a;font-weight:700}
+.win{width:960px;background:#f5f6f7;border:1px solid #9aa3ad;border-radius:8px;box-shadow:0 3px 12px #0003;overflow:hidden;margin:8px 0}
+.tt{height:26px;background:#fff;border-bottom:1px solid #d5d9df;line-height:26px;padding:0 12px;font-size:12px}
+.panes{display:flex;gap:10px;padding:8px 12px}.pane{flex:1;background:#fff;border:1px solid #cfd6d3;border-radius:6px;padding:8px;min-height:110px}
+.cap{font-size:11.5px;color:#5b6670;margin-bottom:5px}
+table.g{border-collapse:collapse;font:12px Consolas,"MS Gothic",monospace;background:#fff}
+table.g td,table.g th{border:1px solid #d4d4d4;height:20px;min-width:54px;padding:0 5px}table.g th{background:#f0f0f0;color:#555;font-weight:400;min-width:24px}
+.add{background:#dcf5e6;outline:1px solid #1b9a55}.del{background:#fde4e4;outline:1px solid #d03030}.mod{background:#fff3c4;outline:1px solid #d9a400}
+.rng{outline:2px solid #f59e0b;outline-offset:-2px}
+.tab{border-collapse:collapse;background:#fff;font-size:12px;width:936px;margin:0 12px 8px}.tab td,.tab th{border:1px solid #d5d9df;padding:3px 8px;text-align:left}.tab th{background:#f1f3f5}
+.ft{padding:6px 12px;display:flex;justify-content:space-between;font-size:12px;color:#5b6670;border-top:1px solid #d5d9df;background:#fafbfb}
+.btn{border:1px solid #c5cad3;border-radius:6px;padding:2px 10px;background:#fff;color:#1f2937}.btn.g{border-color:#166a3f;color:#166a3f;font-weight:700}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:980px}
+.card{background:#fff;border:1px solid #cfd6d3;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.6}
+.card b{display:block;margin-bottom:2px}
+.nt{background:#ffffc8;border:1px solid #b8b060;padding:4px 8px;display:inline-block}
+.tabs{display:flex;gap:2px;border-bottom:2px solid #1b7a4a}.tabs span{padding:3px 10px;border:1px solid #bbb;border-bottom:0;background:#eee;font-size:12px}
+.box{position:relative;height:100px;background:#fafafa;border:1px solid #ccc;background-image:linear-gradient(#e8e8e8 1px,transparent 1px),linear-gradient(90deg,#e8e8e8 1px,transparent 1px);background-size:20px 20px}
+.box i{position:absolute;border:2px solid #1b6fd1;background:#1b6fd122}.box i.o{border:2px dashed #d03030;background:#d0303018}
+.sum td,.sum th{border:1px solid #d5d9df;padding:4px 9px;vertical-align:top}.sum{border-collapse:collapse;background:#fff;font-size:12px;width:980px}.sum th{background:#f1f3f5}
+.ok{color:#14653c;font-weight:700}.pt{color:#8a5a00;font-weight:700}.no{color:#8a1a1a;font-weight:700}
+.legend span{display:inline-block;padding:1px 8px;margin-right:6px;font-size:11.5px}
+</style></head><body>
+<h1>Tóm tắt chức năng Preview — VbaSync v1.24.0</h1>
+<p class="note">Preview cho thấy điểm khác nhau "như người dùng thấy trong Excel" thay vì đọc dòng chữ. Chỉ dùng cho file Excel và giao diện UserForm (.frx); không dùng cho code VBA, file text, CAD.</p>
+
+<h2>1. Cách mở</h2>
+<div class="flow"><div class="step">Tab Compare → mở file Cũ | Mới</div><span class="arrow">→</span><div class="step">Chọn dòng <b>có khác biệt</b> thuộc loại hỗ trợ</div><span class="arrow">→</span><div class="step">Chuột phải → <b>Preview…</b></div><span class="arrow">→</span><div class="step">Cửa sổ Preview: <span class="btn">‹ Trước</span> <span class="btn">Sau ›</span> duyệt các khác biệt</div></div>
+<p class="note">Nhấp đúp vẫn là chọn từ (không mở Preview). Bố cục cửa sổ luôn gồm: hai khung <b>A · Cũ | B · Mới</b> ở trên, <b>bảng thành phần khác nhau</b> ở dưới, dòng ghi chú giới hạn và nút Trước/Sau/Đóng.</p>
+
+<h2>2. Ô trong sheet <span class="ok">· Giá trị</span></h2>
+<div class="win"><div class="tt">Preview · [Sheet] 入力シート · Ô trong sheet</div>
+<div class="panes"><div class="pane"><div class="cap">A · Cũ · thanh công thức: <code>=SUM(B1:B3)</code></div><table class="g"><tr><th></th><th>A</th><th>B</th><th>C</th></tr><tr><th>1</th><td>10</td><td>20</td><td></td></tr><tr><th>2</th><td>5</td><td class="rng mod">100</td><td class="del">x</td></tr></table></div>
+<div class="pane"><div class="cap">B · Mới · thanh công thức: <code>=SUM(B1:B4)</code></div><table class="g"><tr><th></th><th>A</th><th>B</th><th>C</th></tr><tr><th>1</th><td>10</td><td>20</td><td class="add">new</td></tr><tr><th>2</th><td>5</td><td class="rng mod">150</td><td></td></tr></table></div></div>
+<div class="ft"><span>Lưới 5×9 quanh ô khác · ☐ Hiện công thức · màu: thêm / bỏ / đổi · bảng liệt kê các ô khác trong vùng</span><span></span></div></div>
+
+<h2>3. Định dạng và bố cục <span class="ok">· Định dạng</span></h2>
+<div class="win"><div class="tt">Preview · [Sheet] 初期画面 · Định dạng và bố cục</div>
+<div class="panes"><div class="pane"><div class="cap">A · Cũ — A1:C1</div><table class="g"><tr><th></th><th>A</th><th>B</th><th>C</th></tr><tr><th>1</th><td style="background:#ffe699">A1</td><td style="background:#ffe699">B1</td><td>C1</td></tr></table></div>
+<div class="pane"><div class="cap">B · Mới — A1:C1</div><table class="g"><tr><th></th><th>A</th><th>B</th><th>C</th></tr><tr><th>1</th><td style="background:#9dc3e6;font-weight:700;text-align:center;border:2px solid #000">A1</td><td style="background:#ffe699">B1</td><td>C1</td></tr></table></div></div>
+<table class="tab"><tr><th>Thành phần</th><th>Cũ</th><th>Mới</th></tr><tr><td>nền</td><td>FFE699</td><td>9DC3E6</td></tr><tr><td>font</td><td>thường</td><td>đậm</td></tr><tr><td>căn</td><td>—</td><td>giữa</td></tr></table>
+<div class="ft"><span>Vẽ: nền, viền, đậm/nghiêng/gạch chân, cỡ chữ, màu chữ, căn lề, ô gộp, độ rộng cột, chiều cao hàng · góc xanh = ô khác bên kia · chữ trong ô là địa chỉ ô</span><span></span></div></div>
+
+<h2>4. Đối tượng có neo ô: hình, nút, VML <span class="pt">· vẽ khung</span></h2>
+<div class="win"><div class="tt">Preview · [Sheet] 入力シート · Đối tượng · ☑ Chồng lớp</div>
+<div class="panes"><div class="pane"><div class="cap">Chồng lớp: Cũ nét đỏ đứt, Mới nét xanh liền</div><div class="box"><i class="o" style="left:60px;top:30px;width:120px;height:40px"></i><i style="left:90px;top:40px;width:120px;height:40px"></i></div></div></div>
+<div class="ft"><span>Vị trí theo neo ô (cột 64 px, hàng 20 px) · hình khác nét xám · chỉ khung chữ nhật · biểu đồ: ghi loại/tiêu đề/chuỗi ở ghi chú · ảnh: so mã băm</span><span></span></div></div>
+
+<h2>5. Giao diện UserForm <span class="ok">· .frx</span></h2>
+<div class="win"><div class="tt">Preview · UserForm1 · Giao diện (.frx)</div>
+<div class="panes"><div class="pane"><div class="cap">A · Cũ</div><div class="box" style="height:90px"><i style="left:10px;top:10px;width:90px;height:22px"></i><i style="left:10px;top:44px;width:70px;height:22px;border-color:#d03030"></i></div></div>
+<div class="pane"><div class="cap">B · Mới</div><div class="box" style="height:90px"><i style="left:10px;top:10px;width:90px;height:22px"></i><i style="left:30px;top:44px;width:70px;height:22px;border-color:#d03030"></i></div></div></div>
+<div class="ft"><span>Khung form + control theo Left/Top/Width/Height · Chồng lớp · bấm control ↔ chọn dòng bảng thuộc tính (và ngược lại)</span><span></span></div></div>
+
+<h2>6. Thẻ thông tin <span class="ok">· mới ở 1.24.0, dòng Đối tượng không neo, Danh sách sheet, Tên vùng</span></h2>
+<p class="note legend">Mỗi thẻ có lưới 5×5 quanh vùng (viền cam) + các mục khóa/giá trị: <span class="add">thêm</span><span class="del">bỏ</span><span class="mod">đổi</span></p>
+<div class="grid2">
+<div class="card"><b>Định dạng có điều kiện</b>Vùng A2:A12 · Quy tắc 1: giá trị ô &gt; 100 <span class="mod">→ &lt; 100</span><br>Ô mẫu: <span style="background:#ffc7ce;color:#9c0006;padding:0 6px">đúng điều kiện</span> · thang màu, thanh dữ liệu vẽ theo màu quy tắc</div>
+<div class="card"><b>Kiểm tra dữ liệu</b>Danh sách: A,B,<span class="del">C</span><span class="add">D</span> · thông báo nhập/lỗi<br>Thả xuống mẫu: A / B / <span class="del">C (bỏ)</span> / <span class="add">D (thêm)</span></div>
+<div class="card"><b>Ghi chú</b><span class="nt"><b>tác giả:</b>nội dung ghi chú</span><br>đổi nội dung → viền xanh + dòng "Nội dung ghi chú" trong bảng</div>
+<div class="card"><b>Liên kết</b><span style="color:#0563C1;text-decoration:underline">E6</span> · Đích: <span class="mod">example.com → example.org</span></div>
+<div class="card"><b>Bảng / Bộ lọc / Sắp xếp / Pivot</b>Vùng A1:<span class="mod">C12→D12</span> · cột Qty · Name · <span class="mod">Val→Val2</span> · kiểu bảng · khóa sắp xếp tăng/giảm</div>
+<div class="card"><b>Danh sách sheet</b><div class="tabs"><span>Second</span><span class="del" style="text-decoration:line-through">Data</span><span class="add">Data2</span><span class="add" style="opacity:.6">Extra (ẩn)</span></div>màu tab hiện đúng màu</div>
+<div class="card"><b>Tên vùng</b>Tên · phạm vi (Toàn workbook / Sheet) · tham chiếu <span class="mod">$AT$196 → $AX$200</span><br>vùng tham chiếu viền cam trên lưới</div>
+</div>
+
+<h2>7. Bảng tổng hợp: loại nào có gì</h2>
+<table class="sum"><tr><th>Đối tượng</th><th>Preview</th><th>Mức</th><th>Giới hạn (chưa kiểm chứng ghi rõ)</th></tr>
+<tr><td>Ô trong sheet</td><td>Hai lưới Cũ|Mới, thanh công thức, màu thêm/bỏ/đổi</td><td class="ok">Đầy đủ</td><td>Công thức mảng/chia sẻ chưa kiểm chứng</td></tr>
+<tr><td>Định dạng và bố cục</td><td>Lưới vẽ định dạng thật + bảng thành phần</td><td class="ok">Khá đầy đủ</td><td>Màu theme xấp xỉ; chữ trong ô là địa chỉ ô</td></tr>
+<tr><td>Hình / nút / VML có neo</td><td>Khung vị trí, Chồng lớp</td><td class="pt">Một phần</td><td>Cột 64 px / hàng 20 px cố định; chưa vẽ hình thật</td></tr>
+<tr><td>Biểu đồ, ảnh</td><td>Khung vị trí + ghi chú loại/tiêu đề/chuỗi</td><td class="pt">Một phần</td><td>Chưa vẽ lại biểu đồ, chưa hiện ảnh thật</td></tr>
+<tr><td>Giao diện UserForm (.frx)</td><td>Khung form + control, Chồng lớp, click ↔ bảng</td><td class="ok">Khá đầy đủ</td><td>Frame/MultiPage lồng nhau chưa kiểm chứng</td></tr>
+<tr><td>Định dạng có điều kiện, Kiểm tra dữ liệu, Ghi chú, Liên kết, Bảng, Bộ lọc, Sắp xếp, Pivot</td><td>Thẻ + lưới vùng</td><td class="ok">Có (1.24.0)</td><td>Điều kiện không tính trên giá trị ô thật; nguồn danh sách từ vùng khác chỉ ghi tên; icon set chỉ ghi tên; Pivot, ghi chú threaded chưa thử file thật</td></tr>
+<tr><td>Danh sách sheet, Tên vùng</td><td>Thanh tab / thẻ tham chiếu</td><td class="ok">Có (1.24.0)</td><td>—</td></tr>
+<tr><td>Code VBA, file text, CAD, phần "Khác"</td><td>Không có Preview</td><td class="no">Không</td><td>Cửa sổ Compare đã hiện khác biệt chữ</td></tr></table>
+
+<h2>8. Dự kiến làm sau (mục "chính xác hơn")</h2>
+<div class="flow"><div class="step">Vị trí hình theo độ rộng cột/chiều cao hàng thật</div><div class="step">Chữ thật trong ô ở Preview Định dạng</div><div class="step">Hiện ảnh thật cạnh nhau</div></div>
+<p class="note">Chưa kiểm chứng: chuột phải trong cửa sổ Compare thật, giao diện tiếng Nhật và chế độ tối của Preview.</p>
+</body></html>

@@ -63,6 +63,9 @@ Namespace Controls
         Private ReadOnly _menu As New ContextMenuStrip()
         Private ReadOnly _miCopy As New ToolStripMenuItem(Loc.T("Copy"))
         Private ReadOnly _miAll As New ToolStripMenuItem(Loc.T("Chọn tất cả"))
+        Private ReadOnly _miPreview As New ToolStripMenuItem(Loc.T("Preview…"))
+        Private ReadOnly _sepPreview As New ToolStripSeparator()
+        Private _menuRow As Integer = -1
         Private _rows As List(Of DiffRow) = New List(Of DiffRow)
         Private _oldSt As Dictionary(Of Integer, LexState)
         Private _newSt As Dictionary(Of Integer, LexState)
@@ -76,6 +79,8 @@ Namespace Controls
         Private _barW As Integer = -1
 
         Public Event CurrentChanged As EventHandler
+        ''' <summary>Người dùng chọn Preview trên một dòng khác biệt; tham số là chỉ số hàng thật trong Rows.</summary>
+        Public Event PreviewRequested(rowIndex As Integer)
         Public Event ViewScrolled As EventHandler
 
         Public Sub New()
@@ -92,9 +97,18 @@ Namespace Controls
             _menu.Font = New Font(Loc.FontName, 9.75F)
             _miCopy.ShortcutKeyDisplayString = "Ctrl+C"
             _miAll.ShortcutKeyDisplayString = "Ctrl+A"
+            _menu.Items.Add(_miPreview)
+            _menu.Items.Add(_sepPreview)
             _menu.Items.Add(_miCopy)
             _menu.Items.Add(_miAll)
-            AddHandler _menu.Opening, Sub() _miCopy.Enabled = SelectedText().Length > 0
+            AddHandler _menu.Opening, Sub()
+                                          _miCopy.Enabled = SelectedText().Length > 0
+                                          Dim canPrev As Boolean = PreviewEnabled AndAlso _menuRow >= 0 AndAlso _menuRow < _rows.Count AndAlso _rows(_menuRow).Kind <> RowKind.Same
+                                          _miPreview.Visible = PreviewEnabled
+                                          _sepPreview.Visible = PreviewEnabled
+                                          _miPreview.Enabled = canPrev
+                                      End Sub
+            AddHandler _miPreview.Click, Sub() RaiseEvent PreviewRequested(_menuRow)
             AddHandler _miCopy.Click, Sub() CopySelection()
             AddHandler _miAll.Click, Sub() SelectAll(_lastSide)
             ContextMenuStrip = _menu
@@ -172,6 +186,13 @@ Namespace Controls
             End Get
         End Property
 
+        ''' <summary>Các khối khác biệt (đoạn liền nhau gồm các dòng không giống nhau), dùng cho Preview.</summary>
+        Public ReadOnly Property Hunks As List(Of DiffHunk)
+            Get
+                Return _hunks
+            End Get
+        End Property
+
         Public ReadOnly Property HunkCount As Integer
             Get
                 Return _hunks.Count
@@ -186,6 +207,10 @@ Namespace Controls
 
         ''' <summary>Ngôn ngữ tô màu code, mặc định VBA; CompareForm đặt theo đuôi file đang xem.</summary>
         Public Property Language As CodeLang = CodeLang.Vba
+
+        ''' <summary>Cho phép mục Preview trong menu chuột phải (CompareForm bật theo loại file đang xem).</summary>
+        Public Property PreviewEnabled As Boolean
+
 
         Public Property OnlyDiff As Boolean
             Get
@@ -424,6 +449,7 @@ Namespace Controls
             Dim side As Integer = If(e.Y > HeaderH, PaneAt(e.X), -1)
             If side >= 0 AndAlso _vis.Count > 0 Then
                 _lastSide = side
+                If e.Button = MouseButtons.Right Then _menuRow = RowAt(e.Y)
                 If e.Button = MouseButtons.Left Then
                     Dim row As Integer = RowAt(e.Y)
                     Dim col As Integer = ColAt(side, row, e.X)

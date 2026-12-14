@@ -1,0 +1,1266 @@
+﻿Imports System.Drawing
+Imports System.Text.RegularExpressions
+Imports System.Windows.Forms
+Imports VbaSync.Controls
+Imports VbaSync.Core
+
+Namespace Forms
+
+    ''' <summary>
+    ''' Cửa sổ Preview điểm khác biệt (chuột phải trên dòng khác biệt của cửa sổ Compare). Dựng từ chính văn bản so sánh đã đọc, không mở Excel và không đọc lại file.
+    ''' Ô trong sheet: vẽ lưới quanh ô khác. Giao diện UserForm (.frx): vẽ khung form Cũ | Mới hoặc chồng lớp, bấm control chọn dòng bảng và ngược lại.
+    ''' Định dạng, Đối tượng và các loại khác: bảng thuộc tính khác nhau của dòng đang xem (chưa vẽ).
+    ''' </summary>
+    Public Class PreviewForm
+        Inherits Form
+
+        Private Const Blue As String = "#1B6FD1"
+        Private Const Red As String = "#D03030"
+        Private Const Grn As String = "#1B9A55"
+
+        Private ReadOnly _typeName As String
+        Private ReadOnly _entryName As String
+        Private ReadOnly _textA As String
+        Private ReadOnly _textB As String
+        Private ReadOnly _rows As List(Of List(Of DiffRow))
+        Private _index As Integer
+        Private ReadOnly _linesA As String()
+        Private ReadOnly _linesB As String()
+
+        Private _kind As Integer ' 1 ô, 2 giao diện, 0 các loại khác
+        Private _cellsA As Dictionary(Of Long, PvCell)
+        Private _cellsB As Dictionary(Of Long, PvCell)
+        Private _ctlsA As List(Of PvCtl)
+        Private _ctlsB As List(Of PvCtl)
+        Private _formA As SizeF
+        Private _formB As SizeF
+        Private _fmtA As PvSheetFmt
+        Private _fmtB As PvSheetFmt
+        Private _shapesA As List(Of PvShape)
+        Private _shapesB As List(Of PvShape)
+        Private _fgA As PvFmtGrid
+        Private _fgB As PvFmtGrid
+        Private _scA As PvShapeCanvas
+        Private _scB As PvShapeCanvas
+        Private _cvA As PvCardView
+        Private _cvB As PvCardView
+
+        Private _title As Label
+        Private _gridA As PvCellGrid
+        Private _gridB As PvCellGrid
+        Private _canvA As PvFormCanvas
+        Private _canvB As PvFormCanvas
+        Private _boxA As TextBox
+        Private _boxB As TextBox
+        Private _capA As Label
+        Private _capB As Label
+        Private _list As ListView
+        Private _btnPrev As RoundButton
+        Private _btnNext As RoundButton
+        Private _btnClose As RoundButton
+        Private _chkFormula As CheckBox
+        Private _chkOverlay As CheckBox
+        Private _note As Label
+        Private _loading As Boolean
+
+        Public Sub New(typeName As String, entryName As String, textA As String, textB As String,
+                       diffBlocks As List(Of List(Of DiffRow)), startIndex As Integer, nameA As String, nameB As String)
+            _typeName = typeName
+            _entryName = entryName
+            _textA = If(textA, "")
+            _textB = If(textB, "")
+            _rows = diffBlocks
+            _index = Math.Max(0, Math.Min(startIndex, diffBlocks.Count - 1))
+            _linesA = SplitLines(_textA)
+            _linesB = SplitLines(_textB)
+
+            Text = "Preview · " & entryName
+            Icon = AppIcon.Load()
+            AutoScaleMode = AutoScaleMode.None
+            Font = New Font(Loc.FontName, 9.75F)
+            BackColor = Palette.Bg
+            ForeColor = Palette.Ink
+            ClientSize = New Size(1040, 700)
+            MinimumSize = New Size(760, 520)
+            StartPosition = FormStartPosition.CenterParent
+            ShowInTaskbar = False
+
+            If typeName = XlsxReader.CellsType Then
+                _kind = 1
+                _cellsA = ParseCells(_linesA)
+                _cellsB = ParseCells(_linesB)
+            ElseIf typeName = XlsxReader.FormatType Then
+                _kind = 3
+                _fmtA = PvSheetFmt.Parse(_linesA)
+                _fmtB = PvSheetFmt.Parse(_linesB)
+            ElseIf typeName = XlsxReader.ObjectsType Then
+                _kind = 4
+                _shapesA = ParseShapes(_linesA)
+                _shapesB = ParseShapes(_linesB)
+            ElseIf typeName = XlsxReader.SheetsType OrElse typeName = XlsxReader.NamesType Then
+                _kind = 5
+            ElseIf typeName = FileEntry.LayoutTypeName Then
+                _kind = 2
+                _ctlsA = ParseCtls(_linesA, _formA)
+                _ctlsB = ParseCtls(_linesB, _formB)
+            End If
+
+            BuildUi(nameA, nameB)
+            Loc.Apply(Me)
+            Palette.Skin(Me)
+            ShowCurrent()
+        End Sub
+
+#Region "Đọc văn bản"
+
+        Private Shared Function SplitLines(t As String) As String()
+            Return t.Replace(vbCr, "").Split(New Char() {ControlChars.Lf})
+        End Function
+
+        Private Shared ReadOnly CellRx As New Regex("^([A-Z]{1,3})(\d+) = (.*)$", RegexOptions.Compiled)
+
+        Private Shared Function ColNum(s As String) As Integer
+            Dim n As Integer = 0
+            For Each ch As Char In s
+                n = n * 26 + (Asc(ch) - 64)
+            Next
+            Return n
+        End Function
+
+        Private Shared Function ColName(n As Integer) As String
+            Dim s As String = ""
+            While n > 0
+                Dim m As Integer = (n - 1) Mod 26
+                s = Chr(65 + m) & s
+                n = (n - 1) \ 26
+            End While
+            Return s
+        End Function
+
+        Private Shared Function CellKey(col As Integer, row As Integer) As Long
+            Return CLng(row) * 100000L + col
+        End Function
+
+        Private Shared Function TryCell(line As String, ByRef col As Integer, ByRef row As Integer, ByRef info As PvCell) As Boolean
+            Dim m As Match = CellRx.Match(If(line, ""))
+            If Not m.Success Then Return False
+            col = ColNum(m.Groups(1).Value)
+            row = CInt(m.Groups(2).Value)
+            Dim rest As String = m.Groups(3).Value
+            Dim formula As String = ""
+            Dim idx As Integer = rest.LastIndexOf("   [", StringComparison.Ordinal)
+            If idx >= 0 AndAlso rest.EndsWith("]", StringComparison.Ordinal) Then
+                formula = rest.Substring(idx + 4, rest.Length - idx - 5)
+                rest = rest.Substring(0, idx)
+            End If
+            info = New PvCell With {.Value = rest, .Formula = formula}
+            Return True
+        End Function
+
+        Private Shared Function ParseCells(lines As String()) As Dictionary(Of Long, PvCell)
+            Dim d As New Dictionary(Of Long, PvCell)
+            For Each ln As String In lines
+                Dim c, r As Integer
+                Dim info As PvCell = Nothing
+                If TryCell(ln, c, r, info) Then d(CellKey(c, r)) = info
+            Next
+            Return d
+        End Function
+
+        Private Shared Function ParseShapes(lines As String()) As List(Of PvShape)
+            Dim res As New List(Of PvShape)
+            For Each ln As String In lines
+                Dim sh As PvShape = Nothing
+                If PvShape.TryParse(ln, sh) Then res.Add(sh)
+            Next
+            Return res
+        End Function
+
+        Private Shared ReadOnly HeadRx As New Regex("^\[([^\]]+)\] (.+)$", RegexOptions.Compiled)
+        Private Shared ReadOnly PropRx As New Regex("^\s+(\S.*?) = (.*)$", RegexOptions.Compiled)
+
+        Private Shared Function ParseCtls(lines As String(), ByRef form As SizeF) As List(Of PvCtl)
+            Dim res As New List(Of PvCtl)
+            Dim cur As PvCtl = Nothing
+            For i As Integer = 0 To lines.Length - 1
+                Dim ln As String = lines(i)
+                Dim hm As Match = HeadRx.Match(ln)
+                If hm.Success AndAlso Not ln.StartsWith(" ", StringComparison.Ordinal) Then
+                    cur = New PvCtl With {.Kind = hm.Groups(1).Value, .Path = hm.Groups(2).Value, .Line = i + 1}
+                    res.Add(cur)
+                ElseIf cur IsNot Nothing Then
+                    Dim pm As Match = PropRx.Match(ln)
+                    If pm.Success Then
+                        cur.Props(pm.Groups(1).Value) = pm.Groups(2).Value
+                        cur.Order.Add(pm.Groups(1).Value)
+                    End If
+                End If
+            Next
+            form = New SizeF(0, 0)
+            For Each c As PvCtl In res
+                Dim parts As String() = c.Path.Split(New String() {" > "}, StringSplitOptions.None)
+                c.Name = parts(parts.Length - 1)
+                c.Depth = parts.Length - 1
+                If c.Kind = "Form" Then
+                    form = New SizeF(NumOf(c, "InsideWidth"), NumOf(c, "InsideHeight"))
+                End If
+            Next
+            ' Tọa độ tuyệt đối: cộng Left/Top của các control cha (Frame, MultiPage...), chưa kiểm chứng với mọi loại control cha
+            Dim byPath As New Dictionary(Of String, PvCtl)(StringComparer.Ordinal)
+            For Each c As PvCtl In res
+                byPath(c.Path) = c
+            Next
+            For Each c As PvCtl In res
+                If c.Kind = "Form" OrElse Not c.Props.ContainsKey("Left") Then Continue For
+                Dim x As Single = NumOf(c, "Left")
+                Dim y As Single = NumOf(c, "Top")
+                Dim p As String = c.Path
+                Do
+                    Dim cut As Integer = p.LastIndexOf(" > ", StringComparison.Ordinal)
+                    If cut < 0 Then Exit Do
+                    p = p.Substring(0, cut)
+                    Dim parent As PvCtl = Nothing
+                    If byPath.TryGetValue(p, parent) AndAlso parent.Kind <> "Form" AndAlso parent.Props.ContainsKey("Left") Then
+                        x += NumOf(parent, "Left")
+                        y += NumOf(parent, "Top")
+                    End If
+                Loop
+                c.Rect = New RectangleF(x, y, NumOf(c, "Width"), NumOf(c, "Height"))
+                c.HasRect = True
+            Next
+            If form.Width <= 0 Then
+                Dim mx As Single = 0
+                Dim my As Single = 0
+                For Each c As PvCtl In res
+                    If c.HasRect Then
+                        mx = Math.Max(mx, c.Rect.Right)
+                        my = Math.Max(my, c.Rect.Bottom)
+                    End If
+                Next
+                form = New SizeF(mx + 12, my + 12)
+            End If
+            Return res
+        End Function
+
+        Private Shared Function NumOf(c As PvCtl, key As String) As Single
+            Dim s As String = Nothing
+            Dim v As Double
+            If c.Props.TryGetValue(key, s) AndAlso Double.TryParse(s, Globalization.NumberStyles.Float, Globalization.CultureInfo.InvariantCulture, v) Then Return CSng(v)
+            Return 0
+        End Function
+
+        Private Shared Function Unquote(s As String) As String
+            If s IsNot Nothing AndAlso s.Length >= 2 AndAlso s.StartsWith("""", StringComparison.Ordinal) AndAlso s.EndsWith("""", StringComparison.Ordinal) Then Return s.Substring(1, s.Length - 2)
+            Return If(s, "")
+        End Function
+
+#End Region
+
+#Region "Dựng giao diện"
+
+        Private Shared Function NewButton(text As String, Optional kind As ButtonKind = ButtonKind.Normal, Optional bold As Boolean = False) As RoundButton
+            Dim b As New RoundButton() With {.Text = text, .Kind = kind, .BoldText = bold}
+            b.Size = b.GetPreferredSize(Size.Empty)
+            b.Width = Math.Max(b.Width, 90)
+            Return b
+        End Function
+
+        Private Shared Function NewLabel(text As String, color As Color, Optional bold As Boolean = False) As Label
+            Return New Label() With {.Text = text, .ForeColor = color, .AutoSize = True, .BackColor = Color.Transparent,
+                                     .Font = New Font(Loc.FontName, 9.75F, If(bold, FontStyle.Bold, FontStyle.Regular))}
+        End Function
+
+        Private Sub BuildUi(nameA As String, nameB As String)
+            Padding = New Padding(14, 10, 14, 10)
+
+            ' Hàng đầu: tiêu đề và tùy chọn
+            Dim top As New Panel() With {.Dock = DockStyle.Top, .Height = 34, .BackColor = Color.Transparent}
+            _title = NewLabel("", Palette.Ink, True)
+            _title.Location = New Point(0, 6)
+            top.Controls.Add(_title)
+            Dim opt As New FlowLayoutPanel() With {.Dock = DockStyle.Right, .AutoSize = True, .FlowDirection = FlowDirection.LeftToRight, .BackColor = Color.Transparent}
+            If _kind = 1 Then
+                _chkFormula = New CheckBox() With {.Text = Loc.T("Hiện công thức"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(0, 6, 0, 0)}
+                AddHandler _chkFormula.CheckedChanged, Sub() ShowCurrent()
+                opt.Controls.Add(_chkFormula)
+            ElseIf _kind = 2 OrElse _kind = 4 Then
+                _chkOverlay = New CheckBox() With {.Text = Loc.T("Chồng lớp"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(0, 6, 0, 0)}
+                AddHandler _chkOverlay.CheckedChanged, Sub() ApplyOverlayMode()
+                opt.Controls.Add(_chkOverlay)
+            End If
+            top.Controls.Add(opt)
+
+            ' Hàng cuối: ghi chú và nút
+            Dim bottom As New Panel() With {.Dock = DockStyle.Bottom, .Height = 44, .BackColor = Color.Transparent}
+            _btnClose = NewButton("Đóng", ButtonKind.Green, True)
+            _btnNext = NewButton("Sau ›")
+            _btnPrev = NewButton("‹ Trước")
+            _btnClose.Location = New Point(bottom.Width - _btnClose.Width, 6) : _btnClose.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            _btnNext.Location = New Point(_btnClose.Left - _btnNext.Width - 8, 6) : _btnNext.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            _btnPrev.Location = New Point(_btnNext.Left - _btnPrev.Width - 8, 6) : _btnPrev.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            _note = NewLabel("", Palette.Muted)
+            _note.Font = New Font(Loc.FontName, 9.0F)
+            _note.Location = New Point(0, 14)
+            _note.MaximumSize = New Size(520, 0)
+            bottom.Controls.AddRange(New Control() {_note, _btnPrev, _btnNext, _btnClose})
+            AddHandler _btnClose.Click, Sub() Close()
+            AddHandler _btnNext.Click, Sub() MoveIndex(1)
+            AddHandler _btnPrev.Click, Sub() MoveIndex(-1)
+            CancelButton = Nothing
+
+            ' Bảng thuộc tính khác nhau
+            _list = New ListView() With {
+                .Dock = DockStyle.Bottom, .Height = 210, .View = View.Details, .FullRowSelect = True, .HideSelection = False, .MultiSelect = False,
+                .GridLines = True, .BorderStyle = BorderStyle.FixedSingle, .BackColor = Palette.Surface, .ForeColor = Palette.Ink,
+                .Font = New Font(Loc.FontName, 9.75F)
+            }
+            Palette.SkinNative(_list)
+
+            ' Hai khung Cũ | Mới
+            Dim panes As New TableLayoutPanel() With {.Dock = DockStyle.Fill, .ColumnCount = 2, .RowCount = 1, .BackColor = Color.Transparent, .Padding = New Padding(0, 0, 0, 10)}
+            panes.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50))
+            panes.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50))
+            panes.Controls.Add(BuildPane(True, nameA), 0, 0)
+            panes.Controls.Add(BuildPane(False, nameB), 1, 0)
+
+            Controls.Add(panes)
+            Controls.Add(_list)
+            Controls.Add(bottom)
+            Controls.Add(top)
+            panes.BringToFront()
+            AddHandler _list.SelectedIndexChanged, Sub() OnListSelected()
+            If _kind = 2 Then
+                AddHandler _canvA.SelectionChanged, Sub(s, e) OnCanvasSelected(_canvA.SelectedPath)
+                AddHandler _canvB.SelectionChanged, Sub(s, e) OnCanvasSelected(_canvB.SelectedPath)
+            End If
+        End Sub
+
+        Private Function BuildPane(isOld As Boolean, fileName As String) As Control
+            Dim p As New Panel() With {.Dock = DockStyle.Fill, .BackColor = Palette.Surface, .Padding = New Padding(8), .Margin = New Padding(If(isOld, 0, 6), 0, If(isOld, 6, 0), 0)}
+            Dim cap As Label = NewLabel(If(isOld, Loc.T("A · Cũ"), Loc.T("B · Mới")) & " — " & fileName, Palette.Muted)
+            cap.Font = New Font(Loc.FontName, 9.0F)
+            cap.Dock = DockStyle.Top
+            cap.AutoSize = False
+            cap.Height = 22
+            If isOld Then _capA = cap Else _capB = cap
+            Dim body As Control
+            Dim extra As Control = Nothing
+            Select Case _kind
+                Case 1
+                    Dim g As New PvCellGrid() With {.Dock = DockStyle.Fill, .IsOld = isOld}
+                    If isOld Then _gridA = g Else _gridB = g
+                    body = g
+                Case 3
+                    Dim fg As New PvFmtGrid() With {.Dock = DockStyle.Fill, .IsOld = isOld}
+                    If isOld Then _fgA = fg Else _fgB = fg
+                    body = fg
+                Case 4
+                    Dim sc As New PvShapeCanvas() With {.Dock = DockStyle.Fill, .IsOld = isOld}
+                    If isOld Then _scA = sc Else _scB = sc
+                    body = sc
+                    Dim cv4 As New PvCardView() With {.Dock = DockStyle.Fill, .IsOld = isOld, .Visible = False}
+                    If isOld Then _cvA = cv4 Else _cvB = cv4
+                    extra = cv4
+                Case 5
+                    Dim cv As New PvCardView() With {.Dock = DockStyle.Fill, .IsOld = isOld}
+                    If isOld Then _cvA = cv Else _cvB = cv
+                    body = cv
+                Case 2
+                    Dim c As New PvFormCanvas() With {.Dock = DockStyle.Fill, .IsOld = isOld}
+                    If isOld Then _canvA = c Else _canvB = c
+                    body = c
+                Case Else
+                    Dim t As New TextBox() With {.Dock = DockStyle.Fill, .Multiline = True, .ReadOnly = True, .ScrollBars = ScrollBars.Vertical,
+                                                 .BorderStyle = BorderStyle.None, .BackColor = Palette.Surface, .ForeColor = Palette.Ink,
+                                                 .Font = New Font(AppSettings.Current.FontName, CSng(AppSettings.Current.FontSize))}
+                    If isOld Then _boxA = t Else _boxB = t
+                    body = t
+            End Select
+            p.Controls.Add(body)
+            If extra IsNot Nothing Then p.Controls.Add(extra)
+            p.Controls.Add(cap)
+            cap.SendToBack()
+            body.BringToFront()
+            If extra IsNot Nothing Then extra.BringToFront()
+            Return p
+        End Function
+
+        Private Sub ApplyOverlayMode()
+            If _kind <> 2 AndAlso _kind <> 4 Then Return
+            Dim ov As Boolean = _chkOverlay.Checked
+            If _kind = 4 Then
+                _scB.Parent.Visible = Not ov
+                Dim tb4 As TableLayoutPanel = TryCast(_scA.Parent.Parent, TableLayoutPanel)
+                If tb4 IsNot Nothing Then tb4.SetColumnSpan(_scA.Parent, If(ov, 2, 1))
+                If Not _loading Then ShowCurrent()
+                Return
+            End If
+            _canvA.Overlay = ov
+            _canvB.Parent.Visible = Not ov
+            Dim tbl As TableLayoutPanel = TryCast(_canvA.Parent.Parent, TableLayoutPanel)
+            If tbl IsNot Nothing Then
+                tbl.SetColumnSpan(_canvA.Parent, If(ov, 2, 1))
+            End If
+            _capA.Text = If(ov, Loc.T("Chồng lớp: Cũ nét đỏ đứt, Mới nét xanh liền"), Loc.T("A · Cũ") & " — " & Fmt(_formA))
+            _canvA.Invalidate()
+        End Sub
+
+#End Region
+
+#Region "Hiển thị"
+
+        Private Sub MoveIndex(delta As Integer)
+            Dim n As Integer = _index + delta
+            If n < 0 OrElse n >= _rows.Count Then Return
+            _index = n
+            ShowCurrent()
+        End Sub
+
+        Private Function CurRow() As DiffRow
+            Return _rows(_index)(0)
+        End Function
+
+        ''' <summary>Các dòng của khối khác biệt đang xem (giống một khối ở Compare); tối đa 60 dòng đầu được vẽ.</summary>
+        Private Function CurRows() As List(Of DiffRow)
+            Dim all As List(Of DiffRow) = _rows(_index)
+            Return If(all.Count > 60, all.Take(60).ToList(), all)
+        End Function
+
+        Private Sub ShowCurrent()
+            If _rows.Count = 0 Then Return
+            _loading = True
+            Try
+                _title.Text = Loc.T("Khối") & " " & (_index + 1) & " / " & _rows.Count & If(_rows(_index).Count > 1, " · " & _rows(_index).Count & " " & Loc.T("dòng"), "") & " · " & _entryName
+                _btnPrev.Enabled = _index > 0
+                _btnNext.Enabled = _index < _rows.Count - 1
+                Select Case _kind
+                    Case 1 : ShowCells()
+                    Case 2 : ShowLayout()
+                    Case 3 : ShowFormat()
+                    Case 4 : ShowShapes()
+                    Case 5 : ShowCards()
+                    Case Else : ShowPieces()
+                End Select
+            Finally
+                _loading = False
+            End Try
+        End Sub
+
+        Private Shared Sub SetCols(lv As ListView, ParamArray cols As String())
+            lv.Columns.Clear()
+            For Each c As String In cols
+                lv.Columns.Add(Loc.T(c), 150)
+            Next
+        End Sub
+
+        Private Shared Sub FitCols(lv As ListView, ParamArray weights As Integer())
+            Dim w As Integer = Math.Max(200, lv.ClientSize.Width - 4)
+            Dim sum As Integer = 0
+            For Each x As Integer In weights
+                sum += x
+            Next
+            For i As Integer = 0 To Math.Min(weights.Length, lv.Columns.Count) - 1
+                lv.Columns(i).Width = w * weights(i) \ sum
+            Next
+        End Sub
+
+        ' ---------- Ô trong sheet ----------
+        Private Sub ShowCells()
+            Dim r As DiffRow = CurRow()
+            Dim c, rw As Integer
+            Dim info As PvCell = Nothing
+            If Not (TryCell(If(r.OldText, ""), c, rw, info) OrElse TryCell(If(r.NewText, ""), c, rw, info)) Then
+                c = 1 : rw = 1
+            End If
+            Dim c0 As Integer = Math.Max(1, c - 2)
+            Dim r0 As Integer = Math.Max(1, rw - 3)
+            For Each g As PvCellGrid In {_gridA, _gridB}
+                g.C0 = c0 : g.R0 = r0 : g.Cols = 5 : g.Rows = 9
+                g.FocusCol = c : g.FocusRow = rw
+                g.Own = If(g.IsOld, _cellsA, _cellsB)
+                g.Other = If(g.IsOld, _cellsB, _cellsA)
+                g.ShowFormula = _chkFormula.Checked
+                g.Invalidate()
+            Next
+            _capA.Text = Loc.T("A · Cũ") & " — " & ColName(c) & rw
+            _capB.Text = Loc.T("B · Mới") & " — " & ColName(c) & rw
+
+            SetCols(_list, "Ô", "Cũ", "Mới", "Loại")
+            _list.Items.Clear()
+            Dim keys As New SortedSet(Of Long)
+            For Each br As DiffRow In CurRows()
+                Dim bc, brw As Integer
+                Dim bi As PvCell = Nothing
+                If br.OldNo > 0 AndAlso TryCell(If(br.OldText, ""), bc, brw, bi) Then keys.Add(CellKey(bc, brw))
+                If br.NewNo > 0 AndAlso TryCell(If(br.NewText, ""), bc, brw, bi) Then keys.Add(CellKey(bc, brw))
+            Next
+            For Each k As Long In keys
+                Dim kc As Integer = CInt(k Mod 100000L)
+                Dim kr As Integer = CInt(k \ 100000L)
+                Dim a As PvCell = Nothing
+                Dim b As PvCell = Nothing
+                _cellsA.TryGetValue(k, a)
+                _cellsB.TryGetValue(k, b)
+                If a IsNot Nothing AndAlso b IsNot Nothing AndAlso a.Value = b.Value AndAlso a.Formula = b.Formula Then Continue For
+                Dim kind As String = If(a Is Nothing, "Thêm", If(b Is Nothing, "Xóa", "Sửa"))
+                _list.Items.Add(New ListViewItem(New String() {ColName(kc) & kr, CellText(a), CellText(b), Loc.T(kind)}))
+            Next
+            FitCols(_list, 1, 4, 4, 1)
+            _note.Text = Loc.T("Giá trị tính sẵn lưu trong file; Preview không tính lại công thức")
+        End Sub
+
+        Private Shared Function CellText(c As PvCell) As String
+            If c Is Nothing Then Return Loc.T("(trống)")
+            Return c.Value & If(c.Formula.Length > 0, "   [" & c.Formula & "]", "")
+        End Function
+
+        ' ---------- Giao diện UserForm ----------
+        Private Function PathOfRow(r As DiffRow) As String
+            Dim lines As String() = If(r.NewNo > 0, _linesB, _linesA)
+            Dim no As Integer = If(r.NewNo > 0, r.NewNo, r.OldNo)
+            For i As Integer = Math.Min(no, lines.Length) - 1 To 0 Step -1
+                Dim hm As Match = HeadRx.Match(lines(i))
+                If hm.Success AndAlso Not lines(i).StartsWith(" ", StringComparison.Ordinal) Then Return hm.Groups(2).Value
+            Next
+            Return ""
+        End Function
+
+        Private Shared Function StateOf(path As String, own As List(Of PvCtl), other As List(Of PvCtl)) As Integer
+            Dim a As PvCtl = own.FirstOrDefault(Function(x) x.Path = path)
+            Dim b As PvCtl = other.FirstOrDefault(Function(x) x.Path = path)
+            If a Is Nothing OrElse b Is Nothing Then Return 0
+            Return If(a.SameAs(b), 0, 1)
+        End Function
+
+        Private Sub ShowLayout()
+            ' Danh sách control cho từng bên: trạng thái so với bên kia
+            For Each pair In {Tuple.Create(_canvA, _ctlsA, _ctlsB, _formA), Tuple.Create(_canvB, _ctlsB, _ctlsA, _formB)}
+                Dim cv As PvFormCanvas = pair.Item1
+                Dim own As List(Of PvCtl) = pair.Item2
+                Dim oth As List(Of PvCtl) = pair.Item3
+                cv.FormSize = pair.Item4
+                cv.Items.Clear()
+                For Each c As PvCtl In own
+                    If c.Kind = "Form" OrElse Not c.HasRect Then Continue For
+                    Dim o As PvCtl = oth.FirstOrDefault(Function(x) x.Path = c.Path)
+                    Dim st As Integer = If(o Is Nothing, If(cv.IsOld, 3, 2), If(c.SameAs(o), 0, 1))
+                    Dim lbl As String = If(c.Props.ContainsKey("Caption"), Unquote(c.Props("Caption")), c.Name)
+                    cv.Items.Add(New PvItem With {.Path = c.Path, .Rect = c.Rect, .Label = lbl, .TypeName = c.Kind, .State = st, .Name = c.Name})
+                Next
+                If cv.IsOld Then
+                    cv.Peers = _ctlsB.Where(Function(x) x.Kind <> "Form" AndAlso x.HasRect).Select(Function(x) New PvItem With {.Path = x.Path, .Rect = x.Rect, .Label = x.Name, .Name = x.Name, .TypeName = x.Kind}).ToList()
+                End If
+            Next
+            _canvA.PeerSize = _formB
+            _capA.Text = Loc.T("A · Cũ") & " — " & Fmt(_formA)
+            _capB.Text = Loc.T("B · Mới") & " — " & Fmt(_formB)
+
+            SetCols(_list, "Control", "Loại", "Thuộc tính", "Cũ", "Mới")
+            _list.Items.Clear()
+            Dim seen As New HashSet(Of String)(StringComparer.Ordinal)
+            For Each c As PvCtl In _ctlsA.Concat(_ctlsB)
+                If Not seen.Add(c.Path) Then Continue For
+                Dim a As PvCtl = _ctlsA.FirstOrDefault(Function(x) x.Path = c.Path)
+                Dim b As PvCtl = _ctlsB.FirstOrDefault(Function(x) x.Path = c.Path)
+                If a Is Nothing Then
+                    AddRow(c.Path, c.Kind, "(thêm)", "—", PosText(b))
+                ElseIf b Is Nothing Then
+                    AddRow(c.Path, c.Kind, "(xóa)", PosText(a), "—")
+                ElseIf Not a.SameAs(b) Then
+                    Dim names As New List(Of String)(a.Order)
+                    For Each nm As String In b.Order
+                        If Not names.Contains(nm) Then names.Add(nm)
+                    Next
+                    For Each nm As String In names
+                        Dim va As String = Nothing
+                        Dim vb As String = Nothing
+                        a.Props.TryGetValue(nm, va)
+                        b.Props.TryGetValue(nm, vb)
+                        If va <> vb Then AddRow(c.Path, c.Kind, nm, If(va, "—"), If(vb, "—"))
+                    Next
+                End If
+            Next
+            FitCols(_list, 3, 2, 2, 3, 3)
+            Dim sel As String = PathOfRow(CurRow())
+            SelectPath(sel, True)
+            _note.Text = Loc.T("Đơn vị điểm (pt) như trong VBE; khung chỉ minh họa, không phải hình thật của Windows")
+            ApplyOverlayMode()
+        End Sub
+
+        Private Shared Function Fmt(s As SizeF) As String
+            Return "(" & s.Width.ToString("0.##", Globalization.CultureInfo.InvariantCulture) & " × " & s.Height.ToString("0.##", Globalization.CultureInfo.InvariantCulture) & ")"
+        End Function
+
+        Private Shared Function PosText(c As PvCtl) As String
+            If c Is Nothing Then Return "—"
+            If Not c.HasRect Then Return Loc.T("(không có vị trí)")
+            Dim f As Func(Of Single, String) = Function(v) v.ToString("0.##", Globalization.CultureInfo.InvariantCulture)
+            Return "Left " & f(NumOf(c, "Left")) & ", Top " & f(NumOf(c, "Top")) & ", " & f(c.Rect.Width) & " × " & f(c.Rect.Height)
+        End Function
+
+        Private Sub AddRow(path As String, kind As String, prop As String, a As String, b As String)
+            Dim parts As String() = path.Split(New String() {" > "}, StringSplitOptions.None)
+            Dim it As New ListViewItem(New String() {parts(parts.Length - 1), kind, Loc.T(prop), a, b}) With {.Tag = path}
+            _list.Items.Add(it)
+        End Sub
+
+        Private Sub SelectPath(path As String, fromRow As Boolean)
+            _canvA.SelectedPath = path
+            _canvB.SelectedPath = path
+            _canvA.Invalidate()
+            _canvB.Invalidate()
+            For Each it As ListViewItem In _list.Items
+                If CStr(it.Tag) = path Then
+                    it.Selected = True
+                    it.EnsureVisible()
+                    Exit For
+                End If
+            Next
+        End Sub
+
+        Private Sub OnListSelected()
+            If _loading OrElse _kind <> 2 OrElse _list.SelectedItems.Count = 0 Then Return
+            Dim p As String = CStr(_list.SelectedItems(0).Tag)
+            _canvA.SelectedPath = p
+            _canvB.SelectedPath = p
+            _canvA.Invalidate()
+            _canvB.Invalidate()
+        End Sub
+
+        Private Sub OnCanvasSelected(path As String)
+            If _loading Then Return
+            _loading = True
+            Try
+                SelectPath(path, False)
+            Finally
+                _loading = False
+            End Try
+        End Sub
+
+        ' ---------- Định dạng và bố cục ----------
+        Private Shared ReadOnly FocusCellRx As New Regex("^([A-Z]{1,3})(\d+)(?::([A-Z]{1,3})(\d+))? : ", RegexOptions.Compiled)
+        Private Shared ReadOnly FocusColRx As New Regex("^Cột ([A-Z]{1,3})(?::([A-Z]{1,3}))? : ", RegexOptions.Compiled)
+        Private Shared ReadOnly FocusRowRx As New Regex("^Hàng (\d+)(?::(\d+))? : ", RegexOptions.Compiled)
+        Private Shared ReadOnly FocusMergeRx As New Regex("^Ô gộp ([A-Z]{1,3})(\d+):([A-Z]{1,3})(\d+)", RegexOptions.Compiled)
+
+        Private Shared Sub ParseFocus(line As String, ByRef fc1 As Integer, ByRef fr1 As Integer, ByRef fc2 As Integer, ByRef fr2 As Integer)
+            fc1 = 1 : fr1 = 1 : fc2 = 1 : fr2 = 1
+            Dim m As Match = FocusCellRx.Match(line)
+            If m.Success Then
+                fc1 = PvSheetFmt.ColNum(m.Groups(1).Value) : fr1 = CInt(m.Groups(2).Value)
+                fc2 = If(m.Groups(3).Success, PvSheetFmt.ColNum(m.Groups(3).Value), fc1)
+                fr2 = If(m.Groups(4).Success, CInt(m.Groups(4).Value), fr1)
+            Else
+                m = FocusColRx.Match(line)
+                If m.Success Then
+                    fc1 = PvSheetFmt.ColNum(m.Groups(1).Value)
+                    fc2 = If(m.Groups(2).Success, PvSheetFmt.ColNum(m.Groups(2).Value), fc1)
+                    fr1 = 1 : fr2 = 8
+                Else
+                    m = FocusRowRx.Match(line)
+                    If m.Success Then
+                        fr1 = CInt(m.Groups(1).Value)
+                        fr2 = If(m.Groups(2).Success, CInt(m.Groups(2).Value), fr1)
+                        fc1 = 1 : fc2 = 5
+                    Else
+                        m = FocusMergeRx.Match(line)
+                        If m.Success Then
+                            fc1 = PvSheetFmt.ColNum(m.Groups(1).Value) : fr1 = CInt(m.Groups(2).Value)
+                            fc2 = PvSheetFmt.ColNum(m.Groups(3).Value) : fr2 = CInt(m.Groups(4).Value)
+                        End If
+                    End If
+                End If
+            End If
+        End Sub
+
+        Private Sub ShowFormat()
+            Dim rows As List(Of DiffRow) = CurRows()
+            Dim r As DiffRow = rows(0)
+            Dim fc1, fr1, fc2, fr2 As Integer
+            ParseFocus(If(r.NewNo > 0, r.NewText, r.OldText), fc1, fr1, fc2, fr2)
+            For i As Integer = 1 To rows.Count - 1
+                Dim a1, b1, a2, b2 As Integer
+                ParseFocus(If(rows(i).NewNo > 0, rows(i).NewText, rows(i).OldText), a1, b1, a2, b2)
+                fc1 = Math.Min(fc1, a1) : fr1 = Math.Min(fr1, b1) : fc2 = Math.Max(fc2, a2) : fr2 = Math.Max(fr2, b2)
+            Next
+            Dim c0 As Integer = Math.Max(1, fc1 - 1)
+            Dim r0 As Integer = Math.Max(1, fr1 - 2)
+            For Each g As PvFmtGrid In {_fgA, _fgB}
+                g.Own = If(g.IsOld, _fmtA, _fmtB)
+                g.Other = If(g.IsOld, _fmtB, _fmtA)
+                g.C0 = c0 : g.R0 = r0 : g.Cols = 5 : g.Rows = 8
+                g.FocusC1 = fc1 : g.FocusR1 = fr1 : g.FocusC2 = fc2 : g.FocusR2 = fr2
+                g.Invalidate()
+            Next
+            Dim addr As String = PvSheetFmt.ColName(fc1) & fr1 & If(fc2 <> fc1 OrElse fr2 <> fr1, ":" & PvSheetFmt.ColName(fc2) & fr2, "")
+            _capA.Text = Loc.T("A · Cũ") & " — " & addr
+            _capB.Text = Loc.T("B · Mới") & " — " & addr
+            FillPieceTable(rows)
+            _note.Text = Loc.T("Chữ trong ô là địa chỉ ô; màu theme xấp xỉ; góc xanh là ô có định dạng khác bên kia; viền cam là vùng của dòng đang xem")
+        End Sub
+
+        ' ---------- Đối tượng và quy tắc (hình theo neo) ----------
+        Private Sub ShowShapes()
+            Dim rows As List(Of DiffRow) = CurRows()
+            Dim r As DiffRow = rows(0)
+            Dim shA As PvShape = Nothing
+            Dim shB As PvShape = Nothing
+            If Not RowHasAnchor(r) Then
+                Dim ca As PvCard = MergeCards(rows, True, AddressOf PvCardBuilder.FromLine)
+                Dim cb As PvCard = MergeCards(rows, False, AddressOf PvCardBuilder.FromLine)
+                If ca IsNot Nothing OrElse cb IsNot Nothing Then
+                    SetCardMode(True)
+                    ShowCardPair(ca, cb)
+                    Return
+                End If
+            End If
+            SetCardMode(False)
+            If r.OldNo > 0 Then PvShape.TryParse(r.OldText, shA)
+            If r.NewNo > 0 Then PvShape.TryParse(r.NewText, shB)
+            Dim exA As New List(Of PvShape)
+            Dim exB As New List(Of PvShape)
+            For i As Integer = 1 To rows.Count - 1
+                Dim s As PvShape = Nothing
+                If rows(i).OldNo > 0 AndAlso PvShape.TryParse(rows(i).OldText, s) Then exA.Add(s)
+                s = Nothing
+                If rows(i).NewNo > 0 AndAlso PvShape.TryParse(rows(i).NewText, s) Then exB.Add(s)
+            Next
+            Dim view As RectangleF = RectangleF.Empty
+            For Each sh As PvShape In New List(Of PvShape)({shA, shB}).Concat(exA).Concat(exB)
+                If sh Is Nothing Then Continue For
+                view = If(view.IsEmpty, sh.Rect, RectangleF.Union(view, sh.Rect))
+            Next
+            If Not view.IsEmpty Then
+                view.Inflate(PvShape.ColPx, PvShape.RowPx * 2)
+                Dim x As Single = Math.Max(0, view.X)
+                Dim y As Single = Math.Max(0, view.Y)
+                view = New RectangleF(x, y, Math.Min(Math.Max(view.Right - x, PvShape.ColPx * 5), PvShape.ColPx * 40), Math.Min(Math.Max(view.Bottom - y, PvShape.RowPx * 10), PvShape.RowPx * 60))
+            End If
+            Dim ov As Boolean = _chkOverlay IsNot Nothing AndAlso _chkOverlay.Checked
+            _scA.Overlay = ov
+            _scA.View = view : _scB.View = view
+            _scA.Others = OthersIn(_shapesA, shA, exA, view)
+            _scB.Others = OthersIn(_shapesB, shB, exB, view)
+            If ov Then
+                _scA.Focus = shB : _scA.PeerFocus = shA
+                _scA.Extra = exB : _scA.PeerExtra = exA
+            Else
+                _scA.Focus = shA : _scA.PeerFocus = Nothing
+                _scA.Extra = exA : _scA.PeerExtra = Nothing
+            End If
+            _scB.Focus = shB : _scB.PeerFocus = Nothing
+            _scB.Extra = exB : _scB.PeerExtra = Nothing
+            _scA.Invalidate() : _scB.Invalidate()
+            _capA.Text = If(ov, Loc.T("Chồng lớp: Cũ nét đỏ đứt, Mới nét xanh liền"), Loc.T("A · Cũ") & If(shA IsNot Nothing, " — " & shA.Name, ""))
+            _capB.Text = Loc.T("B · Mới") & If(shB IsNot Nothing, " — " & shB.Name, "")
+            FillPieceTable(rows)
+            _note.Text = If(view.IsEmpty, Loc.T("Dòng này không có neo ô để vẽ, chỉ có bảng thành phần"), Loc.T("Vị trí tính theo cột 64 px, hàng 20 px (chưa theo độ rộng cột thật); chỉ vẽ khung chữ nhật, chưa vẽ hình dạng thật, ảnh, biểu đồ"))
+            Dim info As String = ShapeInfo(If(r.NewNo > 0, r.NewText, r.OldText))
+            If info.Length > 0 Then _note.Text = info
+        End Sub
+
+        ''' <summary>Gộp thẻ của các dòng trong khối thành một thẻ; mục của dòng thứ i (i &gt; 0) có tiền tố [i] để hai bên đối chiếu được.</summary>
+        Private Shared Function MergeCards(rows As List(Of DiffRow), useOld As Boolean, build As Func(Of String, PvCard)) As PvCard
+            Dim res As PvCard = Nothing
+            For i As Integer = 0 To rows.Count - 1
+                Dim r As DiffRow = rows(i)
+                If (useOld AndAlso r.OldNo <= 0) OrElse (Not useOld AndAlso r.NewNo <= 0) Then Continue For
+                Dim c As PvCard = build(If(useOld, r.OldText, r.NewText))
+                If c Is Nothing Then Continue For
+                If res Is Nothing Then
+                    res = New PvCard With {.Title = c.Title, .Range = c.Range, .NoteAuthor = c.NoteAuthor, .NoteText = c.NoteText, .LinkText = c.LinkText}
+                End If
+                If i = 0 Then
+                    res.Fields.AddRange(c.Fields)
+                    res.Items.AddRange(c.Items)
+                Else
+                    res.Fields.Add(New PvField With {.Key = "—— " & c.Title & " " & c.Range & " ——", .Value = ""})
+                    For Each fl As PvField In c.Fields
+                        fl.Key = "[" & i & "] " & fl.Key
+                        res.Fields.Add(fl)
+                    Next
+                    If c.NoteText.Length > 0 Then res.Fields.Add(New PvField With {.Key = "[" & i & "] " & Loc.T("Nội dung ghi chú"), .Value = c.NoteText})
+                End If
+            Next
+            Return res
+        End Function
+        Private Shared Function RowHasAnchor(r As DiffRow) As Boolean
+            Dim s As PvShape = Nothing
+            Return (r.OldNo > 0 AndAlso PvShape.TryParse(r.OldText, s)) OrElse (r.NewNo > 0 AndAlso PvShape.TryParse(r.NewText, s))
+        End Function
+
+        ''' <summary>Biểu đồ và ảnh chưa vẽ thật: ghi loại, tiêu đề, chuỗi dữ liệu ở dòng ghi chú.</summary>
+        Private Shared Function ShapeInfo(line As String) As String
+            If String.IsNullOrEmpty(line) Then Return ""
+            Dim m As Match = Regex.Match(line, "biểu đồ (\S+) ser\{(.*?)\}(?: tiêu đề ""(.*?)"")?")
+            If m.Success Then
+                Dim ser As String = m.Groups(2).Value
+                If ser.Length > 110 Then ser = ser.Substring(0, 110) & "…"
+                Return Loc.T("Biểu đồ") & ": " & m.Groups(1).Value & If(m.Groups(3).Success, " · " & Loc.T("tiêu đề") & " " & m.Groups(3).Value, "") & " · " & Loc.T("chuỗi") & ": " & ser & " (" & Loc.T("chưa vẽ lại biểu đồ") & ")"
+            End If
+            If line.Contains(" ảnh ") Then Return Loc.T("Hình có ảnh bên trong; chưa hiện ảnh thật, so qua mã băm trong bảng thành phần")
+            Return ""
+        End Function
+
+        Private Shared Function OthersIn(all As List(Of PvShape), focus As PvShape, extra As List(Of PvShape), view As RectangleF) As List(Of PvShape)
+            Dim res As New List(Of PvShape)
+            If view.IsEmpty Then Return res
+            For Each o As PvShape In all
+                If focus IsNot Nothing AndAlso o.Line = focus.Line Then Continue For
+                If extra.Any(Function(x) x.Line = o.Line) Then Continue For
+                If o.Rect.IntersectsWith(view) Then res.Add(o)
+            Next
+            Return res
+        End Function
+
+        ' ---------- Thẻ thông tin ----------
+        Private Sub SetCardMode(cardOn As Boolean)
+            _scA.Visible = Not cardOn : _scB.Visible = Not cardOn
+            _cvA.Visible = cardOn : _cvB.Visible = cardOn
+            If _chkOverlay Is Nothing Then Return
+            If cardOn Then
+                _chkOverlay.Enabled = False
+                _scB.Parent.Visible = True
+                Dim tb As TableLayoutPanel = TryCast(_scA.Parent.Parent, TableLayoutPanel)
+                If tb IsNot Nothing Then tb.SetColumnSpan(_scA.Parent, 1)
+            Else
+                _chkOverlay.Enabled = True
+                ApplyOverlayMode()
+            End If
+        End Sub
+
+        Private Sub ShowCardPair(ca As PvCard, cb As PvCard)
+            PvCardBuilder.Compare(ca, cb)
+            _cvA.Card = ca : _cvB.Card = cb
+            _cvA.AutoScrollPosition = New Point(0, 0) : _cvB.AutoScrollPosition = New Point(0, 0)
+            _cvA.Invalidate() : _cvB.Invalidate()
+            _capA.Text = Loc.T("A · Cũ")
+            _capB.Text = Loc.T("B · Mới")
+            SetCols(_list, "Thành phần", "Cũ", "Mới")
+            _list.Items.Clear()
+            Dim keys As New List(Of String)
+            For Each f As PvField In If(ca IsNot Nothing, ca.Fields, New List(Of PvField)).Concat(If(cb IsNot Nothing, cb.Fields, New List(Of PvField)))
+                If Not keys.Contains(f.Key) Then keys.Add(f.Key)
+            Next
+            Dim none As String = Loc.T("(không có)")
+            For Each k As String In keys
+                Dim fa As PvField = If(ca Is Nothing, Nothing, ca.Field(k))
+                Dim fb As PvField = If(cb Is Nothing, Nothing, cb.Field(k))
+                If fa IsNot Nothing AndAlso fb IsNot Nothing AndAlso fa.Value = fb.Value Then Continue For
+                _list.Items.Add(New ListViewItem(New String() {k, If(fa Is Nothing, none, fa.Value), If(fb Is Nothing, none, fb.Value)}))
+            Next
+            If ca IsNot Nothing AndAlso cb IsNot Nothing AndAlso ca.NoteText <> cb.NoteText Then
+                _list.Items.Add(New ListViewItem(New String() {Loc.T("Nội dung ghi chú"), ca.NoteText, cb.NoteText}))
+            End If
+            FitCols(_list, 1, 3, 3)
+            _note.Text = Loc.T("Thẻ dựng từ dòng văn bản; xanh là thêm, đỏ là bỏ, vàng là đổi; điều kiện chưa tính trên giá trị ô thật")
+        End Sub
+
+        ' ---------- Danh sách sheet và Tên vùng ----------
+        Private Sub ShowCards()
+            If _typeName = XlsxReader.SheetsType Then
+                Dim ca As New PvCard With {.Title = Loc.T("Thanh tab sheet"), .Tabs = PvCardBuilder.TabsFrom(_linesA)}
+                Dim cb As New PvCard With {.Title = Loc.T("Thanh tab sheet"), .Tabs = PvCardBuilder.TabsFrom(_linesB)}
+                For Each t As PvTab In ca.Tabs
+                    Dim o As PvTab = cb.Tabs.FirstOrDefault(Function(x) x.Name = t.Name)
+                    t.State = If(o Is Nothing, 3, If(o.Info <> t.Info, 1, 0))
+                Next
+                For Each t As PvTab In cb.Tabs
+                    Dim o As PvTab = ca.Tabs.FirstOrDefault(Function(x) x.Name = t.Name)
+                    t.State = If(o Is Nothing, 2, If(o.Info <> t.Info, 1, 0))
+                Next
+                _cvA.Card = ca : _cvB.Card = cb
+                _cvA.Invalidate() : _cvB.Invalidate()
+                _capA.Text = Loc.T("A · Cũ")
+                _capB.Text = Loc.T("B · Mới")
+                SetCols(_list, "Sheet", "Cũ", "Mới")
+                _list.Items.Clear()
+                Dim none As String = Loc.T("(không có)")
+                For Each br As DiffRow In CurRows()
+                    Dim pa As String() = If(br.OldNo > 0, br.OldText.Split(New String() {" · "}, StringSplitOptions.None), New String() {})
+                    Dim pb As String() = If(br.NewNo > 0, br.NewText.Split(New String() {" · "}, StringSplitOptions.None), New String() {})
+                    Dim nm As String = If(pb.Length > 0, pb(0), If(pa.Length > 0, pa(0), ""))
+                    _list.Items.Add(New ListViewItem(New String() {nm, If(pa.Length > 0, String.Join(" · ", pa.Skip(1)), none), If(pb.Length > 0, String.Join(" · ", pb.Skip(1)), none)}))
+                Next
+                FitCols(_list, 2, 3, 3)
+                _note.Text = Loc.T("Thanh tab dựng từ danh sách sheet; xanh là sheet thêm, đỏ là sheet bỏ, vàng là đổi trạng thái hoặc màu tab")
+            Else
+                Dim rows As List(Of DiffRow) = CurRows()
+                ShowCardPair(MergeCards(rows, True, AddressOf PvCardBuilder.NameCard), MergeCards(rows, False, AddressOf PvCardBuilder.NameCard))
+            End If
+        End Sub
+
+        ' ---------- Các loại khác: bảng thuộc tính của dòng ----------
+        Private Sub ShowPieces()
+            Dim r As DiffRow = CurRow()
+            _boxA.Text = If(r.OldNo > 0, r.OldText, "")
+            _boxB.Text = If(r.NewNo > 0, r.NewText, "")
+            _boxA.Select(0, 0)
+            _boxB.Select(0, 0)
+            _capA.Text = Loc.T("A · Cũ") & If(r.OldNo > 0, " — " & Loc.T("dòng") & " " & r.OldNo, "")
+            _capB.Text = Loc.T("B · Mới") & If(r.NewNo > 0, " — " & Loc.T("dòng") & " " & r.NewNo, "")
+            FillPieceTable(r)
+            _note.Text = Loc.T("Chưa vẽ hình minh họa cho loại này, chỉ liệt kê thành phần khác nhau của dòng")
+        End Sub
+
+        Private Sub FillPieceTable(r As DiffRow)
+            FillPieceTable(New List(Of DiffRow) From {r})
+        End Sub
+
+        ''' <summary>Bảng thành phần khác nhau của mọi dòng trong khối; khối nhiều dòng thì thêm tên dòng ở đầu mỗi mục.</summary>
+        Private Sub FillPieceTable(rows As List(Of DiffRow))
+            SetCols(_list, "Thành phần", "Cũ", "Mới")
+            _list.Items.Clear()
+            For Each r As DiffRow In rows
+                Dim a As List(Of String) = Pieces(If(r.OldNo > 0, r.OldText, ""))
+                Dim b As List(Of String) = Pieces(If(r.NewNo > 0, r.NewText, ""))
+                Dim keys As New List(Of String)
+                For Each p As String In a.Concat(b)
+                    Dim k As String = KeyOf(p)
+                    If Not keys.Contains(k) Then keys.Add(k)
+                Next
+                Dim headText As String = ""
+                If rows.Count > 1 Then
+                    Dim src As String = If(r.NewNo > 0, r.NewText, r.OldText)
+                    Dim ix As Integer = src.IndexOf(" : ", StringComparison.Ordinal)
+                    headText = If(ix > 0, src.Substring(0, ix), If(src.Length > 28, src.Substring(0, 28) & "…", src)) & " · "
+                End If
+                For Each k As String In keys
+                    Dim pa As String = a.FirstOrDefault(Function(x) KeyOf(x) = k)
+                    Dim pb As String = b.FirstOrDefault(Function(x) KeyOf(x) = k)
+                    If pa = pb Then Continue For
+                    _list.Items.Add(New ListViewItem(New String() {headText & k, If(pa, Loc.T("(không có)")), If(pb, Loc.T("(không có)"))}))
+                Next
+            Next
+            FitCols(_list, 1, 3, 3)
+        End Sub
+        Private Shared Function Pieces(line As String) As List(Of String)
+            Dim res As New List(Of String)
+            If String.IsNullOrEmpty(line) Then Return res
+            Dim head As String = line
+            Dim rest As String = ""
+            Dim idx As Integer = line.IndexOf(" : ", StringComparison.Ordinal)
+            If idx > 0 Then
+                head = line.Substring(0, idx)
+                rest = line.Substring(idx + 3)
+                res.Add("(vị trí) " & head)
+            End If
+            For Each p As String In (If(rest.Length > 0, rest, head)).Split(New String() {" · "}, StringSplitOptions.RemoveEmptyEntries)
+                res.Add(p.Trim())
+            Next
+            Return res
+        End Function
+
+        Private Shared Function KeyOf(piece As String) As String
+            If piece.StartsWith("(vị trí) ", StringComparison.Ordinal) Then Return "(vị trí)"
+            Dim m As Match = Regex.Match(piece, "^[^{(\s]+")
+            Return If(m.Success AndAlso m.Value.Length > 0, m.Value, piece)
+        End Function
+
+#End Region
+
+    End Class
+
+    ' ======================== Kiểu dữ liệu và control vẽ ========================
+
+    Friend Class PvCell
+        Public Value As String = ""
+        Public Formula As String = ""
+    End Class
+
+    Friend Class PvCtl
+        Public Kind As String = ""
+        Public Path As String = ""
+        Public Name As String = ""
+        Public Depth As Integer
+        Public Line As Integer
+        Public Props As New Dictionary(Of String, String)(StringComparer.Ordinal)
+        Public Order As New List(Of String)
+        Public Rect As RectangleF
+        Public HasRect As Boolean
+
+        ''' <summary>Giống nhau khi mọi thuộc tính giống nhau (vị trí so theo giá trị gốc, không theo tọa độ tuyệt đối).</summary>
+        Public Function SameAs(o As PvCtl) As Boolean
+            If Props.Count <> o.Props.Count Then Return False
+            For Each kv In Props
+                Dim v As String = Nothing
+                If Not o.Props.TryGetValue(kv.Key, v) OrElse v <> kv.Value Then Return False
+            Next
+            Return True
+        End Function
+    End Class
+
+    Friend Class PvItem
+        Public Path As String = ""
+        Public Name As String = ""
+        Public TypeName As String = ""
+        Public Label As String = ""
+        Public Rect As RectangleF
+        ''' <summary>0 giống nhau, 1 sửa, 2 thêm, 3 xóa.</summary>
+        Public State As Integer
+    End Class
+
+    ''' <summary>Lưới giống Excel quanh một ô: chữ cột/hàng, giá trị hoặc công thức, ô khác viền màu (xanh sửa, lục thêm, đỏ xóa).</summary>
+    Friend Class PvCellGrid
+        Inherits Control
+
+        Public IsOld As Boolean
+        Public C0 As Integer = 1
+        Public R0 As Integer = 1
+        Public Cols As Integer = 7
+        Public Rows As Integer = 9
+        Public FocusCol As Integer
+        Public FocusRow As Integer
+        Public Own As Dictionary(Of Long, PvCell)
+        Public Other As Dictionary(Of Long, PvCell)
+        Public ShowFormula As Boolean
+
+        Public Sub New()
+            SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
+            BackColor = Palette.Surface
+        End Sub
+
+        Private Shared Function ColName(n As Integer) As String
+            Dim s As String = ""
+            While n > 0
+                Dim m As Integer = (n - 1) Mod 26
+                s = Chr(65 + m) & s
+                n = (n - 1) \ 26
+            End While
+            Return s
+        End Function
+
+        Protected Overrides Sub OnPaint(e As PaintEventArgs)
+            Dim g As Graphics = e.Graphics
+            g.Clear(Palette.Surface)
+            If Own Is Nothing Then Return
+            Using f As New Font(AppSettings.Current.FontName, 9.0F)
+                Dim fh As Integer = 24
+                Dim rowH As Integer = 22
+                Dim hdrW As Integer = 36
+                Dim colW As Integer = Math.Max(70, (Width - hdrW - 2) \ Cols)
+                Dim k0 As Long = CLng(FocusRow) * 100000L + FocusCol
+                Dim fc As PvCell = Nothing
+                Own.TryGetValue(k0, fc)
+                ' thanh công thức
+                Using bb As New SolidBrush(Palette.Bg)
+                    g.FillRectangle(bb, 0, 0, Width, fh)
+                End Using
+                TextRenderer.DrawText(g, "fx  " & If(fc Is Nothing, "", If(fc.Formula.Length > 0, fc.Formula, fc.Value)), f, New Rectangle(6, 0, Width - 8, fh), Palette.Ink,
+                                      TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
+                Dim y0 As Integer = fh + 4
+                Using grid As New Pen(Palette.Line)
+                    ' tiêu đề cột
+                    For ci As Integer = 0 To Cols - 1
+                        Dim r As New Rectangle(hdrW + ci * colW, y0, colW, rowH)
+                        Using b As New SolidBrush(Palette.Bg)
+                            g.FillRectangle(b, r)
+                        End Using
+                        g.DrawRectangle(grid, r)
+                        TextRenderer.DrawText(g, ColName(C0 + ci), f, r, Palette.Muted, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+                    Next
+                    For ri As Integer = 0 To Rows - 1
+                        Dim hr As New Rectangle(0, y0 + rowH * (ri + 1), hdrW, rowH)
+                        Using b As New SolidBrush(Palette.Bg)
+                            g.FillRectangle(b, hr)
+                        End Using
+                        g.DrawRectangle(grid, hr)
+                        TextRenderer.DrawText(g, (R0 + ri).ToString(), f, hr, Palette.Muted, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+                        For ci As Integer = 0 To Cols - 1
+                            Dim r As New Rectangle(hdrW + ci * colW, y0 + rowH * (ri + 1), colW, rowH)
+                            Dim key As Long = CLng(R0 + ri) * 100000L + (C0 + ci)
+                            Dim a As PvCell = Nothing
+                            Dim o As PvCell = Nothing
+                            Own.TryGetValue(key, a)
+                            Other.TryGetValue(key, o)
+                            Dim state As Integer = 0
+                            If a IsNot Nothing AndAlso o IsNot Nothing Then
+                                If a.Value <> o.Value OrElse a.Formula <> o.Formula Then state = 1
+                            ElseIf a IsNot Nothing Then
+                                ' chỉ có ở bên này: bên Cũ là ô bị xóa (đỏ), bên Mới là ô thêm (lục); ô trống bên này không tô
+                                state = If(IsOld, 3, 2)
+                            End If
+                            Dim col As Color = StateColor(state)
+                            If state <> 0 Then
+                                Using b As New SolidBrush(Color.FromArgb(40, col))
+                                    g.FillRectangle(b, r)
+                                End Using
+                            End If
+                            g.DrawRectangle(grid, r)
+                            If a IsNot Nothing Then
+                                Dim t As String = If(ShowFormula AndAlso a.Formula.Length > 0, a.Formula, Disp(a.Value))
+                                TextRenderer.DrawText(g, t, f, New Rectangle(r.X + 3, r.Y, r.Width - 6, r.Height), Palette.Ink,
+                                                      TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
+                            End If
+                            If state <> 0 Then
+                                Using p As New Pen(col, 2)
+                                    g.DrawRectangle(p, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2)
+                                End Using
+                            End If
+                            If C0 + ci = FocusCol AndAlso R0 + ri = FocusRow Then
+                                Using p As New Pen(Palette.Ink, 1)
+                                    p.DashStyle = Drawing2D.DashStyle.Dot
+                                    g.DrawRectangle(p, r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6)
+                                End Using
+                            End If
+                        Next
+                    Next
+                End Using
+            End Using
+        End Sub
+
+        Private Shared Function Disp(v As String) As String
+            If v.Length >= 2 AndAlso v.StartsWith("""", StringComparison.Ordinal) AndAlso v.EndsWith("""", StringComparison.Ordinal) Then Return v.Substring(1, v.Length - 2)
+            Return v
+        End Function
+
+        Friend Shared Function StateColor(state As Integer) As Color
+            Select Case state
+                Case 1 : Return ColorTranslator.FromHtml("#1B6FD1")
+                Case 2 : Return ColorTranslator.FromHtml("#1B9A55")
+                Case 3 : Return ColorTranslator.FromHtml("#D03030")
+            End Select
+            Return Palette.Line
+        End Function
+    End Class
+
+    ''' <summary>Khung form theo kích thước pt: mỗi control là khung chữ nhật đúng Left/Top/Width/Height. Chế độ chồng lớp vẽ cả hai bên trên một khung.</summary>
+    Friend Class PvFormCanvas
+        Inherits Control
+
+        Public IsOld As Boolean
+        Public Overlay As Boolean
+        Public FormSize As SizeF
+        Public PeerSize As SizeF
+        Public ReadOnly Items As New List(Of PvItem)
+        Public Peers As List(Of PvItem)
+        Public SelectedPath As String = ""
+        Public Event SelectionChanged As EventHandler
+
+        Public Sub New()
+            SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
+            BackColor = Palette.Surface
+        End Sub
+
+        Private Function Zoom() As Single
+            Dim w As Single = FormSize.Width
+            Dim h As Single = FormSize.Height
+            If Overlay Then
+                w = Math.Max(w, PeerSize.Width)
+                h = Math.Max(h, PeerSize.Height)
+            End If
+            If w <= 0 OrElse h <= 0 Then Return 1
+            Return Math.Min(1.5F, Math.Min((Width - 20) / w, (Height - 20) / h))
+        End Function
+
+        Private Shared Function R(rc As RectangleF, s As Single, ox As Integer, oy As Integer) As Rectangle
+            Return New Rectangle(ox + CInt(rc.X * s), oy + CInt(rc.Y * s), Math.Max(2, CInt(rc.Width * s)), Math.Max(2, CInt(rc.Height * s)))
+        End Function
+
+        Protected Overrides Sub OnPaint(e As PaintEventArgs)
+            Dim g As Graphics = e.Graphics
+            g.Clear(Palette.Surface)
+            Dim s As Single = Zoom()
+            Dim fw As Single = FormSize.Width
+            Dim fh As Single = FormSize.Height
+            If Overlay Then
+                fw = Math.Max(fw, PeerSize.Width)
+                fh = Math.Max(fh, PeerSize.Height)
+            End If
+            Dim ox As Integer = 10
+            Dim oy As Integer = 10
+            Using b As New SolidBrush(Palette.Bg)
+                g.FillRectangle(b, ox, oy, CInt(fw * s), CInt(fh * s))
+            End Using
+            Using p As New Pen(Palette.BtnBorder)
+                g.DrawRectangle(p, ox, oy, CInt(fw * s), CInt(fh * s))
+            End Using
+            Using f As New Font(Loc.FontName, Math.Max(7.0F, 8.5F * Math.Min(1.0F, s)))
+                If Overlay Then
+                    ' Cũ nét đỏ đứt, Mới nét xanh liền; chỉ vẽ nền riêng cho control thêm/xóa
+                    For Each it As PvItem In Items
+                        If it.State = 0 Then DrawBox(g, f, it, s, ox, oy, 0, False)
+                    Next
+                    For Each it As PvItem In Items
+                        If it.State = 3 Then DrawBox(g, f, it, s, ox, oy, 3, False)
+                    Next
+                    If Peers IsNot Nothing Then
+                        For Each it As PvItem In Peers
+                            Dim mine As PvItem = Items.FirstOrDefault(Function(x) x.Path = it.Path)
+                            If mine Is Nothing Then
+                                DrawBox(g, f, it, s, ox, oy, 2, False)
+                            ElseIf mine.State = 1 Then
+                                DrawBox(g, f, it, s, ox, oy, 1, False)
+                            End If
+                        Next
+                    End If
+                    For Each it As PvItem In Items
+                        If it.State = 1 Then
+                            Using p As New Pen(PvCellGrid.StateColor(3), 2)
+                                p.DashStyle = Drawing2D.DashStyle.Dash
+                                g.DrawRectangle(p, R(it.Rect, s, ox, oy))
+                            End Using
+                        End If
+                    Next
+                Else
+                    For Each it As PvItem In Items
+                        DrawBox(g, f, it, s, ox, oy, it.State, True)
+                    Next
+                End If
+                ' control đang chọn
+                Dim sel As PvItem = Items.FirstOrDefault(Function(x) x.Path = SelectedPath)
+                If sel Is Nothing AndAlso Peers IsNot Nothing Then sel = Peers.FirstOrDefault(Function(x) x.Path = SelectedPath)
+                If sel IsNot Nothing Then
+                    Using p As New Pen(ColorTranslator.FromHtml("#F59E0B"), 3)
+                        Dim rc As Rectangle = R(sel.Rect, s, ox, oy)
+                        rc.Inflate(2, 2)
+                        g.DrawRectangle(p, rc)
+                    End Using
+                End If
+            End Using
+        End Sub
+
+        Private Sub DrawBox(g As Graphics, f As Font, it As PvItem, s As Single, ox As Integer, oy As Integer, state As Integer, withText As Boolean)
+            Dim rc As Rectangle = R(it.Rect, s, ox, oy)
+            Dim fill As Color = Palette.Surface
+            Dim border As Color = Palette.BtnBorder
+            Dim w As Single = 1
+            Dim dash As Boolean = False
+            If state <> 0 Then
+                border = PvCellGrid.StateColor(state)
+                fill = border
+                w = 2
+                dash = (state = 3)
+            End If
+            Using b As New SolidBrush(If(state = 0, fill, Color.FromArgb(255, Blend(Palette.Surface, border, 0.18F))))
+                g.FillRectangle(b, rc)
+            End Using
+            Using p As New Pen(border, w)
+                If dash Then p.DashStyle = Drawing2D.DashStyle.Dash
+                g.DrawRectangle(p, rc)
+            End Using
+            If withText Then
+                TextRenderer.DrawText(g, it.Label, f, New Rectangle(rc.X + 2, rc.Y, Math.Max(1, rc.Width - 4), rc.Height), Palette.Ink,
+                                      TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine)
+            End If
+        End Sub
+
+        Private Shared Function Blend(a As Color, b As Color, t As Single) As Color
+            Return Color.FromArgb(CInt(CInt(a.R) + (CInt(b.R) - CInt(a.R)) * t), CInt(CInt(a.G) + (CInt(b.G) - CInt(a.G)) * t), CInt(CInt(a.B) + (CInt(b.B) - CInt(a.B)) * t))
+        End Function
+
+        Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
+            MyBase.OnMouseDown(e)
+            Dim s As Single = Zoom()
+            For i As Integer = Items.Count - 1 To 0 Step -1
+                If R(Items(i).Rect, s, 10, 10).Contains(e.Location) Then
+                    SelectedPath = Items(i).Path
+                    Invalidate()
+                    RaiseEvent SelectionChanged(Me, EventArgs.Empty)
+                    Return
+                End If
+            Next
+        End Sub
+    End Class
+
+End Namespace
