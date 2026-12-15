@@ -10,3 +10,4 @@
 - Project khóa mật khẩu của CAD: chưa hỗ trợ (báo lỗi). Mỗi chế độ có danh sách gần đây riêng (`recent_cad.json`).
 - Chưa kiểm chứng: compile VBA sau import, file `.dvb` ở chế độ chỉ đọc, nhiều project cùng tên.
 - Compare hai file .dvb (v1.39.1): CadHost.BeginBatch mở BricsCAD một lần cho cả hai file (nạp, export, gỡ từng file; đóng sau cùng nếu do VbaSync mở). Chưa kiểm chứng khi BricsCAD của người dùng đang mở.
+- Nhiều cửa sổ BricsCAD (v1.39.2): kết nối COM (`GetActiveObject`) do hệ thống chọn cửa sổ; VbaSync chỉ gỡ project do chính nó nạp (nhận theo đường dẫn đầy đủ) và chỉ đóng/Quit đúng tiến trình do nó mở (kiểm PID). Đã thử với cửa sổ khác mở sẵn A, B, C bản sao; chưa kiểm chứng khi người dùng mở cửa sổ mới đúng lúc VbaSync đang chờ khởi động.

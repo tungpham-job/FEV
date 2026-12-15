@@ -137,6 +137,16 @@ Namespace Hosts
                 app = TryConnect()
                 If app IsNot Nothing Then
                     Try
+                        ' Chỉ nhận đúng cửa sổ BricsCAD vừa mở: nếu người dùng mở thêm một cửa sổ khác trong lúc đợi thì không nối nhầm vào đó
+                        Dim appPid As Integer = 0
+                        Try
+                            appPid = NativeWin.ProcessIdOf(CInt(app.HWND))
+                        Catch
+                        End Try
+                        If appPid <> 0 AndAlso appPid <> _launchedPid Then
+                            Core.AppData.Log("CAD: skipped a BricsCAD window that is not the one VbaSync launched (PID " & appPid & ")")
+                            Throw New InvalidOperationException("other instance")
+                        End If
                         Dim n As Integer = CInt(app.VBE.VBProjects.Count)
                         HideWindow(app)
                         Core.AppData.Log("CAD: BricsCAD ready after " & sw.Elapsed.TotalSeconds.ToString("0") & "s")
@@ -199,11 +209,21 @@ Namespace Hosts
 
         ''' <summary>Đóng BricsCAD do VbaSync mở: gọi Quit, đợi thoát; quá hạn thì dừng đúng tiến trình đó.</summary>
         Private Shared Sub QuitLaunched(app As Object)
+            ' Chỉ gọi Quit khi đúng là cửa sổ do VbaSync mở; nếu app trỏ tới BricsCAD khác thì bỏ qua Quit, chỉ dừng đúng tiến trình của mình
+            Dim appPid As Integer = 0
             Try
-                app.Quit()
-            Catch ex As Exception
-                Core.AppData.Log("CAD: BricsCAD Quit failed: " & ex.Message)
+                appPid = NativeWin.ProcessIdOf(CInt(app.HWND))
+            Catch
             End Try
+            If appPid <> 0 AndAlso appPid <> _launchedPid Then
+                Core.AppData.Log("CAD: not calling Quit - the connected BricsCAD (PID " & appPid & ") is not the one VbaSync launched (PID " & _launchedPid & ")")
+            Else
+                Try
+                    app.Quit()
+                Catch ex As Exception
+                    Core.AppData.Log("CAD: BricsCAD Quit failed: " & ex.Message)
+                End Try
+            End If
             Dim sw As Stopwatch = Stopwatch.StartNew()
             Do While IsLaunchedAlive() AndAlso sw.Elapsed.TotalSeconds < QuitWaitSeconds
                 Thread.Sleep(200)
