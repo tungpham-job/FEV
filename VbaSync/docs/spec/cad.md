@@ -11,3 +11,4 @@
 - Chưa kiểm chứng: compile VBA sau import, file `.dvb` ở chế độ chỉ đọc, nhiều project cùng tên.
 - Compare hai file .dvb (v1.39.1): CadHost.BeginBatch mở BricsCAD một lần cho cả hai file (nạp, export, gỡ từng file; đóng sau cùng nếu do VbaSync mở). Chưa kiểm chứng khi BricsCAD của người dùng đang mở.
 - Nhiều cửa sổ BricsCAD (v1.39.2): kết nối COM (`GetActiveObject`) do hệ thống chọn cửa sổ; VbaSync chỉ gỡ project do chính nó nạp (nhận theo đường dẫn đầy đủ) và chỉ đóng/Quit đúng tiến trình do nó mở (kiểm PID). Đã thử với cửa sổ khác mở sẵn A, B, C bản sao; chưa kiểm chứng khi người dùng mở cửa sổ mới đúng lúc VbaSync đang chờ khởi động.
+- Khởi động ẩn (v1.39.3): VbaSync chạy `bricscad.exe /automation` (không dựng khung chính, không cửa sổ chào). Compile, lưu và phát hiện lỗi compile đã thử đúng trong chế độ này. Chưa kiểm chứng: hộp thoại bất ngờ lúc khởi động, V20 trở lên hoặc 64-bit.

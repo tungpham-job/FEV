@@ -29,6 +29,8 @@ Namespace Hosts
             Public FromBatch As Boolean
         End Class
 
+        ''' <summary>/automation: BricsCAD không dựng khung cửa sổ chính và không hiện cửa sổ chào, dùng cho điều khiển qua COM (đã thử trên V19 x86).</summary>
+        Private Const AutomationArgs As String = "/automation"
         Private Const StartTimeoutSeconds As Integer = 120
         Private Const QuitWaitSeconds As Integer = 10
 
@@ -107,10 +109,10 @@ Namespace Hosts
 
             Dim exe As String = FindExe()
             progress("Đang mở BricsCAD ẩn (có thể mất một lúc)")
-            Core.AppData.Log("CAD: launching BricsCAD hidden " & exe)
+            Core.AppData.Log("CAD: launching BricsCAD hidden " & exe & " " & AutomationArgs)
             Dim proc As Process
             Try
-                proc = Process.Start(New ProcessStartInfo(exe) With {.UseShellExecute = True, .WindowStyle = ProcessWindowStyle.Hidden, .WorkingDirectory = IO.Path.GetDirectoryName(exe)})
+                proc = Process.Start(New ProcessStartInfo(exe) With {.Arguments = AutomationArgs, .UseShellExecute = True, .WindowStyle = ProcessWindowStyle.Hidden, .WorkingDirectory = IO.Path.GetDirectoryName(exe)})
             Catch ex As Exception
                 Throw New HostException("Không mở được BricsCAD:" & vbCrLf & ex.Message)
             End Try
