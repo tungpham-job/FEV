@@ -146,3 +146,18 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - ② Định dạng số (`PreviewNumFmt.vb`, `PvNumFmt`): ô trong lưới Định dạng hiện giá trị đã lưu đã áp mã định dạng (#,##0.00, 0.0%, ¥, `[Red]`, điều kiện, 2-4 phần, ngày giờ yyyy/m/d, h:mm AM/PM, `[h]:mm`, niên hiệu Nhật ggge, 年月日, thứ aaa, mã dựng sẵn 1-58). Số/ngày quá rộng hiện `###`. Bảng thành phần ghi thêm mã thật cạnh "số dựng sẵn #id".
 - ⑥ Hiển thị ô: màu theme đọc từ `xl/theme/theme1.xml` của chính file (`PvColors.ReadTheme`), tint tính theo HLS như Excel, bảng indexed 64 màu chuẩn; viền đôi, nét đứt các kiểu; xuống dòng, xoay chữ (1-180, 255), thụt lề, thu nhỏ vừa ô, gạch ngang, căn dọc; cỡ chữ theo pt*4/3*tỉ lệ; chữ cắt tại viền ô; cột/hàng ẩn.
 - Chưa kiểm chứng/giới hạn: phân số (# ?/?), [DBNum], định dạng theo vùng ngôn ngữ chỉ gần đúng (mã dựng sẵn 14-22, 27-36, 50-58 giả định ngôn ngữ Nhật); công thức không tính lại; thời gian làm tròn đến giây (Excel có thể làm tròn khác ở h:mm); chữ không tràn sang ô trống kế bên như Excel; cột/hàng ẩn chưa chụp thử; theme chỉ đọc được với file .xlsx/.xlsm (không phải .xls hoặc file đặt mật khẩu); chưa đối chiếu với Excel thật ngoài một file thử.
+
+### v1.31.0 - Preview ô trong sheet theo định dạng thật (giai đoạn 1 của đợt nâng cấp Preview)
+- Preview mục Giá trị (Ô trong sheet), khi chạy so sánh hai file và có mục Định dạng cùng sheet: dùng lưới `PvFmtGrid` (chế độ `ValueMode`) thay cho lưới đơn giản `PvCellGrid`. Ô hiện giá trị đã áp định dạng số, nền, phông, viền, căn lề; cột rộng/hàng cao thật; ô gộp; theme thật.
+- Ô khác theo giá trị/công thức: tô xanh (sửa), lục (thêm), đỏ (xóa) kèm viền; ô đang xem viền cam; thanh công thức `fx` là nhãn riêng phía trên lưới (nhãn không vẽ trong lưới vì `TextRenderer` bỏ qua `TranslateTransform`).
+- Chữ (không phải số) căn trái/general tràn sang các ô trống bên phải như Excel, dừng tại ô có giá trị hoặc ô gộp; vạch lưới bị che tại chỗ chữ tràn.
+- Không có mục Định dạng cùng sheet (một file, hoặc thiếu mục) thì giữ lưới cũ.
+- Chưa kiểm chứng: tràn chữ với ô căn giữa/phải, chữ tràn sang trái; so với Excel thật ngoài file mẫu; kết hợp với CF/bảo vệ ô (giai đoạn sau).
+
+### v1.32.0 - Preview: áp định dạng có điều kiện lên ô và hiện bảo vệ ô (giai đoạn 2)
+- `Forms/PreviewCond.vb` (`PvCond`): đọc các dòng "Định dạng có điều kiện" của mục Đối tượng cùng sheet và tính lại trên giá trị đã lưu. Hỗ trợ: cellIs (kể cả between), expression dạng "ô so sánh giá trị" (tham chiếu tương đối/tuyệt đối), chứa/không chứa/bắt đầu/kết thúc bằng chữ, trùng/duy nhất, ô trống/không trống, top/bottom (cả %), trên/dưới trung bình, thang màu 2-3 màu (min/max/num/percent/percentile), thanh dữ liệu. Thứ tự theo priority, dừng khi stopIfTrue; nền/màu chữ từ dxf.
+- Chưa vẽ/bỏ qua (không đoán): bộ biểu tượng, khoảng thời gian (timePeriod), công thức phức tạp (AND/OR, hàm, tham chiếu ngoài), ô gộp, thanh dữ liệu dạng mở rộng (extLst: trục, màu âm, độ dài tối thiểu/tối đa).
+- Bảo vệ ô: ô "Hiện bảo vệ ô" (chỉ hiện khi sheet đang bảo vệ ở một bên): sọc chéo = ô khóa, chấm lục = ô mở khóa, chấm đỏ = ẩn công thức. Đọc `bảo vệ(locked=0, hidden=1)` ở dòng Định dạng và `sheet=1` ở dòng "Bảo vệ sheet".
+- `CompareForm.ShowPreview` truyền thêm mục Đối tượng (objA/objB) cho Ô và Định dạng; hộp tùy chọn đổi sang không xuống dòng (`WrapContents=False`) để 2 hộp nằm cùng hàng.
+- Chuỗi mới đã thêm vào Loc.vb (Nhật).
+- Chưa kiểm chứng: Preview mục Định dạng với CF/bảo vệ (cùng mã nhưng chưa chụp thử), thanh dữ liệu ext, sheet có nhiều vùng sqref, so với Excel thật ngoài file mẫu.

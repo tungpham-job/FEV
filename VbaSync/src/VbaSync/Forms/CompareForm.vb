@@ -945,7 +945,15 @@ Namespace Forms
             Dim fmtB As String = Nothing
             Dim themeA As String() = Nothing
             Dim themeB As String() = Nothing
-            If _twoFile AndAlso (en.TypeName = XlsxReader.ObjectsType OrElse en.TypeName = XlsxReader.FormatType) Then
+            If _twoFile AndAlso (en.TypeName = XlsxReader.ObjectsType OrElse en.TypeName = XlsxReader.FormatType OrElse en.TypeName = XlsxReader.CellsType) Then
+                If en.TypeName = XlsxReader.CellsType AndAlso en.Name.EndsWith(" · Giá trị", StringComparison.Ordinal) Then
+                    Dim fn2 As String = en.Name.Substring(0, en.Name.Length - " · Giá trị".Length) & " · Định dạng"
+                    Dim fi2 As CompareItem = Nothing
+                    If _pair.TryGetValue(fn2, fi2) Then
+                        fmtA = fi2.TextA
+                        fmtB = fi2.TextB
+                    End If
+                End If
                 If en.TypeName = XlsxReader.ObjectsType AndAlso en.Name.EndsWith(" · Đối tượng", StringComparison.Ordinal) Then
                     Dim fn As String = en.Name.Substring(0, en.Name.Length - " · Đối tượng".Length) & " · Định dạng"
                     Dim fi As CompareItem = Nothing
@@ -957,7 +965,21 @@ Namespace Forms
                 themeA = PvColors.ReadTheme(_filePath)
                 themeB = PvColors.ReadTheme(_fileB)
             End If
-            Dim pv As New PreviewForm(en.TypeName, en.Name, _lastOld, _lastNew, blocks, start, nameA, nameB, valA, valB, fmtA, fmtB, themeA, themeB)
+            ' Ô / Định dạng: lấy mục Đối tượng cùng sheet để áp định dạng có điều kiện lên giá trị
+            Dim objA As String = Nothing
+            Dim objB As String = Nothing
+            If _twoFile AndAlso (en.TypeName = XlsxReader.CellsType OrElse en.TypeName = XlsxReader.FormatType) Then
+                Dim sfx As String = If(en.TypeName = XlsxReader.CellsType, " · Giá trị", " · Định dạng")
+                If en.Name.EndsWith(sfx, StringComparison.Ordinal) Then
+                    Dim on1 As String = en.Name.Substring(0, en.Name.Length - sfx.Length) & " · Đối tượng"
+                    Dim oi As CompareItem = Nothing
+                    If _pair.TryGetValue(on1, oi) Then
+                        objA = oi.TextA
+                        objB = oi.TextB
+                    End If
+                End If
+            End If
+            Dim pv As New PreviewForm(en.TypeName, en.Name, _lastOld, _lastNew, blocks, start, nameA, nameB, valA, valB, fmtA, fmtB, themeA, themeB, objA, objB)
             pv.Show(Me)
         End Sub
         Private Function EffectiveLang(fileName As String) As CodeLang

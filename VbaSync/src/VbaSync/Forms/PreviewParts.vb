@@ -25,6 +25,8 @@ Namespace Forms
         Public Shrink As Boolean
         Public Rotation As Integer
         Public Indent As Integer
+        Public Locked As Boolean = True
+        Public HiddenFormula As Boolean
         ''' <summary>Bốn cạnh: 0 trái, 1 phải, 2 trên, 3 dưới; Style rỗng là không có viền.</summary>
         Public BStyle(3) As String
         Public BColor(3) As Color
@@ -49,6 +51,8 @@ Namespace Forms
         Public ReadOnly Merges As New List(Of Integer())
         Public DefColW As Double = 9.140625
         Public DefRowH As Double = 15
+        ''' <summary>Sheet đang đặt bảo vệ (dòng "Bảo vệ sheet" có sheet=1).</summary>
+        Public SheetProtected As Boolean
 
         Private Shared ReadOnly CellRx As New Regex("^([A-Z]{1,3})(\d+)(?::([A-Z]{1,3})(\d+))? : (.*)$", RegexOptions.Compiled)
         Private Shared ReadOnly ColRx As New Regex("^Cột ([A-Z]{1,3})(?::([A-Z]{1,3}))? : (.*)$", RegexOptions.Compiled)
@@ -139,6 +143,10 @@ Namespace Forms
                 m = MergeRx.Match(ln)
                 If m.Success Then
                     f.Merges.Add(New Integer() {ColNum(m.Groups(1).Value), CInt(m.Groups(2).Value), ColNum(m.Groups(3).Value), CInt(m.Groups(4).Value)})
+                    Continue For
+                End If
+                If ln.StartsWith("Bảo vệ sheet :", StringComparison.Ordinal) Then
+                    f.SheetProtected = Regex.IsMatch(ln, "sheet=1")
                     Continue For
                 End If
                 If ln.StartsWith("Mặc định hàng/cột", StringComparison.Ordinal) Then
@@ -243,6 +251,9 @@ Namespace Forms
                     If ro.Success Then f.Rotation = CInt(ro.Groups(1).Value)
                     Dim ind As Match = Regex.Match(piece, "indent=(\d+)")
                     If ind.Success Then f.Indent = CInt(ind.Groups(1).Value)
+                ElseIf piece.StartsWith("bảo vệ(", StringComparison.Ordinal) Then
+                    If Regex.IsMatch(piece, "locked=0") Then f.Locked = False
+                    If Regex.IsMatch(piece, "hidden=1") Then f.HiddenFormula = True
                 ElseIf piece.StartsWith("số ", StringComparison.Ordinal) Then
                     f.NumFmt = piece.Substring(3)
                 End If
@@ -383,6 +394,24 @@ Namespace Forms
         ''' <summary>Giá trị ô của bên này (từ mục Giá trị cùng sheet); Nothing thì chữ trong ô là địa chỉ ô.</summary>
         Public Values As Dictionary(Of Long, PvCell)
         Public ShowAddress As Boolean
+        ''' <summary>Chế độ Ô: đánh dấu ô khác theo giá trị/công thức (không theo định dạng), có thanh công thức fx.</summary>
+        Public ValueMode As Boolean
+        Public OtherValues As Dictionary(Of Long, PvCell)
+        Public ShowFormula As Boolean
+        Public Cond As PvCond
+        Public ShowProtect As Boolean
+
+        Private Class PvPendText
+            Public Rc As Rectangle
+            Public CellW As Integer
+            Public Label As String
+            Public Fmt As PvFmt
+            Public IsNum As Boolean
+            Public NumCol As Color
+            Public Fill As Color
+            Public FontOv As Color = Color.Empty
+            Public Gaps As New List(Of Integer)
+        End Class
 
         Public Sub New()
             SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
@@ -396,6 +425,7 @@ Namespace Forms
             If Values Is Nothing OrElse ShowAddress Then Return PvSheetFmt.ColName(col) & row
             Dim cv As PvCell = Nothing
             If Not Values.TryGetValue(CLng(row) * 100000L + col, cv) Then Return ""
+            If ShowFormula AndAlso cv.Formula.Length > 0 Then Return cv.Formula
             Return PvNumFmt.FormatCell(cv.Value, PvNumFmt.Resolve(If(fmt Is Nothing, "", fmt.NumFmt)), numColor, isNumber)
         End Function
 
@@ -410,6 +440,8 @@ Namespace Forms
             Dim g As Graphics = e.Graphics
             g.Clear(Palette.Surface)
             If Own Is Nothing Then Return
+            Dim fxH As Integer = 0
+            Dim pend As New List(Of PvPendText)
             ' Cột và hàng lấy theo kích thước cũ/mới của chính bên này; co lại cho vừa khung
             Dim hdrW As Integer = 34
             Dim hdrH As Integer = 20
@@ -422,7 +454,7 @@ Namespace Forms
                 ys(i + 1) = ys(i) + RowPx(Own, R0 + i)
             Next
             Dim sx As Single = Math.Min(1.6F, (Width - hdrW - 6) / CSng(Math.Max(1, xs(Cols))))
-            Dim sy As Single = Math.Min(1.6F, (Height - hdrH - 6) / CSng(Math.Max(1, ys(Rows))))
+            Dim sy As Single = Math.Min(1.6F, (Height - fxH - hdrH - 6) / CSng(Math.Max(1, ys(Rows))))
             Dim s As Single = Math.Min(sx, sy)
             Using grid As New Pen(Palette.Line)
                 Using hf As New Font(Loc.FontName, 8.5F)
@@ -467,8 +499,40 @@ Namespace Forms
                         If rc.Width <= 0 OrElse rc.Height <= 0 Then Continue For
                         Dim fmt As PvFmt = Own.FmtAt(If(mg IsNot Nothing, mg(0), c), If(mg IsNot Nothing, mg(1), r))
                         Dim ofmt As PvFmt = Other.FmtAt(If(mg IsNot Nothing, mg(0), c), If(mg IsNot Nothing, mg(1), r))
+                        Dim vstate As Integer = 0
+                        If ValueMode AndAlso Values IsNot Nothing AndAlso OtherValues IsNot Nothing Then
+                            Dim ka As Long = CLng(If(mg IsNot Nothing, mg(1), r)) * 100000L + If(mg IsNot Nothing, mg(0), c)
+                            Dim va As PvCell = Nothing
+                            Dim vo As PvCell = Nothing
+                            Values.TryGetValue(ka, va)
+                            OtherValues.TryGetValue(ka, vo)
+                            If va IsNot Nothing AndAlso vo IsNot Nothing Then
+                                If va.Value <> vo.Value OrElse va.Formula <> vo.Formula Then vstate = 1
+                            ElseIf va IsNot Nothing Then
+                                vstate = If(IsOld, 3, 2)
+                            End If
+                        End If
                         If fmt IsNot Nothing AndAlso Not fmt.FillColor.IsEmpty Then
                             Using b As New SolidBrush(fmt.FillColor)
+                                g.FillRectangle(b, rc)
+                            End Using
+                        End If
+                        Dim cfr As PvCfResult = Nothing
+                        If Cond IsNot Nothing AndAlso Values IsNot Nothing AndAlso mg Is Nothing Then cfr = Cond.Eval(c, r, Values)
+                        If cfr IsNot Nothing Then
+                            If Not cfr.Fill.IsEmpty Then
+                                Using b As New SolidBrush(cfr.Fill)
+                                    g.FillRectangle(b, rc)
+                                End Using
+                            End If
+                            If Not cfr.BarColor.IsEmpty Then
+                                Using b As New SolidBrush(Color.FromArgb(170, cfr.BarColor))
+                                    g.FillRectangle(b, rc.X + 1, rc.Y + 2, Math.Max(1, CInt((rc.Width - 2) * cfr.BarFrac)), Math.Max(1, rc.Height - 4))
+                                End Using
+                            End If
+                        End If
+                        If vstate <> 0 Then
+                            Using b As New SolidBrush(Color.FromArgb(40, PvCellGrid.StateColor(vstate)))
                                 g.FillRectangle(b, rc)
                             End Using
                         End If
@@ -477,16 +541,68 @@ Namespace Forms
                         Dim isNum As Boolean
                         Dim numCol As Color
                         Dim label As String = CellLabel(If(mg IsNot Nothing, mg(0), c), If(mg IsNot Nothing, mg(1), r), fmt, isNum, numCol)
-                        If label.Length > 0 AndAlso rc.Width > 3 AndAlso rc.Height > 3 Then DrawCellText(g, rc, label, fmt, isNum, numCol, s)                        ' viền
+                        If label.Length > 0 AndAlso rc.Width > 3 AndAlso rc.Height > 3 Then
+                            Dim rcT As Rectangle = rc
+                            Dim pt As New PvPendText()
+                            ' chữ (không phải số) căn trái tràn sang các ô trống bên phải như Excel
+                            If ValueMode AndAlso mg Is Nothing AndAlso Not isNum AndAlso Not ShowAddress AndAlso Values IsNot Nothing AndAlso (fmt Is Nothing OrElse (Not fmt.Wrap AndAlso fmt.Rotation = 0 AndAlso (fmt.HAlign = "" OrElse fmt.HAlign = "general" OrElse fmt.HAlign = "left"))) Then
+                                Dim k As Integer = ci + 1
+                                While k < Cols
+                                    Dim nv As PvCell = Nothing
+                                    If (Values.TryGetValue(CLng(r) * 100000L + (C0 + k), nv) AndAlso nv.Value.Length > 0) OrElse Own.MergeAt(C0 + k, r) IsNot Nothing Then Exit While
+                                    pt.Gaps.Add(hdrW + CInt(xs(k) * s))
+                                    k += 1
+                                End While
+                                If pt.Gaps.Count > 0 Then rcT.Width = hdrW + CInt(xs(k) * s) - rc.X
+                            End If
+                            If rcT.Width > rc.Width Then
+                                pt.FontOv = If(cfr IsNot Nothing, cfr.FontCol, Color.Empty)
+                                pt.Rc = rcT : pt.CellW = rc.Width : pt.Label = label : pt.Fmt = fmt : pt.IsNum = isNum : pt.NumCol = numCol
+                                pt.Fill = If(fmt IsNot Nothing, fmt.FillColor, Color.Empty)
+                                pend.Add(pt)
+                            Else
+                                DrawCellText(g, rc, label, fmt, isNum, numCol, s, If(cfr IsNot Nothing, cfr.FontCol, Color.Empty))
+                            End If
+                        End If                        ' viền
                         If fmt IsNot Nothing Then DrawBorders(g, rc, fmt)
+                        If ShowProtect AndAlso Own.SheetProtected Then
+                            If fmt Is Nothing OrElse fmt.Locked Then
+                                Using hb As New Drawing2D.HatchBrush(Drawing2D.HatchStyle.LightUpwardDiagonal, Color.FromArgb(70, 90, 90, 90), Color.Transparent)
+                                    g.FillRectangle(hb, rc)
+                                End Using
+                            Else
+                                Using b As New SolidBrush(ColorTranslator.FromHtml("#1B9A55"))
+                                    g.FillRectangle(b, rc.X + 2, rc.Y + 2, 7, 7)
+                                End Using
+                            End If
+                            If fmt IsNot Nothing AndAlso fmt.HiddenFormula Then
+                                Using b As New SolidBrush(ColorTranslator.FromHtml("#D03030"))
+                                    g.FillRectangle(b, rc.X + 2, rc.Bottom - 9, 7, 7)
+                                End Using
+                            End If
+                        End If
                         ' ô khác định dạng so với bên kia: góc đánh dấu xanh
                         Dim changed As Boolean = (fmt Is Nothing) <> (ofmt Is Nothing) OrElse (fmt IsNot Nothing AndAlso ofmt IsNot Nothing AndAlso fmt.Raw <> ofmt.Raw)
+                        If ValueMode Then changed = False
+                        If vstate <> 0 Then
+                            Using p As New Pen(PvCellGrid.StateColor(vstate), 2)
+                                g.DrawRectangle(p, rc.X + 1, rc.Y + 1, rc.Width - 2, rc.Height - 2)
+                            End Using
+                        End If
                         If changed Then
                             Using b As New SolidBrush(PvCellGrid.StateColor(1))
                                 g.FillPolygon(b, New Point() {New Point(rc.Right - 9, rc.Top + 1), New Point(rc.Right - 1, rc.Top + 1), New Point(rc.Right - 1, rc.Top + 9)})
                             End Using
                         End If
                     Next
+                Next
+                For Each p As PvPendText In pend
+                    For Each gx As Integer In p.Gaps
+                        Using b As New SolidBrush(If(p.Fill.IsEmpty, Palette.Surface, p.Fill))
+                            g.FillRectangle(b, gx, p.Rc.Y + 1, 1, p.Rc.Height - 1)
+                        End Using
+                    Next
+                    DrawCellText(g, p.Rc, p.Label, p.Fmt, p.IsNum, p.NumCol, s, p.FontOv)
                 Next
                 ' dải ô của dòng đang xem
                 If FocusC1 > 0 Then
@@ -504,7 +620,7 @@ Namespace Forms
         End Sub
 
         ''' <summary>Vẽ chữ trong ô: phông thật (px = pt × 4/3 × tỉ lệ), đậm/nghiêng/gạch, căn lề ngang dọc, thụt lề, xuống dòng, xoay chữ, thu nhỏ vừa ô; số quá rộng hiện ### như Excel; cắt tại viền ô.</summary>
-        Private Shared Sub DrawCellText(g As Graphics, rc As Rectangle, label As String, fmt As PvFmt, isNum As Boolean, numCol As Color, s As Single)
+        Private Shared Sub DrawCellText(g As Graphics, rc As Rectangle, label As String, fmt As PvFmt, isNum As Boolean, numCol As Color, s As Single, Optional fontOv As Color = Nothing)
             Dim fs As FontStyle = FontStyle.Regular
             Dim fcol As Color = Palette.Ink
             Dim sz As Single = 11
@@ -535,6 +651,7 @@ Namespace Forms
                 If fmt.FontName.Length > 0 Then fam = fmt.FontName
             End If
             ' màu của mã định dạng số ([Red]...) thắng màu chữ của ô, như Excel
+            If Not fontOv.IsEmpty Then fcol = fontOv
             If Not numCol.IsEmpty Then fcol = numCol
             Dim px As Single = Math.Max(5.0F, sz * 4.0F / 3.0F * s)
             Dim pad As Integer = Math.Max(1, CInt(2 * Math.Min(1.0F, s)))

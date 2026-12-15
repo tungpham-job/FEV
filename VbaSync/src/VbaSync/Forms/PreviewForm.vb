@@ -43,8 +43,14 @@ Namespace Forms
         Private _valA As Dictionary(Of Long, PvCell)
         Private _valB As Dictionary(Of Long, PvCell)
         Private _chkAddr As CheckBox
+        Private _condA As PvCond
+        Private _condB As PvCond
+        Private _chkProt As CheckBox
+        Private _cellFmt As Boolean ' Ô: vẽ bằng lưới định dạng (có mục Định dạng cùng sheet)
         Private _fgA As PvFmtGrid
         Private _fgB As PvFmtGrid
+        Private _fxA As Label
+        Private _fxB As Label
         Private _scA As PvShapeCanvas
         Private _scB As PvShapeCanvas
         Private _cvA As PvCardView
@@ -72,7 +78,8 @@ Namespace Forms
                        diffBlocks As List(Of List(Of DiffRow)), startIndex As Integer, nameA As String, nameB As String,
                        Optional valuesA As String = Nothing, Optional valuesB As String = Nothing,
                        Optional fmtTextA As String = Nothing, Optional fmtTextB As String = Nothing,
-                       Optional themeA As String() = Nothing, Optional themeB As String() = Nothing)
+                       Optional themeA As String() = Nothing, Optional themeB As String() = Nothing,
+                       Optional objTextA As String = Nothing, Optional objTextB As String = Nothing)
             _typeName = typeName
             _entryName = entryName
             _textA = If(textA, "")
@@ -97,6 +104,11 @@ Namespace Forms
                 _kind = 1
                 _cellsA = ParseCells(_linesA)
                 _cellsB = ParseCells(_linesB)
+                If fmtTextA IsNot Nothing OrElse fmtTextB IsNot Nothing Then
+                    _cellFmt = True
+                    _fmtA = PvSheetFmt.Parse(SplitLines(If(fmtTextA, "")), themeA)
+                    _fmtB = PvSheetFmt.Parse(SplitLines(If(fmtTextB, "")), themeB)
+                End If
             ElseIf typeName = XlsxReader.FormatType Then
                 _kind = 3
                 _fmtA = PvSheetFmt.Parse(_linesA, themeA)
@@ -123,6 +135,10 @@ Namespace Forms
                 _ctlsB = ParseCtls(_linesB, _formB)
             End If
 
+            If _kind = 1 OrElse _kind = 3 Then
+                _condA = PvCond.Parse(SplitLines(If(objTextA, "")))
+                _condB = PvCond.Parse(SplitLines(If(objTextB, "")))
+            End If
             BuildUi(nameA, nameB)
             Loc.Apply(Me)
             Palette.Skin(Me)
@@ -296,7 +312,7 @@ Namespace Forms
             _title = NewLabel("", Palette.Ink, True)
             _title.Location = New Point(0, 6)
             top.Controls.Add(_title)
-            Dim opt As New FlowLayoutPanel() With {.Dock = DockStyle.Right, .AutoSize = True, .FlowDirection = FlowDirection.LeftToRight, .BackColor = Color.Transparent}
+            Dim opt As New FlowLayoutPanel() With {.Dock = DockStyle.Right, .AutoSize = True, .FlowDirection = FlowDirection.LeftToRight, .WrapContents = False, .BackColor = Color.Transparent}
             If _kind = 1 Then
                 _chkFormula = New CheckBox() With {.Text = Loc.T("Hiện công thức"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(0, 6, 0, 0)}
                 AddHandler _chkFormula.CheckedChanged, Sub() ShowCurrent()
@@ -309,6 +325,11 @@ Namespace Forms
                 _chkOverlay = New CheckBox() With {.Text = Loc.T("Chồng lớp"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(0, 6, 0, 0)}
                 AddHandler _chkOverlay.CheckedChanged, Sub() ApplyOverlayMode()
                 opt.Controls.Add(_chkOverlay)
+            End If
+            If ((_kind = 1 AndAlso _cellFmt) OrElse (_kind = 3 AndAlso _valA IsNot Nothing)) AndAlso _fmtA IsNot Nothing AndAlso _fmtB IsNot Nothing AndAlso (_fmtA.SheetProtected OrElse _fmtB.SheetProtected) Then
+                _chkProt = New CheckBox() With {.Text = Loc.T("Hiện bảo vệ ô"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
+                AddHandler _chkProt.CheckedChanged, Sub() ShowCurrent()
+                opt.Controls.Add(_chkProt)
             End If
             top.Controls.Add(opt)
 
@@ -323,7 +344,7 @@ Namespace Forms
             _note = NewLabel("", Palette.Muted)
             _note.Font = New Font(Loc.FontName, 9.0F)
             _note.Location = New Point(0, 14)
-            _note.MaximumSize = New Size(520, 0)
+            _note.MaximumSize = New Size(610, 0)
             bottom.Controls.AddRange(New Control() {_note, _btnPrev, _btnNext, _btnClose})
             AddHandler _btnClose.Click, Sub() Close()
             AddHandler _btnNext.Click, Sub() MoveIndex(1)
@@ -369,9 +390,20 @@ Namespace Forms
             Dim extra As Control = Nothing
             Select Case _kind
                 Case 1
-                    Dim g As New PvCellGrid() With {.Dock = DockStyle.Fill, .IsOld = isOld}
-                    If isOld Then _gridA = g Else _gridB = g
-                    body = g
+                    If _cellFmt Then
+                        Dim fg1 As New PvFmtGrid() With {.Dock = DockStyle.Fill, .IsOld = isOld, .ValueMode = True}
+                        If isOld Then _fgA = fg1 Else _fgB = fg1
+                        Dim host1 As New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
+                        Dim fx As New Label() With {.Dock = DockStyle.Top, .Height = 24, .AutoSize = False, .TextAlign = ContentAlignment.MiddleLeft, .BackColor = Palette.Bg, .ForeColor = Palette.Ink, .Padding = New Padding(6, 0, 0, 0)}
+                        If isOld Then _fxA = fx Else _fxB = fx
+                        host1.Controls.Add(fg1)
+                        host1.Controls.Add(fx)
+                        body = host1
+                    Else
+                        Dim g As New PvCellGrid() With {.Dock = DockStyle.Fill, .IsOld = isOld}
+                        If isOld Then _gridA = g Else _gridB = g
+                        body = g
+                    End If
                 Case 3
                     Dim fg As New PvFmtGrid() With {.Dock = DockStyle.Fill, .IsOld = isOld}
                     If isOld Then _fgA = fg Else _fgB = fg
@@ -496,7 +528,26 @@ Namespace Forms
             End If
             Dim c0 As Integer = Math.Max(1, c - 2)
             Dim r0 As Integer = Math.Max(1, rw - 3)
-            For Each g As PvCellGrid In {_gridA, _gridB}
+            If _cellFmt Then
+                For Each fg As PvFmtGrid In {_fgA, _fgB}
+                    fg.Own = If(fg.IsOld, _fmtA, _fmtB)
+                    fg.Other = If(fg.IsOld, _fmtB, _fmtA)
+                    fg.C0 = c0 : fg.R0 = r0 : fg.Cols = 5 : fg.Rows = 9
+                    fg.Values = If(fg.IsOld, _cellsA, _cellsB)
+                    fg.OtherValues = If(fg.IsOld, _cellsB, _cellsA)
+                    fg.ShowFormula = _chkFormula.Checked
+                    fg.Cond = If(fg.IsOld, _condA, _condB)
+                    fg.ShowProtect = _chkProt IsNot Nothing AndAlso _chkProt.Checked
+                    fg.FocusC1 = c : fg.FocusR1 = rw : fg.FocusC2 = c : fg.FocusR2 = rw
+                    fg.Invalidate()
+                Next
+                For Each pr As KeyValuePair(Of Label, Dictionary(Of Long, PvCell)) In {New KeyValuePair(Of Label, Dictionary(Of Long, PvCell))(_fxA, _cellsA), New KeyValuePair(Of Label, Dictionary(Of Long, PvCell))(_fxB, _cellsB)}
+                    Dim fcv As PvCell = Nothing
+                    pr.Value.TryGetValue(CLng(rw) * 100000L + c, fcv)
+                    pr.Key.Text = "fx  " & If(fcv Is Nothing, "", If(fcv.Formula.Length > 0, fcv.Formula, fcv.Value))
+                Next
+            End If
+            For Each g As PvCellGrid In If(_cellFmt, New PvCellGrid() {}, New PvCellGrid() {_gridA, _gridB})
                 g.C0 = c0 : g.R0 = r0 : g.Cols = 5 : g.Rows = 9
                 g.FocusCol = c : g.FocusRow = rw
                 g.Own = If(g.IsOld, _cellsA, _cellsB)
@@ -528,8 +579,16 @@ Namespace Forms
                 _list.Items.Add(New ListViewItem(New String() {ColName(kc) & kr, CellText(a), CellText(b), Loc.T(kind)}))
             Next
             FitCols(_list, 1, 4, 4, 1)
-            _note.Text = Loc.T("Giá trị tính sẵn lưu trong file; Preview không tính lại công thức")
+            _note.Text = Loc.T("Giá trị tính sẵn lưu trong file; Preview không tính lại công thức") & NoteExtra()
         End Sub
+
+        ''' <summary>Câu ghi chú thêm: định dạng có điều kiện đã áp / chú giải bảo vệ ô.</summary>
+        Private Function NoteExtra() As String
+            Dim s As String = ""
+            If (_condA IsNot Nothing AndAlso _condA.HasRules) OrElse (_condB IsNot Nothing AndAlso _condB.HasRules) Then s &= " · " & Loc.T("Định dạng có điều kiện áp lên giá trị lưu (chưa vẽ bộ biểu tượng)")
+            If _chkProt IsNot Nothing AndAlso _chkProt.Checked Then s &= " · " & Loc.T("Bảo vệ: sọc = khóa, chấm lục = mở khóa, chấm đỏ = ẩn công thức")
+            Return s
+        End Function
 
         Private Shared Function CellText(c As PvCell) As String
             If c Is Nothing Then Return Loc.T("(trống)")
@@ -713,6 +772,8 @@ Namespace Forms
                 g.C0 = c0 : g.R0 = r0 : g.Cols = 5 : g.Rows = 8
                 g.Values = If(g.IsOld, _valA, _valB)
                 g.ShowAddress = _chkAddr IsNot Nothing AndAlso _chkAddr.Checked
+                g.Cond = If(g.IsOld, _condA, _condB)
+                g.ShowProtect = _chkProt IsNot Nothing AndAlso _chkProt.Checked
                 g.FocusC1 = fc1 : g.FocusR1 = fr1 : g.FocusC2 = fc2 : g.FocusR2 = fr2
                 g.Invalidate()
             Next
@@ -721,6 +782,7 @@ Namespace Forms
             _capB.Text = Loc.T("B · Mới") & " — " & addr
             FillPieceTable(rows)
             _note.Text = If(_valA IsNot Nothing, Loc.T("Chữ trong ô là giá trị lưu trong file đã áp định dạng số (ngày đặc biệt, phân số gần đúng), không tính lại công thức; màu theme từ file; góc xanh: định dạng khác bên kia; viền cam: vùng đang xem"), Loc.T("Chữ trong ô là địa chỉ ô; màu theme lấy từ file; góc xanh là ô có định dạng khác bên kia; viền cam là vùng của dòng đang xem"))
+            _note.Text &= NoteExtra()
         End Sub
 
         ' ---------- Đối tượng và quy tắc (hình theo neo) ----------
