@@ -47,3 +47,4 @@
 - v1.37.1 Preview UserForm: vẽ theo thứ tự xếp lớp (`ZOrder` do `FrxParser.Emit` xuất, `PreviewForm.ByZOrder`); `AddLooks` liệt kê chữ/màu của control thêm/xóa.
 - v1.38.0 Preview UserForm: `PvItem.Tip/TipState` + `PreviewForm.BuildTips` + `PvFormCanvas.DrawCallout` (chú thích nổi), `AddRow(..., state)` tô dòng bảng, `ColorText/ColorNote`, `PvDraw.ColorName/SystemColorName`; dòng chú thích màu ở `_note`.
 - v1.39.0 Chú thích nổi ở chế độ hai cửa sổ: bên không có control chỉ hiện khung nét đứt và nhãn "Đối tượng không tồn tại" (`PvFormCanvas.Missing`); control sửa hiện thuộc tính của riêng từng bên (`PvItem.TipSide`, `BuildSideTips`); Chồng lớp giữ hộp "Cũ → Mới".
+- v1.39.4: nhãn "Đối tượng không tồn tại" ở cửa sổ Preview hai bên dùng màu đỏ (khung nét đứt đỏ, viền, chữ, icon đỏ).

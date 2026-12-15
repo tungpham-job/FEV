@@ -1676,7 +1676,7 @@ Namespace Forms
                     Dim miss As PvItem = Missing.FirstOrDefault(Function(x) x.Path = SelectedPath)
                     If miss IsNot Nothing Then
                         Dim mrc As Rectangle = R(miss.Rect, s, ox, oy)
-                        Using p As New Pen(ColorTranslator.FromHtml("#F59E0B"), 2)
+                        Using p As New Pen(ColorTranslator.FromHtml("#FF4D4D"), 2)
                             p.DashStyle = Drawing2D.DashStyle.Dash
                             Dim fr As Rectangle = mrc
                             fr.Inflate(2, 2)
@@ -1698,7 +1698,7 @@ Namespace Forms
             End Using
         End Sub
 
-        ''' <summary>Nhãn nhỏ nét đứt cạnh vị trí control không có ở bên này.</summary>
+        ''' <summary>Nhãn nhỏ viền đỏ, chữ và icon đỏ cạnh vị trí control không có ở bên này (khung nét đứt đỏ vẽ ở nơi gọi).</summary>
         Private Sub DrawMissingTag(g As Graphics, f As Font, rc As Rectangle)
             Dim txt As String = "⊘ " & Loc.T("Đối tượng không tồn tại")
             Dim sz As Size = TextRenderer.MeasureText(g, txt, f, Size.Empty, TextFormatFlags.NoPrefix)
@@ -1711,11 +1711,11 @@ Namespace Forms
             Using b As New SolidBrush(Palette.Surface)
                 g.FillRectangle(b, box)
             End Using
-            Using p As New Pen(Palette.BtnBorder)
-                p.DashStyle = Drawing2D.DashStyle.Dash
+            Dim red As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#FF8A8A", "#D32F2F"))
+            Using p As New Pen(red)
                 g.DrawRectangle(p, box)
             End Using
-            TextRenderer.DrawText(g, txt, f, box, Palette.Ink, TextFormatFlags.NoPrefix Or TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+            TextRenderer.DrawText(g, txt, f, box, red, TextFormatFlags.NoPrefix Or TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
         End Sub
 
         ''' <summary>Chú thích nổi cạnh control đang chọn nếu control khác nhau giữa Cũ và Mới. Hai cửa sổ: control sửa chỉ hiện thuộc tính của chính bên này.</summary>
