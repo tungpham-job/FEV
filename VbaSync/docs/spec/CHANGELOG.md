@@ -140,3 +140,9 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 
 ### v1.29.1 - Chỉnh khoảng cách thanh trên Compare
 - Preview ↔ Xuất HTML 16 px; sau Xuất HTML: 16 px + vạch ngăn + 16 px rồi tới nhóm File trước / File 1 / 1 / File sau (trước đó 12 và 18 px). Chưa kiểm chứng ở độ rộng tối thiểu của cửa sổ.
+
+### v1.30.0 - Preview chính xác hơn: hình theo cột/hàng thật, định dạng số, ô gộp/viền/màu/căn lề
+- ① Hình (mục Đối tượng): vị trí và kích thước tính theo độ rộng cột / chiều cao hàng thật của cùng sheet (lấy từ mục Định dạng qua `PvGeom`; `CompareForm.ShowPreview` truyền `fmtA/fmtB`), kể cả cột/hàng ẩn (0 px); lưới của khung hình vẽ theo cùng hình học. Không có mục Định dạng thì vẫn 64 px / 20 px như cũ. Mặc định cột 9.14 (64 px), hàng 15 pt; px cột = `floor(width*7+0.49)`, px hàng = pt*4/3.
+- ② Định dạng số (`PreviewNumFmt.vb`, `PvNumFmt`): ô trong lưới Định dạng hiện giá trị đã lưu đã áp mã định dạng (#,##0.00, 0.0%, ¥, `[Red]`, điều kiện, 2-4 phần, ngày giờ yyyy/m/d, h:mm AM/PM, `[h]:mm`, niên hiệu Nhật ggge, 年月日, thứ aaa, mã dựng sẵn 1-58). Số/ngày quá rộng hiện `###`. Bảng thành phần ghi thêm mã thật cạnh "số dựng sẵn #id".
+- ⑥ Hiển thị ô: màu theme đọc từ `xl/theme/theme1.xml` của chính file (`PvColors.ReadTheme`), tint tính theo HLS như Excel, bảng indexed 64 màu chuẩn; viền đôi, nét đứt các kiểu; xuống dòng, xoay chữ (1-180, 255), thụt lề, thu nhỏ vừa ô, gạch ngang, căn dọc; cỡ chữ theo pt*4/3*tỉ lệ; chữ cắt tại viền ô; cột/hàng ẩn.
+- Chưa kiểm chứng/giới hạn: phân số (# ?/?), [DBNum], định dạng theo vùng ngôn ngữ chỉ gần đúng (mã dựng sẵn 14-22, 27-36, 50-58 giả định ngôn ngữ Nhật); công thức không tính lại; thời gian làm tròn đến giây (Excel có thể làm tròn khác ở h:mm); chữ không tràn sang ô trống kế bên như Excel; cột/hàng ẩn chưa chụp thử; theme chỉ đọc được với file .xlsx/.xlsm (không phải .xls hoặc file đặt mật khẩu); chưa đối chiếu với Excel thật ngoài một file thử.

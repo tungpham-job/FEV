@@ -940,7 +940,24 @@ Namespace Forms
                     valB = vi.TextB
                 End If
             End If
-            Dim pv As New PreviewForm(en.TypeName, en.Name, _lastOld, _lastNew, blocks, start, nameA, nameB, valA, valB)
+            ' Đối tượng: lấy mục Định dạng cùng sheet để biết độ rộng cột / chiều cao hàng thật; màu theme lấy từ chính file
+            Dim fmtA As String = Nothing
+            Dim fmtB As String = Nothing
+            Dim themeA As String() = Nothing
+            Dim themeB As String() = Nothing
+            If _twoFile AndAlso (en.TypeName = XlsxReader.ObjectsType OrElse en.TypeName = XlsxReader.FormatType) Then
+                If en.TypeName = XlsxReader.ObjectsType AndAlso en.Name.EndsWith(" · Đối tượng", StringComparison.Ordinal) Then
+                    Dim fn As String = en.Name.Substring(0, en.Name.Length - " · Đối tượng".Length) & " · Định dạng"
+                    Dim fi As CompareItem = Nothing
+                    If _pair.TryGetValue(fn, fi) Then
+                        fmtA = fi.TextA
+                        fmtB = fi.TextB
+                    End If
+                End If
+                themeA = PvColors.ReadTheme(_filePath)
+                themeB = PvColors.ReadTheme(_fileB)
+            End If
+            Dim pv As New PreviewForm(en.TypeName, en.Name, _lastOld, _lastNew, blocks, start, nameA, nameB, valA, valB, fmtA, fmtB, themeA, themeB)
             pv.Show(Me)
         End Sub
         Private Function EffectiveLang(fileName As String) As CodeLang

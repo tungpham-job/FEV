@@ -38,6 +38,8 @@ Namespace Forms
         Private _fmtB As PvSheetFmt
         Private _shapesA As List(Of PvShape)
         Private _shapesB As List(Of PvShape)
+        Private _geomA As PvGeom = PvGeom.Approx
+        Private _geomB As PvGeom = PvGeom.Approx
         Private _valA As Dictionary(Of Long, PvCell)
         Private _valB As Dictionary(Of Long, PvCell)
         Private _chkAddr As CheckBox
@@ -68,7 +70,9 @@ Namespace Forms
 
         Public Sub New(typeName As String, entryName As String, textA As String, textB As String,
                        diffBlocks As List(Of List(Of DiffRow)), startIndex As Integer, nameA As String, nameB As String,
-                       Optional valuesA As String = Nothing, Optional valuesB As String = Nothing)
+                       Optional valuesA As String = Nothing, Optional valuesB As String = Nothing,
+                       Optional fmtTextA As String = Nothing, Optional fmtTextB As String = Nothing,
+                       Optional themeA As String() = Nothing, Optional themeB As String() = Nothing)
             _typeName = typeName
             _entryName = entryName
             _textA = If(textA, "")
@@ -95,8 +99,8 @@ Namespace Forms
                 _cellsB = ParseCells(_linesB)
             ElseIf typeName = XlsxReader.FormatType Then
                 _kind = 3
-                _fmtA = PvSheetFmt.Parse(_linesA)
-                _fmtB = PvSheetFmt.Parse(_linesB)
+                _fmtA = PvSheetFmt.Parse(_linesA, themeA)
+                _fmtB = PvSheetFmt.Parse(_linesB, themeB)
                 ' Giá trị ô của cùng sheet (mục Giá trị) để lưới Định dạng hiện chữ thật thay cho địa chỉ ô
                 If valuesA IsNot Nothing OrElse valuesB IsNot Nothing Then
                     _valA = ParseCells(SplitLines(If(valuesA, "")))
@@ -104,8 +108,13 @@ Namespace Forms
                 End If
             ElseIf typeName = XlsxReader.ObjectsType Then
                 _kind = 4
-                _shapesA = ParseShapes(_linesA)
-                _shapesB = ParseShapes(_linesB)
+                ' độ rộng cột / chiều cao hàng thật lấy từ mục Định dạng của cùng sheet (nếu có)
+                If fmtTextA IsNot Nothing OrElse fmtTextB IsNot Nothing Then
+                    _geomA = New PvGeom(PvSheetFmt.Parse(SplitLines(If(fmtTextA, "")), themeA))
+                    _geomB = New PvGeom(PvSheetFmt.Parse(SplitLines(If(fmtTextB, "")), themeB))
+                End If
+                _shapesA = ParseShapes(_linesA, _geomA)
+                _shapesB = ParseShapes(_linesB, _geomB)
             ElseIf typeName = XlsxReader.SheetsType OrElse typeName = XlsxReader.NamesType Then
                 _kind = 5
             ElseIf typeName = FileEntry.LayoutTypeName Then
@@ -176,11 +185,11 @@ Namespace Forms
             Return d
         End Function
 
-        Private Shared Function ParseShapes(lines As String()) As List(Of PvShape)
+        Private Shared Function ParseShapes(lines As String(), geom As PvGeom) As List(Of PvShape)
             Dim res As New List(Of PvShape)
             For Each ln As String In lines
                 Dim sh As PvShape = Nothing
-                If PvShape.TryParse(ln, sh) Then res.Add(sh)
+                If PvShape.TryParse(ln, sh, geom) Then res.Add(sh)
             Next
             Return res
         End Function
@@ -711,7 +720,7 @@ Namespace Forms
             _capA.Text = Loc.T("A · Cũ") & " — " & addr
             _capB.Text = Loc.T("B · Mới") & " — " & addr
             FillPieceTable(rows)
-            _note.Text = If(_valA IsNot Nothing, Loc.T("Chữ trong ô là giá trị lưu trong file (chưa áp định dạng số, không tính lại công thức); màu theme xấp xỉ; góc xanh là ô có định dạng khác bên kia; viền cam là vùng của dòng đang xem"), Loc.T("Chữ trong ô là địa chỉ ô; màu theme xấp xỉ; góc xanh là ô có định dạng khác bên kia; viền cam là vùng của dòng đang xem"))
+            _note.Text = If(_valA IsNot Nothing, Loc.T("Chữ trong ô là giá trị lưu trong file đã áp định dạng số (ngày đặc biệt, phân số gần đúng), không tính lại công thức; màu theme từ file; góc xanh: định dạng khác bên kia; viền cam: vùng đang xem"), Loc.T("Chữ trong ô là địa chỉ ô; màu theme lấy từ file; góc xanh là ô có định dạng khác bên kia; viền cam là vùng của dòng đang xem"))
         End Sub
 
         ' ---------- Đối tượng và quy tắc (hình theo neo) ----------
@@ -730,15 +739,15 @@ Namespace Forms
                 End If
             End If
             SetCardMode(False)
-            If r.OldNo > 0 Then PvShape.TryParse(r.OldText, shA)
-            If r.NewNo > 0 Then PvShape.TryParse(r.NewText, shB)
+            If r.OldNo > 0 Then PvShape.TryParse(r.OldText, shA, _geomA)
+            If r.NewNo > 0 Then PvShape.TryParse(r.NewText, shB, _geomB)
             Dim exA As New List(Of PvShape)
             Dim exB As New List(Of PvShape)
             For i As Integer = 1 To rows.Count - 1
                 Dim s As PvShape = Nothing
-                If rows(i).OldNo > 0 AndAlso PvShape.TryParse(rows(i).OldText, s) Then exA.Add(s)
+                If rows(i).OldNo > 0 AndAlso PvShape.TryParse(rows(i).OldText, s, _geomA) Then exA.Add(s)
                 s = Nothing
-                If rows(i).NewNo > 0 AndAlso PvShape.TryParse(rows(i).NewText, s) Then exB.Add(s)
+                If rows(i).NewNo > 0 AndAlso PvShape.TryParse(rows(i).NewText, s, _geomB) Then exB.Add(s)
             Next
             Dim view As RectangleF = RectangleF.Empty
             For Each sh As PvShape In New List(Of PvShape)({shA, shB}).Concat(exA).Concat(exB)
@@ -754,6 +763,8 @@ Namespace Forms
             Dim ov As Boolean = _chkOverlay IsNot Nothing AndAlso _chkOverlay.Checked
             _scA.Overlay = ov
             _scA.View = view : _scB.View = view
+            _scA.Geom = If(ov, _geomB, _geomA)
+            _scB.Geom = _geomB
             _scA.Others = OthersIn(_shapesA, shA, exA, view)
             _scB.Others = OthersIn(_shapesB, shB, exB, view)
             If ov Then
@@ -769,7 +780,7 @@ Namespace Forms
             _capA.Text = If(ov, Loc.T("Chồng lớp: Cũ nét đỏ đứt, Mới nét xanh liền"), Loc.T("A · Cũ") & If(shA IsNot Nothing, " — " & shA.Name, ""))
             _capB.Text = Loc.T("B · Mới") & If(shB IsNot Nothing, " — " & shB.Name, "")
             FillPieceTable(rows)
-            _note.Text = If(view.IsEmpty, Loc.T("Dòng này không có neo ô để vẽ, chỉ có bảng thành phần"), Loc.T("Vị trí tính theo cột 64 px, hàng 20 px (chưa theo độ rộng cột thật); chỉ vẽ khung chữ nhật, chưa vẽ hình dạng thật, ảnh, biểu đồ"))
+            _note.Text = If(view.IsEmpty, Loc.T("Dòng này không có neo ô để vẽ, chỉ có bảng thành phần"), If(_geomB.IsReal OrElse _geomA.IsReal, Loc.T("Vị trí tính theo độ rộng cột và chiều cao hàng thật của sheet (lấy từ mục Định dạng); chỉ vẽ khung chữ nhật, chưa vẽ hình dạng thật, ảnh, biểu đồ"), Loc.T("Vị trí tính theo cột 64 px, hàng 20 px (chưa theo độ rộng cột thật); chỉ vẽ khung chữ nhật, chưa vẽ hình dạng thật, ảnh, biểu đồ")))
             Dim info As String = ShapeInfo(If(r.NewNo > 0, r.NewText, r.OldText))
             If info.Length > 0 Then _note.Text = info
         End Sub
@@ -944,11 +955,18 @@ Namespace Forms
                     Dim pa As String = a.FirstOrDefault(Function(x) KeyOf(x) = k)
                     Dim pb As String = b.FirstOrDefault(Function(x) KeyOf(x) = k)
                     If pa = pb Then Continue For
-                    _list.Items.Add(New ListViewItem(New String() {headText & FmtKeyName(k), If(pa IsNot Nothing, Loc.TData(pa), Loc.T("(không có)")), If(pb IsNot Nothing, Loc.TData(pb), Loc.T("(không có)"))}))
+                    _list.Items.Add(New ListViewItem(New String() {headText & FmtKeyName(k), If(pa IsNot Nothing, Loc.TData(AnnotNum(pa)), Loc.T("(không có)")), If(pb IsNot Nothing, Loc.TData(AnnotNum(pb)), Loc.T("(không có)"))}))
                 Next
             Next
             FitCols(_list, 1, 3, 3)
         End Sub
+        ''' <summary>Định dạng số dựng sẵn ghi thêm mã thật: "số dựng sẵn #4" thành "số dựng sẵn #4 (#,##0.00)" (chỉ ở bảng Định dạng).</summary>
+        Private Function AnnotNum(piece As String) As String
+            If _kind <> 3 OrElse Not piece.StartsWith("số dựng sẵn #", StringComparison.Ordinal) Then Return piece
+            Dim code As String = PvNumFmt.Resolve(piece.Substring(3))
+            Return If(code.Length > 0, piece & " (" & code & ")", piece)
+        End Function
+
         ''' <summary>Tên đầy đủ của thành phần trong bảng Định dạng (dòng văn bản dùng tên viết tắt).</summary>
         Private Function FmtKeyName(k As String) As String
             If _kind <> 3 Then Return k
