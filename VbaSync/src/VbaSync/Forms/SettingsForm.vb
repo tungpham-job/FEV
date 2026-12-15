@@ -186,7 +186,8 @@ Namespace Forms
             Return t
         End Function
 
-        Private Const ControlX As Integer = 216
+        ' Cột điều khiển (nút sáng/tối, cờ, ô số) cách nhãn đủ xa để nhãn tiếng Nhật dài không chạm ô số
+        Private Const ControlX As Integer = 232
 
         Private Function NewNumberBox(box As Panel, Optional min As Integer = 1, Optional max As Integer = 50) As NumericUpDown
             Dim n As New NumericUpDown() With {.Minimum = min, .Maximum = max, .BorderStyle = BorderStyle.None, .Font = New Font(Loc.FontName, 10.5F), .Width = 100,

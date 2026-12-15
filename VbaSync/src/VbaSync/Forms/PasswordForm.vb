@@ -26,16 +26,25 @@ Namespace Forms
             ShowInTaskbar = False
             StartPosition = FormStartPosition.CenterParent
             Palette.Skin(Me)
-            ClientSize = New Size(460, 268)
+            ClientSize = New Size(460, 282)
 
             Dim title As New Label() With {
                 .Text = If(forFile, "Nhập mật khẩu mở file", "Nhập mật khẩu project VBA"), .AutoSize = True, .Location = New Point(22, 18),
                 .Font = New Font(Loc.FontName, 12.0F, FontStyle.Bold)
             }
+            ' Dòng tên file luôn một dòng: tên dài bị cắt phần giữa bằng "…", tên đầy đủ hiện khi rê chuột
+            Dim filePrefix As String = If(side.Length > 0, "File " & side & ": ", "File: ")
+            Dim locPrefix As String = Loc.T(filePrefix & "|")
+            If locPrefix.EndsWith("|", StringComparison.Ordinal) Then locPrefix = locPrefix.Substring(0, locPrefix.Length - 1)
+            Dim fileLine As New Label() With {
+                .Text = filePrefix & TextFit.MidEllipsis(fileName, Font, 410, locPrefix),
+                .AutoSize = False, .Location = New Point(22, 50), .Size = New Size(416, 20), .ForeColor = Palette.Muted
+            }
+            Dim tip As New ToolTip()
+            tip.SetToolTip(fileLine, fileName)
             Dim info As New Label() With {
-                .Text = If(side.Length > 0, "File " & side & ": ", "File: ") & fileName & vbCrLf &
-                        If(forFile, "Mật khẩu chỉ dùng một lần để mở file khi so sánh, không được lưu lại.", "Mật khẩu chỉ dùng một lần để mở khóa khi export hoặc import, không được lưu lại."),
-                .Location = New Point(22, 50), .Size = New Size(416, 58), .ForeColor = Palette.Muted
+                .Text = If(forFile, "Mật khẩu chỉ dùng một lần để mở file khi so sánh, không được lưu lại.", "Mật khẩu chỉ dùng một lần để mở khóa khi export hoặc import, không được lưu lại."),
+                .Location = New Point(22, 70), .Size = New Size(416, 40), .ForeColor = Palette.Muted
             }
             Dim lbl As New Label() With {.Text = "Mật khẩu", .AutoSize = True, .Location = New Point(22, 118)}
 
@@ -59,8 +68,8 @@ Namespace Forms
 
             Dim ok As New RoundButton() With {.Text = "OK", .Kind = ButtonKind.Green, .BoldText = True, .Size = New Size(100, 34)}
             Dim cancel As New RoundButton() With {.Text = "Hủy", .Size = New Size(100, 34)}
-            ok.Location = New Point(ClientSize.Width - 22 - 100 - 12 - 100, 222)
-            cancel.Location = New Point(ClientSize.Width - 22 - 100, 222)
+            ok.Location = New Point(ClientSize.Width - 22 - 100 - 12 - 100, 236)
+            cancel.Location = New Point(ClientSize.Width - 22 - 100, 236)
 
             AddHandler ok.Click, Sub() Accept()
             AddHandler cancel.Click, Sub() DialogResult = DialogResult.Cancel
@@ -75,7 +84,7 @@ Namespace Forms
                     End If
                 End Sub
 
-            Controls.AddRange(New Control() {title, info, lbl, _txt, _chkShow, retry, ok, cancel})
+            Controls.AddRange(New Control() {title, fileLine, info, lbl, _txt, _chkShow, retry, ok, cancel})
             Loc.Apply(Me)
         End Sub
 

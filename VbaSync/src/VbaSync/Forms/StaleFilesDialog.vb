@@ -62,12 +62,22 @@ Namespace Forms
             Controls.Add(head)
             y += 44
 
+            ' Tên thư mục code nằm riêng một dòng (cắt giữa bằng "…" nếu dài); câu mô tả cố định hai dòng
+            Dim dirPrefix As String = Loc.T("Thư mục code: {0}").Replace("{0}", "")
+            Dim dirLine As New Label() With {
+                .Text = Loc.T("Thư mục code: {0}").Replace("{0}", TextFit.MidEllipsis(dirName, Font, ClientW - 48 - 6, dirPrefix)),
+                .AutoSize = False, .Location = New Point(24, y), .Size = New Size(ClientW - 48, 22), .BackColor = Palette.Surface,
+                .Font = New Font(Loc.FontName, 9.75F, FontStyle.Bold)
+            }
+            Dim dirTip As New ToolTip()
+            dirTip.SetToolTip(dirLine, dirName)
+            Controls.Add(dirLine)
             Dim intro As New Label() With {
-                .Text = Loc.T("Chọn file cần xóa để thư mục code " & dirName & " chỉ chứa code của lần export này. File bị xóa được chuyển vào Thùng rác."),
-                .AutoSize = False, .Location = New Point(24, y), .Size = New Size(ClientW - 48, 40), .BackColor = Palette.Surface
+                .Text = Loc.T("Chọn file cần xóa để thư mục code chỉ chứa code của lần export này. File bị xóa được chuyển vào Thùng rác."),
+                .AutoSize = False, .Location = New Point(24, y + 24), .Size = New Size(ClientW - 48, 40), .BackColor = Palette.Surface
             }
             Controls.Add(intro)
-            y += 48
+            y += 72
 
             Dim groupA As List(Of ExportService.StaleFile) = stale.Where(Function(s) s.WasExported).ToList()
             Dim groupB As List(Of ExportService.StaleFile) = stale.Where(Function(s) Not s.WasExported).ToList()
