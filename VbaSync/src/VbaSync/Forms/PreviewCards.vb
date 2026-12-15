@@ -166,7 +166,7 @@ Namespace Forms
         Private ReadOnly DvTypes As New Dictionary(Of String, String) From {
             {"list", "Danh sách"}, {"whole", "Số nguyên"}, {"decimal", "Số thập phân"}, {"date", "Ngày"}, {"time", "Giờ"}, {"textLength", "Độ dài chữ"}, {"custom", "Công thức tùy chỉnh"}, {"none", "Bất kỳ giá trị"}}
 
-        Private Function Op(s As String) As String
+        Friend Function Op(s As String) As String
             Dim v As String = Nothing
             Return If(Ops.TryGetValue(s, v), Loc.T(v), s)
         End Function
@@ -322,41 +322,110 @@ Namespace Forms
             Return c
         End Function
 
+        ''' <summary>Chữ cột của cột thứ colId (0-based) trong vùng ref, vd ref "B2:E9", colId 1 → "C".</summary>
+        Private Function ColLetter(ref As String, colId As Integer) As String
+            Dim m As Match = Regex.Match(ref, "^\$?([A-Z]{1,3})")
+            If Not m.Success Then Return CStr(colId + 1)
+            Return PvSheetFmt.ColName(PvSheetFmt.ColNum(m.Groups(1).Value) + colId)
+        End Function
+
+        ''' <summary>Điều kiện của một cột lọc: giá trị chọn, tùy chỉnh (và/hoặc), top10, màu, ...</summary>
+        Private Function FilterParts(fc As PvNode) As String
+            Dim parts As New List(Of String)
+            For Each k As PvNode In fc.Kids
+                Select Case k.Name
+                    Case "filters"
+                        Dim vals As String = String.Join(", ", k.KidsNamed("filter").Select(Function(x) x.Attr("val")))
+                        If k.Attr("blank") = "1" Then vals &= If(vals.Length > 0, ", ", "") & T("(trống)")
+                        parts.Add(T("giá trị") & ": " & vals)
+                    Case "customFilters"
+                        parts.Add(String.Join(" " & If(k.Attr("and") = "1", T("và"), T("hoặc")) & " ", k.KidsNamed("customFilter").Select(Function(x) Op(If(x.Attr("operator").Length = 0, "equal", x.Attr("operator"))) & " " & x.Attr("val"))))
+                    Case "top10"
+                        parts.Add("Top " & k.Attr("val") & If(k.Attr("top") = "0", " (" & T("cuối") & ")", "") & If(k.Attr("percent") = "1", " %", ""))
+                    Case "dynamicFilter"
+                        parts.Add(T("động") & ": " & k.Attr("type"))
+                    Case "colorFilter"
+                        parts.Add(T("theo màu"))
+                    Case Else
+                        parts.Add(k.Name)
+                End Select
+            Next
+            Return String.Join("; ", parts)
+        End Function
+
         Private Function Table(flat As String) As PvCard
             Dim root As PvNode = PvNode.Parse(flat)
             If root Is Nothing Then Return Nothing
             Dim c As New PvCard With {.Title = T("Bảng"), .Range = root.Attr("ref")}
-            c.Add(T("Tên"), root.Attr("displayName"))
+            Dim nm As String = root.Attr("displayName")
+            If root.Attr("name").Length > 0 AndAlso root.Attr("name") <> nm Then nm &= "  (" & root.Attr("name") & ")"
+            c.Add(T("Tên"), nm)
             c.Add(T("Vùng"), root.Attr("ref"))
+            c.Add(T("Dòng tiêu đề"), If(root.Attr("headerRowCount") = "0", T("Không"), T("Có")))
+            c.Add(T("Dòng tổng"), If(root.Attr("totalsRowCount") = "1", T("Có"), T("Không")))
             Dim cols As PvNode = root.Kid("tableColumns")
+            Dim names As New List(Of String)
             If cols IsNot Nothing Then
-                c.Add(T("Cột"), String.Join(" · ", cols.KidsNamed("tableColumn").Select(Function(k) k.Attr("name"))))
+                Dim i As Integer = 0
+                For Each k As PvNode In cols.KidsNamed("tableColumn")
+                    i += 1
+                    names.Add(k.Attr("name"))
+                    Dim v As String = k.Attr("name")
+                    Dim tot As String = ""
+                    If k.Attr("totalsRowLabel").Length > 0 Then tot = """" & k.Attr("totalsRowLabel") & """"
+                    If k.Attr("totalsRowFunction").Length > 0 Then tot = k.Attr("totalsRowFunction")
+                    If tot.Length > 0 Then v &= "   [" & T("tổng") & ": " & tot & "]"
+                    c.Add(T("Cột") & " " & i & " (" & ColLetter(root.Attr("ref"), i - 1) & ")", v)
+                Next
             End If
             Dim st As PvNode = root.Kid("tableStyleInfo")
-            If st IsNot Nothing Then c.Add(T("Kiểu bảng"), st.Attr("name"))
-            If root.Attr("totalsRowCount") = "1" Then c.Add(T("Dòng tổng"), T("Có"))
+            If st IsNot Nothing Then
+                c.Add(T("Kiểu bảng"), st.Attr("name"))
+                Dim opts As New List(Of String)
+                If st.Attr("showRowStripes") = "1" Then opts.Add(T("sọc hàng"))
+                If st.Attr("showColumnStripes") = "1" Then opts.Add(T("sọc cột"))
+                If st.Attr("showFirstColumn") = "1" Then opts.Add(T("cột đầu"))
+                If st.Attr("showLastColumn") = "1" Then opts.Add(T("cột cuối"))
+                c.Add(T("Tùy chọn kiểu"), If(opts.Count > 0, String.Join(", ", opts), T("Không")))
+            End If
+            Dim af As PvNode = root.Kid("autoFilter")
+            If af IsNot Nothing Then
+                c.Add(T("Vùng lọc"), af.Attr("ref"))
+                For Each fc As PvNode In af.KidsNamed("filterColumn")
+                    Dim id As Integer = CInt(Val(fc.Attr("colId")))
+                    Dim hn As String = If(id < names.Count, "[" & names(id) & "]  ", "")
+                    c.Add(T("Lọc cột") & " " & ColLetter(af.Attr("ref"), id), hn & FilterParts(fc))
+                Next
+            End If
+            Dim ss As PvNode = root.Kid("sortState")
+            If ss IsNot Nothing Then
+                c.Add(T("Vùng sắp xếp"), ss.Attr("ref"))
+                Dim n As Integer = 0
+                For Each sc As PvNode In ss.KidsNamed("sortCondition")
+                    n += 1
+                    c.Add(T("Khóa") & " " & n, SortKey(sc))
+                Next
+            End If
             Return c
+        End Function
+
+        Private Function SortKey(sc As PvNode) As String
+            Dim m As Match = Regex.Match(sc.Attr("ref"), "^\$?([A-Z]{1,3})")
+            Dim colTxt As String = If(m.Success, T("Cột") & " " & m.Groups(1).Value & "  (" & sc.Attr("ref") & ")", sc.Attr("ref"))
+            Return colTxt & "  " & If(sc.Attr("descending") = "1", T("giảm dần"), T("tăng dần"))
         End Function
 
         Private Function Filt(flat As String) As PvCard
             Dim root As PvNode = PvNode.Parse(flat)
             If root Is Nothing Then Return Nothing
             Dim c As New PvCard With {.Title = T("Bộ lọc"), .Range = root.Attr("ref")}
-            c.Add(T("Vùng"), root.Attr("ref"))
+            c.Add(T("Vùng lọc"), root.Attr("ref"))
+            Dim n As Integer = 0
             For Each fc As PvNode In root.KidsNamed("filterColumn")
-                Dim parts As New List(Of String)
-                For Each k As PvNode In fc.Kids
-                    Select Case k.Name
-                        Case "filters"
-                            parts.Add(T("giá trị") & ": " & String.Join(", ", k.KidsNamed("filter").Select(Function(x) x.Attr("val"))))
-                        Case "customFilters"
-                            parts.Add(String.Join(" " & If(k.Attr("and") = "1", T("và"), T("hoặc")) & " ", k.KidsNamed("customFilter").Select(Function(x) Op(If(x.Attr("operator").Length = 0, "equal", x.Attr("operator"))) & " " & x.Attr("val"))))
-                        Case Else
-                            parts.Add(k.Name)
-                    End Select
-                Next
-                c.Add(T("Cột") & " " & (CInt(Val(fc.Attr("colId"))) + 1), String.Join("; ", parts))
+                n += 1
+                c.Add(T("Lọc cột") & " " & ColLetter(root.Attr("ref"), CInt(Val(fc.Attr("colId")))), FilterParts(fc))
             Next
+            If n = 0 Then c.Add(T("Điều kiện lọc"), T("Chưa lọc"))
             Return c
         End Function
 
@@ -364,15 +433,14 @@ Namespace Forms
             Dim root As PvNode = PvNode.Parse(flat)
             If root Is Nothing Then Return Nothing
             Dim c As New PvCard With {.Title = T("Sắp xếp"), .Range = root.Attr("ref")}
-            c.Add(T("Vùng"), root.Attr("ref"))
+            c.Add(T("Vùng sắp xếp"), root.Attr("ref"))
             Dim i As Integer = 0
             For Each sc As PvNode In root.KidsNamed("sortCondition")
                 i += 1
-                c.Add(T("Khóa") & " " & i, sc.Attr("ref") & "  " & If(sc.Attr("descending") = "1", T("giảm dần"), T("tăng dần")))
+                c.Add(T("Khóa") & " " & i, SortKey(sc))
             Next
             Return c
         End Function
-
         Private Function Pivot(flat As String) As PvCard
             Dim root As PvNode = PvNode.Parse(flat)
             If root Is Nothing Then Return Nothing

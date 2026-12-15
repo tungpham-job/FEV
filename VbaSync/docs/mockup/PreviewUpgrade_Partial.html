@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>VbaSync - Gợi ý nâng cấp 3 mục Preview "Một phần"</title>
+<style>
+*{box-sizing:border-box}body{font:13px "Segoe UI",Meiryo,sans-serif;background:#f0f2f1;color:#222;margin:0;padding:24px;max-width:1220px;margin:auto}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:30px 0 8px;border-bottom:2px solid #1e7a4c;padding-bottom:4px;display:flex;justify-content:space-between}
+h4{margin:0 0 6px;font-size:13px}
+.sub{color:#666;margin-bottom:12px}
+.b{display:inline-block;padding:1px 8px;border-radius:9px;font-size:11px;color:#fff;font-weight:600;white-space:nowrap}
+.p1{background:#1e7a4c}.p2{background:#3b6fc4}.p3{background:#888}
+.e1{background:#e3f4e8;color:#1e7a4c;border:1px solid #1e7a4c}.e2{background:#fff3d9;color:#a8690d;border:1px solid #d8932b}.e3{background:#fde4e4;color:#b03030;border:1px solid #c0504d}
+.up{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.card{background:#fff;border:1px solid #d6dad8;border-radius:8px;padding:12px}
+.card.now{background:#fafafa}.card.new{border-color:#1e7a4c}
+.lab{font-size:11px;font-weight:700;margin-bottom:6px}.now .lab{color:#888}.new .lab{color:#1e7a4c}
+.mk{background:#f6f7f6;border:1px solid #ccd;border-radius:4px;padding:8px;min-height:104px;position:relative;font-size:11px}
+table.g{border-collapse:collapse;background:#fff}
+table.g td{border:1px solid #cfd4d1;height:20px;min-width:62px;padding:0 5px;font-size:11px;white-space:nowrap}
+table.g th{background:#eceeed;border:1px solid #cfd4d1;font-weight:400;color:#555;font-size:10px;height:16px}
+.r{text-align:right}.foc{outline:3px solid #f59e0b;outline-offset:-3px}
+.cmt{position:absolute;background:#ffffe1;border:1px solid #333;padding:2px 5px;font-size:10px}
+.kv{display:grid;grid-template-columns:70px 1fr;font-size:11px}.kv div{padding:1px 4px}.kv .k{color:#667}
+.ul{color:#0563c1;text-decoration:underline}
+ul.l{margin:6px 0 0 16px;padding:0;font-size:12px;line-height:1.5}
+.tb th{background:#1e7a4c;color:#fff;font-weight:600;position:relative}
+.tb td.s{background:#e7f3ec}
+.fl{font-size:9px;margin-left:4px;background:#fff;color:#333;border:1px solid #999;padding:0 2px}
+.fl.on{background:#ffd9a0;border-color:#c60}
+.rowhid{color:#1b6fd1;font-weight:700}
+.tip{position:absolute;background:#ffffe1;border:1px solid #333;padding:2px 6px;font-size:10px;z-index:2}
+.btn{display:inline-block;border:1px solid #888;background:#eee;padding:3px 12px;border-radius:3px}
+.macro{font-size:10px;color:#fff;background:#6a4bb5;border-radius:3px;padding:0 5px;margin-left:5px}
+.sum td,.sum th{border:1px solid #d6dad8;padding:5px 8px;text-align:left;vertical-align:top}.sum{border-collapse:collapse;background:#fff;width:100%;font-size:12px}.sum th{background:#e8ece9}
+.warn{background:#fff6e0;border:1px solid #e3c36a;border-radius:6px;padding:8px 12px;margin-top:12px;font-size:12px}
+</style></head><body>
+<h1>Gợi ý nâng cấp 3 mục Preview đang ở mức "Một phần"</h1>
+<div class="sub">Mockup gợi ý, chưa code. Hình vẽ là mô phỏng. <span class="b p1">Ưu tiên 1</span> <span class="b p2">Ưu tiên 2</span> <span class="b p3">Tùy chọn</span> &nbsp; Công sức: <span class="b e1" style="color:#1e7a4c">nhỏ</span> <span class="b e2" style="color:#a8690d">vừa</span> <span class="b e3" style="color:#b03030">lớn</span> (ước lượng của tôi).</div>
+
+<!-- ================= CF ================= -->
+<h2>5. Định dạng có điều kiện <span class="b mid" style="background:#d8932b">Một phần → Khá</span></h2>
+<p style="margin:0 0 8px">Hiện đã làm: tô màu, màu chữ, thang màu, thanh dữ liệu, các quy tắc text/trùng/top/trung bình và so sánh số; ưu tiên và "dừng nếu đúng". Thiếu: bộ biểu tượng, công thức phức tạp, chữ đậm/viền từ định dạng, không thấy quy tắc nào đang thắng.</p>
+<div class="up"><div class="card now"><div class="lab">Hiện tại</div><div class="mk"><table class="g"><tr><th></th><th>B</th><th>C</th></tr><tr><th>2</th><td class="r">120</td><td class="r">▲?</td></tr><tr><th>3</th><td class="r">80</td><td class="r"></td></tr></table><div style="margin-top:6px;color:#999">Bộ biểu tượng: chưa vẽ · công thức =AND(...) không áp</div></div></div>
+<div class="card new"><div class="lab">Đề xuất A · Vẽ bộ biểu tượng <span class="b p1">Ưu tiên 1</span> <span class="b e2" style="color:#a8690d">vừa</span></div><div class="mk"><table class="g"><tr><th></th><th>B</th><th>C</th></tr><tr><th>2</th><td class="r"><span style="color:#1b9a55">▲</span> 120</td><td class="r"><span style="color:#1b9a55">●</span> 95</td></tr><tr><th>3</th><td class="r"><span style="color:#d03030">▼</span> 80</td><td class="r"><span style="color:#e0a800">●</span> 60</td></tr></table><div style="margin-top:6px">Ngưỡng theo phần trăm/số/công thức của từng bộ (3 mũi tên, đèn giao thông, cờ, sao, thanh…)</div></div></div></div>
+<div class="up"><div class="card new"><div class="lab">Đề xuất B · Quy tắc nào đang thắng ở ô đang xem <span class="b p1">Ưu tiên 1</span> <span class="b e1" style="color:#1e7a4c">nhỏ</span></div><div class="mk"><b>Ô B2</b> (120)<div class="kv"><div class="k">#1</div><div>Giá trị &gt; 100 → <span style="background:#ffc7ce;padding:0 4px">đỏ nhạt</span> ✔ thắng</div><div class="k">#2</div><div style="color:#999">Chứa "A" → vàng (bị #1 chặn: dừng nếu đúng)</div><div class="k">#3</div><div style="color:#999">Thang màu (không áp)</div></div></div></div>
+<div class="card new"><div class="lab">Đề xuất C · Đầy đủ dxf + công thức <span class="b p2">Ưu tiên 2</span> <span class="b e2" style="color:#a8690d">vừa</span></div><div class="mk">Ngoài màu nền/màu chữ: <b>đậm</b>, <i>nghiêng</i>, <s>gạch ngang</s>, viền ô, mã định dạng số (vd 0.0%).<br>Công thức: AND/OR/NOT, ISBLANK, MOD, ROW/COLUMN, tham chiếu tương đối <code>=$B2&gt;C2</code>, so với ô khác (không tính hàm phức tạp, ghi rõ "chưa tính" khi gặp).</div></div></div>
+<div class="up"><div class="card new"><div class="lab">Đề xuất D · So Cũ/Mới: ô nào đổi màu do CF <span class="b p3">Tùy chọn</span> <span class="b e1" style="color:#1e7a4c">nhỏ</span></div><div class="mk">Ô có kết quả CF khác bên kia được đánh dấu góc tím nhỏ để thấy quy tắc sửa làm đổi giao diện chỗ nào.</div></div><div></div></div>
+
+<!-- ================= NOTES ================= -->
+<h2>7. Ghi chú, Liên kết, Nút macro <span class="b" style="background:#d8932b">Một phần → Khá</span></h2>
+<p style="margin:0 0 8px">Hiện đã làm: tam giác đỏ, hộp ghi chú vàng khi ô đang xem, chữ liên kết gạch chân, nút VML vẽ kiểu Windows. Thiếu: xem nhiều ghi chú cùng lúc, ghi chú chuỗi, phân loại liên kết, macro gán cho nút.</p>
+<div class="up"><div class="card now"><div class="lab">Hiện tại</div><div class="mk" style="min-height:112px"><div class="cmt" style="left:10px;top:8px;width:130px">tác giả: …</div><div style="position:absolute;left:10px;top:60px"><span class="ul">https://example.com/spec</span></div><div style="position:absolute;left:10px;top:80px"><span class="btn">Chạy</span></div></div></div>
+<div class="card new"><div class="lab">Đề xuất A · "Hiện tất cả ghi chú" + ghi chú chuỗi <span class="b p1">Ưu tiên 1</span> <span class="b e2" style="color:#a8690d">vừa</span></div><div class="mk" style="min-height:112px"><table class="g"><tr><th></th><th>A</th><th>B</th></tr><tr><th>1</th><td style="position:relative">Mục<span style="position:absolute;right:0;top:0;border:4px solid transparent;border-top-color:#d03030;border-right-color:#d03030"></span></td><td></td></tr><tr><th>2</th><td></td><td style="position:relative">KQ<span style="position:absolute;right:0;top:0;border:4px solid transparent;border-top-color:#d03030;border-right-color:#d03030"></span></td></tr></table><div class="cmt" style="left:150px;top:10px;width:150px">An: Kiểm tra lại<br><span style="color:#666">↳ Binh: đã sửa (12/05)</span></div><div class="cmt" style="left:150px;top:62px;width:130px;background:#e8f0ff">Hộp có đúng kích thước &amp; vị trí theo VML</div></div></div></div>
+<div class="up"><div class="card new"><div class="lab">Đề xuất B · Phân loại liên kết <span class="b p1">Ưu tiên 1</span> <span class="b e1" style="color:#1e7a4c">nhỏ</span></div><div class="mk"><div>🌐 <span class="ul">https://example.com</span> <i style="color:#666">(web)</i></div><div>✉ <span class="ul">mailto:a@b.com</span> <i style="color:#666">(email)</i></div><div>📄 <span class="ul">..\spec\a.xlsx</span> <i style="color:#666">(file)</i></div><div>↪ <span class="ul">Data!B2</span> <i style="color:#666">(nội bộ: nhảy tới ô đích, đánh dấu ô đích trên lưới)</i></div><div style="margin-top:4px">Có ScreenTip nếu file đặt.</div></div></div>
+<div class="card new"><div class="lab">Đề xuất C · Nút và hình gán macro <span class="b p1">Ưu tiên 1</span> <span class="b e1" style="color:#1e7a4c">nhỏ</span></div><div class="mk"><span class="btn">Chạy</span><span class="macro">▶ Module1.Run</span><br><br><span class="btn" style="background:#ffe9e9;border-color:#c33">Cũ</span> <span class="macro" style="background:#c33">▶ Mdl.OldRun</span> → <span class="btn" style="background:#e9ffe9;border-color:#3a3">Mới</span> <span class="macro" style="background:#3a3">▶ Mdl.NewRun</span><div style="margin-top:6px">Hiện tên macro + ô liên kết (FmlaLink) của tick/combo; macro đổi tên được tô màu. <b>Có thể</b> đối chiếu tên macro với danh sách Sub trong code VBA đã export (nếu có) — chưa kiểm chứng.</div></div></div></div>
+<div class="up"><div class="card new"><div class="lab">Đề xuất D · Chữ đậm/màu trong ghi chú (rich text) <span class="b p3">Tùy chọn</span> <span class="b e1" style="color:#1e7a4c">nhỏ</span></div><div class="mk">Reader đã đọc rich text; Preview đang vẽ một kiểu chữ → vẽ đúng đậm/nghiêng/màu từng đoạn.</div></div><div></div></div>
+
+<!-- ================= TABLE ================= -->
+<h2>8. Bảng, Bộ lọc, Sắp xếp <span class="b" style="background:#d8932b">Một phần → Khá</span></h2>
+<p style="margin:0 0 8px">Hiện đã làm: thẻ thông tin (tên, vùng, cột, kiểu, dòng tổng; vùng lọc; điều kiện lọc). Thiếu: không vẽ bảng/nút lọc, không thấy hàng bị ẩn do lọc, không thấy cột sắp xếp.</p>
+<div class="up"><div class="card now"><div class="lab">Hiện tại</div><div class="mk"><div class="kv"><div class="k">Bảng</div><div>Table1 · A1:D20</div><div class="k">Bộ lọc</div><div>Cột B: chứa "A"</div><div class="k">Sắp xếp</div><div>Cột C giảm dần</div></div></div></div>
+<div class="card new"><div class="lab">Đề xuất A · Vẽ bảng thật với nút lọc ▼ <span class="b p1">Ưu tiên 1</span> <span class="b e2" style="color:#a8690d">vừa</span></div><div class="mk" style="min-height:130px"><table class="g tb"><tr><th>Tên<span class="fl">▼</span></th><th>Nhóm<span class="fl on">▼ ⏷</span></th><th>Số<span class="fl">▼ ↓1</span></th></tr><tr><td>An</td><td>A1</td><td class="r">90</td></tr><tr><td class="s">Binh</td><td class="s">A2</td><td class="s r">75</td></tr><tr><td>Chi</td><td>A3</td><td class="r">60</td></tr><tr><td class="s"><b>Tổng</b></td><td class="s"></td><td class="s r"><b>225</b></td></tr></table><div style="margin-top:4px;color:#555">Tô sọc hàng theo kiểu bảng, dòng tổng; biểu tượng phễu ở cột đang lọc; mũi tên ↓ + số thứ tự cho cột sắp xếp.</div></div></div></div>
+<div class="up"><div class="card new"><div class="lab">Đề xuất B · Hàng bị ẩn do lọc <span class="b p1">Ưu tiên 1</span> <span class="b e1" style="color:#1e7a4c">nhỏ</span></div><div class="mk"><table class="g"><tr><th>1</th><td>Tên</td><td>Nhóm</td></tr><tr><th class="rowhid">3</th><td>Binh</td><td>A2</td></tr><tr><th class="rowhid">5</th><td>Hoa</td><td>A9</td></tr></table><div style="margin-top:4px">Số hàng màu xanh như Excel; hàng 2, 4 ẩn (nhảy số). Hàng ẩn lấy từ thuộc tính hidden trong file.</div></div></div>
+<div class="card new"><div class="lab">Đề xuất C · So Cũ/Mới cột và điều kiện <span class="b p2">Ưu tiên 2</span> <span class="b e1" style="color:#1e7a4c">nhỏ</span></div><div class="mk"><table class="g tb"><tr><th style="background:#1b9a55">Tên</th><th style="background:#1b6fd1">Nhóm (đổi tên từ "Loại")</th><th style="background:#d03030;text-decoration:line-through">Ghi chú (bỏ)</th></tr></table><div style="margin-top:4px">Tiêu đề cột tô theo thêm/bỏ/đổi; điều kiện lọc hai bên đặt cạnh nhau, mục khác tô màu.</div></div></div></div>
+<div class="up"><div class="card new"><div class="lab">Đề xuất D · Slicer gắn với bảng <span class="b p3">Tùy chọn</span> <span class="b e2" style="color:#a8690d">vừa</span></div><div class="mk">Hộp Slicer với các mục đang chọn (có neo trong drawing); hiện đang chỉ có dòng chữ trong bảng thành phần. Cần thêm đọc <code>slicerCache</code> trong reader — chưa kiểm chứng.</div></div><div></div></div>
+
+<h2>Tóm tắt thứ tự gợi ý</h2>
+<table class="sum"><tr><th>Mục</th><th>Việc</th><th>Ưu tiên</th><th>Công sức</th><th>Cần đọc thêm từ file?</th></tr>
+<tr><td>5 CF</td><td>B. Quy tắc nào đang thắng ở ô xem</td><td>1</td><td>nhỏ</td><td>Không</td></tr>
+<tr><td>5 CF</td><td>A. Bộ biểu tượng (iconSet)</td><td>1</td><td>vừa</td><td>Không (đã có dòng iconSet)</td></tr>
+<tr><td>5 CF</td><td>C. Đậm/nghiêng/viền + công thức</td><td>2</td><td>vừa</td><td>Có thể thêm dxf font/border</td></tr>
+<tr><td>7 Ghi chú</td><td>B+C. Phân loại liên kết, tên macro</td><td>1</td><td>nhỏ</td><td>Không (macro đã có trong dòng Hình)</td></tr>
+<tr><td>7 Ghi chú</td><td>A. Hiện tất cả ghi chú + chuỗi + kích thước VML</td><td>1</td><td>vừa</td><td>Có (Anchor ghi chú)</td></tr>
+<tr><td>8 Bảng</td><td>A+B. Vẽ bảng có nút lọc, hàng ẩn do lọc</td><td>1</td><td>vừa</td><td>Hàng ẩn đã có trong mục Định dạng</td></tr>
+<tr><td>8 Bảng</td><td>C. So cột Cũ/Mới</td><td>2</td><td>nhỏ</td><td>Không</td></tr></table>
+<div class="warn"><b>Chưa kiểm chứng:</b> công sức là ước lượng; chưa thử các file thật có iconSet, ghi chú chuỗi, bảng kiểu tùy chỉnh. Kiểu bảng có tên (Medium2…) cần bảng màu dựng sẵn, màu có thể lệch Excel. Đối chiếu tên macro với code VBA cần quyết định có dùng file đã export hay không.</div>
+</body></html>

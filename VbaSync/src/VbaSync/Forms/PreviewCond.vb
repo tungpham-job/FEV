@@ -13,6 +13,19 @@ Namespace Forms
         Public BarFrac As Single
     End Class
 
+    ''' <summary>Kết quả đánh giá một quy tắc tại một ô (để hiện True/False).</summary>
+    Friend Class PvCfTrace
+        Public Priority As Integer
+        Public Desc As String = ""
+        Public Hit As Boolean
+        ''' <summary>Không tính được (công thức phức tạp, bộ biểu tượng...): không đoán True/False.</summary>
+        Public Unknown As Boolean
+        ''' <summary>Không xét vì quy tắc đứng trước đã "dừng nếu đúng".</summary>
+        Public Skipped As Boolean
+        Public StopIfTrue As Boolean
+        Public Fill As Color = Color.Empty
+    End Class
+
     Friend Class PvCfRule
         Public Type As String = ""
         Public Op As String = ""
@@ -188,8 +201,44 @@ Namespace Forms
             Return Color.FromArgb(CInt(CInt(a.R) + (CInt(b.R) - CInt(a.R)) * t), CInt(CInt(a.G) + (CInt(b.G) - CInt(a.G)) * t), CInt(CInt(a.B) + (CInt(b.B) - CInt(a.B)) * t))
         End Function
 
+        ''' <summary>Mô tả ngắn một quy tắc (dùng cho bảng True/False).</summary>
+        Public Shared Function Describe(rule As PvCfRule) As String
+            Dim f1 As String = If(rule.Formulas.Count > 0, rule.Formulas(0), "")
+            Dim f2 As String = If(rule.Formulas.Count > 1, rule.Formulas(1), "")
+            Select Case rule.Type
+                Case "cellIs" : Return Loc.T("Giá trị ô") & " " & PvCardBuilder.Op(rule.Op) & " " & f1 & If(f2.Length > 0, " .. " & f2, "")
+                Case "expression" : Return Loc.T("Công thức") & ": " & f1
+                Case "containsText" : Return Loc.T("Chứa chữ") & " " & rule.Text
+                Case "notContainsText" : Return Loc.T("Không chứa chữ") & " " & rule.Text
+                Case "beginsWith" : Return Loc.T("Bắt đầu bằng") & " " & rule.Text
+                Case "endsWith" : Return Loc.T("Kết thúc bằng") & " " & rule.Text
+                Case "duplicateValues" : Return Loc.T("Giá trị trùng")
+                Case "uniqueValues" : Return Loc.T("Giá trị duy nhất")
+                Case "containsBlanks" : Return Loc.T("Ô trống")
+                Case "notContainsBlanks" : Return Loc.T("Ô không trống")
+                Case "top10" : Return Loc.T("Top/Bottom") & " " & rule.Rank & If(rule.Bottom, " (" & Loc.T("cuối") & ")", "") & If(rule.Percent, " %", "")
+                Case "aboveAverage" : Return If(rule.Above, Loc.T("Trên trung bình"), Loc.T("Dưới trung bình"))
+                Case "colorScale" : Return Loc.T("Thang màu")
+                Case "dataBar" : Return Loc.T("Thanh dữ liệu")
+                Case "iconSet" : Return Loc.T("Bộ biểu tượng")
+                Case "timePeriod" : Return Loc.T("Khoảng thời gian")
+            End Select
+            Return rule.Type
+        End Function
+
+        ''' <summary>Kết quả từng quy tắc áp lên ô (c, r), theo thứ tự ưu tiên; chỉ gồm quy tắc có vùng chứa ô.</summary>
+        Public Function Trace(c As Integer, r As Integer, values As Dictionary(Of Long, PvCell)) As List(Of PvCfTrace)
+            Dim tr As New List(Of PvCfTrace)
+            EvalCore(c, r, values, tr)
+            Return tr
+        End Function
+
         ''' <summary>Áp các quy tắc lên ô (c, r); Nothing nếu không quy tắc nào khớp.</summary>
         Public Function Eval(c As Integer, r As Integer, values As Dictionary(Of Long, PvCell)) As PvCfResult
+            Return EvalCore(c, r, values, Nothing)
+        End Function
+
+        Private Function EvalCore(c As Integer, r As Integer, values As Dictionary(Of Long, PvCell), trace As List(Of PvCfTrace)) As PvCfResult
             If Rules.Count = 0 OrElse values Is Nothing Then Return Nothing
             Dim res As PvCfResult = Nothing
             Dim cell As PvCell = Nothing
@@ -197,9 +246,20 @@ Namespace Forms
             Dim raw As String = If(cell Is Nothing, "", cell.Value)
             Dim num As Double
             Dim isNum As Boolean = TryNum(raw, num)
+            Dim stopped As Boolean = False
             For Each rule As PvCfRule In Rules
                 Dim blk As Integer() = BlockOf(rule, c, r)
                 If blk Is Nothing Then Continue For
+                Dim tr As PvCfTrace = Nothing
+                If trace IsNot Nothing Then
+                    tr = New PvCfTrace With {.Priority = rule.Priority, .Desc = Describe(rule), .StopIfTrue = rule.StopIfTrue, .Fill = rule.Fill}
+                    trace.Add(tr)
+                End If
+                If stopped Then
+                    If trace Is Nothing Then Exit For
+                    tr.Skipped = True
+                    Continue For
+                End If
                 Dim hit As Boolean = False
                 Select Case rule.Type
                     Case "cellIs"
@@ -226,6 +286,8 @@ Namespace Forms
                                 Dim rv As String = ""
                                 If values.TryGetValue(CLng(rr) * 100000L + rc, rcell) Then rv = rcell.Value
                                 hit = Compare(m.Groups(5).Value, rv, m.Groups(6).Value.Trim())
+                            ElseIf tr IsNot Nothing Then
+                                tr.Unknown = True
                             End If
                         End If
                     Case "containsText" : hit = cell IsNot Nothing AndAlso rule.Text.Length > 0 AndAlso Unq(raw).IndexOf(rule.Text, StringComparison.OrdinalIgnoreCase) >= 0
@@ -279,6 +341,7 @@ Namespace Forms
                                     Continue For
                                 End If
                                 If res Is Nothing Then res = New PvCfResult()
+                                If tr IsNot Nothing Then tr.Hit = True
                                 If res.Fill.IsEmpty Then res.Fill = col
                             End If
                         End If
@@ -294,18 +357,22 @@ Namespace Forms
                                 End If
                                 Dim frac As Double = If(hi > lo, (num - lo) / (hi - lo), 1)
                                 If res Is Nothing Then res = New PvCfResult()
+                                If tr IsNot Nothing Then tr.Hit = True
                                 If res.BarColor.IsEmpty Then
                                     res.BarColor = rule.BarColor
                                     res.BarFrac = CSng(Math.Max(0.03, Math.Min(1, frac)))
                                 End If
                             End If
                         End If
+                    Case "iconSet", "timePeriod"
+                        If tr IsNot Nothing Then tr.Unknown = True
                 End Select
                 If hit Then
                     If res Is Nothing Then res = New PvCfResult()
+                    If tr IsNot Nothing Then tr.Hit = True
                     If res.Fill.IsEmpty AndAlso Not rule.Fill.IsEmpty Then res.Fill = rule.Fill
                     If res.FontCol.IsEmpty AndAlso Not rule.FontCol.IsEmpty Then res.FontCol = rule.FontCol
-                    If rule.StopIfTrue Then Exit For
+                    If rule.StopIfTrue Then stopped = True
                 End If
             Next
             Return res

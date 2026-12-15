@@ -42,3 +42,5 @@
 - v1.35.0 Preview: `PvSheetFmt.FreezeCols/FreezeRows/Zoom/ShowGrid/Landscape/RowBreaks/ColBreaks/PrintAreas` + `ViewItems()`, `PvFmtGrid.ShowView/DrawView`, `PvTab.Moved`, `PvCard.OtherRange`.
 - v1.35.1: `DiffView` có hai thanh cuộn ngang riêng (`_hbar` khung Cũ, `_hbar2` khung Mới), truy cập qua `HBar(side)`.
 - v1.36.0 Preview: ghi chú dưới cửa sổ là `PvNoteBox` (mã {hat}... vẽ ô mẫu), cửa sổ tự cao thêm qua `PreviewForm.AdjustNote`.
+
+- v1.37.0 Preview: `PvCond.Trace` (True/False từng quy tắc), `PvExtras` (ghi chú chuỗi, cỡ hộp VML, loại liên kết, `FilterBlocks` cho số hàng xanh), `PvShape.Macro/LinkCell`, thẻ Bảng/Bộ lọc/Sắp xếp đầy đủ trong `PreviewCards.vb`.

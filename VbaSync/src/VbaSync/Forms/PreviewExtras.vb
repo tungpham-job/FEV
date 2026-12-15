@@ -22,12 +22,22 @@ Namespace Forms
         Public Col, Row As Integer
         Public Author As String = ""
         Public Text As String = ""
+        ''' <summary>Ghi chú chuỗi (threaded comment): Author là ngày giờ, Replies là các trả lời.</summary>
+        Public Threaded As Boolean
+        Public Replies As New List(Of String)
+        ''' <summary>Kích thước hộp ghi chú (px) lấy từ Anchor VML; 0 = chưa biết.</summary>
+        Public W, H As Single
     End Class
 
     Friend Class PvLinkInfo
         Public Blocks As New List(Of Integer())
         Public Target As String = ""
         Public Tip As String = ""
+        ''' <summary>web, mail, file, internal.</summary>
+        Public Kind As String = "file"
+        Public Location As String = ""
+        Public TargetSheet As String = ""
+        Public TC, TR As Integer
     End Class
 
     ''' <summary>Kiểm tra dữ liệu, ghi chú và liên kết của một sheet, đọc từ các dòng mục Đối tượng; dùng để vẽ trên lưới ô.</summary>
@@ -35,6 +45,22 @@ Namespace Forms
         Public ReadOnly Dvs As New List(Of PvDv)
         Public ReadOnly Notes As New Dictionary(Of Long, PvNote)
         Public ReadOnly Links As New List(Of PvLinkInfo)
+        ''' <summary>Tên sheet đang xem (để biết liên kết nội bộ có trỏ về cùng sheet).</summary>
+        Public SheetName As String = ""
+        ''' <summary>Vùng bộ lọc đang có điều kiện lọc (số hàng của vùng này tô xanh như Excel).</summary>
+        Public ReadOnly FilterBlocks As New List(Of Integer())
+
+        Public Function RowInFilter(r As Integer) As Boolean
+            For Each b As Integer() In FilterBlocks
+                If r >= b(1) AndAlso r <= b(3) Then Return True
+            Next
+            Return False
+        End Function
+
+        Private Shared ReadOnly NoteArea As New Regex("^Hình VML \[Note\] Anchor=(-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+).*?Row=(\d+) Column=(\d+)", RegexOptions.Compiled)
+        Private Shared ReadOnly FilterRx As New Regex("autoFilter\(ref=([A-Z0-9:$]+)[^)]*\)\{filterColumn", RegexOptions.Compiled)
+        Private Shared ReadOnly LocRx As New Regex("location=([^,)]*)", RegexOptions.Compiled)
+        Private Shared ReadOnly LocCellRx As New Regex("^(?:'?(.*?)'?!)?\$?([A-Z]{1,3})\$?(\d+)", RegexOptions.Compiled)
 
         Private Shared ReadOnly NoteRx As New Regex("^Ghi chú(?: chuỗi)? ([A-Z]{1,3})(\d+) \((.*?)\) : ""(.*?)""( · .*)?$", RegexOptions.Compiled)
         Private Shared ReadOnly LinkRx As New Regex("^Liên kết : hyperlink\((.*?)\)(?: → (.*))?$", RegexOptions.Compiled)
@@ -74,6 +100,7 @@ Namespace Forms
         Public Shared Function Parse(lines As String()) As PvExtras
             Dim x As New PvExtras()
             If lines Is Nothing Then Return x
+            Dim sizes As New Dictionary(Of Long, Single())
             For Each ln As String In lines
                 If String.IsNullOrEmpty(ln) Then Continue For
                 If ln.StartsWith("Kiểm tra dữ liệu : ", StringComparison.Ordinal) Then
@@ -90,10 +117,37 @@ Namespace Forms
                     If dv.Blocks.Count > 0 Then x.Dvs.Add(dv)
                     Continue For
                 End If
+                If ln.StartsWith("Bảng : ", StringComparison.Ordinal) OrElse ln.StartsWith("Bộ lọc : ", StringComparison.Ordinal) Then
+                    Dim fm As Match = FilterRx.Match(ln)
+                    If fm.Success Then x.FilterBlocks.AddRange(ParseBlocks(fm.Groups(1).Value))
+                    Continue For
+                End If
+                Dim nv As Match = NoteArea.Match(ln)
+                If nv.Success Then
+                    Dim g As Integer() = Enumerable.Range(1, 8).Select(Function(i) CInt(nv.Groups(i).Value)).ToArray()
+                    sizes((CLng(nv.Groups(9).Value) + 1) * 100000L + CInt(nv.Groups(10).Value) + 1) = New Single() {Math.Max(40, (g(4) - g(0)) * 64.0F + g(5) - g(1)), Math.Max(20, (g(6) - g(2)) * 20.0F + g(7) - g(3))}
+                    Continue For
+                End If
                 Dim m As Match = NoteRx.Match(ln)
                 If m.Success Then
-                    Dim n As New PvNote With {.Col = PvSheetFmt.ColNum(m.Groups(1).Value), .Row = CInt(m.Groups(2).Value), .Author = m.Groups(3).Value, .Text = m.Groups(4).Value}
-                    x.Notes(CLng(n.Row) * 100000L + n.Col) = n
+                    Dim key As Long = CLng(m.Groups(2).Value) * 100000L + PvSheetFmt.ColNum(m.Groups(1).Value)
+                    Dim au As String = m.Groups(3).Value
+                    Dim isThread As Boolean = ln.StartsWith("Ghi chú chuỗi", StringComparison.Ordinal)
+                    Dim ex As PvNote = Nothing
+                    x.Notes.TryGetValue(key, ex)
+                    If isThread Then
+                        Dim parts As String() = au.Split(New String() {", "}, StringSplitOptions.None)
+                        Dim stamp As String = If(parts.Length > 1, parts(1), "")
+                        If stamp.Length > 16 Then stamp = stamp.Substring(0, 10) & " " & stamp.Substring(11, 5)
+                        If parts.Length > 2 AndAlso ex IsNot Nothing AndAlso ex.Threaded Then
+                            ex.Replies.Add(stamp & ": " & m.Groups(4).Value)
+                        Else
+                            x.Notes(key) = New PvNote With {.Col = PvSheetFmt.ColNum(m.Groups(1).Value), .Row = CInt(m.Groups(2).Value), .Author = stamp, .Text = m.Groups(4).Value, .Threaded = True}
+                        End If
+                    ElseIf ex Is Nothing OrElse Not ex.Threaded Then
+                        ' ghi chú cũ "tc=..." là bản giữ chỗ của ghi chú chuỗi cùng ô: dòng chuỗi sẽ thay thế
+                        x.Notes(key) = New PvNote With {.Col = PvSheetFmt.ColNum(m.Groups(1).Value), .Row = CInt(m.Groups(2).Value), .Author = au, .Text = m.Groups(4).Value}
+                    End If
                     Continue For
                 End If
                 m = LinkRx.Match(ln)
@@ -103,7 +157,35 @@ Namespace Forms
                     Dim tm As Match = Regex.Match(m.Groups(1).Value, "tooltip=([^,]*)")
                     If tm.Success Then lk.Tip = tm.Groups(1).Value
                     If rm.Success Then lk.Blocks = ParseBlocks(rm.Groups(1).Value)
+                    Dim lm As Match = LocRx.Match(m.Groups(1).Value)
+                    If lm.Success Then lk.Location = lm.Groups(1).Value
+                    Dim tg As String = lk.Target
+                    If tg.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) Then
+                        lk.Kind = "mail"
+                    ElseIf Regex.IsMatch(tg, "^(https?|ftp)://", RegexOptions.IgnoreCase) Then
+                        lk.Kind = "web"
+                    ElseIf tg.Length = 0 AndAlso lk.Location.Length > 0 Then
+                        lk.Kind = "internal"
+                        lk.Target = lk.Location
+                    Else
+                        lk.Kind = "file"
+                    End If
+                    If lk.Kind = "internal" Then
+                        Dim cm As Match = LocCellRx.Match(lk.Location)
+                        If cm.Success Then
+                            lk.TargetSheet = cm.Groups(1).Value
+                            lk.TC = PvSheetFmt.ColNum(cm.Groups(2).Value)
+                            lk.TR = CInt(cm.Groups(3).Value)
+                        End If
+                    End If
                     If lk.Blocks.Count > 0 Then x.Links.Add(lk)
+                End If
+            Next
+            For Each kv As KeyValuePair(Of Long, Single()) In sizes
+                Dim nn As PvNote = Nothing
+                If x.Notes.TryGetValue(kv.Key, nn) Then
+                    nn.W = kv.Value(0)
+                    nn.H = kv.Value(1)
                 End If
             Next
             Return x

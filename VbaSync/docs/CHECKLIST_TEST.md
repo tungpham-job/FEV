@@ -226,3 +226,5 @@ Chưa tự test được (lý do):
 - [ ] v1.35.2: build.bat không còn cảnh báo BC40004; Preview mục Đối tượng vẫn viền đúng hình đang xem.
 - [ ] v1.35.3: mở Preview, bấm Esc thì cửa sổ Preview đóng, cửa sổ Compare phía sau vẫn mở.
 - [ ] v1.36.0: Preview mọi loại: ghi chú ngắn, mỗi ý một dòng, có ô màu mẫu đúng với màu trên lưới; bật Hiện bảo vệ ô + Hiện in ấn và khung nhìn thì cửa sổ cao thêm và đủ chữ, bỏ tick thì thu lại; bản Nhật không bị cắt.
+
+- [ ] v1.37.0: Preview ô có định dạng có điều kiện: tick "Hiện True/False của quy tắc" thì hiện bảng True/False đúng thứ tự ưu tiên; tick "Hiện tất cả ghi chú" thì mọi ghi chú hiện cùng lúc, ghi chú chuỗi có trả lời; liên kết hiện nhãn Web/Email/Tệp/Trong file; nút/hình có macro hiện nhãn tên macro; thẻ Bảng/Bộ lọc/Sắp xếp đủ thông tin, Cũ/Mới tô theo từng cột; số hàng trong vùng đang lọc màu xanh; bản Nhật không bị cắt.

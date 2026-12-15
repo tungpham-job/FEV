@@ -47,6 +47,8 @@ Namespace Forms
         Private _condB As PvCond
         Private _chkProt As CheckBox
         Private _chkInvalid As CheckBox
+        Private _chkCf As CheckBox
+        Private _chkNotes As CheckBox
         Private _chkView As CheckBox
         Private _exA As PvExtras
         Private _exB As PvExtras
@@ -157,6 +159,11 @@ Namespace Forms
                 _condB = PvCond.Parse(SplitLines(If(objTextB, "")))
                 _exA = PvExtras.Parse(SplitLines(If(objTextA, "")))
                 _exB = PvExtras.Parse(SplitLines(If(objTextB, "")))
+                Dim sm As Match = Regex.Match(entryName, "^\[Sheet\] (.*) · ")
+                If sm.Success Then
+                    _exA.SheetName = sm.Groups(1).Value
+                    _exB.SheetName = sm.Groups(1).Value
+                End If
             End If
             BuildUi(nameA, nameB)
             Loc.Apply(Me)
@@ -362,6 +369,16 @@ Namespace Forms
                 _chkInvalid = New CheckBox() With {.Text = Loc.T("Khoanh dữ liệu sai"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
                 AddHandler _chkInvalid.CheckedChanged, Sub() ShowCurrent()
                 opt.Controls.Add(_chkInvalid)
+            End If
+            If ((_kind = 1 AndAlso _cellFmt) OrElse (_kind = 3 AndAlso _valA IsNot Nothing)) AndAlso _condA IsNot Nothing AndAlso _condB IsNot Nothing AndAlso (_condA.HasRules OrElse _condB.HasRules) Then
+                _chkCf = New CheckBox() With {.Text = Loc.T("Hiện True/False của quy tắc"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
+                AddHandler _chkCf.CheckedChanged, Sub() ShowCurrent()
+                opt.Controls.Add(_chkCf)
+            End If
+            If ((_kind = 1 AndAlso _cellFmt) OrElse (_kind = 3 AndAlso _valA IsNot Nothing)) AndAlso _exA IsNot Nothing AndAlso _exB IsNot Nothing AndAlso (_exA.Notes.Count > 0 OrElse _exB.Notes.Count > 0) Then
+                _chkNotes = New CheckBox() With {.Text = Loc.T("Hiện tất cả ghi chú"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
+                AddHandler _chkNotes.CheckedChanged, Sub() ShowCurrent()
+                opt.Controls.Add(_chkNotes)
             End If
             If ((_kind = 1 AndAlso _cellFmt) OrElse _kind = 3) AndAlso _fmtA IsNot Nothing AndAlso _fmtB IsNot Nothing AndAlso (_fmtA.HasView() OrElse _fmtB.HasView()) Then
                 _chkView = New CheckBox() With {.Text = Loc.T("Hiện in ấn và khung nhìn"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
@@ -577,6 +594,8 @@ Namespace Forms
                     fg.ShowProtect = _chkProt IsNot Nothing AndAlso _chkProt.Checked
                     fg.Extras = If(fg.IsOld, _exA, _exB)
                     fg.ShowInvalid = _chkInvalid IsNot Nothing AndAlso _chkInvalid.Checked
+                    fg.ShowCf = _chkCf IsNot Nothing AndAlso _chkCf.Checked
+                    fg.ShowAllNotes = _chkNotes IsNot Nothing AndAlso _chkNotes.Checked
                     fg.ShowView = _chkView IsNot Nothing AndAlso _chkView.Checked
                     fg.FocusC1 = c : fg.FocusR1 = rw : fg.FocusC2 = c : fg.FocusR2 = rw
                     fg.Invalidate()
@@ -647,6 +666,8 @@ Namespace Forms
         Private Function NoteExtra() As String
             Dim s As String = ""
             If (_condA IsNot Nothing AndAlso _condA.HasRules) OrElse (_condB IsNot Nothing AndAlso _condB.HasRules) Then s &= vbLf & Loc.T("Định dạng có điều kiện tính trên giá trị đã lưu; chưa vẽ bộ biểu tượng")
+            If _chkCf IsNot Nothing AndAlso _chkCf.Checked Then s &= vbLf & Loc.T("True/False: kết quả từng quy tắc tại ô đang xem, theo thứ tự ưu tiên; ? = chưa tính được")
+            If _chkNotes IsNot Nothing AndAlso _chkNotes.Checked Then s &= vbLf & Loc.T("Ghi chú nền vàng, ghi chú chuỗi nền xanh nhạt (kèm trả lời »); cỡ hộp theo Anchor VML")
             If _chkProt IsNot Nothing AndAlso _chkProt.Checked Then s &= vbLf & Loc.T("Bảo vệ: {hat}sọc = khóa  {lv}chấm xanh lục = mở khóa  {dr}chấm đỏ = ẩn công thức")
             If _chkView IsNot Nothing AndAlso _chkView.Checked Then s &= vbLf & Loc.T("Khung nhìn: {bold}đường đậm = cố định  {dash}nét đứt = vùng in, ngắt trang  vùng mờ = ngoài vùng in")
             Return s
@@ -841,6 +862,8 @@ Namespace Forms
                 g.ShowProtect = _chkProt IsNot Nothing AndAlso _chkProt.Checked
                 g.Extras = If(g.IsOld, _exA, _exB)
                 g.ShowInvalid = _chkInvalid IsNot Nothing AndAlso _chkInvalid.Checked
+                g.ShowCf = _chkCf IsNot Nothing AndAlso _chkCf.Checked
+                g.ShowAllNotes = _chkNotes IsNot Nothing AndAlso _chkNotes.Checked
                 g.ShowView = _chkView IsNot Nothing AndAlso _chkView.Checked
                 g.FocusC1 = fc1 : g.FocusR1 = fr1 : g.FocusC2 = fc2 : g.FocusR2 = fr2
                 g.Invalidate()
@@ -871,6 +894,10 @@ Namespace Forms
             SetCardMode(False)
             If r.OldNo > 0 Then PvShape.TryParse(r.OldText, shA, _geomA)
             If r.NewNo > 0 Then PvShape.TryParse(r.NewText, shB, _geomB)
+            If shA IsNot Nothing AndAlso shB IsNot Nothing AndAlso (shA.Macro <> shB.Macro OrElse shA.LinkCell <> shB.LinkCell) Then
+                shA.MacroChanged = True
+                shB.MacroChanged = True
+            End If
             Dim exA As New List(Of PvShape)
             Dim exB As New List(Of PvShape)
             For i As Integer = 1 To rows.Count - 1

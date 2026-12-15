@@ -469,6 +469,10 @@ Namespace Forms
         Public ShowProtect As Boolean
         Public Extras As PvExtras
         Public ShowInvalid As Boolean
+        ''' <summary>Hiện kết quả True/False từng quy tắc định dạng có điều kiện của ô đang xem.</summary>
+        Public ShowCf As Boolean
+        ''' <summary>Hiện cùng lúc mọi hộp ghi chú trong khung.</summary>
+        Public ShowAllNotes As Boolean
         ''' <summary>Hiện khung nhìn / in ấn: đường cố định, ngắt trang, vùng in, đường lưới ẩn và thanh tóm tắt.</summary>
         Public ShowView As Boolean
 
@@ -549,7 +553,8 @@ Namespace Forms
                             g.FillRectangle(b, r)
                         End Using
                         g.DrawRectangle(grid, r)
-                        TextRenderer.DrawText(g, (R0 + i).ToString(), hf, r, Palette.Muted, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+                        Dim rnCol As Color = If(Extras IsNot Nothing AndAlso Extras.RowInFilter(R0 + i), ColorTranslator.FromHtml("#0A64AD"), Palette.Muted)
+                        TextRenderer.DrawText(g, (R0 + i).ToString(), hf, r, rnCol, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
                     Next
                 End Using
 
@@ -700,12 +705,24 @@ Namespace Forms
                     DrawCellText(g, p.Rc, p.Label, p.Fmt, p.IsNum, p.NumCol, s, p.FontOv, p.Ul)
                 Next
                 If ShowView Then DrawView(g, xs, ys, s, hdrW, hdrH, badge)
+                If ShowAllNotes AndAlso Extras IsNot Nothing Then DrawAllNotes(g, xs, ys, s, hdrW, hdrH)
                 If Extras IsNot Nothing AndAlso FocusC1 > 0 AndAlso FocusC1 = FocusC2 AndAlso FocusR1 = FocusR2 Then
                     Dim fci As Integer = FocusC1 - C0
                     Dim fri As Integer = FocusR1 - R0
                     If fci >= 0 AndAlso fci < Cols AndAlso fri >= 0 AndAlso fri < Rows Then
                         Dim fr As New Rectangle(hdrW + CInt(xs(fci) * s), hdrH + CInt(ys(fri) * s), CInt((xs(fci + 1) - xs(fci)) * s), CInt((ys(fri + 1) - ys(fri)) * s))
-                        DrawExtras(g, fr)
+                        DrawExtras(g, fr, s)
+                        Dim lk0 As PvLinkInfo = Extras.LinkAt(FocusC1, FocusR1)
+                        If lk0 IsNot Nothing AndAlso lk0.Kind = "internal" AndAlso lk0.TC > 0 AndAlso (lk0.TargetSheet.Length = 0 OrElse String.Equals(lk0.TargetSheet, Extras.SheetName, StringComparison.OrdinalIgnoreCase)) Then
+                            Dim tci As Integer = lk0.TC - C0
+                            Dim tri As Integer = lk0.TR - R0
+                            If tci >= 0 AndAlso tci < Cols AndAlso tri >= 0 AndAlso tri < Rows Then
+                                Using bp As New Pen(ColorTranslator.FromHtml("#1B6FD1"), 2)
+                                    bp.DashStyle = Drawing2D.DashStyle.Dash
+                                    g.DrawRectangle(bp, hdrW + CInt(xs(tci) * s) + 1, hdrH + CInt(ys(tri) * s) + 1, CInt((xs(tci + 1) - xs(tci)) * s) - 2, CInt((ys(tri + 1) - ys(tri)) * s) - 2)
+                                End Using
+                            End If
+                        End If
                     End If
                 End If
                 ' dải ô của dòng đang xem
@@ -840,7 +857,7 @@ Namespace Forms
         End Sub
 
         ''' <summary>Ô đang xem: mũi tên danh sách thả xuống và danh sách, thông báo nhập, thông báo lỗi (khi bật khoanh), ghi chú, địa chỉ liên kết.</summary>
-        Private Sub DrawExtras(g As Graphics, fr As Rectangle)
+        Private Sub DrawExtras(g As Graphics, fr As Rectangle, s As Single)
             Dim dv As PvDv = Extras.DvAt(FocusC1, FocusR1)
             Dim nt As PvNote = Extras.NoteAt(FocusC1, FocusR1)
             Dim lk As PvLinkInfo = Extras.LinkAt(FocusC1, FocusR1)
@@ -874,17 +891,113 @@ Namespace Forms
                     ls.Add(dv.ErrorMsg)
                     y += DrawTip(g, f, fr.X, y, ls, ColorTranslator.FromHtml("#FFE0E0"), 220, "") + 2
                 End If
+                If ShowCf AndAlso Cond IsNot Nothing AndAlso Cond.HasRules AndAlso Values IsNot Nothing Then
+                    Dim trc As List(Of PvCfTrace) = Cond.Trace(FocusC1, FocusR1, Values)
+                    If trc.Count > 0 Then y += DrawCfTip(g, f, fr.X, y, trc) + 2
+                End If
                 If lk IsNot Nothing AndAlso lk.Target.Length > 0 Then
-                    y += DrawTip(g, f, fr.X, y, New List(Of String) From {lk.Target}, ColorTranslator.FromHtml("#FFFFE1"), 260, "") + 2
+                    Dim lbl As String
+                    Select Case lk.Kind
+                        Case "web" : lbl = "[Web] "
+                        Case "mail" : lbl = "[Email] "
+                        Case "internal" : lbl = "[" & Loc.T("Trong file") & "] "
+                        Case Else : lbl = "[" & Loc.T("Tệp") & "] "
+                    End Select
+                    Dim ll As New List(Of String) From {lbl & If(lk.Kind = "mail", lk.Target.Substring(7), lk.Target)}
+                    If lk.Kind = "internal" AndAlso lk.TargetSheet.Length > 0 AndAlso Not String.Equals(lk.TargetSheet, Extras.SheetName, StringComparison.OrdinalIgnoreCase) Then ll.Add(Loc.T("Sheet khác: không vẽ trên lưới này"))
+                    y += DrawTip(g, f, fr.X, y, ll, ColorTranslator.FromHtml("#FFFFE1"), 300, "") + 2
                 End If
-                If nt IsNot Nothing Then
-                    Dim ls As New List(Of String)
-                    If nt.Author.Length > 0 Then ls.Add(nt.Author & ":")
-                    ls.AddRange(nt.Text.Replace("\n", vbLf).Split(ControlChars.Lf))
-                    DrawTip(g, f, fr.Right + 6, Math.Max(0, fr.Y - 8), ls, ColorTranslator.FromHtml("#FFFFE1"), 220, "")
-                End If
+                If nt IsNot Nothing AndAlso Not ShowAllNotes Then DrawNoteBox(g, f, fr.Right + 6, Math.Max(0, fr.Y - 8), nt, s)
             End Using
         End Sub
+
+        ''' <summary>Hộp ghi chú: ghi chú thường hoặc chuỗi (kèm trả lời); rộng/cao theo Anchor VML nếu có; trả về hình chữ nhật đã vẽ.</summary>
+        Private Function DrawNoteBox(g As Graphics, f As Font, x As Integer, y As Integer, n As PvNote, s As Single) As Rectangle
+            Dim sb As New System.Text.StringBuilder()
+            If n.Author.Length > 0 Then sb.Append(If(n.Threaded, Loc.T("Ghi chú chuỗi") & " " & n.Author, n.Author & ":"))
+            Dim body As String = n.Text.Replace("\n", vbLf)
+            If body.Length > 0 Then sb.Append(vbLf).Append(body)
+            For Each rp As String In n.Replies
+                sb.Append(vbLf).Append("» ").Append(rp.Replace("\n", " "))
+            Next
+            Dim txt As String = sb.ToString().TrimStart(ControlChars.Lf)
+            Dim w As Integer = If(n.W > 0, CInt(Math.Max(90, Math.Min(300, n.W * Math.Min(1.0F, s)))), If(n.Threaded, 200, 150))
+            Dim fl As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.Top Or TextFormatFlags.WordBreak Or TextFormatFlags.NoPadding
+            Dim th As Integer = TextRenderer.MeasureText(g, txt, f, New Size(w - 8, 2000), fl).Height
+            Dim h As Integer = Math.Max(th + 6, If(n.H > 0, CInt(Math.Min(260, n.H * Math.Min(1.0F, s))), 0))
+            If x + w > Width - 2 Then x = Math.Max(2, Width - 2 - w)
+            If y + h > Height - 2 Then y = Math.Max(0, Height - 2 - h)
+            Dim rc As New Rectangle(x, y, w, h)
+            Using b As New SolidBrush(If(n.Threaded, ColorTranslator.FromHtml("#E8F1FB"), ColorTranslator.FromHtml("#FFFFE1")))
+                g.FillRectangle(b, rc)
+            End Using
+            g.DrawRectangle(Pens.DimGray, rc)
+            TextRenderer.DrawText(g, txt, f, New Rectangle(x + 4, y + 3, w - 8, h - 4), Color.Black, fl)
+            Return rc
+        End Function
+
+        ''' <summary>Hiện mọi hộp ghi chú trong khung cùng lúc, nối với góc ô bằng đường mảnh.</summary>
+        Private Sub DrawAllNotes(g As Graphics, xs As Integer(), ys As Integer(), s As Single, hdrW As Integer, hdrH As Integer)
+            Using f As New Font(Loc.FontName, 9.0F)
+                Using pn As New Pen(Color.FromArgb(200, 60, 60), 1)
+                    For Each kv As KeyValuePair(Of Long, PvNote) In Extras.Notes
+                        Dim n As PvNote = kv.Value
+                        Dim ci As Integer = n.Col - C0
+                        Dim ri As Integer = n.Row - R0
+                        If ci < 0 OrElse ci >= Cols OrElse ri < 0 OrElse ri >= Rows Then Continue For
+                        Dim rx As Integer = hdrW + CInt(xs(ci + 1) * s)
+                        Dim ry As Integer = hdrH + CInt(ys(ri) * s)
+                        Dim rc As Rectangle = DrawNoteBox(g, f, rx + 14, Math.Max(0, ry - 6), n, s)
+                        g.DrawLine(pn, rx, ry + 1, rc.X, rc.Y + 4)
+                    Next
+                End Using
+            End Using
+        End Sub
+
+        ''' <summary>Bảng True/False từng quy tắc định dạng có điều kiện áp lên ô đang xem, theo thứ tự ưu tiên.</summary>
+        Private Function DrawCfTip(g As Graphics, f As Font, x As Integer, y As Integer, trc As List(Of PvCfTrace)) As Integer
+            Dim lh As Integer = f.Height + 3
+            Dim w As Integer = 120
+            Dim fl As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding
+            For Each t As PvCfTrace In trc
+                w = Math.Max(w, 16 + 20 + TextRenderer.MeasureText(g, t.Desc, f, New Size(1000, 100), fl).Width + 8 + 52 + If(t.StopIfTrue, 110, 0))
+            Next
+            w = Math.Min(w, 480)
+            Dim h As Integer = (trc.Count + 1) * lh + 4
+            If x + w > Width - 2 Then x = Math.Max(2, Width - 2 - w)
+            Using b As New SolidBrush(Color.White)
+                g.FillRectangle(b, x, y, w, h)
+            End Using
+            g.DrawRectangle(Pens.DimGray, x, y, w, h)
+            TextRenderer.DrawText(g, Loc.T("Quy tắc định dạng có điều kiện của ô"), f, New Rectangle(x + 4, y + 2, w - 8, lh), Palette.Muted, fl)
+            Dim green As Color = ColorTranslator.FromHtml("#1B9A55")
+            For i As Integer = 0 To trc.Count - 1
+                Dim t As PvCfTrace = trc(i)
+                Dim ry As Integer = y + 2 + (i + 1) * lh
+                If Not t.Fill.IsEmpty Then
+                    Using b As New SolidBrush(t.Fill)
+                        g.FillRectangle(b, x + 4, ry + 3, 10, lh - 6)
+                    End Using
+                    g.DrawRectangle(Pens.Gray, x + 4, ry + 3, 10, lh - 6)
+                End If
+                Dim verdict As String
+                Dim vcol As Color
+                If t.Skipped Then
+                    verdict = Loc.T("bỏ qua") : vcol = Palette.Muted
+                ElseIf t.Unknown Then
+                    verdict = "?" : vcol = ColorTranslator.FromHtml("#B7791F")
+                ElseIf t.Hit Then
+                    verdict = "True" : vcol = green
+                Else
+                    verdict = "False" : vcol = ColorTranslator.FromHtml("#D03030")
+                End If
+                TextRenderer.DrawText(g, t.Priority & ". " & t.Desc & If(t.StopIfTrue, "  (" & Loc.T("dừng nếu đúng") & ")", ""), f, New Rectangle(x + 18, ry, w - 18 - 56, lh), If(t.Skipped, Palette.Muted, Color.Black), fl Or TextFormatFlags.EndEllipsis)
+                Using bf As New Font(f, FontStyle.Bold)
+                    TextRenderer.DrawText(g, verdict, bf, New Rectangle(x + w - 54, ry, 50, lh), vcol, TextFormatFlags.Right Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+                End Using
+            Next
+            Return h
+        End Function
 
         ''' <summary>Hộp chữ nhỏ (danh sách, thông báo, ghi chú); trả về chiều cao đã dùng. Dòng trùng selected được tô nền xanh.</summary>
         Private Function DrawTip(g As Graphics, f As Font, x As Integer, y As Integer, lines As List(Of String), bg As Color, maxW As Integer, selected As String) As Integer
@@ -1195,6 +1308,11 @@ Namespace Forms
         Public Bold As Boolean
         Public TextSz As Single
         Public TextCol As Color = Color.Empty
+        ''' <summary>Tên macro gán cho nút/hình (drawing: macro; VML: FmlaMacro) và ô liên kết (FmlaLink).</summary>
+        Public Macro As String = ""
+        Public LinkCell As String = ""
+        ''' <summary>Macro khác bên kia.</summary>
+        Public MacroChanged As Boolean
 
         Public Const ColPx As Single = 64
         Public Const RowPx As Single = 20
@@ -1204,6 +1322,9 @@ Namespace Forms
         Private Shared ReadOnly TwoRx As New Regex("([A-Z]{1,3})(\d+)\+(-?\d+),(-?\d+) → ([A-Z]{1,3})(\d+)\+(-?\d+),(-?\d+)", RegexOptions.Compiled)
         Private Shared ReadOnly VmlRx As New Regex("^Hình VML \[(\w+)\] Anchor=(-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+)", RegexOptions.Compiled)
         Private Shared ReadOnly TextRx As New Regex("chữ ""(.*?)""", RegexOptions.Compiled)
+        Private Shared ReadOnly MacroRx As New Regex("\] (?:[A-Za-z]+ )*?macro (\S+)", RegexOptions.Compiled)
+        Private Shared ReadOnly FmlaMacroRx As New Regex("FmlaMacro=(\S+)", RegexOptions.Compiled)
+        Private Shared ReadOnly FmlaLinkRx As New Regex("FmlaLink=(\S+)", RegexOptions.Compiled)
         Private Shared ReadOnly LookRx As New Regex("dạng\{([^}]*)\}", RegexOptions.Compiled)
 
         Private Shared Sub ParseLook(line As String, sh As PvShape)
@@ -1256,6 +1377,10 @@ Namespace Forms
                                           .Rect = New RectangleF(x1, y1, Math.Max(4, x2 - x1), Math.Max(4, y2 - y1))}
                 Dim tv As Match = TextRx.Match(line)
                 If tv.Success Then shape.Text = tv.Groups(1).Value
+                Dim fm As Match = FmlaMacroRx.Match(line)
+                If fm.Success Then shape.Macro = fm.Groups(1).Value
+                Dim fk As Match = FmlaLinkRx.Match(line)
+                If fk.Success Then shape.LinkCell = fk.Groups(1).Value
                 Return True
             End If
             Dim dm As Match = DrawRx.Match(line)
@@ -1269,6 +1394,8 @@ Namespace Forms
                                           .Rect = New RectangleF(Math.Min(x1, x2), Math.Min(y1, y2), Math.Max(4, Math.Abs(x2 - x1)), Math.Max(4, Math.Abs(y2 - y1)))}
                 Dim tt As Match = TextRx.Match(line)
                 If tt.Success Then shape.Text = tt.Groups(1).Value
+                Dim mm As Match = MacroRx.Match(line)
+                If mm.Success Then shape.Macro = mm.Groups(1).Value
                 ParseLook(line, shape)
                 Return True
             End If
@@ -1346,6 +1473,7 @@ Namespace Forms
                                 g.DrawRectangle(p, rc)
                             End Using
                         End If
+                        DrawBadge(g, f, o, rc)
                     Next
                 End If
                 Dim fl As New List(Of PvShape)
@@ -1369,8 +1497,35 @@ Namespace Forms
             End Using
         End Sub
 
+        ''' <summary>Nhãn macro gán cho nút/hình, dưới hình: tam giác ▶ + tên macro (+ ô liên kết); xanh dương nếu khác bên kia.</summary>
+        Private Sub DrawBadge(g As Graphics, f As Font, sh As PvShape, rc As Rectangle)
+            If sh.Macro.Length = 0 AndAlso sh.LinkCell.Length = 0 Then Return
+            Dim txt As String = If(sh.Macro.Length > 0, sh.Macro, "")
+            If sh.LinkCell.Length > 0 Then txt &= If(txt.Length > 0, "  ·  ", "") & Loc.T("liên kết ô") & " " & sh.LinkCell
+            Dim fl As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding
+            Dim tw As Integer = TextRenderer.MeasureText(g, txt & "|", f, New Size(1000, 100), fl).Width - TextRenderer.MeasureText(g, "|", f, New Size(1000, 100), fl).Width
+            Dim w As Integer = tw + 22
+            Dim h As Integer = f.Height + 4
+            Dim x As Integer = Math.Max(2, rc.X)
+            Dim y As Integer = rc.Bottom + 3
+            If y + h > Height - 2 Then y = Math.Max(0, rc.Y - h - 3)
+            Dim bg As Color = If(sh.MacroChanged, ColorTranslator.FromHtml("#DCEBFB"), ColorTranslator.FromHtml("#FFF3D6"))
+            Dim bd As Color = If(sh.MacroChanged, ColorTranslator.FromHtml("#1B6FD1"), ColorTranslator.FromHtml("#E0A030"))
+            Using b As New SolidBrush(bg)
+                g.FillRectangle(b, x, y, w, h)
+            End Using
+            Using p As New Pen(bd, 1)
+                g.DrawRectangle(p, x, y, w, h)
+            End Using
+            Using b As New SolidBrush(bd)
+                g.FillPolygon(b, New Point() {New Point(x + 5, y + 4), New Point(x + 5, y + h - 4), New Point(x + 13, y + h \ 2)})
+            End Using
+            TextRenderer.DrawText(g, txt, f, New Rectangle(x + 17, y, tw + 4, h), Palette.Ink, fl)
+        End Sub
+
         Private Sub DrawShape(g As Graphics, f As Font, sh As PvShape, s As Single, ox As Integer, oy As Integer, mode As Integer, col As Color, dash As Boolean)
             Dim rc As Rectangle = ToPx2(sh.Rect, s, ox, oy)
+            If Not dash Then DrawBadge(g, f, sh, rc)
             If Not dash AndAlso PvDraw.DrawShapeLook(g, sh, rc, s) Then
                 If mode <> 0 Then
                     Using p As New Pen(col, 2)
