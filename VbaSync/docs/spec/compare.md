@@ -45,3 +45,4 @@
 
 - v1.37.0 Preview: `PvCond.Trace` (True/False từng quy tắc), `PvExtras` (ghi chú chuỗi, cỡ hộp VML, loại liên kết, `FilterBlocks` cho số hàng xanh), `PvShape.Macro/LinkCell`, thẻ Bảng/Bộ lọc/Sắp xếp đầy đủ trong `PreviewCards.vb`.
 - v1.37.1 Preview UserForm: vẽ theo thứ tự xếp lớp (`ZOrder` do `FrxParser.Emit` xuất, `PreviewForm.ByZOrder`); `AddLooks` liệt kê chữ/màu của control thêm/xóa.
+- v1.38.0 Preview UserForm: `PvItem.Tip/TipState` + `PreviewForm.BuildTips` + `PvFormCanvas.DrawCallout` (chú thích nổi), `AddRow(..., state)` tô dòng bảng, `ColorText/ColorNote`, `PvDraw.ColorName/SystemColorName`; dòng chú thích màu ở `_note`.

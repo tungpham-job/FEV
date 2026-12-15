@@ -746,6 +746,7 @@ Namespace Forms
 
         Private Sub ShowLayout()
             ' Danh sách control cho từng bên: trạng thái so với bên kia
+            Dim tips As Dictionary(Of String, Tuple(Of Integer, List(Of String))) = BuildTips()
             For Each pair In {Tuple.Create(_canvA, _ctlsA, _ctlsB, _formA), Tuple.Create(_canvB, _ctlsB, _ctlsA, _formB)}
                 Dim cv As PvFormCanvas = pair.Item1
                 Dim own As List(Of PvCtl) = pair.Item2
@@ -760,10 +761,14 @@ Namespace Forms
                     Dim o As PvCtl = oth.FirstOrDefault(Function(x) x.Path = c.Path)
                     Dim st As Integer = If(o Is Nothing, If(cv.IsOld, 3, 2), If(c.SameAs(o), 0, 1))
                     Dim lbl As String = If(c.Props.ContainsKey("Caption"), Unquote(c.Props("Caption")), c.Name)
-                    cv.Items.Add(New PvItem With {.Path = c.Path, .Rect = c.Rect, .Label = lbl, .TypeName = c.Kind, .State = st, .Name = c.Name, .Props = c.Props})
+                    Dim tp As Tuple(Of Integer, List(Of String)) = Nothing
+                    tips.TryGetValue(c.Path, tp)
+                    cv.Items.Add(New PvItem With {.Path = c.Path, .Rect = c.Rect, .Label = lbl, .TypeName = c.Kind, .State = st, .Name = c.Name, .Props = c.Props,
+                                                  .Tip = If(tp Is Nothing, Nothing, tp.Item2), .TipState = If(tp Is Nothing, 0, tp.Item1)})
                 Next
                 If cv.IsOld Then
-                    cv.Peers = _ctlsB.Where(Function(x) x.Kind <> "Form" AndAlso x.HasRect).Select(Function(x) New PvItem With {.Path = x.Path, .Rect = x.Rect, .Label = x.Name, .Name = x.Name, .TypeName = x.Kind}).ToList()
+                    cv.Peers = _ctlsB.Where(Function(x) x.Kind <> "Form" AndAlso x.HasRect).Select(Function(x) New PvItem With {.Path = x.Path, .Rect = x.Rect, .Label = x.Name, .Name = x.Name, .TypeName = x.Kind,
+                        .Tip = If(tips.ContainsKey(x.Path), tips(x.Path).Item2, Nothing), .TipState = If(tips.ContainsKey(x.Path), tips(x.Path).Item1, 0)}).ToList()
                 End If
             Next
             _canvA.PeerSize = _formB
@@ -778,10 +783,10 @@ Namespace Forms
                 Dim a As PvCtl = _ctlsA.FirstOrDefault(Function(x) x.Path = c.Path)
                 Dim b As PvCtl = _ctlsB.FirstOrDefault(Function(x) x.Path = c.Path)
                 If a Is Nothing Then
-                    AddRow(c.Path, c.Kind, "(thêm)", "—", PosText(b))
+                    AddRow(c.Path, c.Kind, "(thêm)", "—", PosText(b), 2)
                     AddLooks(b, False)
                 ElseIf b Is Nothing Then
-                    AddRow(c.Path, c.Kind, "(xóa)", PosText(a), "—")
+                    AddRow(c.Path, c.Kind, "(xóa)", PosText(a), "—", 3)
                     AddLooks(a, True)
                 ElseIf Not a.SameAs(b) Then
                     Dim names As New List(Of String)(a.Order)
@@ -793,14 +798,14 @@ Namespace Forms
                         Dim vb As String = Nothing
                         a.Props.TryGetValue(nm, va)
                         b.Props.TryGetValue(nm, vb)
-                        If va <> vb Then AddRow(c.Path, c.Kind, nm, If(va, "—"), If(vb, "—"))
+                        If va <> vb Then AddRow(c.Path, c.Kind, nm, If(va Is Nothing, "—", ColorText(nm, va)), If(vb Is Nothing, "—", ColorText(nm, vb)), 1)
                     Next
                 End If
             Next
-            FitCols(_list, 3, 2, 2, 3, 3)
+            FitCols(_list, 3, 2, 2, 4, 4)
             Dim sel As String = PathOfRow(CurRow())
             SelectPath(sel, True)
-            _note.Text = Loc.T("Đơn vị điểm (pt) như trong VBE; control vẽ gần giống Windows") & vbLf & Loc.T("ListView, TreeView, ảnh chỉ là khung giữ chỗ; control ẩn vẽ nét chấm")
+            _note.Text = Loc.T("Đơn vị điểm (pt) như trong VBE; control vẽ gần giống Windows") & vbLf & Loc.T("ListView, TreeView, ảnh chỉ là khung giữ chỗ; control ẩn vẽ nét chấm") & vbLf & Loc.T("{b2}Control thêm  {b3}Control xóa  {b1}Control sửa  {or}Khung cam: đang chọn (bấm control hoặc dòng bảng)")
             ApplyOverlayMode()
         End Sub
 
@@ -815,29 +820,95 @@ Namespace Forms
             Return "Left " & f(NumOf(c, "Left")) & ", Top " & f(NumOf(c, "Top")) & ", " & f(c.Rect.Width) & " × " & f(c.Rect.Height)
         End Function
 
-        ''' <summary>Control thêm/xóa: liệt kê thêm chữ và màu để biết control trông thế nào (đối chiếu với hình bên trên).</summary>
-        Private Sub AddLooks(c As PvCtl, isOld As Boolean)
-            For Each nm As String In New String() {"Caption", "Text", "Value", "ForeColor", "BackColor", "BackStyle", "Font.Name", "Font.Size", "Font.Bold", "Visible", "Enabled"}
+        Private Shared ReadOnly LookNames As String() = {"Caption", "Text", "Value", "ForeColor", "BackColor", "BorderColor", "BackStyle", "Font.Name", "Font.Size", "Font.Bold", "Visible", "Enabled"}
+
+        ''' <summary>Control thêm/xóa: các thuộc tính cho biết control trông thế nào (chữ, màu, font).</summary>
+        Private Shared Function LooksOf(c As PvCtl) As List(Of KeyValuePair(Of String, String))
+            Dim res As New List(Of KeyValuePair(Of String, String))
+            For Each nm As String In LookNames
                 Dim v As String = Nothing
                 If Not c.Props.TryGetValue(nm, v) Then Continue For
                 If (nm = "Text" OrElse nm = "Value") AndAlso (v = """""" OrElse v = "") Then Continue For
-                If nm = "ForeColor" OrElse nm = "BackColor" Then v = v & ColorNote(v)
-                AddRow(c.Path, c.Kind, nm, If(isOld, v, "—"), If(isOld, "—", v))
+                res.Add(New KeyValuePair(Of String, String)(nm, ColorText(nm, v)))
+            Next
+            Return res
+        End Function
+
+        Private Sub AddLooks(c As PvCtl, isOld As Boolean)
+            For Each kv In LooksOf(c)
+                AddRow(c.Path, c.Kind, kv.Key, If(isOld, kv.Value, "—"), If(isOld, "—", kv.Value), If(isOld, 3, 2))
             Next
         End Sub
+
+        ''' <summary>Chú thích nổi cho từng control khác nhau: sửa thì "Thuộc tính: Cũ → Mới", thêm/xóa thì vị trí và chữ/màu.</summary>
+        Private Function BuildTips() As Dictionary(Of String, Tuple(Of Integer, List(Of String)))
+            Dim res As New Dictionary(Of String, Tuple(Of Integer, List(Of String)))(StringComparer.Ordinal)
+            Dim seen As New HashSet(Of String)(StringComparer.Ordinal)
+            For Each c As PvCtl In _ctlsA.Concat(_ctlsB)
+                If c.Kind = "Form" OrElse Not seen.Add(c.Path) Then Continue For
+                Dim a As PvCtl = _ctlsA.FirstOrDefault(Function(x) x.Path = c.Path)
+                Dim b As PvCtl = _ctlsB.FirstOrDefault(Function(x) x.Path = c.Path)
+                Dim ln As New List(Of String)
+                Dim st As Integer
+                If a Is Nothing OrElse b Is Nothing Then
+                    Dim x As PvCtl = If(a, b)
+                    st = If(a Is Nothing, 2, 3)
+                    ln.Add(PosText(x))
+                    For Each kv In LooksOf(x)
+                        ln.Add(Loc.T(kv.Key) & ": " & kv.Value)
+                    Next
+                ElseIf Not a.SameAs(b) Then
+                    st = 1
+                    Dim names As New List(Of String)(a.Order)
+                    For Each nm As String In b.Order
+                        If Not names.Contains(nm) Then names.Add(nm)
+                    Next
+                    For Each nm As String In names
+                        Dim va As String = Nothing
+                        Dim vb As String = Nothing
+                        a.Props.TryGetValue(nm, va)
+                        b.Props.TryGetValue(nm, vb)
+                        If va <> vb Then ln.Add(Loc.T(nm) & ": " & If(va Is Nothing, "—", ColorText(nm, va)) & "  →  " & If(vb Is Nothing, "—", ColorText(nm, vb)))
+                    Next
+                Else
+                    Continue For
+                End If
+                If ln.Count > 9 Then
+                    Dim more As Integer = ln.Count - 8
+                    ln = ln.Take(8).ToList()
+                    ln.Add("… +" & more)
+                End If
+                res(c.Path) = Tuple.Create(st, ln)
+            Next
+            Return res
+        End Function
+
+        ''' <summary>Thuộc tính màu: giữ mã &amp;H...&amp; rồi thêm #RRGGBB và tên màu dễ đọc.</summary>
+        Private Shared Function ColorText(nm As String, v As String) As String
+            If nm Is Nothing OrElse v Is Nothing OrElse Not nm.EndsWith("Color", StringComparison.Ordinal) Then Return v
+            Return v & ColorNote(v)
+        End Function
 
         Private Shared Function ColorNote(v As String) As String
             If v Is Nothing OrElse Not v.StartsWith("&H", StringComparison.OrdinalIgnoreCase) Then Return ""
             Dim d As String = v.Trim("&"c).Substring(1)
-            If d.Length > 0 AndAlso (d(0) = "8"c OrElse d(0) = "S"c) AndAlso d.Length >= 8 Then Return " (" & Loc.T("màu hệ thống") & ")"
+            If d.Length >= 8 AndAlso d(0) = "8"c Then
+                Dim sysName As String = PvDraw.SystemColorName(d.Substring(d.Length - 2))
+                Return " (" & If(sysName.Length > 0, Loc.T(sysName) & " · ", "") & Loc.T("màu hệ thống") & ")"
+            End If
             Dim c As Color = PvDraw.VbColor(v, Color.Empty)
             If c.IsEmpty Then Return ""
-            Return " (#" & c.R.ToString("X2") & c.G.ToString("X2") & c.B.ToString("X2") & ")"
+            Return " (#" & c.R.ToString("X2") & c.G.ToString("X2") & c.B.ToString("X2") & " · " & Loc.T(PvDraw.ColorName(c)) & ")"
         End Function
-
-        Private Sub AddRow(path As String, kind As String, prop As String, a As String, b As String)
+        Private Sub AddRow(path As String, kind As String, prop As String, a As String, b As String, Optional state As Integer = 0)
             Dim parts As String() = path.Split(New String() {" > "}, StringSplitOptions.None)
             Dim it As New ListViewItem(New String() {parts(parts.Length - 1), kind, Loc.T(prop), a, b}) With {.Tag = path}
+            If state > 0 Then
+                Dim sc As Color = PvCellGrid.StateColor(state)
+                Dim bg As Color = _list.BackColor
+                it.UseItemStyleForSubItems = True
+                it.BackColor = Color.FromArgb(CInt(CInt(bg.R) + (CInt(sc.R) - CInt(bg.R)) * 0.16F), CInt(CInt(bg.G) + (CInt(sc.G) - CInt(bg.G)) * 0.16F), CInt(CInt(bg.B) + (CInt(sc.B) - CInt(bg.B)) * 0.16F))
+            End If
             _list.Items.Add(it)
         End Sub
 
@@ -1323,6 +1394,9 @@ Namespace Forms
         ''' <summary>0 giống nhau, 1 sửa, 2 thêm, 3 xóa.</summary>
         Public State As Integer
         Public Props As Dictionary(Of String, String)
+        ''' <summary>Chú thích nổi khi control được chọn: tiêu đề (theo TipState) và các dòng "Thuộc tính: Cũ → Mới".</summary>
+        Public Tip As List(Of String)
+        Public TipState As Integer
     End Class
 
     ''' <summary>Lưới giống Excel quanh một ô: chữ cột/hàng, giá trị hoặc công thức, ô khác viền màu (xanh sửa, lục thêm, đỏ xóa).</summary>
@@ -1563,7 +1637,40 @@ Namespace Forms
                         rc.Inflate(2, 2)
                         g.DrawRectangle(p, rc)
                     End Using
+                    DrawCallout(g, f, sel, R(sel.Rect, s, ox, oy))
                 End If
+            End Using
+        End Sub
+
+        ''' <summary>Chú thích nổi cạnh control đang chọn nếu control khác nhau giữa Cũ và Mới.</summary>
+        Private Sub DrawCallout(g As Graphics, f As Font, it As PvItem, rc As Rectangle)
+            If it.Tip Is Nothing OrElse it.Tip.Count = 0 OrElse it.TipState = 0 Then Return
+            Dim head As String = Loc.T(If(it.TipState = 2, "Control thêm", If(it.TipState = 3, "Control xóa", "Control sửa"))) & " · " & it.Name
+            Dim sc As Color = PvCellGrid.StateColor(it.TipState)
+            Using bf As New Font(f, FontStyle.Bold)
+                Dim w As Integer = TextRenderer.MeasureText(g, head, bf, Size.Empty, TextFormatFlags.NoPrefix).Width
+                For Each ln As String In it.Tip
+                    w = Math.Max(w, TextRenderer.MeasureText(g, ln, f, Size.Empty, TextFormatFlags.NoPrefix).Width)
+                Next
+                w = Math.Min(w + 16, Math.Max(120, Width - 8))
+                Dim lh As Integer = TextRenderer.MeasureText(g, "Ag", f).Height + 1
+                Dim h As Integer = lh * (it.Tip.Count + 1) + 12
+                Dim x As Integer = Math.Max(4, Math.Min(rc.Left, Width - w - 4))
+                Dim y As Integer = rc.Bottom + 8
+                If y + h > Height - 4 Then y = Math.Max(4, rc.Top - h - 8)
+                Dim box As New Rectangle(x, y, w, h)
+                Using b As New SolidBrush(Palette.Surface)
+                    g.FillRectangle(b, box)
+                End Using
+                Using p As New Pen(sc, 2)
+                    g.DrawRectangle(p, box)
+                End Using
+                TextRenderer.DrawText(g, head, bf, New Rectangle(x + 6, y + 5, w - 8, lh), sc, TextFormatFlags.NoPrefix Or TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine)
+                Dim yy As Integer = y + 5 + lh
+                For Each ln As String In it.Tip
+                    TextRenderer.DrawText(g, ln, f, New Rectangle(x + 6, yy, w - 8, lh), Palette.Ink, TextFormatFlags.NoPrefix Or TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine)
+                    yy += lh
+                Next
             End Using
         End Sub
 

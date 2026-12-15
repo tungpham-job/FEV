@@ -19,6 +19,68 @@ Namespace Forms
             End Try
         End Function
 
+        ' ---------- Tên màu dễ đọc (cho bảng và chú thích của Preview UserForm) ----------
+        ''' <summary>Tên màu hệ thống theo hai chữ số hex cuối của "&amp;H800000xx&amp;"; không biết thì trả về rỗng.</summary>
+        Public Function SystemColorName(hex2 As String) As String
+            Dim n As Integer
+            If Not Integer.TryParse(hex2, NumberStyles.HexNumber, CultureInfo.InvariantCulture, n) Then Return ""
+            Select Case n
+                Case 0 : Return "Thanh cuộn"
+                Case 1 : Return "Màn hình nền"
+                Case 2 : Return "Thanh tiêu đề đang dùng"
+                Case 3 : Return "Thanh tiêu đề không dùng"
+                Case 4 : Return "Thanh menu"
+                Case 5 : Return "Nền cửa sổ"
+                Case 6 : Return "Viền cửa sổ"
+                Case 7 : Return "Chữ menu"
+                Case 8 : Return "Chữ cửa sổ"
+                Case 9 : Return "Chữ thanh tiêu đề"
+                Case 13 : Return "Nền chọn"
+                Case 14 : Return "Chữ chọn"
+                Case 15 : Return "Màu nút"
+                Case 16 : Return "Bóng nút"
+                Case 17 : Return "Chữ xám"
+                Case 18 : Return "Chữ nút"
+                Case 20 : Return "Sáng nút"
+                Case 21 : Return "Bóng đậm 3D"
+                Case 22 : Return "Sáng 3D"
+                Case 23 : Return "Chữ chú giải"
+                Case 24 : Return "Nền chú giải"
+            End Select
+            Return ""
+        End Function
+
+        ''' <summary>Tên màu thường (đỏ, xanh dương, xám nhạt...) theo sắc độ, độ bão hòa và độ sáng.</summary>
+        Public Function ColorName(c As Color) As String
+            Dim l As Single = c.GetBrightness()
+            Dim s As Single = c.GetSaturation()
+            Dim h As Single = c.GetHue()
+            If l < 0.12F Then Return "đen"
+            If l > 0.93F Then Return "trắng"
+            If s < 0.12F Then Return If(l > 0.7F, "xám nhạt", If(l < 0.3F, "xám đậm", "xám"))
+            Dim nm As String
+            If h < 15 OrElse h >= 345 Then
+                nm = "đỏ"
+            ElseIf h < 40 Then
+                nm = If(l < 0.4F, "nâu", "cam")
+            ElseIf h < 70 Then
+                nm = "vàng"
+            ElseIf h < 160 Then
+                nm = "xanh lá"
+            ElseIf h < 200 Then
+                nm = "xanh lơ"
+            ElseIf h < 260 Then
+                nm = "xanh dương"
+            ElseIf h < 300 Then
+                nm = "tím"
+            Else
+                nm = "hồng"
+            End If
+            If nm = "nâu" Then Return nm
+            If l > 0.78F Then Return nm & " nhạt"
+            If l < 0.3F Then Return nm & " đậm"
+            Return nm
+        End Function
         ' ---------- Màu VB6/VBA ----------
         ''' <summary>"&amp;H00BBGGRR&amp;" hoặc màu hệ thống "&amp;H80000005&amp;" sang Color; không đọc được thì trả về mặc định.</summary>
         Public Function VbColor(s As String, def As Color) As Color
