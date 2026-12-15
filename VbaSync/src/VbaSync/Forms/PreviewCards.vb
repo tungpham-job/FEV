@@ -130,12 +130,16 @@ Namespace Forms
         Public Hidden As Boolean
         Public TabColor As Color = Color.Empty
         Public State As Integer
+        ''' <summary>Đổi thứ tự so với bên kia (chỉ tính các sheet có ở cả hai bên).</summary>
+        Public Moved As Boolean
     End Class
 
     ''' <summary>Thẻ thông tin một đối tượng/quy tắc ở một bên, dựng từ một dòng văn bản.</summary>
     Friend Class PvCard
         Public Title As String = ""
         Public Range As String = ""
+        ''' <summary>Vùng của bên kia khi khác bên này (vẽ nét đứt).</summary>
+        Public OtherRange As String = ""
         Public ReadOnly Fields As New List(Of PvField)
         Public ReadOnly Items As New List(Of PvField)
         Public NoteAuthor As String = ""
@@ -418,6 +422,10 @@ Namespace Forms
 
         ''' <summary>So hai thẻ Cũ | Mới và đặt State cho từng mục.</summary>
         Public Sub Compare(a As PvCard, b As PvCard)
+            If a IsNot Nothing AndAlso b IsNot Nothing AndAlso a.Range <> b.Range Then
+                a.OtherRange = b.Range
+                b.OtherRange = a.Range
+            End If
             If a IsNot Nothing Then
                 For Each f As PvField In a.Fields
                     Dim o As PvField = If(b Is Nothing, Nothing, b.Field(f.Key))
@@ -592,7 +600,7 @@ Namespace Forms
                 g.DrawLine(p, 0, y + h, Width, y + h)
             End Using
             For Each t As PvTab In Card.Tabs
-                Dim label As String = t.Name & If(t.Hidden, " (" & Loc.T("ẩn") & ")", "")
+                Dim label As String = If(t.Moved, "↔ ", "") & t.Name & If(t.Hidden, " (" & Loc.T("ẩn") & ")", "")
                 Dim w As Integer = TextRenderer.MeasureText(g, label, f).Width + 18
                 If x + w > Width Then
                     x = 6
@@ -635,11 +643,11 @@ Namespace Forms
             Dim r2 As Integer = If(m.Groups(4).Success, CInt(m.Groups(4).Value), r1)
             Dim c0 As Integer = Math.Max(1, c1 - 1)
             Dim r0 As Integer = Math.Max(1, r1 - 1)
-            Dim cw As Integer = 64
+            Dim cw As Integer = 60
             Dim rh As Integer = 20
             Dim hw As Integer = 34
-            Dim cols As Integer = 5
-            Dim rows As Integer = 5
+            Dim cols As Integer = 7
+            Dim rows As Integer = 7
             Using p As New Pen(Palette.Line)
                 For i As Integer = 0 To cols - 1
                     Dim rc As New Rectangle(hw + i * cw, y, cw, rh)
@@ -661,6 +669,23 @@ Namespace Forms
                     Next
                 Next
             End Using
+            Dim om As Match = If(Card.OtherRange.Length > 0, Regex.Match(Card.OtherRange, "^\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?"), Nothing)
+            If om IsNot Nothing AndAlso om.Success Then
+                Dim oc1 As Integer = PvSheetFmt.ColNum(om.Groups(1).Value)
+                Dim or1 As Integer = CInt(om.Groups(2).Value)
+                Dim oc2 As Integer = If(om.Groups(3).Success, PvSheetFmt.ColNum(om.Groups(3).Value), oc1)
+                Dim or2 As Integer = If(om.Groups(4).Success, CInt(om.Groups(4).Value), or1)
+                Dim oa As Integer = Math.Max(c0, oc1) - c0
+                Dim ob As Integer = Math.Min(c0 + cols - 1, oc2) - c0
+                Dim oa2 As Integer = Math.Max(r0, or1) - r0
+                Dim ob2 As Integer = Math.Min(r0 + rows - 1, or2) - r0
+                If ob >= oa AndAlso ob2 >= oa2 Then
+                    Using p As New Pen(Palette.Muted, 2)
+                        p.DashStyle = Drawing2D.DashStyle.Dash
+                        g.DrawRectangle(p, hw + oa * cw, y + rh * (oa2 + 1), (ob - oa + 1) * cw, (ob2 - oa2 + 1) * rh)
+                    End Using
+                End If
+            End If
             Dim a As Integer = Math.Max(c0, c1) - c0
             Dim b2 As Integer = Math.Min(c0 + cols - 1, c2) - c0
             Dim a2 As Integer = Math.Max(r0, r1) - r0

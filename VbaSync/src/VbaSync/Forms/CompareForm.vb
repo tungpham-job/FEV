@@ -979,9 +979,31 @@ Namespace Forms
                     End If
                 End If
             End If
-            Dim pv As New PreviewForm(en.TypeName, en.Name, _lastOld, _lastNew, blocks, start, nameA, nameB, valA, valB, fmtA, fmtB, themeA, themeB, objA, objB)
+            ' Ô / Định dạng: vùng in của sheet lấy từ mục Tên vùng (_xlnm.Print_Area)
+            Dim printA As String = Nothing
+            Dim printB As String = Nothing
+            If _twoFile AndAlso (en.TypeName = XlsxReader.CellsType OrElse en.TypeName = XlsxReader.FormatType) AndAlso en.Name.StartsWith("[Sheet] ", StringComparison.Ordinal) Then
+                Dim sep As Integer = en.Name.LastIndexOf(" · ", StringComparison.Ordinal)
+                Dim ni As CompareItem = Nothing
+                If sep > 8 AndAlso _pair.TryGetValue(XlsxReader.NamesName, ni) Then
+                    Dim sheetName As String = en.Name.Substring(8, sep - 8)
+                    printA = PrintAreaOf(ni.TextA, sheetName)
+                    printB = PrintAreaOf(ni.TextB, sheetName)
+                End If
+            End If
+            Dim pv As New PreviewForm(en.TypeName, en.Name, _lastOld, _lastNew, blocks, start, nameA, nameB, valA, valB, fmtA, fmtB, themeA, themeB, objA, objB, printA, printB)
             pv.Show(Me)
         End Sub
+        ''' <summary>Tham chiếu vùng in của một sheet trong văn bản mục Tên vùng ("_xlnm.Print_Area (Sheet: X) = ...").</summary>
+        Private Shared Function PrintAreaOf(text As String, sheetName As String) As String
+            If String.IsNullOrEmpty(text) Then Return Nothing
+            For Each ln As String In text.Replace(vbCr, "").Split(ControlChars.Lf)
+                Dim m As System.Text.RegularExpressions.Match = System.Text.RegularExpressions.Regex.Match(ln, "^_xlnm\.Print_Area \(Sheet: (.*?)\) = (.*?)( · .*)?$")
+                If m.Success AndAlso String.Equals(m.Groups(1).Value, sheetName, StringComparison.OrdinalIgnoreCase) Then Return m.Groups(2).Value
+            Next
+            Return Nothing
+        End Function
+
         Private Function EffectiveLang(fileName As String) As CodeLang
             Return If(_langPick.HasValue, _langPick.Value, CodeLexer.LangOf(fileName))
         End Function

@@ -39,3 +39,4 @@
 - v1.32.0 Preview: `PvCond` (Forms/PreviewCond.vb) áp định dạng có điều kiện lên lưới Ô/Định dạng; `PvFmtGrid.Cond/ShowProtect`; `PvSheetFmt.SheetProtected`, `PvFmt.Locked/HiddenFormula`.
 - v1.33.0 Preview: `PvExtras` (Forms/PreviewExtras.vb) cho kiểm tra dữ liệu/ghi chú/liên kết; `PvFmtGrid.Extras/ShowInvalid`, `DrawExtras`, `DrawTip`.
 - v1.34.0 Preview: `PvDraw` (Forms/PreviewDraw.vb) vẽ hình/control VML/UserForm; `PvShape` đọc `dạng{...}`; `PvItem.Props`, `PvFormCanvas.FormBack`.
+- v1.35.0 Preview: `PvSheetFmt.FreezeCols/FreezeRows/Zoom/ShowGrid/Landscape/RowBreaks/ColBreaks/PrintAreas` + `ViewItems()`, `PvFmtGrid.ShowView/DrawView`, `PvTab.Moved`, `PvCard.OtherRange`.

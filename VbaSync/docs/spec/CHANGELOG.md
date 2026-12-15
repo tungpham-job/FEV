@@ -176,3 +176,11 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - UserForm (.frx), chế độ không chồng lớp: `PvDraw.DrawControl` vẽ nút, nhãn, ô chữ, combo (mũi tên), danh sách, ô tick, nút chọn, khung nhóm, ảnh (dấu X), cuộn/spin, MultiPage/TabStrip; màu nền/chữ VB (&H00BBGGRR& và màu hệ thống), font/cỡ/đậm theo `Font.*`, `Enabled=False` chữ xám, `Visible=False` nét chấm; control sửa/thêm/xóa phủ màu và viền trạng thái. Nền form theo `BackColor`. Chế độ chồng lớp giữ khung sơ đồ cũ.
 - Chuỗi mới đã thêm vào Loc.vb (Nhật); ghi chú dưới hình/UserForm đổi nội dung.
 - Chưa kiểm chứng: hình nhóm (grpSp) (khung giữ chỗ), gradient (lấy màu đầu), hiệu ứng/đổ bóng, WordArt, dạng hình đặc biệt (vẽ chữ nhật), chữ nhiều đoạn/định dạng riêng trong hình, nút ActiveX, control ComCtl (khung xám), ListBox/ComboBox không có danh sách mục, vẽ MultiPage chỉ một tab mẫu, so với Excel/VBE thật ngoài file mẫu.
+
+### v1.35.0 - Preview: in ấn và khung nhìn, thứ tự sheet, tên vùng trên lưới (giai đoạn 5)
+- Ô trong sheet / Định dạng: thêm tùy chọn "Hiện in ấn và khung nhìn" (chỉ hiện khi một bên có thiết lập). Vẽ trên lưới: đường đậm tại vị trí cố định cột/hàng (`pane state=frozen`), nét đứt xanh quanh vùng in và làm mờ phần ngoài vùng in, nét chấm-gạch tại ngắt trang tay (`rowBreaks/colBreaks`), ẩn đường lưới khi `showGridLines=0`; thanh tóm tắt dưới lưới liệt kê: Cố định n cột m hàng, Zoom, Ẩn đường lưới, Vùng in, Ngắt trang, Giấy ngang. Mục khác bên kia tô màu; mục chỉ có ở bên kia hiện "bên kia: ...".
+- Vùng in lấy từ mục `[Tên vùng]` (`_xlnm.Print_Area (Sheet: X)`), chỉ khi so hai file (`CompareForm.PrintAreaOf`).
+- Danh sách sheet: sheet đổi thứ tự có dấu ↔ và màu vàng (tính trên dãy con tăng dài nhất của các sheet có ở cả hai bên, nên thêm/bỏ sheet không làm sheet khác bị coi là dời chỗ).
+- Tên vùng: lưới tham chiếu 7×7 (trước 5×5); khi hai bên trỏ vùng khác nhau, vùng của bên kia vẽ nét đứt xám.
+- Chuỗi mới đã thêm vào Loc.vb (Nhật).
+- Chưa kiểm chứng: cố định khi `topLeftCell` khác A1 (coi như tính từ A1), vùng in nhiều khối, tên vùng nằm sheet khác (lưới chỉ dựa vào địa chỉ), zoom chỉ hiện chữ (không phóng to lưới), ngắt trang tự động (chỉ ngắt tay), kích thước giấy/lề, so với Excel thật ngoài file mẫu.

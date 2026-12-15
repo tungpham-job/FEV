@@ -47,6 +47,7 @@ Namespace Forms
         Private _condB As PvCond
         Private _chkProt As CheckBox
         Private _chkInvalid As CheckBox
+        Private _chkView As CheckBox
         Private _exA As PvExtras
         Private _exB As PvExtras
         Private _cellFmt As Boolean ' Ô: vẽ bằng lưới định dạng (có mục Định dạng cùng sheet)
@@ -82,7 +83,8 @@ Namespace Forms
                        Optional valuesA As String = Nothing, Optional valuesB As String = Nothing,
                        Optional fmtTextA As String = Nothing, Optional fmtTextB As String = Nothing,
                        Optional themeA As String() = Nothing, Optional themeB As String() = Nothing,
-                       Optional objTextA As String = Nothing, Optional objTextB As String = Nothing)
+                       Optional objTextA As String = Nothing, Optional objTextB As String = Nothing,
+                       Optional printA As String = Nothing, Optional printB As String = Nothing)
             _typeName = typeName
             _entryName = entryName
             _textA = If(textA, "")
@@ -145,6 +147,10 @@ Namespace Forms
                 _ctlsB = ParseCtls(_linesB, _formB)
             End If
 
+            If _fmtA IsNot Nothing AndAlso _fmtB IsNot Nothing Then
+                _fmtA.SetPrint(printA)
+                _fmtB.SetPrint(printB)
+            End If
             If _kind = 1 OrElse _kind = 3 Then
                 _condA = PvCond.Parse(SplitLines(If(objTextA, "")))
                 _condB = PvCond.Parse(SplitLines(If(objTextB, "")))
@@ -347,6 +353,11 @@ Namespace Forms
                 _chkInvalid = New CheckBox() With {.Text = Loc.T("Khoanh dữ liệu sai"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
                 AddHandler _chkInvalid.CheckedChanged, Sub() ShowCurrent()
                 opt.Controls.Add(_chkInvalid)
+            End If
+            If ((_kind = 1 AndAlso _cellFmt) OrElse _kind = 3) AndAlso _fmtA IsNot Nothing AndAlso _fmtB IsNot Nothing AndAlso (_fmtA.HasView() OrElse _fmtB.HasView()) Then
+                _chkView = New CheckBox() With {.Text = Loc.T("Hiện in ấn và khung nhìn"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
+                AddHandler _chkView.CheckedChanged, Sub() ShowCurrent()
+                opt.Controls.Add(_chkView)
             End If
             top.Controls.Add(opt)
 
@@ -557,6 +568,7 @@ Namespace Forms
                     fg.ShowProtect = _chkProt IsNot Nothing AndAlso _chkProt.Checked
                     fg.Extras = If(fg.IsOld, _exA, _exB)
                     fg.ShowInvalid = _chkInvalid IsNot Nothing AndAlso _chkInvalid.Checked
+                    fg.ShowView = _chkView IsNot Nothing AndAlso _chkView.Checked
                     fg.FocusC1 = c : fg.FocusR1 = rw : fg.FocusC2 = c : fg.FocusR2 = rw
                     fg.Invalidate()
                 Next
@@ -606,6 +618,7 @@ Namespace Forms
             Dim s As String = ""
             If (_condA IsNot Nothing AndAlso _condA.HasRules) OrElse (_condB IsNot Nothing AndAlso _condB.HasRules) Then s &= " · " & Loc.T("Định dạng có điều kiện áp lên giá trị lưu (chưa vẽ bộ biểu tượng)")
             If _chkProt IsNot Nothing AndAlso _chkProt.Checked Then s &= " · " & Loc.T("Bảo vệ: sọc = khóa, chấm lục = mở khóa, chấm đỏ = ẩn công thức")
+            If _chkView IsNot Nothing AndAlso _chkView.Checked Then s &= " · " & Loc.T("Khung nhìn: đậm = cố định, nét đứt = vùng in/ngắt trang, mờ = ngoài vùng in")
             Return s
         End Function
 
@@ -798,6 +811,7 @@ Namespace Forms
                 g.ShowProtect = _chkProt IsNot Nothing AndAlso _chkProt.Checked
                 g.Extras = If(g.IsOld, _exA, _exB)
                 g.ShowInvalid = _chkInvalid IsNot Nothing AndAlso _chkInvalid.Checked
+                g.ShowView = _chkView IsNot Nothing AndAlso _chkView.Checked
                 g.FocusC1 = fc1 : g.FocusR1 = fr1 : g.FocusC2 = fc2 : g.FocusR2 = fr2
                 g.Invalidate()
             Next
@@ -968,18 +982,63 @@ Namespace Forms
             _note.Text = Loc.T("Thẻ dựng từ dòng văn bản; xanh là thêm, đỏ là bỏ, vàng là đổi; điều kiện chưa tính trên giá trị ô thật")
         End Sub
 
+        ''' <summary>Các sheet đã dời chỗ: những sheet nằm ngoài dãy con tăng dài nhất khi đối chiếu thứ tự hai bên.</summary>
+        Private Shared Function MovedNames(a As List(Of String), b As List(Of String)) As HashSet(Of String)
+            Dim n As Integer = a.Count
+            Dim pos(n - 1) As Integer
+            For i As Integer = 0 To n - 1
+                pos(i) = b.IndexOf(a(i))
+            Next
+            Dim best(n - 1) As Integer
+            Dim prev(n - 1) As Integer
+            Dim endAt As Integer = -1
+            For i As Integer = 0 To n - 1
+                best(i) = 1 : prev(i) = -1
+                For j As Integer = 0 To i - 1
+                    If pos(j) < pos(i) AndAlso best(j) + 1 > best(i) Then
+                        best(i) = best(j) + 1
+                        prev(i) = j
+                    End If
+                Next
+                If endAt < 0 OrElse best(i) > best(endAt) Then endAt = i
+            Next
+            Dim keep As New HashSet(Of Integer)
+            Dim k As Integer = endAt
+            While k >= 0
+                keep.Add(k)
+                k = prev(k)
+            End While
+            Dim res As New HashSet(Of String)
+            For i As Integer = 0 To n - 1
+                If Not keep.Contains(i) Then res.Add(a(i))
+            Next
+            Return res
+        End Function
+
         ' ---------- Danh sách sheet và Tên vùng ----------
         Private Sub ShowCards()
             If _typeName = XlsxReader.SheetsType Then
                 Dim ca As New PvCard With {.Title = Loc.T("Thanh tab sheet"), .Tabs = PvCardBuilder.TabsFrom(_linesA)}
                 Dim cb As New PvCard With {.Title = Loc.T("Thanh tab sheet"), .Tabs = PvCardBuilder.TabsFrom(_linesB)}
+                ' thứ tự tính trên các sheet có ở cả hai bên (thêm/bỏ sheet không làm sheet khác bị coi là dời chỗ)
+                Dim comA As List(Of String) = ca.Tabs.Where(Function(x) cb.Tabs.Any(Function(y) y.Name = x.Name)).Select(Function(x) x.Name).ToList()
+                Dim comB As List(Of String) = cb.Tabs.Where(Function(x) ca.Tabs.Any(Function(y) y.Name = x.Name)).Select(Function(x) x.Name).ToList()
+                Dim movedSet As HashSet(Of String) = MovedNames(comA, comB)
                 For Each t As PvTab In ca.Tabs
                     Dim o As PvTab = cb.Tabs.FirstOrDefault(Function(x) x.Name = t.Name)
                     t.State = If(o Is Nothing, 3, If(o.Info <> t.Info, 1, 0))
+                    If o IsNot Nothing AndAlso movedSet.Contains(t.Name) Then
+                        t.Moved = True
+                        If t.State = 0 Then t.State = 1
+                    End If
                 Next
                 For Each t As PvTab In cb.Tabs
                     Dim o As PvTab = ca.Tabs.FirstOrDefault(Function(x) x.Name = t.Name)
                     t.State = If(o Is Nothing, 2, If(o.Info <> t.Info, 1, 0))
+                    If o IsNot Nothing AndAlso movedSet.Contains(t.Name) Then
+                        t.Moved = True
+                        If t.State = 0 Then t.State = 1
+                    End If
                 Next
                 _cvA.Card = ca : _cvB.Card = cb
                 _cvA.Invalidate() : _cvB.Invalidate()
@@ -995,7 +1054,7 @@ Namespace Forms
                     _list.Items.Add(New ListViewItem(New String() {nm, If(pa.Length > 0, Loc.TData(String.Join(" · ", pa.Skip(1))), none), If(pb.Length > 0, Loc.TData(String.Join(" · ", pb.Skip(1))), none)}))
                 Next
                 FitCols(_list, 2, 3, 3)
-                _note.Text = Loc.T("Thanh tab dựng từ danh sách sheet; xanh là sheet thêm, đỏ là sheet bỏ, vàng là đổi trạng thái hoặc màu tab")
+                _note.Text = Loc.T("Thanh tab dựng từ danh sách sheet; xanh là sheet thêm, đỏ là sheet bỏ, vàng là đổi trạng thái hoặc màu tab, ↔ là đổi vị trí so với bên kia")
             Else
                 Dim rows As List(Of DiffRow) = CurRows()
                 ShowCardPair(MergeCards(rows, True, AddressOf PvCardBuilder.NameCard), MergeCards(rows, False, AddressOf PvCardBuilder.NameCard))

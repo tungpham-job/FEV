@@ -53,6 +53,48 @@ Namespace Forms
         Public DefRowH As Double = 15
         ''' <summary>Sheet đang đặt bảo vệ (dòng "Bảo vệ sheet" có sheet=1).</summary>
         Public SheetProtected As Boolean
+        ' <summary>Khung nhìn: số cột/hàng cố định (0 = không), zoom %, hiện đường lưới.</summary>
+        Public FreezeCols As Integer
+        Public FreezeRows As Integer
+        Public Zoom As Integer = 100
+        Public ShowGrid As Boolean = True
+        ' <summary>In ấn: giấy ngang, ngắt trang tay (sau hàng/cột n), vùng in (c1,r1,c2,r2).</summary>
+        Public Landscape As Boolean
+        Public ReadOnly RowBreaks As New List(Of Integer)
+        Public ReadOnly ColBreaks As New List(Of Integer)
+        Public ReadOnly PrintAreas As New List(Of Integer())
+
+        Private Shared ReadOnly BrkRx As New Regex("brk\(id=(\d+)", RegexOptions.Compiled)
+        Private Shared ReadOnly AreaRx As New Regex("\$?([A-Z]{1,3})\$?(\d+):\$?([A-Z]{1,3})\$?(\d+)", RegexOptions.Compiled)
+
+        ' <summary>Có thiết lập khung nhìn / in ấn đáng hiển thị.</summary>
+        Public Function HasView() As Boolean
+            Return ViewItems().Count > 0
+        End Function
+
+        ' <summary>Danh sách mục khung nhìn/in ấn dạng chữ (mỗi mục một nhãn) để so hai bên.</summary>
+        Public Function ViewItems() As List(Of String)
+            Dim l As New List(Of String)
+            If FreezeCols > 0 OrElse FreezeRows > 0 Then l.Add(Loc.T("Cố định") & " " & FreezeCols & " " & Loc.T("cột") & ", " & FreezeRows & " " & Loc.T("hàng"))
+            If Zoom <> 100 Then l.Add("Zoom " & Zoom & "%")
+            If Not ShowGrid Then l.Add(Loc.T("Ẩn đường lưới"))
+            For Each a As Integer() In PrintAreas
+                l.Add(Loc.T("Vùng in") & " " & PvSheetFmt.ColName(a(0)) & a(1) & ":" & PvSheetFmt.ColName(a(2)) & a(3))
+            Next
+            If RowBreaks.Count > 0 Then l.Add(Loc.T("Ngắt trang hàng") & " " & String.Join(",", RowBreaks))
+            If ColBreaks.Count > 0 Then l.Add(Loc.T("Ngắt trang cột") & " " & String.Join(",", ColBreaks.Select(Function(x) PvSheetFmt.ColName(x))))
+            If Landscape Then l.Add(Loc.T("Giấy ngang"))
+            Return l
+        End Function
+
+        ' <summary>Đặt vùng in từ chuỗi tham chiếu của tên _xlnm.Print_Area (vd Data!$A$1:$E$10,Data!$G$1:$H$4).</summary>
+        Public Sub SetPrint(refs As String)
+            PrintAreas.Clear()
+            If String.IsNullOrEmpty(refs) Then Return
+            For Each m As Match In AreaRx.Matches(refs)
+                PrintAreas.Add(New Integer() {ColNum(m.Groups(1).Value), CInt(m.Groups(2).Value), ColNum(m.Groups(3).Value), CInt(m.Groups(4).Value)})
+            Next
+        End Sub
 
         Private Shared ReadOnly CellRx As New Regex("^([A-Z]{1,3})(\d+)(?::([A-Z]{1,3})(\d+))? : (.*)$", RegexOptions.Compiled)
         Private Shared ReadOnly ColRx As New Regex("^Cột ([A-Z]{1,3})(?::([A-Z]{1,3}))? : (.*)$", RegexOptions.Compiled)
@@ -143,6 +185,31 @@ Namespace Forms
                 m = MergeRx.Match(ln)
                 If m.Success Then
                     f.Merges.Add(New Integer() {ColNum(m.Groups(1).Value), CInt(m.Groups(2).Value), ColNum(m.Groups(3).Value), CInt(m.Groups(4).Value)})
+                    Continue For
+                End If
+                If ln.StartsWith("Khung nhìn :", StringComparison.Ordinal) Then
+                    Dim zm As Match = Regex.Match(ln, "zoomScale=(\d+)")
+                    If zm.Success Then f.Zoom = CInt(zm.Groups(1).Value)
+                    If Regex.IsMatch(ln, "showGridLines=0") Then f.ShowGrid = False
+                    If Regex.IsMatch(ln, "state=frozen") Then
+                        Dim xm As Match = Regex.Match(ln, "xSplit=(\d+)")
+                        Dim ym As Match = Regex.Match(ln, "ySplit=(\d+)")
+                        If xm.Success Then f.FreezeCols = CInt(xm.Groups(1).Value)
+                        If ym.Success Then f.FreezeRows = CInt(ym.Groups(1).Value)
+                    End If
+                    Continue For
+                End If
+                If ln.StartsWith("In ấn :", StringComparison.Ordinal) Then
+                    If ln.Contains("orientation=landscape") Then f.Landscape = True
+                    If ln.Contains("rowBreaks(") Then
+                        For Each bm As Match In BrkRx.Matches(ln)
+                            f.RowBreaks.Add(CInt(bm.Groups(1).Value))
+                        Next
+                    ElseIf ln.Contains("colBreaks(") Then
+                        For Each bm As Match In BrkRx.Matches(ln)
+                            f.ColBreaks.Add(CInt(bm.Groups(1).Value))
+                        Next
+                    End If
                     Continue For
                 End If
                 If ln.StartsWith("Bảo vệ sheet :", StringComparison.Ordinal) Then
@@ -402,6 +469,8 @@ Namespace Forms
         Public ShowProtect As Boolean
         Public Extras As PvExtras
         Public ShowInvalid As Boolean
+        ''' <summary>Hiện khung nhìn / in ấn: đường cố định, ngắt trang, vùng in, đường lưới ẩn và thanh tóm tắt.</summary>
+        Public ShowView As Boolean
 
         Private Class PvPendText
             Public Rc As Rectangle
@@ -444,6 +513,11 @@ Namespace Forms
             g.Clear(Palette.Surface)
             If Own Is Nothing Then Return
             Dim fxH As Integer = 0
+            Dim badge As List(Of PvBadgeItem) = Nothing
+            If ShowView Then
+                badge = BuildBadge(g, Width - 8)
+                If badge.Count > 0 Then fxH = badge(badge.Count - 1).Bottom + 8
+            End If
             Dim pend As New List(Of PvPendText)
             ' Cột và hàng lấy theo kích thước cũ/mới của chính bên này; co lại cho vừa khung
             Dim hdrW As Integer = 34
@@ -545,7 +619,7 @@ Namespace Forms
                                 g.FillRectangle(b, rc)
                             End Using
                         End If
-                        g.DrawRectangle(grid, rc)
+                        If Not (ShowView AndAlso Not Own.ShowGrid) Then g.DrawRectangle(grid, rc)
                         ' chữ trong ô: giá trị đã áp định dạng số (hoặc địa chỉ ô), theo font/màu/căn lề/xuống dòng/xoay/thụt lề đã đọc
                         Dim isNum As Boolean
                         Dim numCol As Color
@@ -625,6 +699,7 @@ Namespace Forms
                     Next
                     DrawCellText(g, p.Rc, p.Label, p.Fmt, p.IsNum, p.NumCol, s, p.FontOv, p.Ul)
                 Next
+                If ShowView Then DrawView(g, xs, ys, s, hdrW, hdrH, badge)
                 If Extras IsNot Nothing AndAlso FocusC1 > 0 AndAlso FocusC1 = FocusC2 AndAlso FocusR1 = FocusR2 Then
                     Dim fci As Integer = FocusC1 - C0
                     Dim fri As Integer = FocusR1 - R0
@@ -646,6 +721,122 @@ Namespace Forms
                     End If
                 End If
             End Using
+        End Sub
+
+        Private Class PvBadgeItem
+            Public Text As String
+            Public Rc As Rectangle
+            Public State As Integer
+            Public Bottom As Integer
+        End Class
+
+        ''' <summary>Xếp các mục khung nhìn/in ấn của bên này (vàng nếu khác bên kia) và mục chỉ có ở bên kia.</summary>
+        Private Function BuildBadge(g As Graphics, maxW As Integer) As List(Of PvBadgeItem)
+            Dim res As New List(Of PvBadgeItem)
+            Dim mine As List(Of String) = Own.ViewItems()
+            Dim theirs As List(Of String) = If(Other Is Nothing, New List(Of String), Other.ViewItems())
+            Dim all As New List(Of KeyValuePair(Of String, Integer))
+            For Each t As String In mine
+                all.Add(New KeyValuePair(Of String, Integer)(t, If(theirs.Contains(t), 0, 1)))
+            Next
+            For Each t As String In theirs
+                If Not mine.Contains(t) Then all.Add(New KeyValuePair(Of String, Integer)(Loc.T("bên kia") & ": " & t, 3))
+            Next
+            If all.Count = 0 Then Return res
+            Dim x As Integer = 4
+            Dim y As Integer = 3
+            Using f As New Font(Loc.FontName, 8.5F)
+                For Each kv As KeyValuePair(Of String, Integer) In all
+                    Dim w As Integer = TextRenderer.MeasureText(g, kv.Key, f).Width + 10
+                    If x + w > maxW AndAlso x > 4 Then
+                        x = 4
+                        y += 20
+                    End If
+                    res.Add(New PvBadgeItem With {.Text = kv.Key, .Rc = New Rectangle(x, y, w, 17), .State = kv.Value, .Bottom = y + 17})
+                    x += w + 4
+                Next
+            End Using
+            Return res
+        End Function
+
+        Private Sub DrawView(g As Graphics, xs As Integer(), ys As Integer(), s As Single, hdrW As Integer, hdrH As Integer, badge As List(Of PvBadgeItem))
+            Dim gx0 As Integer = hdrW
+            Dim gy0 As Integer = hdrH
+            Dim gx1 As Integer = hdrW + CInt(xs(Cols) * s)
+            Dim gy1 As Integer = hdrH + CInt(ys(Rows) * s)
+            ' ngoài vùng in thì mờ đi
+            If Own.PrintAreas.Count > 0 Then
+                Using reg As New Region(New Rectangle(gx0, gy0, gx1 - gx0, gy1 - gy0))
+                    For Each a As Integer() In Own.PrintAreas
+                        Dim l As Integer = Math.Max(0, Math.Min(Cols, a(0) - C0))
+                        Dim r As Integer = Math.Max(0, Math.Min(Cols, a(2) - C0 + 1))
+                        Dim t As Integer = Math.Max(0, Math.Min(Rows, a(1) - R0))
+                        Dim b As Integer = Math.Max(0, Math.Min(Rows, a(3) - R0 + 1))
+                        If r > l AndAlso b > t Then reg.Exclude(New Rectangle(gx0 + CInt(xs(l) * s), gy0 + CInt(ys(t) * s), CInt((xs(r) - xs(l)) * s), CInt((ys(b) - ys(t)) * s)))
+                    Next
+                    Using br As New SolidBrush(Color.FromArgb(150, 255, 255, 255))
+                        g.FillRegion(br, reg)
+                    End Using
+                End Using
+                Using p As New Pen(ColorTranslator.FromHtml("#2F6FD0"), 2)
+                    p.DashStyle = Drawing2D.DashStyle.Dash
+                    For Each a As Integer() In Own.PrintAreas
+                        Dim ci1 As Integer = a(0) - C0
+                        Dim ci2 As Integer = a(2) - C0 + 1
+                        Dim ri1 As Integer = a(1) - R0
+                        Dim ri2 As Integer = a(3) - R0 + 1
+                        If ri2 < 0 OrElse ri1 > Rows OrElse ci2 < 0 OrElse ci1 > Cols Then Continue For
+                        Dim xl As Integer = gx0 + CInt(xs(Math.Max(0, Math.Min(Cols, ci1))) * s)
+                        Dim xr As Integer = gx0 + CInt(xs(Math.Max(0, Math.Min(Cols, ci2))) * s)
+                        Dim yt As Integer = gy0 + CInt(ys(Math.Max(0, Math.Min(Rows, ri1))) * s)
+                        Dim yb As Integer = gy0 + CInt(ys(Math.Max(0, Math.Min(Rows, ri2))) * s)
+                        If ci1 >= 0 Then g.DrawLine(p, xl, yt, xl, yb)
+                        If ci2 <= Cols Then g.DrawLine(p, xr, yt, xr, yb)
+                        If ri1 >= 0 Then g.DrawLine(p, xl, yt, xr, yt)
+                        If ri2 <= Rows Then g.DrawLine(p, xl, yb, xr, yb)
+                    Next
+                End Using
+            End If
+            ' ngắt trang tay
+            Using p As New Pen(ColorTranslator.FromHtml("#1F4E9E"), 1.5F)
+                p.DashStyle = Drawing2D.DashStyle.DashDot
+                For Each rb As Integer In Own.RowBreaks
+                    Dim bi As Integer = rb - R0 + 1
+                    If bi >= 0 AndAlso bi <= Rows Then g.DrawLine(p, gx0, gy0 + CInt(ys(bi) * s), gx1, gy0 + CInt(ys(bi) * s))
+                Next
+                For Each cb As Integer In Own.ColBreaks
+                    Dim bi As Integer = cb - C0 + 1
+                    If bi >= 0 AndAlso bi <= Cols Then g.DrawLine(p, gx0 + CInt(xs(bi) * s), gy0, gx0 + CInt(xs(bi) * s), gy1)
+                Next
+            End Using
+            ' cố định hàng/cột
+            Using p As New Pen(Color.FromArgb(60, 60, 60), 2.5F)
+                If Own.FreezeRows > 0 Then
+                    Dim bi As Integer = Own.FreezeRows - R0 + 1
+                    If bi >= 0 AndAlso bi <= Rows Then g.DrawLine(p, gx0 - hdrW \ 2, gy0 + CInt(ys(bi) * s), gx1, gy0 + CInt(ys(bi) * s))
+                End If
+                If Own.FreezeCols > 0 Then
+                    Dim bi As Integer = Own.FreezeCols - C0 + 1
+                    If bi >= 0 AndAlso bi <= Cols Then g.DrawLine(p, gx0 + CInt(xs(bi) * s), gy0 - hdrH \ 2, gx0 + CInt(xs(bi) * s), gy1)
+                End If
+            End Using
+            ' thanh tóm tắt dưới lưới
+            If badge IsNot Nothing AndAlso badge.Count > 0 Then
+                Dim by As Integer = Height - (badge(badge.Count - 1).Bottom + 3)
+                Using f As New Font(Loc.FontName, 8.5F)
+                    For Each it As PvBadgeItem In badge
+                        Dim rc As New Rectangle(it.Rc.X, it.Rc.Y + by, it.Rc.Width, it.Rc.Height)
+                        Dim col As Color = If(it.State = 0, Palette.Muted, PvCellGrid.StateColor(If(it.State = 3, 3, 1)))
+                        Using b As New SolidBrush(If(it.State = 0, Palette.Bg, Color.FromArgb(50, col)))
+                            g.FillRectangle(b, rc)
+                        End Using
+                        Using p As New Pen(col)
+                            g.DrawRectangle(p, rc)
+                        End Using
+                        TextRenderer.DrawText(g, it.Text, f, rc, If(it.State = 0, Palette.Ink, col), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+                    Next
+                End Using
+            End If
         End Sub
 
         ''' <summary>Ô đang xem: mũi tên danh sách thả xuống và danh sách, thông báo nhập, thông báo lỗi (khi bật khoanh), ghi chú, địa chỉ liên kết.</summary>
