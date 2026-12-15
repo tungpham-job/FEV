@@ -400,6 +400,8 @@ Namespace Forms
         Public ShowFormula As Boolean
         Public Cond As PvCond
         Public ShowProtect As Boolean
+        Public Extras As PvExtras
+        Public ShowInvalid As Boolean
 
         Private Class PvPendText
             Public Rc As Rectangle
@@ -410,6 +412,7 @@ Namespace Forms
             Public NumCol As Color
             Public Fill As Color
             Public FontOv As Color = Color.Empty
+            Public Ul As Boolean
             Public Gaps As New List(Of Integer)
         End Class
 
@@ -531,6 +534,12 @@ Namespace Forms
                                 End Using
                             End If
                         End If
+                        Dim fov As Color = If(cfr IsNot Nothing, cfr.FontCol, Color.Empty)
+                        Dim ul As Boolean = False
+                        If Extras IsNot Nothing AndAlso mg Is Nothing AndAlso Extras.LinkAt(c, r) IsNot Nothing Then
+                            ul = True
+                            If fov.IsEmpty Then fov = ColorTranslator.FromHtml("#0563C1")
+                        End If
                         If vstate <> 0 Then
                             Using b As New SolidBrush(Color.FromArgb(40, PvCellGrid.StateColor(vstate)))
                                 g.FillRectangle(b, rc)
@@ -556,12 +565,12 @@ Namespace Forms
                                 If pt.Gaps.Count > 0 Then rcT.Width = hdrW + CInt(xs(k) * s) - rc.X
                             End If
                             If rcT.Width > rc.Width Then
-                                pt.FontOv = If(cfr IsNot Nothing, cfr.FontCol, Color.Empty)
+                                pt.FontOv = fov : pt.Ul = ul
                                 pt.Rc = rcT : pt.CellW = rc.Width : pt.Label = label : pt.Fmt = fmt : pt.IsNum = isNum : pt.NumCol = numCol
                                 pt.Fill = If(fmt IsNot Nothing, fmt.FillColor, Color.Empty)
                                 pend.Add(pt)
                             Else
-                                DrawCellText(g, rc, label, fmt, isNum, numCol, s, If(cfr IsNot Nothing, cfr.FontCol, Color.Empty))
+                                DrawCellText(g, rc, label, fmt, isNum, numCol, s, fov, ul)
                             End If
                         End If                        ' viền
                         If fmt IsNot Nothing Then DrawBorders(g, rc, fmt)
@@ -583,6 +592,18 @@ Namespace Forms
                         End If
                         ' ô khác định dạng so với bên kia: góc đánh dấu xanh
                         Dim changed As Boolean = (fmt Is Nothing) <> (ofmt Is Nothing) OrElse (fmt IsNot Nothing AndAlso ofmt IsNot Nothing AndAlso fmt.Raw <> ofmt.Raw)
+                        If Extras IsNot Nothing AndAlso mg Is Nothing Then
+                            If Extras.NoteAt(c, r) IsNot Nothing Then
+                                Using b As New SolidBrush(ColorTranslator.FromHtml("#D03030"))
+                                    g.FillPolygon(b, New Point() {New Point(rc.Right - 7, rc.Top + 1), New Point(rc.Right - 1, rc.Top + 1), New Point(rc.Right - 1, rc.Top + 7)})
+                                End Using
+                            End If
+                            If ShowInvalid AndAlso Extras.IsInvalid(c, r, Values) Then
+                                Using p As New Pen(ColorTranslator.FromHtml("#D03030"), 2)
+                                    g.DrawEllipse(p, rc.X + 1, rc.Y + 1, Math.Max(4, rc.Width - 3), Math.Max(4, rc.Height - 3))
+                                End Using
+                            End If
+                        End If
                         If ValueMode Then changed = False
                         If vstate <> 0 Then
                             Using p As New Pen(PvCellGrid.StateColor(vstate), 2)
@@ -602,8 +623,16 @@ Namespace Forms
                             g.FillRectangle(b, gx, p.Rc.Y + 1, 1, p.Rc.Height - 1)
                         End Using
                     Next
-                    DrawCellText(g, p.Rc, p.Label, p.Fmt, p.IsNum, p.NumCol, s, p.FontOv)
+                    DrawCellText(g, p.Rc, p.Label, p.Fmt, p.IsNum, p.NumCol, s, p.FontOv, p.Ul)
                 Next
+                If Extras IsNot Nothing AndAlso FocusC1 > 0 AndAlso FocusC1 = FocusC2 AndAlso FocusR1 = FocusR2 Then
+                    Dim fci As Integer = FocusC1 - C0
+                    Dim fri As Integer = FocusR1 - R0
+                    If fci >= 0 AndAlso fci < Cols AndAlso fri >= 0 AndAlso fri < Rows Then
+                        Dim fr As New Rectangle(hdrW + CInt(xs(fci) * s), hdrH + CInt(ys(fri) * s), CInt((xs(fci + 1) - xs(fci)) * s), CInt((ys(fri + 1) - ys(fri)) * s))
+                        DrawExtras(g, fr)
+                    End If
+                End If
                 ' dải ô của dòng đang xem
                 If FocusC1 > 0 Then
                     Dim a As Integer = Math.Max(0, FocusC1 - C0)
@@ -619,9 +648,84 @@ Namespace Forms
             End Using
         End Sub
 
+        ''' <summary>Ô đang xem: mũi tên danh sách thả xuống và danh sách, thông báo nhập, thông báo lỗi (khi bật khoanh), ghi chú, địa chỉ liên kết.</summary>
+        Private Sub DrawExtras(g As Graphics, fr As Rectangle)
+            Dim dv As PvDv = Extras.DvAt(FocusC1, FocusR1)
+            Dim nt As PvNote = Extras.NoteAt(FocusC1, FocusR1)
+            Dim lk As PvLinkInfo = Extras.LinkAt(FocusC1, FocusR1)
+            Using f As New Font(Loc.FontName, 9.0F)
+                Dim y As Integer = fr.Bottom + 1
+                If dv IsNot Nothing AndAlso dv.Type = "list" Then
+                    Dim ar As New Rectangle(fr.Right - 17, fr.Y + 1, 16, Math.Max(10, fr.Height - 2))
+                    Using b As New SolidBrush(Color.FromArgb(240, 240, 240))
+                        g.FillRectangle(b, ar)
+                    End Using
+                    g.DrawRectangle(Pens.Gray, ar)
+                    Dim cx As Integer = ar.X + ar.Width \ 2
+                    Dim cy As Integer = ar.Y + ar.Height \ 2
+                    g.FillPolygon(Brushes.Black, New Point() {New Point(cx - 4, cy - 2), New Point(cx + 4, cy - 2), New Point(cx, cy + 3)})
+                    Dim items As List(Of String) = PvExtras.ListItems(dv, Values)
+                    If items IsNot Nothing AndAlso items.Count > 0 Then
+                        Dim cur As PvCell = Nothing
+                        If Values IsNot Nothing Then Values.TryGetValue(CLng(FocusR1) * 100000L + FocusC1, cur)
+                        y += DrawTip(g, f, fr.X, y, items.Take(12).ToList(), Color.White, Math.Max(fr.Width, 90), If(cur Is Nothing, "", cur.Value.Trim(""""c))) + 2
+                    End If
+                End If
+                If dv IsNot Nothing AndAlso dv.Prompt.Length > 0 Then
+                    Dim ls As New List(Of String)
+                    If dv.PromptTitle.Length > 0 Then ls.Add(dv.PromptTitle)
+                    ls.Add(dv.Prompt)
+                    y += DrawTip(g, f, fr.X, y, ls, ColorTranslator.FromHtml("#FFFFE1"), 220, "") + 2
+                End If
+                If ShowInvalid AndAlso dv IsNot Nothing AndAlso Extras.IsInvalid(FocusC1, FocusR1, Values) AndAlso dv.ErrorMsg.Length > 0 Then
+                    Dim ls As New List(Of String)
+                    If dv.ErrorTitle.Length > 0 Then ls.Add(dv.ErrorTitle)
+                    ls.Add(dv.ErrorMsg)
+                    y += DrawTip(g, f, fr.X, y, ls, ColorTranslator.FromHtml("#FFE0E0"), 220, "") + 2
+                End If
+                If lk IsNot Nothing AndAlso lk.Target.Length > 0 Then
+                    y += DrawTip(g, f, fr.X, y, New List(Of String) From {lk.Target}, ColorTranslator.FromHtml("#FFFFE1"), 260, "") + 2
+                End If
+                If nt IsNot Nothing Then
+                    Dim ls As New List(Of String)
+                    If nt.Author.Length > 0 Then ls.Add(nt.Author & ":")
+                    ls.AddRange(nt.Text.Replace("\n", vbLf).Split(ControlChars.Lf))
+                    DrawTip(g, f, fr.Right + 6, Math.Max(0, fr.Y - 8), ls, ColorTranslator.FromHtml("#FFFFE1"), 220, "")
+                End If
+            End Using
+        End Sub
+
+        ''' <summary>Hộp chữ nhỏ (danh sách, thông báo, ghi chú); trả về chiều cao đã dùng. Dòng trùng selected được tô nền xanh.</summary>
+        Private Function DrawTip(g As Graphics, f As Font, x As Integer, y As Integer, lines As List(Of String), bg As Color, maxW As Integer, selected As String) As Integer
+            Dim w As Integer = 40
+            For Each ln As String In lines
+                w = Math.Max(w, TextRenderer.MeasureText(g, ln, f, New Size(1000, 100), TextFormatFlags.NoPadding).Width + 10)
+            Next
+            w = Math.Min(Math.Max(w, 40), Math.Max(maxW, 60))
+            If x + w > Width - 2 Then x = Math.Max(2, Width - 2 - w)
+            Dim lh As Integer = f.Height + 2
+            Dim h As Integer = lines.Count * lh + 4
+            Using b As New SolidBrush(bg)
+                g.FillRectangle(b, x, y, w, h)
+            End Using
+            g.DrawRectangle(Pens.DimGray, x, y, w, h)
+            For i As Integer = 0 To lines.Count - 1
+                If selected.Length > 0 AndAlso String.Equals(lines(i), selected, StringComparison.OrdinalIgnoreCase) Then
+                    Using b As New SolidBrush(Color.FromArgb(0, 120, 215))
+                        g.FillRectangle(b, x + 1, y + 2 + i * lh, w - 1, lh)
+                    End Using
+                    TextRenderer.DrawText(g, lines(i), f, New Rectangle(x + 4, y + 2 + i * lh, w - 6, lh), Color.White, TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
+                Else
+                    TextRenderer.DrawText(g, lines(i), f, New Rectangle(x + 4, y + 2 + i * lh, w - 6, lh), Color.Black, TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
+                End If
+            Next
+            Return h
+        End Function
+
         ''' <summary>Vẽ chữ trong ô: phông thật (px = pt × 4/3 × tỉ lệ), đậm/nghiêng/gạch, căn lề ngang dọc, thụt lề, xuống dòng, xoay chữ, thu nhỏ vừa ô; số quá rộng hiện ### như Excel; cắt tại viền ô.</summary>
-        Private Shared Sub DrawCellText(g As Graphics, rc As Rectangle, label As String, fmt As PvFmt, isNum As Boolean, numCol As Color, s As Single, Optional fontOv As Color = Nothing)
+        Private Shared Sub DrawCellText(g As Graphics, rc As Rectangle, label As String, fmt As PvFmt, isNum As Boolean, numCol As Color, s As Single, Optional fontOv As Color = Nothing, Optional ul As Boolean = False)
             Dim fs As FontStyle = FontStyle.Regular
+            If ul Then fs = fs Or FontStyle.Underline
             Dim fcol As Color = Palette.Ink
             Dim sz As Single = 11
             Dim hal As String = ""
@@ -885,6 +989,21 @@ Namespace Forms
         Public Text As String = ""
         Public Rect As RectangleF
         Public Line As String = ""
+        ''' <summary>Dáng và màu (từ dạng{...} của dòng Đối tượng); HasLook = False nếu dòng không có.</summary>
+        Public HasLook As Boolean
+        Public Prst As String = "rect"
+        Public HasFill As Boolean
+        Public FillCol As Color = Color.Empty
+        Public HasLine As Boolean
+        Public LineCol As Color = Color.Empty
+        Public LineW As Single = 1
+        Public Rot As Single
+        Public FlipH As Boolean
+        Public FlipV As Boolean
+        Public TxBox As Boolean
+        Public Bold As Boolean
+        Public TextSz As Single
+        Public TextCol As Color = Color.Empty
 
         Public Const ColPx As Single = 64
         Public Const RowPx As Single = 20
@@ -894,6 +1013,41 @@ Namespace Forms
         Private Shared ReadOnly TwoRx As New Regex("([A-Z]{1,3})(\d+)\+(-?\d+),(-?\d+) → ([A-Z]{1,3})(\d+)\+(-?\d+),(-?\d+)", RegexOptions.Compiled)
         Private Shared ReadOnly VmlRx As New Regex("^Hình VML \[(\w+)\] Anchor=(-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+)", RegexOptions.Compiled)
         Private Shared ReadOnly TextRx As New Regex("chữ ""(.*?)""", RegexOptions.Compiled)
+        Private Shared ReadOnly LookRx As New Regex("dạng\{([^}]*)\}", RegexOptions.Compiled)
+
+        Private Shared Sub ParseLook(line As String, sh As PvShape)
+            Dim m As Match = LookRx.Match(line)
+            If Not m.Success Then Return
+            sh.HasLook = True
+            For Each tok As String In m.Groups(1).Value.Split(New String() {"; "}, StringSplitOptions.None)
+                Dim v As Double
+                If tok.StartsWith("prst=", StringComparison.Ordinal) Then
+                    sh.Prst = tok.Substring(5)
+                ElseIf tok.StartsWith("rot=", StringComparison.Ordinal) Then
+                    If Double.TryParse(tok.Substring(4), NumberStyles.Float, CultureInfo.InvariantCulture, v) Then sh.Rot = CSng(v)
+                ElseIf tok.StartsWith("lw=", StringComparison.Ordinal) Then
+                    If Double.TryParse(tok.Substring(3), NumberStyles.Float, CultureInfo.InvariantCulture, v) Then sh.LineW = CSng(Math.Max(0.5, v / 9525.0))
+                ElseIf tok.StartsWith("sz=", StringComparison.Ordinal) Then
+                    If Double.TryParse(tok.Substring(3), NumberStyles.Float, CultureInfo.InvariantCulture, v) Then sh.TextSz = CSng(v)
+                ElseIf tok = "flipH" Then
+                    sh.FlipH = True
+                ElseIf tok = "flipV" Then
+                    sh.FlipV = True
+                ElseIf tok = "txbox" Then
+                    sh.TxBox = True
+                ElseIf tok = "b" Then
+                    sh.Bold = True
+                ElseIf tok.StartsWith("fill(", StringComparison.Ordinal) Then
+                    sh.FillCol = PvColors.Parse(tok.Substring(5, tok.Length - 6))
+                    sh.HasFill = Not sh.FillCol.IsEmpty
+                ElseIf tok.StartsWith("line(", StringComparison.Ordinal) Then
+                    sh.LineCol = PvColors.Parse(tok.Substring(5, tok.Length - 6))
+                    sh.HasLine = Not sh.LineCol.IsEmpty
+                ElseIf tok.StartsWith("tc(", StringComparison.Ordinal) Then
+                    sh.TextCol = PvColors.Parse(tok.Substring(3, tok.Length - 4))
+                End If
+            Next
+        End Sub
 
         Public Shared Function TryParse(line As String, ByRef shape As PvShape, Optional geom As PvGeom = Nothing) As Boolean
             shape = Nothing
@@ -924,6 +1078,7 @@ Namespace Forms
                                           .Rect = New RectangleF(Math.Min(x1, x2), Math.Min(y1, y2), Math.Max(4, Math.Abs(x2 - x1)), Math.Max(4, Math.Abs(y2 - y1)))}
                 Dim tt As Match = TextRx.Match(line)
                 If tt.Success Then shape.Text = tt.Groups(1).Value
+                ParseLook(line, shape)
                 Return True
             End If
             Return False
@@ -995,9 +1150,11 @@ Namespace Forms
                     For Each o As PvShape In Others
                         Dim rc As Rectangle = ToPx2(o.Rect, s, ox, oy)
                         If Not rc.IntersectsWith(New Rectangle(ox, oy, Width, Height)) Then Continue For
-                        Using p As New Pen(Palette.PaneGutter, 1)
-                            g.DrawRectangle(p, rc)
-                        End Using
+                        If Not PvDraw.DrawShapeLook(g, o, rc, s) Then
+                            Using p As New Pen(Palette.PaneGutter, 1)
+                                g.DrawRectangle(p, rc)
+                            End Using
+                        End If
                     Next
                 End If
                 Dim fl As New List(Of PvShape)
@@ -1023,6 +1180,14 @@ Namespace Forms
 
         Private Sub DrawShape(g As Graphics, f As Font, sh As PvShape, s As Single, ox As Integer, oy As Integer, mode As Integer, col As Color, dash As Boolean)
             Dim rc As Rectangle = ToPx2(sh.Rect, s, ox, oy)
+            If Not dash AndAlso PvDraw.DrawShapeLook(g, sh, rc, s) Then
+                If mode <> 0 Then
+                    Using p As New Pen(col, 2)
+                        g.DrawRectangle(p, rc.X - 2, rc.Y - 2, rc.Width + 3, rc.Height + 3)
+                    End Using
+                End If
+                Return
+            End If
             If mode <> 0 Then
                 Using b As New SolidBrush(Color.FromArgb(40, col))
                     g.FillRectangle(b, rc)

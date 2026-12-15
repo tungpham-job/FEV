@@ -1,4 +1,4 @@
-﻿# Giao diện UserForm đọc từ .frx (v1.1.0 đến v1.7.0)
+# Giao diện UserForm đọc từ .frx (v1.1.0 đến v1.7.0)
 
 <!-- Chép nguyên văn từ CLAUDE.md cũ (bản sao lưu: docs/spec/_CLAUDE.md.bak). Không diễn đạt lại. -->
 
@@ -38,3 +38,4 @@
   - UpDown `Alignment`, `Orientation`, `Wrap`, `Enabled` (chỉ đọc đúng bit, phần còn lại của byte 0x48/0x4C là rác); MonthView `MonthColumns`, `MonthRows`, `StartOfWeek`, `SelStart`, `SelEnd`, màu `MonthBackColor/TitleForeColor/TitleBackColor/TrailingForeColor`; DTPicker màu lịch `Calendar*Color` (mặt nạ + danh sách màu ngay trước chữ ký cuối) và `CustomFormat`; TreeView `PathSeparator` (rỗng = "\"); Toolbar `ButtonWidth/ButtonHeight`; StatusBar và TabStrip CC `ShowTips`.
   - Đã kiểm chứng bằng dữ liệu: các cờ TextBox/ComboBox lấy theo MS-OFORMS (`EnterKeyBehavior`, `TabKeyBehavior`, `EnterFieldBehavior`, `DragBehavior`, `SelectionMargin`, `AutoWordSelect`, `AutoTab`, `IntegralHeight`, `MatchRequired`), `FontStrikethru/FontUnderline` của CommonDialog, `ListView.BorderStyle` (lần dò trước đặt trùng mặc định).
   - Kết quả: 72 bước dò mới đều báo đúng tên và giá trị; giá trị Excel 523/523, BricsCAD 588/588 và 43/43, MainFrm 1057/1057; Excel hai phiên không báo sai. Còn lại: thêm mới một mục vào bộ sưu tập vẫn kèm dòng `(Phần chưa đọc được)` đổi (vài byte chưa rõ nghĩa trong bản ghi); `Image` của Tab/Button và ảnh trong ImageList so bằng mã băm; MSFlexGrid, MaskEdBox, RichTextBox, Animation vẫn chưa giải mã (Windows chặn tạo trên máy này).
+- v1.34.0: Preview UserForm (không chồng lớp) vẽ control theo loại gần giống Windows (`PvDraw.DrawControl`); chồng lớp vẫn là khung sơ đồ.

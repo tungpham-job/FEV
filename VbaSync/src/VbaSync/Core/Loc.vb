@@ -106,7 +106,7 @@ Namespace Core
         Private ReadOnly DataPartPrefix As String()() = {
             New String() {"rộng ", "幅 "}, New String() {"cao ", "高さ "}, New String() {"nhóm ", "グループ "},
             New String() {"số dựng sẵn #", "数値書式 組み込み #"}, New String() {"số ", "数値書式 "},
-            New String() {"nền{", "塗りつぶし{"}, New String() {"viền{", "罫線{"}, New String() {"căn(", "配置("}, New String() {"bảo vệ(", "保護("},
+            New String() {"dạng{", "形状{"}, New String() {"nền{", "塗りつぶし{"}, New String() {"viền{", "罫線{"}, New String() {"căn(", "配置("}, New String() {"bảo vệ(", "保護("},
             New String() {"kiểu có tên ", "名前付きスタイル "}, New String() {"chữ định dạng riêng ", "リッチテキスト "},
             New String() {"màu tab ", "シート見出しの色 "}, New String() {"thiết lập sheet (ngoài giá trị ô)", "シート設定（セルの値以外）"},
             New String() {"thiết lập (ngoài danh sách sheet và tên vùng)", "設定（シート一覧と名前の定義以外）"},
@@ -646,9 +646,12 @@ Namespace Core
             Add("Hiện công thức", "数式を表示")
             Add("Chồng lớp", "重ね表示")
             Add("Hiện bảo vệ ô", "セル保護を表示")
+            Add("Khoanh dữ liệu sai", "不正データを丸で囲む")
+            Add("Ảnh", "画像")
+            Add("Nhóm hình", "図形グループ")
             Add("Định dạng có điều kiện áp lên giá trị lưu (chưa vẽ bộ biểu tượng)", "条件付き書式は保存値に適用（アイコンセット未描画）")
             Add("Bảo vệ: sọc = khóa, chấm lục = mở khóa, chấm đỏ = ẩn công thức", "保護：斜線＝ロック、緑点＝解除、赤点＝数式非表示")
-            Add("Vị trí tính theo độ rộng cột và chiều cao hàng thật của sheet (lấy từ mục Định dạng); chỉ vẽ khung chữ nhật, chưa vẽ hình dạng thật, ảnh, biểu đồ", "位置はシートの実際の列幅と行の高さ（書式の項目）から計算します。四角い枠のみで、実際の図形・画像・グラフは描画しません")
+            Add("Vị trí tính theo độ rộng cột và chiều cao hàng thật của sheet (lấy từ mục Định dạng); hình vẽ theo dạng và màu trong file (dạng đặc biệt, hiệu ứng, chữ nghệ thuật chưa vẽ); ảnh, biểu đồ chỉ là khung giữ chỗ", "位置はシートの実際の列幅と行の高さ（書式の項目）から計算します。図形はファイル内の形状と色で描画（特殊な形状・効果・ワードアートは未対応）、画像とグラフは枠のみ")
             Add("Chữ trong ô là giá trị lưu trong file đã áp định dạng số (ngày đặc biệt, phân số gần đúng), không tính lại công thức; màu theme từ file; góc xanh: định dạng khác bên kia; viền cam: vùng đang xem", "セルの文字はファイルに保存された値に表示形式を適用したもの（特殊な日付・分数は近似）。数式は再計算しません。テーマ色はファイルから取得。青い角：相手側と書式が異なる、オレンジ枠：表示中の範囲")
             Add("Chữ trong ô là địa chỉ ô; màu theme lấy từ file; góc xanh là ô có định dạng khác bên kia; viền cam là vùng của dòng đang xem", "セルの文字はセル番地です。テーマ色はファイルから取得。青い角：相手側と書式が異なる、オレンジ枠：表示中の範囲")
             Add("[Workbook] Danh sách sheet", "[ブック] シート一覧")
@@ -761,12 +764,12 @@ Namespace Core
             Add("Thuộc tính", "プロパティ")
             Add("dòng", "行")
             Add("Giá trị tính sẵn lưu trong file; Preview không tính lại công thức", "ファイルに保存済みの値を表示します。プレビューでは数式を再計算しません")
-            Add("Đơn vị điểm (pt) như trong VBE; khung chỉ minh họa, không phải hình thật của Windows", "単位はVBEと同じポイント(pt)です。枠は目安で、実際のWindowsの見た目とは異なります")
+            Add("Đơn vị điểm (pt) như trong VBE; control vẽ gần giống Windows (ListView, TreeView, ảnh... chỉ là khung giữ chỗ), control ẩn nét chấm", "単位はVBEと同じポイント(pt)です。コントロールはWindowsに近い見た目で描画（ListView・TreeView・画像などは枠のみ）、非表示は点線")
             Add("Chưa vẽ hình minh họa cho loại này, chỉ liệt kê thành phần khác nhau của dòng", "この種類は図を描画せず、行の違う要素だけを一覧表示します")
             Add("Chồng lớp: Cũ nét đỏ đứt, Mới nét xanh liền", "重ね表示：旧は赤の破線、新は青の実線")
             Add("Chữ trong ô là địa chỉ ô; màu theme xấp xỉ; góc xanh là ô có định dạng khác bên kia; viền cam là vùng của dòng đang xem", "セル内の文字はセル番地です。テーマ色は近似色です。青い角は相手側と書式が異なるセル、オレンジ枠は表示中の行の範囲です")
             Add("Dòng này không có neo ô để vẽ, chỉ có bảng thành phần", "この行には描画できるセルのアンカーがないため、要素の表のみです")
-            Add("Vị trí tính theo cột 64 px, hàng 20 px (chưa theo độ rộng cột thật); chỉ vẽ khung chữ nhật, chưa vẽ hình dạng thật, ảnh, biểu đồ", "位置は列64px・行20pxで計算（実際の列幅は未反映）。四角い枠のみで、実際の図形・画像・グラフは描画しません")
+            Add("Vị trí tính theo cột 64 px, hàng 20 px (chưa theo độ rộng cột thật); hình vẽ theo dạng và màu trong file (dạng đặc biệt, hiệu ứng, chữ nghệ thuật chưa vẽ); ảnh, biểu đồ chỉ là khung giữ chỗ", "位置は列64px・行20pxで計算（実際の列幅は未反映）。図形はファイル内の形状と色で描画（特殊な形状・効果・ワードアートは未対応）、画像とグラフは枠のみ")
             Add("Tự động", "自動")
             Add("Tự động (theo đuôi file)", "自動（拡張子に従う）")
             Add("Văn bản thường", "プレーンテキスト")

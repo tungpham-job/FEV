@@ -1251,6 +1251,136 @@ Namespace Core
             Return ColName(c + 1) & (r + 1) & "+" & v("colOff") & "," & v("rowOff")
         End Function
 
+        Private Shared Function SchemeIdx(v As String) As Integer
+            Select Case v
+                Case "lt1", "bg1" : Return 0
+                Case "dk1", "tx1" : Return 1
+                Case "lt2", "bg2" : Return 2
+                Case "dk2", "tx2" : Return 3
+                Case "accent1" : Return 4
+                Case "accent2" : Return 5
+                Case "accent3" : Return 6
+                Case "accent4" : Return 7
+                Case "accent5" : Return 8
+                Case "accent6" : Return 9
+                Case "hlink" : Return 10
+                Case "folHlink" : Return 11
+            End Select
+            Return -1
+        End Function
+
+        ''' <summary>Màu DrawingML (srgbClr/schemeClr/sysClr) sang chuỗi như màu ô: rgb=FFRRGGBB hoặc theme=N, tint=T (lumMod/lumOff/shade đổi gần đúng sang tint).</summary>
+        Private Shared Function ClrFlat(parent As XElement) As String
+            If parent Is Nothing Then Return ""
+            For Each c As XElement In parent.Elements()
+                Select Case c.Name.LocalName
+                    Case "srgbClr"
+                        Return "rgb=FF" & If(CStr(c.Attribute("val")), "000000").ToUpperInvariant()
+                    Case "sysClr"
+                        Return "rgb=FF" & If(CStr(c.Attribute("lastClr")), "000000").ToUpperInvariant()
+                    Case "schemeClr"
+                        Dim idx As Integer = SchemeIdx(CStr(c.Attribute("val")))
+                        If idx < 0 Then Return ""
+                        Dim lm As Double = 100000
+                        Dim lo As Double = 0
+                        Dim sh As Double = 100000
+                        For Each k As XElement In c.Elements()
+                            Dim v As Double = 0
+                            Double.TryParse(CStr(k.Attribute("val")), NumberStyles.Float, CultureInfo.InvariantCulture, v)
+                            Select Case k.Name.LocalName
+                                Case "lumMod" : lm = v
+                                Case "lumOff" : lo = v
+                                Case "shade" : sh = v
+                            End Select
+                        Next
+                        Dim tint As Double = 0
+                        If lo > 0 Then
+                            tint = lo / 100000.0
+                        ElseIf lm < 100000 Then
+                            tint = lm / 100000.0 - 1
+                        ElseIf sh < 100000 Then
+                            tint = sh / 100000.0 - 1
+                        End If
+                        Return "theme=" & idx & If(Math.Abs(tint) > 0.0001, ", tint=" & tint.ToString("0.####", CultureInfo.InvariantCulture), "")
+                End Select
+            Next
+            Return ""
+        End Function
+
+        ''' <summary>Dáng và màu của một hình (sp/cxnSp...): dạng hình, tô, viền, xoay/lật, màu và cỡ chữ; thiếu trong spPr thì lấy từ style như Excel.</summary>
+        Private Shared Function ShapeLook(obj As XElement) As String
+            Dim parts As New List(Of String)
+            Dim sp As XElement = LocalKid(obj, "spPr")
+            Dim st As XElement = LocalKid(obj, "style")
+            If sp IsNot Nothing Then
+                Dim geom As XElement = LocalKid(sp, "prstGeom")
+                If geom IsNot Nothing Then
+                    parts.Add("prst=" & CStr(geom.Attribute("prst")))
+                ElseIf LocalKid(sp, "custGeom") IsNot Nothing Then
+                    parts.Add("prst=cust")
+                End If
+                Dim xf As XElement = LocalKid(sp, "xfrm")
+                If xf IsNot Nothing Then
+                    Dim rot As Integer
+                    If Integer.TryParse(CStr(xf.Attribute("rot")), rot) AndAlso rot <> 0 Then parts.Add("rot=" & (rot \ 60000).ToString(CultureInfo.InvariantCulture))
+                    If CStr(xf.Attribute("flipH")) = "1" Then parts.Add("flipH")
+                    If CStr(xf.Attribute("flipV")) = "1" Then parts.Add("flipV")
+                End If
+            End If
+            Dim fill As String = Nothing
+            If sp IsNot Nothing Then
+                If LocalKid(sp, "noFill") IsNot Nothing Then
+                    fill = "none"
+                ElseIf LocalKid(sp, "solidFill") IsNot Nothing Then
+                    fill = ClrFlat(LocalKid(sp, "solidFill"))
+                ElseIf LocalKid(sp, "gradFill") IsNot Nothing Then
+                    Dim gl As XElement = LocalKid(LocalKid(sp, "gradFill"), "gsLst")
+                    If gl IsNot Nothing AndAlso gl.Elements().Any() Then fill = ClrFlat(gl.Elements().First())
+                End If
+            End If
+            If fill Is Nothing AndAlso st IsNot Nothing Then
+                Dim fr As XElement = LocalKid(st, "fillRef")
+                If fr IsNot Nothing Then fill = If(CStr(fr.Attribute("idx")) = "0", "none", ClrFlat(fr))
+            End If
+            If fill IsNot Nothing Then parts.Add(If(fill = "none" OrElse fill = "", "fill=none", "fill(" & fill & ")"))
+            Dim line As String = Nothing
+            Dim lw As String = Nothing
+            Dim ln As XElement = If(sp Is Nothing, Nothing, LocalKid(sp, "ln"))
+            If ln IsNot Nothing Then
+                lw = CStr(ln.Attribute("w"))
+                If LocalKid(ln, "noFill") IsNot Nothing Then
+                    line = "none"
+                ElseIf LocalKid(ln, "solidFill") IsNot Nothing Then
+                    line = ClrFlat(LocalKid(ln, "solidFill"))
+                End If
+            End If
+            If line Is Nothing AndAlso st IsNot Nothing Then
+                Dim lr As XElement = LocalKid(st, "lnRef")
+                If lr IsNot Nothing Then
+                    Dim li As String = If(CStr(lr.Attribute("idx")), "0")
+                    line = If(li = "0", "none", ClrFlat(lr))
+                    If lw Is Nothing Then lw = If(li = "1", "9525", "12700")
+                End If
+            End If
+            If line IsNot Nothing Then parts.Add(If(line = "none" OrElse line = "", "line=none", "line(" & line & ")"))
+            If lw IsNot Nothing AndAlso line <> "none" Then parts.Add("lw=" & lw)
+            Dim rpr As XElement = obj.Descendants().FirstOrDefault(Function(e) e.Name.LocalName = "rPr" OrElse e.Name.LocalName = "defRPr")
+            Dim tc As String = Nothing
+            If rpr IsNot Nothing Then
+                If LocalKid(rpr, "solidFill") IsNot Nothing Then tc = ClrFlat(LocalKid(rpr, "solidFill"))
+                Dim sz As Integer
+                If Integer.TryParse(CStr(rpr.Attribute("sz")), sz) Then parts.Add("sz=" & (sz / 100.0).ToString("0.#", CultureInfo.InvariantCulture))
+                If CStr(rpr.Attribute("b")) = "1" Then parts.Add("b")
+            End If
+            If String.IsNullOrEmpty(tc) AndAlso st IsNot Nothing Then
+                Dim fo As XElement = LocalKid(st, "fontRef")
+                If fo IsNot Nothing Then tc = ClrFlat(fo)
+            End If
+            If Not String.IsNullOrEmpty(tc) Then parts.Add("tc(" & tc & ")")
+            If obj.Descendants().Any(Function(e) e.Name.LocalName = "cNvSpPr" AndAlso CStr(e.Attribute("txBox")) = "1") Then parts.Add("txbox")
+            If parts.Count = 0 Then Return ""
+            Return " dạng{" & String.Join("; ", parts) & "}"
+        End Function
         ''' <summary>Hình, ảnh, biểu đồ, nhóm... trong drawing: mỗi neo một dòng (tên, loại, vị trí, chữ, macro, ảnh/biểu đồ, mã chi tiết).</summary>
         Private Shared Sub ReadDrawing(entries As Dictionary(Of String, ZipArchiveEntry), part As String, used As HashSet(Of String), lines As List(Of String),
                                        buckets As SortedDictionary(Of String, List(Of String)), sheetName As String)
@@ -1281,6 +1411,7 @@ Namespace Core
                 If obj IsNot Nothing Then
                     Dim txt As String = String.Join("", obj.Descendants().Where(Function(e) e.Name.LocalName = "t").Select(Function(e) e.Value))
                     If txt.Length > 0 Then sbl.Append(" chữ ").Append(Quote(txt))
+                    sbl.Append(ShapeLook(obj))
                 End If
                 For Each a As XAttribute In anchor.Descendants().SelectMany(Function(e) e.Attributes()).Where(Function(x) x.Name.Namespace = NsRel).ToList()
                     Dim r As Rel = Nothing

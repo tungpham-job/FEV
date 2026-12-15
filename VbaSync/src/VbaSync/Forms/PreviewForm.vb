@@ -46,6 +46,9 @@ Namespace Forms
         Private _condA As PvCond
         Private _condB As PvCond
         Private _chkProt As CheckBox
+        Private _chkInvalid As CheckBox
+        Private _exA As PvExtras
+        Private _exB As PvExtras
         Private _cellFmt As Boolean ' Ô: vẽ bằng lưới định dạng (có mục Định dạng cùng sheet)
         Private _fgA As PvFmtGrid
         Private _fgB As PvFmtGrid
@@ -125,8 +128,15 @@ Namespace Forms
                     _geomA = New PvGeom(PvSheetFmt.Parse(SplitLines(If(fmtTextA, "")), themeA))
                     _geomB = New PvGeom(PvSheetFmt.Parse(SplitLines(If(fmtTextB, "")), themeB))
                 End If
-                _shapesA = ParseShapes(_linesA, _geomA)
-                _shapesB = ParseShapes(_linesB, _geomB)
+                Dim oldTheme As String() = PvColors.CurrentTheme
+                Try
+                    PvColors.CurrentTheme = themeA
+                    _shapesA = ParseShapes(_linesA, _geomA)
+                    PvColors.CurrentTheme = themeB
+                    _shapesB = ParseShapes(_linesB, _geomB)
+                Finally
+                    PvColors.CurrentTheme = oldTheme
+                End Try
             ElseIf typeName = XlsxReader.SheetsType OrElse typeName = XlsxReader.NamesType Then
                 _kind = 5
             ElseIf typeName = FileEntry.LayoutTypeName Then
@@ -138,6 +148,8 @@ Namespace Forms
             If _kind = 1 OrElse _kind = 3 Then
                 _condA = PvCond.Parse(SplitLines(If(objTextA, "")))
                 _condB = PvCond.Parse(SplitLines(If(objTextB, "")))
+                _exA = PvExtras.Parse(SplitLines(If(objTextA, "")))
+                _exB = PvExtras.Parse(SplitLines(If(objTextB, "")))
             End If
             BuildUi(nameA, nameB)
             Loc.Apply(Me)
@@ -330,6 +342,11 @@ Namespace Forms
                 _chkProt = New CheckBox() With {.Text = Loc.T("Hiện bảo vệ ô"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
                 AddHandler _chkProt.CheckedChanged, Sub() ShowCurrent()
                 opt.Controls.Add(_chkProt)
+            End If
+            If ((_kind = 1 AndAlso _cellFmt) OrElse (_kind = 3 AndAlso _valA IsNot Nothing)) AndAlso _exA IsNot Nothing AndAlso _exB IsNot Nothing AndAlso (_exA.HasDv OrElse _exB.HasDv) Then
+                _chkInvalid = New CheckBox() With {.Text = Loc.T("Khoanh dữ liệu sai"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
+                AddHandler _chkInvalid.CheckedChanged, Sub() ShowCurrent()
+                opt.Controls.Add(_chkInvalid)
             End If
             top.Controls.Add(opt)
 
@@ -538,6 +555,8 @@ Namespace Forms
                     fg.ShowFormula = _chkFormula.Checked
                     fg.Cond = If(fg.IsOld, _condA, _condB)
                     fg.ShowProtect = _chkProt IsNot Nothing AndAlso _chkProt.Checked
+                    fg.Extras = If(fg.IsOld, _exA, _exB)
+                    fg.ShowInvalid = _chkInvalid IsNot Nothing AndAlso _chkInvalid.Checked
                     fg.FocusC1 = c : fg.FocusR1 = rw : fg.FocusC2 = c : fg.FocusR2 = rw
                     fg.Invalidate()
                 Next
@@ -620,13 +639,16 @@ Namespace Forms
                 Dim own As List(Of PvCtl) = pair.Item2
                 Dim oth As List(Of PvCtl) = pair.Item3
                 cv.FormSize = pair.Item4
+                cv.FormBack = SystemColors.Control
+                Dim fctl As PvCtl = own.FirstOrDefault(Function(x) x.Kind = "Form")
+                If fctl IsNot Nothing Then cv.FormBack = PvDraw.VbColor(If(fctl.Props.ContainsKey("BackColor"), fctl.Props("BackColor"), ""), SystemColors.Control)
                 cv.Items.Clear()
                 For Each c As PvCtl In own
                     If c.Kind = "Form" OrElse Not c.HasRect Then Continue For
                     Dim o As PvCtl = oth.FirstOrDefault(Function(x) x.Path = c.Path)
                     Dim st As Integer = If(o Is Nothing, If(cv.IsOld, 3, 2), If(c.SameAs(o), 0, 1))
                     Dim lbl As String = If(c.Props.ContainsKey("Caption"), Unquote(c.Props("Caption")), c.Name)
-                    cv.Items.Add(New PvItem With {.Path = c.Path, .Rect = c.Rect, .Label = lbl, .TypeName = c.Kind, .State = st, .Name = c.Name})
+                    cv.Items.Add(New PvItem With {.Path = c.Path, .Rect = c.Rect, .Label = lbl, .TypeName = c.Kind, .State = st, .Name = c.Name, .Props = c.Props})
                 Next
                 If cv.IsOld Then
                     cv.Peers = _ctlsB.Where(Function(x) x.Kind <> "Form" AndAlso x.HasRect).Select(Function(x) New PvItem With {.Path = x.Path, .Rect = x.Rect, .Label = x.Name, .Name = x.Name, .TypeName = x.Kind}).ToList()
@@ -664,7 +686,7 @@ Namespace Forms
             FitCols(_list, 3, 2, 2, 3, 3)
             Dim sel As String = PathOfRow(CurRow())
             SelectPath(sel, True)
-            _note.Text = Loc.T("Đơn vị điểm (pt) như trong VBE; khung chỉ minh họa, không phải hình thật của Windows")
+            _note.Text = Loc.T("Đơn vị điểm (pt) như trong VBE; control vẽ gần giống Windows (ListView, TreeView, ảnh... chỉ là khung giữ chỗ), control ẩn nét chấm")
             ApplyOverlayMode()
         End Sub
 
@@ -774,6 +796,8 @@ Namespace Forms
                 g.ShowAddress = _chkAddr IsNot Nothing AndAlso _chkAddr.Checked
                 g.Cond = If(g.IsOld, _condA, _condB)
                 g.ShowProtect = _chkProt IsNot Nothing AndAlso _chkProt.Checked
+                g.Extras = If(g.IsOld, _exA, _exB)
+                g.ShowInvalid = _chkInvalid IsNot Nothing AndAlso _chkInvalid.Checked
                 g.FocusC1 = fc1 : g.FocusR1 = fr1 : g.FocusC2 = fc2 : g.FocusR2 = fr2
                 g.Invalidate()
             Next
@@ -842,7 +866,7 @@ Namespace Forms
             _capA.Text = If(ov, Loc.T("Chồng lớp: Cũ nét đỏ đứt, Mới nét xanh liền"), Loc.T("A · Cũ") & If(shA IsNot Nothing, " — " & shA.Name, ""))
             _capB.Text = Loc.T("B · Mới") & If(shB IsNot Nothing, " — " & shB.Name, "")
             FillPieceTable(rows)
-            _note.Text = If(view.IsEmpty, Loc.T("Dòng này không có neo ô để vẽ, chỉ có bảng thành phần"), If(_geomB.IsReal OrElse _geomA.IsReal, Loc.T("Vị trí tính theo độ rộng cột và chiều cao hàng thật của sheet (lấy từ mục Định dạng); chỉ vẽ khung chữ nhật, chưa vẽ hình dạng thật, ảnh, biểu đồ"), Loc.T("Vị trí tính theo cột 64 px, hàng 20 px (chưa theo độ rộng cột thật); chỉ vẽ khung chữ nhật, chưa vẽ hình dạng thật, ảnh, biểu đồ")))
+            _note.Text = If(view.IsEmpty, Loc.T("Dòng này không có neo ô để vẽ, chỉ có bảng thành phần"), If(_geomB.IsReal OrElse _geomA.IsReal, Loc.T("Vị trí tính theo độ rộng cột và chiều cao hàng thật của sheet (lấy từ mục Định dạng); hình vẽ theo dạng và màu trong file (dạng đặc biệt, hiệu ứng, chữ nghệ thuật chưa vẽ); ảnh, biểu đồ chỉ là khung giữ chỗ"), Loc.T("Vị trí tính theo cột 64 px, hàng 20 px (chưa theo độ rộng cột thật); hình vẽ theo dạng và màu trong file (dạng đặc biệt, hiệu ứng, chữ nghệ thuật chưa vẽ); ảnh, biểu đồ chỉ là khung giữ chỗ")))
             Dim info As String = ShapeInfo(If(r.NewNo > 0, r.NewText, r.OldText))
             If info.Length > 0 Then _note.Text = info
         End Sub
@@ -1112,6 +1136,7 @@ Namespace Forms
         Public Rect As RectangleF
         ''' <summary>0 giống nhau, 1 sửa, 2 thêm, 3 xóa.</summary>
         Public State As Integer
+        Public Props As Dictionary(Of String, String)
     End Class
 
     ''' <summary>Lưới giống Excel quanh một ô: chữ cột/hàng, giá trị hoặc công thức, ô khác viền màu (xanh sửa, lục thêm, đỏ xóa).</summary>
@@ -1246,6 +1271,7 @@ Namespace Forms
         Public Overlay As Boolean
         Public FormSize As SizeF
         Public PeerSize As SizeF
+        Public FormBack As Color = SystemColors.Control
         Public ReadOnly Items As New List(Of PvItem)
         Public Peers As List(Of PvItem)
         Public SelectedPath As String = ""
@@ -1283,7 +1309,7 @@ Namespace Forms
             End If
             Dim ox As Integer = 10
             Dim oy As Integer = 10
-            Using b As New SolidBrush(Palette.Bg)
+            Using b As New SolidBrush(If(Overlay, Palette.Bg, FormBack))
                 g.FillRectangle(b, ox, oy, CInt(fw * s), CInt(fh * s))
             End Using
             Using p As New Pen(Palette.BtnBorder)
@@ -1318,7 +1344,28 @@ Namespace Forms
                     Next
                 Else
                     For Each it As PvItem In Items
-                        DrawBox(g, f, it, s, ox, oy, it.State, True)
+                        If it.Props Is Nothing Then
+                            DrawBox(g, f, it, s, ox, oy, it.State, True)
+                            Continue For
+                        End If
+                        Dim irc As Rectangle = R(it.Rect, s, ox, oy)
+                        If it.Props.ContainsKey("Visible") AndAlso it.Props("Visible") = "False" Then
+                            Using p As New Pen(Color.Gray) With {.DashStyle = Drawing2D.DashStyle.Dot}
+                                g.DrawRectangle(p, irc)
+                            End Using
+                        Else
+                            PvDraw.DrawControl(g, it.TypeName, it.Props, irc, s, FormBack)
+                        End If
+                        If it.State <> 0 Then
+                            Dim sc As Color = PvCellGrid.StateColor(it.State)
+                            Using b As New SolidBrush(Color.FromArgb(45, sc))
+                                g.FillRectangle(b, irc)
+                            End Using
+                            Using p As New Pen(sc, 2)
+                                If it.State = 3 Then p.DashStyle = Drawing2D.DashStyle.Dash
+                                g.DrawRectangle(p, irc)
+                            End Using
+                        End If
                     Next
                 End If
                 ' control đang chọn

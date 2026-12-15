@@ -161,3 +161,18 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - `CompareForm.ShowPreview` truyền thêm mục Đối tượng (objA/objB) cho Ô và Định dạng; hộp tùy chọn đổi sang không xuống dòng (`WrapContents=False`) để 2 hộp nằm cùng hàng.
 - Chuỗi mới đã thêm vào Loc.vb (Nhật).
 - Chưa kiểm chứng: Preview mục Định dạng với CF/bảo vệ (cùng mã nhưng chưa chụp thử), thanh dữ liệu ext, sheet có nhiều vùng sqref, so với Excel thật ngoài file mẫu.
+
+### v1.33.0 - Preview: kiểm tra dữ liệu, ghi chú, liên kết ngay trên lưới ô (giai đoạn 3)
+- `Forms/PreviewExtras.vb` (`PvExtras`): đọc dòng "Kiểm tra dữ liệu", "Ghi chú", "Liên kết" của mục Đối tượng cùng sheet.
+- Ô đang xem (lưới Ô và Định dạng): nếu thuộc vùng kiểm tra dạng danh sách thì có nút mũi tên thả xuống và danh sách mục (danh sách gõ trực tiếp, hoặc vùng ô cùng sheet đọc từ giá trị lưu; mục đang chọn tô xanh); hộp thông báo nhập (prompt); địa chỉ liên kết; hộp ghi chú (tác giả + nội dung) đặt cạnh ô.
+- Mọi ô có ghi chú có tam giác đỏ ở góc trên phải; ô có liên kết chữ xanh gạch chân.
+- Hộp "Khoanh dữ liệu sai" (chỉ hiện khi có quy tắc kiểm tra): khoanh ellipse đỏ quanh ô có giá trị không thỏa quy tắc, và hiện thông báo lỗi của ô đang xem. Chỉ xét danh sách, số nguyên/thập phân, độ dài chữ; ngày/giờ và công thức tùy chỉnh không đoán.
+- Chuỗi mới đã thêm vào Loc.vb (Nhật).
+- Chưa kiểm chứng: so khớp danh sách không phân biệt hoa thường (Excel với danh sách gõ trực tiếp có thể phân biệt), danh sách tham chiếu sheet khác/tên vùng (không đọc), ghi chú chuỗi (threaded), vị trí hộp ghi chú so với Excel thật, Preview mục Định dạng với các phần này (cùng mã, chưa chụp thử).
+
+### v1.34.0 - Preview: hình Excel đúng dạng/màu, control biểu mẫu, UserForm vẽ giống Windows (giai đoạn 4)
+- `XlsxReader.ReadDrawing`: mỗi dòng Hình thêm đoạn ` dạng{prst=...; fill(...); line(...); lw=...; rot=...; flipH; flipV; sz=...; b; tc(...); txbox}` (dạng hình, màu tô/viền, độ dày, xoay/lật, màu/cỡ chữ; thiếu trong spPr thì lấy từ style như Excel). Màu scheme đổi sang `theme=N, tint=T` (lumMod/lumOff/shade đổi gần đúng sang tint). Dòng Đối tượng của mọi file đổi nội dung (thêm đoạn dạng{...}) nên so sánh với kết quả đọc bản cũ không còn khớp từng chữ.
+- `Forms/PreviewDraw.vb` (`PvDraw`): vẽ hình theo dạng (rect, roundRect, ellipse, triangle, rtTriangle, diamond, parallelogram, trapezoid, hexagon, homePlate, mũi tên 4 hướng, đường/connector thẳng, dạng khác vẽ chữ nhật), tô/viền, xoay/lật, chữ trong hình, hộp chữ; ảnh/biểu đồ/nhóm là khung giữ chỗ có nhãn; control biểu mẫu VML (nút, tick, nút chọn, combo, danh sách, nhóm, nhãn, ô chữ, spin/cuộn, ghi chú). Hình khác trong khung nhìn cũng vẽ thật; hình đang xem có viền trạng thái (đỏ Cũ/lục Mới/xanh chồng lớp).
+- UserForm (.frx), chế độ không chồng lớp: `PvDraw.DrawControl` vẽ nút, nhãn, ô chữ, combo (mũi tên), danh sách, ô tick, nút chọn, khung nhóm, ảnh (dấu X), cuộn/spin, MultiPage/TabStrip; màu nền/chữ VB (&H00BBGGRR& và màu hệ thống), font/cỡ/đậm theo `Font.*`, `Enabled=False` chữ xám, `Visible=False` nét chấm; control sửa/thêm/xóa phủ màu và viền trạng thái. Nền form theo `BackColor`. Chế độ chồng lớp giữ khung sơ đồ cũ.
+- Chuỗi mới đã thêm vào Loc.vb (Nhật); ghi chú dưới hình/UserForm đổi nội dung.
+- Chưa kiểm chứng: hình nhóm (grpSp) (khung giữ chỗ), gradient (lấy màu đầu), hiệu ứng/đổ bóng, WordArt, dạng hình đặc biệt (vẽ chữ nhật), chữ nhiều đoạn/định dạng riêng trong hình, nút ActiveX, control ComCtl (khung xám), ListBox/ComboBox không có danh sách mục, vẽ MultiPage chỉ một tab mẫu, so với Excel/VBE thật ngoài file mẫu.

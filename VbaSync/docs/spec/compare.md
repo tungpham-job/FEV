@@ -37,3 +37,5 @@
 - v1.30.0 Preview chính xác hơn: `PvGeom` (hình học cột/hàng thật cho hình và lưới), `PvNumFmt` (Forms/PreviewNumFmt.vb, định dạng số/ngày), `PvColors.ReadTheme` + tint HLS + indexed, `DrawCellText` (xuống dòng, xoay, thụt lề, thu nhỏ, ###). `PreviewForm` có thêm tham số `fmtTextA/B`, `themeA/B`.
 - v1.31.0 Preview Ô: khi có mục Định dạng cùng sheet, `PreviewForm` (kind 1) dùng `PvFmtGrid` với `ValueMode/OtherValues/ShowFormula`; `CompareForm.ShowPreview` truyền `fmtA/B` + theme cho mục `Ô trong sheet`. Chữ tràn qua `PvPendText`.
 - v1.32.0 Preview: `PvCond` (Forms/PreviewCond.vb) áp định dạng có điều kiện lên lưới Ô/Định dạng; `PvFmtGrid.Cond/ShowProtect`; `PvSheetFmt.SheetProtected`, `PvFmt.Locked/HiddenFormula`.
+- v1.33.0 Preview: `PvExtras` (Forms/PreviewExtras.vb) cho kiểm tra dữ liệu/ghi chú/liên kết; `PvFmtGrid.Extras/ShowInvalid`, `DrawExtras`, `DrawTip`.
+- v1.34.0 Preview: `PvDraw` (Forms/PreviewDraw.vb) vẽ hình/control VML/UserForm; `PvShape` đọc `dạng{...}`; `PvItem.Props`, `PvFormCanvas.FormBack`.
