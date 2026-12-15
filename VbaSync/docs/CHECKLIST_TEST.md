@@ -224,3 +224,4 @@ Chưa tự test được (lý do):
 - [ ] v1.35.0: Preview Ô/Định dạng của sheet có cố định ô, vùng in, ngắt trang, ẩn lưới: bật "Hiện in ấn và khung nhìn" thấy đường cố định, nét đứt vùng in (ngoài vùng mờ), ngắt trang, thanh tóm tắt khớp Excel. Danh sách sheet: đổi thứ tự có ↔. Tên vùng: lưới 7×7, vùng bên kia nét đứt.
 - [ ] v1.35.1: Compare: kéo thanh cuộn ngang bên trái chỉ cuộn khung Cũ, bên phải chỉ cuộn khung Mới; Shift+lăn chuột, phím ←/→, Find, bôi chọn chữ vẫn đúng vị trí ở cả hai khung.
 - [ ] v1.35.2: build.bat không còn cảnh báo BC40004; Preview mục Đối tượng vẫn viền đúng hình đang xem.
+- [ ] v1.35.3: mở Preview, bấm Esc thì cửa sổ Preview đóng, cửa sổ Compare phía sau vẫn mở.

@@ -191,3 +191,6 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 
 ### v1.35.2 - Sửa cảnh báo build BC40004
 - PvShapeCanvas.Focus đổi tên thành FocusShape vì trùng tên hàm Control.Focus(); không đổi hành vi.
+
+### v1.35.3 - Preview: phím Esc đóng cửa sổ
+- PreviewForm.ProcessCmdKey bắt Esc để đóng. Chưa kiểm chứng: Esc khi con trỏ đang ở hộp văn bản/danh sách bên trong Preview (vẫn đóng cửa sổ).

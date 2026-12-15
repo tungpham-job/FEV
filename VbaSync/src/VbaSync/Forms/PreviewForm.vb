@@ -163,6 +163,14 @@ Namespace Forms
             ShowCurrent()
         End Sub
 
+        ' Phím Esc đóng cửa sổ Preview
+        Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+            If keyData = Keys.Escape Then
+                Close()
+                Return True
+            End If
+            Return MyBase.ProcessCmdKey(msg, keyData)
+        End Function
 #Region "Đọc văn bản"
 
         Private Shared Function SplitLines(t As String) As String()
