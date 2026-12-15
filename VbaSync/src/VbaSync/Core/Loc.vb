@@ -647,6 +647,7 @@ Namespace Core
             Add("Chồng lớp", "重ね表示")
             Add("Hiện bảo vệ ô", "セル保護を表示")
             Add("Khoanh dữ liệu sai", "不正データを丸で囲む")
+            Add("màu hệ thống", "システム色")
             Add("cuối", "末尾")
             Add("Trong file", "ファイル内")
             Add("Tệp", "ファイル")

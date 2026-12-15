@@ -307,6 +307,54 @@ Namespace Forms
                 Next
                 form = New SizeF(mx + 12, my + 12)
             End If
+            Return ByZOrder(res)
+        End Function
+
+        ''' <summary>Sắp control theo thứ tự xếp lớp (dòng ZOrder của control cha: sau ra trước), để control thêm sau vẽ đè lên control cũ; không có dòng ZOrder thì giữ nguyên.</summary>
+        Private Shared Function ByZOrder(src As List(Of PvCtl)) As List(Of PvCtl)
+            Dim z As New Dictionary(Of String, List(Of String))(StringComparer.Ordinal)
+            For Each c As PvCtl In src
+                Dim v As String = Nothing
+                If c.Props.TryGetValue("ZOrder", v) Then z(c.Path) = v.Split(New String() {", "}, StringSplitOptions.None).ToList()
+            Next
+            If z.Count = 0 Then Return src
+            For Each c As PvCtl In src
+                If c.Props.Remove("ZOrder") Then c.Order.Remove("ZOrder")
+            Next
+            Dim kids As New Dictionary(Of String, List(Of PvCtl))(StringComparer.Ordinal)
+            Dim roots As New List(Of PvCtl)
+            For Each c As PvCtl In src
+                Dim cut As Integer = c.Path.LastIndexOf(" > ", StringComparison.Ordinal)
+                If cut < 0 Then
+                    roots.Add(c)
+                Else
+                    Dim pp As String = c.Path.Substring(0, cut)
+                    If Not kids.ContainsKey(pp) Then kids(pp) = New List(Of PvCtl)
+                    kids(pp).Add(c)
+                End If
+            Next
+            Dim res As New List(Of PvCtl)
+            Dim seen As New HashSet(Of PvCtl)
+            Dim walk As Action(Of PvCtl) = Nothing
+            walk = Sub(c As PvCtl)
+                       res.Add(c)
+                       seen.Add(c)
+                       Dim ks As List(Of PvCtl) = Nothing
+                       If Not kids.TryGetValue(c.Path, ks) Then Return
+                       Dim order As List(Of String) = Nothing
+                       If z.TryGetValue(c.Path, order) Then
+                           ks = ks.Select(Function(k, i) New With {.K = k, .I = i, .R = If(order.IndexOf(k.Name) >= 0, order.IndexOf(k.Name), Integer.MaxValue)}).OrderBy(Function(a) a.R).ThenBy(Function(a) a.I).Select(Function(a) a.K).ToList()
+                       End If
+                       For Each k As PvCtl In ks
+                           walk(k)
+                       Next
+                   End Sub
+            For Each r As PvCtl In roots
+                walk(r)
+            Next
+            For Each c As PvCtl In src
+                If Not seen.Contains(c) Then res.Add(c)
+            Next
             Return res
         End Function
 
@@ -731,8 +779,10 @@ Namespace Forms
                 Dim b As PvCtl = _ctlsB.FirstOrDefault(Function(x) x.Path = c.Path)
                 If a Is Nothing Then
                     AddRow(c.Path, c.Kind, "(thêm)", "—", PosText(b))
+                    AddLooks(b, False)
                 ElseIf b Is Nothing Then
                     AddRow(c.Path, c.Kind, "(xóa)", PosText(a), "—")
+                    AddLooks(a, True)
                 ElseIf Not a.SameAs(b) Then
                     Dim names As New List(Of String)(a.Order)
                     For Each nm As String In b.Order
@@ -763,6 +813,26 @@ Namespace Forms
             If Not c.HasRect Then Return Loc.T("(không có vị trí)")
             Dim f As Func(Of Single, String) = Function(v) v.ToString("0.##", Globalization.CultureInfo.InvariantCulture)
             Return "Left " & f(NumOf(c, "Left")) & ", Top " & f(NumOf(c, "Top")) & ", " & f(c.Rect.Width) & " × " & f(c.Rect.Height)
+        End Function
+
+        ''' <summary>Control thêm/xóa: liệt kê thêm chữ và màu để biết control trông thế nào (đối chiếu với hình bên trên).</summary>
+        Private Sub AddLooks(c As PvCtl, isOld As Boolean)
+            For Each nm As String In New String() {"Caption", "Text", "Value", "ForeColor", "BackColor", "BackStyle", "Font.Name", "Font.Size", "Font.Bold", "Visible", "Enabled"}
+                Dim v As String = Nothing
+                If Not c.Props.TryGetValue(nm, v) Then Continue For
+                If (nm = "Text" OrElse nm = "Value") AndAlso (v = """""" OrElse v = "") Then Continue For
+                If nm = "ForeColor" OrElse nm = "BackColor" Then v = v & ColorNote(v)
+                AddRow(c.Path, c.Kind, nm, If(isOld, v, "—"), If(isOld, "—", v))
+            Next
+        End Sub
+
+        Private Shared Function ColorNote(v As String) As String
+            If v Is Nothing OrElse Not v.StartsWith("&H", StringComparison.OrdinalIgnoreCase) Then Return ""
+            Dim d As String = v.Trim("&"c).Substring(1)
+            If d.Length > 0 AndAlso (d(0) = "8"c OrElse d(0) = "S"c) AndAlso d.Length >= 8 Then Return " (" & Loc.T("màu hệ thống") & ")"
+            Dim c As Color = PvDraw.VbColor(v, Color.Empty)
+            If c.IsEmpty Then Return ""
+            Return " (#" & c.R.ToString("X2") & c.G.ToString("X2") & c.B.ToString("X2") & ")"
         End Function
 
         Private Sub AddRow(path As String, kind As String, prop As String, a As String, b As String)

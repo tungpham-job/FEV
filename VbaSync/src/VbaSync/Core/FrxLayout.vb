@@ -1535,6 +1535,8 @@ Namespace Core
             For Each p As FrxProp In c.Props
                 sb.Append("    ").Append(p.Name).Append(" = ").Append(p.Value).Append(vbCrLf)
             Next
+            ' Thứ tự xếp lớp (sau ra trước, theo thứ tự site trong .frx): danh sách con được xuất theo tên nên Preview cần dòng này để vẽ đúng lớp trên/dưới
+            If c.Children.Count >= 2 Then sb.Append("    ZOrder = ").Append(String.Join(", ", c.Children.Select(Function(k) k.Name))).Append(vbCrLf)
             sb.Append(vbCrLf)
             Dim kids As New List(Of FrxCtl)(c.Children)
             kids.Sort(Function(a, b) String.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase))
