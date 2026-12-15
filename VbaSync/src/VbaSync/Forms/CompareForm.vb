@@ -178,6 +178,8 @@ Namespace Forms
         Private Function BuildTopBar() As Control
             Dim t As TableLayoutPanel = NewTable(3)
             t.Margin = New Padding(0, 0, 0, 8)
+            t.RowCount = 2
+            t.RowStyles.Add(New RowStyle(SizeType.AutoSize))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
             t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
@@ -205,11 +207,16 @@ Namespace Forms
             Next
             Dim navH As Integer = _btnFirst.Height
             _lblHunk.Margin = New Padding(6, Math.Max(0, (navH - _lblHunk.GetPreferredSize(Size.Empty).Height) \ 2), 0, 0)
-            _chkOnly.Margin = New Padding(64, Math.Max(0, (navH - _chkOnly.GetPreferredSize(Size.Empty).Height) \ 2), 0, 0)
+            _chkOnly.Margin = New Padding(0, Math.Max(0, (navH - _chkOnly.GetPreferredSize(Size.Empty).Height) \ 2), 0, 0)
             left.Controls.Add(_lblHunk)
-            left.Controls.Add(_chkOnly)
             _dropLang = New DropBox() With {.Size = New Size(210, navH), .Font = New Font(Loc.FontName, 9.75F), .Margin = New Padding(16, 0, 0, 0)}
-            left.Controls.Add(_dropLang)
+            ' Nhóm Ẩn dòng giống nhau + ô ngôn ngữ: cùng hàng với nút điều hướng khi đủ rộng, không đủ thì xuống hàng hai (căn trái)
+            _grpOpts = NewFlow(AnchorStyles.Left)
+            _grpOpts.Margin = New Padding(64, 0, 0, 0)
+            _grpOpts.Controls.Add(_chkOnly)
+            _grpOpts.Controls.Add(_dropLang)
+            left.Controls.Add(_grpOpts)
+            _topLeft = left
 
             Dim right As FlowLayoutPanel = NewFlow(AnchorStyles.Right)
             _btnRefresh = NewButton("Làm mới (F5)", ButtonKind.Outline, True, "↻")
@@ -224,6 +231,10 @@ Namespace Forms
             _btnPreview = NewButton("Preview", ButtonKind.Outline, True)
             _btnPreview.Margin = New Padding(0, 0, 16, 0)
             _btnPreview.Enabled = False
+            ' Preview và Xuất HTML cùng chiều rộng
+            Dim actW As Integer = Math.Max(_btnPreview.Width, _btnExport.Width)
+            _btnPreview.Width = actW
+            _btnExport.Width = actW
             AddHandler _btnPreview.Click, Sub() ShowPreviewOfCurrent()
             right.Controls.Add(_btnPreview)
             right.Controls.Add(_btnExport)
@@ -236,6 +247,12 @@ Namespace Forms
 
             t.Controls.Add(left, 0, 0)
             t.Controls.Add(right, 2, 0)
+            _topTable = t
+            _topRight = right
+            AddHandler SizeChanged, Sub() UpdateTopBarLayout()
+            ' Chữ "File n / m" và "n / m" đổi độ dài thì kiểm tra lại có đủ chỗ cho cùng một hàng không
+            AddHandler _lblPos.TextChanged, Sub() UpdateTopBarLayout()
+            AddHandler _lblHunk.TextChanged, Sub() UpdateTopBarLayout()
 
             AddHandler _btnFirst.Click, Sub() _view.GoFirst()
             AddHandler _btnPrev.Click, Sub() _view.GoPrev()
@@ -249,6 +266,38 @@ Namespace Forms
             AddHandler _btnNextFile.Click, Sub() MoveFile(1)
             Return t
         End Function
+
+        Private _grpOpts As FlowLayoutPanel
+        Private _topLeft As FlowLayoutPanel
+        Private _topRight As FlowLayoutPanel
+        Private _topTable As TableLayoutPanel
+        Private _optsBelow As Boolean = False
+
+        ''' <summary>Thanh trên: nhóm Ẩn dòng giống nhau + ô ngôn ngữ nằm cùng hàng khi đủ rộng, không đủ thì xuống hàng hai căn trái (không để che các nút).</summary>
+        Private Sub UpdateTopBarLayout()
+            If _topTable Is Nothing OrElse _grpOpts Is Nothing OrElse _topRight Is Nothing Then Return
+            Dim navW As Integer = 0
+            For Each c As Control In _topLeft.Controls
+                If c IsNot _grpOpts Then navW += c.GetPreferredSize(Size.Empty).Width + c.Margin.Horizontal
+            Next
+            Dim need As Integer = navW + 64 + _grpOpts.GetPreferredSize(Size.Empty).Width + _topRight.GetPreferredSize(Size.Empty).Width + 16
+            Dim avail As Integer = ClientSize.Width - Padding.Horizontal
+            Dim below As Boolean = avail < need
+            If below = _optsBelow AndAlso _grpOpts.Parent IsNot Nothing Then Return
+            _optsBelow = below
+            _topTable.SuspendLayout()
+            If below Then
+                _topLeft.Controls.Remove(_grpOpts)
+                _grpOpts.Margin = New Padding(0, 8, 0, 0)
+                _topTable.Controls.Add(_grpOpts, 0, 1)
+                _topTable.SetColumnSpan(_grpOpts, 3)
+            Else
+                _topTable.Controls.Remove(_grpOpts)
+                _grpOpts.Margin = New Padding(64, 0, 0, 0)
+                _topLeft.Controls.Add(_grpOpts)
+            End If
+            _topTable.ResumeLayout(True)
+        End Sub
 
         Private _chkSpace As CheckBox
         Private _chkCase As CheckBox
