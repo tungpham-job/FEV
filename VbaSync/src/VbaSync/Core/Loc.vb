@@ -702,6 +702,7 @@ Namespace Core
             Add("Control thêm", "追加コントロール")
             Add("Control xóa", "削除コントロール")
             Add("Control sửa", "変更コントロール")
+            Add("Đối tượng không tồn tại", "オブジェクトが存在しません")
             Add("{b2}Control thêm  {b3}Control xóa  {b1}Control sửa  {or}Khung cam: đang chọn (bấm control hoặc dòng bảng)", "{b2}追加  {b3}削除  {b1}変更  {or}オレンジ枠: 選択中（コントロールまたは表の行をクリック）")
             Add("cuối", "末尾")
             Add("Trong file", "ファイル内")

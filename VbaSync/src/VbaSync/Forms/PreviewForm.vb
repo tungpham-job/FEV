@@ -747,6 +747,8 @@ Namespace Forms
         Private Sub ShowLayout()
             ' Danh sách control cho từng bên: trạng thái so với bên kia
             Dim tips As Dictionary(Of String, Tuple(Of Integer, List(Of String))) = BuildTips()
+            Dim sideA As Dictionary(Of String, List(Of String)) = BuildSideTips(True)
+            Dim sideB As Dictionary(Of String, List(Of String)) = BuildSideTips(False)
             For Each pair In {Tuple.Create(_canvA, _ctlsA, _ctlsB, _formA), Tuple.Create(_canvB, _ctlsB, _ctlsA, _formB)}
                 Dim cv As PvFormCanvas = pair.Item1
                 Dim own As List(Of PvCtl) = pair.Item2
@@ -763,9 +765,13 @@ Namespace Forms
                     Dim lbl As String = If(c.Props.ContainsKey("Caption"), Unquote(c.Props("Caption")), c.Name)
                     Dim tp As Tuple(Of Integer, List(Of String)) = Nothing
                     tips.TryGetValue(c.Path, tp)
+                    Dim sd As List(Of String) = Nothing
+                    If cv.IsOld Then sideA.TryGetValue(c.Path, sd) Else sideB.TryGetValue(c.Path, sd)
                     cv.Items.Add(New PvItem With {.Path = c.Path, .Rect = c.Rect, .Label = lbl, .TypeName = c.Kind, .State = st, .Name = c.Name, .Props = c.Props,
-                                                  .Tip = If(tp Is Nothing, Nothing, tp.Item2), .TipState = If(tp Is Nothing, 0, tp.Item1)})
+                                                  .Tip = If(tp Is Nothing, Nothing, tp.Item2), .TipState = If(tp Is Nothing, 0, tp.Item1), .TipSide = sd})
                 Next
+                ' Control chỉ có ở bên kia: bên này chỉ báo "Đối tượng không tồn tại"
+                cv.Missing = oth.Where(Function(x) x.Kind <> "Form" AndAlso x.HasRect AndAlso Not own.Any(Function(y) y.Path = x.Path)).Select(Function(x) New PvItem With {.Path = x.Path, .Rect = x.Rect, .Name = x.Name, .TypeName = x.Kind}).ToList()
                 If cv.IsOld Then
                     cv.Peers = _ctlsB.Where(Function(x) x.Kind <> "Form" AndAlso x.HasRect).Select(Function(x) New PvItem With {.Path = x.Path, .Rect = x.Rect, .Label = x.Name, .Name = x.Name, .TypeName = x.Kind,
                         .Tip = If(tips.ContainsKey(x.Path), tips(x.Path).Item2, Nothing), .TipState = If(tips.ContainsKey(x.Path), tips(x.Path).Item1, 0)}).ToList()
@@ -879,6 +885,37 @@ Namespace Forms
                     ln.Add("… +" & more)
                 End If
                 res(c.Path) = Tuple.Create(st, ln)
+            Next
+            Return res
+        End Function
+
+        ''' <summary>Control sửa: các thuộc tính khác nhau, mỗi dòng chỉ mang giá trị của chính một bên (isOld = bên Cũ).</summary>
+        Private Function BuildSideTips(isOld As Boolean) As Dictionary(Of String, List(Of String))
+            Dim res As New Dictionary(Of String, List(Of String))(StringComparer.Ordinal)
+            For Each a As PvCtl In _ctlsA
+                If a.Kind = "Form" Then Continue For
+                Dim b As PvCtl = _ctlsB.FirstOrDefault(Function(x) x.Path = a.Path)
+                If b Is Nothing OrElse a.SameAs(b) Then Continue For
+                Dim names As New List(Of String)(a.Order)
+                For Each nm As String In b.Order
+                    If Not names.Contains(nm) Then names.Add(nm)
+                Next
+                Dim ln As New List(Of String)
+                For Each nm As String In names
+                    Dim va As String = Nothing
+                    Dim vb As String = Nothing
+                    a.Props.TryGetValue(nm, va)
+                    b.Props.TryGetValue(nm, vb)
+                    If va = vb Then Continue For
+                    Dim v As String = If(isOld, va, vb)
+                    ln.Add(Loc.T(nm) & ": " & If(v Is Nothing, "—", ColorText(nm, v)))
+                Next
+                If ln.Count > 9 Then
+                    Dim more As Integer = ln.Count - 8
+                    ln = ln.Take(8).ToList()
+                    ln.Add("… +" & more)
+                End If
+                res(a.Path) = ln
             Next
             Return res
         End Function
@@ -1397,6 +1434,8 @@ Namespace Forms
         ''' <summary>Chú thích nổi khi control được chọn: tiêu đề (theo TipState) và các dòng "Thuộc tính: Cũ → Mới".</summary>
         Public Tip As List(Of String)
         Public TipState As Integer
+        ''' <summary>Control sửa: chỉ các thuộc tính khác nhau, với giá trị của chính bên này (dùng ở chế độ hai cửa sổ).</summary>
+        Public TipSide As List(Of String)
     End Class
 
     ''' <summary>Lưới giống Excel quanh một ô: chữ cột/hàng, giá trị hoặc công thức, ô khác viền màu (xanh sửa, lục thêm, đỏ xóa).</summary>
@@ -1534,6 +1573,8 @@ Namespace Forms
         Public FormBack As Color = SystemColors.Control
         Public ReadOnly Items As New List(Of PvItem)
         Public Peers As List(Of PvItem)
+        ''' <summary>Control chỉ có ở bên kia (bên này không có): chọn thì chỉ báo "Đối tượng không tồn tại".</summary>
+        Public Missing As New List(Of PvItem)
         Public SelectedPath As String = ""
         Public Event SelectionChanged As EventHandler
 
@@ -1630,6 +1671,21 @@ Namespace Forms
                 End If
                 ' control đang chọn
                 Dim sel As PvItem = Items.FirstOrDefault(Function(x) x.Path = SelectedPath)
+                If Not Overlay AndAlso sel Is Nothing Then
+                    ' Hai cửa sổ: bên không có control chỉ báo không tồn tại, không lặp lại nội dung của bên kia
+                    Dim miss As PvItem = Missing.FirstOrDefault(Function(x) x.Path = SelectedPath)
+                    If miss IsNot Nothing Then
+                        Dim mrc As Rectangle = R(miss.Rect, s, ox, oy)
+                        Using p As New Pen(ColorTranslator.FromHtml("#F59E0B"), 2)
+                            p.DashStyle = Drawing2D.DashStyle.Dash
+                            Dim fr As Rectangle = mrc
+                            fr.Inflate(2, 2)
+                            g.DrawRectangle(p, fr)
+                        End Using
+                        DrawMissingTag(g, f, mrc)
+                    End If
+                    Return
+                End If
                 If sel Is Nothing AndAlso Peers IsNot Nothing Then sel = Peers.FirstOrDefault(Function(x) x.Path = SelectedPath)
                 If sel IsNot Nothing Then
                     Using p As New Pen(ColorTranslator.FromHtml("#F59E0B"), 3)
@@ -1642,19 +1698,44 @@ Namespace Forms
             End Using
         End Sub
 
-        ''' <summary>Chú thích nổi cạnh control đang chọn nếu control khác nhau giữa Cũ và Mới.</summary>
+        ''' <summary>Nhãn nhỏ nét đứt cạnh vị trí control không có ở bên này.</summary>
+        Private Sub DrawMissingTag(g As Graphics, f As Font, rc As Rectangle)
+            Dim txt As String = "⊘ " & Loc.T("Đối tượng không tồn tại")
+            Dim sz As Size = TextRenderer.MeasureText(g, txt, f, Size.Empty, TextFormatFlags.NoPrefix)
+            Dim w As Integer = sz.Width + 12
+            Dim h As Integer = sz.Height + 4
+            Dim x As Integer = Math.Max(4, Math.Min(rc.Left, Width - w - 4))
+            Dim y As Integer = rc.Bottom + 8
+            If y + h > Height - 4 Then y = Math.Max(4, rc.Top - h - 8)
+            Dim box As New Rectangle(x, y, w, h)
+            Using b As New SolidBrush(Palette.Surface)
+                g.FillRectangle(b, box)
+            End Using
+            Using p As New Pen(Palette.BtnBorder)
+                p.DashStyle = Drawing2D.DashStyle.Dash
+                g.DrawRectangle(p, box)
+            End Using
+            TextRenderer.DrawText(g, txt, f, box, Palette.Ink, TextFormatFlags.NoPrefix Or TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+        End Sub
+
+        ''' <summary>Chú thích nổi cạnh control đang chọn nếu control khác nhau giữa Cũ và Mới. Hai cửa sổ: control sửa chỉ hiện thuộc tính của chính bên này.</summary>
         Private Sub DrawCallout(g As Graphics, f As Font, it As PvItem, rc As Rectangle)
             If it.Tip Is Nothing OrElse it.Tip.Count = 0 OrElse it.TipState = 0 Then Return
             Dim head As String = Loc.T(If(it.TipState = 2, "Control thêm", If(it.TipState = 3, "Control xóa", "Control sửa"))) & " · " & it.Name
+            Dim lines As List(Of String) = it.Tip
+            If Not Overlay AndAlso it.TipState = 1 AndAlso it.TipSide IsNot Nothing AndAlso it.TipSide.Count > 0 Then
+                lines = it.TipSide
+                head &= " (" & Loc.T(If(IsOld, "Cũ", "Mới")) & ")"
+            End If
             Dim sc As Color = PvCellGrid.StateColor(it.TipState)
             Using bf As New Font(f, FontStyle.Bold)
                 Dim w As Integer = TextRenderer.MeasureText(g, head, bf, Size.Empty, TextFormatFlags.NoPrefix).Width
-                For Each ln As String In it.Tip
+                For Each ln As String In lines
                     w = Math.Max(w, TextRenderer.MeasureText(g, ln, f, Size.Empty, TextFormatFlags.NoPrefix).Width)
                 Next
                 w = Math.Min(w + 16, Math.Max(120, Width - 8))
                 Dim lh As Integer = TextRenderer.MeasureText(g, "Ag", f).Height + 1
-                Dim h As Integer = lh * (it.Tip.Count + 1) + 12
+                Dim h As Integer = lh * (lines.Count + 1) + 12
                 Dim x As Integer = Math.Max(4, Math.Min(rc.Left, Width - w - 4))
                 Dim y As Integer = rc.Bottom + 8
                 If y + h > Height - 4 Then y = Math.Max(4, rc.Top - h - 8)
@@ -1667,7 +1748,7 @@ Namespace Forms
                 End Using
                 TextRenderer.DrawText(g, head, bf, New Rectangle(x + 6, y + 5, w - 8, lh), sc, TextFormatFlags.NoPrefix Or TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine)
                 Dim yy As Integer = y + 5 + lh
-                For Each ln As String In it.Tip
+                For Each ln As String In lines
                     TextRenderer.DrawText(g, ln, f, New Rectangle(x + 6, yy, w - 8, lh), Palette.Ink, TextFormatFlags.NoPrefix Or TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine)
                     yy += lh
                 Next
