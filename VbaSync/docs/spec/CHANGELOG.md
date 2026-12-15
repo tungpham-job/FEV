@@ -194,3 +194,10 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 
 ### v1.35.3 - Preview: phím Esc đóng cửa sổ
 - PreviewForm.ProcessCmdKey bắt Esc để đóng. Chưa kiểm chứng: Esc khi con trỏ đang ở hộp văn bản/danh sách bên trong Preview (vẫn đóng cửa sổ).
+
+### v1.36.0 - Preview: rà soát và viết lại ghi chú dưới cửa sổ, cửa sổ tự cao thêm
+- Ghi chú dưới Preview đổi từ `Label` sang `PvNoteBox` (Forms/PreviewNote.vb): mỗi ý một dòng (`vbLf`), tự xuống dòng khi hết chỗ, mã `{hat} {lv} {dr} {tri} {or} {dash} {bold} {b1} {b2} {b3}` vẽ thành ô màu mẫu (sọc khóa, chấm lục, chấm đỏ, góc xanh dương, viền cam, nét đứt, đường đậm, màu sửa/thêm/xóa).
+- Câu chữ rút gọn và tách ý cho mọi loại Preview (Ô, Định dạng, Đối tượng, UserForm, Thẻ, Danh sách sheet), kèm bản Nhật trong Loc.vb; 10 câu cũ bị thay đã xóa khỏi Loc.vb.
+- Sửa sai màu trong ghi chú cũ: màu "đổi" là xanh dương (không phải vàng), "thêm" là xanh lục.
+- Ghi chú hơn 2 dòng thì `PreviewForm.AdjustNote` nâng chiều cao khung dưới và cửa sổ đúng phần thiếu (mỗi dòng 16 px), không vượt vùng làm việc của màn hình; ghi chú ngắn lại thì cửa sổ thu về. Không đổi cỡ khi cửa sổ đang phóng to.
+- Chưa kiểm chứng: bản Nhật khi đủ 5 dòng ghi chú (bảo vệ + khung nhìn + điều kiện), màn hình độ phân giải thấp khi ghi chú bị giới hạn bởi chiều cao màn hình (phần thừa bị cắt), cửa sổ bị kéo nhỏ hẹp làm ghi chú xuống dòng nhiều.

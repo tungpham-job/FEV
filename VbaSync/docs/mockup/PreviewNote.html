@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Mockup: ghi chú dưới Preview</title>
+<style>
+body{font-family:"Segoe UI","Yu Gothic UI",sans-serif;background:#e9ecea;margin:0;padding:24px;color:#222}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:28px 0 8px}
+p.s{color:#555;margin:0 0 14px;font-size:13px}
+.row{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.col{flex:1;min-width:470px}
+.cap{font-size:12px;font-weight:600;margin-bottom:6px}
+.cap.bad{color:#b3261e}.cap.ok{color:#1b7a4a}
+.win{background:#f3f4f3;border:1px solid #9aa;border-radius:6px;box-shadow:0 4px 14px #0003;width:470px;overflow:hidden}
+.tb{background:#fff;padding:5px 10px;font-size:12px;border-bottom:1px solid #ccc}
+.opts{display:flex;gap:12px;font-size:11px;padding:6px 10px;justify-content:flex-end;color:#333}
+.pane{margin:0 10px;display:flex;gap:8px}
+.g{flex:1;background:#fff;height:120px;border:1px solid #ccd;position:relative;
+ background-image:linear-gradient(#dde 1px,transparent 1px),linear-gradient(90deg,#dde 1px,transparent 1px);background-size:40px 24px}
+.g i{position:absolute;width:8px;height:8px;background:#1b9a55;left:42px;top:28px}
+.g b{position:absolute;left:41px;top:51px;width:78px;height:23px;background:repeating-linear-gradient(135deg,#bbb 0 1px,transparent 1px 4px)}
+.list{margin:8px 10px;border:1px solid #ccc;background:#fff;height:46px;font-size:11px;padding:3px 6px;color:#555}
+.bot{padding:6px 10px 8px;display:flex;gap:10px;align-items:flex-start}
+.note{flex:1;font-size:10.5px;line-height:1.35;color:#444}
+.note.cut{height:29px;overflow:hidden;border-bottom:2px dashed #e33}
+.note div{margin-bottom:2px}
+.btns{display:flex;gap:6px}.btn{border:1px solid #bbb;background:#fff;border-radius:5px;font-size:11px;padding:4px 10px}.btn.g2{background:#1b7a4a;color:#fff;border-color:#1b7a4a}
+.sw{display:inline-block;width:9px;height:9px;vertical-align:-1px;margin-right:3px}
+.sw.hat{background:repeating-linear-gradient(135deg,#777 0 1px,#fff 1px 3px);border:1px solid #aaa}
+.sw.lv{background:#1b9a55}.sw.dr{background:#d03030}
+.sw.tri{width:0;height:0;background:none;border-top:9px solid #3b82f6;border-left:9px solid transparent}
+.sw.or{border:2px solid #f59e0b;width:7px;height:7px}
+.sw.dash{border:2px dashed #2f6fd0;width:7px;height:7px}
+.sw.bold{border-left:3px solid #333;width:0;height:10px}
+.grow{background:#fff7d6;border:1px dashed #d9a400;font-size:11px;padding:3px 10px;color:#8a6a00}
+table{border-collapse:collapse;font-size:12px;background:#fff;margin-top:10px}
+td,th{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}th{background:#eef}
+code{background:#eee;padding:0 3px;border-radius:3px}
+</style></head><body>
+<h1>Ghi chú dưới Preview: ngắn gọn, đủ ý, cửa sổ tự cao thêm</h1>
+<p class="s">Mockup hướng xử lý (chưa code). Hiện chỉ hiện 2 dòng nên câu thứ ba về bảo vệ ô bị cắt mất.</p>
+
+<div class="row">
+ <div class="col">
+  <div class="cap bad">Hiện tại: cắt ở dòng 2, mất phần "chấm lục = mở khóa, chấm đỏ = ẩn công thức"</div>
+  <div class="win">
+   <div class="tb">Preview · [Sheet] 壁掛形 · Định dạng</div>
+   <div class="opts"><span>☐ Hiện địa chỉ ô</span><span>☑ Hiện bảo vệ ô</span><span>☐ Khoanh dữ liệu sai</span></div>
+   <div class="pane"><div class="g"><b></b><i></i></div><div class="g"><b></b><i></i></div></div>
+   <div class="list">sheetProtection(objects=1, scenarios=1, sheet=1)</div>
+   <div class="bot"><div class="note cut">Chữ trong ô là giá trị lưu trong file đã áp định dạng số (ngày đặc biệt, phân số gần đúng), không tính lại công thức; màu theme từ file; góc xanh: định dạng khác bên kia; viền cam: vùng đang xem · Bảo vệ: sọc = khóa,</div>
+    <div class="btns"><span class="btn">‹ Trước</span><span class="btn">Sau ›</span><span class="btn g2">Đóng</span></div></div>
+  </div>
+ </div>
+
+ <div class="col">
+  <div class="cap ok">Đề xuất: mỗi ý một dòng ngắn, có ô màu mẫu; cửa sổ tự cao thêm</div>
+  <div class="win">
+   <div class="tb">Preview · [Sheet] 壁掛形 · Định dạng</div>
+   <div class="opts"><span>☐ Hiện địa chỉ ô</span><span>☑ Hiện bảo vệ ô</span><span>☐ Khoanh dữ liệu sai</span></div>
+   <div class="pane"><div class="g"><b></b><i></i></div><div class="g"><b></b><i></i></div></div>
+   <div class="list">sheetProtection(objects=1, scenarios=1, sheet=1)</div>
+   <div class="grow">↕ Cửa sổ cao thêm 2 dòng (tối đa bằng vùng làm việc của màn hình)</div>
+   <div class="bot"><div class="note">
+     <div>Chữ trong ô là giá trị đã lưu, áp định dạng số; không tính lại công thức.</div>
+     <div><span class="sw tri"></span>Góc xanh dương: khác bên kia &nbsp; <span class="sw or"></span>Viền cam: vùng đang xem</div>
+     <div><b>Bảo vệ:</b> <span class="sw hat"></span>sọc = khóa &nbsp; <span class="sw lv"></span>chấm xanh lục = mở khóa &nbsp; <span class="sw dr"></span>chấm đỏ = ẩn công thức</div>
+    </div>
+    <div class="btns"><span class="btn">‹ Trước</span><span class="btn">Sau ›</span><span class="btn g2">Đóng</span></div></div>
+  </div>
+ </div>
+</div>
+
+<h2>Câu ghi chú rút gọn (bản Việt; bản Nhật sẽ thêm vào Loc.vb tương ứng)</h2>
+<table>
+<tr><th>Nhóm</th><th>Hiện tại</th><th>Đề xuất</th></tr>
+<tr><td>Mục Định dạng, có giá trị ô</td><td>Chữ trong ô là giá trị lưu trong file đã áp định dạng số (ngày đặc biệt, phân số gần đúng), không tính lại công thức; màu theme từ file; góc xanh: định dạng khác bên kia; viền cam: vùng đang xem</td><td>Chữ trong ô là giá trị đã lưu, áp định dạng số; không tính lại công thức.<br>Góc xanh dương: khác bên kia · Viền cam: vùng đang xem</td></tr>
+<tr><td>Mục Định dạng, không có giá trị</td><td>Chữ trong ô là địa chỉ ô; màu theme lấy từ file; góc xanh là ô có định dạng khác bên kia; viền cam là vùng của dòng đang xem</td><td>Chữ trong ô là địa chỉ ô.<br>Góc xanh dương: khác bên kia · Viền cam: vùng đang xem</td></tr>
+<tr><td>Hiện bảo vệ ô</td><td>Bảo vệ: sọc = khóa, chấm lục = mở khóa, chấm đỏ = ẩn công thức</td><td>Bảo vệ: sọc = khóa · chấm xanh lục = mở khóa · chấm đỏ = ẩn công thức</td></tr>
+<tr><td>Hiện in ấn và khung nhìn</td><td>Khung nhìn: đậm = cố định, nét đứt = vùng in/ngắt trang, mờ = ngoài vùng in</td><td>Đường đậm: cố định hàng/cột · Nét đứt: vùng in, ngắt trang · Mờ: ngoài vùng in</td></tr>
+<tr><td>Có định dạng có điều kiện</td><td>Định dạng có điều kiện áp lên giá trị lưu (chưa vẽ bộ biểu tượng)</td><td>Định dạng có điều kiện tính trên giá trị đã lưu; chưa vẽ bộ biểu tượng</td></tr>
+</table>
+
+<h2>Cách xử lý</h2>
+<ol style="font-size:13px;line-height:1.6">
+<li><b>Mỗi ý một dòng</b>: ghi chú chia thành các dòng riêng (chữ trong ô · ký hiệu chung · bảo vệ · khung nhìn · điều kiện). Chỉ hiện dòng liên quan tới ô tick đang bật.</li>
+<li><b>Ô màu mẫu</b> trước ký hiệu (sọc, chấm lục, chấm đỏ, tam giác xanh dương, viền cam, nét đứt) để khỏi nhầm "xanh dương" với "xanh lục".</li>
+<li><b>Cửa sổ tự cao thêm</b>: tính số dòng ghi chú thật sự cần; nếu hơn 2 dòng thì tăng chiều cao cửa sổ đúng phần thiếu (mỗi dòng khoảng 15 px). Không vượt vùng làm việc màn hình; nếu vượt thì cho ghi chú cuộn. Khi bỏ tick, cửa sổ thu về chiều cao cũ nếu người dùng chưa tự kéo.</li>
+<li>Áp dụng cho mọi loại Preview (ô, định dạng, đối tượng, UserForm, sheet, tên vùng), không chỉ mục Định dạng.</li>
+</ol>
+<p class="s">Chưa kiểm chứng: chiều cao cần thêm khi bản Nhật (chữ cao hơn) hoặc màn hình độ phân giải thấp.</p>
+</body></html>

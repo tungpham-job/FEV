@@ -225,3 +225,4 @@ Chưa tự test được (lý do):
 - [ ] v1.35.1: Compare: kéo thanh cuộn ngang bên trái chỉ cuộn khung Cũ, bên phải chỉ cuộn khung Mới; Shift+lăn chuột, phím ←/→, Find, bôi chọn chữ vẫn đúng vị trí ở cả hai khung.
 - [ ] v1.35.2: build.bat không còn cảnh báo BC40004; Preview mục Đối tượng vẫn viền đúng hình đang xem.
 - [ ] v1.35.3: mở Preview, bấm Esc thì cửa sổ Preview đóng, cửa sổ Compare phía sau vẫn mở.
+- [ ] v1.36.0: Preview mọi loại: ghi chú ngắn, mỗi ý một dòng, có ô màu mẫu đúng với màu trên lưới; bật Hiện bảo vệ ô + Hiện in ấn và khung nhìn thì cửa sổ cao thêm và đủ chữ, bỏ tick thì thu lại; bản Nhật không bị cắt.

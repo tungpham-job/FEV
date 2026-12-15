@@ -75,7 +75,8 @@ Namespace Forms
         Private _btnClose As RoundButton
         Private _chkFormula As CheckBox
         Private _chkOverlay As CheckBox
-        Private _note As Label
+        Private _note As PvNoteBox
+        Private _bottom As Panel
         Private _loading As Boolean
 
         Public Sub New(typeName As String, entryName As String, textA As String, textB As String,
@@ -377,10 +378,10 @@ Namespace Forms
             _btnClose.Location = New Point(bottom.Width - _btnClose.Width, 6) : _btnClose.Anchor = AnchorStyles.Top Or AnchorStyles.Right
             _btnNext.Location = New Point(_btnClose.Left - _btnNext.Width - 8, 6) : _btnNext.Anchor = AnchorStyles.Top Or AnchorStyles.Right
             _btnPrev.Location = New Point(_btnNext.Left - _btnPrev.Width - 8, 6) : _btnPrev.Anchor = AnchorStyles.Top Or AnchorStyles.Right
-            _note = NewLabel("", Palette.Muted)
-            _note.Font = New Font(Loc.FontName, 9.0F)
-            _note.Location = New Point(0, 14)
-            _note.MaximumSize = New Size(610, 0)
+            _bottom = bottom
+            _note = New PvNoteBox()
+            _note.Location = New Point(0, 6)
+            AddHandler _note.TextChanged, Sub() AdjustNote()
             bottom.Controls.AddRange(New Control() {_note, _btnPrev, _btnNext, _btnClose})
             AddHandler _btnClose.Click, Sub() Close()
             AddHandler _btnNext.Click, Sub() MoveIndex(1)
@@ -618,15 +619,36 @@ Namespace Forms
                 _list.Items.Add(New ListViewItem(New String() {ColName(kc) & kr, CellText(a), CellText(b), Loc.T(kind)}))
             Next
             FitCols(_list, 1, 4, 4, 1)
-            _note.Text = Loc.T("Giá trị tính sẵn lưu trong file; Preview không tính lại công thức") & NoteExtra()
+            _note.Text = Loc.T("Giá trị tính sẵn lưu trong file; Preview không tính lại công thức") & If(_cellFmt, vbLf & Loc.T("{b1}Ô sửa  {b2}Ô thêm  {b3}Ô xóa  {or}Viền cam: ô đang xem"), "") & NoteExtra()
+        End Sub
+
+        Private Const BottomBaseH As Integer = 44
+
+        ' Ghi chú dài hơn 2 dòng thì nâng chiều cao khung dưới và cả cửa sổ lên đúng phần thiếu
+        Private Sub AdjustNote()
+            If _note Is Nothing OrElse _bottom Is Nothing OrElse _btnPrev Is Nothing Then Return
+            Dim w As Integer = ClientSize.Width - Padding.Horizontal - (_btnClose.Width + _btnNext.Width + _btnPrev.Width + 36)
+            Dim need As Integer = _note.NeededHeight(w)
+            _note.SetBounds(0, 6, Math.Max(60, w), need)
+            Dim want As Integer = Math.Max(BottomBaseH, need + 14)
+            Dim delta As Integer = want - _bottom.Height
+            If delta = 0 Then Return
+            _bottom.Height = want
+            If WindowState <> FormWindowState.Normal Then Return
+            Dim wa As Rectangle = If(IsHandleCreated AndAlso Visible, Screen.FromControl(Me).WorkingArea, Screen.PrimaryScreen.WorkingArea)
+            Dim chrome As Integer = Height - ClientSize.Height
+            Dim newClientH As Integer = ClientSize.Height + delta
+            If delta > 0 Then newClientH = Math.Min(newClientH, wa.Height - chrome - 8)
+            ClientSize = New Size(ClientSize.Width, Math.Max(MinimumSize.Height - chrome, newClientH))
+            If IsHandleCreated AndAlso Visible AndAlso Bottom > wa.Bottom Then Top = Math.Max(wa.Top, wa.Bottom - Height)
         End Sub
 
         ''' <summary>Câu ghi chú thêm: định dạng có điều kiện đã áp / chú giải bảo vệ ô.</summary>
         Private Function NoteExtra() As String
             Dim s As String = ""
-            If (_condA IsNot Nothing AndAlso _condA.HasRules) OrElse (_condB IsNot Nothing AndAlso _condB.HasRules) Then s &= " · " & Loc.T("Định dạng có điều kiện áp lên giá trị lưu (chưa vẽ bộ biểu tượng)")
-            If _chkProt IsNot Nothing AndAlso _chkProt.Checked Then s &= " · " & Loc.T("Bảo vệ: sọc = khóa, chấm lục = mở khóa, chấm đỏ = ẩn công thức")
-            If _chkView IsNot Nothing AndAlso _chkView.Checked Then s &= " · " & Loc.T("Khung nhìn: đậm = cố định, nét đứt = vùng in/ngắt trang, mờ = ngoài vùng in")
+            If (_condA IsNot Nothing AndAlso _condA.HasRules) OrElse (_condB IsNot Nothing AndAlso _condB.HasRules) Then s &= vbLf & Loc.T("Định dạng có điều kiện tính trên giá trị đã lưu; chưa vẽ bộ biểu tượng")
+            If _chkProt IsNot Nothing AndAlso _chkProt.Checked Then s &= vbLf & Loc.T("Bảo vệ: {hat}sọc = khóa  {lv}chấm xanh lục = mở khóa  {dr}chấm đỏ = ẩn công thức")
+            If _chkView IsNot Nothing AndAlso _chkView.Checked Then s &= vbLf & Loc.T("Khung nhìn: {bold}đường đậm = cố định  {dash}nét đứt = vùng in, ngắt trang  vùng mờ = ngoài vùng in")
             Return s
         End Function
 
@@ -707,7 +729,7 @@ Namespace Forms
             FitCols(_list, 3, 2, 2, 3, 3)
             Dim sel As String = PathOfRow(CurRow())
             SelectPath(sel, True)
-            _note.Text = Loc.T("Đơn vị điểm (pt) như trong VBE; control vẽ gần giống Windows (ListView, TreeView, ảnh... chỉ là khung giữ chỗ), control ẩn nét chấm")
+            _note.Text = Loc.T("Đơn vị điểm (pt) như trong VBE; control vẽ gần giống Windows") & vbLf & Loc.T("ListView, TreeView, ảnh chỉ là khung giữ chỗ; control ẩn vẽ nét chấm")
             ApplyOverlayMode()
         End Sub
 
@@ -827,7 +849,7 @@ Namespace Forms
             _capA.Text = Loc.T("A · Cũ") & " — " & addr
             _capB.Text = Loc.T("B · Mới") & " — " & addr
             FillPieceTable(rows)
-            _note.Text = If(_valA IsNot Nothing, Loc.T("Chữ trong ô là giá trị lưu trong file đã áp định dạng số (ngày đặc biệt, phân số gần đúng), không tính lại công thức; màu theme từ file; góc xanh: định dạng khác bên kia; viền cam: vùng đang xem"), Loc.T("Chữ trong ô là địa chỉ ô; màu theme lấy từ file; góc xanh là ô có định dạng khác bên kia; viền cam là vùng của dòng đang xem"))
+            _note.Text = If(_valA IsNot Nothing, Loc.T("Chữ trong ô là giá trị đã lưu, áp định dạng số; không tính lại công thức"), Loc.T("Chữ trong ô là địa chỉ ô")) & vbLf & Loc.T("{tri}Góc xanh dương: khác bên kia  {or}Viền cam: vùng đang xem")
             _note.Text &= NoteExtra()
         End Sub
 
@@ -888,7 +910,7 @@ Namespace Forms
             _capA.Text = If(ov, Loc.T("Chồng lớp: Cũ nét đỏ đứt, Mới nét xanh liền"), Loc.T("A · Cũ") & If(shA IsNot Nothing, " — " & shA.Name, ""))
             _capB.Text = Loc.T("B · Mới") & If(shB IsNot Nothing, " — " & shB.Name, "")
             FillPieceTable(rows)
-            _note.Text = If(view.IsEmpty, Loc.T("Dòng này không có neo ô để vẽ, chỉ có bảng thành phần"), If(_geomB.IsReal OrElse _geomA.IsReal, Loc.T("Vị trí tính theo độ rộng cột và chiều cao hàng thật của sheet (lấy từ mục Định dạng); hình vẽ theo dạng và màu trong file (dạng đặc biệt, hiệu ứng, chữ nghệ thuật chưa vẽ); ảnh, biểu đồ chỉ là khung giữ chỗ"), Loc.T("Vị trí tính theo cột 64 px, hàng 20 px (chưa theo độ rộng cột thật); hình vẽ theo dạng và màu trong file (dạng đặc biệt, hiệu ứng, chữ nghệ thuật chưa vẽ); ảnh, biểu đồ chỉ là khung giữ chỗ")))
+            _note.Text = If(view.IsEmpty, Loc.T("Dòng này không có neo ô để vẽ, chỉ có bảng thành phần"), If(_geomB.IsReal OrElse _geomA.IsReal, Loc.T("Vị trí theo độ rộng cột, chiều cao hàng thật của sheet"), Loc.T("Vị trí tính theo cột 64 px, hàng 20 px (chưa theo độ rộng cột thật)")) & vbLf & Loc.T("Hình vẽ theo dạng và màu trong file; hiệu ứng, chữ nghệ thuật chưa vẽ; ảnh, biểu đồ là khung giữ chỗ"))
             Dim info As String = ShapeInfo(If(r.NewNo > 0, r.NewText, r.OldText))
             If info.Length > 0 Then _note.Text = info
         End Sub
@@ -987,7 +1009,7 @@ Namespace Forms
                 _list.Items.Add(New ListViewItem(New String() {Loc.T("Nội dung ghi chú"), ca.NoteText, cb.NoteText}))
             End If
             FitCols(_list, 1, 3, 3)
-            _note.Text = Loc.T("Thẻ dựng từ dòng văn bản; xanh là thêm, đỏ là bỏ, vàng là đổi; điều kiện chưa tính trên giá trị ô thật")
+            _note.Text = Loc.T("Thẻ dựng từ dòng văn bản; điều kiện chưa tính trên giá trị ô thật") & vbLf & Loc.T("{b2}Xanh lục: thêm  {b3}Đỏ: bỏ  {b1}Xanh dương: đổi")
         End Sub
 
         ''' <summary>Các sheet đã dời chỗ: những sheet nằm ngoài dãy con tăng dài nhất khi đối chiếu thứ tự hai bên.</summary>
@@ -1062,7 +1084,7 @@ Namespace Forms
                     _list.Items.Add(New ListViewItem(New String() {nm, If(pa.Length > 0, Loc.TData(String.Join(" · ", pa.Skip(1))), none), If(pb.Length > 0, Loc.TData(String.Join(" · ", pb.Skip(1))), none)}))
                 Next
                 FitCols(_list, 2, 3, 3)
-                _note.Text = Loc.T("Thanh tab dựng từ danh sách sheet; xanh là sheet thêm, đỏ là sheet bỏ, vàng là đổi trạng thái hoặc màu tab, ↔ là đổi vị trí so với bên kia")
+                _note.Text = Loc.T("Thanh tab dựng từ danh sách sheet") & vbLf & Loc.T("{b2}Xanh lục: sheet thêm  {b3}Đỏ: sheet bỏ  {b1}Xanh dương: đổi trạng thái hoặc màu tab  ↔ đổi vị trí")
             Else
                 Dim rows As List(Of DiffRow) = CurRows()
                 ShowCardPair(MergeCards(rows, True, AddressOf PvCardBuilder.NameCard), MergeCards(rows, False, AddressOf PvCardBuilder.NameCard))
