@@ -109,6 +109,7 @@ Namespace Hosts
                 Catch ex As HostException
                     Throw
                 Catch ex As Exception
+                    ThrowIfExcelLost(ex)
                     Throw New HostException("Không mở được file bằng Excel (file hỏng, hoặc đặt mật khẩu mở file)." & vbCrLf & ex.Message)
                 End Try
 
@@ -116,6 +117,7 @@ Namespace Hosts
                     proj = wb.VBProject
                     Dim unused As Integer = CInt(proj.Protection)
                 Catch ex As Exception
+                    ThrowIfExcelLost(ex)
                     Throw New HostException(
                         "Chưa cho phép truy cập project VBA từ bên ngoài." & vbCrLf &
                         "Trong Excel: File > Options > Trust Center > Trust Center Settings > Macro Settings, " &
@@ -216,6 +218,7 @@ Namespace Hosts
                     wbs = xl.Workbooks
                     wb = wbs.Open(copyPath, 0, False)
                 Catch ex As Exception
+                    ThrowIfExcelLost(ex)
                     Throw New HostException("Không mở được file bằng Excel (file hỏng, hoặc đặt mật khẩu mở file)." & vbCrLf & ex.Message)
                 End Try
 
@@ -223,6 +226,7 @@ Namespace Hosts
                     proj = wb.VBProject
                     Dim unused As Integer = CInt(proj.Protection)
                 Catch ex As Exception
+                    ThrowIfExcelLost(ex)
                     Throw New HostException(
                         "Chưa cho phép truy cập project VBA từ bên ngoài." & vbCrLf &
                         "Trong Excel: File > Options > Trust Center > Trust Center Settings > Macro Settings, " &
@@ -371,6 +375,15 @@ Namespace Hosts
             Throw New HostException("Nhập sai mật khẩu " & MaxPasswordTries & " lần, đã dừng")
         End Sub
 
+        ''' <summary>Excel bị đóng giữa chừng (tiến trình bị dừng, RPC ngắt) thì báo đúng nguyên nhân, không báo nhầm là chưa bật Trust access.</summary>
+        Friend Shared Sub ThrowIfExcelLost(ex As Exception)
+            Dim ce As COMException = TryCast(ex, COMException)
+            If ce Is Nothing Then Return
+            Select Case CUInt(ce.ErrorCode And &HFFFFFFFFL)
+                Case &H800706BAUI, &H800706BEUI, &H80010108UI, &H80010007UI, &H800706BFUI
+                    Throw New HostException("Excel đã bị đóng giữa chừng (tiến trình Excel bị dừng hoặc mất kết nối)." & vbCrLf & "File gốc không bị thay đổi, hãy thử lại.")
+            End Select
+        End Sub
         ''' <summary>File đang được mở nơi khác (thường là Excel của người dùng) thì không export.</summary>
         Friend Shared Sub CheckNotOpenElsewhere(path As String)
             Try

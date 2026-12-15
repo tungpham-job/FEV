@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>VbaSync - Báo cáo kết quả kiểm tra Excel và CAD (bản nháp để duyệt)</title>
+<style>
+  :root{--g:#1B7A4A;--dk:#143D36;--bg:#EEF1F0;--or:#9A4B00;--bl:#0B5CAD;--rd:#B42318;--tx:#24292F;--mu:#667085}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.55 "Segoe UI","Yu Gothic UI",sans-serif}
+  header{background:var(--dk);color:#fff;padding:22px 40px}
+  header h1{margin:0 0 4px;font-size:22px}
+  header p{margin:0;color:#BFD5CE;font-size:13px}
+  .draft{display:inline-block;background:#FDB022;color:#4A2E00;font-weight:700;font-size:11px;padding:2px 8px;border-radius:10px;margin-left:8px;vertical-align:middle}
+  nav{position:sticky;top:0;background:#fff;border-bottom:1px solid #D0D5DD;padding:8px 40px;display:flex;gap:6px;flex-wrap:wrap;z-index:5}
+  nav a{color:var(--dk);text-decoration:none;font-size:13px;padding:4px 10px;border-radius:14px;background:#F2F4F3}
+  nav a:hover{background:var(--g);color:#fff}
+  main{max-width:1180px;margin:0 auto;padding:24px 40px 60px}
+  section{background:#fff;border-radius:10px;padding:20px 26px;margin-bottom:18px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
+  h2{margin:0 0 12px;font-size:17px;color:var(--dk);border-left:4px solid var(--g);padding-left:10px}
+  h3{margin:16px 0 6px;font-size:14px;color:var(--dk)}
+  table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0}
+  th,td{border:1px solid #E4E7EC;padding:6px 9px;text-align:left;vertical-align:top}
+  th{background:#F2F4F3;font-weight:600;white-space:nowrap}
+  .ok{color:#067647;font-weight:600}.ok:before{content:"● ";}
+  .part{color:#B54708;font-weight:600}.part:before{content:"● ";}
+  .ng{color:var(--rd);font-weight:600}.ng:before{content:"● ";}
+  .na{color:var(--mu)}.na:before{content:"○ ";}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:8px 0}
+  .card{border:1px solid #E4E7EC;border-radius:8px;padding:12px 14px}
+  .card b{display:block;font-size:24px;color:var(--g)}
+  .card.w b{color:#B54708}.card.r b{color:var(--rd)}
+  .card span{color:var(--mu);font-size:12px}
+  .concl{background:#ECFDF3;border:1px solid #ABEFC6;border-radius:8px;padding:12px 16px}
+  ul{margin:6px 0 6px 20px;padding:0}li{margin:3px 0}
+  code{background:#F2F4F3;padding:1px 5px;border-radius:4px;font-size:12px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .note{color:var(--mu);font-size:12px}
+  .tag{font-size:11px;padding:1px 7px;border-radius:9px;color:#fff;font-weight:600}
+  .tx{background:var(--g)}.tc{background:var(--bl)}.tb{background:var(--or)}
+  footer{text-align:center;color:var(--mu);font-size:12px;padding:10px 0 30px}
+</style>
+</head>
+<body>
+<header>
+  <h1>VbaSync: Báo cáo kết quả kiểm tra Excel và CAD (BricsCAD V19)<span class="draft">BẢN NHÁP ĐỂ DUYỆT</span></h1>
+  <p>Ngày thử 2026-12-15 · Thử ở v1.38.0, sửa và thử lại ở v1.38.1 và v1.38.2 · Chỉ thử trên bản sao file · Chi tiết từng mục nằm ở <code>CHECKLIST_Excel.md</code> và <code>CHECKLIST_BricsCAD_V19.md</code></p>
+</header>
+<nav>
+  <a href="#s1">1. Kết luận</a><a href="#s2">2. Môi trường</a><a href="#s3">3. Kết quả theo nhóm</a>
+  <a href="#s4">4. Lỗi đã xử lý</a><a href="#s5">5. Khác đặc tả</a><a href="#s6">6. Chưa kiểm chứng</a><a href="#s7">7. Khuyến nghị</a>
+</nav>
+<main>
+
+<section id="s1">
+  <h2>1. Kết luận</h2>
+  <div class="concl"><b>Dùng được cho đường làm việc chính ở cả Excel và CAD</b>: Export, sửa code bên ngoài, Import (module, class, UserForm, Document), backup và khôi phục, hủy giữa chừng, so sánh và Preview. Không có lỗi nào làm hỏng file gốc.</div>
+  <div class="cards">
+    <div class="card"><b>2</b><span>chế độ đã thử: Excel (<code>.xlsm</code>, <code>.xlam</code>) và CAD (<code>.dvb</code>)</span></div>
+    <div class="card r"><b>4</b><span>lỗi tìm thấy, đã sửa và thử lại đạt (mục 4)</span></div>
+    <div class="card w"><b>~15</b><span>nhóm tình huống chưa kiểm chứng (mục 6)</span></div>
+    <div class="card"><b>0</b><span>file gốc bị đổi (so băm), 0 tiến trình sót</span></div>
+  </div>
+  <p class="note">An toàn khi thử: chỉ dùng bản sao; <code>test\samples</code> và file trên Desktop không đổi; không đụng project thật <code>FDIS.DVB</code>; không sót <code>EXCEL.EXE</code> hay <code>bricscad.exe</code>.</p>
+</section>
+
+<section id="s2">
+  <h2>2. Môi trường thử</h2>
+  <table>
+    <tr><th></th><th>Excel</th><th>CAD</th></tr>
+    <tr><th>Phần mềm</th><td>Excel 16.0.20625 (Click-to-Run), 32-bit, Trust access đã bật</td><td>BricsCAD Platinum V19 ja_JP 19.2.14.65424, x86 (báo <code>Application.Version</code> = 21.1), VBE 7.01</td></tr>
+    <tr><th>VbaSync</th><td colspan="2">AnyCPU, .NET Framework 4.8; nối COM tới cả hai loại 32-bit bình thường</td></tr>
+    <tr><th>File thử</th><td>Bản sao <code>耐震計算ソフト_old.xlsm</code> (77 component, 23 sheet, 4 MB), file nhỏ, <code>.xlam</code>, cặp UserForm tự tạo</td><td>Bản sao <code>QASProject.dvb</code> (64 component) và bản <code>_edit</code></td></tr>
+  </table>
+</section>
+
+<section id="s3">
+  <h2>3. Kết quả theo nhóm</h2>
+  <table>
+    <tr><th>Nhóm</th><th>Excel</th><th>CAD V19</th></tr>
+    <tr><td>Export (đủ loại component, CP932, CRLF, lần hai "Không đổi")</td><td><span class="ok">Đạt</span> 77 component, 11 giây</td><td><span class="ok">Đạt</span> 64 component, 6 giây khi BricsCAD đã mở</td></tr>
+    <tr><td>Import một và nhiều file, module mới, Document (ThisWorkbook, Sheet, ThisDrawing)</td><td><span class="ok">Đạt</span></td><td><span class="ok">Đạt</span></td></tr>
+    <tr><td>Lưu thật sự (mở lại thấy dòng đã sửa)</td><td><span class="ok">Đạt</span></td><td><span class="ok">Đạt</span> lệnh Save của VBE chạy trên V19</td></tr>
+    <tr><td>Backup (giữ 10 bản) và khôi phục</td><td><span class="ok">Đạt</span></td><td><span class="ok">Đạt</span></td></tr>
+    <tr><td>Hủy giữa chừng</td><td><span class="ok">Đạt</span></td><td><span class="na">Chưa thử</span></td></tr>
+    <tr><td>Tiến trình bị tắt giữa chừng</td><td><span class="ok">Đạt</span> file gốc không đổi</td><td><span class="ok">Đạt</span> file gốc không đổi</td></tr>
+    <tr><td>Import khi file đang mở / có thay đổi chưa lưu</td><td><span class="ok">Đạt</span> từ chối rõ, Excel người dùng không bị đụng</td><td><span class="ok">Đạt</span> từ chối rõ</td></tr>
+    <tr><td>Import UserForm lặp lại</td><td><span class="ok">Đạt</span> 4 lần liên tiếp</td><td><span class="ok">Đạt sau sửa</span> 4 lần liên tiếp</td></tr>
+    <tr><td>Báo lỗi compile</td><td><span class="ok">Đạt sau sửa</span></td><td><span class="ok">Đạt sau sửa</span></td></tr>
+    <tr><td>Mã hóa (UTF-8 sang CP932, cảnh báo ký tự ngoài CP932)</td><td><span class="ok">Đạt</span> có cảnh báo trong hộp thoại</td><td><span class="part">Đạt một phần</span> ký tự thành <code>?</code>; cảnh báo chưa quan sát riêng</td></tr>
+    <tr><td>Compare</td><td><span class="ok">Đạt</span> code, workbook, <code>.xls</code>, <code>.xlsx</code></td><td><span class="ok">Đạt</span> 82 component, đúng 1 khác</td></tr>
+    <tr><td>Preview UserForm (z-order, chú thích nổi, tên màu)</td><td><span class="ok">Đạt</span> cặp form tự tạo (8 control)</td><td><span class="ok">Đạt</span> Label 更新テスト, màu đỏ, màu hệ thống</td></tr>
+    <tr><td>Tiếng Nhật</td><td><span class="ok">Đạt</span></td><td><span class="ok">Đạt</span></td></tr>
+    <tr><td>Mật khẩu (mở file / project)</td><td><span class="part">Chỉ thử đường thất bại an toàn</span></td><td><span class="na">Chưa thử</span></td></tr>
+  </table>
+  <h3>Điểm khác nhau giữa hai chế độ</h3>
+  <ul>
+    <li><span class="tag tc">CAD</span> Khi BricsCAD <b>chưa mở</b>, VbaSync tự khởi động BricsCAD ẩn (sẵn sàng sau khoảng 9 giây) rồi đóng sau khi xong; export lần đầu mất 15 đến 60 giây.</li>
+    <li><span class="tag tc">CAD</span> Import làm trên bản tạm; project gốc đang nạp bị gỡ ra, VbaSync báo "hãy nạp lại nếu cần" và không tự nạp lại.</li>
+    <li><span class="tag tx">Excel</span> Dùng một tiến trình Excel riêng, không đụng Excel của người dùng. Sync chỉ nhận <code>.xlsm</code>, <code>.xlam</code>, <code>.dvb</code>; Compare đọc thêm <code>.xls</code>, <code>.xlsx</code>.</li>
+  </ul>
+</section>
+
+<section id="s4">
+  <h2>4. Lỗi tìm thấy và đã xử lý</h2>
+  <table>
+    <tr><th>#</th><th>Nơi</th><th>Lỗi</th><th>Xử lý</th><th>Thử lại</th></tr>
+    <tr><td>1</td><td><span class="tag tc">CAD</span></td><td>Báo nhầm "Compile OK" khi code có lỗi, hộp thoại lỗi còn mở trong BricsCAD. Tool chỉ chờ 300 ms, V19 hiện hộp thoại sau khoảng 0,4 giây.</td><td>v1.38.1: chờ lâu hơn</td><td><span class="ok">Đạt</span></td></tr>
+    <tr><td>2</td><td><span class="tag tc">CAD</span></td><td>Import UserForm từ lần hai trở đi trong một phiên BricsCAD báo <code>0x800A004B</code> khi đổi tên form cũ. Tái hiện bằng COM thuần, không riêng VbaSync.</td><td>v1.38.1: xuất form cũ ra file tạm, xóa, rồi import (không đổi tên); lỗi giữa chừng thì nạp lại bản cũ</td><td><span class="ok">Đạt</span></td></tr>
+    <tr><td>3</td><td><span class="tag tx">Excel</span></td><td>Cùng lỗi như số 1 với project lớn: hộp thoại lỗi hiện sau khoảng 0,8 giây, tool chờ 300 ms nên báo nhầm "Compile OK".</td><td>v1.38.2: chờ theo tín hiệu (thấy hộp thoại, hoặc lệnh Compile chuyển mờ), tối đa 8 giây</td><td><span class="ok">Đạt</span> (CAD cũng thử lại, đạt)</td></tr>
+    <tr><td>4</td><td><span class="tag tx">Excel</span></td><td>Thông báo sai khi Excel bị dừng giữa chừng ("Chưa cho phép truy cập project VBA").</td><td>v1.38.2: báo "Excel đã bị đóng giữa chừng... file gốc không đổi"</td><td><span class="ok">Đạt</span></td></tr>
+  </table>
+  <p class="note">Nhận định ban đầu "tiến trình BricsCAD còn sót sau khi VbaSync tự mở" là sai: thử lại không tái hiện (nhiều khả năng do script thử).</p>
+</section>
+
+<section id="s5">
+  <h2>5. Khác với đặc tả hoặc bản giới thiệu</h2>
+  <ul>
+    <li><code>cad.md</code> ghi "không tự mở BricsCAD", thực tế tool tự khởi động (đã sửa tài liệu).</li>
+    <li>Compare từ chối file <code>.xlsm</code> đang mở trong Excel; <code>workbook-compare.md</code> ghi đọc được (chưa sửa đặc tả).</li>
+    <li>Khôi phục từ bản backup cũ nhất làm bản đó bị xóa luôn (do giới hạn 10 bản).</li>
+    <li>Preview: <code>&amp;</code> trong Caption nút vẽ nguyên văn (Windows gạch chân chữ sau <code>&amp;</code>); callout dài bị cắt ở mép phải; chữ Label chưa áp AutoSize có thể bị cắt. Chỉ ảnh hưởng độ giống.</li>
+  </ul>
+</section>
+
+<section id="s6">
+  <h2>6. Chưa kiểm chứng</h2>
+  <div class="two">
+    <ul>
+      <li>Nhập <b>đúng</b> mật khẩu mở file / project (chỉ thử đường thất bại an toàn; không dò mật khẩu)</li>
+      <li>Reference MISSING (hỏi Tiếp tục/Hủy), ở Excel và CAD</li>
+      <li>Macro tự chạy khi mở file (<code>Workbook_Open</code>) có thật sự bị tắt khi Export</li>
+      <li>Thư mục mạng / OneDrive; hai VbaSync chạy song song; xung đột hai phía</li>
+    </ul>
+    <ul>
+      <li>CAD: nút Hủy giữa chừng, project khóa mật khẩu, khôi phục qua giao diện khi project đang nạp, Excel x64 chạy song song với BricsCAD x86</li>
+      <li>Preview ở mép form, nhiều DPI, tông Tối, so pixel với form thật</li>
+      <li>Hai lần Excel do script thử mở tự thoát khi chạy Compare: chạy lại không tái hiện, chưa rõ nguyên nhân</li>
+    </ul>
+  </div>
+</section>
+
+<section id="s7">
+  <h2>7. Khuyến nghị</h2>
+  <ol>
+    <li>Cập nhật lên <b>1.38.2</b> (đóng VbaSync, chạy <code>build.bat</code>) trước khi dùng với file thật.</li>
+    <li>Luôn bật backup trước Import; xem thông báo "Compile OK / Compile có lỗi" sau mỗi lần Import.</li>
+    <li>CAD: nếu project đang nạp trong BricsCAD thì lưu trước khi Import và nạp lại sau Import.</li>
+    <li>Thử thêm các mục ở mục 6 trên bản sao file thật trước khi triển khai rộng.</li>
+  </ol>
+</section>
+</main>
+<footer>VbaSync · bản nháp để duyệt nội dung, sau khi duyệt sẽ xuất file .md</footer>
+</body>
+</html>
