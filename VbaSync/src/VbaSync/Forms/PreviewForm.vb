@@ -868,13 +868,13 @@ Namespace Forms
             _scA.Others = OthersIn(_shapesA, shA, exA, view)
             _scB.Others = OthersIn(_shapesB, shB, exB, view)
             If ov Then
-                _scA.Focus = shB : _scA.PeerFocus = shA
+                _scA.FocusShape = shB : _scA.PeerFocus = shA
                 _scA.Extra = exB : _scA.PeerExtra = exA
             Else
-                _scA.Focus = shA : _scA.PeerFocus = Nothing
+                _scA.FocusShape = shA : _scA.PeerFocus = Nothing
                 _scA.Extra = exA : _scA.PeerExtra = Nothing
             End If
-            _scB.Focus = shB : _scB.PeerFocus = Nothing
+            _scB.FocusShape = shB : _scB.PeerFocus = Nothing
             _scB.Extra = exB : _scB.PeerExtra = Nothing
             _scA.Invalidate() : _scB.Invalidate()
             _capA.Text = If(ov, Loc.T("Chồng lớp: Cũ nét đỏ đứt, Mới nét xanh liền"), Loc.T("A · Cũ") & If(shA IsNot Nothing, " — " & shA.Name, ""))

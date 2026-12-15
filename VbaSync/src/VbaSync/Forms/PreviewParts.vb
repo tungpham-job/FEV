@@ -1281,10 +1281,10 @@ Namespace Forms
 
         Public IsOld As Boolean
         Public Overlay As Boolean
-        Public Focus As PvShape
+        Public FocusShape As PvShape
         Public PeerFocus As PvShape
         Public Others As List(Of PvShape)
-        ''' <summary>Các hình khác trong cùng khối khác biệt (vẽ như Focus / PeerFocus).</summary>
+        ''' <summary>Các hình khác trong cùng khối khác biệt (vẽ như FocusShape / PeerFocus).</summary>
         Public Extra As List(Of PvShape)
         Public PeerExtra As List(Of PvShape)
         ''' <summary>Vùng cần hiển thị (px sheet), do form tính từ cả hai bên để hai khung cùng khung nhìn.</summary>
@@ -1349,7 +1349,7 @@ Namespace Forms
                     Next
                 End If
                 Dim fl As New List(Of PvShape)
-                If Focus IsNot Nothing Then fl.Add(Focus)
+                If FocusShape IsNot Nothing Then fl.Add(FocusShape)
                 If Extra IsNot Nothing Then fl.AddRange(Extra)
                 Dim pl As New List(Of PvShape)
                 If PeerFocus IsNot Nothing Then pl.Add(PeerFocus)

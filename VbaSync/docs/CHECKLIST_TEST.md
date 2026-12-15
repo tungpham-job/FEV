@@ -223,3 +223,4 @@ Chưa tự test được (lý do):
 - [ ] v1.34.0: Preview mục Đối tượng: hình bo góc/tròn/mũi tên/đường/hộp chữ xoay đúng dạng và màu như Excel; nút/tick biểu mẫu vẽ kiểu Windows; ảnh/biểu đồ là khung giữ chỗ. Preview UserForm: nút, nhãn, ô chữ, combo, tick, nút chọn, khung nhóm giống VBE; control ẩn nét chấm; chồng lớp vẫn đúng.
 - [ ] v1.35.0: Preview Ô/Định dạng của sheet có cố định ô, vùng in, ngắt trang, ẩn lưới: bật "Hiện in ấn và khung nhìn" thấy đường cố định, nét đứt vùng in (ngoài vùng mờ), ngắt trang, thanh tóm tắt khớp Excel. Danh sách sheet: đổi thứ tự có ↔. Tên vùng: lưới 7×7, vùng bên kia nét đứt.
 - [ ] v1.35.1: Compare: kéo thanh cuộn ngang bên trái chỉ cuộn khung Cũ, bên phải chỉ cuộn khung Mới; Shift+lăn chuột, phím ←/→, Find, bôi chọn chữ vẫn đúng vị trí ở cả hai khung.
+- [ ] v1.35.2: build.bat không còn cảnh báo BC40004; Preview mục Đối tượng vẫn viền đúng hình đang xem.
