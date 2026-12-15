@@ -40,3 +40,4 @@
 - v1.33.0 Preview: `PvExtras` (Forms/PreviewExtras.vb) cho kiểm tra dữ liệu/ghi chú/liên kết; `PvFmtGrid.Extras/ShowInvalid`, `DrawExtras`, `DrawTip`.
 - v1.34.0 Preview: `PvDraw` (Forms/PreviewDraw.vb) vẽ hình/control VML/UserForm; `PvShape` đọc `dạng{...}`; `PvItem.Props`, `PvFormCanvas.FormBack`.
 - v1.35.0 Preview: `PvSheetFmt.FreezeCols/FreezeRows/Zoom/ShowGrid/Landscape/RowBreaks/ColBreaks/PrintAreas` + `ViewItems()`, `PvFmtGrid.ShowView/DrawView`, `PvTab.Moved`, `PvCard.OtherRange`.
+- v1.35.1: `DiffView` có hai thanh cuộn ngang riêng (`_hbar` khung Cũ, `_hbar2` khung Mới), truy cập qua `HBar(side)`.

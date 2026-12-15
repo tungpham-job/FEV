@@ -184,3 +184,7 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - Tên vùng: lưới tham chiếu 7×7 (trước 5×5); khi hai bên trỏ vùng khác nhau, vùng của bên kia vẽ nét đứt xám.
 - Chuỗi mới đã thêm vào Loc.vb (Nhật).
 - Chưa kiểm chứng: cố định khi `topLeftCell` khác A1 (coi như tính từ A1), vùng in nhiều khối, tên vùng nằm sheet khác (lưới chỉ dựa vào địa chỉ), zoom chỉ hiện chữ (không phóng to lưới), ngắt trang tự động (chỉ ngắt tay), kích thước giấy/lề, so với Excel thật ngoài file mẫu.
+
+### v1.35.1 - Compare: hai thanh cuộn ngang riêng cho khung Cũ và khung Mới
+- `DiffView`: trước đây một thanh cuộn ngang điều khiển cả hai khung; nay mỗi khung có thanh riêng (`_hbar` trái, `_hbar2` phải), cuộn độc lập. Shift + lăn chuột cuộn khung đang trỏ chuột, phím Left/Right cuộn khung vừa bấm vào, Tìm kiếm cuộn khung chứa kết quả, bôi chọn và vẽ chữ tính theo thanh của đúng khung. Chuyển tệp/đặt lại kết quả đưa cả hai thanh về 0.
+- Chưa kiểm chứng: cảm giác thao tác bằng Shift + lăn chuột khi trỏ chuột nằm ở khe giữa hai khung (lúc đó cuộn khung trái).

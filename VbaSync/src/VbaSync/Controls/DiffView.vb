@@ -42,6 +42,7 @@ Namespace Controls
 
         Private ReadOnly _vbar As New VScrollBar()
         Private ReadOnly _hbar As New HScrollBar()
+        Private ReadOnly _hbar2 As New HScrollBar()
         Private _fontSize As Single = 10.0F
         Private _fontName As String = "Consolas"
         Private _code As New Font("Consolas", 10.0F)
@@ -91,8 +92,10 @@ Namespace Controls
             ApplySettings(AppSettings.Current)
             Controls.Add(_vbar)
             Controls.Add(_hbar)
+            Controls.Add(_hbar2)
             AddHandler _vbar.ValueChanged, Sub() OnScrolled()
             AddHandler _hbar.ValueChanged, Sub() OnScrolled()
+            AddHandler _hbar2.ValueChanged, Sub() OnScrolled()
 
             _menu.Font = New Font(Loc.FontName, 9.75F)
             _miCopy.ShortcutKeyDisplayString = "Ctrl+C"
@@ -115,6 +118,7 @@ Namespace Controls
             Palette.SkinMenu(_menu)
             Palette.SkinNative(_vbar)
             Palette.SkinNative(_hbar)
+            Palette.SkinNative(_hbar2)
         End Sub
 
         Private Sub OnScrolled()
@@ -243,6 +247,7 @@ Namespace Controls
             _maxW = MeasureWidest()
             RebuildVisible()
             _hbar.Value = 0
+            _hbar2.Value = 0
             _vbar.Value = 0
             _selSide = -1
             If _sText.Length > 0 Then RebuildHits(False)
@@ -340,17 +345,25 @@ Namespace Controls
             _vbar.Enabled = _vis.Count > PageRows
 
             Dim span As Integer = Math.Max(_maxW + 12, TextRegionWidth)
-            _hbar.SmallChange = 40
-            _hbar.LargeChange = TextRegionWidth
-            _hbar.Maximum = span - 1
-            _hbar.Enabled = _maxW + 12 > TextRegionWidth
+            For Each hb As HScrollBar In New HScrollBar() {_hbar, _hbar2}
+                hb.SmallChange = 40
+                hb.LargeChange = TextRegionWidth
+                hb.Maximum = span - 1
+                hb.Enabled = _maxW + 12 > TextRegionWidth
+            Next
         End Sub
+
+        ' Thanh cuộn ngang của khung side (0 = Cũ, 1 = Mới)
+        Private Function HBar(side As Integer) As HScrollBar
+            Return If(side = 1, _hbar2, _hbar)
+        End Function
 
         Protected Overrides Sub OnLayout(levent As LayoutEventArgs)
             MyBase.OnLayout(levent)
             Dim vw As Integer = _vbar.Width, hh As Integer = _hbar.Height
             _vbar.SetBounds(Width - 1 - vw, 1 + HeaderH, vw, Height - 2 - hh - HeaderH)
-            _hbar.SetBounds(1, Height - 1 - hh, Width - 2 - vw, hh)
+            _hbar.SetBounds(1, Height - 1 - hh, PaneWidth, hh)
+            _hbar2.SetBounds(1 + PaneWidth + Gap, Height - 1 - hh, PaneWidth, hh)
             UpdateBars()
         End Sub
 
@@ -432,7 +445,8 @@ Namespace Controls
             End If
             Dim steps As Integer = -Math.Sign(e.Delta) * 3
             If (ModifierKeys And Keys.Shift) = Keys.Shift Then
-                _hbar.Value = Clamp(_hbar, _hbar.Value + steps * 40)
+                Dim wb As HScrollBar = HBar(Math.Max(0, PaneAt(e.X)))
+                wb.Value = Clamp(wb, wb.Value + steps * 40)
             Else
                 _vbar.Value = Clamp(_vbar, _vbar.Value + steps)
             End If
@@ -542,8 +556,8 @@ Namespace Controls
                 Case Keys.PageDown : _vbar.Value = Clamp(_vbar, _vbar.Value + PageRows)
                 Case Keys.Home : _vbar.Value = 0
                 Case Keys.End : _vbar.Value = Clamp(_vbar, Integer.MaxValue \ 2)
-                Case Keys.Left : _hbar.Value = Clamp(_hbar, _hbar.Value - 80)
-                Case Keys.Right : _hbar.Value = Clamp(_hbar, _hbar.Value + 80)
+                Case Keys.Left : HBar(_lastSide).Value = Clamp(HBar(_lastSide), HBar(_lastSide).Value - 80)
+                Case Keys.Right : HBar(_lastSide).Value = Clamp(HBar(_lastSide), HBar(_lastSide).Value + 80)
             End Select
             MyBase.OnKeyDown(e)
         End Sub
@@ -578,7 +592,7 @@ Namespace Controls
         Private Function ColAt(side As Integer, rowIdx As Integer, x As Integer) As Integer
             Dim line As String = LineOf(side, rowIdx)
             Dim paneX As Integer = If(side = 0, 1, 1 + PaneWidth + Gap)
-            Dim rel As Integer = x - (paneX + NumW + IconW + 4) + _hbar.Value
+            Dim rel As Integer = x - (paneX + NumW + IconW + 4) + HBar(side).Value
             If rel <= 0 OrElse line.Length = 0 Then Return 0
             Dim lo As Integer = 0, hi As Integer = line.Length
             While lo < hi
@@ -644,7 +658,7 @@ Namespace Controls
             Dim line As String = LineOf(side, rowIdx)
             Dim cs As Integer = If(rowIdx = r0, Math.Min(c0, line.Length), 0)
             Dim ce As Integer = If(rowIdx = r1, Math.Min(c1, line.Length), line.Length)
-            Dim tx As Integer = x + NumW + IconW + 4 - _hbar.Value
+            Dim tx As Integer = x + NumW + IconW + 4 - HBar(side).Value
             Dim x1 As Integer = tx + TextW(line.Substring(0, cs))
             Dim x2 As Integer = tx + TextW(line.Substring(0, ce))
             If rowIdx < r1 Then x2 += 6
@@ -801,7 +815,8 @@ Namespace Controls
             Dim line As String = Disp(If(h.Side = 0, r.OldText, r.NewText))
             Dim x0 As Integer = TextW(line.Substring(0, h.Start))
             Dim x1 As Integer = TextW(line.Substring(0, Math.Min(line.Length, h.Start + h.Length)))
-            If x0 < _hbar.Value OrElse x1 > _hbar.Value + TextRegionWidth - 8 Then _hbar.Value = Clamp(_hbar, Math.Max(0, x0 - 60))
+            Dim hb As HScrollBar = HBar(h.Side)
+            If x0 < hb.Value OrElse x1 > hb.Value + TextRegionWidth - 8 Then hb.Value = Clamp(hb, Math.Max(0, x0 - 60))
         End Sub
 
 #End Region
@@ -944,7 +959,7 @@ Namespace Controls
                 Dim textRect As New Rectangle(x + NumW + IconW, y, w - NumW - IconW, RowH)
                 Dim state As Drawing2D.GraphicsState = g.Save()
                 g.SetClip(textRect, Drawing2D.CombineMode.Intersect)
-                Dim tx As Integer = textRect.X + 4 - _hbar.Value
+                Dim tx As Integer = textRect.X + 4 - HBar(side).Value
                 Dim segs As List(Of DiffSegment) = If(side = 0, row.OldSegs, row.NewSegs)
                 Dim text As String = If(side = 0, row.OldText, row.NewText)
                 If kind = RowKind.Modified AndAlso segs IsNot Nothing Then
