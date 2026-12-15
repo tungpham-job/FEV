@@ -24,7 +24,7 @@ Namespace Controls
                      ControlStyles.Selectable Or ControlStyles.SupportsTransparentBackColor, True)
             BackColor = Color.Transparent
             TabStop = True
-            Size = New Size(120, 34)
+            Size = New Size(84, 64)
             Margin = New Padding(0)
         End Sub
 
@@ -70,29 +70,30 @@ Namespace Controls
 
             Dim label As String = If(Core.Loc.IsJa, If(_checked, "対象", "対象外"), If(_checked, "Chọn", "Bỏ chọn"))
             Using f As New Font(Core.Loc.FontName, 9.75F, FontStyle.Bold)
-                Dim tw As Integer = TextRenderer.MeasureText(label, f, Size.Empty, TextFormatFlags.NoPadding).Width
-                Const d As Integer = 18, gap As Integer = 8
-                Dim x As Integer = (Width - (d + gap + tw)) \ 2
-                Dim cy As Integer = (Height - d) \ 2
+                ' Hai hàng: icon ở trên, chữ ở dưới (cột NavBar hẹp nên không đủ chỗ xếp ngang)
+                Dim th As Integer = TextRenderer.MeasureText(label, f, Size.Empty, TextFormatFlags.NoPadding).Height
+                Const d As Integer = 22, gap As Integer = 4
+                Dim top As Integer = (Height - (d + gap + th)) \ 2
+                Dim x As Integer = (Width - d) \ 2
                 If Enabled Then
                     Using b As New SolidBrush(If(_checked, OnColor, OffColor))
-                        g.FillEllipse(b, x, cy, d, d)
+                        g.FillEllipse(b, x, top, d, d)
                     End Using
+                    Dim k As Single = d / 18.0F
                     Using p As New Pen(Color.White, 2.0F)
                         p.StartCap = LineCap.Round
                         p.EndCap = LineCap.Round
                         If _checked Then
-                            g.DrawLines(p, {New PointF(x + 4.5F, cy + 9.5F), New PointF(x + 7.6F, cy + 12.6F), New PointF(x + 13.5F, cy + 5.8F)})
+                            g.DrawLines(p, {New PointF(x + 4.5F * k, top + 9.5F * k), New PointF(x + 7.6F * k, top + 12.6F * k), New PointF(x + 13.5F * k, top + 5.8F * k)})
                         Else
-                            g.DrawLine(p, x + 5.5F, cy + 5.5F, x + 12.5F, cy + 12.5F)
-                            g.DrawLine(p, x + 12.5F, cy + 5.5F, x + 5.5F, cy + 12.5F)
+                            g.DrawLine(p, x + 5.5F * k, top + 5.5F * k, x + 12.5F * k, top + 12.5F * k)
+                            g.DrawLine(p, x + 12.5F * k, top + 5.5F * k, x + 5.5F * k, top + 12.5F * k)
                         End If
                     End Using
                 End If
-                TextRenderer.DrawText(g, label, f, New Rectangle(x + d + gap, 0, tw + 2, Height), fore,
-                                      TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+                TextRenderer.DrawText(g, label, f, New Rectangle(0, top + d + gap, Width - 2, th), fore,
+                                      TextFormatFlags.HorizontalCenter Or TextFormatFlags.Top Or TextFormatFlags.NoPadding)
             End Using
-
             If Focused AndAlso ShowFocusCues Then
                 ControlPaint.DrawFocusRectangle(g, New Rectangle(4, 4, Width - 9, Height - 9))
             End If

@@ -9,7 +9,7 @@
 - Số dòng, cột icon, dòng trống màu xám để canh thẳng hàng, hai bên cuộn đồng bộ.
 - Đã sửa: xanh dương `#CCE5FF`, icon ⇕, phần khác trong dòng tô `#8CC4F5`.
 - Thêm: xanh lá `#D8FBD8`, icon ✚. Xóa: hồng `#FFD9D9`, icon ▬. Dòng đệm: `#E0E0E0`.
-- Compare NavBar bên phải: bản đồ hai cột, bấm để tới đoạn khác biệt.
+- Compare NavBar bên phải: bản đồ hai cột, bấm để tới đoạn khác biệt. Cột rộng 96 px (v1.38.3; trước là 132 px); nút Chọn/Bỏ chọn trên cột (chế độ Sync) xếp hai hàng, icon trên chữ dưới, 84 × 64 px.
 - Nút: `⏮ Đầu`, `▲ Trước`, `▼ Sau`, `⏭ Cuối` (chuyển giữa các đoạn khác biệt, có cuộn tới đoạn đó), vị trí đoạn (n / tổng), `Ẩn dòng giống nhau`.
 - `Giữ bản trong file` (bỏ tick file này), `← Import file này` (tick chọn, chưa import ngay).
 - Thanh dưới: số dòng sửa/thêm/xóa, kiểu xuống dòng, encoding.

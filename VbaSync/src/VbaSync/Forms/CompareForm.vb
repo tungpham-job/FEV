@@ -532,7 +532,7 @@ Namespace Forms
                 .Margin = New Padding(0, 0, 0, 10)
             }
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-            t.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 132))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 96))
             t.RowStyles.Add(New RowStyle(SizeType.Percent, 100))
 
             _view = New DiffView() With {.Dock = DockStyle.Fill, .Margin = New Padding(0)}

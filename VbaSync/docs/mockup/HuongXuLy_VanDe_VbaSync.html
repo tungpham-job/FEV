@@ -24,39 +24,26 @@
   <h2>Bảng 1. Các vấn đề và hướng xử lý</h2>
   <table>
     <tr><th>#</th><th>Vấn đề</th><th>Giải đáp</th></tr>
-    <tr><td class="no">1</td><td class="q">Làm hỏng file thật</td>
-      <td>Hướng xử lý: không Export/Import trực tiếp với file thật; người dùng tự copy file ra thư mục dự án rồi mới dùng (quy ước vận hành, tool không ép buộc). Trong bản demo, Import được thiết kế làm trên bản tạm, chỉ ghi vào file khi mọi bước thành công và backup trước. Kiểm tra trên bản sao: khi cố ý dừng Excel hoặc BricsCAD giữa lúc Import, file gốc không đổi (so băm). Đây là kết quả thử của demo, chưa phải đảm bảo cho sản phẩm hoàn chỉnh.</td></tr>
-    <tr><td class="no">2</td><td class="q">BricsCAD V19 có lưu thật không</td>
-      <td>Kiểm tra trên bản demo (bản sao <code>.dvb</code>, BricsCAD V19 x86): lệnh Save của VBE lưu được, mở lại thấy dòng đã sửa; không thấy hộp thoại "はい" khi nạp/gỡ project. Mới thử trong phạm vi bản sao thử, chưa thử trên project của dự án.</td></tr>
-    <tr><td class="no">3</td><td class="q">Import lại cùng một form bị lỗi hoặc nhân đôi (<code>Frm_xxx1</code>)</td>
-      <td>Hướng xử lý: chỉ Import form <b>đã có sẵn</b> trong file (sửa <code>.frm/.frx</code> rồi nạp lại). Form mới không tạo bằng tool: file <code>.frm</code> chưa có trong file dvb/Excel sẽ bị bỏ qua kèm thông báo "Hãy tạo form trong VBA IDE" (hướng đã chốt, chưa làm trong demo). Với lỗi lặp lại của V19: demo tái hiện được lỗi (từ lần hai trong một phiên, đổi tên form cũ báo lỗi) và thử cách xóa form cũ rồi nạp lại; Import 4 lần liên tiếp trên bản sao đều đúng, không thấy bản nhân đôi. Cách này cần thử thêm trên project thật (bản sao) trước khi áp dụng.</td></tr>
-    <tr><td class="no">4</td><td class="q">BricsCAD treo/sập, mất bản vẽ chưa lưu</td>
-      <td>Hướng thiết kế: tool chỉ thao tác project VBA, không mở hay đóng bản vẽ. Kết quả thử trên demo: tắt BricsCAD giữa lúc Import thì tool báo lỗi và file <code>.dvb</code> gốc không đổi; Import 5 lần liên tiếp khi có bản vẽ chưa lưu thì bản vẽ không bị ảnh hưởng và BricsCAD không sập. Đây chỉ là thử ngắn trên máy thử, <b>chưa đủ để kết luận</b> về độ ổn định khi dùng lâu dài (cần thử thêm).</td></tr>
-    <tr><td class="no">5</td><td class="q">Code sai mà không biết (compile)</td>
-      <td>Hướng xử lý: sau Import, tool compile và báo "Compile OK" hoặc "Compile có lỗi" (không chạy macro). Trong lúc thử demo phát hiện tool từng báo nhầm "OK" khi code có lỗi; đã chỉnh trong demo và thử lại trên bản sao Excel và BricsCAD V19 thì báo đúng lỗi. Chưa thử với file có Reference thiếu.</td></tr>
-    <tr><td class="no">6</td><td class="q">Chữ Nhật, mã hóa, Git</td>
-      <td>Demo xuất ra CP932 + CRLF (như VBE). Khi thử, file sửa bằng UTF-8 vẫn Import được và được đổi lại về CP932; ký tự không có trong CP932 (như tiếng Việt có dấu) thành <code>?</code> và có cảnh báo trước. Với Git, đề xuất giữ nguyên byte của <code>.frm</code> (<code>-text</code>); VbaSync không quản lý Git.</td></tr>
-    <tr><td class="no">7</td><td class="q">Chạy được trên máy công ty (x86, V19)</td>
-      <td>Bản demo chạy được với BricsCAD V19 x86 và Excel 32-bit trên máy thử. Chưa thử Excel 64-bit chạy cùng lúc với BricsCAD x86, chưa thử trên máy của người dùng khác.</td></tr>
-    <tr><td class="no">8</td><td class="q">Quyền truy cập project VBA (Excel)</td>
-      <td>Theo thiết kế demo, Excel cần bật "Trust access to the VBA project object model" (một tùy chọn); nếu thiếu, tool hiện hướng dẫn. BricsCAD không cần. Trên máy thử tùy chọn này đã bật, chưa thử kịch bản đang tắt.</td></tr>
-    <tr><td class="no">9</td><td class="q">Backup và khôi phục</td>
-      <td>Demo tự backup trước mỗi lần Import (thư mục <code>.vbasync_backup</code> trong thư mục code), giữ 10 bản (chỉnh được), khôi phục theo ngày giờ. Kiểm tra trên bản sao: file sau khi khôi phục trùng với bản backup (so băm).</td></tr>
-    <tr><td class="no">10</td><td class="q">File đang có người mở, Reference thiếu</td>
-      <td>Kiểm tra trên demo: Excel đang mở file thì Export/Import/So sánh từ chối và báo rõ; CAD có thay đổi chưa lưu thì từ chối. Reference thiếu: theo thiết kế chỉ báo và hỏi Tiếp tục/Hủy, không tự thêm; <b>chưa thử</b> với file có Reference thiếu thật.</td></tr>
-    <tr><td class="no">11</td><td class="q">Ví dụ thực tế với .dvb</td>
-      <td>Bản demo đã chạy thử trên bản sao <code>QASProject.dvb</code>: xuất 64 component, Import, lưu, so sánh, Preview UserForm. Dự kiến thêm trang demo .dvb vào bản giới thiệu.</td></tr>
-    <tr><td class="no">12</td><td class="q">Thay từng Sub, tạo mới .dvb/UserForm</td>
-      <td>Hướng đã chốt: Import theo đơn vị file, không sửa từng Sub (muốn đổi một Sub thì sửa trong file rồi Import cả file). Phạm vi chỉ gồm "xuất, sửa, kiểm tra, nạp lại" và so sánh. Không tạo mới UserForm (tạo trực tiếp trong VBA IDE) và không tạo mới .dvb; chỉ hỗ trợ thêm module/class mới và Import vào project có sẵn.</td></tr>
+    <tr><td class="no">1</td><td class="q">Làm hỏng file thật</td><td>Không dùng trực tiếp file thật: người dùng tự copy file ra thư mục dự án (quy ước vận hành). Demo Import trên bản tạm và backup trước; thử dừng chương trình giữa chừng trên bản sao thì file gốc không đổi.</td></tr>
+    <tr><td class="no">2</td><td class="q">BricsCAD V19 có lưu thật không</td><td>Demo thử trên bản sao .dvb (V19 x86): lệnh Save lưu được, không thấy hộp thoại "はい".</td></tr>
+    <tr><td class="no">3</td><td class="q">Import lại cùng một form bị lỗi hoặc nhân đôi (<code>Frm_xxx1</code>)</td><td>Chỉ Import form có sẵn. File <code>.frm</code> mới (chưa có trong dvb/Excel) sẽ bỏ qua kèm thông báo "Hãy tạo form trong VBA IDE" (đã chốt, chưa làm trong demo). Lỗi V19 tái hiện được; demo xóa form cũ rồi nạp lại, thử 4 lần liên tiếp đều đúng (cần thử thêm).</td></tr>
+    <tr><td class="no">4</td><td class="q">BricsCAD treo/sập, mất bản vẽ chưa lưu</td><td>Tool chỉ thao tác project VBA, không đụng bản vẽ. Demo thử ngắn: tắt BricsCAD giữa chừng thì file gốc không đổi; Import 5 lần khi có bản vẽ chưa lưu thì không ảnh hưởng. Chưa đủ để kết luận về dùng lâu dài.</td></tr>
+    <tr><td class="no">5</td><td class="q">Code sai mà không biết (compile)</td><td>Sau Import, tool compile và báo OK hoặc có lỗi (không chạy macro). Lỗi báo nhầm OK phát hiện khi thử đã chỉnh trong demo; thử lại trên Excel và V19 báo đúng.</td></tr>
+    <tr><td class="no">6</td><td class="q">Chữ Nhật, mã hóa, Git</td><td>Xuất CP932 + CRLF. File sửa bằng UTF-8 vẫn Import được; ký tự ngoài CP932 thành <code>?</code> và có cảnh báo. Với Git nên giữ nguyên byte của <code>.frm</code> (<code>-text</code>); VbaSync không quản lý Git.</td></tr>
+    <tr><td class="no">7</td><td class="q">Chạy được trên máy công ty (x86, V19)</td><td>Demo chạy được với BricsCAD V19 x86 và Excel 32-bit trên máy thử. Chưa thử Excel 64-bit cùng lúc với BricsCAD x86.</td></tr>
+    <tr><td class="no">8</td><td class="q">Quyền truy cập project VBA (Excel)</td><td>Excel cần bật "Trust access to the VBA project object model"; thiếu thì tool hướng dẫn. BricsCAD không cần. Chưa thử khi tùy chọn đang tắt.</td></tr>
+    <tr><td class="no">9</td><td class="q">Backup và khôi phục</td><td>Tự backup trước mỗi lần Import vào <code>.vbasync_backup</code>, giữ 10 bản (chỉnh được), khôi phục theo ngày giờ; thử trên bản sao thì file khôi phục trùng bản backup.</td></tr>
+    <tr><td class="no">10</td><td class="q">File đang có người mở, Reference thiếu</td><td>File đang mở (Excel) hoặc project CAD có thay đổi chưa lưu thì từ chối, báo rõ. Reference thiếu: chỉ báo và hỏi Tiếp tục/Hủy, không tự thêm (chưa thử với file có Reference thiếu).</td></tr>
+    <tr><td class="no">11</td><td class="q">Ví dụ thực tế với .dvb</td><td>Demo đã chạy trên bản sao <code>QASProject.dvb</code>: xuất 64 component, Import, lưu, so sánh, Preview UserForm. Dự kiến thêm trang demo .dvb vào bản giới thiệu.</td></tr>
+    <tr><td class="no">12</td><td class="q">Thay từng Sub, tạo mới .dvb/UserForm</td><td>Đã chốt: Import theo file, không sửa từng Sub. Phạm vi: xuất, sửa, kiểm tra, nạp lại và so sánh. Không tạo UserForm/.dvb mới; chỉ thêm module/class mới vào project có sẵn.</td></tr>
   </table>
 
   <h2>Bảng 2. Vấn đề chờ xem xét và quyết định sau</h2>
   <table>
     <tr><th>#</th><th>Vấn đề</th><th>Giải đáp hiện tại</th></tr>
-    <tr><td class="no">1</td><td class="q">Có kết nối ra ngoài không</td>
-      <td>Theo thiết kế demo: chỉ khi bấm nút "Check for Update" trong Cài đặt (không tự động); Export, Import, So sánh chạy trên máy. Giữ hay bỏ nút này sẽ quyết định sau.</td></tr>
-    <tr><td class="no">2</td><td class="q">Độ tin cậy của file exe (nguồn, ký số)</td>
-      <td>Bản demo chưa ký số; mã nguồn đang ở tài khoản cá nhân. Nơi lưu nguồn/phát hành chính thức và việc có ký số hay không sẽ quyết định sau.</td></tr>
-  </table></main>
+    <tr><td class="no">1</td><td class="q">Có kết nối ra ngoài không</td><td>Demo chỉ kết nối khi bấm "Check for Update" trong Cài đặt (không tự động); các chức năng chính chạy trên máy. Giữ hay bỏ nút này sẽ quyết định sau.</td></tr>
+    <tr><td class="no">2</td><td class="q">Độ tin cậy của file exe (nguồn, ký số)</td><td>Demo chưa ký số; mã nguồn ở tài khoản cá nhân. Nơi lưu nguồn/phát hành và việc ký số sẽ quyết định sau.</td></tr>
+  </table>
+</main>
 </body>
 </html>
