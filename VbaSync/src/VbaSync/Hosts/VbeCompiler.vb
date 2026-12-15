@@ -88,7 +88,13 @@ Namespace Hosts
 
                 Using w As New DialogWatcher(pid)
                     ctl.Execute()
-                    Thread.Sleep(300)
+                    ' Excel hiện hộp thoại lỗi gần như ngay; BricsCAD V19 đo được trễ khoảng 0,4 giây (300 ms từng bỏ sót lỗi), nên chờ lâu hơn và thoát sớm khi đã thấy hộp thoại
+                    Dim waitMs As Integer = If(hideWindows, 300, 1800)
+                    Dim sw As Stopwatch = Stopwatch.StartNew()
+                    Do While sw.ElapsedMilliseconds < waitMs AndAlso w.Text.Length = 0
+                        Thread.Sleep(50)
+                    Loop
+                    If w.Text.Length > 0 Then Thread.Sleep(200)
                     If w.Text.Length > 0 Then
                         res.HasError = True
                         res.Message = w.Text.Trim()

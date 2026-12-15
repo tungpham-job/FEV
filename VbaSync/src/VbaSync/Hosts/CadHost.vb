@@ -485,6 +485,8 @@ Namespace Hosts
                     RestoreDocument(comps, item.Name, oldText)
                     Throw
                 End Try
+            ElseIf item.FileName.EndsWith(".frm", StringComparison.OrdinalIgnoreCase) AndAlso ExcelHost.TryItem(comps, item.Name) IsNot Nothing Then
+                ReplaceFormNoRename(comps, item)
             Else
                 Try
                     ExcelHost.ReplaceComponent(comps, item, index)
@@ -493,6 +495,61 @@ Namespace Hosts
                     Throw
                 End Try
             End If
+        End Sub
+
+        ''' <summary>
+        ''' UserForm có sẵn: xuất bản cũ ra file tạm, xóa, rồi import bản mới (không đổi tên bản cũ thành zzOld như Excel).
+        ''' Đo trên BricsCAD V19: từ lần import form thứ hai trở đi trong một phiên, đổi tên form cũ báo 0x800A004B (CTL_E_PATHFILEACCESSERROR)
+        ''' còn xóa rồi import thì được. Lỗi giữa chừng thì xóa bản mới (nếu đã vào) và nạp lại bản cũ từ file tạm.
+        ''' </summary>
+        Private Shared Sub ReplaceFormNoRename(comps As Object, item As ImportItem)
+            Dim tmpDir As String = Path.Combine(Path.GetTempPath(), "vbasync_old_" & Guid.NewGuid().ToString("N").Substring(0, 8))
+            Dim oldFile As String = Path.Combine(tmpDir, item.FileName)
+            Dim old As Object = ExcelHost.TryItem(comps, item.Name)
+            Dim added As Object = Nothing
+            Dim removed As Boolean = False
+            Try
+                If CInt(old.Type) = 100 Then
+                    Throw New HostException(item.Name & " là Document trong file VBA nên không import như module")
+                End If
+                Directory.CreateDirectory(tmpDir)
+                old.Export(oldFile)
+                comps.Remove(old)
+                removed = True
+                Try
+                    added = comps.Import(item.PreparedPath)
+                Catch ex As Exception
+                    Throw New HostException("BricsCAD không import được " & item.FileName & ":" & vbCrLf & ex.Message)
+                End Try
+                Dim got As String = CStr(added.Name)
+                If Not String.Equals(got, item.Name, StringComparison.OrdinalIgnoreCase) Then
+                    Throw New HostException("Import " & item.FileName & " ra tên " & got & " thay vì " & item.Name &
+                                            " (kiểm tra dòng Attribute VB_Name trong file)")
+                End If
+            Catch
+                If removed Then
+                    Try
+                        If added IsNot Nothing Then comps.Remove(added)
+                        ExcelHost.ReleaseCom(added)
+                        added = Nothing
+                        Dim cur As Object = ExcelHost.TryItem(comps, item.Name)
+                        If cur IsNot Nothing Then comps.Remove(cur)
+                        ExcelHost.ReleaseCom(cur)
+                        Dim back As Object = comps.Import(oldFile)
+                        ExcelHost.ReleaseCom(back)
+                    Catch ex2 As Exception
+                        Core.AppData.Log("CAD: could not restore the old form " & item.Name & ": " & ex2.Message)
+                    End Try
+                End If
+                Throw
+            Finally
+                ExcelHost.ReleaseCom(added)
+                ExcelHost.ReleaseCom(old)
+                Try
+                    If Directory.Exists(tmpDir) Then Directory.Delete(tmpDir, True)
+                Catch
+                End Try
+            End Try
         End Sub
 
         Private Shared Function ReadDocument(comps As Object, name As String) As String
