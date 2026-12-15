@@ -9,3 +9,4 @@
 - Khôi phục backup: gỡ project (`UnloadDVB`), ghi đè file, nạp lại (`LoadDVB`).
 - Project khóa mật khẩu của CAD: chưa hỗ trợ (báo lỗi). Mỗi chế độ có danh sách gần đây riêng (`recent_cad.json`).
 - Chưa kiểm chứng: compile VBA sau import, file `.dvb` ở chế độ chỉ đọc, nhiều project cùng tên.
+- Compare hai file .dvb (v1.39.1): CadHost.BeginBatch mở BricsCAD một lần cho cả hai file (nạp, export, gỡ từng file; đóng sau cùng nếu do VbaSync mở). Chưa kiểm chứng khi BricsCAD của người dùng đang mở.

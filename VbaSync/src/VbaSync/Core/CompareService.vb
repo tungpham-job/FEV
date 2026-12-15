@@ -209,10 +209,19 @@ Namespace Core
                          End Function
             End If
             ' .xlsx không có VBA: không mở Excel, chỉ so nội dung workbook
-            Dim a As Side = If(plan(0), ReadSide(fileA, "A", progress, passwordProvider, openPw), New Side())
-            Hosts.CancelSource.Check()
-            Dim b As Side = If(plan(1), ReadSide(fileB, "B", progress, passwordProvider, openPw), New Side())
-            Hosts.CancelSource.Check()
+            ' Hai file CAD: mở BricsCAD một lần cho cả hai (nạp A, export, gỡ; nạp B, export, gỡ; rồi mới đóng)
+            Dim cadBatch As IDisposable = Nothing
+            Dim a As Side
+            Dim b As Side
+            Try
+                If plan(0) AndAlso plan(1) AndAlso IsCad(fileA) AndAlso IsCad(fileB) Then cadBatch = CadHost.BeginBatch(Sub(m) If progress IsNot Nothing Then progress(m))
+                a = If(plan(0), ReadSide(fileA, "A", progress, passwordProvider, openPw), New Side())
+                Hosts.CancelSource.Check()
+                b = If(plan(1), ReadSide(fileB, "B", progress, passwordProvider, openPw), New Side())
+                Hosts.CancelSource.Check()
+            Finally
+                If cadBatch IsNot Nothing Then cadBatch.Dispose()
+            End Try
 
             Dim names As New List(Of String)(a.Order)
             For Each n As String In b.Order

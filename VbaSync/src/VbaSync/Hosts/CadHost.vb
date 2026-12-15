@@ -25,6 +25,8 @@ Namespace Hosts
             Public LoadedByUs As Boolean
             ''' <summary>BricsCAD này do VbaSync mở (ẩn) cho lần thao tác này nên sẽ đóng khi xong. BricsCAD do người dùng mở thì không bao giờ đóng.</summary>
             Public LaunchedByUs As Boolean
+            ''' <summary>Dùng BricsCAD của phiên chung (BeginBatch): không đóng, không giải phóng COM của app, chỉ gỡ project đã nạp.</summary>
+            Public FromBatch As Boolean
         End Class
 
         Private Const StartTimeoutSeconds As Integer = 120
@@ -34,6 +36,37 @@ Namespace Hosts
         Private Shared _launchedPid As Integer
         Private Shared _launchedStart As DateTime
 
+        ' Phiên chung cho Compare: một BricsCAD dùng cho cả hai file (mở một lần, nạp-export-gỡ từng file, đóng một lần)
+        Private Shared _batchApp As Object
+        Private Shared _batchLaunched As Boolean
+
+        Private NotInheritable Class BatchScope
+            Implements IDisposable
+            Public Sub Dispose() Implements IDisposable.Dispose
+                EndBatch()
+            End Sub
+        End Class
+
+        ''' <summary>Mở (hoặc nối vào) BricsCAD một lần cho nhiều lần Export liên tiếp. Dispose: BricsCAD do VbaSync mở thì đóng, BricsCAD của người dùng thì để nguyên.</summary>
+        Public Shared Function BeginBatch(progress As Action(Of String)) As IDisposable
+            Dim launched As Boolean = False
+            Dim app As Object = GetApp(progress, True, launched)
+            _batchApp = app
+            _batchLaunched = launched
+            Return New BatchScope()
+        End Function
+
+        Private Shared Sub EndBatch()
+            Dim app As Object = _batchApp
+            If app Is Nothing Then Return
+            Dim launched As Boolean = _batchLaunched
+            _batchApp = Nothing
+            _batchLaunched = False
+            If launched Then QuitLaunched(app)
+            ExcelHost.ReleaseCom(app)
+            GC.Collect()
+            GC.WaitForPendingFinalizers()
+        End Sub
         Public ReadOnly Property LastCompile As CompileResult Implements IVbaHost.LastCompile
 
         ''' <summary>Tiến trình BricsCAD để canh hộp thoại lỗi compile. 0 nếu không xác định được.</summary>
@@ -243,7 +276,8 @@ Namespace Hosts
                 Throw New HostException("Không tìm thấy file: " & filePath)
             End If
             Dim launched As Boolean = False
-            Dim s As New Session With {.App = GetApp(progress, True, launched)}
+            Dim inBatch As Boolean = _batchApp IsNot Nothing
+            Dim s As New Session With {.App = If(inBatch, _batchApp, GetApp(progress, True, launched)), .FromBatch = inBatch}
             s.LaunchedByUs = launched
             Try
                 s.Project = FindProject(s.App, filePath)
@@ -292,7 +326,7 @@ Namespace Hosts
             End If
             ExcelHost.ReleaseCom(s.Project)
             If s.LaunchedByUs Then QuitLaunched(s.App)
-            ExcelHost.ReleaseCom(s.App)
+            If Not s.FromBatch Then ExcelHost.ReleaseCom(s.App)
             s.Project = Nothing
             s.App = Nothing
             GC.Collect()
