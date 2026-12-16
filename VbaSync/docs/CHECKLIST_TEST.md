@@ -253,3 +253,65 @@ Chưa tự test được (lý do):
 - [ ] v1.47.0 Preview Word P2c (chỉ thử trên bản sao): Compare chọn "Header, footer, thiết lập trang"; Preview dòng "[Word] Header, footer và thiết lập trang": mục lục phần, header/footer/chú thích, khung trang đổi dọc/ngang và lề; file nhiều section, trang đầu khác, trang chẵn lẻ; bản Nhật
 - [ ] v1.48.0 Preview Word P2d (chỉ thử trên bản sao): Compare chọn "Định dạng chữ"; Preview: chữ vẽ đúng font/cỡ/đậm/nghiêng/gạch chân/màu, dòng chú thích bên dưới; file dùng kiểu Heading, danh sách, font không cài; so file docm cũ với 1.47.0 xem số khác biệt có đổi không; bản Nhật
 - [ ] v1.49.0 Preview Word P2e (chỉ thử trên bản sao): Compare chọn "Hình nổi, ảnh và control"; Preview: khung trang với ô vị trí hình, ảnh nổi/trong dòng, hộp văn bản, đổi kích thước/vị trí, control ActiveX; giấy không phải A4; bản Nhật
+
+## Word: checklist tổng hợp (v1.41.0 đến v1.49.0)
+Chỉ thử trên bản sao. File mẫu có sẵn trong `C:\VbaSyncWord`: `c_010.docm/.doc`, `ed_010.docm`, `ed_form.docm`, `Word_MatKhauProject_test1234.docm`, `Word_MatKhauMoFile_mo1234.docm/.doc`, `a_doc.docx`/`b_doc.docx`, `ca/cb`, `ha/hb`, `fa/fb`, `feat/feat2.docx`.
+
+### A. Nhận file và kéo thả
+- [ ] Chọn bằng nút và kéo thả `.docm`, `.dotm` vào tab Sync: thẻ xanh, tiêu đề "Đồng bộ code Word VBA"
+- [ ] Kéo thật từ Explorer: 1 file (vào thẻ File), 1 thư mục, file + thư mục, `.txt` (thẻ đỏ, không nhận)
+- [ ] Tab Compare: 1 file Word (vào A trước, rồi thay B), 2 file (xếp theo ngày sửa, cũ vào A), rê vào thẻ A/B thì vào đúng thẻ
+- [ ] Word với Excel hoặc file với thư mục: thẻ đỏ
+- [ ] `~$...`, `Normal.dotm`: bị từ chối; `.docx` và `.doc`: Sync từ chối, Compare nhận (Compare nội dung)
+### B. Sync (Export, Import, Khôi phục)
+- [ ] Export `.docm` ra thư mục: đủ module, class, UserForm (.frm/.frx), chữ Nhật không vỡ
+- [ ] Sửa một module bằng editor rồi Import: hộp xác nhận, backup tạo ra, báo compile đúng, file gốc cập nhật
+- [ ] Export lại cho kết quả giống lần trước (không sai khác thừa)
+- [ ] Khôi phục backup (nút Khôi phục) về đúng bản cũ
+- [ ] File đang mở trong Word: báo "đang được mở ở chương trình khác", không làm hỏng
+- [ ] Project có Reference thiếu (MISSING): báo rõ
+- [ ] Lỗi cú pháp trong code Import: báo lỗi compile, không phá file
+### C. Mật khẩu
+- [ ] Mật khẩu project (`Word_MatKhauProject_test1234.docm`, mật khẩu test1234): thử sai rồi đúng, ở Sync Export/Import và Compare; không thao tác chuột bàn phím lúc đang mở khóa
+- [ ] Mật khẩu mở file (`Word_MatKhauMoFile_mo1234.docm` và `.doc`, mật khẩu mo1234): sai rồi đúng, bấm Hủy
+- [ ] Nhập sai lần 2 và 3: dòng đỏ cách nút OK/Hủy (bản Việt và Nhật)
+- [ ] Import vào file có mật khẩu project (chưa kiểm chứng trước đây)
+### D. Compare: Code và UserForm
+- [ ] `.docm` với `.docm`, `.doc` với `.doc`, `.doc` với `.docm`: cột Trạng thái đúng (Giống/Khác/Chỉ A/Chỉ B), Xem khác biệt, Xuất HTML
+- [ ] Dòng giao diện UserForm (`.frx`): sửa Left/Width/Caption (`ed_form.docm`) báo đúng các thay đổi
+- [ ] Hộp Tùy chọn Word: mặc định chỉ tick Code; tick "Nội dung văn bản" thì 3 mục con tự tick; bỏ cả ba thì OK bị khóa
+- [ ] Chỉ chọn Code với 2 file `.docx`: báo thiếu đối tượng
+- [ ] Không sót `WINWORD.EXE` sau khi so sánh, nút Hủy khi đang chạy
+### E. Compare: 5 nhóm nội dung
+- [ ] Nội dung chính: sửa một chữ/ô bảng (`ed_010.docm`), Xem khác biệt có dòng "■ Bảng n"
+- [ ] Header, footer, thiết lập trang: đổi header, thêm chú thích cuối, đổi hướng giấy/lề (`ha/hb`)
+- [ ] Bình luận: thêm/xóa/sửa (`ca/cb`); một bên không có bình luận thì "Chỉ B"
+- [ ] Định dạng chữ: đổi đậm/cỡ/font một đoạn (`fa/fb`) báo Khác nhau
+- [ ] Hình nổi, ảnh và control: đổi ảnh, dời hộp văn bản (`feat/feat2`) báo Khác nhau
+- [ ] Thứ tự 5 nhóm cố định; `.doc` với `.docm` cùng nội dung: Giống ở nhóm 1, 2, 4 (đã biết: ảnh VML của `.doc` có thể ra "Chỉ B")
+- [ ] File đặt mật khẩu mở vẫn so sánh được nội dung
+### F. Preview
+- [ ] Mở: chuột phải dòng khác biệt hoặc nút Preview; Trước/Sau đếm khối, Đóng, cuộn chuột, đổi kích thước cửa sổ
+- [ ] UserForm: hai bên A/B, bảng thay đổi, Chồng lớp (`ed_form.docm`)
+- [ ] Nội dung chính (`a_doc/b_doc`): mục lục bấm nhảy, màu thêm/xóa/sửa, chữ khác tô đậm, bảng ô khác và hàng thêm, nhãn Đ/h, "Ẩn phần giống nhau" bật/tắt
+- [ ] Bình luận (`ca/cb`): thẻ tác giả + nội dung, nhãn BL
+- [ ] Header, footer, thiết lập trang (`ha/hb`): header/footer/chú thích, khung trang dọc sang ngang, lề
+- [ ] Định dạng chữ (`fa/fb`): chữ đúng font/cỡ/đậm/nghiêng/gạch chân/màu, dòng chú thích
+- [ ] Hình nổi, ảnh, control (`feat/feat2`): ô vị trí trên khung A4, nổi và trong dòng
+### G. Giao diện và chưa kiểm chứng
+- [ ] Tone Sáng và Tối; DPI 125% và 150%; bản Nhật (nhãn mới, các hộp thoại, Preview) chụp ảnh kiểm tra
+- [ ] Tài liệu rất dài (vài chục trang): Preview có chậm không
+- [ ] Bảng ô gộp/nhiều cột, nhiều section, header trang chẵn/lẻ, kiểu bảng và numbering trong Định dạng chữ, font không cài, giấy khác A4, ảnh VML của `.doc`
+- [ ] Không sót `WINWORD.EXE`; file gốc không bị sửa hay khóa
+
+### Kết quả chạy thử tự động (ngày 2026-12-17, bản sao trong C:\VbaSyncWord, v1.49.1)
+Đạt (chạy bằng harness gọi thẳng lớp xử lý, không bằng chuột thật):
+- [x] A. Quy tắc kéo thả (DropPlanner): Sync nhận `.docm/.dotm`, từ chối `.docx/.dotx/.doc/~$/Normal.dotm/2 file`; Compare: 1 file vào A, 2 file xếp theo ngày, Word với Excel và file với thư mục bị từ chối, `.docx/.doc` được nhận
+- [x] B. Export/Import `.docm` (14 thành phần), Import có kiểm compile, file gốc không đổi, export lại có dòng đã thêm, báo lỗi compile đúng module và dòng, file đang mở ở Word báo lỗi, Khôi phục backup trả đúng file cũ, `.dotm` export được; không sót WINWORD.EXE
+- [x] C. Mật khẩu project (sai rồi đúng, sai 3 lần, hủy), mật khẩu mở file `.docm` và `.doc` (mo1234)
+- [x] D. Compare Code: docm/docm có sửa module, `.doc` với `.doc`, `.doc` với `.docm` cùng nội dung ra Giống, UserForm `.frx` sửa báo Khác, chỉ chọn Code với `.docx` báo thiếu đối tượng
+- [x] E. 5 nhóm báo Khác đúng, một bên không có bình luận ra "Chỉ B", file mật khẩu mở so sánh được
+- [x] F. Preview 5 nhóm: ảnh chụp ở tone Sáng và Tối, bản Việt và Nhật; tài liệu 3000 đoạn: mở Preview 4,7 giây, mỗi lần Sau khoảng 0,8 giây
+Phát hiện và đã sửa ở 1.49.1: chữ đen trên nền Tối (Định dạng chữ), chữ Việt sót ở bản Nhật.
+Quan sát chưa coi là lỗi: `.frx` của UserForm Word mỗi lần Export ra byte khác nhau (cùng file, 2 lần Export), nên so bằng byte không dùng được; `ed_010.docm` (sửa XML trực tiếp) Word không mở được nên không dùng cho so Code.
+Chưa chạy được (cần người thử): kéo thả bằng chuột thật từ Explorer, DPI 125%/150%, hủy giữa chừng khi so sánh Word, Xuất HTML với file Word, Import vào file có mật khẩu project, Reference MISSING, bảng ô gộp, nhiều section, header trang chẵn/lẻ, font không cài, ảnh VML của `.doc`, ảnh Nhật các hộp thoại ngoài Preview

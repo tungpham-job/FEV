@@ -194,7 +194,7 @@ Namespace Forms
             Public Text As String
             Public Sig As String
             Public Font As Font
-            Public Color As Color = Color.Black
+            Public Color As Color = Palette.Ink
             Public Highlight As Color = Color.Empty
         End Class
 
@@ -567,7 +567,7 @@ Namespace Forms
             End Using
             If m.Success Then
                 Using br As New SolidBrush(Palette.Muted)
-                    g.DrawString("Khung trang A4 giả định, vị trí xấp xỉ", _small, br, lx, y + h - PadY - 14)
+                    g.DrawString(Loc.T("Khung trang A4 giả định, vị trí xấp xỉ"), _small, br, lx, y + h - PadY - 14)
                 End Using
             End If
         End Sub
@@ -648,6 +648,12 @@ Namespace Forms
         Private _index As Integer
         Private _loading As Boolean
 
+        ''' <summary>Tên phần hiển thị: dịch cả dạng "Bảng n".</summary>
+        Private Shared Function SecName(s As String) As String
+            If s.StartsWith("Bảng ", StringComparison.Ordinal) Then Return Loc.T("Bảng") & s.Substring(4)
+            Return Loc.T(s)
+        End Function
+
         Private Shared Function HeaderOf(r As DiffRow) As String
             Dim t As String = If(r.NewNo > 0, r.NewText, r.OldText)
             Return If(t IsNot Nothing AndAlso t.StartsWith("■ ", StringComparison.Ordinal), t.Substring(2), Nothing)
@@ -704,7 +710,7 @@ Namespace Forms
                 If startRow >= _res.Hunks(k).First AndAlso startRow <= _res.Hunks(k).Last Then _index = k
             Next
 
-            Text = "Preview · " & entryName
+            Text = "Preview · " & Loc.T(entryName)
             Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
             Font = New Font(Loc.FontName, 9.75F)
@@ -809,7 +815,7 @@ Namespace Forms
                     same += 1
                     Continue For
                 End If
-                Dim li As New ListViewItem(Loc.T(_sections(s)))
+                Dim li As New ListViewItem(SecName(_sections(s)))
                 li.SubItems.Add(counts(s).ToString())
                 li.Tag = s
                 _toc.Items.Add(li)
@@ -879,7 +885,7 @@ Namespace Forms
                     End If
                     Dim s As Integer = _sectionOf(i)
                     If s <> lastSection Then
-                        items.Add(New PvDocItem With {.Kind = 1, .Text = "■ " & Loc.T(_sections(s))})
+                        items.Add(New PvDocItem With {.Kind = 1, .Text = "■ " & SecName(_sections(s))})
                         lastSection = s
                     End If
                     items.Add(New PvDocItem With {.Kind = 0, .Row = r, .RowIndex = i, .IsTable = _isTable(s), .IsPage = String.Equals(_sections(s), "Thiết lập trang", StringComparison.Ordinal), .LabelOld = _labelOld(i), .LabelNew = _labelNew(i)})
@@ -893,7 +899,7 @@ Namespace Forms
                 Dim sec As Integer = _sectionOf(hk.First)
                 Dim posA As String = _labelOld(hk.First)
                 Dim posB As String = _labelNew(hk.First)
-                _title.Text = Loc.T("Khối") & " " & (_index + 1) & " / " & _res.Hunks.Count & " · " & Loc.T(_sections(sec))
+                _title.Text = Loc.T("Khối") & " " & (_index + 1) & " / " & _res.Hunks.Count & " · " & SecName(_sections(sec))
                 _note.Text = If(_cards, Loc.T("Vị trí theo thứ tự bình luận (BL = bình luận thứ n), không theo trang và dòng thật."),
                                Loc.T("Vị trí theo cấu trúc (Đ = đoạn thứ n, h = hàng thứ r của bảng), không theo trang và dòng thật.")) & vbCrLf &
                              Loc.T("Khối đang xem") & ": A " & If(String.IsNullOrEmpty(posA), "–", posA) & " · B " & If(String.IsNullOrEmpty(posB), "–", posB)
