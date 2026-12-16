@@ -659,10 +659,21 @@ Namespace Forms
             Return If(t IsNot Nothing AndAlso t.StartsWith("■ ", StringComparison.Ordinal), t.Substring(2), Nothing)
         End Function
 
-        Public Sub New(entryName As String, textA As String, textB As String, startRow As Integer, nameA As String, nameB As String, Optional cards As Boolean = False, Optional formatText As Boolean = False, Optional objects As Boolean = False)
+        Public Sub New(entryName As String, textA As String, textB As String, startRow As Integer, nameA As String, nameB As String, Optional cards As Boolean = False, Optional formatText As Boolean = False, Optional objects As Boolean = False, Optional dispA As String = Nothing, Optional dispB As String = Nothing)
             _entry = entryName
             _cards = cards
             _res = DiffEngine.Compare(If(textA, ""), If(textB, ""))
+            ' Nhóm Định dạng chữ: so sánh trên dòng chỉ có định dạng, nhưng vẽ bằng dòng có chữ
+            If dispA IsNot Nothing OrElse dispB IsNot Nothing Then
+                Dim la As String() = If(dispA, "").Split(ControlChars.Lf)
+                Dim lb As String() = If(dispB, "").Split(ControlChars.Lf)
+                For Each r As DiffRow In _res.Rows
+                    If r.OldNo > 0 AndAlso r.OldNo <= la.Length Then r.OldText = la(r.OldNo - 1)
+                    If r.NewNo > 0 AndAlso r.NewNo <= lb.Length Then r.NewText = lb(r.NewNo - 1)
+                    r.OldSegs = Nothing
+                    r.NewSegs = Nothing
+                Next
+            End If
             Dim n As Integer = _res.Rows.Count
             _sectionOf = New Integer(n - 1) {}
             _labelOld = New String(n - 1) {}

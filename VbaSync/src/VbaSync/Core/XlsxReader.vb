@@ -15,6 +15,8 @@ Namespace Core
         Public Property Text As String = ""
         ''' <summary>Số mục (ô có giá trị, sheet, tên vùng...) hiện ở cột Dòng.</summary>
         Public Property Count As Integer
+        ' Văn bản dùng để hiển thị (Preview) khi khác với Text dùng để so sánh; Nothing = dùng Text
+        Public Property Display As String
     End Class
 
     ''' <summary>

@@ -116,8 +116,13 @@ Namespace Core
 
                 If wFmt Then
                     Dim lines As New List(Of String)()
-                    If bodyEl IsNot Nothing Then AddFormat(bodyEl, lines, LoadStyles(zip))
-                    If lines.Count > 0 Then parts.Add(MakePart(FormatName, FormatType, lines))
+                    Dim disp As New List(Of String)()
+                    If bodyEl IsNot Nothing Then AddFormat(bodyEl, lines, LoadStyles(zip), disp)
+                    If lines.Count > 0 Then
+                        Dim fp As WorkbookPart = MakePart(FormatName, FormatType, lines)
+                        fp.Display = String.Join(vbLf, disp)
+                        parts.Add(fp)
+                    End If
                 End If
             End Using
             Return parts
@@ -620,7 +625,7 @@ Namespace Core
         End Function
 
         ''' <summary>Mỗi dòng là một đoạn: "[kiểu, căn, thụt lề] ▸ chữ⟨font, cỡ, đậm...⟩chữ⟨...⟩". Định dạng đã tính kiểu gốc (docDefaults, kiểu đoạn, kiểu ký tự, định dạng trực tiếp), chưa tính kiểu bảng và công thức bố cục.</summary>
-        Private Shared Sub AddFormat(bodyEl As XElement, lines As List(Of String), ss As StyleSet)
+        Private Shared Sub AddFormat(bodyEl As XElement, lines As List(Of String), ss As StyleSet, disp As List(Of String))
             Dim baseProps As New RunProps()
             ApplyRPr(baseProps, ss.DefaultRPr, ss)
             Dim paraCache As New Dictionary(Of String, RunProps)(StringComparer.Ordinal)
@@ -684,8 +689,10 @@ Namespace Core
                 Next
                 Dim s As String = ""
                 If ph.Count > 0 Then s = "[" & String.Join(", ", ph) & "] ▸ "
-                s &= String.Join("", segs.Select(Function(k) k.Key & "⟨" & k.Value & "⟩"))
-                lines.Add(s)
+                ' Dòng so sánh chỉ có định dạng (không có chữ) để chữ khác nhau không bị coi là khác định dạng; dòng hiển thị có chữ cho Preview
+                ' Chỉ lấy tập các định dạng khác nhau (xếp theo thứ tự chữ) vì cách Word chia run phụ thuộc vào chữ (ví dụ chữ có dấu tiếng Việt dùng font khác)
+                lines.Add(s & String.Join("", segs.Select(Function(k) k.Value).Distinct().OrderBy(Function(v) v, StringComparer.Ordinal).Select(Function(v) "⟨" & v & "⟩")))
+                disp.Add(s & String.Join("", segs.Select(Function(k) k.Key & "⟨" & k.Value & "⟩")))
             Next
         End Sub
     End Class

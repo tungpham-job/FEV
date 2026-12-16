@@ -59,3 +59,4 @@
 - Preview Word P2d (v1.48.0): Loại `DocxReader.FormatType` đọc thêm styles.xml/theme (định dạng hiệu lực mỗi đoạn); `DocPreviewForm(..., formatText:=True)` vẽ chữ thật. Chưa tính kiểu bảng, numbering.xml.
 - Preview Word P2e (v1.49.0): `DocPreviewForm(..., objects:=True)` cho Loại `DocxReader.ObjectType`, khung trang A4 giả định, vị trí xấp xỉ, chưa có ảnh thu nhỏ. Đủ 5 nhóm Word đều có Preview.
 - Preview Word và Preview Excel/UserForm dùng chung quy ước: hàng cuối có ghi chú trái, nút ‹ Trước / Sau › / Đóng sát phải theo đúng thứ tự và kích thước (tối thiểu rộng 90), Esc đóng, cỡ mở 1040 x 700 (v1.49.3). Cửa sổ Preview mới nào cũng phải theo quy ước này.
+- Nhóm Định dạng chữ (v1.49.4) so sánh CHỈ theo định dạng, không theo chữ: TextA/TextB chứa dòng định dạng, DisplayA/DisplayB chứa dòng có chữ để vẽ Preview. Giới hạn: thêm/xóa đoạn làm số dòng khác; đổi vị trí chữ đậm trong đoạn (cùng tập định dạng) không phát hiện.

@@ -984,7 +984,8 @@ Namespace Forms
             Dim nameA As String = IO.Path.GetFileName(_filePath)
             Dim nameB As String = If(_twoFile, IO.Path.GetFileName(_fileB), en.Name)
             If IsDocPreviewItem(en.TypeName) Then
-                Dim dp As New DocPreviewForm(en.Name, _lastOld, _lastNew, rowIndex, nameA, nameB, en.TypeName = DocxReader.NoteType, en.TypeName = DocxReader.FormatType, en.TypeName = DocxReader.ObjectType)
+                Dim dp As New DocPreviewForm(en.Name, _lastOld, _lastNew, rowIndex, nameA, nameB, en.TypeName = DocxReader.NoteType, en.TypeName = DocxReader.FormatType, en.TypeName = DocxReader.ObjectType,
+                                      If(_pair.ContainsKey(en.Name), _pair(en.Name).DisplayA, Nothing), If(_pair.ContainsKey(en.Name), _pair(en.Name).DisplayB, Nothing))
                 dp.Show(Me)
                 Return
             End If

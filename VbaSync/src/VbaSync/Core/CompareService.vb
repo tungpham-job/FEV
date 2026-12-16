@@ -18,6 +18,9 @@ Namespace Core
         Public Property LinesB As Integer
         Public Property TextA As String = ""
         Public Property TextB As String = ""
+        ' Văn bản chỉ để hiển thị trong Preview (nhóm Định dạng chữ: có chữ, còn TextA/TextB chỉ có định dạng); Nothing = dùng TextA/TextB
+        Public Property DisplayA As String
+        Public Property DisplayB As String
         ''' <summary>Dấu tick ở cột Chọn (dùng cho Xuất HTML), chỉ có nghĩa với dòng khác Giống.</summary>
         Public Property Checked As Boolean
         ''' <summary>Ghi chú thêm, ví dụ dòng giao diện có phần chưa đọc được khác nhau.</summary>
@@ -335,7 +338,8 @@ Namespace Core
                 Dim item As New CompareItem With {
                     .Name = n, .TypeName = If(hasA, a.TypeName, b.TypeName),
                     .TextA = If(hasA, a.Text, ""), .TextB = If(hasB, b.Text, ""),
-                    .LinesA = If(hasA, a.Count, 0), .LinesB = If(hasB, b.Count, 0)
+                    .LinesA = If(hasA, a.Count, 0), .LinesB = If(hasB, b.Count, 0),
+                    .DisplayA = If(hasA, a.Display, Nothing), .DisplayB = If(hasB, b.Display, Nothing)
                 }
                 item.Status = If(Not hasB, CmpStatus.OnlyA, If(Not hasA, CmpStatus.OnlyB,
                                  If(String.Equals(item.TextA, item.TextB, StringComparison.Ordinal), CmpStatus.Same, CmpStatus.Different)))
