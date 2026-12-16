@@ -1098,7 +1098,7 @@ Namespace Core
             Add("đối tượng", "オブジェクト")
             Add("(chưa chọn)", "（未選択）")
             Add("(không)", "（なし）")
-            Add("Tùy chọn đã đổi, bấm So sánh để cập nhật", "オプションが変更されました。「比較」を押して更新してください")
+            Add("Tùy chọn đã đổi, danh sách đã xóa, bấm So sánh để chạy lại", "オプションが変更されたため一覧を消去しました。「比較」を押して再実行してください")
             Add("Không có đối tượng nào áp dụng cho loại file này (file không có VBA), hãy chọn Workbook trong Tùy chọn so sánh", "このファイルに適用できる対象がありません（VBAなし）。比較オプションで「ブック」を選択してください")
             Add("Project .dvb đã gỡ khỏi BricsCAD, hãy nạp lại nếu cần", ".dvb プロジェクトをBricsCADから解除しました。必要に応じて読み込み直してください")
             Add("Đang gỡ project gốc khỏi BricsCAD", "元のプロジェクトをBricsCADから解除中")

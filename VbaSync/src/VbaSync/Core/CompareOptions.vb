@@ -97,6 +97,14 @@
         End Function
 
         ''' <summary>Dòng tóm tắt dưới hai thẻ.</summary>
+        ''' <summary>True khi mọi tuỳ chọn (đối tượng và mục Bỏ qua) giống tuỳ chọn kia.</summary>
+        Public Function SameAs(o As CompareOptions) As Boolean
+            If o Is Nothing Then Return False
+            Return Code = o.Code AndAlso Layout = o.Layout AndAlso Values = o.Values AndAlso Format = o.Format AndAlso Objects = o.Objects AndAlso
+                   DocMain = o.DocMain AndAlso DocAux = o.DocAux AndAlso DocComment = o.DocComment AndAlso DocFormat = o.DocFormat AndAlso DocObjects = o.DocObjects AndAlso
+                   IgnoreSpace = o.IgnoreSpace AndAlso IgnoreCase = o.IgnoreCase AndAlso IgnoreBlank = o.IgnoreBlank AndAlso IgnoreComment = o.IgnoreComment
+        End Function
+
         Public Function Summary(kind As CompareKind) As String
             Dim parts As New List(Of String)()
             Dim targets As New List(Of String)()

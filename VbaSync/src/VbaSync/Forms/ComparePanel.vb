@@ -262,11 +262,21 @@ Namespace Forms
             Dim kind As CompareKind = If(_fileA.Length > 0, CompareService.KindOf(_fileA), If(_fileB.Length > 0, CompareService.KindOf(_fileB), CompareKind.Excel))
             Dim res As CompareOptions = CompareOptionsDialog.Ask(FindForm(), kind, _opts)
             If res Is Nothing Then Return
+            ApplyOptionsResult(res)
+        End Sub
+
+        Private Sub ApplyOptionsResult(res As CompareOptions)
+            Dim changed As Boolean = Not res.SameAs(_opts)
             _opts = res
             _opts.SaveToSettings()
             UpdateOptionsBar()
+            If changed AndAlso _hasResult Then
+                _filter = Nothing
+                _txtSearch.Text = ""
+                ClearResult()
+                SetMessage("Tùy chọn đã đổi, danh sách đã xóa, bấm So sánh để chạy lại")
+            End If
             UpdateButtons()
-            If _hasResult Then SetMessage("Tùy chọn đã đổi, bấm So sánh để cập nhật")
         End Sub
 
         ''' <summary>Hàng nút chọn dòng để Xuất HTML (cùng kiểu hàng nút của tab Sync).</summary>
