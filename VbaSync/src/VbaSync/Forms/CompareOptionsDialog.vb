@@ -17,6 +17,7 @@ Namespace Forms
         Private ReadOnly _values As CheckBox
         Private ReadOnly _format As CheckBox
         Private ReadOnly _objects As CheckBox
+        Private ReadOnly _docText As CheckBox
         Private ReadOnly _space As CheckBox
         Private ReadOnly _case As CheckBox
         Private ReadOnly _blank As CheckBox
@@ -62,6 +63,9 @@ Namespace Forms
                 BeginFrame("Đối tượng so sánh", Nothing)
                 _code = AddCheck("Code VBA", If(kind = CompareKind.Cad, "Module, Class, UserForm, ThisDrawing", If(kind = CompareKind.Word, "Module, Class, UserForm, ThisDocument", "Module, Class, UserForm, ThisWorkbook, Sheet")), 0)
                 _layout = AddCheck("Giao diện UserForm", "Control, vị trí, Caption, Font... đọc từ file .frx", 0)
+                If kind = CompareKind.Word Then
+                    _docText = AddCheck("Nội dung văn bản", "Đoạn văn, bảng, đầu/chân trang, chú thích cuối, hộp văn bản, bình luận", 0)
+                End If
                 If kind = CompareKind.Excel Then
                     _workbook = AddCheck("Nội dung workbook", "Chọn phần cần so bên dưới (bỏ bớt để so nhanh hơn với file lớn)", 0)
                     _values = AddCheck("Giá trị và công thức", "Giá trị ô, công thức, tên vùng, danh sách sheet", 22)
@@ -94,7 +98,7 @@ Namespace Forms
             AddHandler cancel.Click, Sub() DialogResult = DialogResult.Cancel
 
             If _workbook IsNot Nothing Then AddHandler _workbook.CheckedChanged, Sub() OnWorkbookToggled()
-            For Each c As CheckBox In {_code, _layout, _values, _format, _objects}
+            For Each c As CheckBox In {_code, _layout, _values, _format, _objects, _docText}
                 If c IsNot Nothing Then AddHandler c.CheckedChanged, Sub() UpdateOk()
             Next
             Apply(current)
@@ -153,6 +157,7 @@ Namespace Forms
             _loading = True
             If _code IsNot Nothing Then _code.Checked = o.Code
             If _layout IsNot Nothing Then _layout.Checked = o.Layout
+            If _docText IsNot Nothing Then _docText.Checked = o.DocText
             If _workbook IsNot Nothing Then
                 ' Workbook tắt: ba mục con hiện đã tick (mờ) để bật Workbook là có sẵn cả ba
                 _workbook.Checked = o.Workbook
@@ -192,6 +197,7 @@ Namespace Forms
             Dim o As New CompareOptions()
             If _code IsNot Nothing Then o.Code = _code.Checked
             If _layout IsNot Nothing Then o.Layout = _layout.Checked
+            If _docText IsNot Nothing Then o.DocText = _docText.Checked
             If _workbook IsNot Nothing Then
                 Dim on1 As Boolean = _workbook.Checked
                 o.Values = on1 AndAlso _values.Checked
@@ -221,6 +227,7 @@ Namespace Forms
             Dim keep As CompareOptions = CompareOptions.FromSettings()
             If _code Is Nothing Then o.Code = keep.Code
             If _layout Is Nothing Then o.Layout = keep.Layout
+            If _docText Is Nothing Then o.DocText = keep.DocText
             If _workbook Is Nothing Then
                 o.Values = keep.Values : o.Format = keep.Format : o.Objects = keep.Objects
             End If

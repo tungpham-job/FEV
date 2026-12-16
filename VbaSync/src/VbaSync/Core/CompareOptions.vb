@@ -15,6 +15,8 @@
         Public Property Values As Boolean
         Public Property Format As Boolean
         Public Property Objects As Boolean
+        ''' <summary>Word: so nội dung văn bản (đoạn, bảng, đầu/chân trang, chú thích, hộp văn bản, bình luận).</summary>
+        Public Property DocText As Boolean
         Public Property IgnoreSpace As Boolean
         Public Property IgnoreCase As Boolean
         Public Property IgnoreBlank As Boolean
@@ -23,14 +25,14 @@
         Public Shared Function FromSettings() As CompareOptions
             Dim s As AppSettings = AppSettings.Current
             Return New CompareOptions With {
-                .Code = s.CmpCode, .Layout = s.CmpLayout, .Values = s.CmpValues, .Format = s.CmpFormat, .Objects = s.CmpObjects,
+                .Code = s.CmpCode, .Layout = s.CmpLayout, .Values = s.CmpValues, .Format = s.CmpFormat, .Objects = s.CmpObjects, .DocText = s.CmpDocText,
                 .IgnoreSpace = s.CmpIgnoreSpace, .IgnoreCase = s.CmpIgnoreCase, .IgnoreBlank = s.CmpIgnoreBlank, .IgnoreComment = s.CmpIgnoreComment
             }
         End Function
 
         Public Sub SaveToSettings()
             Dim s As AppSettings = AppSettings.Current
-            s.CmpCode = Code : s.CmpLayout = Layout : s.CmpValues = Values : s.CmpFormat = Format : s.CmpObjects = Objects
+            s.CmpCode = Code : s.CmpLayout = Layout : s.CmpValues = Values : s.CmpFormat = Format : s.CmpObjects = Objects : s.CmpDocText = DocText
             s.CmpIgnoreSpace = IgnoreSpace : s.CmpIgnoreCase = IgnoreCase : s.CmpIgnoreBlank = IgnoreBlank : s.CmpIgnoreComment = IgnoreComment
             s.Save()
         End Sub
@@ -60,7 +62,8 @@
         Public Function HasTarget(kind As CompareKind) As Boolean
             Select Case kind
                 Case CompareKind.Excel : Return Code OrElse Layout OrElse Workbook
-                Case CompareKind.Cad, CompareKind.Word : Return Code OrElse Layout
+                Case CompareKind.Cad : Return Code OrElse Layout
+                Case CompareKind.Word : Return Code OrElse Layout OrElse DocText
                 Case Else : Return True
             End Select
         End Function
@@ -80,6 +83,7 @@
             If kind <> CompareKind.Text Then
                 If Code Then targets.Add(Loc.T("Code"))
                 If Layout Then targets.Add(Loc.T("Giao diện"))
+                If kind = CompareKind.Word AndAlso DocText Then targets.Add(Loc.T("Nội dung văn bản"))
                 If kind = CompareKind.Excel AndAlso Workbook Then
                     Dim sub1 As New List(Of String)()
                     If Values Then sub1.Add(Loc.T("giá trị"))

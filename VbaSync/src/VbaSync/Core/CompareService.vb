@@ -57,7 +57,12 @@ Namespace Core
         Public Shared Function IsWorkbookPart(typeName As String) As Boolean
             Return typeName = XlsxReader.CellsType OrElse typeName = XlsxReader.FormatType OrElse typeName = XlsxReader.ObjectsType OrElse
                 typeName = XlsxReader.SheetsType OrElse typeName = XlsxReader.NamesType OrElse typeName = XlsxReader.OtherType OrElse
-                typeName.StartsWith("Sheet ", StringComparison.Ordinal)
+                typeName.StartsWith("Sheet ", StringComparison.Ordinal) OrElse IsDocTextPart(typeName)
+        End Function
+
+        Public Shared Function IsDocTextPart(typeName As String) As Boolean
+            Return typeName = DocxReader.TextType OrElse typeName = DocxReader.TableType OrElse typeName = DocxReader.HeaderType OrElse
+                typeName = DocxReader.NoteType OrElse typeName = DocxReader.BoxType OrElse typeName = DocxReader.CommentType
         End Function
 
         ''' <summary>Trạng thái một cặp nội dung: giống nhau (chặt, hoặc sau khi bỏ qua các mục đã chọn), khác, hoặc chỉ có một bên.</summary>
@@ -111,6 +116,20 @@ Namespace Core
         ''' <summary>File Open XML không mã hóa: đọc thẳng gói ZIP, không cần Excel. .xls và file đặt mật khẩu mở phải qua Excel.</summary>
         Private Shared Function ReadsDirectly(path As String) As Boolean
             Return XlsxReader.IsOpenXml(path) AndAlso FileProbe.IsZip(path)
+        End Function
+
+        Private Shared Function ReadDocText(file As String, tag As String, progress As Action(Of String),
+                                            openPw As Func(Of String, Integer, String)) As List(Of WorkbookPart)
+            If DocxReader.IsOpenXml(file) AndAlso FileProbe.IsZip(file) Then Return DocxReader.Read(file)
+            Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "cmpw_" & Guid.NewGuid().ToString("N"))
+            Try
+                Dim host As New WordHost()
+                If openPw IsNot Nothing Then host.OpenPasswordProvider = Function(attempt) openPw(file, attempt)
+                Dim converted As String = host.ConvertToTemp(file, tempDir, Sub(m) progress(tag & " · " & m))
+                Return DocxReader.Read(converted)
+            Finally
+                ExportService.CleanTemp(tempDir)
+            End Try
         End Function
 
         Private Shared Function ReadWorkbook(file As String, tag As String, progress As Action(Of String),
@@ -203,7 +222,9 @@ Namespace Core
             If IsText(fileA) AndAlso IsText(fileB) Then Return RunText(fileA, fileB, opts)
             Dim plan As Boolean() = ProgressPlan(fileA, fileB, opts)
             If Not (plan(0) OrElse plan(1) OrElse plan(2)) Then
-                Throw New HostException("Không có đối tượng nào áp dụng cho loại file này (file không có VBA), hãy chọn Workbook trong Tùy chọn so sánh")
+                Throw New HostException(If(WordFiles.IsCompareWord(fileA) AndAlso WordFiles.IsCompareWord(fileB),
+                    "Không có đối tượng nào áp dụng cho loại file này (file không có VBA), hãy chọn Nội dung văn bản trong Tùy chọn so sánh",
+                    "Không có đối tượng nào áp dụng cho loại file này (file không có VBA), hãy chọn Workbook trong Tùy chọn so sánh"))
             End If
             Dim openCache As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
             Dim openPw As Func(Of String, Integer, String) = Nothing
@@ -256,21 +277,29 @@ Namespace Core
                 result.Add(item)
             Next
             If plan(2) Then
-                If progress IsNot Nothing Then progress("Đang đọc nội dung workbook")
+                If progress IsNot Nothing Then progress(If(WordFiles.IsCompareWord(fileA), "Đang đọc nội dung văn bản", "Đang đọc nội dung workbook"))
                 ' Một bên là .xls hoặc đặt mật khẩu mở: cả hai đều qua Excel (lưu thành .xlsm tạm) để so cùng một cách
-                Dim convert As Boolean = Not (ReadsDirectly(fileA) AndAlso ReadsDirectly(fileB))
-                Dim pa As List(Of WorkbookPart) = ReadWorkbook(fileA, "A", progress, openPw, convert)
-                Hosts.CancelSource.Check()
-                Dim pb As List(Of WorkbookPart) = ReadWorkbook(fileB, "B", progress, openPw, convert)
-                Hosts.CancelSource.Check()
-                AddWorkbookItems(result, pa.Where(Function(x) opts.IncludesWorkbookType(x.TypeName)).ToList(),
-                                 pb.Where(Function(x) opts.IncludesWorkbookType(x.TypeName)).ToList())
+                If WordFiles.IsCompareWord(fileA) Then
+                    Dim wa As List(Of WorkbookPart) = ReadDocText(fileA, "A", progress, openPw)
+                    Hosts.CancelSource.Check()
+                    Dim wb As List(Of WorkbookPart) = ReadDocText(fileB, "B", progress, openPw)
+                    Hosts.CancelSource.Check()
+                    AddWorkbookItems(result, wa, wb)
+                Else
+                    Dim convert As Boolean = Not (ReadsDirectly(fileA) AndAlso ReadsDirectly(fileB))
+                    Dim pa As List(Of WorkbookPart) = ReadWorkbook(fileA, "A", progress, openPw, convert)
+                    Hosts.CancelSource.Check()
+                    Dim pb As List(Of WorkbookPart) = ReadWorkbook(fileB, "B", progress, openPw, convert)
+                    Hosts.CancelSource.Check()
+                    AddWorkbookItems(result, pa.Where(Function(x) opts.IncludesWorkbookType(x.TypeName)).ToList(),
+                                     pb.Where(Function(x) opts.IncludesWorkbookType(x.TypeName)).ToList())
+                End If
             End If
             Return result
         End Function
 
         Private Shared Function HasVba(path As String) As Boolean
-            Return Ext(path) <> ".xlsx"
+            Return Ext(path) <> ".xlsx" AndAlso Not WordFiles.IsNoMacro(path)
         End Function
 
         ''' <summary>Các bước tiến trình của Run: {đọc code A, đọc code B, đọc nội dung workbook}. Nothing nếu là so sánh thư mục hoặc file text (không có tiến trình).</summary>
@@ -279,7 +308,7 @@ Namespace Core
             If IsText(fileA) AndAlso IsText(fileB) Then Return Nothing
             If opts Is Nothing Then opts = CompareOptions.Defaults()
             Dim needVba As Boolean = opts.Code OrElse opts.Layout
-            Return New Boolean() {HasVba(fileA) AndAlso needVba, HasVba(fileB) AndAlso needVba, IsExcelFile(fileA) AndAlso IsExcelFile(fileB) AndAlso opts.Workbook}
+            Return New Boolean() {HasVba(fileA) AndAlso needVba, HasVba(fileB) AndAlso needVba, IsExcelFile(fileA) AndAlso IsExcelFile(fileB) AndAlso opts.Workbook OrElse WordFiles.IsCompareWord(fileA) AndAlso WordFiles.IsCompareWord(fileB) AndAlso opts.DocText}
         End Function
 
         ''' <summary>Thêm các dòng nội dung workbook (danh sách sheet, tên vùng, ô từng sheet, phần chưa đọc cụ thể), ghép theo tên.</summary>

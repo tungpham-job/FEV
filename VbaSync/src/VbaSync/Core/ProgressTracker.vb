@@ -68,7 +68,7 @@ Namespace Core
             Dim wA As Integer = If(plan(2), 35, 50)
             If plan(0) Then t.AddStep("A", "File A · code VBA", wA)
             If plan(1) Then t.AddStep("B", "File B · code VBA", wA)
-            If plan(2) Then t.AddStep("wb", "Nội dung workbook A, B", 30)
+            If plan(2) Then t.AddStep("wb", If(WordFiles.IsCompareWord(fileA), "Nội dung văn bản A, B", "Nội dung workbook A, B"), 30)
             If t.Steps.Count = 0 Then Return Nothing
             t.Begin()
             Return t

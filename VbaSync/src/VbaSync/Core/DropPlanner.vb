@@ -160,7 +160,7 @@ Namespace Core
                         subtitle = Loc.T(ws)
                         Return Loc.T(wt)
                     End If
-                    subtitle = Loc.T("Hỗ trợ .xlsm, .xlam, .xlsx, .xls, .docm, .dotm, .doc, .dvb và file text")
+                    subtitle = Loc.T("Hỗ trợ .xlsm, .xlam, .xlsx, .xls, .docm, .dotm, .doc, .docx, .dotx, .dvb và file text")
                     Return UnsupportedTitle(p)
                 End If
                 If other.Length > 0 AndAlso Not CompareService.Compatible(p, other) Then
@@ -209,7 +209,7 @@ Namespace Core
                                 sub2 = Loc.T(ws)
                             Else
                                 err = UnsupportedTitle(p)
-                                sub2 = Loc.T("Hỗ trợ .xlsm, .xlam, .xlsx, .xls, .docm, .dotm, .doc, .dvb và file text")
+                                sub2 = Loc.T("Hỗ trợ .xlsm, .xlam, .xlsx, .xls, .docm, .dotm, .doc, .docx, .dotx, .dvb và file text")
                             End If
                             Exit For
                         End If

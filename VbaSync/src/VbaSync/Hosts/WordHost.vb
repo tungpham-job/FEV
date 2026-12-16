@@ -327,6 +327,46 @@ Namespace Hosts
         End Sub
 
         ''' <summary>Word bị đóng giữa chừng thì báo đúng nguyên nhân, không báo nhầm là chưa bật Trust access.</summary>
+        ''' <summary>Chuyển file Word (.doc, hoặc file đặt mật khẩu mở) thành .docx tạm không mật khẩu để đọc nội dung văn bản. Mở chỉ đọc, macro tắt; không ghi gì vào file gốc.</summary>
+        Public Function ConvertToTemp(filePath As String, tempDir As String, progress As Action(Of String)) As String
+            If Not File.Exists(filePath) Then Throw New HostException("Không tìm thấy file: " & filePath)
+            CheckNotOpenElsewhere(filePath)
+            Directory.CreateDirectory(tempDir)
+            Dim outFile As String = Path.Combine(tempDir, "converted.docx")
+            Dim w As Object = Nothing
+            Dim docs As Object = Nothing
+            Dim doc As Object = Nothing
+            Dim pid As Integer = 0
+            Try
+                progress("Đang mở Word")
+                w = StartWord(pid)
+                CancelSource.Check()
+                progress("Đang mở file (chỉ đọc)")
+                Try
+                    docs = w.Documents
+                    doc = OpenDocument(docs, filePath, True, progress)
+                Catch ex As HostException
+                    Throw
+                Catch ex As Exception
+                    ThrowIfWordLost(ex)
+                    Throw New HostException("Không mở được file bằng Word." & vbCrLf & ex.Message)
+                End Try
+                pid = VerifyPid(doc, pid)
+                progress("Đang chuyển sang định dạng đọc được")
+                ' Bản lưu giữ mật khẩu mở của file gốc nếu không xóa; bản tạm không cần mật khẩu
+                Try : doc.Password = "" : Catch : End Try
+                doc.SaveAs2(outFile, 16)
+            Catch ex As HostException
+                Throw
+            Catch ex As Exception
+                ThrowIfWordLost(ex)
+                Throw New HostException("Không chuyển được file để đọc nội dung: " & ex.Message)
+            Finally
+                progress("Đang đóng Word")
+                CloseWord(w, docs, doc, Nothing, Nothing, pid)
+            End Try
+            Return outFile
+        End Function
         Private Shared Sub ThrowIfWordLost(ex As Exception)
             Dim ce As COMException = TryCast(ex, COMException)
             If ce Is Nothing Then Return

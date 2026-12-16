@@ -36,18 +36,18 @@ Namespace Core
         Public Function IsCompareWord(path As String) As Boolean
             Dim e As String = IO.Path.GetExtension(path).ToLowerInvariant()
             Dim t As String = "", s As String = ""
-            Return (e = ".docm" OrElse e = ".dotm" OrElse e = ".doc") AndAlso Not IsTempOrGlobal(path, t, s)
+            Return (e = ".docm" OrElse e = ".dotm" OrElse e = ".doc" OrElse e = ".docx" OrElse e = ".dotx") AndAlso Not IsTempOrGlobal(path, t, s)
         End Function
 
-        ''' <summary>File thuộc họ Word nhưng Compare không nhận: trả về True kèm lý do (chưa dịch). .docx/.dotx chưa so được vì chưa có phần so nội dung văn bản.</summary>
-        Public Function CompareReject(path As String, ByRef title As String, ByRef subtitle As String) As Boolean
-            If IsTempOrGlobal(path, title, subtitle) Then Return True
+        ''' <summary>.docx/.dotx: không có macro, Compare chỉ so nội dung văn bản.</summary>
+        Public Function IsNoMacro(path As String) As Boolean
             Dim e As String = IO.Path.GetExtension(path).ToLowerInvariant()
-            If e = ".docx" OrElse e = ".dotx" Then
-                title = If(e = ".docx", "Chưa hỗ trợ file .docx", "Chưa hỗ trợ file .dotx") : subtitle = "File này không có macro để so"
-                Return True
-            End If
-            Return False
+            Return e = ".docx" OrElse e = ".dotx"
+        End Function
+
+        ''' <summary>File thuộc họ Word nhưng Compare không nhận: trả về True kèm lý do (chưa dịch): file tạm và Normal.dotm.</summary>
+        Public Function CompareReject(path As String, ByRef title As String, ByRef subtitle As String) As Boolean
+            Return IsTempOrGlobal(path, title, subtitle)
         End Function
 
         ''' <summary>File thuộc họ Word nhưng Sync không nhận: trả về True kèm lý do (tiêu đề và dòng phụ, chưa dịch).</summary>
