@@ -966,7 +966,7 @@ Namespace Forms
 
         ''' <summary>Nhóm nội dung Word có Preview riêng (DocPreviewForm): Nội dung chính (Loại Văn bản, dạng đoạn và bảng) và Bình luận (Loại Ghi chú, dạng thẻ).</summary>
         Private Shared Function IsDocPreviewItem(typeName As String) As Boolean
-            Return typeName = DocxReader.TextType OrElse typeName = DocxReader.NoteType
+            Return typeName = DocxReader.TextType OrElse typeName = DocxReader.NoteType OrElse typeName = DocxReader.AuxType
         End Function
 
         ''' <summary>Mở cửa sổ Preview cho dòng khác biệt được bấm chuột phải (chỉ các dòng của sheet Excel và giao diện .frx).</summary>

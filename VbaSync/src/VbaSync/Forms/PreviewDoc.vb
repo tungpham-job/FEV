@@ -13,6 +13,7 @@ Namespace Forms
         Public RowIndex As Integer = -1
         Public Text As String = ""
         Public IsTable As Boolean
+        Public IsPage As Boolean ' dòng thiết lập trang: vẽ khung trang có lề
         Public LabelOld As String = ""
         Public LabelNew As String = ""
         Public Top As Integer
@@ -156,6 +157,8 @@ Namespace Forms
                 For Each c As String In ca.Concat(cb)
                     h = Math.Max(h, Measure(g, c, cw))
                 Next
+            ElseIf it.IsPage Then
+                h = 150
             ElseIf CardMode Then
                 h = Math.Max(Measure(g, CardBody(it.Row.OldText), TextWidth()), Measure(g, CardBody(it.Row.NewText), TextWidth())) + 18
             Else
@@ -258,6 +261,8 @@ Namespace Forms
             Dim tx As Integer = x + Gutter
             If it.IsTable Then
                 DrawTableRow(g, it, isOld, tx, y)
+            ElseIf it.IsPage Then
+                DrawPageSetup(g, text, segs, r.Kind, tx, y, it.Height)
             ElseIf CardMode Then
                 Dim raw As String = If(isOld, r.OldText, r.NewText)
                 Using br As New SolidBrush(Palette.Word)
@@ -274,6 +279,53 @@ Namespace Forms
                     g.DrawString(text, _font, br, lr, _sf)
                 End Using
             End If
+        End Sub
+
+        Private Shared ReadOnly PageRx As New System.Text.RegularExpressions.Regex("giấy ([\d.]+) x ([\d.]+) mm, (dọc|ngang); lề trên ([\d.]+) dưới ([\d.]+) trái ([\d.]+) phải ([\d.]+) mm", System.Text.RegularExpressions.RegexOptions.Compiled)
+
+        Private Shared Function Num(s As String) As Single
+            Dim v As Single
+            Return If(Single.TryParse(s, Globalization.NumberStyles.Float, Globalization.CultureInfo.InvariantCulture, v), v, 0)
+        End Function
+
+        ''' <summary>Vẽ khung trang đúng tỉ lệ giấy, lề nét đứt; bên phải là dòng mô tả (chữ khác được tô).</summary>
+        Private Sub DrawPageSetup(g As Graphics, text As String, segs As List(Of DiffSegment), kind As RowKind, tx As Integer, y As Integer, h As Integer)
+            Dim m As System.Text.RegularExpressions.Match = PageRx.Match(text)
+            Dim frameW As Integer = 0
+            If m.Success Then
+                Dim pw As Single = Num(m.Groups(1).Value)
+                Dim ph As Single = Num(m.Groups(2).Value)
+                If pw > 0 AndAlso ph > 0 Then
+                    Dim box As Single = h - 20
+                    Dim sc As Single = Math.Min(box / ph, (PaneWidth - Gutter - 20) / 2.0F / pw)
+                    Dim fw As Integer = CInt(pw * sc)
+                    Dim fh As Integer = CInt(ph * sc)
+                    frameW = fw
+                    Dim fr As New Rectangle(tx, y + 10, fw, fh)
+                    Using br As New SolidBrush(Color.White)
+                        g.FillRectangle(br, fr)
+                    End Using
+                    Using pen As New Pen(Palette.PaneGutter)
+                        g.DrawRectangle(pen, fr)
+                    End Using
+                    Dim mt As Single = Num(m.Groups(4).Value) * sc
+                    Dim mb As Single = Num(m.Groups(5).Value) * sc
+                    Dim ml As Single = Num(m.Groups(6).Value) * sc
+                    Dim mr As Single = Num(m.Groups(7).Value) * sc
+                    Using pen As New Pen(Palette.Word) With {.DashStyle = DashStyle.Dash}
+                        g.DrawRectangle(pen, fr.X + ml, fr.Y + mt, Math.Max(2, fw - ml - mr), Math.Max(2, fh - mt - mb))
+                    End Using
+                    Using br As New SolidBrush(Color.Gray)
+                        g.DrawString(m.Groups(1).Value & " x " & m.Groups(2).Value & " mm", _small, br, fr.X + 4, fr.Y + fh / 2.0F - 6)
+                    End Using
+                End If
+            End If
+            Dim lx As Integer = tx + frameW + 14
+            Dim lr As New RectangleF(lx, y + PadY, Math.Max(40, TextWidth() - frameW - 14), h - PadY * 2)
+            If kind = RowKind.Modified AndAlso segs IsNot Nothing Then HighlightSegs(g, text, segs, lr)
+            Using br As New SolidBrush(Palette.Ink)
+                g.DrawString(text, _font, br, lr, _sf)
+            End Using
         End Sub
 
         Private Sub HighlightSegs(g As Graphics, text As String, segs As List(Of DiffSegment), lr As RectangleF)
@@ -584,7 +636,7 @@ Namespace Forms
                         items.Add(New PvDocItem With {.Kind = 1, .Text = "■ " & Loc.T(_sections(s))})
                         lastSection = s
                     End If
-                    items.Add(New PvDocItem With {.Kind = 0, .Row = r, .RowIndex = i, .IsTable = _isTable(s), .LabelOld = _labelOld(i), .LabelNew = _labelNew(i)})
+                    items.Add(New PvDocItem With {.Kind = 0, .Row = r, .RowIndex = i, .IsTable = _isTable(s), .IsPage = String.Equals(_sections(s), "Thiết lập trang", StringComparison.Ordinal), .LabelOld = _labelOld(i), .LabelNew = _labelNew(i)})
                 Next
                 If hidden > 0 Then items.Add(New PvDocItem With {.Kind = 2, .Text = String.Format(Loc.T("… {0} dòng giống nhau …"), hidden)})
                 _view.SetItems(items)
