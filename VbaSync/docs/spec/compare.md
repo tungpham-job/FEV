@@ -57,3 +57,4 @@
 - Preview Word P2b (v1.46.0): `DocPreviewForm(..., cards:=True)` cho Loại `DocxReader.NoteType` (Bình luận) dạng thẻ. Chưa có vị trí bình luận trong bài, chưa tô chữ khác trong thẻ.
 - Preview Word P2c (v1.47.0): `DocPreviewForm` cho Loại `DocxReader.AuxType` (Vùng phụ); mục "Thiết lập trang" vẽ khung trang tỉ lệ thật với lề nét đứt. Chưa kiểm chứng: nhiều section khác nhau, header trang chẵn/lẻ.
 - Preview Word P2d (v1.48.0): Loại `DocxReader.FormatType` đọc thêm styles.xml/theme (định dạng hiệu lực mỗi đoạn); `DocPreviewForm(..., formatText:=True)` vẽ chữ thật. Chưa tính kiểu bảng, numbering.xml.
+- Preview Word P2e (v1.49.0): `DocPreviewForm(..., objects:=True)` cho Loại `DocxReader.ObjectType`, khung trang A4 giả định, vị trí xấp xỉ, chưa có ảnh thu nhỏ. Đủ 5 nhóm Word đều có Preview.

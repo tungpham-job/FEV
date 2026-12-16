@@ -46,6 +46,9 @@ Namespace Forms
         ''' <summary>Vẽ chữ thật theo định dạng (font, cỡ, đậm, nghiêng, gạch chân, màu) cho nhóm Định dạng chữ.</summary>
         Public Property FormatMode As Boolean
 
+        ''' <summary>Dòng hình/ảnh có kích thước: vẽ khung trang với ô vị trí xấp xỉ.</summary>
+        Public Property ObjectMode As Boolean
+
         Private Shared ReadOnly CardRx As New System.Text.RegularExpressions.Regex("^\[([^\]]*)\] ?(.*)$", System.Text.RegularExpressions.RegexOptions.Singleline)
 
         Public Sub New()
@@ -160,6 +163,8 @@ Namespace Forms
                 For Each c As String In ca.Concat(cb)
                     h = Math.Max(h, Measure(g, c, cw))
                 Next
+            ElseIf ObjectMode AndAlso (ObjRx.IsMatch(Clean(it.Row.OldText)) OrElse ObjRx.IsMatch(Clean(it.Row.NewText))) Then
+                h = 150
             ElseIf FormatMode Then
                 h = Math.Max(FmtHeight(g, it.Row.OldText), FmtHeight(g, it.Row.NewText))
             ElseIf it.IsPage Then
@@ -428,6 +433,8 @@ Namespace Forms
             Dim tx As Integer = x + Gutter
             If it.IsTable Then
                 DrawTableRow(g, it, isOld, tx, y)
+            ElseIf ObjectMode AndAlso ObjRx.IsMatch(text) Then
+                DrawObjectRow(g, text, segs, r.Kind, tx, y, it.Height)
             ElseIf FormatMode Then
                 DrawFormatText(g, If(isOld, r.OldText, r.NewText), tx, y, it.Height)
             ElseIf it.IsPage Then
@@ -495,6 +502,74 @@ Namespace Forms
             Using br As New SolidBrush(Palette.Ink)
                 g.DrawString(text, _font, br, lr, _sf)
             End Using
+        End Sub
+
+        Private Shared ReadOnly ObjRx As New System.Text.RegularExpressions.Regex("^(Ảnh|Hình|Biểu đồ|SmartArt|Nhóm hình): (.*?) · ([\d.]+) x ([\d.]+) mm · (?:nổi: x=([^,]*), y=(.*?)(?: · |$)|trong dòng chữ)", System.Text.RegularExpressions.RegexOptions.Compiled)
+
+        ''' <summary>Đổi "x=12.5 mm (column)" hoặc "x=center (margin)" thành vị trí mm trên trang A4 giả định (xấp xỉ).</summary>
+        Private Shared Function ObjPos(s As String, size As Single, pageLen As Single, isX As Boolean) As Single
+            Dim marginMm As Single = 25
+            Dim m As System.Text.RegularExpressions.Match = System.Text.RegularExpressions.Regex.Match(s, "^(?:[xy]=)?(.*?)(?: \((\w+)\))?$")
+            Dim v As String = m.Groups(1).Value.Trim()
+            Dim rel As String = m.Groups(2).Value
+            Dim org As Single = If(rel = "page", 0, marginMm)
+            Dim span As Single = If(rel = "page", pageLen, pageLen - marginMm * 2)
+            If v.EndsWith(" mm", StringComparison.Ordinal) Then Return org + Num(v.Substring(0, v.Length - 3))
+            Select Case v
+                Case "center" : Return org + (span - size) / 2
+                Case "right", "bottom", "outside" : Return org + span - size
+                Case Else : Return org
+            End Select
+        End Function
+
+        Private Sub DrawObjectRow(g As Graphics, text As String, segs As List(Of DiffSegment), kind As RowKind, tx As Integer, y As Integer, h As Integer)
+            Dim m As System.Text.RegularExpressions.Match = ObjRx.Match(text)
+            Dim frameW As Integer = 0
+            If m.Success Then
+                Dim ow As Single = Num(m.Groups(3).Value)
+                Dim oh As Single = Num(m.Groups(4).Value)
+                Const PW As Single = 210.0F, PH As Single = 297.0F
+                Dim sc As Single = (h - 20) / PH
+                Dim fw As Integer = CInt(PW * sc)
+                Dim fh As Integer = CInt(PH * sc)
+                frameW = fw
+                Dim fr As New Rectangle(tx, y + 10, fw, fh)
+                Using br As New SolidBrush(Color.White)
+                    g.FillRectangle(br, fr)
+                End Using
+                Using pen As New Pen(Palette.PaneGutter)
+                    g.DrawRectangle(pen, fr)
+                End Using
+                Dim floating As Boolean = m.Groups(5).Success AndAlso m.Groups(5).Value.Length > 0
+                Dim ox As Single, oy As Single
+                If floating Then
+                    ox = ObjPos(m.Groups(5).Value, ow, PW, True)
+                    oy = ObjPos(m.Groups(6).Value, oh, PH, False)
+                Else
+                    ox = 25 : oy = 60
+                End If
+                ox = Math.Max(0, Math.Min(PW - 2, ox))
+                oy = Math.Max(0, Math.Min(PH - 2, oy))
+                Dim orc As New RectangleF(fr.X + ox * sc, fr.Y + oy * sc, Math.Max(3, Math.Min(ow, PW - ox) * sc), Math.Max(3, Math.Min(oh, PH - oy) * sc))
+                Dim col As Color = If(floating, Palette.Word, Palette.Muted)
+                Using br As New SolidBrush(Tint(col, 60))
+                    g.FillRectangle(br, orc)
+                End Using
+                Using pen As New Pen(col) With {.DashStyle = If(floating, DashStyle.Solid, DashStyle.Dash)}
+                    g.DrawRectangle(pen, orc.X, orc.Y, orc.Width, orc.Height)
+                End Using
+            End If
+            Dim lx As Integer = tx + frameW + 14
+            Dim lr As New RectangleF(lx, y + PadY, Math.Max(40, TextWidth() - frameW - 14), h - PadY * 2)
+            If kind = RowKind.Modified AndAlso segs IsNot Nothing Then HighlightSegs(g, text, segs, lr)
+            Using br As New SolidBrush(Palette.Ink)
+                g.DrawString(text, _font, br, lr, _sf)
+            End Using
+            If m.Success Then
+                Using br As New SolidBrush(Palette.Muted)
+                    g.DrawString("Khung trang A4 giả định, vị trí xấp xỉ", _small, br, lx, y + h - PadY - 14)
+                End Using
+            End If
         End Sub
 
         Private Sub HighlightSegs(g As Graphics, text As String, segs As List(Of DiffSegment), lr As RectangleF)
@@ -578,7 +653,7 @@ Namespace Forms
             Return If(t IsNot Nothing AndAlso t.StartsWith("■ ", StringComparison.Ordinal), t.Substring(2), Nothing)
         End Function
 
-        Public Sub New(entryName As String, textA As String, textB As String, startRow As Integer, nameA As String, nameB As String, Optional cards As Boolean = False, Optional formatText As Boolean = False)
+        Public Sub New(entryName As String, textA As String, textB As String, startRow As Integer, nameA As String, nameB As String, Optional cards As Boolean = False, Optional formatText As Boolean = False, Optional objects As Boolean = False)
             _entry = entryName
             _cards = cards
             _res = DiffEngine.Compare(If(textA, ""), If(textB, ""))
@@ -597,7 +672,7 @@ Namespace Forms
                     cur = _sections.Count - 1
                     rowOld = 0 : rowNew = 0
                 ElseIf cur < 0 Then
-                    _sections.Add(If(cards, "Bình luận", If(formatText, "Định dạng chữ", "Văn bản")))
+                    _sections.Add(If(cards, "Bình luận", If(formatText, "Định dạng chữ", If(objects, "Hình nổi, ảnh và control", "Văn bản"))))
                     _isTable.Add(False)
                     cur = 0
                 End If
@@ -683,6 +758,7 @@ Namespace Forms
             _view.Dock = DockStyle.Fill
             _view.CardMode = cards
             _view.FormatMode = formatText
+            _view.ObjectMode = objects
             _toc.Visible = Not cards
             Dim center As New Panel() With {.Dock = DockStyle.Fill, .Padding = New Padding(10, 0, 0, 0), .BackColor = Color.Transparent}
             center.Controls.Add(_view)

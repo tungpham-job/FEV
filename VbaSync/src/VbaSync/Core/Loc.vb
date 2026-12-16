@@ -462,6 +462,7 @@ Namespace Core
             Add("Chú thích cuối trang", "脚注")
             Add("Chú thích cuối tài liệu", "文末脚注")
             Add("Thiết lập trang", "ページ設定")
+            Add("Khung trang A4 giả định, vị trí xấp xỉ", "A4ページを仮定した枠、位置はおおよそ")
             Add("Mở Word và file", "Wordとファイルを開く")
             Add("Mở Word, mở bản sao tạm", "Wordを起動し、一時コピーを開く")
             Add("Đóng Word", "Wordを終了")
