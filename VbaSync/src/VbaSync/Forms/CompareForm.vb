@@ -964,9 +964,9 @@ Namespace Forms
             Return typeName = XlsxReader.CellsType OrElse typeName = XlsxReader.FormatType OrElse typeName = XlsxReader.ObjectsType OrElse typeName = XlsxReader.SheetsType OrElse typeName = XlsxReader.NamesType OrElse typeName = FileEntry.LayoutTypeName OrElse IsDocPreviewItem(typeName)
         End Function
 
-        ''' <summary>Nhóm nội dung Word có Preview riêng (DocPreviewForm): hiện có Nội dung chính (Loại Văn bản).</summary>
+        ''' <summary>Nhóm nội dung Word có Preview riêng (DocPreviewForm): Nội dung chính (Loại Văn bản, dạng đoạn và bảng) và Bình luận (Loại Ghi chú, dạng thẻ).</summary>
         Private Shared Function IsDocPreviewItem(typeName As String) As Boolean
-            Return typeName = DocxReader.TextType
+            Return typeName = DocxReader.TextType OrElse typeName = DocxReader.NoteType
         End Function
 
         ''' <summary>Mở cửa sổ Preview cho dòng khác biệt được bấm chuột phải (chỉ các dòng của sheet Excel và giao diện .frx).</summary>
@@ -984,7 +984,7 @@ Namespace Forms
             Dim nameA As String = IO.Path.GetFileName(_filePath)
             Dim nameB As String = If(_twoFile, IO.Path.GetFileName(_fileB), en.Name)
             If IsDocPreviewItem(en.TypeName) Then
-                Dim dp As New DocPreviewForm(en.Name, _lastOld, _lastNew, rowIndex, nameA, nameB)
+                Dim dp As New DocPreviewForm(en.Name, _lastOld, _lastNew, rowIndex, nameA, nameB, en.TypeName = DocxReader.NoteType)
                 dp.Show(Me)
                 Return
             End If

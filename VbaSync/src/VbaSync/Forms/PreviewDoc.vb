@@ -39,6 +39,11 @@ Namespace Forms
         Private _curFirst As Integer = -1
         Private _curLast As Integer = -1
 
+        ''' <summary>Vẽ mỗi hàng là một thẻ (tên tác giả đậm ở trên, nội dung ở dưới), dùng cho Bình luận.</summary>
+        Public Property CardMode As Boolean
+
+        Private Shared ReadOnly CardRx As New System.Text.RegularExpressions.Regex("^\[([^\]]*)\] ?(.*)$", System.Text.RegularExpressions.RegexOptions.Singleline)
+
         Public Sub New()
             SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
             _font = New Font(Loc.FontName, 10.5F)
@@ -151,10 +156,22 @@ Namespace Forms
                 For Each c As String In ca.Concat(cb)
                     h = Math.Max(h, Measure(g, c, cw))
                 Next
+            ElseIf CardMode Then
+                h = Math.Max(Measure(g, CardBody(it.Row.OldText), TextWidth()), Measure(g, CardBody(it.Row.NewText), TextWidth())) + 18
             Else
                 h = Math.Max(Measure(g, Clean(it.Row.OldText), TextWidth()), Measure(g, Clean(it.Row.NewText), TextWidth()))
             End If
             Return h + PadY * 2
+        End Function
+
+        Private Shared Function CardBody(s As String) As String
+            Dim m As System.Text.RegularExpressions.Match = CardRx.Match(Clean(s))
+            Return If(m.Success, m.Groups(2).Value, Clean(s))
+        End Function
+
+        Private Shared Function CardAuthor(s As String) As String
+            Dim m As System.Text.RegularExpressions.Match = CardRx.Match(Clean(s))
+            Return If(m.Success, m.Groups(1).Value, "")
         End Function
 
         Private Shared Function Tint(c As Color, alpha As Integer) As Color
@@ -241,6 +258,15 @@ Namespace Forms
             Dim tx As Integer = x + Gutter
             If it.IsTable Then
                 DrawTableRow(g, it, isOld, tx, y)
+            ElseIf CardMode Then
+                Dim raw As String = If(isOld, r.OldText, r.NewText)
+                Using br As New SolidBrush(Palette.Word)
+                    g.DrawString(CardAuthor(raw), _bold, br, tx, y + PadY)
+                End Using
+                Dim cr As New RectangleF(tx, y + PadY + 18, TextWidth(), it.Height - PadY * 2 - 18)
+                Using br As New SolidBrush(Palette.Ink)
+                    g.DrawString(CardBody(raw), _font, br, cr, _sf)
+                End Using
             Else
                 Dim lr As New RectangleF(tx, y + PadY, TextWidth(), it.Height - PadY * 2)
                 If r.Kind = RowKind.Modified AndAlso segs IsNot Nothing Then HighlightSegs(g, text, segs, lr)
@@ -322,6 +348,7 @@ Namespace Forms
         Private ReadOnly _btnClose As RoundButton
         Private ReadOnly _capA As Label
         Private ReadOnly _capB As Label
+        Private ReadOnly _cards As Boolean
         Private _index As Integer
         Private _loading As Boolean
 
@@ -330,8 +357,9 @@ Namespace Forms
             Return If(t IsNot Nothing AndAlso t.StartsWith("■ ", StringComparison.Ordinal), t.Substring(2), Nothing)
         End Function
 
-        Public Sub New(entryName As String, textA As String, textB As String, startRow As Integer, nameA As String, nameB As String)
+        Public Sub New(entryName As String, textA As String, textB As String, startRow As Integer, nameA As String, nameB As String, Optional cards As Boolean = False)
             _entry = entryName
+            _cards = cards
             _res = DiffEngine.Compare(If(textA, ""), If(textB, ""))
             Dim n As Integer = _res.Rows.Count
             _sectionOf = New Integer(n - 1) {}
@@ -348,7 +376,7 @@ Namespace Forms
                     cur = _sections.Count - 1
                     rowOld = 0 : rowNew = 0
                 ElseIf cur < 0 Then
-                    _sections.Add("Văn bản")
+                    _sections.Add(If(cards, "Bình luận", "Văn bản"))
                     _isTable.Add(False)
                     cur = 0
                 End If
@@ -366,11 +394,11 @@ Namespace Forms
                     Else
                         If r.OldNo > 0 Then
                             paraOld += 1
-                            _labelOld(i) = "Đ" & paraOld
+                            _labelOld(i) = If(cards, "BL", "Đ") & paraOld
                         End If
                         If r.NewNo > 0 Then
                             paraNew += 1
-                            _labelNew(i) = "Đ" & paraNew
+                            _labelNew(i) = If(cards, "BL", "Đ") & paraNew
                         End If
                     End If
                 End If
@@ -432,6 +460,8 @@ Namespace Forms
             _capB = New Label() With {.AutoSize = True, .ForeColor = Palette.Muted, .BackColor = Color.Transparent, .Text = Loc.T("B · Mới") & " — " & nameB}
             cap.Controls.AddRange(New Control() {_capA, _capB})
             _view.Dock = DockStyle.Fill
+            _view.CardMode = cards
+            _toc.Visible = Not cards
             Dim center As New Panel() With {.Dock = DockStyle.Fill, .Padding = New Padding(10, 0, 0, 0), .BackColor = Color.Transparent}
             center.Controls.Add(_view)
             center.Controls.Add(cap)
@@ -566,7 +596,8 @@ Namespace Forms
                 Dim posA As String = _labelOld(hk.First)
                 Dim posB As String = _labelNew(hk.First)
                 _title.Text = Loc.T("Khối") & " " & (_index + 1) & " / " & _res.Hunks.Count & " · " & Loc.T(_sections(sec))
-                _note.Text = Loc.T("Vị trí theo cấu trúc (Đ = đoạn thứ n, h = hàng thứ r của bảng), không theo trang và dòng thật.") & vbCrLf &
+                _note.Text = If(_cards, Loc.T("Vị trí theo thứ tự bình luận (BL = bình luận thứ n), không theo trang và dòng thật."),
+                               Loc.T("Vị trí theo cấu trúc (Đ = đoạn thứ n, h = hàng thứ r của bảng), không theo trang và dòng thật.")) & vbCrLf &
                              Loc.T("Khối đang xem") & ": A " & If(String.IsNullOrEmpty(posA), "–", posA) & " · B " & If(String.IsNullOrEmpty(posB), "–", posB)
                 _btnPrev.Enabled = _index > 0
                 _btnNext.Enabled = _index < _res.Hunks.Count - 1
