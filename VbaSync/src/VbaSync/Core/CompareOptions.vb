@@ -15,8 +15,14 @@
         Public Property Values As Boolean
         Public Property Format As Boolean
         Public Property Objects As Boolean
-        ''' <summary>Word: so nội dung văn bản (đoạn, bảng, đầu/chân trang, chú thích, hộp văn bản, bình luận).</summary>
-        Public Property DocText As Boolean
+        ''' <summary>Word: Nội dung chính (đoạn văn, bảng), Header/footer/thiết lập trang/chú thích cuối, Bình luận (ba mục con của "Nội dung văn bản").</summary>
+        Public Property DocMain As Boolean
+        Public Property DocAux As Boolean
+        Public Property DocComment As Boolean
+        ''' <summary>Word: Định dạng chữ.</summary>
+        Public Property DocFormat As Boolean
+        ''' <summary>Word: Hình nổi, ảnh, hộp văn bản và control.</summary>
+        Public Property DocObjects As Boolean
         Public Property IgnoreSpace As Boolean
         Public Property IgnoreCase As Boolean
         Public Property IgnoreBlank As Boolean
@@ -25,14 +31,14 @@
         Public Shared Function FromSettings() As CompareOptions
             Dim s As AppSettings = AppSettings.Current
             Return New CompareOptions With {
-                .Code = s.CmpCode, .Layout = s.CmpLayout, .Values = s.CmpValues, .Format = s.CmpFormat, .Objects = s.CmpObjects, .DocText = s.CmpDocText,
+                .Code = s.CmpCode, .Layout = s.CmpLayout, .Values = s.CmpValues, .Format = s.CmpFormat, .Objects = s.CmpObjects, .DocMain = s.CmpDocMain, .DocAux = s.CmpDocAux, .DocComment = s.CmpDocComment, .DocFormat = s.CmpDocFormat, .DocObjects = s.CmpDocObjects,
                 .IgnoreSpace = s.CmpIgnoreSpace, .IgnoreCase = s.CmpIgnoreCase, .IgnoreBlank = s.CmpIgnoreBlank, .IgnoreComment = s.CmpIgnoreComment
             }
         End Function
 
         Public Sub SaveToSettings()
             Dim s As AppSettings = AppSettings.Current
-            s.CmpCode = Code : s.CmpLayout = Layout : s.CmpValues = Values : s.CmpFormat = Format : s.CmpObjects = Objects : s.CmpDocText = DocText
+            s.CmpCode = Code : s.CmpLayout = Layout : s.CmpValues = Values : s.CmpFormat = Format : s.CmpObjects = Objects : s.CmpDocMain = DocMain : s.CmpDocAux = DocAux : s.CmpDocComment = DocComment : s.CmpDocFormat = DocFormat : s.CmpDocObjects = DocObjects
             s.CmpIgnoreSpace = IgnoreSpace : s.CmpIgnoreCase = IgnoreCase : s.CmpIgnoreBlank = IgnoreBlank : s.CmpIgnoreComment = IgnoreComment
             s.Save()
         End Sub
@@ -40,6 +46,20 @@
         Public Shared Function Defaults() As CompareOptions
             Return New CompareOptions()
         End Function
+
+        ''' <summary>Một trong ba mục con của Nội dung văn bản (Word).</summary>
+        Public ReadOnly Property DocText As Boolean
+            Get
+                Return DocMain OrElse DocAux OrElse DocComment
+            End Get
+        End Property
+
+        ''' <summary>Có nhóm nào của Word cần đọc nội dung tài liệu (văn bản, định dạng chữ, đối tượng).</summary>
+        Public ReadOnly Property AnyDoc As Boolean
+            Get
+                Return DocText OrElse DocFormat OrElse DocObjects
+            End Get
+        End Property
 
         Public ReadOnly Property Workbook As Boolean
             Get
@@ -63,7 +83,7 @@
             Select Case kind
                 Case CompareKind.Excel : Return Code OrElse Layout OrElse Workbook
                 Case CompareKind.Cad : Return Code OrElse Layout
-                Case CompareKind.Word : Return Code OrElse Layout OrElse DocText
+                Case CompareKind.Word : Return Code OrElse Layout OrElse AnyDoc
                 Case Else : Return True
             End Select
         End Function
@@ -83,7 +103,15 @@
             If kind <> CompareKind.Text Then
                 If Code Then targets.Add(Loc.T("Code"))
                 If Layout Then targets.Add(Loc.T("Giao diện"))
-                If kind = CompareKind.Word AndAlso DocText Then targets.Add(Loc.T("Nội dung văn bản"))
+                If kind = CompareKind.Word AndAlso AnyDoc Then
+                    Dim sub2 As New List(Of String)()
+                    If DocMain Then sub2.Add(Loc.T("nội dung chính"))
+                    If DocAux Then sub2.Add(Loc.T("header, footer"))
+                    If DocComment Then sub2.Add(Loc.T("bình luận"))
+                    If DocText Then targets.Add(Loc.T("Nội dung văn bản") & If(sub2.Count < 3, " (" & String.Join(", ", sub2) & ")", ""))
+                    If DocFormat Then targets.Add(Loc.T("Định dạng chữ"))
+                    If DocObjects Then targets.Add(Loc.T("Hình nổi, ảnh và control"))
+                End If
                 If kind = CompareKind.Excel AndAlso Workbook Then
                     Dim sub1 As New List(Of String)()
                     If Values Then sub1.Add(Loc.T("giá trị"))

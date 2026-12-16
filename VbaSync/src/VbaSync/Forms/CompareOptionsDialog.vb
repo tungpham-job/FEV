@@ -17,7 +17,12 @@ Namespace Forms
         Private ReadOnly _values As CheckBox
         Private ReadOnly _format As CheckBox
         Private ReadOnly _objects As CheckBox
-        Private ReadOnly _docText As CheckBox
+        Private ReadOnly _doc As CheckBox
+        Private ReadOnly _docMain As CheckBox
+        Private ReadOnly _docAux As CheckBox
+        Private ReadOnly _docCmt As CheckBox
+        Private ReadOnly _docFmt As CheckBox
+        Private ReadOnly _docObj As CheckBox
         Private ReadOnly _space As CheckBox
         Private ReadOnly _case As CheckBox
         Private ReadOnly _blank As CheckBox
@@ -64,7 +69,12 @@ Namespace Forms
                 _code = AddCheck("Code VBA", If(kind = CompareKind.Cad, "Module, Class, UserForm, ThisDrawing", If(kind = CompareKind.Word, "Module, Class, UserForm, ThisDocument", "Module, Class, UserForm, ThisWorkbook, Sheet")), 0)
                 _layout = AddCheck("Giao diện UserForm", "Control, vị trí, Caption, Font... đọc từ file .frx", 0)
                 If kind = CompareKind.Word Then
-                    _docText = AddCheck("Nội dung văn bản", "Đoạn văn, bảng, đầu/chân trang, chú thích cuối, hộp văn bản, bình luận", 0)
+                    _doc = AddCheck("Nội dung văn bản", "Chọn phần cần so bên dưới (bỏ bớt để so nhanh hơn với file lớn)", 0)
+                    _docMain = AddCheck("Nội dung chính (văn bản, bảng)", "Đoạn văn, bảng, nội dung từng đoạn", 22)
+                    _docAux = AddCheck("Header, footer, thiết lập trang", "Header, footer, thiết lập trang, chú thích cuối", 22)
+                    _docCmt = AddCheck("Bình luận", Nothing, 22)
+                    _docFmt = AddCheck("Định dạng chữ", "Chữ đậm, nghiêng, màu, cỡ, font... (định dạng trực tiếp từng đoạn)", 0)
+                    _docObj = AddCheck("Hình nổi, ảnh và control", "Hộp văn bản, ảnh, hình nổi, SmartArt, biểu đồ, control", 0)
                 End If
                 If kind = CompareKind.Excel Then
                     _workbook = AddCheck("Nội dung workbook", "Chọn phần cần so bên dưới (bỏ bớt để so nhanh hơn với file lớn)", 0)
@@ -98,7 +108,8 @@ Namespace Forms
             AddHandler cancel.Click, Sub() DialogResult = DialogResult.Cancel
 
             If _workbook IsNot Nothing Then AddHandler _workbook.CheckedChanged, Sub() OnWorkbookToggled()
-            For Each c As CheckBox In {_code, _layout, _values, _format, _objects, _docText}
+            If _doc IsNot Nothing Then AddHandler _doc.CheckedChanged, Sub() OnDocToggled()
+            For Each c As CheckBox In {_code, _layout, _values, _format, _objects, _docMain, _docAux, _docCmt, _docFmt, _docObj}
                 If c IsNot Nothing Then AddHandler c.CheckedChanged, Sub() UpdateOk()
             Next
             Apply(current)
@@ -157,7 +168,14 @@ Namespace Forms
             _loading = True
             If _code IsNot Nothing Then _code.Checked = o.Code
             If _layout IsNot Nothing Then _layout.Checked = o.Layout
-            If _docText IsNot Nothing Then _docText.Checked = o.DocText
+            If _doc IsNot Nothing Then
+                _doc.Checked = o.DocText
+                _docMain.Checked = o.DocMain OrElse Not o.DocText
+                _docAux.Checked = o.DocAux OrElse Not o.DocText
+                _docCmt.Checked = o.DocComment OrElse Not o.DocText
+                _docFmt.Checked = o.DocFormat
+                _docObj.Checked = o.DocObjects
+            End If
             If _workbook IsNot Nothing Then
                 ' Workbook tắt: ba mục con hiện đã tick (mờ) để bật Workbook là có sẵn cả ba
                 _workbook.Checked = o.Workbook
@@ -186,7 +204,23 @@ Namespace Forms
             UpdateOk()
         End Sub
 
+        Private Sub OnDocToggled()
+            If _loading Then Return
+            If _doc.Checked AndAlso Not (_docMain.Checked OrElse _docAux.Checked OrElse _docCmt.Checked) Then
+                _loading = True
+                _docMain.Checked = True : _docAux.Checked = True : _docCmt.Checked = True
+                _loading = False
+            End If
+            UpdateSub()
+            UpdateOk()
+        End Sub
+
         Private Sub UpdateSub()
+            If _doc IsNot Nothing Then
+                _docMain.Enabled = _doc.Checked
+                _docAux.Enabled = _doc.Checked
+                _docCmt.Enabled = _doc.Checked
+            End If
             If _workbook Is Nothing Then Return
             _values.Enabled = _workbook.Checked
             _format.Enabled = _workbook.Checked
@@ -197,7 +231,14 @@ Namespace Forms
             Dim o As New CompareOptions()
             If _code IsNot Nothing Then o.Code = _code.Checked
             If _layout IsNot Nothing Then o.Layout = _layout.Checked
-            If _docText IsNot Nothing Then o.DocText = _docText.Checked
+            If _doc IsNot Nothing Then
+                Dim on2 As Boolean = _doc.Checked
+                o.DocMain = on2 AndAlso _docMain.Checked
+                o.DocAux = on2 AndAlso _docAux.Checked
+                o.DocComment = on2 AndAlso _docCmt.Checked
+                o.DocFormat = _docFmt.Checked
+                o.DocObjects = _docObj.Checked
+            End If
             If _workbook IsNot Nothing Then
                 Dim on1 As Boolean = _workbook.Checked
                 o.Values = on1 AndAlso _values.Checked
@@ -217,6 +258,10 @@ Namespace Forms
                 _ok.Enabled = False
                 Return
             End If
+            If _doc IsNot Nothing AndAlso _doc.Checked AndAlso Not (_docMain.Checked OrElse _docAux.Checked OrElse _docCmt.Checked) Then
+                _ok.Enabled = False
+                Return
+            End If
             _ok.Enabled = Collect().HasTarget(_kind)
         End Sub
 
@@ -227,7 +272,9 @@ Namespace Forms
             Dim keep As CompareOptions = CompareOptions.FromSettings()
             If _code Is Nothing Then o.Code = keep.Code
             If _layout Is Nothing Then o.Layout = keep.Layout
-            If _docText Is Nothing Then o.DocText = keep.DocText
+            If _doc Is Nothing Then
+                o.DocMain = keep.DocMain : o.DocAux = keep.DocAux : o.DocComment = keep.DocComment : o.DocFormat = keep.DocFormat : o.DocObjects = keep.DocObjects
+            End If
             If _workbook Is Nothing Then
                 o.Values = keep.Values : o.Format = keep.Format : o.Objects = keep.Objects
             End If

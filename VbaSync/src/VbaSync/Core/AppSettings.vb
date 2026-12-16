@@ -54,7 +54,11 @@ Namespace Core
         Public Property CmpValues As Boolean
         Public Property CmpFormat As Boolean
         Public Property CmpObjects As Boolean
-        Public Property CmpDocText As Boolean
+        Public Property CmpDocMain As Boolean
+        Public Property CmpDocAux As Boolean
+        Public Property CmpDocComment As Boolean
+        Public Property CmpDocFormat As Boolean
+        Public Property CmpDocObjects As Boolean
         Public Property CmpIgnoreSpace As Boolean
         Public Property CmpIgnoreCase As Boolean
         Public Property CmpIgnoreBlank As Boolean

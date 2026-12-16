@@ -1,0 +1,582 @@
+﻿Imports System.Drawing
+Imports System.Drawing.Drawing2D
+Imports System.Windows.Forms
+Imports VbaSync.Controls
+Imports VbaSync.Core
+
+Namespace Forms
+
+    ''' <summary>Một mục hiển thị của PvDocView: tiêu đề phần, dòng "… n dòng giống nhau", hoặc một hàng đã canh thẳng A | B.</summary>
+    Friend Class PvDocItem
+        Public Kind As Integer ' 0 hàng, 1 tiêu đề phần, 2 khoảng giống nhau
+        Public Row As DiffRow
+        Public RowIndex As Integer = -1
+        Public Text As String = ""
+        Public IsTable As Boolean
+        Public LabelOld As String = ""
+        Public LabelNew As String = ""
+        Public Top As Integer
+        Public Height As Integer
+    End Class
+
+    ''' <summary>
+    ''' Vẽ nội dung Word dạng hai cột A | B từ các hàng diff đã canh thẳng: đoạn văn là khung chữ, bảng là lưới ô. Chỉ vẽ chữ (không vẽ font, màu, hình thật).
+    ''' Hàng thêm tô xanh lá, xóa tô đỏ, sửa tô vàng (chữ khác trong đoạn, hoặc ô khác trong bảng, tô đậm hơn).
+    ''' </summary>
+    Friend NotInheritable Class PvDocView
+        Inherits Control
+
+        Public Const Gutter As Integer = 46
+        Private Const PadX As Integer = 8
+        Private Const PadY As Integer = 4
+        Private ReadOnly _bar As New VScrollBar()
+        Private ReadOnly _font As Font
+        Private ReadOnly _bold As Font
+        Private ReadOnly _small As Font
+        Private ReadOnly _sf As StringFormat
+        Private _items As New List(Of PvDocItem)()
+        Private _total As Integer
+        Private _curFirst As Integer = -1
+        Private _curLast As Integer = -1
+
+        Public Sub New()
+            SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
+            _font = New Font(Loc.FontName, 10.5F)
+            _bold = New Font(Loc.FontName, 10.0F, FontStyle.Bold)
+            _small = New Font(Loc.FontName, 8.5F)
+            _sf = New StringFormat(StringFormat.GenericTypographic)
+            _sf.FormatFlags = _sf.FormatFlags Or StringFormatFlags.MeasureTrailingSpaces
+            _sf.Trimming = StringTrimming.None
+            BackColor = Palette.Bg
+            _bar.Dock = DockStyle.Right
+            Controls.Add(_bar)
+            AddHandler _bar.Scroll, Sub() Invalidate()
+        End Sub
+
+        Public ReadOnly Property ContentWidth As Integer
+            Get
+                Return Math.Max(100, Width - _bar.Width)
+            End Get
+        End Property
+
+        Public ReadOnly Property PaneWidth As Integer
+            Get
+                Return (ContentWidth - 6) \ 2
+            End Get
+        End Property
+
+        Public Sub SetItems(items As List(Of PvDocItem))
+            _items = items
+            Relayout()
+        End Sub
+
+        Public Sub SetCurrent(firstRow As Integer, lastRow As Integer)
+            _curFirst = firstRow
+            _curLast = lastRow
+            Invalidate()
+        End Sub
+
+        Public Sub ScrollToRow(rowIndex As Integer)
+            For Each it As PvDocItem In _items
+                If it.Kind = 0 AndAlso it.RowIndex >= rowIndex Then
+                    SetScroll(Math.Max(0, it.Top - 60))
+                    Return
+                End If
+            Next
+        End Sub
+
+        Private Sub SetScroll(v As Integer)
+            Dim hi As Integer = Math.Max(_bar.Minimum, _bar.Maximum - _bar.LargeChange + 1)
+            _bar.Value = Math.Max(_bar.Minimum, Math.Min(v, hi))
+            Invalidate()
+        End Sub
+
+        Private Function TextWidth() As Integer
+            Return Math.Max(40, PaneWidth - Gutter - PadX * 2)
+        End Function
+
+        Private Sub Relayout()
+            If Width < 50 OrElse Height < 20 Then Return
+            Using g As Graphics = CreateGraphics()
+                Dim y As Integer = 4
+                For Each it As PvDocItem In _items
+                    it.Top = y
+                    Select Case it.Kind
+                        Case 1 : it.Height = 26
+                        Case 2 : it.Height = 24
+                        Case Else : it.Height = RowHeight(g, it)
+                    End Select
+                    y += it.Height + If(it.Kind = 0, 2, 4)
+                Next
+                _total = y + 8
+            End Using
+            _bar.Minimum = 0
+            _bar.LargeChange = Math.Max(10, Height)
+            _bar.SmallChange = 30
+            _bar.Maximum = Math.Max(_bar.LargeChange, _total)
+            Dim hi As Integer = Math.Max(0, _bar.Maximum - _bar.LargeChange + 1)
+            If _bar.Value > hi Then _bar.Value = hi
+            Invalidate()
+        End Sub
+
+        Protected Overrides Sub OnResize(e As EventArgs)
+            MyBase.OnResize(e)
+            Relayout()
+        End Sub
+
+        Protected Overrides Sub OnMouseWheel(e As MouseEventArgs)
+            MyBase.OnMouseWheel(e)
+            SetScroll(_bar.Value - Math.Sign(e.Delta) * 60)
+        End Sub
+
+        Private Shared Function Clean(s As String) As String
+            Return If(s, "").Replace(vbTab, "    ")
+        End Function
+
+        Private Shared Function Cells(s As String) As String()
+            Return Clean(s).Split(New String() {" | "}, StringSplitOptions.None)
+        End Function
+
+        Private Function Measure(g As Graphics, s As String, w As Integer) As Integer
+            Return CInt(Math.Ceiling(g.MeasureString(If(s.Length = 0, " ", s), _font, w, _sf).Height))
+        End Function
+
+        Private Function RowHeight(g As Graphics, it As PvDocItem) As Integer
+            Dim h As Integer = 0
+            If it.IsTable Then
+                Dim ca As String() = Cells(it.Row.OldText)
+                Dim cb As String() = Cells(it.Row.NewText)
+                Dim n As Integer = Math.Max(1, Math.Max(ca.Length, cb.Length))
+                Dim cw As Integer = Math.Max(30, TextWidth() \ n - 8)
+                For Each c As String In ca.Concat(cb)
+                    h = Math.Max(h, Measure(g, c, cw))
+                Next
+            Else
+                h = Math.Max(Measure(g, Clean(it.Row.OldText), TextWidth()), Measure(g, Clean(it.Row.NewText), TextWidth()))
+            End If
+            Return h + PadY * 2
+        End Function
+
+        Private Shared Function Tint(c As Color, alpha As Integer) As Color
+            Return Color.FromArgb(alpha, c.R, c.G, c.B)
+        End Function
+
+        Private Shared ReadOnly AddColor As Color = Color.FromArgb(27, 154, 85)
+        Private Shared ReadOnly DelColor As Color = Color.FromArgb(208, 48, 48)
+        Private Shared ReadOnly ModColor As Color = Color.FromArgb(217, 160, 0)
+
+        Protected Overrides Sub OnPaint(e As PaintEventArgs)
+            Dim g As Graphics = e.Graphics
+            g.Clear(Palette.Bg)
+            g.TextRenderingHint = Drawing.Text.TextRenderingHint.ClearTypeGridFit
+            Dim off As Integer = _bar.Value
+            Dim pw As Integer = PaneWidth
+            Dim xa As Integer = 0
+            Dim xb As Integer = pw + 6
+            For Each it As PvDocItem In _items
+                Dim y As Integer = it.Top - off
+                If y + it.Height < 0 Then Continue For
+                If y > Height Then Exit For
+                Select Case it.Kind
+                    Case 1
+                        Using br As New SolidBrush(Tint(Palette.Word, 40))
+                            g.FillRectangle(br, 0, y, ContentWidth, it.Height)
+                        End Using
+                        Using br As New SolidBrush(Palette.Word)
+                            g.DrawString(it.Text, _bold, br, 10, y + 4)
+                        End Using
+                    Case 2
+                        Using br As New SolidBrush(Palette.Muted)
+                            Dim sz As SizeF = g.MeasureString(it.Text, _small)
+                            g.DrawString(it.Text, _small, br, (ContentWidth - sz.Width) / 2, y + 4)
+                        End Using
+                        Using pen As New Pen(Palette.Line) With {.DashStyle = DashStyle.Dash}
+                            g.DrawLine(pen, 10, y + it.Height \ 2, ContentWidth - 10, y + it.Height \ 2)
+                        End Using
+                    Case Else
+                        DrawSide(g, it, True, xa, y, pw)
+                        DrawSide(g, it, False, xb, y, pw)
+                        If it.RowIndex >= _curFirst AndAlso it.RowIndex <= _curLast Then
+                            Using pen As New Pen(Palette.Orange, 3)
+                                g.DrawLine(pen, xa + 1, y, xa + 1, y + it.Height)
+                                g.DrawLine(pen, xb + 1, y, xb + 1, y + it.Height)
+                            End Using
+                        End If
+                End Select
+            Next
+        End Sub
+
+        Private Sub DrawSide(g As Graphics, it As PvDocItem, isOld As Boolean, x As Integer, y As Integer, w As Integer)
+            Dim r As DiffRow = it.Row
+            Dim present As Boolean = If(isOld, r.OldNo > 0, r.NewNo > 0)
+            Dim rect As New Rectangle(x, y, w, it.Height)
+            Using br As New SolidBrush(Palette.Surface)
+                g.FillRectangle(br, rect)
+            End Using
+            If Not present Then
+                Using hb As New HatchBrush(HatchStyle.LightUpwardDiagonal, Palette.Line, Palette.Surface)
+                    g.FillRectangle(hb, rect)
+                End Using
+                Return
+            End If
+            Dim tint1 As Color = Color.Empty
+            Select Case r.Kind
+                Case RowKind.Added : tint1 = AddColor
+                Case RowKind.Deleted : tint1 = DelColor
+                Case RowKind.Modified, RowKind.Moved : tint1 = ModColor
+            End Select
+            If tint1 <> Color.Empty Then
+                Using br As New SolidBrush(Tint(tint1, 34))
+                    g.FillRectangle(br, rect)
+                End Using
+                Using br As New SolidBrush(tint1)
+                    g.FillRectangle(br, x, y, 4, it.Height)
+                End Using
+            End If
+            Using br As New SolidBrush(Palette.Muted)
+                g.DrawString(If(isOld, it.LabelOld, it.LabelNew), _small, br, x + 8, y + PadY + 1)
+            End Using
+            Dim text As String = Clean(If(isOld, r.OldText, r.NewText))
+            Dim segs As List(Of DiffSegment) = If(isOld, r.OldSegs, r.NewSegs)
+            Dim tx As Integer = x + Gutter
+            If it.IsTable Then
+                DrawTableRow(g, it, isOld, tx, y)
+            Else
+                Dim lr As New RectangleF(tx, y + PadY, TextWidth(), it.Height - PadY * 2)
+                If r.Kind = RowKind.Modified AndAlso segs IsNot Nothing Then HighlightSegs(g, text, segs, lr)
+                Using br As New SolidBrush(Palette.Ink)
+                    g.DrawString(text, _font, br, lr, _sf)
+                End Using
+            End If
+        End Sub
+
+        Private Sub HighlightSegs(g As Graphics, text As String, segs As List(Of DiffSegment), lr As RectangleF)
+            Dim ranges As New List(Of CharacterRange)()
+            Dim pos As Integer = 0
+            For Each s As DiffSegment In segs
+                Dim len As Integer = Clean(s.Text).Length
+                If s.Changed AndAlso len > 0 AndAlso pos + len <= text.Length AndAlso ranges.Count < 32 Then ranges.Add(New CharacterRange(pos, len))
+                pos += len
+            Next
+            If ranges.Count = 0 Then Return
+            Using sf As New StringFormat(_sf)
+                sf.SetMeasurableCharacterRanges(ranges.ToArray())
+                Dim tall As New RectangleF(lr.X, lr.Y, lr.Width, 4000)
+                Dim regions As Region() = g.MeasureCharacterRanges(text, _font, tall, sf)
+                Using br As New SolidBrush(Tint(ModColor, 110))
+                    For Each rg As Region In regions
+                        g.FillRegion(br, rg)
+                        rg.Dispose()
+                    Next
+                End Using
+            End Using
+        End Sub
+
+        Private Sub DrawTableRow(g As Graphics, it As PvDocItem, isOld As Boolean, tx As Integer, y As Integer)
+            Dim r As DiffRow = it.Row
+            Dim mine As String() = Cells(If(isOld, r.OldText, r.NewText))
+            Dim other As String() = Cells(If(isOld, r.NewText, r.OldText))
+            Dim n As Integer = Math.Max(1, Math.Max(mine.Length, other.Length))
+            Dim cw As Integer = Math.Max(30, TextWidth() \ n)
+            Using pen As New Pen(Palette.PaneGutter)
+                For i As Integer = 0 To mine.Length - 1
+                    Dim cr As New Rectangle(tx + i * cw, y + 1, cw, it.Height - 2)
+                    Dim differs As Boolean = r.Kind = RowKind.Modified AndAlso (i >= other.Length OrElse Not String.Equals(mine(i), other(i), StringComparison.Ordinal))
+                    If differs Then
+                        Using br As New SolidBrush(Tint(ModColor, 120))
+                            g.FillRectangle(br, cr)
+                        End Using
+                    End If
+                    g.DrawRectangle(pen, cr)
+                    Using br As New SolidBrush(Palette.Ink)
+                        g.DrawString(mine(i), _font, br, New RectangleF(cr.X + 4, cr.Y + PadY - 1, cr.Width - 8, cr.Height - PadY), _sf)
+                    End Using
+                Next
+            End Using
+        End Sub
+    End Class
+
+    ''' <summary>
+    ''' Preview cho nhóm nội dung Word dạng dòng văn bản (hiện: Nội dung chính): mục lục các phần có khác biệt (Văn bản, Bảng 1..N),
+    ''' hai cột A | B từ chính DiffEngine, đếm theo khối khác biệt như Compare, ẩn bớt dòng giống nhau xa vùng khác biệt. Không mở Word.
+    ''' Vị trí báo theo cấu trúc (đoạn thứ n, bảng hàng r), không theo trang và dòng thật vì chưa dàn trang.
+    ''' </summary>
+    Public Class DocPreviewForm
+        Inherits Form
+
+        Private Const Context As Integer = 2
+        Private ReadOnly _entry As String
+        Private ReadOnly _res As DiffResult
+        Private ReadOnly _sectionOf As Integer()
+        Private ReadOnly _sections As New List(Of String)()
+        Private ReadOnly _isTable As New List(Of Boolean)()
+        Private ReadOnly _labelOld As String()
+        Private ReadOnly _labelNew As String()
+        Private ReadOnly _view As New PvDocView()
+        Private ReadOnly _toc As New ListView()
+        Private ReadOnly _title As Label
+        Private ReadOnly _note As Label
+        Private ReadOnly _chkHide As CheckBox
+        Private ReadOnly _btnPrev As RoundButton
+        Private ReadOnly _btnNext As RoundButton
+        Private ReadOnly _btnClose As RoundButton
+        Private ReadOnly _capA As Label
+        Private ReadOnly _capB As Label
+        Private _index As Integer
+        Private _loading As Boolean
+
+        Private Shared Function HeaderOf(r As DiffRow) As String
+            Dim t As String = If(r.NewNo > 0, r.NewText, r.OldText)
+            Return If(t IsNot Nothing AndAlso t.StartsWith("■ ", StringComparison.Ordinal), t.Substring(2), Nothing)
+        End Function
+
+        Public Sub New(entryName As String, textA As String, textB As String, startRow As Integer, nameA As String, nameB As String)
+            _entry = entryName
+            _res = DiffEngine.Compare(If(textA, ""), If(textB, ""))
+            Dim n As Integer = _res.Rows.Count
+            _sectionOf = New Integer(n - 1) {}
+            _labelOld = New String(n - 1) {}
+            _labelNew = New String(n - 1) {}
+            Dim cur As Integer = -1
+            Dim paraOld As Integer = 0, paraNew As Integer = 0, rowOld As Integer = 0, rowNew As Integer = 0
+            For i As Integer = 0 To n - 1
+                Dim r As DiffRow = _res.Rows(i)
+                Dim h As String = HeaderOf(r)
+                If h IsNot Nothing Then
+                    _sections.Add(h)
+                    _isTable.Add(h.IndexOf("Bảng ", StringComparison.Ordinal) >= 0)
+                    cur = _sections.Count - 1
+                    rowOld = 0 : rowNew = 0
+                ElseIf cur < 0 Then
+                    _sections.Add("Văn bản")
+                    _isTable.Add(False)
+                    cur = 0
+                End If
+                _sectionOf(i) = cur
+                If h Is Nothing Then
+                    If _isTable(cur) Then
+                        If r.OldNo > 0 Then
+                            rowOld += 1
+                            _labelOld(i) = "h" & rowOld
+                        End If
+                        If r.NewNo > 0 Then
+                            rowNew += 1
+                            _labelNew(i) = "h" & rowNew
+                        End If
+                    Else
+                        If r.OldNo > 0 Then
+                            paraOld += 1
+                            _labelOld(i) = "Đ" & paraOld
+                        End If
+                        If r.NewNo > 0 Then
+                            paraNew += 1
+                            _labelNew(i) = "Đ" & paraNew
+                        End If
+                    End If
+                End If
+            Next
+            _index = 0
+            For k As Integer = 0 To _res.Hunks.Count - 1
+                If startRow >= _res.Hunks(k).First AndAlso startRow <= _res.Hunks(k).Last Then _index = k
+            Next
+
+            Text = "Preview · " & entryName
+            Icon = AppIcon.Load()
+            AutoScaleMode = AutoScaleMode.None
+            Font = New Font(Loc.FontName, 9.75F)
+            BackColor = Palette.Bg
+            ForeColor = Palette.Ink
+            ClientSize = New Size(1100, 700)
+            MinimumSize = New Size(780, 500)
+            StartPosition = FormStartPosition.CenterParent
+            ShowInTaskbar = False
+            Padding = New Padding(14, 10, 14, 10)
+
+            Dim top As New Panel() With {.Dock = DockStyle.Top, .Height = 34, .BackColor = Color.Transparent}
+            _title = New Label() With {.AutoSize = True, .Font = New Font(Loc.FontName, 9.75F, FontStyle.Bold), .BackColor = Color.Transparent, .Location = New Point(0, 6)}
+            _chkHide = New CheckBox() With {.Text = Loc.T("Ẩn phần giống nhau"), .AutoSize = True, .Checked = True, .BackColor = Color.Transparent, .Dock = DockStyle.Right}
+            top.Controls.Add(_title)
+            top.Controls.Add(_chkHide)
+
+            Dim bottom As New Panel() With {.Dock = DockStyle.Bottom, .Height = 44, .BackColor = Color.Transparent}
+            _btnClose = NewButton("Đóng", ButtonKind.Green, True)
+            _btnNext = NewButton("Sau ›")
+            _btnPrev = NewButton("‹ Trước")
+            _btnClose.Location = New Point(bottom.Width - _btnClose.Width, 6) : _btnClose.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            _btnNext.Location = New Point(_btnClose.Left - _btnNext.Width - 8, 6) : _btnNext.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            _btnPrev.Location = New Point(_btnNext.Left - _btnPrev.Width - 8, 6) : _btnPrev.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            _note = New Label() With {.AutoSize = False, .Location = New Point(0, 4), .Size = New Size(640, 40), .ForeColor = Palette.Muted, .BackColor = Color.Transparent,
+                                      .Font = New Font(Loc.FontName, 9.0F), .Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right}
+            bottom.Controls.AddRange(New Control() {_note, _btnPrev, _btnNext, _btnClose})
+            AddHandler _btnClose.Click, Sub() Close()
+            AddHandler _btnNext.Click, Sub() MoveBlock(1)
+            AddHandler _btnPrev.Click, Sub() MoveBlock(-1)
+
+            _toc.Dock = DockStyle.Left
+            _toc.Width = 220
+            _toc.View = View.Details
+            _toc.FullRowSelect = True
+            _toc.HideSelection = False
+            _toc.MultiSelect = False
+            _toc.BorderStyle = BorderStyle.FixedSingle
+            _toc.BackColor = Palette.Surface
+            _toc.ForeColor = Palette.Ink
+            _toc.Font = New Font(Loc.FontName, 9.75F)
+            _toc.HeaderStyle = ColumnHeaderStyle.Nonclickable
+            _toc.Columns.Add(Loc.T("Phần có khác biệt"), 150)
+            _toc.Columns.Add(Loc.T("Khối"), 50)
+            Palette.SkinNative(_toc)
+
+            Dim cap As New Panel() With {.Dock = DockStyle.Top, .Height = 24, .BackColor = Color.Transparent}
+            _capA = New Label() With {.AutoSize = True, .ForeColor = Palette.Muted, .BackColor = Color.Transparent, .Text = Loc.T("A · Cũ") & " — " & nameA}
+            _capB = New Label() With {.AutoSize = True, .ForeColor = Palette.Muted, .BackColor = Color.Transparent, .Text = Loc.T("B · Mới") & " — " & nameB}
+            cap.Controls.AddRange(New Control() {_capA, _capB})
+            _view.Dock = DockStyle.Fill
+            Dim center As New Panel() With {.Dock = DockStyle.Fill, .Padding = New Padding(10, 0, 0, 0), .BackColor = Color.Transparent}
+            center.Controls.Add(_view)
+            center.Controls.Add(cap)
+            AddHandler cap.Resize, Sub() PlaceCaptions()
+            AddHandler _view.Resize, Sub() PlaceCaptions()
+
+            Controls.Add(center)
+            Controls.Add(_toc)
+            Controls.Add(bottom)
+            Controls.Add(top)
+            center.BringToFront()
+            Palette.Skin(Me)
+
+            FillToc()
+            AddHandler _toc.SelectedIndexChanged, Sub() OnTocPicked()
+            AddHandler _chkHide.CheckedChanged, Sub()
+                                                    If Not _loading Then Rebuild(True)
+                                                End Sub
+            AddHandler Shown, Sub()
+                                  PlaceCaptions()
+                                  Rebuild(True)
+                              End Sub
+        End Sub
+
+        Private Shared Function NewButton(text As String, Optional kind As ButtonKind = ButtonKind.Normal, Optional bold As Boolean = False) As RoundButton
+            Dim b As New RoundButton() With {.Text = Loc.T(text), .Kind = kind, .BoldText = bold}
+            b.Size = b.GetPreferredSize(Size.Empty)
+            b.Width = Math.Max(b.Width, 90)
+            Return b
+        End Function
+
+        Private Sub PlaceCaptions()
+            Dim pw As Integer = _view.PaneWidth
+            _capA.Location = New Point(PvDocView.Gutter, 4)
+            _capB.Location = New Point(pw + 6 + PvDocView.Gutter, 4)
+        End Sub
+
+        Private Sub FillToc()
+            _toc.Items.Clear()
+            Dim counts(_sections.Count - 1) As Integer
+            For Each h As DiffHunk In _res.Hunks
+                counts(_sectionOf(h.First)) += 1
+            Next
+            Dim same As Integer = 0
+            For s As Integer = 0 To _sections.Count - 1
+                If counts(s) = 0 Then
+                    same += 1
+                    Continue For
+                End If
+                Dim li As New ListViewItem(Loc.T(_sections(s)))
+                li.SubItems.Add(counts(s).ToString())
+                li.Tag = s
+                _toc.Items.Add(li)
+            Next
+            If same > 0 Then
+                Dim li As New ListViewItem(String.Format(Loc.T("({0} phần giống nhau)"), same)) With {.ForeColor = Palette.Muted, .Tag = -1}
+                li.SubItems.Add("")
+                _toc.Items.Add(li)
+            End If
+        End Sub
+
+        Private Sub OnTocPicked()
+            If _loading OrElse _toc.SelectedItems.Count = 0 Then Return
+            Dim s As Integer = CInt(_toc.SelectedItems(0).Tag)
+            If s < 0 Then Return
+            For k As Integer = 0 To _res.Hunks.Count - 1
+                If _sectionOf(_res.Hunks(k).First) = s Then
+                    _index = k
+                    Rebuild(True)
+                    Return
+                End If
+            Next
+        End Sub
+
+        Private Sub MoveBlock(delta As Integer)
+            Dim n As Integer = _index + delta
+            If n < 0 OrElse n >= _res.Hunks.Count Then Return
+            _index = n
+            Rebuild(True)
+        End Sub
+
+        Private Sub Rebuild(scroll As Boolean)
+            If _res.Hunks.Count = 0 Then
+                _title.Text = Loc.T("Không có khối khác biệt")
+                Return
+            End If
+            _loading = True
+            Try
+                Dim n As Integer = _res.Rows.Count
+                Dim show(n - 1) As Boolean
+                If Not _chkHide.Checked Then
+                    For i As Integer = 0 To n - 1
+                        show(i) = True
+                    Next
+                Else
+                    For i As Integer = 0 To n - 1
+                        If _res.Rows(i).Kind <> RowKind.Same Then
+                            For j As Integer = Math.Max(0, i - Context) To Math.Min(n - 1, i + Context)
+                                show(j) = True
+                            Next
+                        End If
+                    Next
+                End If
+                Dim items As New List(Of PvDocItem)()
+                Dim lastSection As Integer = -1
+                Dim hidden As Integer = 0
+                For i As Integer = 0 To n - 1
+                    Dim r As DiffRow = _res.Rows(i)
+                    If HeaderOf(r) IsNot Nothing Then Continue For
+                    If Not show(i) Then
+                        hidden += 1
+                        Continue For
+                    End If
+                    If hidden > 0 Then
+                        items.Add(New PvDocItem With {.Kind = 2, .Text = String.Format(Loc.T("… {0} dòng giống nhau …"), hidden)})
+                        hidden = 0
+                    End If
+                    Dim s As Integer = _sectionOf(i)
+                    If s <> lastSection Then
+                        items.Add(New PvDocItem With {.Kind = 1, .Text = "■ " & Loc.T(_sections(s))})
+                        lastSection = s
+                    End If
+                    items.Add(New PvDocItem With {.Kind = 0, .Row = r, .RowIndex = i, .IsTable = _isTable(s), .LabelOld = _labelOld(i), .LabelNew = _labelNew(i)})
+                Next
+                If hidden > 0 Then items.Add(New PvDocItem With {.Kind = 2, .Text = String.Format(Loc.T("… {0} dòng giống nhau …"), hidden)})
+                _view.SetItems(items)
+                Dim hk As DiffHunk = _res.Hunks(_index)
+                _view.SetCurrent(hk.First, hk.Last)
+                If scroll Then _view.ScrollToRow(hk.First)
+
+                Dim sec As Integer = _sectionOf(hk.First)
+                Dim posA As String = _labelOld(hk.First)
+                Dim posB As String = _labelNew(hk.First)
+                _title.Text = Loc.T("Khối") & " " & (_index + 1) & " / " & _res.Hunks.Count & " · " & Loc.T(_sections(sec))
+                _note.Text = Loc.T("Vị trí theo cấu trúc (Đ = đoạn thứ n, h = hàng thứ r của bảng), không theo trang và dòng thật.") & vbCrLf &
+                             Loc.T("Khối đang xem") & ": A " & If(String.IsNullOrEmpty(posA), "–", posA) & " · B " & If(String.IsNullOrEmpty(posB), "–", posB)
+                _btnPrev.Enabled = _index > 0
+                _btnNext.Enabled = _index < _res.Hunks.Count - 1
+                For Each li As ListViewItem In _toc.Items
+                    li.Selected = CInt(li.Tag) = sec
+                Next
+            Finally
+                _loading = False
+            End Try
+        End Sub
+    End Class
+
+End Namespace

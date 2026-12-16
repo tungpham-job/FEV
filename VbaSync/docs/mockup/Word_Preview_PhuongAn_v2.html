@@ -1,0 +1,125 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Preview Compare Word (bản 2, 5 nhóm)</title><style>
+body{font-family:"Segoe UI",sans-serif;background:#eef1ef;color:#1f2a27;margin:0;padding:26px 34px;max-width:1280px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:34px 0 6px;border-top:3px solid #2b579a;padding-top:14px;color:#2b579a}h3{font-size:14.5px;margin:20px 0 6px}
+.sub,.note{font-size:13px;color:#43514c;line-height:1.6}code{background:#e6ebe8;padding:1px 4px;border-radius:3px;font-size:12px}
+.win{background:#fff;border:1px solid #9fb0a8;border-radius:8px;margin:10px 0 4px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden}
+.tb{background:#e3e9e6;padding:7px 12px;font-size:12.5px;font-weight:700;display:flex;gap:14px;align-items:center;border-bottom:1px solid #cdd5d1}
+.tb span.btn{background:#fff;border:1px solid #b5c0bb;border-radius:5px;padding:2px 9px;font-weight:400;font-size:12px}
+.tb span.on{background:#2b579a;color:#fff;border-color:#2b579a}
+.cols{display:flex}.col{flex:1;padding:10px 12px;min-width:0}.col+.col{border-left:2px solid #cdd5d1}
+.hd{font-size:12px;font-weight:700;margin-bottom:6px;color:#2b579a}
+.leg{font-size:11.5px;padding:6px 12px;border-top:1px solid #e0e6e3;background:#fafbfa;color:#43514c}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:middle}
+.add{background:#d6efe0}.del{background:#fbd9dd}.chg{background:#fff0cc}.same{background:#fff}
+.sbar{border-left:4px solid transparent}.sbar.add{border-color:#1b7a4b}.sbar.del{border-color:#d12a3f}.sbar.chg{border-color:#d19a00}
+/* form canvas */
+.form{position:relative;width:330px;height:190px;background:#f0f0f0;border:1px solid #6b6b6b;box-shadow:2px 2px 0 #cfd6d2;font:11px Tahoma,sans-serif}
+.form .cap{background:#2b579a;color:#fff;padding:2px 6px;font-size:11px}
+.c{position:absolute;box-sizing:border-box;border:1px solid #777;background:#fff;padding:2px 4px;font-size:11px;white-space:nowrap}
+.c.btn{background:#e1e1e1;text-align:center;border-radius:2px}.c.lb{border:none;background:transparent}
+.c.add{outline:2px solid #1b7a4b;background:#d6efe0}.c.del{outline:2px dashed #d12a3f;background:#fbd9dd}.c.chg{outline:2px solid #d19a00;background:#fff0cc}
+.tip{position:absolute;background:#1f2a27;color:#fff;border-radius:5px;padding:3px 7px;font-size:10.5px;z-index:3;white-space:nowrap}
+/* page */
+.page{background:#fff;border:1px solid #b5c0bb;box-shadow:2px 2px 0 #dfe5e2;padding:14px 18px;font:12.5px "Yu Mincho","MS Mincho",serif;line-height:1.6}
+.page .p{padding:1px 6px;margin:1px 0}.page .ph{color:#2b579a;font:11px "Segoe UI";background:#e1e9f6;display:inline-block;border-radius:3px;padding:0 6px}
+.gap{color:#8a9791;font:11px "Segoe UI";text-align:center;border-top:1px dashed #cdd5d1;border-bottom:1px dashed #cdd5d1;margin:4px 0;padding:1px}
+table.g{border-collapse:collapse;font-size:12px}table.g td,table.g th{border:1px solid #9aa7a1;padding:3px 8px;background:#fff;min-width:60px}table.g th{background:#eef1ef;color:#6a7873;font-weight:400;text-align:center}
+table.g td.add{background:#d6efe0}table.g td.del{background:#fbd9dd}table.g td.chg{background:#fff0cc;outline:2px solid #d19a00}
+s{color:#c0192e}ins{color:#14532d;background:#bfe6cd;text-decoration:none}
+.card{border:1px solid #b5c0bb;border-radius:7px;padding:6px 10px;margin:5px 0;font-size:12px;background:#fff}.card b{font-size:11px;color:#2b579a}
+.box{border:2px solid #7a8a84;padding:6px 10px;margin:5px 0;font-size:12px;background:#fff;width:70%}
+.note2{background:#fffbe8;border:1px solid #e3d48a;border-radius:6px;padding:7px 11px;font-size:12px;margin-top:6px}
+table.t{border-collapse:collapse;width:100%;font-size:12.5px;margin:8px 0}table.t th,table.t td{border:1px solid #cdd5d1;padding:6px 9px;text-align:left;vertical-align:top;background:#fff}table.t th{background:#e3e9e6}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;white-space:nowrap}.ok{background:#d6efe0;color:#14532d}.no{background:#fde2e2;color:#b42318}.mid{background:#fff0cc;color:#8a5a00}.gr{background:#e6ebe8;color:#43514c}
+.sel{background:#e8f5ee;border:1px solid #1b7a4b;border-radius:6px;padding:8px 12px;font-size:13px;margin-top:18px;line-height:1.6}
+.lst{width:100%;border-collapse:collapse;font-size:12.5px}.lst th{background:#e3e9e6;text-align:left;padding:6px 9px;border-bottom:1px solid #cdd5d1;font-size:12px}.lst td{padding:7px 9px;border-bottom:1px solid #e3e9e6;background:#fff}
+.lst tr.sel td{background:#e1e9f6}.cnt{display:inline-block;background:#fff0cc;color:#8a5a00;border-radius:9px;font-size:11px;font-weight:700;padding:0 7px}
+.opt{display:flex;gap:14px;flex-wrap:wrap}.opt>div{flex:1;min-width:300px}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 9px;border-radius:9px;background:#2b579a;color:#fff}
+.side{width:210px;border-right:2px solid #cdd5d1;padding:8px;background:#fafbfa;font-size:12px}.side div{padding:4px 7px;border-radius:5px;margin:2px 0}.side .on{background:#e1e9f6;font-weight:700}.side .h{color:#2b579a;font-weight:700;margin-top:6px;padding:2px 7px}
+.sechd{background:#e1e9f6;color:#2b579a;font:700 11px "Segoe UI";padding:2px 8px;margin:6px 0 3px;border-radius:3px}
+.dim{color:#8a9791}.pg{position:relative;width:200px;height:282px;background:#fff;border:1px solid #9aa7a1;box-shadow:2px 2px 0 #dfe5e2;margin:0 auto}
+.pg .mg{position:absolute;border:1px dashed #b5c0bb}
+.pg .o{position:absolute;box-sizing:border-box;font-size:9px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}
+.o.img{background:#c9d6e8;border:1px solid #5b7aa8}.o.tbx{background:#fff;border:1.5px solid #6a7873}.o.ctl{background:#e1e1e1;border:1px solid #777}
+.o.add{outline:2px solid #1b7a4b;background:#d6efe0}.o.del{outline:2px dashed #d12a3f;background:#fbd9dd}.o.chg{outline:2px solid #d19a00}
+.ghost{position:absolute;box-sizing:border-box;border:1.5px dashed #d19a00;font-size:9px;color:#8a5a00;display:flex;align-items:center;justify-content:center}
+.fx{font:12.5px "Yu Mincho","MS Mincho",serif;padding:3px 7px;margin:2px 0}
+.fx small{display:block;font:10.5px "Segoe UI";color:#6a7873}
+.chip{display:inline-block;font:10.5px "Segoe UI";border-radius:8px;padding:0 7px;background:#fff0cc;color:#8a5a00;margin-left:4px}
+.toc{width:200px;border-right:2px solid #cdd5d1;background:#fafbfa;padding:8px;font-size:12px}.toc div{padding:4px 7px;border-radius:5px;margin:2px 0}.toc .on{background:#e1e9f6;font-weight:700}.toc .h{color:#2b579a;font-weight:700;padding:2px 7px}</style></head><body><h1>Preview Compare Word (bản 2): theo 5 nhóm đã chốt</h1>
+<div class="sub">Chưa sửa code. Cập nhật theo quyết định của bạn: danh sách Word có <b>5 nhóm</b> (Nội dung chính · Header, footer và thiết lập trang · Hình nổi, ảnh và control · Bình luận · Định dạng chữ). Mỗi nhóm có <b>một cửa sổ Preview</b> (chuột phải dòng nhóm, hoặc nút Preview), cột mục lục bên trái liệt kê các phần có khác biệt, vùng chính vẽ A cũ | B mới, đếm theo khối khác biệt như Excel. Preview dựng từ văn bản đã so, <b>không mở Word</b>. Màu: thêm xanh lá, xóa đỏ, sửa vàng.<br>
+<b>Thay đổi so với bản 1:</b> (1) bảng nằm tại chỗ trong Nội dung chính, không còn Preview Bảng riêng; (2) thêm Preview Thiết lập trang (khung trang và lề), Hình nổi (khung trang đặt đúng vị trí, ảnh thật), Định dạng chữ (chữ vẽ đậm/màu/cỡ thật); (3) bỏ Preview cho Chú thích cuối riêng vì đã nằm trong nhóm Header, footer.</div>
+
+<h2>Lộ trình các giai đoạn (đề xuất)</h2>
+<table class="t"><tr><th>Giai đoạn</th><th>Preview</th><th>Dựa trên</th><th>Độ khó</th></tr>
+<tr><td><b>P1</b></td><td>Giao diện UserForm (dòng "Giao diện (.frx)")</td><td>Bộ vẽ UserForm của Excel, dùng lại nguyên</td><td><span class="tag ok">Dễ</span></td></tr>
+<tr><td><b>P2a</b></td><td>Nội dung chính (văn bản, bảng tại chỗ)</td><td>Khung trang + lưới bảng</td><td><span class="tag mid">Trung bình</span></td></tr>
+<tr><td><b>P2b</b></td><td>Bình luận</td><td>Thẻ</td><td><span class="tag ok">Dễ</span></td></tr>
+<tr><td><b>P2c</b></td><td>Header, footer và thiết lập trang</td><td>Thẻ + khung trang minh họa lề</td><td><span class="tag ok">Dễ</span></td></tr>
+<tr><td><b>P2d</b></td><td>Định dạng chữ</td><td>Chữ vẽ thật (font, cỡ, đậm, màu)</td><td><span class="tag mid">Trung bình</span></td></tr>
+<tr><td><b>P2e</b></td><td>Hình nổi, ảnh và control</td><td>Khung trang, ảnh thumbnail, vị trí tương đối</td><td><span class="tag no">Khó nhất</span></td></tr></table>
+<div class="note">Làm từng giai đoạn, build rồi bạn thử mới sang giai đoạn sau, đúng quy trình.</div>
+
+<h2>P1. Giao diện UserForm</h2>
+<div class="sub">Giữ nguyên bản 1: dùng bộ vẽ của Excel. <b>Chưa kiểm chứng</b>: chưa chạy với UserForm của Word (cùng định dạng .frx của VBE).</div>
+<div class="win"><div class="tb">Preview · Frm_EditNPCP [Giao diện] <span class="btn">◀ Khối trước</span><span class="btn on">Khối 1/3</span><span class="btn">Khối sau ▶</span><span class="btn">☐ Ẩn giống nhau</span></div>
+<div class="cols"><div class="col"><div class="hd">File A · cũ</div>
+<div class="form"><div class="cap">Chỉnh sửa NPCP</div><div class="c lb" style="left:12px;top:34px">Tên bảng</div><div class="c" style="left:80px;top:30px;width:150px">NPCP-01</div><div class="c btn" style="left:60px;top:140px;width:70px;height:24px">OK</div><div class="c btn del" style="left:140px;top:140px;width:70px;height:24px">Xóa</div></div></div>
+<div class="col"><div class="hd">File B · mới</div>
+<div class="form"><div class="cap">Chỉnh sửa NPCP</div><div class="c lb" style="left:12px;top:34px">Tên bảng</div><div class="c chg" style="left:80px;top:30px;width:190px">NPCP-01</div><div class="c btn add" style="left:60px;top:140px;width:70px;height:24px">In</div><div class="tip" style="left:160px;top:10px">Width 150 → 190</div></div></div></div>
+<div class="leg"><span class="dot add"></span>Thêm<span class="dot del"></span>Xóa<span class="dot chg"></span>Sửa</div></div>
+
+<h2>P2a. Nội dung chính (Loại: Văn bản)</h2>
+<div class="sub">Đoạn văn và bảng <b>theo đúng thứ tự đọc</b>. Mục lục bên trái là các phần "■ Văn bản", "■ Bảng 1", "■ Bảng 2"… có khác biệt. Đoạn giống nhau xa vùng khác biệt được thu gọn.</div>
+<div class="win"><div class="tb">Preview · [Word] Nội dung chính <span class="btn">◀ Khối trước</span><span class="btn on">Khối 2/4</span><span class="btn">Khối sau ▶</span><span class="btn">☑ Ẩn giống nhau</span></div>
+<div style="display:flex"><div class="toc"><div class="h">Phần có khác biệt</div><div>Văn bản <span class="cnt">1</span></div><div class="on">Bảng 1 <span class="cnt">2</span></div><div>Bảng 4 <span class="cnt">1</span></div><div class="h">Giống nhau (ẩn)</div><div class="dim">Bảng 2, 3, 5…</div></div>
+<div class="cols" style="flex:1"><div class="col"><div class="hd">File A · cũ</div><div class="page"><div class="sechd">■ Văn bản</div><div class="p dim">… đoạn trước giống nhau …</div><div class="p sbar chg">第3条 契約期間は<s>1年間</s>とする。</div><div class="sechd">■ Bảng 1</div>
+<table class="g"><tr><td>品名</td><td>数量</td><td>単価</td></tr><tr><td>ボルト</td><td class="chg">10</td><td>120</td></tr><tr><td class="del">ナット</td><td class="del">20</td><td class="del">80</td></tr></table></div></div>
+<div class="col"><div class="hd">File B · mới</div><div class="page"><div class="sechd">■ Văn bản</div><div class="p dim">… đoạn trước giống nhau …</div><div class="p sbar chg">第3条 契約期間は<ins>2年間</ins>とする。</div><div class="sechd">■ Bảng 1</div>
+<table class="g"><tr><td>品名</td><td>数量</td><td>単価</td></tr><tr><td>ボルト</td><td class="chg">12</td><td>120</td></tr><tr><td class="add">ワッシャー</td><td class="add">30</td><td class="add">50</td></tr></table></div></div></div></div>
+<div class="leg">Chữ khác trong đoạn sửa được tô riêng. Bảng không có ô gộp/màu nền thật (reader chưa đọc ô gộp), nên lưới có cột đều nhau.</div></div>
+
+<h2>P2b. Bình luận (Loại: Ghi chú)</h2>
+<div class="win"><div class="tb">Preview · [Word] Bình luận</div><div class="cols"><div class="col"><div class="hd">File A · cũ</div><div class="card"><b>Tanaka</b><br>金額を確認してください</div></div>
+<div class="col"><div class="hd">File B · mới</div><div class="card"><b>Tanaka</b><br>金額を確認してください</div><div class="card sbar add"><b>Sato</b><br>確認しました</div></div></div></div>
+
+<h2>P2c. Header, footer và thiết lập trang (Loại: Vùng phụ)</h2>
+<div class="sub">Mục lục: header1, footer1, Chú thích cuối trang, Chú thích cuối tài liệu, Thiết lập trang. Header/footer và chú thích hiện dạng thẻ; <b>Thiết lập trang</b> vẽ khung trang tỉ lệ đúng với lề nét đứt.</div>
+<div class="win"><div class="tb">Preview · [Word] Header, footer và thiết lập trang</div>
+<div style="display:flex"><div class="toc"><div class="h">Phần có khác biệt</div><div>header1 <span class="cnt">1</span></div><div>Chú thích cuối trang <span class="cnt">1</span></div><div class="on">Thiết lập trang <span class="cnt">1</span></div></div>
+<div class="cols" style="flex:1"><div class="col"><div class="hd">File A · cũ</div><div class="pg" style="height:240px;width:170px"><div class="mg" style="left:24px;top:30px;right:24px;bottom:30px"></div><div class="o" style="left:30px;top:6px;right:30px;height:18px;font-size:9px">契約書 v1</div><div style="position:absolute;left:30px;top:100px;font-size:10px;color:#6a7873">A4 dọc · 210 x 297 mm</div></div>
+<div class="note" style="text-align:center">lề trên 25.4 · dưới 25.4 · trái 31.7 · phải 31.7 mm</div></div>
+<div class="col"><div class="hd">File B · mới</div><div class="pg" style="height:170px;width:240px"><div class="mg" style="left:20px;top:22px;right:20px;bottom:22px"></div><div class="o" style="left:24px;top:4px;right:24px;height:15px">契約書 v2</div><div style="position:absolute;left:30px;top:70px;font-size:10px;color:#6a7873">A4 ngang · 297 x 210 mm</div></div>
+<div class="note" style="text-align:center"><span class="chip">đổi hướng: dọc → ngang</span><span class="chip">lề trái 31.7 → 25.4</span></div></div></div></div></div>
+
+<h2>P2d. Định dạng chữ (Loại: Định dạng)</h2>
+<div class="sub">Mỗi dòng nhóm là một đoạn. Preview vẽ chữ <b>đúng đậm/nghiêng/gạch chân/màu/cỡ/font</b> của từng bên và ghi chú khác biệt bằng nhãn. Cỡ chữ vẽ theo tỉ lệ.</div>
+<div class="win"><div class="tb">Preview · [Word] Định dạng chữ <span class="btn">◀ Khối trước</span><span class="btn on">Khối 1/2</span><span class="btn">Khối sau ▶</span></div>
+<div class="cols"><div class="col"><div class="hd">File A · cũ</div><div class="fx">第3条 契約期間<small>MS 明朝 · 10.5pt · mặc định</small></div><div class="fx" style="font-size:12px">注意事項<small>MS 明朝 · 12pt</small></div></div>
+<div class="col"><div class="hd">File B · mới</div><div class="fx sbar chg" style="font-size:15px;font-weight:700">第3条 契約期間<small>MS 明朝 · 14pt · <b>đậm</b> <span class="chip">đổi: 10.5pt → 14pt, thêm đậm</span></small></div><div class="fx sbar chg" style="font-size:12px;color:#c0192e">注意事項<small>MS 明朝 · 12pt · màu C0192E <span class="chip">thêm màu đỏ</span></small></div></div></div>
+<div class="leg">Chỉ là định dạng trực tiếp trên chữ/đoạn. Định dạng thừa hưởng từ kiểu (Heading…) chưa tính, nên một đoạn "mặc định" có thể thực ra mang kiểu gốc đậm (hạn chế đã biết).</div></div>
+
+<h2>P2e. Hình nổi, ảnh và control (Loại: Đối tượng)</h2>
+<div class="sub">Khó nhất. Vẽ <b>khung trang đúng tỉ lệ A4</b> (lấy từ Thiết lập trang), đặt từng đối tượng theo vị trí đọc được: <b>ảnh</b> (thumbnail thật lấy từ file), <b>hộp văn bản</b> (khung kèm chữ), <b>hình/control</b> (khung giữ chỗ có tên). Đối tượng "trong dòng chữ" (không có tọa độ) liệt kê ở dải dưới trang. Đối tượng đổi vị trí vẽ ma nét đứt tại chỗ cũ.</div>
+<div class="win"><div class="tb">Preview · [Word] Hình nổi, ảnh và control <span class="btn">◀ Khối trước</span><span class="btn on">Khối 1/3</span><span class="btn">Khối sau ▶</span></div>
+<div style="display:flex"><div class="toc"><div class="h">Phần có khác biệt</div><div class="on">Hình, ảnh <span class="cnt">2</span></div><div>Hộp văn bản <span class="cnt">1</span></div><div>Control, đối tượng nhúng <span class="cnt">1</span></div></div>
+<div class="cols" style="flex:1"><div class="col"><div class="hd">File A · cũ (trang 1)</div><div class="pg"><div class="mg" style="left:20px;top:28px;right:20px;bottom:28px"></div>
+<div class="o img" style="left:30px;top:50px;width:60px;height:44px">図 2<br>ảnh</div><div class="o tbx" style="left:100px;top:40px;width:80px;height:34px">注意：作業前に確認</div><div class="o img del" style="left:40px;top:150px;width:50px;height:36px">図 3</div></div></div>
+<div class="col"><div class="hd">File B · mới (trang 1)</div><div class="pg"><div class="mg" style="left:20px;top:28px;right:20px;bottom:28px"></div>
+<div class="ghost" style="left:30px;top:50px;width:60px;height:44px">vị trí cũ</div><div class="o img chg" style="left:46px;top:70px;width:60px;height:44px">図 2<br>dời</div><div class="o tbx chg" style="left:100px;top:40px;width:80px;height:34px">注意：作業前に<ins>必ず</ins>確認</div><div class="o ctl add" style="left:60px;top:200px;width:70px;height:20px">CommandButton</div></div></div></div></div>
+<div class="leg">Ảnh có "nội dung ảnh" (mã băm) khác nhau thì hiện hai thumbnail cạnh nhau với nhãn "ảnh đã thay". Ảnh chỉ đổi kích cỡ hiện tỉ lệ cũ → mới.<br><b>Hạn chế dự kiến:</b> ảnh/hình dạng VML cũ (file từ .doc), ảnh trong header/footer, SmartArt và biểu đồ (chỉ khung giữ chỗ), vị trí tương đối "so với đoạn/cột" chỉ xấp xỉ (không chạy bố cục Word thật) nên vị trí trên mockup có thể lệch so với Word.</div></div>
+
+<h2>Tóm tắt phần Preview theo nhóm</h2>
+<table class="t"><tr><th>Nhóm (dòng danh sách)</th><th>Cách vẽ</th><th>Mục lục bên trái</th><th>Chưa vẽ được</th></tr>
+<tr><td>Nội dung chính</td><td>Khung trang, đoạn + bảng tại chỗ</td><td>Văn bản, Bảng 1..N (chỉ phần khác)</td><td>Ô gộp, màu nền bảng, số trang</td></tr>
+<tr><td>Header, footer và thiết lập trang</td><td>Thẻ + khung trang với lề</td><td>header/footer, chú thích, thiết lập trang</td><td>Chữ định dạng trong header</td></tr>
+<tr><td>Hình nổi, ảnh và control</td><td>Khung trang + đối tượng đặt theo tọa độ, thumbnail ảnh</td><td>Hình/ảnh, Hộp văn bản, Control</td><td>VML, SmartArt/biểu đồ (khung), bố cục thật</td></tr>
+<tr><td>Bình luận</td><td>Thẻ</td><td>(không cần)</td><td>Vị trí bình luận trong bài</td></tr>
+<tr><td>Định dạng chữ</td><td>Chữ vẽ thật + nhãn khác biệt</td><td>Theo khối</td><td>Kiểu gốc (style) thừa hưởng</td></tr></table>
+
+<div class="sel"><b>Câu hỏi cần bạn chốt trước khi tôi làm:</b><br>
+1. Thứ tự giai đoạn P1 → P2a → P2b → P2c → P2d → P2e có ổn không, hay muốn đổi (ví dụ làm Hình nổi sớm hơn)?<br>
+2. Với Hình nổi (P2e): chấp nhận vị trí xấp xỉ (không giống hệt Word) hay muốn chỉ liệt kê bảng, không vẽ khung trang?<br>
+3. Định dạng chữ: có muốn bổ sung đọc <b>kiểu gốc</b> (Heading 1, Normal… từ styles.xml) để định dạng thừa hưởng được tính đúng không? (làm thêm công sức ở bước reader trước khi làm Preview P2d)<br>
+4. Preview Bình luận không có mục lục, chỉ thẻ đơn giản, ổn chứ?</div></body></html>

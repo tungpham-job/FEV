@@ -1,0 +1,127 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Gom nhóm đối tượng Word khi so sánh</title><style>
+body{font-family:"Segoe UI",sans-serif;background:#eef1ef;color:#1f2a27;margin:0;padding:26px 34px;max-width:1280px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:34px 0 6px;border-top:3px solid #2b579a;padding-top:14px;color:#2b579a}h3{font-size:14.5px;margin:20px 0 6px}
+.sub,.note{font-size:13px;color:#43514c;line-height:1.6}code{background:#e6ebe8;padding:1px 4px;border-radius:3px;font-size:12px}
+.win{background:#fff;border:1px solid #9fb0a8;border-radius:8px;margin:10px 0 4px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden}
+.tb{background:#e3e9e6;padding:7px 12px;font-size:12.5px;font-weight:700;display:flex;gap:14px;align-items:center;border-bottom:1px solid #cdd5d1}
+.tb span.btn{background:#fff;border:1px solid #b5c0bb;border-radius:5px;padding:2px 9px;font-weight:400;font-size:12px}
+.tb span.on{background:#2b579a;color:#fff;border-color:#2b579a}
+.cols{display:flex}.col{flex:1;padding:10px 12px;min-width:0}.col+.col{border-left:2px solid #cdd5d1}
+.hd{font-size:12px;font-weight:700;margin-bottom:6px;color:#2b579a}
+.leg{font-size:11.5px;padding:6px 12px;border-top:1px solid #e0e6e3;background:#fafbfa;color:#43514c}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:middle}
+.add{background:#d6efe0}.del{background:#fbd9dd}.chg{background:#fff0cc}.same{background:#fff}
+.sbar{border-left:4px solid transparent}.sbar.add{border-color:#1b7a4b}.sbar.del{border-color:#d12a3f}.sbar.chg{border-color:#d19a00}
+/* form canvas */
+.form{position:relative;width:330px;height:190px;background:#f0f0f0;border:1px solid #6b6b6b;box-shadow:2px 2px 0 #cfd6d2;font:11px Tahoma,sans-serif}
+.form .cap{background:#2b579a;color:#fff;padding:2px 6px;font-size:11px}
+.c{position:absolute;box-sizing:border-box;border:1px solid #777;background:#fff;padding:2px 4px;font-size:11px;white-space:nowrap}
+.c.btn{background:#e1e1e1;text-align:center;border-radius:2px}.c.lb{border:none;background:transparent}
+.c.add{outline:2px solid #1b7a4b;background:#d6efe0}.c.del{outline:2px dashed #d12a3f;background:#fbd9dd}.c.chg{outline:2px solid #d19a00;background:#fff0cc}
+.tip{position:absolute;background:#1f2a27;color:#fff;border-radius:5px;padding:3px 7px;font-size:10.5px;z-index:3;white-space:nowrap}
+/* page */
+.page{background:#fff;border:1px solid #b5c0bb;box-shadow:2px 2px 0 #dfe5e2;padding:14px 18px;font:12.5px "Yu Mincho","MS Mincho",serif;line-height:1.6}
+.page .p{padding:1px 6px;margin:1px 0}.page .ph{color:#2b579a;font:11px "Segoe UI";background:#e1e9f6;display:inline-block;border-radius:3px;padding:0 6px}
+.gap{color:#8a9791;font:11px "Segoe UI";text-align:center;border-top:1px dashed #cdd5d1;border-bottom:1px dashed #cdd5d1;margin:4px 0;padding:1px}
+table.g{border-collapse:collapse;font-size:12px}table.g td,table.g th{border:1px solid #9aa7a1;padding:3px 8px;background:#fff;min-width:60px}table.g th{background:#eef1ef;color:#6a7873;font-weight:400;text-align:center}
+table.g td.add{background:#d6efe0}table.g td.del{background:#fbd9dd}table.g td.chg{background:#fff0cc;outline:2px solid #d19a00}
+s{color:#c0192e}ins{color:#14532d;background:#bfe6cd;text-decoration:none}
+.card{border:1px solid #b5c0bb;border-radius:7px;padding:6px 10px;margin:5px 0;font-size:12px;background:#fff}.card b{font-size:11px;color:#2b579a}
+.box{border:2px solid #7a8a84;padding:6px 10px;margin:5px 0;font-size:12px;background:#fff;width:70%}
+.note2{background:#fffbe8;border:1px solid #e3d48a;border-radius:6px;padding:7px 11px;font-size:12px;margin-top:6px}
+table.t{border-collapse:collapse;width:100%;font-size:12.5px;margin:8px 0}table.t th,table.t td{border:1px solid #cdd5d1;padding:6px 9px;text-align:left;vertical-align:top;background:#fff}table.t th{background:#e3e9e6}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;white-space:nowrap}.ok{background:#d6efe0;color:#14532d}.no{background:#fde2e2;color:#b42318}.mid{background:#fff0cc;color:#8a5a00}.gr{background:#e6ebe8;color:#43514c}
+.sel{background:#e8f5ee;border:1px solid #1b7a4b;border-radius:6px;padding:8px 12px;font-size:13px;margin-top:18px;line-height:1.6}
+.lst{width:100%;border-collapse:collapse;font-size:12.5px}.lst th{background:#e3e9e6;text-align:left;padding:6px 9px;border-bottom:1px solid #cdd5d1;font-size:12px}.lst td{padding:7px 9px;border-bottom:1px solid #e3e9e6;background:#fff}
+.lst tr.sel td{background:#e1e9f6}.cnt{display:inline-block;background:#fff0cc;color:#8a5a00;border-radius:9px;font-size:11px;font-weight:700;padding:0 7px}
+.opt{display:flex;gap:14px;flex-wrap:wrap}.opt>div{flex:1;min-width:300px}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 9px;border-radius:9px;background:#2b579a;color:#fff}
+.side{width:210px;border-right:2px solid #cdd5d1;padding:8px;background:#fafbfa;font-size:12px}.side div{padding:4px 7px;border-radius:5px;margin:2px 0}.side .on{background:#e1e9f6;font-weight:700}.side .h{color:#2b579a;font-weight:700;margin-top:6px;padding:2px 7px}
+.sechd{background:#e1e9f6;color:#2b579a;font:700 11px "Segoe UI";padding:2px 8px;margin:6px 0 3px;border-radius:3px}
+.dim{color:#8a9791}</style></head><body><h1>Gom nhóm đối tượng Word trong danh sách so sánh</h1>
+<div class="sub">Chưa sửa code. Mục tiêu: danh sách kết quả Compare ngắn gọn, mỗi dòng là một <b>nhóm</b> nhìn được chung một lượt. Hiện tại <code>DocxReader</code> sinh nhiều dòng rời: Nội dung chính, Bảng 1..N, Đầu/chân trang, Chú thích cuối trang, Chú thích cuối tài liệu, Hộp văn bản, Bình luận (một tài liệu 10 bảng ra khoảng 16 dòng). Khi thêm các đối tượng ở giai đoạn P3, P4 (định dạng, ảnh, Track Changes…) sẽ còn nhiều hơn. Excel đã làm tương tự: gộp theo sheet, mỗi sheet 3 dòng (Giá trị, Định dạng, Đối tượng).<br>
+<b>Cách gom về kỹ thuật (chưa kiểm chứng):</b> các phần cùng nhóm được nối thành một văn bản, ngăn bằng dòng tiêu đề phần (ví dụ <code>■ Bảng 3</code>). Một dòng danh sách = một nhóm; trạng thái nhóm là "Khác nhau" nếu bất kỳ phần nào khác; "Xem khác biệt" hiện một bảng diff liền mạch có tiêu đề phần; Preview có cột mục lục bên trái để nhảy giữa các phần.</div>
+
+<h2>1. Ba phương án gom</h2>
+<div class="opt">
+<div><h3>A. Gom tất cả thành 1 dòng <span class="tag gr">Quá gộp</span></h3>
+<table class="lst"><tr><th>Tên</th><th>Loại</th><th>Trạng thái</th></tr>
+<tr><td>ThisDocument.cls</td><td>Document</td><td><span class="tag mid">Khác nhau</span></td></tr>
+<tr><td>Frm_EditNPCP.frm</td><td>UserForm</td><td>Giống nhau</td></tr>
+<tr class="sel"><td>[Word] Nội dung tài liệu</td><td>Văn bản</td><td><span class="tag mid">Khác nhau</span> <span class="cnt">5 vùng</span></td></tr></table>
+<div class="note">Ngắn nhất (1 dòng). Nhược: không lọc theo loại được ("chỉ xem bảng"), diff dài, không thể tắt từng loại trong Tùy chọn.</div></div>
+<div><h3>B. Gom theo vai trò, 4 nhóm <span class="tag ok">Đề xuất</span></h3>
+<table class="lst"><tr><th>Tên</th><th>Loại</th><th>Trạng thái</th></tr>
+<tr><td>ThisDocument.cls</td><td>Document</td><td><span class="tag mid">Khác nhau</span></td></tr>
+<tr><td>Frm_EditNPCP.frm</td><td>UserForm</td><td>Giống nhau</td></tr>
+<tr class="sel"><td>[Word] Nội dung chính</td><td>Văn bản</td><td><span class="tag mid">Khác nhau</span> <span class="cnt">3 vùng</span></td></tr>
+<tr><td>[Word] Đầu trang, chân trang, chú thích</td><td>Vùng phụ</td><td>Giống nhau</td></tr>
+<tr><td>[Word] Hộp văn bản và hình</td><td>Đối tượng</td><td>Giống nhau</td></tr>
+<tr><td>[Word] Bình luận và thay đổi theo dõi</td><td>Ghi chú</td><td><span class="tag ok">Chỉ B</span></td></tr></table>
+<div class="note">Mỗi dòng trả lời một câu hỏi: "chữ trong bài", "phần phụ", "đối tượng nổi", "ghi chú người xem". Tối đa 4 dòng Word cho dù tài liệu có 50 bảng.</div></div>
+<div><h3>C. Giữ rời như hiện nay <span class="tag no">Dài</span></h3>
+<table class="lst"><tr><th>Tên</th><th>Loại</th></tr>
+<tr><td>[Word] Nội dung chính</td><td>Văn bản</td></tr><tr><td>[Word] Bảng 1</td><td>Bảng</td></tr><tr><td>[Word] Bảng 2</td><td>Bảng</td></tr><tr><td>[Word] Bảng 3 … Bảng 10</td><td>Bảng</td></tr>
+<tr><td>[Word] Đầu trang, chân trang</td><td>…</td></tr><tr><td>[Word] Chú thích cuối trang</td><td>…</td></tr><tr><td>[Word] Chú thích cuối tài liệu</td><td>…</td></tr><tr><td>[Word] Hộp văn bản</td><td>…</td></tr><tr><td>[Word] Bình luận</td><td>…</td></tr></table>
+<div class="note">Chi tiết nhưng 16+ dòng. Dễ thấy ngay bảng nào khác, nhưng khó nhìn toàn cảnh.</div></div>
+</div>
+
+<h2>2. Phương án B chi tiết: một nhóm chứa những gì</h2>
+<table class="t"><tr><th>Nhóm (dòng danh sách)</th><th>Chứa các phần</th><th>Giai đoạn</th></tr>
+<tr><td><b>Nội dung chính</b> <span class="badge">Văn bản</span></td><td>Đoạn văn, <b>bảng nằm tại chỗ</b> đúng vị trí đọc (thay cho dòng giữ chỗ <code>[Bảng n]</code> hiện nay), tiếp theo P3: danh sách đánh số, liên kết, trường (mục lục, số trang)</td><td>Hiện có + P3</td></tr>
+<tr><td><b>Đầu trang, chân trang, chú thích</b> <span class="badge">Vùng phụ</span></td><td>Đầu/chân trang (mọi phần header, footer), chú thích cuối trang, chú thích cuối tài liệu, tiếp theo P4: thiết lập trang (khổ giấy, lề)</td><td>Hiện có + P4</td></tr>
+<tr><td><b>Hộp văn bản và hình</b> <span class="badge">Đối tượng</span></td><td>Hộp văn bản; tiếp theo P4: ảnh, hình nổi, SmartArt, biểu đồ, OLE, nút macro, control ActiveX</td><td>Hiện có + P4</td></tr>
+<tr><td><b>Bình luận và thay đổi theo dõi</b> <span class="badge">Ghi chú</span></td><td>Bình luận (kèm tác giả); tiếp theo P3: thay đổi theo dõi (chèn/xóa, tác giả, ngày)</td><td>Hiện có + P3</td></tr>
+<tr><td><b>Định dạng</b> <span class="badge">Định dạng</span> (nhóm thứ 5, chỉ khi bật)</td><td>Định dạng chữ (đậm, màu, cỡ, font), kiểu đoạn, căn lề, bảng nâng cao (ô gộp, màu nền, viền), thuộc tính tài liệu</td><td>P3</td></tr></table>
+<div class="note"><b>Đối chiếu với Excel:</b> Excel có Giá trị / Định dạng / Đối tượng cho từng sheet. Word tương ứng <b>Nội dung / Định dạng / Đối tượng</b>: nên nhóm 1, 2, 4 thuộc "Nội dung", nhóm 5 là "Định dạng" (mặc định tắt, vì nhiễu), nhóm 3 là "Đối tượng". Vì vậy hộp Tùy chọn của Word có thể tách ba ô tick con giống Excel (xem phần 4).</div>
+
+<h2>3. Ví dụ thực tế: danh sách và Preview của nhóm</h2>
+<h3>3a. Danh sách kết quả (phương án B), cùng cặp file mẫu</h3>
+<div class="win"><div class="tb">So sánh code VBA · A: c_010.docm  B: s_npc.docm <span class="btn">Tất cả 12</span><span class="btn on">Khác nhau 4</span></div>
+<table class="lst"><tr><th>Chọn</th><th>Tên component</th><th>Loại</th><th>Trạng thái</th><th>Dòng A</th><th>Dòng B</th></tr>
+<tr><td></td><td>ThisDocument.cls</td><td>Document</td><td><span class="tag mid">Khác nhau</span></td><td>36</td><td>40</td></tr>
+<tr><td></td><td>npcp.bas</td><td>Module</td><td><span class="tag mid">Khác nhau</span></td><td>1442</td><td>1569</td></tr>
+<tr class="sel"><td></td><td><b>[Word] Nội dung chính</b></td><td>Văn bản</td><td><span class="tag mid">Khác nhau</span> <span class="cnt">3 vùng</span></td><td>101</td><td>84</td></tr>
+<tr><td></td><td>[Word] Đầu trang, chân trang, chú thích</td><td>Vùng phụ</td><td>Giống nhau</td><td>7</td><td>7</td></tr>
+<tr><td></td><td>[Word] Hộp văn bản và hình</td><td>Đối tượng</td><td>Giống nhau</td><td>1</td><td>1</td></tr>
+<tr><td></td><td>[Word] Bình luận và thay đổi theo dõi</td><td>Ghi chú</td><td><span class="tag ok">Chỉ B</span></td><td>0</td><td>2</td></tr></table>
+<div class="leg">Cột "Dòng A/B" là tổng số dòng của cả nhóm (gồm dòng tiêu đề phần). Nhãn <span class="cnt">3 vùng</span> là số phần có khác biệt trong nhóm, thay cho việc phải đếm bằng mắt.</div></div>
+
+<h3>3b. Xem khác biệt của nhóm (một bảng diff liền mạch, có tiêu đề phần)</h3>
+<div class="win"><div class="tb">Xem khác biệt · [Word] Nội dung chính</div><div class="cols">
+<div class="col"><div class="hd">File A · cũ</div><div class="page">
+<div class="sechd">■ Văn bản</div><div class="p dim">… 6 đoạn giống nhau …</div><div class="p sbar chg">第3条 契約期間は1年間とする。</div>
+<div class="sechd">■ Bảng 1</div><div class="p sbar chg">ボルト | 10 | 120</div><div class="p sbar del">ナット | 20 | 80</div>
+<div class="sechd">■ Bảng 2</div><div class="p dim">giống nhau (đã thu gọn)</div></div></div>
+<div class="col"><div class="hd">File B · mới</div><div class="page">
+<div class="sechd">■ Văn bản</div><div class="p dim">… 6 đoạn giống nhau …</div><div class="p sbar chg">第3条 契約期間は2年間とする。</div>
+<div class="sechd">■ Bảng 1</div><div class="p sbar chg">ボルト | 12 | 120</div><div class="p sbar add">ワッシャー | 30 | 50</div>
+<div class="sechd">■ Bảng 2</div><div class="p dim">giống nhau (đã thu gọn)</div></div></div></div></div>
+
+<h3>3c. Preview của nhóm: cột mục lục bên trái</h3>
+<div class="win"><div class="tb">Preview · [Word] Nội dung chính <span class="btn">◀ Khối trước</span><span class="btn on">Khối 2/4</span><span class="btn">Khối sau ▶</span></div>
+<div style="display:flex"><div class="side"><div class="h">Phần có khác biệt</div><div>Văn bản <span class="cnt">1</span></div><div class="on">Bảng 1 <span class="cnt">2</span></div><div>Bảng 4 <span class="cnt">1</span></div><div class="h">Giống nhau (ẩn)</div><div class="dim">Bảng 2, 3, 5 …</div></div>
+<div class="cols" style="flex:1"><div class="col"><div class="hd">File A · cũ</div><table class="g"><tr><th></th><th>1</th><th>2</th><th>3</th></tr><tr><th>1</th><td>品名</td><td>数量</td><td>単価</td></tr><tr><th>2</th><td>ボルト</td><td class="chg">10</td><td>120</td></tr><tr><th>3</th><td class="del">ナット</td><td class="del">20</td><td class="del">80</td></tr></table></div>
+<div class="col"><div class="hd">File B · mới</div><table class="g"><tr><th></th><th>1</th><th>2</th><th>3</th></tr><tr><th>1</th><td>品名</td><td>数量</td><td>単価</td></tr><tr><th>2</th><td>ボルト</td><td class="chg">12</td><td>120</td></tr><tr><th>3</th><td class="add">ワッシャー</td><td class="add">30</td><td class="add">50</td></tr></table></div></div></div>
+<div class="leg">Bấm một phần ở cột trái để nhảy tới. Mỗi phần dùng kiểu hiển thị riêng của nó (Văn bản = khung trang, Bảng = lưới, Chú thích/Bình luận = thẻ), nên gom nhóm không làm mất Preview đã đề xuất ở mockup trước.</div></div>
+
+<h2>4. Ảnh hưởng tới Tùy chọn so sánh</h2>
+<div class="win"><div class="tb">Tùy chọn so sánh · Loại file: Word</div><div style="padding:10px 16px;font-size:13px;line-height:1.9">
+<b>Đối tượng so sánh</b><br>☑ Code VBA<br>☐ Giao diện UserForm<br>
+☑ <b>Nội dung văn bản</b> <span class="dim">(hiện có)</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;☑ Nội dung chính (đoạn, bảng) &nbsp; ☑ Đầu/chân trang, chú thích &nbsp; ☑ Bình luận, thay đổi theo dõi<br>
+☐ <b>Định dạng</b> <span class="dim">(P3: chữ, kiểu đoạn, bảng nâng cao)</span><br>
+☐ <b>Đối tượng</b> <span class="dim">(P4: hộp văn bản, ảnh, hình, SmartArt, biểu đồ)</span></div>
+<div class="leg">Giống Excel (Nội dung workbook gồm Giá trị / Định dạng / Đối tượng). Bỏ tick nhóm nào thì nhóm đó không đọc và không hiện trong danh sách, giúp file lớn so nhanh hơn. Hộp văn bản hiện đang nằm trong "Nội dung văn bản"; đề xuất chuyển sang "Đối tượng" ở bản P4.</div></div>
+
+<h2>5. So sánh ba phương án</h2>
+<table class="t"><tr><th></th><th>A (1 dòng)</th><th>B (4 nhóm) <span class="tag ok">Đề xuất</span></th><th>C (rời)</th></tr>
+<tr><td>Số dòng Word trong danh sách</td><td>1</td><td>≤ 4 (+1 nhóm Định dạng khi bật)</td><td>Tăng theo số bảng (16+)</td></tr>
+<tr><td>Thấy ngay nhóm nào khác</td><td>Không</td><td>Có</td><td>Có, nhưng dài</td></tr>
+<tr><td>Lọc/ẩn theo loại trong Tùy chọn</td><td>Không</td><td>Có (như Excel)</td><td>Có</td></tr>
+<tr><td>Bảng đúng vị trí trong bài</td><td>Có</td><td>Có</td><td>Không (tách khỏi văn bản)</td></tr>
+<tr><td>Preview theo loại phần</td><td>Có (mục lục dài)</td><td>Có (mục lục ngắn)</td><td>Có</td></tr>
+<tr><td>Công sức</td><td>Thấp</td><td>Trung bình (gộp ở <code>CompareService</code>, thêm tiêu đề phần, mục lục Preview)</td><td>Không</td></tr></table>
+
+<div class="sel"><b>Đề xuất:</b> phương án <b>B</b>. Thứ tự làm: (1) gom 4 nhóm cho nội dung đã có (bảng nằm tại chỗ trong Nội dung chính), (2) Preview P1 UserForm, (3) Preview P2 theo từng loại phần với cột mục lục, (4) các đối tượng P3, P4 thêm vào nhóm đã có chứ không thêm dòng mới.<br>
+<b>Câu hỏi cần bạn chốt:</b> (1) Chọn phương án A, B hay C? (2) Tên nhóm có ổn không, hoặc muốn gọi khác? (3) Hộp văn bản nằm ở nhóm "Hộp văn bản và hình" (Đối tượng) đúng ý chưa, hay vẫn để chung với Nội dung chính? (4) Có cần nhóm "Định dạng" riêng mặc định tắt giống Excel không?</div></body></html>
