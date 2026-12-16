@@ -744,6 +744,25 @@ Namespace Forms
             If picked IsNot Nothing Then SetFile(picked, isA)
         End Sub
 
+        ''' <summary>File/thư mục đang ở thẻ A (rỗng nếu chưa chọn).</summary>
+        Public ReadOnly Property FileA As String
+            Get
+                Return _fileA
+            End Get
+        End Property
+
+        ''' <summary>File/thư mục đang ở thẻ B (rỗng nếu chưa chọn).</summary>
+        Public ReadOnly Property FileB As String
+            Get
+                Return _fileB
+            End Get
+        End Property
+
+        ''' <summary>Hai thẻ A và B (theo thứ tự trái, phải) để cửa sổ chính hiện vùng thả lên chúng khi kéo file.</summary>
+        Public Function DropCards() As CardPanel()
+            Return New CardPanel() {_cardA, _cardB}
+        End Function
+
         ''' <summary>Thả vào đúng một thẻ: một file hoặc thư mục thì vào thẻ đó, hai mục thì tự xếp theo LastWriteTime.</summary>
         Private Sub OnCardDrop(paths As String(), isA As Boolean)
             If _busy Then Return

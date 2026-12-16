@@ -1,6 +1,7 @@
 ﻿Imports System.Drawing
 Imports System.Drawing.Drawing2D
 Imports System.Windows.Forms
+Imports VbaSync.Core
 
 Namespace Controls
 
@@ -61,9 +62,17 @@ Namespace Controls
         Private _stamp As String = ""
         Private _warning As String = ""
         Private _dropHot As Boolean
+        Private _zone As DropZoneInfo
+        Private _managedDrop As Boolean
 
         ''' <summary>Người dùng thả file hoặc thư mục từ Explorer vào thẻ.</summary>
         Public Event FilesDropped(sender As Object, paths As String())
+
+        ''' <summary>Chỉ dùng khi ManagedDrop = True: đang kéo file qua thẻ (DragEnter hoặc DragOver); chủ thẻ đặt e.Effect.</summary>
+        Public Event DropOver(sender As Object, e As DragEventArgs)
+
+        ''' <summary>Chỉ dùng khi ManagedDrop = True: con trỏ kéo rời thẻ.</summary>
+        Public Event DropLeft(sender As Object, e As EventArgs)
 
         Public Sub New()
             _host.Dock = DockStyle.Right
@@ -90,7 +99,21 @@ Namespace Controls
             AddHandler c.DragDrop, AddressOf OnCardDragDrop
         End Sub
 
+        ''' <summary>True: chủ thẻ (MainForm) tự quyết định hiệu ứng khi kéo qua thẻ (xem DropOver, DropLeft, SetDropZone) thay vì khung viền mặc định.</summary>
+        Public Property ManagedDrop As Boolean
+            Get
+                Return _managedDrop
+            End Get
+            Set(value As Boolean)
+                _managedDrop = value
+            End Set
+        End Property
+
         Private Sub OnCardDragEnter(sender As Object, e As DragEventArgs)
+            If _managedDrop Then
+                If e.Data.GetDataPresent(DataFormats.FileDrop) Then RaiseEvent DropOver(Me, e) Else e.Effect = DragDropEffects.None
+                Return
+            End If
             If e.Data.GetDataPresent(DataFormats.FileDrop) Then
                 e.Effect = DragDropEffects.Copy
                 SetDropHot(True)
@@ -100,6 +123,10 @@ Namespace Controls
         End Sub
 
         Private Sub OnCardDragLeave(sender As Object, e As EventArgs)
+            If _managedDrop Then
+                RaiseEvent DropLeft(Me, e)
+                Return
+            End If
             SetDropHot(False)
         End Sub
 
@@ -113,6 +140,67 @@ Namespace Controls
             If _dropHot = hot Then Return
             _dropHot = hot
             Invalidate()
+        End Sub
+
+        ''' <summary>Hiện thẻ dưới dạng vùng thả (sáng, mờ hoặc đỏ); Nothing để trở lại thẻ bình thường. Các nút trên thẻ ẩn trong lúc hiện vùng thả.</summary>
+        Public Sub SetDropZone(zone As DropZoneInfo)
+            _zone = zone
+            _host.Visible = (zone Is Nothing)
+            Invalidate()
+        End Sub
+
+        Private Shared Function Mix(a As Color, b As Color, t As Double) As Color
+            Return Color.FromArgb(CInt(CInt(a.R) + (CInt(b.R) - CInt(a.R)) * t), CInt(CInt(a.G) + (CInt(b.G) - CInt(a.G)) * t), CInt(CInt(a.B) + (CInt(b.B) - CInt(a.B)) * t))
+        End Function
+
+        Private Sub PaintZone(g As Graphics)
+            g.SmoothingMode = SmoothingMode.AntiAlias
+            Dim hot As Boolean = (_zone.State = DropZoneState.Hot)
+            Dim bad As Boolean = (_zone.State = DropZoneState.Bad)
+            Dim accent As Color = If(bad, Palette.MsgRed, If(_zone.Accent.IsEmpty, Palette.Green, _zone.Accent))
+            Dim fill As Color = If(hot OrElse bad, Mix(Palette.Surface, accent, If(Palette.IsDark, 0.3, 0.16)), Palette.Bg)
+            Using full As GraphicsPath = Palette.RoundRect(New Rectangle(0, 0, Width - 1, Height - 1), Radius)
+                Using b As New SolidBrush(fill)
+                    g.FillPath(b, full)
+                End Using
+            End Using
+            Using path As GraphicsPath = Palette.RoundRect(New Rectangle(2, 2, Width - 5, Height - 5), Radius)
+                Using pn As New Pen(If(hot OrElse bad, accent, Palette.Muted), If(hot OrElse bad, 3.0F, 2.0F))
+                    If Not (hot OrElse bad) Then pn.DashStyle = DashStyle.Dash
+                    g.DrawPath(pn, path)
+                End Using
+            End Using
+            Dim iconColor As Color = If(hot OrElse bad, accent, Palette.Muted)
+            Dim ix As Integer = 22
+            Dim iy As Integer = (Height - 30) \ 2
+            Using pn As New Pen(iconColor, 1.8F)
+                pn.StartCap = LineCap.Round
+                pn.EndCap = LineCap.Round
+                pn.LineJoin = LineJoin.Round
+                Dim s As Single = 30.0F / 24.0F
+                Dim P As Func(Of Single, Single, PointF) = Function(x, y) New PointF(ix + x * s, iy + y * s)
+                If bad Then
+                    g.DrawEllipse(pn, ix + 3 * s, iy + 3 * s, 18 * s, 18 * s)
+                    g.DrawLine(pn, P(6, 6), P(18, 18))
+                ElseIf _zone.Icon = DropZoneIcon.Folder Then
+                    g.DrawPolygon(pn, {P(3, 19), P(3, 6), P(10, 6), P(12, 8), P(21, 8), P(21, 19)})
+                Else
+                    g.DrawLine(pn, P(12, 16), P(12, 4))
+                    g.DrawLines(pn, {P(7, 9), P(12, 4), P(17, 9)})
+                    g.DrawLines(pn, {P(4, 16), P(4, 19), P(5, 20), P(19, 20), P(20, 19), P(20, 16)})
+                End If
+            End Using
+            Dim tx As Integer = ix + 30 + 14
+            Dim tw As Integer = Width - tx - 16
+            Dim fl As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine Or TextFormatFlags.EndEllipsis
+            Using big As New Font(Core.Loc.FontName, 11.5F, FontStyle.Bold)
+                Using small As New Font(Core.Loc.FontName, 9.0F)
+                    Dim hasSub As Boolean = _zone.Subtitle.Length > 0
+                    Dim ty As Integer = If(hasSub, Height \ 2 - 24, Height \ 2 - 11)
+                    TextRenderer.DrawText(g, _zone.Title, big, New Rectangle(tx, ty, tw, 24), If(bad, Palette.MsgRed, Palette.Ink), fl)
+                    If hasSub Then TextRenderer.DrawText(g, _zone.Subtitle, small, New Rectangle(tx, Height \ 2 + 2, tw, 20), Palette.Muted, fl Or TextFormatFlags.PathEllipsis)
+                End Using
+            End Using
         End Sub
 
         Public Sub AddButton(btn As RoundButton)
@@ -229,6 +317,10 @@ Namespace Controls
 
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             MyBase.OnPaint(e)
+            If _zone IsNot Nothing Then
+                PaintZone(e.Graphics)
+                Return
+            End If
             Dim right As Integer = _host.Left - 8
             If right < 40 Then right = Width - 16
             Dim w As Integer = right - 16

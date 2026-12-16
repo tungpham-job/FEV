@@ -49,3 +49,4 @@
 - v1.39.0 Chú thích nổi ở chế độ hai cửa sổ: bên không có control chỉ hiện khung nét đứt và nhãn "Đối tượng không tồn tại" (`PvFormCanvas.Missing`); control sửa hiện thuộc tính của riêng từng bên (`PvItem.TipSide`, `BuildSideTips`); Chồng lớp giữ hộp "Cũ → Mới".
 - v1.39.4: nhãn "Đối tượng không tồn tại" ở cửa sổ Preview hai bên dùng màu đỏ (khung nét đứt đỏ, viền, chữ, icon đỏ).
 - v1.39.5: thanh nút trên cùng: nhóm Ẩn dòng giống nhau + ô ngôn ngữ xuống hàng hai (căn trái) khi không đủ chỗ; Preview và Xuất HTML cùng chiều rộng.
+- Kéo thả (v1.40.0, thay cho viền đậm của v7.10 ở cửa sổ chính): khi kéo file từ Explorer vào cửa sổ chính, cửa sổ mờ đi và hai thẻ A/B thành vùng thả (`DropPlanner.ForCompare`): 1 mục vào A nếu A trống, không thì thay B, rê vào thẻ nào vào thẻ đó; 2 file hoặc 2 thư mục hợp lệ thì hiện mục sẽ vào A (cũ) và B (mới) theo ngày sửa; sai loại, không hỗ trợ hoặc từ 3 mục thì thẻ đỏ và không thả được. Chưa kiểm chứng với kéo thật bằng chuột.

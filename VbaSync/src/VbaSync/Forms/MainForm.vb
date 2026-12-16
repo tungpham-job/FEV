@@ -321,8 +321,8 @@ Namespace Forms
             _cardDir.AddButton(_btnDirCopy)
             _cardDir.AddButton(_btnDirChange)
             _cardDir.ButtonsTopRight = True
-            AddHandler _cardFile.FilesDropped, Sub(s, p) OnFileDropped(p)
-            AddHandler _cardDir.FilesDropped, Sub(s, p) OnDirDropped(p)
+            AddHandler _cardFile.FilesDropped, Sub(s, p) OnSyncCardDrop(p)
+            AddHandler _cardDir.FilesDropped, Sub(s, p) OnSyncCardDrop(p)
 
             Dim mid As New Panel() With {.Dock = DockStyle.Fill, .Height = 106, .BackColor = Color.Transparent}
             _btnExport = NewButton("Export", ButtonKind.Orange, True)
@@ -761,29 +761,47 @@ Namespace Forms
 
 #Region "Kéo thả vào cả cửa sổ"
 
-        Private _dropRing As Panel
-        Private _dropHint As Label
+        ' Khi đang kéo file vào cửa sổ: cửa sổ mờ đi (_scrim), hai thẻ đổi thành vùng thả (CardPanel.SetDropZone) theo kết quả
+        ' DropPlanner (nhận, không phải đích, hoặc từ chối kèm lý do). Danh sách file đọc được ngay lúc kéo.
+        Private _scrim As DropScrim
         Private _dropTimer As Windows.Forms.Timer
         Private _dropActive As Boolean
+        Private _dropKey As String = ""
 
         Private Sub BuildDropOverlay()
-            _dropRing = New Panel() With {.Visible = False, .BackColor = Palette.Green}
-            _dropHint = New Label() With {
-                .Visible = False, .AutoSize = False, .TextAlign = ContentAlignment.MiddleCenter, .Height = 36, .Width = 460,
-                .ForeColor = Color.White, .BackColor = Palette.BtnGreen, .Font = New Font(Loc.FontName, 11.0F, FontStyle.Bold)
-            }
-            Controls.Add(_dropRing)
-            Controls.Add(_dropHint)
+            _scrim = New DropScrim()
+            Controls.Add(_scrim)
             _dropTimer = New Windows.Forms.Timer() With {.Interval = 120}
             AddHandler _dropTimer.Tick, Sub()
                                             If Not _dropActive Then HideDrop()
                                             _dropTimer.Stop()
                                         End Sub
             AddHandler Resize, Sub()
-                                   If _dropRing.Visible Then LayoutDrop()
+                                   If _scrim.Visible Then HideDrop()
                                End Sub
             HookWindowDrop(Me)
+            For Each c As CardPanel In AllDropCards()
+                c.ManagedDrop = True
+                AddHandler c.DropOver, AddressOf OnCardDragOver
+                AddHandler c.DropLeft, AddressOf OnWinDragLeave
+            Next
+            ' Thả vào thẻ Compare: ComparePanel tự xử lý, ở đây chỉ tắt hiệu ứng
+            For Each c As CardPanel In _comparePanel.DropCards()
+                AddHandler c.FilesDropped, Sub(s, p) EndDrag()
+            Next
         End Sub
+
+        Private Function AllDropCards() As CardPanel()
+            Dim all As New List(Of CardPanel) From {_cardFile, _cardDir}
+            all.AddRange(_comparePanel.DropCards())
+            Return all.ToArray()
+        End Function
+
+        ''' <summary>Hai thẻ đang là vùng thả (trái, phải) theo chế độ hiện tại.</summary>
+        Private Function CurrentDropCards() As CardPanel()
+            If _comparePanel.Visible Then Return _comparePanel.DropCards()
+            Return New CardPanel() {_cardFile, _cardDir}
+        End Function
 
         ''' <summary>Mọi control (trừ các thẻ, đã tự xử lý) chuyển sự kiện kéo thả về cửa sổ để thả đâu cũng được.</summary>
         Private Sub HookWindowDrop(c As Control)
@@ -799,20 +817,70 @@ Namespace Forms
         End Sub
 
         Private Sub OnWinDragEnter(sender As Object, e As DragEventArgs)
-            If _busy OrElse _comparePanel.IsBusy OrElse Not e.Data.GetDataPresent(DataFormats.FileDrop) Then
+            HandleDragOver(e, 0)
+        End Sub
+
+        Private Sub OnCardDragOver(sender As Object, e As DragEventArgs)
+            Dim idx As Integer = Array.IndexOf(CurrentDropCards(), DirectCast(sender, CardPanel))
+            HandleDragOver(e, idx + 1)
+        End Sub
+
+        ''' <param name="hover">0: con trỏ ở ngoài thẻ; 1 hoặc 2: đang trên thẻ trái hoặc phải.</param>
+        Private Sub HandleDragOver(e As DragEventArgs, hover As Integer)
+            Dim paths As String() = TryCast(e.Data.GetData(DataFormats.FileDrop), String())
+            If _busy OrElse _comparePanel.IsBusy OrElse paths Is Nothing OrElse paths.Length = 0 Then
                 e.Effect = DragDropEffects.None
                 Return
             End If
-            e.Effect = DragDropEffects.Copy
             _dropActive = True
-            If Not _dropRing.Visible Then
-                _dropHint.Text = Loc.T(If(_comparePanel.Visible, "Thả 1–2 file hoặc 2 thư mục vào đây", "Thả 1 file .xlsm, .xlam hoặc .dvb vào đây"))
-                LayoutDrop()
-                _dropRing.Visible = True
-                _dropHint.Visible = True
-                _dropRing.BringToFront()
-                _dropHint.BringToFront()
-            End If
+            Dim compare As Boolean = _comparePanel.Visible
+            Dim plan As DropPlan = If(compare, DropPlanner.ForCompare(paths, _comparePanel.FileA, _comparePanel.FileB, hover), DropPlanner.ForSync(paths))
+            e.Effect = If(plan.Accept, DragDropEffects.Copy, DragDropEffects.None)
+            Dim key As String = String.Join("|", paths) & "#" & hover & "#" & compare
+            If key = _dropKey AndAlso _scrim.Visible Then Return
+            _dropKey = key
+            If Not _scrim.Visible Then ShowScrim()
+            Dim cards As CardPanel() = CurrentDropCards()
+            cards(0).SetDropZone(plan.LeftZone)
+            cards(1).SetDropZone(plan.RightZone)
+            _scrim.SetPill(plan.Pill, PillBounds(cards, plan.Pill))
+        End Sub
+
+        ''' <summary>Ô nhãn nhỏ nằm giữa hai thẻ (toạ độ của _scrim), rỗng nếu không có chữ.</summary>
+        Private Function PillBounds(cards As CardPanel(), text As String) As Rectangle
+            If String.IsNullOrEmpty(text) Then Return Rectangle.Empty
+            Dim a As Rectangle = RectangleToClient(cards(0).RectangleToScreen(cards(0).ClientRectangle))
+            Dim b As Rectangle = RectangleToClient(cards(1).RectangleToScreen(cards(1).ClientRectangle))
+            Dim gap As Integer = b.Left - a.Right
+            If gap < 60 Then Return Rectangle.Empty
+            Dim w As Integer = Math.Min(gap - 12, 170)
+            Return New Rectangle(a.Right + (gap - w) \ 2, a.Top + (a.Height - 46) \ 2, w, 46)
+        End Function
+
+        Private Sub ShowScrim()
+            Dim w As Integer = ClientSize.Width
+            Dim h As Integer = ClientSize.Height
+            Dim origin As Point = PointToScreen(Point.Empty)
+            Using full As New Bitmap(Width, Height)
+                DrawToBitmap(full, New Rectangle(0, 0, Width, Height))
+                Dim bmp As New Bitmap(w, h)
+                Using g As Graphics = Graphics.FromImage(bmp)
+                    g.DrawImage(full, New Rectangle(0, 0, w, h), New Rectangle(origin.X - Left, origin.Y - Top, w, h), GraphicsUnit.Pixel)
+                    Using br As New SolidBrush(Color.FromArgb(If(Palette.IsDark, 130, 102), 20, 40, 32))
+                        g.FillRectangle(br, 0, 0, w, h)
+                    End Using
+                End Using
+                _scrim.ReleaseImage()
+                _scrim.Image = bmp
+            End Using
+            _scrim.SetBounds(0, 0, w, h)
+            Dim holes As New List(Of Rectangle)
+            For Each c As CardPanel In CurrentDropCards()
+                holes.Add(RectangleToClient(c.RectangleToScreen(c.ClientRectangle)))
+            Next
+            _scrim.SetHoles(holes)
+            _scrim.Visible = True
+            _scrim.BringToFront()
         End Sub
 
         Private Sub OnWinDragLeave(sender As Object, e As EventArgs)
@@ -821,27 +889,48 @@ Namespace Forms
         End Sub
 
         Private Sub OnWinDragDrop(sender As Object, e As DragEventArgs)
-            _dropActive = False
-            HideDrop()
+            EndDrag()
             Dim paths As String() = TryCast(e.Data.GetData(DataFormats.FileDrop), String())
             If paths Is Nothing OrElse paths.Length = 0 Then Return
-            If _comparePanel.Visible Then _comparePanel.HandleDrop(paths) Else OnFileDropped(paths)
+            If _comparePanel.Visible Then _comparePanel.HandleDrop(paths) Else HandleSyncDrop(paths)
+        End Sub
+
+        Private Sub EndDrag()
+            _dropActive = False
+            HideDrop()
         End Sub
 
         Private Sub HideDrop()
-            _dropRing.Visible = False
-            _dropHint.Visible = False
+            _dropKey = ""
+            If _scrim Is Nothing Then Return
+            _scrim.Visible = False
+            _scrim.ReleaseImage()
+            For Each c As CardPanel In AllDropCards()
+                c.SetDropZone(Nothing)
+            Next
         End Sub
 
-        ''' <summary>Khung viền dày 3px quanh cửa sổ (vùng rỗng ở giữa) và nhãn gợi ý ở đầu cửa sổ.</summary>
-        Private Sub LayoutDrop()
-            Dim r As Rectangle = ClientRectangle
-            _dropRing.SetBounds(r.Left, r.Top, r.Width, r.Height)
-            Dim outerR As New Region(New Rectangle(0, 0, r.Width, r.Height))
-            outerR.Exclude(New Rectangle(3, 3, Math.Max(0, r.Width - 6), Math.Max(0, r.Height - 6)))
-            _dropRing.Region = outerR
-            _dropHint.Left = (r.Width - _dropHint.Width) \ 2
-            _dropHint.Top = 6
+        ''' <summary>Thả vào một thẻ của Sync: xử lý giống thả ở ngoài thẻ.</summary>
+        Private Sub OnSyncCardDrop(paths As String())
+            EndDrag()
+            HandleSyncDrop(paths)
+        End Sub
+
+        ''' <summary>Tab Sync: 1 file (.xlsm .xlam .dvb) vào thẻ File VBA, 1 thư mục vào thẻ Thư mục code, hoặc 1 file cùng 1 thư mục cùng lúc.</summary>
+        Private Sub HandleSyncDrop(paths As String())
+            If _busy Then Return
+            If paths.Length = 1 Then
+                OnDirDropped(paths)
+            ElseIf paths.Length = 2 AndAlso paths.Count(Function(p) File.Exists(p)) = 1 AndAlso paths.Count(Function(p) Directory.Exists(p)) = 1 Then
+                Dim f As String = paths.First(Function(p) File.Exists(p))
+                Dim d As String = paths.First(Function(p) Directory.Exists(p))
+                If Not IsSupportedFile(f) Then Return
+                _filePath = f
+                _dirPath = d
+                ApplyPaths()
+            Else
+                SetMessage("Chỉ nhận một file hoặc một thư mục mỗi lần thả", True)
+            End If
         End Sub
 
 #End Region
