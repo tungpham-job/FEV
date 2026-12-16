@@ -716,8 +716,8 @@ Namespace Forms
             Font = New Font(Loc.FontName, 9.75F)
             BackColor = Palette.Bg
             ForeColor = Palette.Ink
-            ClientSize = New Size(1100, 700)
-            MinimumSize = New Size(780, 500)
+            ClientSize = New Size(1040, 700)
+            MinimumSize = New Size(760, 520)
             StartPosition = FormStartPosition.CenterParent
             ShowInTaskbar = False
             Padding = New Padding(14, 10, 14, 10)
@@ -728,19 +728,24 @@ Namespace Forms
             top.Controls.Add(_title)
             top.Controls.Add(_chkHide)
 
-            Dim bottom As New Panel() With {.Dock = DockStyle.Bottom, .Height = 44, .BackColor = Color.Transparent}
+            ' Hàng cuối giống PreviewForm: ghi chú bên trái, nút Trước / Sau / Đóng sát lề phải (ghi chú không bao giờ đè lên nút)
+            Dim bottom As New Panel() With {.Dock = DockStyle.Bottom, .Height = 56, .BackColor = Color.Transparent}
             _btnClose = NewButton("Đóng", ButtonKind.Green, True)
             _btnNext = NewButton("Sau ›")
             _btnPrev = NewButton("‹ Trước")
-            _btnClose.Location = New Point(bottom.Width - _btnClose.Width, 6) : _btnClose.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            Dim btnHost As New Panel() With {.Dock = DockStyle.Right, .BackColor = Color.Transparent, .Width = _btnClose.Width + _btnNext.Width + _btnPrev.Width + 16 + 16}
+            _btnClose.Location = New Point(btnHost.Width - _btnClose.Width, 6) : _btnClose.Anchor = AnchorStyles.Top Or AnchorStyles.Right
             _btnNext.Location = New Point(_btnClose.Left - _btnNext.Width - 8, 6) : _btnNext.Anchor = AnchorStyles.Top Or AnchorStyles.Right
             _btnPrev.Location = New Point(_btnNext.Left - _btnPrev.Width - 8, 6) : _btnPrev.Anchor = AnchorStyles.Top Or AnchorStyles.Right
-            _note = New Label() With {.AutoSize = False, .Location = New Point(0, 4), .Size = New Size(640, 40), .ForeColor = Palette.Muted, .BackColor = Color.Transparent,
-                                      .Font = New Font(Loc.FontName, 9.0F), .Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right}
-            bottom.Controls.AddRange(New Control() {_note, _btnPrev, _btnNext, _btnClose})
+            btnHost.Controls.AddRange(New Control() {_btnPrev, _btnNext, _btnClose})
+            _note = New Label() With {.AutoSize = False, .Dock = DockStyle.Fill, .ForeColor = Palette.Muted, .BackColor = Color.Transparent,
+                                      .Font = New Font(Loc.FontName, 9.0F), .Padding = New Padding(0, 6, 8, 0)}
+            bottom.Controls.Add(_note)
+            bottom.Controls.Add(btnHost)
             AddHandler _btnClose.Click, Sub() Close()
             AddHandler _btnNext.Click, Sub() MoveBlock(1)
             AddHandler _btnPrev.Click, Sub() MoveBlock(-1)
+            CancelButton = Nothing
 
             _toc.Dock = DockStyle.Left
             _toc.Width = 220
@@ -777,6 +782,7 @@ Namespace Forms
             Controls.Add(bottom)
             Controls.Add(top)
             center.BringToFront()
+            Loc.Apply(Me)
             Palette.Skin(Me)
 
             FillToc()
@@ -795,6 +801,15 @@ Namespace Forms
             b.Size = b.GetPreferredSize(Size.Empty)
             b.Width = Math.Max(b.Width, 90)
             Return b
+        End Function
+
+        ' Phím Esc đóng cửa sổ Preview (giống PreviewForm)
+        Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+            If keyData = Keys.Escape Then
+                Close()
+                Return True
+            End If
+            Return MyBase.ProcessCmdKey(msg, keyData)
         End Function
 
         Private Sub PlaceCaptions()
