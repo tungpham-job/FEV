@@ -116,7 +116,7 @@ Namespace Core
 
                 If wFmt Then
                     Dim lines As New List(Of String)()
-                    If bodyEl IsNot Nothing Then AddFormat(bodyEl, lines)
+                    If bodyEl IsNot Nothing Then AddFormat(bodyEl, lines, LoadStyles(zip))
                     If lines.Count > 0 Then parts.Add(MakePart(FormatName, FormatType, lines))
                 End If
             End Using
@@ -435,90 +435,256 @@ Namespace Core
             End If
         End Sub
 
-        ' ---------- Định dạng chữ ----------
+        ' ---------- Định dạng chữ (có tính kiểu gốc trong styles.xml và font theme) ----------
+        Private NotInheritable Class StyleInfo
+            Public Id As String
+            Public Name As String
+            Public BasedOn As String
+            Public IsPara As Boolean
+            Public IsDefault As Boolean
+            Public RPr As XElement
+            Public PPr As XElement
+        End Class
+
+        Private NotInheritable Class StyleSet
+            Public ReadOnly Styles As New Dictionary(Of String, StyleInfo)(StringComparer.Ordinal)
+            Public DefaultRPr As XElement
+            Public DefaultPara As String
+            Public MajorLatin As String, MinorLatin As String, MajorEa As String, MinorEa As String
+        End Class
+
+        Private NotInheritable Class RunProps
+            Public Ascii As String
+            Public Ea As String
+            Public Size As Double = 10
+            Public Bold As Boolean
+            Public Italic As Boolean
+            Public Underline As String
+            Public Strike As Boolean
+            Public Color As String
+            Public Highlight As String
+            Public VertAlign As String
+
+            Public Function Copy() As RunProps
+                Return DirectCast(MemberwiseClone(), RunProps)
+            End Function
+        End Class
+
+        Private Shared ReadOnly A_NS As XNamespace = "http://schemas.openxmlformats.org/drawingml/2006/main"
+
+        Private Shared Function LoadStyles(zip As ZipArchive) As StyleSet
+            Dim ss As New StyleSet()
+            Dim doc As XDocument = Load(zip, "word/styles.xml")
+            If doc IsNot Nothing Then
+                Dim dd As XElement = doc.Root.Element(W + "docDefaults")
+                If dd IsNot Nothing AndAlso dd.Element(W + "rPrDefault") IsNot Nothing Then ss.DefaultRPr = dd.Element(W + "rPrDefault").Element(W + "rPr")
+                For Each st As XElement In doc.Root.Elements(W + "style")
+                    Dim si As New StyleInfo With {
+                        .Id = CStr(st.Attribute(W + "styleId")),
+                        .IsPara = CStr(st.Attribute(W + "type")) = "paragraph",
+                        .IsDefault = OnOffAttr(CStr(st.Attribute(W + "default"))),
+                        .RPr = st.Element(W + "rPr"), .PPr = st.Element(W + "pPr")}
+                    Dim nm As XElement = st.Element(W + "name")
+                    si.Name = If(nm IsNot Nothing, CStr(nm.Attribute(W + "val")), si.Id)
+                    Dim bo As XElement = st.Element(W + "basedOn")
+                    If bo IsNot Nothing Then si.BasedOn = CStr(bo.Attribute(W + "val"))
+                    If si.Id IsNot Nothing Then ss.Styles(si.Id) = si
+                    If si.IsPara AndAlso si.IsDefault Then ss.DefaultPara = si.Id
+                Next
+            End If
+            Dim th As XDocument = Load(zip, "word/theme/theme1.xml")
+            If th IsNot Nothing Then
+                Dim fs As XElement = th.Descendants(A_NS + "fontScheme").FirstOrDefault()
+                If fs IsNot Nothing Then
+                    ReadThemeFont(fs.Element(A_NS + "majorFont"), ss.MajorLatin, ss.MajorEa)
+                    ReadThemeFont(fs.Element(A_NS + "minorFont"), ss.MinorLatin, ss.MinorEa)
+                End If
+            End If
+            Return ss
+        End Function
+
+        Private Shared Function OnOffAttr(v As String) As Boolean
+            Return v = "1" OrElse v = "true" OrElse v = "on"
+        End Function
+
+        Private Shared Sub ReadThemeFont(el As XElement, ByRef latin As String, ByRef ea As String)
+            If el Is Nothing Then Return
+            Dim l As XElement = el.Element(A_NS + "latin")
+            If l IsNot Nothing Then latin = CStr(l.Attribute("typeface"))
+            Dim e1 As XElement = el.Element(A_NS + "ea")
+            If e1 IsNot Nothing AndAlso Not String.IsNullOrEmpty(CStr(e1.Attribute("typeface"))) Then ea = CStr(e1.Attribute("typeface"))
+            If String.IsNullOrEmpty(ea) Then
+                For Each f As XElement In el.Elements(A_NS + "font")
+                    If CStr(f.Attribute("script")) = "Jpan" Then ea = CStr(f.Attribute("typeface"))
+                Next
+            End If
+        End Sub
+
+        Private Shared Function ThemeFont(attr As String, ss As StyleSet) As String
+            If attr Is Nothing Then Return Nothing
+            If attr.StartsWith("major", StringComparison.Ordinal) Then Return If(attr.Contains("EastAsia"), ss.MajorEa, ss.MajorLatin)
+            If attr.StartsWith("minor", StringComparison.Ordinal) Then Return If(attr.Contains("EastAsia"), ss.MinorEa, ss.MinorLatin)
+            Return Nothing
+        End Function
+
+        Private Shared Sub ApplyRPr(p As RunProps, rp As XElement, ss As StyleSet)
+            If rp Is Nothing Then Return
+            Dim f As XElement = rp.Element(W + "rFonts")
+            If f IsNot Nothing Then
+                Dim a1 As String = If(CStr(f.Attribute(W + "ascii")), ThemeFont(CStr(f.Attribute(W + "asciiTheme")), ss))
+                Dim e1 As String = If(CStr(f.Attribute(W + "eastAsia")), ThemeFont(CStr(f.Attribute(W + "eastAsiaTheme")), ss))
+                If a1 IsNot Nothing Then p.Ascii = a1
+                If e1 IsNot Nothing Then p.Ea = e1
+            End If
+            Dim sz As XElement = rp.Element(W + "sz")
+            If sz IsNot Nothing Then
+                Dim v As Double
+                If Double.TryParse(CStr(sz.Attribute(W + "val")), NumberStyles.Float, CultureInfo.InvariantCulture, v) Then p.Size = v / 2
+            End If
+            If rp.Element(W + "b") IsNot Nothing Then p.Bold = OnOff(rp.Element(W + "b"))
+            If rp.Element(W + "i") IsNot Nothing Then p.Italic = OnOff(rp.Element(W + "i"))
+            Dim u As XElement = rp.Element(W + "u")
+            If u IsNot Nothing Then
+                Dim uv As String = CStr(u.Attribute(W + "val"))
+                p.Underline = If(uv = "none", Nothing, If(uv, "single"))
+            End If
+            If rp.Element(W + "strike") IsNot Nothing Then p.Strike = OnOff(rp.Element(W + "strike"))
+            Dim col As XElement = rp.Element(W + "color")
+            If col IsNot Nothing Then
+                Dim cv As String = CStr(col.Attribute(W + "val"))
+                p.Color = If(cv = "auto", Nothing, cv)
+            End If
+            Dim hl As XElement = rp.Element(W + "highlight")
+            If hl IsNot Nothing Then
+                Dim hv As String = CStr(hl.Attribute(W + "val"))
+                p.Highlight = If(hv = "none", Nothing, hv)
+            End If
+            Dim va As XElement = rp.Element(W + "vertAlign")
+            If va IsNot Nothing Then
+                Dim vv As String = CStr(va.Attribute(W + "val"))
+                p.VertAlign = If(vv = "baseline", Nothing, vv)
+            End If
+        End Sub
+
+        ''' <summary>Áp thuộc tính ký tự của chuỗi kiểu (từ kiểu gốc xa nhất đến kiểu cuối), có chống vòng lặp basedOn.</summary>
+        Private Shared Sub ApplyStyleChain(p As RunProps, styleId As String, ss As StyleSet)
+            Dim chain As New List(Of StyleInfo)()
+            Dim cur As String = styleId
+            Dim guard As Integer = 0
+            Do While cur IsNot Nothing AndAlso guard < 20
+                Dim si As StyleInfo = Nothing
+                If Not ss.Styles.TryGetValue(cur, si) Then Exit Do
+                chain.Insert(0, si)
+                cur = si.BasedOn
+                guard += 1
+            Loop
+            For Each si As StyleInfo In chain
+                ApplyRPr(p, si.RPr, ss)
+            Next
+        End Sub
+
+        Private Shared Function StyleChainPPr(styleId As String, ss As StyleSet) As List(Of XElement)
+            Dim res As New List(Of XElement)()
+            Dim cur As String = styleId
+            Dim guard As Integer = 0
+            Do While cur IsNot Nothing AndAlso guard < 20
+                Dim si As StyleInfo = Nothing
+                If Not ss.Styles.TryGetValue(cur, si) Then Exit Do
+                If si.PPr IsNot Nothing Then res.Insert(0, si.PPr)
+                cur = si.BasedOn
+                guard += 1
+            Loop
+            Return res
+        End Function
+
+        Private Shared Function Sig(p As RunProps) As String
+            Dim parts As New List(Of String)()
+            Dim fn As String = p.Ascii
+            If p.Ea IsNot Nothing AndAlso p.Ea <> p.Ascii Then fn = If(p.Ascii IsNot Nothing, p.Ascii & "/" & p.Ea, p.Ea)
+            If fn IsNot Nothing Then parts.Add(fn)
+            parts.Add(p.Size.ToString("0.#", CultureInfo.InvariantCulture) & "pt")
+            If p.Bold Then parts.Add("đậm")
+            If p.Italic Then parts.Add("nghiêng")
+            If p.Underline IsNot Nothing Then parts.Add("gạch chân " & p.Underline)
+            If p.Strike Then parts.Add("gạch ngang")
+            If p.Color IsNot Nothing Then parts.Add("màu " & p.Color)
+            If p.Highlight IsNot Nothing Then parts.Add("tô nền " & p.Highlight)
+            If p.VertAlign IsNot Nothing Then parts.Add(If(p.VertAlign = "superscript", "chỉ số trên", "chỉ số dưới"))
+            Return String.Join(", ", parts)
+        End Function
+
         Private Shared Function OnOff(el As XElement) As Boolean
             If el Is Nothing Then Return False
             Dim v As String = CStr(el.Attribute(W + "val"))
             Return v Is Nothing OrElse (v <> "0" AndAlso v <> "false" AndAlso v <> "off")
         End Function
 
-        Private Shared Function RunSig(r As XElement) As String
-            Dim rp As XElement = r.Element(W + "rPr")
-            If rp Is Nothing Then Return "mặc định"
-            Dim parts As New List(Of String)()
-            Dim f As XElement = rp.Element(W + "rFonts")
-            If f IsNot Nothing Then
-                Dim fn As String = If(CStr(f.Attribute(W + "eastAsia")), CStr(f.Attribute(W + "ascii")))
-                Dim fa As String = CStr(f.Attribute(W + "ascii"))
-                If fn IsNot Nothing AndAlso fa IsNot Nothing AndAlso fn <> fa Then fn = fa & "/" & fn
-                If fn IsNot Nothing Then parts.Add(fn)
-            End If
-            Dim sz As XElement = rp.Element(W + "sz")
-            If sz IsNot Nothing Then
-                Dim v As Double
-                If Double.TryParse(CStr(sz.Attribute(W + "val")), NumberStyles.Float, CultureInfo.InvariantCulture, v) Then parts.Add((v / 2).ToString("0.#", CultureInfo.InvariantCulture) & "pt")
-            End If
-            If OnOff(rp.Element(W + "b")) Then parts.Add("đậm")
-            If OnOff(rp.Element(W + "i")) Then parts.Add("nghiêng")
-            Dim u As XElement = rp.Element(W + "u")
-            If u IsNot Nothing AndAlso CStr(u.Attribute(W + "val")) <> "none" Then parts.Add("gạch chân " & If(CStr(u.Attribute(W + "val")), "single"))
-            If OnOff(rp.Element(W + "strike")) Then parts.Add("gạch ngang")
-            Dim col As XElement = rp.Element(W + "color")
-            If col IsNot Nothing AndAlso CStr(col.Attribute(W + "val")) <> "auto" Then parts.Add("màu " & CStr(col.Attribute(W + "val")))
-            Dim hl As XElement = rp.Element(W + "highlight")
-            If hl IsNot Nothing Then parts.Add("tô nền " & CStr(hl.Attribute(W + "val")))
-            Dim va As XElement = rp.Element(W + "vertAlign")
-            If va IsNot Nothing Then parts.Add(If(CStr(va.Attribute(W + "val")) = "superscript", "chỉ số trên", "chỉ số dưới"))
-            Dim rs As XElement = rp.Element(W + "rStyle")
-            If rs IsNot Nothing Then parts.Add("kiểu ký tự " & CStr(rs.Attribute(W + "val")))
-            Return If(parts.Count = 0, "mặc định", String.Join(", ", parts))
-        End Function
-
-        Private Shared Function Excerpt(s As String, n As Integer) As String
-            s = s.Replace(vbTab, " ").Trim()
-            Return If(s.Length > n, s.Substring(0, n) & "…", s)
-        End Function
-
-        Private Shared Sub AddFormat(bodyEl As XElement, lines As List(Of String))
+        ''' <summary>Mỗi dòng là một đoạn: "[kiểu, căn, thụt lề] ▸ chữ⟨font, cỡ, đậm...⟩chữ⟨...⟩". Định dạng đã tính kiểu gốc (docDefaults, kiểu đoạn, kiểu ký tự, định dạng trực tiếp), chưa tính kiểu bảng và công thức bố cục.</summary>
+        Private Shared Sub AddFormat(bodyEl As XElement, lines As List(Of String), ss As StyleSet)
+            Dim baseProps As New RunProps()
+            ApplyRPr(baseProps, ss.DefaultRPr, ss)
+            Dim paraCache As New Dictionary(Of String, RunProps)(StringComparer.Ordinal)
             For Each p As XElement In bodyEl.Descendants(W + "p")
                 If p.Ancestors(W + "txbxContent").Any() OrElse p.Ancestors(Mc + "Fallback").Any() Then Continue For
                 Dim text As String = ParaText(p)
                 If text.Trim().Length = 0 Then Continue For
                 Dim pp As XElement = p.Element(W + "pPr")
-                Dim ph As New List(Of String)()
-                If pp IsNot Nothing Then
-                    Dim st As XElement = pp.Element(W + "pStyle")
-                    If st IsNot Nothing Then ph.Add("kiểu " & CStr(st.Attribute(W + "val")))
-                    Dim jc As XElement = pp.Element(W + "jc")
-                    If jc IsNot Nothing Then ph.Add("căn " & CStr(jc.Attribute(W + "val")))
-                    Dim ind As XElement = pp.Element(W + "ind")
-                    If ind IsNot Nothing Then
-                        Dim l As String = If(CStr(ind.Attribute(W + "left")), CStr(ind.Attribute(W + "start")))
-                        If l IsNot Nothing Then ph.Add("thụt trái " & Mm(l) & " mm")
-                        Dim fl As String = CStr(ind.Attribute(W + "firstLine"))
-                        If fl IsNot Nothing Then ph.Add("dòng đầu " & Mm(fl) & " mm")
-                    End If
-                    If pp.Element(W + "numPr") IsNot Nothing Then ph.Add("có đánh số/gạch đầu dòng")
+                Dim ps As XElement = If(pp IsNot Nothing, pp.Element(W + "pStyle"), Nothing)
+                Dim styleId As String = If(ps IsNot Nothing, CStr(ps.Attribute(W + "val")), ss.DefaultPara)
+                Dim pbase As RunProps = Nothing
+                Dim key As String = If(styleId, "")
+                If Not paraCache.TryGetValue(key, pbase) Then
+                    pbase = baseProps.Copy()
+                    ApplyStyleChain(pbase, styleId, ss)
+                    paraCache(key) = pbase
                 End If
+
+                Dim ph As New List(Of String)()
+                If styleId IsNot Nothing AndAlso styleId <> ss.DefaultPara Then
+                    Dim si As StyleInfo = Nothing
+                    ph.Add("kiểu " & If(ss.Styles.TryGetValue(styleId, si), si.Name, styleId))
+                End If
+                Dim jc As String = Nothing, left As String = Nothing, first As String = Nothing
+                Dim numbered As Boolean = False
+                Dim ppList As List(Of XElement) = StyleChainPPr(styleId, ss)
+                If pp IsNot Nothing Then ppList.Add(pp)
+                For Each x As XElement In ppList
+                    Dim j As XElement = x.Element(W + "jc")
+                    If j IsNot Nothing Then jc = CStr(j.Attribute(W + "val"))
+                    Dim ind As XElement = x.Element(W + "ind")
+                    If ind IsNot Nothing Then
+                        If ind.Attribute(W + "left") IsNot Nothing OrElse ind.Attribute(W + "start") IsNot Nothing Then left = If(CStr(ind.Attribute(W + "left")), CStr(ind.Attribute(W + "start")))
+                        If ind.Attribute(W + "firstLine") IsNot Nothing Then first = CStr(ind.Attribute(W + "firstLine"))
+                    End If
+                    If x.Element(W + "numPr") IsNot Nothing Then numbered = True
+                Next
+                If jc IsNot Nothing AndAlso jc <> "left" AndAlso jc <> "start" Then ph.Add("căn " & jc)
+                If left IsNot Nothing AndAlso Mm(left) <> "0" Then ph.Add("thụt trái " & Mm(left) & " mm")
+                If first IsNot Nothing AndAlso Mm(first) <> "0" Then ph.Add("dòng đầu " & Mm(first) & " mm")
+                If numbered Then ph.Add("có đánh số/gạch đầu dòng")
+
                 Dim segs As New List(Of KeyValuePair(Of String, String))()
                 For Each r1 As XElement In p.Descendants(W + "r")
                     If r1.Ancestors(W + "del").Any() OrElse r1.Ancestors(W + "txbxContent").Any() Then Continue For
                     Dim rt As String = RunText(r1)
-                    If rt.Trim().Length = 0 Then Continue For
-                    Dim sig As String = RunSig(r1)
-                    If segs.Count > 0 AndAlso segs(segs.Count - 1).Value = sig Then
-                        segs(segs.Count - 1) = New KeyValuePair(Of String, String)(segs(segs.Count - 1).Key & rt, sig)
+                    If rt.Length = 0 Then Continue For
+                    Dim rp As RunProps = pbase.Copy()
+                    Dim rpr As XElement = r1.Element(W + "rPr")
+                    If rpr IsNot Nothing Then
+                        Dim rs As XElement = rpr.Element(W + "rStyle")
+                        If rs IsNot Nothing Then ApplyStyleChain(rp, CStr(rs.Attribute(W + "val")), ss)
+                        ApplyRPr(rp, rpr, ss)
+                    End If
+                    Dim sg As String = Sig(rp)
+                    If segs.Count > 0 AndAlso segs(segs.Count - 1).Value = sg Then
+                        segs(segs.Count - 1) = New KeyValuePair(Of String, String)(segs(segs.Count - 1).Key & rt, sg)
                     Else
-                        segs.Add(New KeyValuePair(Of String, String)(rt, sig))
+                        segs.Add(New KeyValuePair(Of String, String)(rt, sg))
                     End If
                 Next
-                Dim s As String = Excerpt(text, 24)
-                If ph.Count > 0 Then s &= " ▸ " & String.Join(", ", ph)
-                If segs.Count = 1 Then
-                    s &= " ▸ " & segs(0).Value
-                ElseIf segs.Count > 1 Then
-                    s &= " ▸ " & String.Join(" | ", segs.Select(Function(k) Excerpt(k.Key, 10) & ": " & k.Value))
-                End If
+                Dim s As String = ""
+                If ph.Count > 0 Then s = "[" & String.Join(", ", ph) & "] ▸ "
+                s &= String.Join("", segs.Select(Function(k) k.Key & "⟨" & k.Value & "⟩"))
                 lines.Add(s)
             Next
         End Sub

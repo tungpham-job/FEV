@@ -43,6 +43,9 @@ Namespace Forms
         ''' <summary>Vẽ mỗi hàng là một thẻ (tên tác giả đậm ở trên, nội dung ở dưới), dùng cho Bình luận.</summary>
         Public Property CardMode As Boolean
 
+        ''' <summary>Vẽ chữ thật theo định dạng (font, cỡ, đậm, nghiêng, gạch chân, màu) cho nhóm Định dạng chữ.</summary>
+        Public Property FormatMode As Boolean
+
         Private Shared ReadOnly CardRx As New System.Text.RegularExpressions.Regex("^\[([^\]]*)\] ?(.*)$", System.Text.RegularExpressions.RegexOptions.Singleline)
 
         Public Sub New()
@@ -157,6 +160,8 @@ Namespace Forms
                 For Each c As String In ca.Concat(cb)
                     h = Math.Max(h, Measure(g, c, cw))
                 Next
+            ElseIf FormatMode Then
+                h = Math.Max(FmtHeight(g, it.Row.OldText), FmtHeight(g, it.Row.NewText))
             ElseIf it.IsPage Then
                 h = 150
             ElseIf CardMode Then
@@ -176,6 +181,168 @@ Namespace Forms
             Dim m As System.Text.RegularExpressions.Match = CardRx.Match(Clean(s))
             Return If(m.Success, m.Groups(1).Value, "")
         End Function
+
+        Private Shared ReadOnly FmtRx As New System.Text.RegularExpressions.Regex("([^⟨]*)⟨([^⟩]*)⟩", System.Text.RegularExpressions.RegexOptions.Compiled)
+        Private ReadOnly _fcache As New Dictionary(Of String, Font)()
+
+        Private NotInheritable Class FmtRun
+            Public Text As String
+            Public Sig As String
+            Public Font As Font
+            Public Color As Color = Color.Black
+            Public Highlight As Color = Color.Empty
+        End Class
+
+        Private Shared Function HexColor(s As String) As Color
+            Try
+                If s.Length = 6 Then Return Color.FromArgb(Convert.ToInt32(s.Substring(0, 2), 16), Convert.ToInt32(s.Substring(2, 2), 16), Convert.ToInt32(s.Substring(4, 2), 16))
+            Catch
+            End Try
+            Return Color.Black
+        End Function
+
+        Private Shared Function HighlightColor(n As String) As Color
+            Select Case n
+                Case "yellow" : Return Color.Yellow
+                Case "green" : Return Color.Lime
+                Case "cyan" : Return Color.Cyan
+                Case "magenta" : Return Color.Magenta
+                Case "blue" : Return Color.FromArgb(120, 120, 255)
+                Case "red" : Return Color.FromArgb(255, 110, 110)
+                Case "lightGray" : Return Color.LightGray
+                Case "darkYellow" : Return Color.Olive
+                Case Else : Return Color.Khaki
+            End Select
+        End Function
+
+        Private Function FmtRuns(raw As String, ByRef head As String) As List(Of FmtRun)
+            Dim res As New List(Of FmtRun)()
+            Dim body As String = Clean(raw)
+            head = ""
+            Dim k As Integer = body.IndexOf(" ▸ ", StringComparison.Ordinal)
+            If body.StartsWith("[", StringComparison.Ordinal) AndAlso k > 0 Then
+                head = body.Substring(0, k)
+                body = body.Substring(k + 3)
+            End If
+            For Each m As System.Text.RegularExpressions.Match In FmtRx.Matches(body)
+                Dim r As New FmtRun With {.Text = m.Groups(1).Value, .Sig = m.Groups(2).Value}
+                Dim name As String = Nothing, ea As String = Nothing
+                Dim size As Single = 10, style As FontStyle = FontStyle.Regular
+                Dim sup As Boolean = False
+                For Each tk As String In r.Sig.Split(New String() {", "}, StringSplitOptions.RemoveEmptyEntries)
+                    If tk.EndsWith("pt", StringComparison.Ordinal) AndAlso Single.TryParse(tk.Substring(0, tk.Length - 2), Globalization.NumberStyles.Float, Globalization.CultureInfo.InvariantCulture, size) Then
+                    ElseIf tk = "đậm" Then : style = style Or FontStyle.Bold
+                    ElseIf tk = "nghiêng" Then : style = style Or FontStyle.Italic
+                    ElseIf tk.StartsWith("gạch chân", StringComparison.Ordinal) Then : style = style Or FontStyle.Underline
+                    ElseIf tk = "gạch ngang" Then : style = style Or FontStyle.Strikeout
+                    ElseIf tk.StartsWith("màu ", StringComparison.Ordinal) Then : r.Color = HexColor(tk.Substring(4))
+                    ElseIf tk.StartsWith("tô nền ", StringComparison.Ordinal) Then : r.Highlight = HighlightColor(tk.Substring(7))
+                    ElseIf tk.StartsWith("chỉ số", StringComparison.Ordinal) Then : sup = True
+                    Else
+                        Dim sl As Integer = tk.IndexOf("/"c)
+                        If sl > 0 Then
+                            name = tk.Substring(0, sl) : ea = tk.Substring(sl + 1)
+                        Else
+                            name = tk
+                        End If
+                    End If
+                Next
+                Dim useEa As Boolean = ea IsNot Nothing AndAlso r.Text.Any(Function(c) AscW(c) > &H2E80)
+                Dim fam As String = If(useEa, ea, If(name, If(ea, "Segoe UI")))
+                Dim shown As Single = Math.Max(7.0F, Math.Min(26.0F, If(sup, size * 0.7F, size)))
+                Dim key As String = fam & "|" & shown.ToString(Globalization.CultureInfo.InvariantCulture) & "|" & CInt(style)
+                Dim f As Font = Nothing
+                If Not _fcache.TryGetValue(key, f) Then
+                    Try
+                        f = New Font(fam, shown, style)
+                    Catch
+                        f = New Font(Loc.FontName, shown, FontStyle.Regular)
+                    End Try
+                    _fcache(key) = f
+                End If
+                r.Font = f
+                res.Add(r)
+            Next
+            If res.Count = 0 AndAlso body.Length > 0 Then res.Add(New FmtRun With {.Text = body, .Sig = "", .Font = _font})
+            Return res
+        End Function
+
+        Private Shared Function Tokens(s As String) As List(Of String)
+            Dim res As New List(Of String)()
+            Dim sb As New System.Text.StringBuilder()
+            For Each c As Char In s
+                If AscW(c) > &H2E80 Then
+                    If sb.Length > 0 Then res.Add(sb.ToString()) : sb.Clear()
+                    res.Add(c)
+                ElseIf c = " "c Then
+                    sb.Append(c)
+                    res.Add(sb.ToString()) : sb.Clear()
+                Else
+                    sb.Append(c)
+                End If
+            Next
+            If sb.Length > 0 Then res.Add(sb.ToString())
+            Return res
+        End Function
+
+        ''' <summary>Xếp chữ theo từng run với font thật; draw = False chỉ đo, trả về chiều cao.</summary>
+        Private Function FlowRuns(g As Graphics, runs As List(Of FmtRun), x As Single, y As Single, w As Single, draw As Boolean) As Single
+            Dim cx As Single = 0
+            Dim lineH As Single = 0
+            Dim cy As Single = 0
+            Using sf As New StringFormat(StringFormat.GenericTypographic)
+                sf.FormatFlags = sf.FormatFlags Or StringFormatFlags.MeasureTrailingSpaces Or StringFormatFlags.NoWrap
+                For Each r As FmtRun In runs
+                    Dim fh As Single = r.Font.GetHeight(g)
+                    lineH = Math.Max(lineH, fh)
+                    For Each tk As String In Tokens(r.Text)
+                        Dim tw As Single = g.MeasureString(tk, r.Font, PointF.Empty, sf).Width
+                        If cx > 0 AndAlso cx + tw > w Then
+                            cx = 0 : cy += Math.Max(lineH, fh) + 2 : lineH = fh
+                        End If
+                        If draw Then
+                            If r.Highlight <> Color.Empty Then
+                                Using hb As New SolidBrush(r.Highlight)
+                                    g.FillRectangle(hb, x + cx, y + cy, tw, fh)
+                                End Using
+                            End If
+                            Using br As New SolidBrush(r.Color)
+                                g.DrawString(tk, r.Font, br, x + cx, y + cy, sf)
+                            End Using
+                        End If
+                        cx += tw
+                    Next
+                Next
+            End Using
+            Return cy + Math.Max(lineH, 14)
+        End Function
+
+        Private Function FmtCaption(runs As List(Of FmtRun), head As String) As String
+            Dim sigs As New List(Of String)()
+            For Each r As FmtRun In runs
+                If r.Sig.Length > 0 AndAlso Not sigs.Contains(r.Sig) Then sigs.Add(r.Sig)
+            Next
+            Dim s As String = String.Join("  |  ", sigs)
+            If head.Length > 0 Then s = head & "  " & s
+            Return s
+        End Function
+
+        Private Function FmtHeight(g As Graphics, raw As String) As Integer
+            Dim head As String = ""
+            Dim runs As List(Of FmtRun) = FmtRuns(raw, head)
+            Dim ch As Integer = CInt(Math.Ceiling(g.MeasureString(FmtCaption(runs, head), _small, TextWidth(), _sf).Height))
+            Return CInt(FlowRuns(g, runs, 0, 0, TextWidth(), False)) + ch + 6
+        End Function
+
+        Private Sub DrawFormatText(g As Graphics, raw As String, tx As Integer, y As Integer, h As Integer)
+            Dim head As String = ""
+            Dim runs As List(Of FmtRun) = FmtRuns(raw, head)
+            Dim th As Single = FlowRuns(g, runs, tx, y + PadY, TextWidth(), True)
+            Dim cr As New RectangleF(tx, y + PadY + th + 4, TextWidth(), h - PadY * 2 - th - 4)
+            Using br As New SolidBrush(Palette.Muted)
+                g.DrawString(FmtCaption(runs, head), _small, br, cr, _sf)
+            End Using
+        End Sub
 
         Private Shared Function Tint(c As Color, alpha As Integer) As Color
             Return Color.FromArgb(alpha, c.R, c.G, c.B)
@@ -261,6 +428,8 @@ Namespace Forms
             Dim tx As Integer = x + Gutter
             If it.IsTable Then
                 DrawTableRow(g, it, isOld, tx, y)
+            ElseIf FormatMode Then
+                DrawFormatText(g, If(isOld, r.OldText, r.NewText), tx, y, it.Height)
             ElseIf it.IsPage Then
                 DrawPageSetup(g, text, segs, r.Kind, tx, y, it.Height)
             ElseIf CardMode Then
@@ -409,7 +578,7 @@ Namespace Forms
             Return If(t IsNot Nothing AndAlso t.StartsWith("■ ", StringComparison.Ordinal), t.Substring(2), Nothing)
         End Function
 
-        Public Sub New(entryName As String, textA As String, textB As String, startRow As Integer, nameA As String, nameB As String, Optional cards As Boolean = False)
+        Public Sub New(entryName As String, textA As String, textB As String, startRow As Integer, nameA As String, nameB As String, Optional cards As Boolean = False, Optional formatText As Boolean = False)
             _entry = entryName
             _cards = cards
             _res = DiffEngine.Compare(If(textA, ""), If(textB, ""))
@@ -428,7 +597,7 @@ Namespace Forms
                     cur = _sections.Count - 1
                     rowOld = 0 : rowNew = 0
                 ElseIf cur < 0 Then
-                    _sections.Add(If(cards, "Bình luận", "Văn bản"))
+                    _sections.Add(If(cards, "Bình luận", If(formatText, "Định dạng chữ", "Văn bản")))
                     _isTable.Add(False)
                     cur = 0
                 End If
@@ -513,6 +682,7 @@ Namespace Forms
             cap.Controls.AddRange(New Control() {_capA, _capB})
             _view.Dock = DockStyle.Fill
             _view.CardMode = cards
+            _view.FormatMode = formatText
             _toc.Visible = Not cards
             Dim center As New Panel() With {.Dock = DockStyle.Fill, .Padding = New Padding(10, 0, 0, 0), .BackColor = Color.Transparent}
             center.Controls.Add(_view)
