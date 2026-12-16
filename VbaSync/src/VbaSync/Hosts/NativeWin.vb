@@ -50,6 +50,10 @@ Namespace Hosts
         Private Shared Function SetForegroundWindow(h As IntPtr) As Boolean
         End Function
 
+        <DllImport("user32.dll", CharSet:=CharSet.Unicode)>
+        Private Shared Function VkKeyScan(ch As Char) As Short
+        End Function
+
         <DllImport("user32.dll", SetLastError:=True)>
         Private Shared Function SendInput(n As UInteger, inputs As INPUT(), size As Integer) As UInteger
         End Function
@@ -61,6 +65,9 @@ Namespace Hosts
         Private Const KEYEVENTF_KEYUP As UInteger = &H2UI
         Private Const KEYEVENTF_UNICODE As UInteger = &H4UI
         Private Const VK_RETURN As UShort = &HD
+        Private Const VK_SHIFT As UShort = &H10
+        Private Const VK_CONTROL As UShort = &H11
+        Private Const VK_MENU As UShort = &H12
 
         <StructLayout(LayoutKind.Sequential)>
         Private Structure MOUSEINPUT
@@ -226,6 +233,38 @@ Namespace Hosts
                 Threading.Thread.Sleep(12)
             Next
         End Sub
+
+        ''' <summary>Gõ bằng mã phím ảo (kèm Shift nếu cần), ký tự không có phím thì gõ Unicode. Hộp mật khẩu của VBA IDE trong Word không nhận gói Unicode (đã đo: gõ đúng độ dài nhưng bị báo sai mật khẩu), còn Excel nhận cả hai.</summary>
+        Public Shared Sub TypeTextVk(text As String)
+            For Each ch As Char In text
+                Dim vk As Short = VkKeyScan(ch)
+                If vk = -1 Then
+                    Dim d As INPUT = KeyUnicode(ch, 0UI)
+                    Dim u As INPUT = KeyUnicode(ch, KEYEVENTF_KEYUP)
+                    SendInput(2UI, New INPUT() {d, u}, Marshal.SizeOf(GetType(INPUT)))
+                Else
+                    Dim code As UShort = CUShort(vk And &HFF)
+                    Dim state As Integer = (vk >> 8) And &HFF
+                    Dim seq As New List(Of INPUT)()
+                    If (state And 1) <> 0 Then seq.Add(KeyVk(VK_SHIFT, 0UI))
+                    If (state And 2) <> 0 Then seq.Add(KeyVk(VK_CONTROL, 0UI))
+                    If (state And 4) <> 0 Then seq.Add(KeyVk(VK_MENU, 0UI))
+                    seq.Add(KeyVk(code, 0UI))
+                    seq.Add(KeyVk(code, KEYEVENTF_KEYUP))
+                    If (state And 4) <> 0 Then seq.Add(KeyVk(VK_MENU, KEYEVENTF_KEYUP))
+                    If (state And 2) <> 0 Then seq.Add(KeyVk(VK_CONTROL, KEYEVENTF_KEYUP))
+                    If (state And 1) <> 0 Then seq.Add(KeyVk(VK_SHIFT, KEYEVENTF_KEYUP))
+                    SendInput(CUInt(seq.Count), seq.ToArray(), Marshal.SizeOf(GetType(INPUT)))
+                End If
+                Threading.Thread.Sleep(30)
+            Next
+        End Sub
+
+        Private Shared Function KeyVk(vk As UShort, flags As UInteger) As INPUT
+            Dim i As New INPUT With {.type = INPUT_KEYBOARD}
+            i.u.ki = New KEYBDINPUT With {.wVk = vk, .dwFlags = flags}
+            Return i
+        End Function
 
         Public Shared Sub PressEnter()
             Dim down As New INPUT With {.type = INPUT_KEYBOARD}

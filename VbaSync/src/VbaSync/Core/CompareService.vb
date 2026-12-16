@@ -49,7 +49,8 @@ Namespace Core
         ''' <summary>Loại cặp file đang chọn: thư mục và file text là Text, .dvb là Cad, còn lại Excel.</summary>
         Public Shared Function KindOf(path As String) As CompareKind
             If path.Length = 0 OrElse IsDir(path) OrElse IsText(path) Then Return CompareKind.Text
-            Return If(IsCad(path), CompareKind.Cad, CompareKind.Excel)
+            If IsCad(path) Then Return CompareKind.Cad
+            Return If(WordFiles.IsCompareWord(path), CompareKind.Word, CompareKind.Excel)
         End Function
 
         ''' <summary>Dòng nội dung workbook (không áp dụng các mục Bỏ qua, luôn so chặt).</summary>
@@ -93,11 +94,18 @@ Namespace Core
         End Function
         Public Shared Function IsVbaFile(path As String) As Boolean
             Dim e As String = Ext(path)
-            Return e = ".xlsm" OrElse e = ".xlam" OrElse e = ".xlsx" OrElse e = ".xls" OrElse e = ".dvb"
+            Return e = ".xlsm" OrElse e = ".xlam" OrElse e = ".xlsx" OrElse e = ".xls" OrElse e = ".dvb" OrElse WordFiles.IsCompareWord(path)
+        End Function
+
+        ' Máy chủ VBA phù hợp với file: BricsCAD cho .dvb, Word cho .docm/.dotm/.doc, còn lại Excel
+        Public Shared Function HostFor(path As String) As IVbaHost
+            If IsCad(path) Then Return New CadHost()
+            If WordFiles.IsCompareWord(path) Then Return New WordHost()
+            Return New ExcelHost()
         End Function
 
         Private Shared Function IsExcelFile(path As String) As Boolean
-            Return IsVbaFile(path) AndAlso Not IsCad(path)
+            Return IsVbaFile(path) AndAlso Not IsCad(path) AndAlso Not WordFiles.IsCompareWord(path)
         End Function
 
         ''' <summary>File Open XML không mã hóa: đọc thẳng gói ZIP, không cần Excel. .xls và file đặt mật khẩu mở phải qua Excel.</summary>
@@ -163,7 +171,7 @@ Namespace Core
         ''' <summary>Hai file so sánh được với nhau: cùng Excel, cùng CAD, hoặc file text cùng đuôi.</summary>
         Public Shared Function Compatible(a As String, b As String) As Boolean
             If IsText(a) OrElse IsText(b) Then Return IsText(a) AndAlso IsText(b) AndAlso Ext(a) = Ext(b)
-            Return IsCad(a) = IsCad(b)
+            Return KindOf(a) = KindOf(b)
         End Function
 
         Private Shared Function TextTypeName(path As String) As String
@@ -397,8 +405,9 @@ Namespace Core
         Private Shared Function ReadSide(file As String, tag As String, progress As Action(Of String),
                                          passwordProvider As Func(Of String, Integer, String),
                                          Optional openPw As Func(Of String, Integer, String) = Nothing) As Side
-            Dim host As IVbaHost = If(IsCad(file), DirectCast(New CadHost(), IVbaHost), New ExcelHost())
+            Dim host As IVbaHost = HostFor(file)
             If TypeOf host Is ExcelHost AndAlso openPw IsNot Nothing Then DirectCast(host, ExcelHost).OpenPasswordProvider = Function(attempt) openPw(file, attempt)
+            If TypeOf host Is WordHost AndAlso openPw IsNot Nothing Then DirectCast(host, WordHost).OpenPasswordProvider = Function(attempt) openPw(file, attempt)
             Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "cmp2_" & Guid.NewGuid().ToString("N"))
             Dim s As New Side()
             Try

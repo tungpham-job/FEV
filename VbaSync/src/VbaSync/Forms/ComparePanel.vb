@@ -527,7 +527,7 @@ Namespace Forms
             If path.Length = 0 Then Return Palette.BtnBorder
             If CompareService.IsDir(path) Then Return Palette.Orange
             If CompareService.IsText(path) Then Return Palette.Violet
-            Return If(CompareService.IsCad(path), Palette.Blue, Palette.Green)
+            Return If(CompareService.IsCad(path), Palette.Blue, If(WordFiles.IsCompareWord(path), Palette.Word, Palette.Green))
         End Function
 
         Private Shared Sub SetCard(card As CardPanel, path As String, side As String)
@@ -640,7 +640,7 @@ Namespace Forms
         Private Shared Function KindLabel(path As String) As String
             If CompareService.IsDir(path) Then Return "[Thư mục]"
             If CompareService.IsText(path) Then Return "[Text]"
-            Return If(CompareService.IsCad(path), "[CAD]", "[Excel]")
+            Return If(CompareService.IsCad(path), "[CAD]", If(WordFiles.IsCompareWord(path), "[Word]", "[Excel]"))
         End Function
 
         ''' <summary>Gần đây của tab Compare lưu theo cặp (File = A, Dir = B); các mục lẻ do bản cũ ghi từng file bị bỏ.</summary>
@@ -678,7 +678,7 @@ Namespace Forms
         Private Shared Function KindColorOf(path As String) As Color
             If CompareService.IsDir(path) Then Return Palette.Orange
             If CompareService.IsText(path) Then Return Palette.VioletText
-            Return If(CompareService.IsCad(path), Palette.Blue, Palette.Green)
+            Return If(CompareService.IsCad(path), Palette.Blue, If(WordFiles.IsCompareWord(path), Palette.Word, Palette.Green))
         End Function
 
         ''' <summary>Tên hai bên; trùng tên thì thêm tên thư mục chứa để phân biệt.</summary>
@@ -718,7 +718,7 @@ Namespace Forms
         End Sub
         ''' <summary>Bộ lọc hộp thoại chọn file: tất cả loại hỗ trợ, file VBA, file text, mọi file.</summary>
         Private Shared Function FileFilter() As String
-            Const vba As String = "*.xlsm;*.xlam;*.xlsx;*.xls;*.dvb"
+            Const vba As String = "*.xlsm;*.xlam;*.xlsx;*.xls;*.docm;*.dotm;*.doc;*.dvb"
             Dim txt As String = CompareService.TextPattern()
             Return Loc.T("File hỗ trợ") & " (" & vba & ";" & txt & ")|" & vba & ";" & txt & "|" &
                    Loc.T("File VBA") & " (" & vba & ")|" & vba & "|" &
@@ -800,12 +800,12 @@ Namespace Forms
             If Not CompareService.IsDir(items(0)) Then
                 For Each p As String In items
                     If Not CompareService.IsSupported(p) Then
-                        SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .xlsx, .xls, .dvb và file text (txt, csv, bas, lsp, json...)", True)
+                        SetMessage(UnsupportedMessage(p), True)
                         Return
                     End If
                 Next
                 If Not CompareService.Compatible(items(0), items(1)) Then
-                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx/.xls), .dvb, hoặc file text cùng đuôi", True)
+                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx/.xls), Word (.docm/.dotm/.doc), .dvb, hoặc file text cùng đuôi", True)
                     Return
                 End If
             End If
@@ -825,6 +825,12 @@ Namespace Forms
         End Sub
 
         ''' <summary>Bỏ dấu gạch chéo ngược cuối của thư mục để mọi nơi dùng cùng một dạng đường dẫn.</summary>
+        Private Shared Function UnsupportedMessage(path As String) As String
+            Dim wt As String = "", ws As String = ""
+            If WordFiles.CompareReject(path, wt, ws) Then Return Loc.T(wt) & ". " & Loc.T(ws)
+            Return "Chỉ hỗ trợ file .xlsm, .xlam, .xlsx, .xls, .docm, .dotm, .doc, .dvb và file text (txt, csv, bas, lsp, json...)"
+        End Function
+
         Private Shared Function NormalizePath(p As String) As String
             If p.Length > 3 AndAlso Directory.Exists(p) Then Return p.TrimEnd("\"c)
             Return p
@@ -843,11 +849,11 @@ Namespace Forms
             End If
             If Not CompareService.IsDir(path) Then
                 If Not CompareService.IsSupported(path) Then
-                    SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .xlsx, .xls, .dvb và file text (txt, csv, bas, lsp, json...)", True)
+                    SetMessage(UnsupportedMessage(path), True)
                     Return
                 End If
                 If other.Length > 0 AndAlso Not CompareService.Compatible(path, other) Then
-                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx/.xls), .dvb, hoặc file text cùng đuôi", True)
+                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx/.xls), Word (.docm/.dotm/.doc), .dvb, hoặc file text cùng đuôi", True)
                     Return
                 End If
             End If

@@ -54,13 +54,13 @@ Namespace Forms
             Palette.Skin(Me)
             KeyPreview = True
 
-            Dim kindName As String = If(kind = CompareKind.Excel, "Excel", If(kind = CompareKind.Cad, "CAD", Loc.T("Text, thư mục")))
+            Dim kindName As String = If(kind = CompareKind.Excel, "Excel", If(kind = CompareKind.Cad, "CAD", If(kind = CompareKind.Word, "Word", Loc.T("Text, thư mục"))))
             AddTitle(Loc.T("Loại file so sánh") & ": " & kindName, 11.5F)
             _y += 2
 
             If kind <> CompareKind.Text Then
                 BeginFrame("Đối tượng so sánh", Nothing)
-                _code = AddCheck("Code VBA", If(kind = CompareKind.Cad, "Module, Class, UserForm, ThisDrawing", "Module, Class, UserForm, ThisWorkbook, Sheet"), 0)
+                _code = AddCheck("Code VBA", If(kind = CompareKind.Cad, "Module, Class, UserForm, ThisDrawing", If(kind = CompareKind.Word, "Module, Class, UserForm, ThisDocument", "Module, Class, UserForm, ThisWorkbook, Sheet")), 0)
                 _layout = AddCheck("Giao diện UserForm", "Control, vị trí, Caption, Font... đọc từ file .frx", 0)
                 If kind = CompareKind.Excel Then
                     _workbook = AddCheck("Nội dung workbook", "Chọn phần cần so bên dưới (bỏ bớt để so nhanh hơn với file lớn)", 0)

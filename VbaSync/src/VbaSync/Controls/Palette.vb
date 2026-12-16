@@ -30,6 +30,8 @@ Namespace Controls
         Public ReadOnly Green As Color = Pick("#1B7A4A", "#2FA36B")
         Public ReadOnly Blue As Color = Pick("#0B5CAD", "#3B86D1")
         Public ReadOnly Orange As Color = Pick("#C4650A", "#E48D2B")
+        ''' <summary>Màu thẻ File VBA khi file là Word (.docm, .dotm).</summary>
+        Public ReadOnly Word As Color = Pick("#2B579A", "#5B8DD6")
         ''' <summary>Nền nút đặc có chữ trắng (Export, Import...): tone Tối dùng màu đậm hơn để chữ trắng đạt tương phản 4.5:1.</summary>
         Public ReadOnly BtnGreen As Color = Pick("#1B7A4A", "#1A7F4F")
         ' Viền và chữ của nút Outline (không tô nền): Sáng #166A3F, Tối #4CC38A

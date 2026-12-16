@@ -66,18 +66,23 @@ Namespace Core
 
         Private Shared Function SyncFileOk(p As String) As Boolean
             Dim ext As String = Path.GetExtension(p).ToLowerInvariant()
-            Return ext = ".xlsm" OrElse ext = ".xlam" OrElse ext = ".dvb"
+            Return ext = ".xlsm" OrElse ext = ".xlam" OrElse ext = ".dvb" OrElse WordFiles.IsWordVba(p)
         End Function
 
         Private Shared Function SyncFileZone(p As String) As DropZoneInfo
             Dim ext As String = Path.GetExtension(p).ToLowerInvariant()
             If SyncFileOk(p) Then
                 Dim cad As Boolean = (ext = ".dvb")
-                Return Zone(DropZoneState.Hot, DropZoneIcon.UploadFile, If(cad, Palette.Blue, Palette.Green),
+                Dim word As Boolean = WordFiles.HasWordMacroExt(p)
+                Return Zone(DropZoneState.Hot, DropZoneIcon.UploadFile, If(cad, Palette.Blue, If(word, Palette.Word, Palette.Green)),
                             String.Format(Loc.T("Thả để chọn {0}"), NameOf_(p)),
-                            Loc.T(If(cad, "File CAD (.dvb)", "File Excel có VBA (.xlsm, .xlam)")))
+                            Loc.T(If(cad, "File CAD (.dvb)", If(word, "File Word có VBA (.docm, .dotm)", "File Excel có VBA (.xlsm, .xlam)"))))
             End If
-            Return Zone(DropZoneState.Bad, DropZoneIcon.UploadFile, Color.Empty, UnsupportedTitle(p), Loc.T("Chỉ nhận .xlsm · .xlam · .dvb"))
+            Dim wt As String = "", ws As String = ""
+            If WordFiles.Reject(p, wt, ws) Then
+                Return Zone(DropZoneState.Bad, DropZoneIcon.UploadFile, Color.Empty, Loc.T(wt), Loc.T(ws))
+            End If
+            Return Zone(DropZoneState.Bad, DropZoneIcon.UploadFile, Color.Empty, UnsupportedTitle(p), Loc.T("Chỉ nhận .xlsm · .xlam · .docm · .dotm · .dvb"))
         End Function
 
         Private Shared Function SyncDirZone(p As String) As DropZoneInfo
@@ -150,15 +155,24 @@ Namespace Core
             End If
             If Not isDir Then
                 If Not CompareService.IsSupported(p) Then
-                    subtitle = Loc.T("Hỗ trợ .xlsm, .xlam, .xlsx, .xls, .dvb và file text")
+                    Dim wt As String = "", ws As String = ""
+                    If WordFiles.CompareReject(p, wt, ws) Then
+                        subtitle = Loc.T(ws)
+                        Return Loc.T(wt)
+                    End If
+                    subtitle = Loc.T("Hỗ trợ .xlsm, .xlam, .xlsx, .xls, .docm, .dotm, .doc, .dvb và file text")
                     Return UnsupportedTitle(p)
                 End If
                 If other.Length > 0 AndAlso Not CompareService.Compatible(p, other) Then
-                    subtitle = Loc.T("Excel, .dvb hoặc file text cùng đuôi")
+                    subtitle = Loc.T("Excel, Word, .dvb hoặc file text cùng đuôi")
                     Return Loc.T("Hai file phải cùng loại")
                 End If
             End If
             Return Nothing
+        End Function
+
+        Private Shared Function AccentFor(p As String) As Color
+            Return If(WordFiles.IsCompareWord(p), Palette.Word, Palette.Green)
         End Function
 
         Private Shared Function Stamp(p As String) As String
@@ -189,14 +203,20 @@ Namespace Core
                 Else
                     For Each p As String In paths
                         If Not CompareService.IsDir(p) AndAlso Not CompareService.IsSupported(p) Then
-                            err = UnsupportedTitle(p)
-                            sub2 = Loc.T("Hỗ trợ .xlsm, .xlam, .xlsx, .xls, .dvb và file text")
+                            Dim wt As String = "", ws As String = ""
+                            If WordFiles.CompareReject(p, wt, ws) Then
+                                err = Loc.T(wt)
+                                sub2 = Loc.T(ws)
+                            Else
+                                err = UnsupportedTitle(p)
+                                sub2 = Loc.T("Hỗ trợ .xlsm, .xlam, .xlsx, .xls, .docm, .dotm, .doc, .dvb và file text")
+                            End If
                             Exit For
                         End If
                     Next
                     If err Is Nothing AndAlso Not CompareService.IsDir(paths(0)) AndAlso Not CompareService.Compatible(paths(0), paths(1)) Then
                         err = Loc.T("Hai file phải cùng loại")
-                        sub2 = Loc.T("Excel, .dvb hoặc file text cùng đuôi")
+                        sub2 = Loc.T("Excel, Word, .dvb hoặc file text cùng đuôi")
                     End If
                 End If
                 If err IsNot Nothing Then Return BadZones(plan, err, sub2)
@@ -209,8 +229,8 @@ Namespace Core
                     newer = paths(0)
                 End If
                 Dim ic As DropZoneIcon = If(CompareService.IsDir(older), DropZoneIcon.Folder, DropZoneIcon.UploadFile)
-                plan.LeftZone = Zone(DropZoneState.Hot, ic, green, String.Format(Loc.T("File A (cũ): {0}"), NameOf_(older)), Stamp(older))
-                plan.RightZone = Zone(DropZoneState.Hot, ic, green, String.Format(Loc.T("File B (mới): {0}"), NameOf_(newer)), Stamp(newer))
+                plan.LeftZone = Zone(DropZoneState.Hot, ic, AccentFor(older), String.Format(Loc.T("File A (cũ): {0}"), NameOf_(older)), Stamp(older))
+                plan.RightZone = Zone(DropZoneState.Hot, ic, AccentFor(newer), String.Format(Loc.T("File B (mới): {0}"), NameOf_(newer)), Stamp(newer))
                 plan.Pill = Loc.T("Tự xếp theo ngày sửa:" & vbLf & "cũ vào A, mới vào B")
                 plan.Accept = True
                 Return plan
@@ -238,7 +258,7 @@ Namespace Core
                     title = Loc.T(If(targetIsA, "Thả để đặt làm File A (cũ)", "Thả để đặt làm File B (mới)"))
                 End If
                 Dim subt As String = If(existing.Length > 0, String.Format(Loc.T("{0} thay cho {1}"), NameOf_(item), NameOf_(existing)), NameOf_(item))
-                target = Zone(DropZoneState.Hot, icon, green, title, subt)
+                target = Zone(DropZoneState.Hot, icon, AccentFor(item), title, subt)
                 plan.Accept = True
             End If
 

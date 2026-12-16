@@ -30,6 +30,7 @@ Namespace Forms
         Private _entries As New List(Of FileEntry)
         Private _current As FileEntry
         Private _excelMode As Boolean = True
+        Private _wordMode As Boolean = False
         Private _rebuilding As Boolean
         Private _filePath As String = ""
         Private _dirPath As String = ""
@@ -687,7 +688,7 @@ Namespace Forms
         End Function
 
         Private Shared Function KindTag(path As String) As String
-            Return If(IsCadFile(path), "[CAD]", "[Excel]")
+            Return If(IsCadFile(path), "[CAD]", If(WordFiles.HasWordMacroExt(path), "[Word]", "[Excel]"))
         End Function
 
         Private Function RecentFor(path As String) As RecentList
@@ -723,7 +724,7 @@ Namespace Forms
             ElseIf IsSupportedFile(paths(0)) Then
                 PickPair(paths(0))
             Else
-                SetMessage("Chỉ nhận file .xlsm, .xlam hoặc .dvb", True)
+                SetMessage("Chỉ nhận file .xlsm, .xlam, .docm, .dotm hoặc .dvb", True)
             End If
         End Sub
 
@@ -744,7 +745,7 @@ Namespace Forms
         Private Sub ChooseFile()
             Using dlg As New OpenFileDialog() With {
                 .Title = Loc.T("Chọn file VBA"),
-                .Filter = Loc.T("File VBA (*.xlsm;*.xlam;*.dvb)|*.xlsm;*.xlam;*.dvb|File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*")
+                .Filter = Loc.T("File VBA (*.xlsm;*.xlam;*.docm;*.dotm;*.dvb)|*.xlsm;*.xlam;*.docm;*.dotm;*.dvb|File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|File Word có VBA (*.docm;*.dotm)|*.docm;*.dotm|File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*")
             }
                 If _filePath.Length > 0 Then dlg.InitialDirectory = IO.Path.GetDirectoryName(_filePath)
                 If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
@@ -951,13 +952,14 @@ Namespace Forms
             Dim hasFile As Boolean = _filePath.Length > 0
             _btnFileOpen.Enabled = hasFile
             _excelMode = Not IsCadFile(_filePath)
-            _lblTitle.Text = Loc.T(If(Not hasFile, "Đồng bộ code VBA", If(_excelMode, "Đồng bộ code Excel VBA", "Đồng bộ code CAD VBA")))
-            _cardFile.AccentColor = If(Not hasFile, Palette.BtnBorder, If(_excelMode, Palette.Green, Palette.Blue))
+            _wordMode = hasFile AndAlso WordFiles.HasWordMacroExt(_filePath)
+            _lblTitle.Text = Loc.T(If(Not hasFile, "Đồng bộ code VBA", If(_wordMode, "Đồng bộ code Word VBA", If(_excelMode, "Đồng bộ code Excel VBA", "Đồng bộ code CAD VBA"))))
+            _cardFile.AccentColor = If(Not hasFile, Palette.BtnBorder, If(_wordMode, Palette.Word, If(_excelMode, Palette.Green, Palette.Blue)))
             _cardDir.AccentColor = If(hasFile, Palette.Orange, Palette.BtnBorder)
             _cardFile.Invalidate()
             _cardDir.Invalidate()
             _btnExport.Kind = If(hasFile, ButtonKind.Orange, ButtonKind.Normal)
-            _btnImport.Kind = If(Not hasFile, ButtonKind.Normal, If(_excelMode, ButtonKind.Green, ButtonKind.Blue))
+            _btnImport.Kind = If(Not hasFile, ButtonKind.Normal, If(_excelMode AndAlso Not _wordMode, ButtonKind.Green, ButtonKind.Blue))
             _btnExport.Enabled = hasFile AndAlso Not _busy
         End Sub
 
@@ -1111,7 +1113,7 @@ Namespace Forms
             SetMessage("Đang export")
             Dim cancel As New CancelSource()
             _cancel = cancel
-            BeginProgress(ProgressTracker.ForExport(Not _excelMode), True, "export", Nothing)
+            BeginProgress(ProgressTracker.ForExport(Not _excelMode, _wordMode), True, "export", Nothing)
             AppData.Log("Export started: " & file & " -> " & outDir)
             RecentFor(file).Add(file, outDir)
 
@@ -1148,12 +1150,18 @@ Namespace Forms
 
         Private Function IsSupportedFile(path As String) As Boolean
             Dim ext As String = IO.Path.GetExtension(path).ToLowerInvariant()
-            If ext = ".xlsm" OrElse ext = ".xlam" OrElse ext = ".dvb" Then Return True
-            SetMessage("Chỉ hỗ trợ file .xlsm, .xlam và .dvb", True)
+            If ext = ".xlsm" OrElse ext = ".xlam" OrElse ext = ".dvb" OrElse WordFiles.IsWordVba(path) Then Return True
+            Dim wt As String = "", ws As String = ""
+            If WordFiles.Reject(path, wt, ws) Then
+                SetMessage(Loc.T(wt) & ". " & Loc.T(ws), True)
+            Else
+                SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .docm, .dotm và .dvb", True)
+            End If
             Return False
         End Function
 
         Private Function CurrentHost() As IVbaHost
+            If _wordMode Then Return New WordHost()
             If _excelMode Then Return New ExcelHost()
             Return New CadHost()
         End Function
@@ -1328,7 +1336,7 @@ Namespace Forms
             _cancel = cancel
             ' Excel và CAD đều làm trên bản sao tạm nên hủy được tới khi ghi đè file gốc
             _cadNote = ""
-            BeginProgress(ProgressTracker.ForImport(Not _excelMode, doBackup), True, "import",
+            BeginProgress(ProgressTracker.ForImport(Not _excelMode, doBackup, _wordMode), True, "import",
                           "Hủy import?" & vbCrLf & "File VBA và thư mục code sẽ không bị thay đổi (bản backup đã tạo vẫn được giữ).")
             AppData.Log("Import started: " & plan.Items.Count & " files into " & file)
             RecentFor(file).Add(file, dir)

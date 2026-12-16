@@ -5,6 +5,7 @@
         Excel
         Cad
         Text
+        Word
     End Enum
 
     ''' <summary>Tùy chọn so sánh của tab Compare: đối tượng so sánh (Code, Giao diện, Workbook) và các mục Bỏ qua. Lưu trong settings.json.</summary>
@@ -59,7 +60,7 @@
         Public Function HasTarget(kind As CompareKind) As Boolean
             Select Case kind
                 Case CompareKind.Excel : Return Code OrElse Layout OrElse Workbook
-                Case CompareKind.Cad : Return Code OrElse Layout
+                Case CompareKind.Cad, CompareKind.Word : Return Code OrElse Layout
                 Case Else : Return True
             End Select
         End Function

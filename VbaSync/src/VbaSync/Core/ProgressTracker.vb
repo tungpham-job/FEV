@@ -40,19 +40,19 @@ Namespace Core
             Steps.Add(New StepInfo With {.Key = key, .Label = label, .Weight = weight})
         End Sub
 
-        Public Shared Function ForExport(cad As Boolean) As ProgressTracker
+        Public Shared Function ForExport(cad As Boolean, Optional word As Boolean = False) As ProgressTracker
             Dim t As New ProgressTracker("Đang export")
-            t.AddStep("open", If(cad, "Mở BricsCAD và nạp project", "Mở Excel và file"), 15)
+            t.AddStep("open", If(cad, "Mở BricsCAD và nạp project", If(word, "Mở Word và file", "Mở Excel và file")), 15)
             t.AddStep("work", "Export component", 75)
-            t.AddStep("close", If(cad, "Đóng BricsCAD", "Đóng Excel"), 10)
+            t.AddStep("close", If(cad, "Đóng BricsCAD", If(word, "Đóng Word", "Đóng Excel")), 10)
             t.Begin()
             Return t
         End Function
 
-        Public Shared Function ForImport(cad As Boolean, withBackup As Boolean) As ProgressTracker
+        Public Shared Function ForImport(cad As Boolean, withBackup As Boolean, Optional word As Boolean = False) As ProgressTracker
             Dim t As New ProgressTracker("Đang import")
             If withBackup Then t.AddStep("backup", "Backup file", 10)
-            t.AddStep("open", If(cad, "Mở BricsCAD và nạp project", "Mở Excel, mở bản sao tạm"), 15)
+            t.AddStep("open", If(cad, "Mở BricsCAD và nạp project", If(word, "Mở Word, mở bản sao tạm", "Mở Excel, mở bản sao tạm")), 15)
             t.AddStep("work", "Import component", 50)
             t.AddStep("compile", "Compile VBA", 15)
             t.AddStep("save", "Lưu và đóng", 10)

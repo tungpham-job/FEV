@@ -53,13 +53,13 @@ Namespace Hosts
             End Sub
         End Class
 
-        Public Shared Function TryUnlock(xl As Object, proj As Object, pid As Integer, password As String) As UnlockResult
+        Public Shared Function TryUnlock(xl As Object, proj As Object, pid As Integer, password As String, Optional useVirtualKeys As Boolean = False) As UnlockResult
             Using New WindowHider(pid)
-                Return TryUnlockCore(xl, proj, pid, password)
+                Return TryUnlockCore(xl, proj, pid, password, useVirtualKeys)
             End Using
         End Function
 
-        Private Shared Function TryUnlockCore(xl As Object, proj As Object, pid As Integer, password As String) As UnlockResult
+        Private Shared Function TryUnlockCore(xl As Object, proj As Object, pid As Integer, password As String, useVirtualKeys As Boolean) As UnlockResult
             Dim vbeShown As Boolean = False
             Try
                 xl.VBE.MainWindow.Visible = True
@@ -70,7 +70,7 @@ Namespace Hosts
                 Dim dlg As IntPtr = WaitFor(Function() NativeWin.FindDialogWith(pid, IdPasswordEdit), 8000)
                 If dlg = IntPtr.Zero Then Return UnlockResult.NoDialog
 
-                If Not TypePassword(dlg, password) Then
+                If Not TypePassword(dlg, password, useVirtualKeys) Then
                     CloseAllDialogs(pid)
                     Return UnlockResult.InputFailed
                 End If
@@ -99,12 +99,12 @@ Namespace Hosts
         End Function
 
         ''' <summary>Gõ mật khẩu và kiểm tra số ký tự trong ô (không đọc nội dung). Thử lại một lần nếu lệch.</summary>
-        Private Shared Function TypePassword(dlg As IntPtr, password As String) As Boolean
+        Private Shared Function TypePassword(dlg As IntPtr, password As String, useVirtualKeys As Boolean) As Boolean
             For attempt As Integer = 1 To 2
                 NativeWin.ClearEdit(dlg, IdPasswordEdit)
                 NativeWin.Foreground(dlg)
                 Thread.Sleep(300)
-                NativeWin.TypeText(password)
+                If useVirtualKeys Then NativeWin.TypeTextVk(password) Else NativeWin.TypeText(password)
                 Thread.Sleep(200)
                 If NativeWin.EditLength(dlg, IdPasswordEdit) = password.Length Then Return True
             Next
