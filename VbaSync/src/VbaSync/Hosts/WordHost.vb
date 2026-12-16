@@ -37,18 +37,22 @@ Namespace Hosts
 
         ''' <summary>Word không có thuộc tính Hwnd ở Application nên lấy PID theo tiến trình WINWORD mới xuất hiện sau khi tạo (đã đo: CreateObject luôn tạo tiến trình riêng, không dùng chung Word của người dùng).</summary>
         Private Shared Function NewWordPid(before As HashSet(Of Integer)) As Integer
-            Dim best As Integer = 0
-            Dim bestTime As DateTime = DateTime.MinValue
+            ' Chỉ nhận khi có ĐÚNG MỘT tiến trình Word mới. Nếu người dùng vừa mở Word của họ cùng lúc thì có hai tiến trình mới,
+            ' không đoán (trả 0, sẽ không bao giờ Kill nhầm); PID chính xác được xác minh lại bằng cửa sổ tài liệu ở VerifyPid.
+            Dim found As Integer = 0
+            Dim count As Integer = 0
             For Each p As Process In Process.GetProcessesByName("WINWORD")
-                Try
-                    If Not before.Contains(p.Id) AndAlso p.StartTime >= bestTime Then
-                        best = p.Id : bestTime = p.StartTime
-                    End If
-                Catch
-                End Try
+                If Not before.Contains(p.Id) Then
+                    count += 1
+                    found = p.Id
+                End If
                 p.Dispose()
             Next
-            Return best
+            If count <> 1 Then
+                If count > 1 Then Core.AppData.Log("WINWORD PID ambiguous (" & count & " new processes), not guessing")
+                Return 0
+            End If
+            Return found
         End Function
 
         ''' <summary>Sau khi mở file, đối chiếu PID theo cửa sổ của tài liệu (chính xác hơn cách so danh sách tiến trình).</summary>
@@ -76,7 +80,7 @@ Namespace Hosts
                 Throw New HostException("Không khởi tạo được Word. Máy đã cài Word chưa?" & vbCrLf & ex.Message)
             End Try
             pid = NewWordPid(before)
-            CancelSource.RegisterPid(pid)
+            If pid > 0 Then CancelSource.RegisterPid(pid)
             w.Visible = False
             w.DisplayAlerts = wdAlertsNone
             w.AutomationSecurity = msoAutomationSecurityForceDisable
