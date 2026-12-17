@@ -198,13 +198,13 @@ Namespace Forms
         ''' <summary>Nút Xóa chọn (thùng rác): sáng khi tab hiện tại có file đang chọn và không bận.</summary>
         Private Sub UpdateCleanButton()
             If _btnClean Is Nothing OrElse _comparePanel Is Nothing Then Return
-            Dim has As Boolean = If(_comparePanel.Visible, _comparePanel.HasFiles, _filePath.Length > 0 OrElse _dirPath.Length > 0)
+            Dim has As Boolean = If(IsCompareMode(), _comparePanel.HasFiles, _filePath.Length > 0 OrElse _dirPath.Length > 0)
             _btnClean.Enabled = has AndAlso Not _busy AndAlso Not _comparePanel.IsBusy
         End Sub
 
         Private Sub CleanCurrent()
             If _busy OrElse _comparePanel.IsBusy Then Return
-            If _comparePanel.Visible Then
+            If IsCompareMode() Then
                 _comparePanel.ClearFiles()
             Else
                 _filePath = ""
@@ -214,6 +214,11 @@ Namespace Forms
             End If
             UpdateCleanButton()
         End Sub
+
+        ''' <summary>Đang ở tab Compare. Không dùng Visible của panel: khi cửa sổ chưa hiện (lúc mở tool), Visible của control con luôn trả False dù đã đặt True, nên nút Xóa chọn bị tắt sai (v1.57.2).</summary>
+        Private Function IsCompareMode() As Boolean
+            Return _modeTabs IsNot Nothing AndAlso _modeTabs.SelectedIndex = 1
+        End Function
 
         Private Sub SetCompareMode(compare As Boolean)
             If _busy OrElse _comparePanel.IsBusy Then Return
@@ -445,11 +450,11 @@ Namespace Forms
 
         Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
             If keyData = Keys.F5 Then
-                If _comparePanel.Visible Then _comparePanel.RunCompare() Else RefreshList()
+                If IsCompareMode() Then _comparePanel.RunCompare() Else RefreshList()
                 Return True
             End If
             ' Danh sách Sync đang có focus: Enter mở file đang chọn, Ctrl+C sao chép đường dẫn của nó
-            If Not _comparePanel.Visible AndAlso _grid.Focused AndAlso _current IsNot Nothing AndAlso (keyData = Keys.Enter OrElse keyData = (Keys.Control Or Keys.C)) Then
+            If Not IsCompareMode() AndAlso _grid.Focused AndAlso _current IsNot Nothing AndAlso (keyData = Keys.Enter OrElse keyData = (Keys.Control Or Keys.C)) Then
                 If keyData = Keys.Enter Then DoRowAction(AddressOf OpenRowFile, "Đã mở file") Else DoRowAction(AddressOf ShellActions.CopyPath, "Đã sao chép đường dẫn")
                 Return True
             End If
@@ -808,7 +813,7 @@ Namespace Forms
 
         ''' <summary>Hai thẻ đang là vùng thả (trái, phải) theo chế độ hiện tại.</summary>
         Private Function CurrentDropCards() As CardPanel()
-            If _comparePanel.Visible Then Return _comparePanel.DropCards()
+            If IsCompareMode() Then Return _comparePanel.DropCards()
             Return New CardPanel() {_cardFile, _cardDir}
         End Function
 
@@ -842,7 +847,7 @@ Namespace Forms
                 Return
             End If
             _dropActive = True
-            Dim compare As Boolean = _comparePanel.Visible
+            Dim compare As Boolean = IsCompareMode()
             Dim plan As DropPlan = If(compare, DropPlanner.ForCompare(paths, _comparePanel.FileA, _comparePanel.FileB, hover), DropPlanner.ForSync(paths))
             e.Effect = If(plan.Accept, DragDropEffects.Copy, DragDropEffects.None)
             Dim key As String = String.Join("|", paths) & "#" & hover & "#" & compare
@@ -901,7 +906,7 @@ Namespace Forms
             EndDrag()
             Dim paths As String() = TryCast(e.Data.GetData(DataFormats.FileDrop), String())
             If paths Is Nothing OrElse paths.Length = 0 Then Return
-            If _comparePanel.Visible Then _comparePanel.HandleDrop(paths) Else HandleSyncDrop(paths)
+            If IsCompareMode() Then _comparePanel.HandleDrop(paths) Else HandleSyncDrop(paths)
         End Sub
 
         Private Sub EndDrag()

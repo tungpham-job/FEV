@@ -575,3 +575,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 ## Checklist v1.57.1 (Preview rộng tối thiểu 1040)
 - [ ] Kéo thu nhỏ mọi Preview (Word, Excel, UserForm): không nhỏ hơn 1040 px rộng; chú thích Control sửa không che control ở UserForm
 - [ ] Màn hình hẹp (laptop 125%): cửa sổ vẫn mở được, nút Đóng/Sau thấy đủ
+
+## Checklist v1.57.2 (nút Xóa chọn khi mở tool)
+- [ ] Đóng tool khi đang ở Compare có file ở hai thẻ, mở lại: nút thùng rác sáng; xóa chọn xong đóng mở lại: mờ
+- [ ] Đóng tool ở Sync có file, mở lại: nút sáng theo file ở Sync
+- Máy: 3 trường hợp (Compare có file, Compare không file, Sync) đúng Enabled
