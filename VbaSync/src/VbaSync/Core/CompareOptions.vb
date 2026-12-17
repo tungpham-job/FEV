@@ -109,23 +109,17 @@
             Dim parts As New List(Of String)()
             Dim targets As New List(Of String)()
             If kind <> CompareKind.Text Then
-                If Code Then targets.Add(Loc.T("Code"))
-                If Layout Then targets.Add(Loc.T("Giao diện"))
-                If kind = CompareKind.Word AndAlso AnyDoc Then
-                    Dim sub2 As New List(Of String)()
-                    If DocMain Then sub2.Add(Loc.T("nội dung chính"))
-                    If DocAux Then sub2.Add(Loc.T("header, footer"))
-                    If DocComment Then sub2.Add(Loc.T("bình luận"))
-                    If DocText Then targets.Add(Loc.T("Nội dung văn bản") & If(sub2.Count < 3, " (" & String.Join(", ", sub2) & ")", ""))
-                    If DocFormat Then targets.Add(Loc.T("Định dạng chữ"))
-                    If DocObjects Then targets.Add(Loc.T("Hình nổi, ảnh và control"))
-                End If
-                If kind = CompareKind.Excel AndAlso Workbook Then
-                    Dim sub1 As New List(Of String)()
-                    If Values Then sub1.Add(Loc.T("giá trị"))
-                    If Format Then sub1.Add(Loc.T("định dạng"))
-                    If Objects Then sub1.Add(Loc.T("đối tượng"))
-                    targets.Add(Loc.T("Workbook") & If(sub1.Count < 3, " (" & String.Join(", ", sub1) & ")", ""))
+                ' Cùng sáu nhóm lớn cho Excel và Word; nhóm Word có hai mục con thì ghi rõ mục con khi chỉ chọn một
+                If Code Then targets.Add(Loc.T(CompareGroups.Code))
+                If Layout Then targets.Add(Loc.T(CompareGroups.Layout))
+                If kind = CompareKind.Word Then
+                    If DocMain OrElse DocComment Then targets.Add(Loc.T(CompareGroups.Content) & If(DocMain AndAlso DocComment, "", " (" & Loc.T(If(DocMain, "nội dung chính", "bình luận")) & ")"))
+                    If DocFormat OrElse DocAux Then targets.Add(Loc.T(CompareGroups.Format) & If(DocFormat AndAlso DocAux, "", " (" & Loc.T(If(DocFormat, "chữ", "header, footer, trang")) & ")"))
+                    If DocObjects Then targets.Add(Loc.T(CompareGroups.Objects))
+                ElseIf kind = CompareKind.Excel Then
+                    If Values Then targets.Add(Loc.T(CompareGroups.Content))
+                    If Format Then targets.Add(Loc.T(CompareGroups.Format))
+                    If Objects Then targets.Add(Loc.T(CompareGroups.Objects))
                 End If
                 parts.Add(Loc.T("Đối tượng") & ": " & If(targets.Count > 0, String.Join(" · ", targets), Loc.T("(chưa chọn)")))
             End If

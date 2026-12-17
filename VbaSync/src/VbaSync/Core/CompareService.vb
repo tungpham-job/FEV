@@ -220,9 +220,7 @@ Namespace Core
             If IsText(fileA) AndAlso IsText(fileB) Then Return RunText(fileA, fileB, opts)
             Dim plan As Boolean() = ProgressPlan(fileA, fileB, opts)
             If Not (plan(0) OrElse plan(1) OrElse plan(2)) Then
-                Throw New HostException(If(WordFiles.IsCompareWord(fileA) AndAlso WordFiles.IsCompareWord(fileB),
-                    "Không có đối tượng nào áp dụng cho loại file này (file không có VBA), hãy chọn Nội dung văn bản, Định dạng chữ hoặc Hình nổi trong Tùy chọn so sánh",
-                    "Không có đối tượng nào áp dụng cho loại file này (file không có VBA), hãy chọn Workbook trong Tùy chọn so sánh"))
+                Throw New HostException("Không có đối tượng nào áp dụng cho loại file này (file không có VBA), hãy chọn Nội dung, Định dạng và bố cục hoặc Đối tượng trong Tùy chọn so sánh")
             End If
             Dim openCache As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
             Dim openPw As Func(Of String, Integer, String) = Nothing

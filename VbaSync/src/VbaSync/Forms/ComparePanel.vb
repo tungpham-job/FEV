@@ -16,7 +16,7 @@ Namespace Forms
         Private Const EM_SETCUEBANNER As Integer = &H1501
         Private Shared ReadOnly MsgRed As Color = Palette.MsgRed
         Private Shared ReadOnly MsgGreen As Color = Palette.MsgGreen
-        Private ReadOnly _columnWeights As Single() = {8.0F, 30.0F, 14.0F, 18.0F, 15.0F, 15.0F}
+        Private ReadOnly _columnWeights As Single() = {7.0F, 26.0F, 22.0F, 16.0F, 14.0F, 14.0F}
 
         ''' <summary>Danh sách Gần đây riêng của tab Compare (recent_compare.json), không dính với tab Sync.</summary>
         Private ReadOnly _recent As RecentList = LoadRecent()
@@ -1000,6 +1000,12 @@ Namespace Forms
             Return q.Length = 0 OrElse it.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0
         End Function
 
+        ' Cột Loại: nhóm lớn dùng chung Excel/Word, kèm loại con (bỏ phần lặp khi loại con đã mang tên nhóm)
+        Private Shared Function TypeText(typeName As String) As String
+            Dim g As String = CompareGroups.GroupOf(typeName)
+            If typeName.StartsWith(g, StringComparison.OrdinalIgnoreCase) OrElse typeName = XlsxReader.ObjectsType OrElse typeName = XlsxReader.OtherType Then Return Loc.T(typeName)
+            Return Loc.T(g) & " · " & Loc.T(typeName)
+        End Function
         Private Sub SetFilter(status As CmpStatus?)
             _filter = status
             RefreshGrid()
@@ -1019,7 +1025,7 @@ Namespace Forms
                 _grid.Rows.Clear()
                 For Each it As CompareItem In _items
                     If Not Matches(it) Then Continue For
-                    Dim idx As Integer = _grid.Rows.Add(it.Checked, Loc.T(it.Name), Loc.T(it.TypeName), StatusText(it.Status),
+                    Dim idx As Integer = _grid.Rows.Add(it.Checked, Loc.T(it.Name), TypeText(it.TypeName), StatusText(it.Status),
                                                         If(it.Status = CmpStatus.OnlyB, "—", it.LinesA.ToString()),
                                                         If(it.Status = CmpStatus.OnlyA, "—", it.LinesB.ToString()))
                     _grid.Rows(idx).Tag = it

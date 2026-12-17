@@ -15,3 +15,10 @@
 
 - v1.17.4 chữ "Mở rộng" ở dòng tóm tắt Tùy chọn so sánh đổi thành nút "Tùy chọn" có icon thanh trượt (`RoundButton`, Segoe MDL2 U+E9E9, dự phòng ⚙; mockup `docs/mockup/CompareOptionsIcon.html` phương án F), cao 30, nằm giữa chiều cao khung và sát lề phải; gợi ý khi rê chuột "Tùy chọn so sánh"; mờ khi đang so sánh. Bấm vào dòng chữ tóm tắt vẫn mở hộp thoại. Đã dựng ComparePanel trong script và chụp hình để kiểm tra vị trí; chưa xem trong cửa sổ VbaSync thật.
 - Đổi tùy chọn (đối tượng, Bỏ qua) khi đang có kết quả thì danh sách bị xóa để chạy So sánh lại (v1.49.2); bấm OK không đổi gì thì giữ danh sách.
+
+## Sáu nhóm lớn dùng chung Excel và Word (v1.50.0)
+- Khung "Đối tượng so sánh" chia theo sáu nhóm: Code, Giao diện form, Nội dung, Định dạng và bố cục, Đối tượng, Khác. Excel và Word dùng cùng thứ tự; nhóm nào loại file đó không có thì không hiện.
+- Excel: Nội dung = Giá trị và công thức; Định dạng và bố cục = Định dạng và bố cục; Đối tượng = Đối tượng và quy tắc; Khác = phần chưa đọc cụ thể (đi kèm ba nhóm trên, không có ô tick).
+- Word: Nội dung = Nội dung chính + Bình luận; Định dạng và bố cục = Định dạng chữ + Header, footer, thiết lập trang; Đối tượng = Hình nổi, ảnh và control.
+- Không còn công tắc cha "Nội dung workbook" / "Nội dung văn bản"; mỗi mục tick độc lập, OK cần ít nhất một đối tượng. Lựa chọn cũ trong settings.json giữ nguyên ý nghĩa (khóa không đổi).
+- Dòng tóm tắt "Đối tượng: ... | Bỏ qua: ..." và cột Loại của danh sách kết quả dùng cùng tên nhóm (`CompareGroups.GroupOf` theo TypeName; mục không nhận ra coi là Code).

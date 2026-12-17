@@ -416,3 +416,22 @@ Chỉ thử trên bản sao. Mục đánh dấu [T] chạy được bằng máy;
 - C (đạt sau khi sửa v1.49.7): 5 nhóm Word: dòng Sửa xanh dương (đếm vùng màu đặc: bản cũ 42 nghìn đến 138 nghìn điểm vàng cam, bản mới 0), có 4 ô màu trong ghi chú (Việt, Nhật), Esc đóng, nút 90x34 sát lề phải. Lỗi tìm thấy: ghi chú tràn ở cỡ 760 px (Việt 80 px, Nhật 64 px so với 50 px chỗ có), đã sửa ở v1.49.7 và đo lại ở 760, 900, 1056, 1300 px.
 - D (đạt): Preview Excel (Ô trong sheet, Định dạng, Giao diện) mở được, Esc đóng, nút 90x34, cỡ 1056x741 và 1056x757 như trước; Tùy chọn Compare: không đổi giữ danh sách, đổi mục Bỏ qua xóa danh sách. Trong lúc test, Compare Word .docm chạy khi Word của bạn đang mở và không ảnh hưởng nó.
 - Chưa kiểm chứng: mục [M] (xem bằng mắt trên màn hình thật, DPI 125% và 150%, độ rõ của xanh dương ở tone Tối, chữ trong nút Mục trước/sau ở bản Nhật); Class.
+
+## Checklist v1.50.0 (sáu nhóm lớn Excel/Word trong Tùy chọn so sánh và danh sách)
+Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file.
+A. Hộp thoại Tùy chọn
+- [T] Excel: khung có nhóm Code, Giao diện form, Nội dung, Định dạng và bố cục, Đối tượng, Khác; không có công tắc "Nội dung workbook"
+- [T] Word: Nội dung (Nội dung chính, Bình luận), Định dạng và bố cục (Định dạng chữ, Header/footer...), Đối tượng (Hình nổi...); không có "Nội dung văn bản"
+- [T] CAD chỉ Code và Giao diện form; Text không có khung Đối tượng
+- [T] Không chữ nào tràn khung ở vi và ja; OK bật khi có Code
+- [M] Bỏ hết tick thì OK mờ; Đặt lại mặc định về chỉ Code; chữ Nhật vừa khung
+B. Dòng tóm tắt và danh sách
+- [T] Tóm tắt dùng tên sáu nhóm; Word chọn một mục con thì ghi trong ngoặc
+- [T] Cột Loại: "Code · Module", "Nội dung · Ô trong sheet", "Định dạng và bố cục", "Đối tượng", "Nội dung · Văn bản", "Định dạng và bố cục · Định dạng"
+- [M] Cột Loại đủ rộng ở cửa sổ nhỏ; bấm tiêu đề cột Loại sắp xếp được
+C. Tương thích
+- [M] Settings đã lưu từ bản cũ mở ra đúng tick (Workbook cũ bật thì ba mục Excel hiện đúng); chạy so sánh Excel và Word ra cùng kết quả như bản 1.49.7
+
+### Kết quả chạy máy cho v1.50.0 (2026-12-17)
+- A (đạt): hộp thoại Excel, Word, CAD, Text dựng được ở vi và ja, 0 điều khiển tràn khung; ảnh chụp Excel và Word đúng bố cục sáu nhóm (đã sửa dòng "Khác" bị cắt chữ). B (đạt): GroupOf đúng cho 15 TypeName; tóm tắt đúng; TypeText đúng cột Loại.
+- Chưa kiểm chứng: mục [M], bản Nhật trên màn hình thật (lệnh đổi ngôn ngữ trong script có thể chưa áp dụng), chạy Compare thật sau khi đổi, DPI 125/150.
