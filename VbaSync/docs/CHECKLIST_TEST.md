@@ -384,3 +384,35 @@ Chỉ thử trên bản sao. Phần chạy tự động đã đạt nằm ở m�
 - Mục 5 Cô lập Word: xem kết quả v1.49.5 (Word giả lập), sau các lần chạy không còn WINWORD.EXE của tool.
 - Chưa chạy (cần người): mục 1 kéo thả chuột thật, DPI, Word thật của bạn, mục 6 qua giao diện, bảng ô gộp, header chẵn/lẻ, font lạ, ảnh VML, chữ Hàn/Trung/Thái/Ả Rập.
 - [ ] v1.49.6 (cần xem bằng mắt): Compare hai file Excel, mở mục Ô trong sheet, Định dạng, Giao diện, Đối tượng: không còn ô "Tự động: VBA"; mở mục Module, UserForm, Document: ô vẫn hiện và đổi được; nhãn "Mục n / m", nút "‹ Mục trước", "Mục sau ›"; Compare chế độ Sync vẫn ghi "File"; Preview Word 5 nhóm: dòng Sửa xanh dương (không còn vàng), có dòng chú thích 4 ô màu, nút không bị che, cả tone Tối và bản Nhật; Excel Preview không đổi
+
+## v1.49.6 (bước 1 và 2 thống nhất Compare/Preview Excel và Word): checklist test
+Chỉ thử trên bản sao. Mục đánh dấu [T] chạy được bằng máy; mục [M] cần bạn xem bằng mắt hoặc bằng thao tác thật.
+### A. Compare hai file: ô ngôn ngữ ẩn hiện
+- [ ] [T] Excel: mục Module, UserForm, Document: ô "Tự động: VBA" hiện, bấm đổi ngôn ngữ được
+- [ ] [T] Excel: mục Giao diện (.frx), Định dạng và bố cục, Ô trong sheet, Đối tượng và quy tắc, Khác: ô ẩn
+- [ ] [T] Word: mục Module hiện; Giao diện form, Nội dung chính, Bình luận, Header/footer, Định dạng chữ, Hình: ẩn
+- [ ] [T] Chuyển qua lại giữa mục code và mục dữ liệu bằng ▲▼ hoặc nút Mục trước/sau: ô ẩn hiện đúng theo từng mục, bố cục thanh trên không nhảy
+- [ ] [M] Chọn ngôn ngữ thủ công ở mục code, sang mục dữ liệu rồi quay lại: lựa chọn còn đúng
+- [ ] [M] Class (Excel và Word): ô hiện (chưa có file mẫu để chạy máy)
+### B. Nhãn "Mục"
+- [ ] [T] Hai file: nhãn "Mục n / m", nút "‹ Mục trước", "Mục sau ›" (bản Việt); "項目 n / m", "前の項目", "次の項目" (bản Nhật)
+- [ ] [T] Chế độ Sync (so với code trong thư mục): vẫn là "File n / m", "‹ File trước", "File sau ›", ô ngôn ngữ luôn hiện
+- [ ] [M] Nút Mục trước/sau đủ rộng, chữ không bị cắt (Việt, Nhật)
+### C. Preview Word: màu và chú thích
+- [ ] [T] Dòng Sửa của Nội dung chính, Định dạng chữ là xanh dương, không còn vàng cam (đếm điểm ảnh)
+- [ ] [T] Ghi chú có đủ 4 ô màu: Xanh dương, Xanh lục, Đỏ, Thanh cam (Việt và Nhật)
+- [ ] [T] Ghi chú tối đa 3 dòng, nằm trong hàng cuối 56 px, không đè lên nút Trước/Sau/Đóng ở cỡ 760, 900, 1300
+- [ ] [T] Esc đóng, nút Trước/Sau/Đóng cùng vị trí, cùng cỡ như trước
+- [ ] [M] Tone Sáng và Tối: xanh dương dễ nhìn, phân biệt được với thanh cam khối đang xem
+- [ ] [M] Chữ được tô trong dòng Sửa (từ khác nhau) vẫn đọc rõ
+### D. Không hỏng chỗ khác (hồi quy)
+- [ ] [T] Preview Excel (Ô, Định dạng, Giao diện): Esc đóng, nút và ghi chú không đổi
+- [ ] [T] Đổi Tùy chọn Compare: xóa danh sách; OK không đổi: giữ danh sách
+- [ ] [T] Xem khác biệt, Preview của cả 5 nhóm Word mở được, không lỗi
+- [ ] [M] Excel Preview: màu Sửa, Thêm, Xóa không đổi so với trước
+
+### Kết quả chạy máy cho v1.49.6 và v1.49.7 (2026-12-17, bản sao file, tone Sáng/Việt và Tối/Nhật)
+- A và B (đạt): duyệt hết từng mục của 8 cặp file (2 cặp Excel, 6 cặp Word): ô ngôn ngữ hiện đúng với Module, UserForm, Document, ẩn với mọi mục dữ liệu; nhãn "Mục n / m" và nút Mục trước/sau đúng ở mọi mục; bản Nhật "項目 n / m"; chế độ Sync vẫn "File n / m", "‹ File trước", "File sau ›" và ô ngôn ngữ hiện. 208 phép kiểm, 0 lỗi. Chưa thử Class (không có file mẫu) và đổi ngôn ngữ thủ công.
+- C (đạt sau khi sửa v1.49.7): 5 nhóm Word: dòng Sửa xanh dương (đếm vùng màu đặc: bản cũ 42 nghìn đến 138 nghìn điểm vàng cam, bản mới 0), có 4 ô màu trong ghi chú (Việt, Nhật), Esc đóng, nút 90x34 sát lề phải. Lỗi tìm thấy: ghi chú tràn ở cỡ 760 px (Việt 80 px, Nhật 64 px so với 50 px chỗ có), đã sửa ở v1.49.7 và đo lại ở 760, 900, 1056, 1300 px.
+- D (đạt): Preview Excel (Ô trong sheet, Định dạng, Giao diện) mở được, Esc đóng, nút 90x34, cỡ 1056x741 và 1056x757 như trước; Tùy chọn Compare: không đổi giữ danh sách, đổi mục Bỏ qua xóa danh sách. Trong lúc test, Compare Word .docm chạy khi Word của bạn đang mở và không ảnh hưởng nó.
+- Chưa kiểm chứng: mục [M] (xem bằng mắt trên màn hình thật, DPI 125% và 150%, độ rõ của xanh dương ở tone Tối, chữ trong nút Mục trước/sau ở bản Nhật); Class.

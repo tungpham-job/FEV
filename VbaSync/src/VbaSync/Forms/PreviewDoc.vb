@@ -755,6 +755,18 @@ Namespace Forms
             Dim noteHost As New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent, .Padding = New Padding(0, 6, 8, 0)}
             noteHost.Controls.Add(_note)
             bottom.Controls.Add(noteHost)
+            ' Ghi chú xuống dòng nhiều hơn khi cửa sổ hẹp: hàng cuối cao thêm cho vừa, không để chữ bị cắt
+            Dim fitBottom As Action = Sub()
+                                          If _note.Width < 60 Then Return
+                                          Dim hh As Integer = Math.Max(56, _note.NeededHeight(_note.Width) + 8)
+                                          If bottom.Height <> hh Then
+                                              bottom.Height = hh
+                                              bottom.PerformLayout()
+                                          End If
+                                      End Sub
+            ' Chạy sau khi bố cục hiện tại xong (đổi chiều cao ngay trong lúc đang bố cục thì ô ghi chú bị trễ một nhịp)
+            AddHandler _note.Resize, Sub() If IsHandleCreated Then BeginInvoke(fitBottom)
+            AddHandler _note.TextChanged, Sub() If IsHandleCreated Then BeginInvoke(fitBottom)
             bottom.Controls.Add(btnHost)
             AddHandler _btnClose.Click, Sub() Close()
             AddHandler _btnNext.Click, Sub() MoveBlock(1)
