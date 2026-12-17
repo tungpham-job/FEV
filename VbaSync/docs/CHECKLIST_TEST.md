@@ -618,3 +618,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Bấm thanh gạch chéo: mở ra, cả hai khung A và B cùng mở; chuyển khối rồi quay lại thì gập lại
 - [ ] A | B và Hợp nhất vẫn như bản 1.58.0 (cửa sổ 5 cột)
 - Máy (bản sao file): 2 cặp file, Chỉ khác biệt bật gập, Expand mở đúng hàng 1 đến 3; hồi quy t_xl1 19 kiểm tra. Chưa thử khối rất nhiều ô khác, sheet rộng trên 12 cột khác nhau, DPI 125 đến 150 phần trăm
+
+## Checklist v1.58.2 (số thứ tự kiểu Nhật)
+- [ ] So sánh hai file Word có danh sách ①②③, 一二三, 甲乙丙, アイウ, イロハ: nhãn hiện đúng ký tự, không còn số thường
+- [ ] Mẫu 第1条, (1) vẫn đúng
+- Máy: file .docx tự dựng, 9 kiểu, mục 1 đến 3 và 10 đến 12 đúng như dự kiến. Chưa thử file Word thật của người Nhật, mục trên 20 hoặc quá bảng chữ

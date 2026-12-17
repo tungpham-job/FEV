@@ -508,8 +508,71 @@ Namespace Core
                     Case "lowerRoman" : Return Roman(v).ToLowerInvariant()
                     Case "upperRoman" : Return Roman(v)
                     Case "decimalZero" : Return v.ToString("00")
+                    Case "decimalFullWidth", "decimalFullWidth2" : Return FullDigits(v)
+                    Case "decimalEnclosedCircle", "decimalEnclosedCircleChinese" : Return Circled(v)
+                    Case "decimalEnclosedParen" : Return If(v >= 1 AndAlso v <= 20, ChrW(&H2473 + v), v.ToString())
+                    Case "decimalEnclosedFullstop" : Return If(v >= 1 AndAlso v <= 20, ChrW(&H2487 + v), v.ToString())
+                    Case "ideographDigital" : Return IdeoDigits(v)
+                    Case "japaneseCounting", "chineseCounting", "chineseCountingThousand", "ideographLegalTraditional" : Return CjkCount(v, "〇一二三四五六七八九", "十", False)
+                    Case "japaneseLegal", "chineseLegalSimplified" : Return CjkCount(v, "〇壱弐参四伍六七八九", "拾", True)
+                    Case "ideographTraditional" : Return Pick(v, "甲乙丙丁戊己庚辛壬癸")
+                    Case "ideographZodiac" : Return Pick(v, "子丑寅卯辰巳午未申酉戌亥")
+                    Case "aiueo" : Return Pick(v, "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜｦﾝ")
+                    Case "aiueoFullWidth" : Return Pick(v, "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン")
+                    Case "iroha" : Return Pick(v, "ｲﾛﾊﾆﾎﾍﾄﾁﾘﾇﾙｦﾜｶﾖﾀﾚｿﾂﾈﾅﾗﾑｳヰﾉｵｸﾔﾏｹﾌｺｴﾃｱｻｷﾕﾒﾐｼヱﾋﾓｾｽ")
+                    Case "irohaFullWidth" : Return Pick(v, "イロハニホヘトチリヌルヲワカヨタレソツネナラムウヰノオクヤマケフコエテアサキユメミシヱヒモセス")
                     Case Else : Return v.ToString()
                 End Select
+            End Function
+
+            ' Các kiểu số thứ tự Nhật (v1.58.2). Chưa kiểm chứng với file Word thật của người dùng
+            Private Shared Function Pick(v As Integer, set1 As String) As String
+                If v < 1 Then Return v.ToString()
+                Dim n As Integer = set1.Length
+                Dim s As String = set1((v - 1) Mod n).ToString()
+                Return If(v > n, s & s, s)
+            End Function
+
+            Private Shared Function FullDigits(v As Integer) As String
+                Dim sb As New System.Text.StringBuilder()
+                For Each ch As Char In v.ToString()
+                    sb.Append(If(ch >= "0"c AndAlso ch <= "9"c, ChrW(&HFF10 + (AscW(ch) - 48)), ch))
+                Next
+                Return sb.ToString()
+            End Function
+
+            Private Shared Function Circled(v As Integer) As String
+                If v >= 1 AndAlso v <= 20 Then Return ChrW(&H2460 + v - 1)
+                If v >= 21 AndAlso v <= 35 Then Return ChrW(&H3251 + v - 21)
+                If v >= 36 AndAlso v <= 50 Then Return ChrW(&H32B1 + v - 36)
+                Return v.ToString()
+            End Function
+
+            Private Shared Function IdeoDigits(v As Integer) As String
+                Dim d As String = "〇一二三四五六七八九"
+                Dim sb As New System.Text.StringBuilder()
+                For Each ch As Char In v.ToString()
+                    sb.Append(If(ch >= "0"c AndAlso ch <= "9"c, d(AscW(ch) - 48), ch))
+                Next
+                Return sb.ToString()
+            End Function
+
+            Private Shared Function CjkCount(v As Integer, digits As String, ten As String, legal As Boolean) As String
+                If v < 1 OrElse v > 9999 Then Return v.ToString()
+                Dim sb As New System.Text.StringBuilder()
+                Dim units As String() = {"", ten, "百", "千"}
+                Dim s As String = v.ToString()
+                For i As Integer = 0 To s.Length - 1
+                    Dim dg As Integer = AscW(s(i)) - 48
+                    Dim pos As Integer = s.Length - 1 - i
+                    If dg = 0 Then Continue For
+                    If dg = 1 AndAlso pos > 0 AndAlso Not legal Then
+                        sb.Append(units(pos))
+                    Else
+                        sb.Append(digits(dg)).Append(units(pos))
+                    End If
+                Next
+                Return sb.ToString()
             End Function
 
             Private Shared Function Letters(v As Integer, upper As Boolean) As String
