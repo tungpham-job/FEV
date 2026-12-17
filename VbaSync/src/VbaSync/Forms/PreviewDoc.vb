@@ -1246,6 +1246,7 @@ Namespace Forms
             _toc.FullRowSelect = True
             _toc.HideSelection = False
             _toc.MultiSelect = False
+            PvListCopy.Attach(_toc)
             _toc.BorderStyle = BorderStyle.FixedSingle
             _toc.BackColor = Palette.Surface
             _toc.ForeColor = Palette.Ink
@@ -1280,6 +1281,7 @@ Namespace Forms
             _detail.FullRowSelect = True
             _detail.HideSelection = False
             _detail.MultiSelect = False
+            PvListCopy.Attach(_detail)
             _detail.BorderStyle = BorderStyle.FixedSingle
             _detail.BackColor = Palette.Surface
             _detail.ForeColor = Palette.Ink

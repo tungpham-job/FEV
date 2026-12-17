@@ -443,6 +443,7 @@ Namespace Forms
                 .Font = New Font(Loc.FontName, 9.75F)
             }
             Palette.SkinNative(_list)
+            PvListCopy.Attach(_list)
 
             ' Hai khung Cũ | Mới
             Dim panes As New TableLayoutPanel() With {.Dock = DockStyle.Fill, .ColumnCount = 2, .RowCount = 1, .BackColor = Color.Transparent, .Padding = New Padding(0, 0, 0, 10)}
@@ -460,6 +461,7 @@ Namespace Forms
             _blocks.Columns.Add(Loc.T("Khối"), 54)
             _blocks.Columns.Add(Loc.T("Vị trí"), 130)
             Palette.SkinNative(_blocks)
+            PvListCopy.Attach(_blocks)
             For bi As Integer = 0 To _rows.Count - 1
                 Dim li As New ListViewItem((bi + 1).ToString()) With {.Tag = bi}
                 li.SubItems.Add(BlockLabel(_rows(bi)))

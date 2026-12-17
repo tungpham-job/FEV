@@ -594,3 +594,9 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Form có nhãn Caption nhiều dòng (Label với xuống dòng): Preview hiện đủ các dòng; bảng khác biệt ghi `\n`
 - [ ] Form dùng font `ＭＳ Ｐゴシック`/`MS UI Gothic`: độ rộng chữ gần form thật
 - Máy: form trên bản sao 耐震計算ソフト, ảnh trước/sau đạt (nhãn đơn vị một dòng); chưa kiểm chứng nhãn có xuống dòng thật
+
+## Checklist v1.57.6 (sao chép chữ trong bảng Preview)
+- [ ] Bấm một ô trong bảng thuộc tính rồi Ctrl+C, dán sang Notepad: ra đúng chữ của ô
+- [ ] Ctrl+Shift+C chép cả dòng (cột cách nhau Tab); chuột phải có 3 mục, Sao chép cả bảng có dòng tiêu đề
+- [ ] Làm tương tự với danh sách Khối (Excel/UserForm) và Phần có khác biệt, bảng chi tiết (Word)
+- Máy: Ctrl+C ô, Ctrl+Shift+C dòng, Ctrl+C ở danh sách Khối đúng (đã khôi phục clipboard của máy sau khi thử); chưa thử menu chuột phải và Preview Word bằng tay
