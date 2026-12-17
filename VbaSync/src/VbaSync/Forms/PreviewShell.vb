@@ -154,6 +154,27 @@ Namespace Forms
             SetZoom(ZoomSteps(Math.Max(0, Math.Min(ZoomSteps.Length - 1, idx + dir))))
         End Sub
 
+        ''' <summary>True khi đã áp kích thước người dùng đã nhớ: form con không tự đổi chiều cao cửa sổ theo ghi chú nữa.</summary>
+        Protected Property SizeRemembered As Boolean
+
+        ' Nhớ vị trí và kích thước (v1.55.1): áp ở OnLoad (sau khi form con dựng xong và tự chỉnh cỡ), lưu khi đóng
+        Protected Overrides Sub OnLoad(e As EventArgs)
+            If Not SizeRemembered AndAlso WindowMemory.Restore(Me, AppSettings.Current.PreviewBounds, AppSettings.Current.PreviewMaximized) Then SizeRemembered = True
+            MyBase.OnLoad(e)
+        End Sub
+
+        Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
+            Try
+                Dim max As Boolean
+                Dim st As AppSettings = AppSettings.Current
+                st.PreviewBounds = WindowMemory.Capture(Me, max)
+                st.PreviewMaximized = max
+                st.Save()
+            Catch
+            End Try
+            MyBase.OnFormClosing(e)
+        End Sub
+
         Protected Overrides Sub OnHandleCreated(e As EventArgs)
             MyBase.OnHandleCreated(e)
             If _wheel Is Nothing Then

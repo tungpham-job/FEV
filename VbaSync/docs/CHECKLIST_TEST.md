@@ -532,3 +532,10 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file; không dù
 - Đạt: zoom 144 phép kiểm, 0 lỗi ở cả hai tone (Word, Ô, Giao diện, Định dạng, Đối tượng, Khác); Chi tiết Word 82/0 lỗi; Preview Compare nhóm C/D 123 và 110 phép kiểm, 0 lỗi; lọc: chip cộng đúng tổng, ô tìm thu hẹp, báo không khớp, chip bật/tắt, thanh lọc không đè bảng ở 760x550. Word 20.000 đoạn: mở 0,18 đến 0,25 giây, chuyển khối 12 ms (4 ms sau khi sửa cache), bộ nhớ khoảng 33 MB.
 - Báo FAIL còn lại là sai kỳ vọng của script, không phải lỗi app: t_xl5/t_xl5s "số khối 1 != n" (khối đơn), t_flt 4 mục từ khóa tìm (khối đầu không chứa từ khóa dự kiến; 'Font' khớp 6 dòng vì 2 control x 3 thuộc tính).
 - Chưa kiểm chứng: mục [M], màn hình thật, DPI 125%/150%, `.dvb` thật, đổi zoom khi hiện đủ 20.000 đoạn mất 1 đến 2 giây. Settings thật đã khôi phục nguyên bytes.
+## Checklist v1.55.1 (nhớ vị trí, kích thước Preview)
+- [T] Đặt cỡ 900x620 ở Preview Word, đóng, mở lại Word và Excel: cùng cỡ 900x620; đổi ở Excel thì Word theo; `settings.json` có `PreviewBounds`
+- [T] Excel không tự nới chiều cao khi đã có cỡ nhớ
+- [M] Kéo Preview sang màn hình phụ, đóng, mở lại: đúng vị trí; phóng to rồi đóng: mở lại phóng to
+- [M] Rút màn hình phụ rồi mở: cửa sổ vào màn hình còn lại
+- [M] Lần đầu (xóa PreviewBounds khỏi settings): cỡ 1040x700 như cũ
+- Chưa kiểm chứng: các mục [M]. Kết quả máy 2026-12-17: kích thước nhớ đúng (3 phép kiểm, 0 lỗi); settings thật đã khôi phục nguyên bytes.

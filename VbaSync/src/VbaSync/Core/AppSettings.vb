@@ -76,6 +76,9 @@ Namespace Core
         Public Property MainMaximized As Boolean
         Public Property CompareBounds As String = ""
         Public Property CompareMaximized As Boolean
+        ''' <summary>Vị trí và kích thước cửa sổ Preview (Excel, Word, UserForm dùng chung một giá trị), dạng "x,y,w,h" (rỗng = chưa nhớ).</summary>
+        Public Property PreviewBounds As String = ""
+        Public Property PreviewMaximized As Boolean
         ''' <summary>Màu code khi tone Sáng.</summary>
         Public Property Styles As New Dictionary(Of String, TokenStyle)
         ''' <summary>Màu code khi tone Tối.</summary>

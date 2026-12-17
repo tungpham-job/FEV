@@ -865,7 +865,7 @@ Namespace Forms
             Dim delta As Integer = want - _bottom.Height
             If delta = 0 Then Return
             _bottom.Height = want
-            If WindowState <> FormWindowState.Normal Then Return
+            If WindowState <> FormWindowState.Normal OrElse SizeRemembered OrElse (Visible AndAlso AppSettings.Current.PreviewBounds.Length > 0) Then Return
             Dim wa As Rectangle = If(IsHandleCreated AndAlso Visible, Screen.FromControl(Me).WorkingArea, Screen.PrimaryScreen.WorkingArea)
             Dim chrome As Integer = Height - ClientSize.Height
             Dim newClientH As Integer = ClientSize.Height + delta
