@@ -62,3 +62,7 @@
 - Nhóm Định dạng chữ (v1.49.4) so sánh CHỈ theo định dạng, không theo chữ: TextA/TextB chứa dòng định dạng, DisplayA/DisplayB chứa dòng có chữ để vẽ Preview. Giới hạn: thêm/xóa đoạn làm số dòng khác; đổi vị trí chữ đậm trong đoạn (cùng tập định dạng) không phát hiện.
 - Cô lập Word (v1.49.5): mỗi lần so sánh/Export/Import tool tạo tiến trình WINWORD riêng (`CreateObject`), chỉ thoát/kill đúng PID của mình (PID chỉ nhận khi có đúng một tiến trình Word mới, rồi xác minh bằng cửa sổ tài liệu); file đang mở ở Word khác bị từ chối chứ không đóng hộ.
 - Thống nhất Excel và Word (v1.49.6): ô ngôn ngữ ẩn khi mục không phải code; chế độ hai file dùng nhãn "Mục"; Preview Word có chú thích màu bằng `PvNoteBox`; màu Sửa của mọi Preview là xanh dương, thanh cam là khối đang xem (xem mockup `ExcelWord_Compare_Preview_GopChung.html`, bước 3 đến 6 chưa làm).
+
+## Bảng chi tiết khối trong Preview Word (v1.51.0)
+- Dưới khung A | B của `DocPreviewForm` có bảng Vị trí / Thành phần / Cũ / Mới / Loại liệt kê các hàng khác nhau của khối đang xem (xem CHANGELOG v1.51.0). Bấm dòng để cuộn tới hàng đó; tối đa 300 dòng mỗi khối.
+- Excel Preview chưa có bảng này (bước 5 của lộ trình: danh sách khối bên trái và "Ẩn phần giống nhau").

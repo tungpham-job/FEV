@@ -1087,6 +1087,8 @@ Namespace Core
             Add("Nội dung workbook", "ブックの内容")
             Add("Chọn phần cần so bên dưới (bỏ bớt để so nhanh hơn với file lớn)", "下の比較する部分を選択（大きいファイルは減らすと速くなります）")
             Add("Giao diện form", "フォームのレイアウト")
+            Add("Vị trí", "位置")
+            Add("… và {0} dòng nữa", "… 他 {0} 行")
             Add("Nhóm", "グループ")
             Add("chữ", "文字")
             Add("header, footer, trang", "ヘッダー、フッター、ページ")

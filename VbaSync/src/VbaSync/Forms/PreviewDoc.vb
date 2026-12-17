@@ -637,6 +637,8 @@ Namespace Forms
         Private ReadOnly _labelNew As String()
         Private ReadOnly _view As New PvDocView()
         Private ReadOnly _toc As New ListView()
+        Private ReadOnly _detail As New ListView()
+        Private Shared ReadOnly FmtStripRx As New System.Text.RegularExpressions.Regex("⟨[^⟩]*⟩", System.Text.RegularExpressions.RegexOptions.Compiled)
         Private ReadOnly _title As Label
         Private ReadOnly _note As PvNoteBox
         Private ReadOnly _chkHide As CheckBox
@@ -646,6 +648,7 @@ Namespace Forms
         Private ReadOnly _capA As Label
         Private ReadOnly _capB As Label
         Private ReadOnly _cards As Boolean
+        Private ReadOnly _formatText As Boolean
         Private _index As Integer
         Private _loading As Boolean
 
@@ -663,6 +666,7 @@ Namespace Forms
         Public Sub New(entryName As String, textA As String, textB As String, startRow As Integer, nameA As String, nameB As String, Optional cards As Boolean = False, Optional formatText As Boolean = False, Optional objects As Boolean = False, Optional dispA As String = Nothing, Optional dispB As String = Nothing)
             _entry = entryName
             _cards = cards
+            _formatText = formatText
             _res = DiffEngine.Compare(If(textA, ""), If(textB, ""))
             ' Nhóm Định dạng chữ: so sánh trên dòng chỉ có định dạng, nhưng vẽ bằng dòng có chữ
             If dispA IsNot Nothing OrElse dispB IsNot Nothing Then
@@ -804,7 +808,36 @@ Namespace Forms
             AddHandler _view.Resize, Sub() PlaceCaptions()
 
             Controls.Add(center)
+            ' Bảng chi tiết khối đang xem (Vị trí, Thành phần, Cũ, Mới, Loại), nằm trên hàng nút; bấm một dòng thì cuộn tới dòng đó
+            _detail.Dock = DockStyle.Bottom
+            _detail.Height = 124
+            _detail.View = View.Details
+            _detail.FullRowSelect = True
+            _detail.HideSelection = False
+            _detail.MultiSelect = False
+            _detail.BorderStyle = BorderStyle.FixedSingle
+            _detail.BackColor = Palette.Surface
+            _detail.ForeColor = Palette.Ink
+            _detail.Font = New Font(Loc.FontName, 9.5F)
+            _detail.HeaderStyle = ColumnHeaderStyle.Nonclickable
+            _detail.OwnerDraw = False
+            _detail.Columns.Add(Loc.T("Vị trí"), 120)
+            _detail.Columns.Add(Loc.T("Thành phần"), 130)
+            _detail.Columns.Add(Loc.T("Cũ"), 240)
+            _detail.Columns.Add(Loc.T("Mới"), 240)
+            _detail.Columns.Add(Loc.T("Loại"), 80)
+            Palette.SkinNative(_detail)
+            AddHandler _detail.Resize, Sub() FitDetailColumns()
+            AddHandler _detail.SelectedIndexChanged, Sub()
+                                                         If _loading OrElse _detail.SelectedItems.Count = 0 Then Return
+                                                         Dim ri As Integer = CInt(_detail.SelectedItems(0).Tag)
+                                                         If ri >= 0 Then _view.ScrollToRow(ri)
+                                                     End Sub
+            Dim detailGap As New Panel() With {.Dock = DockStyle.Bottom, .Height = 6, .BackColor = Color.Transparent}
+
             Controls.Add(_toc)
+            Controls.Add(detailGap)
+            Controls.Add(_detail)
             Controls.Add(bottom)
             Controls.Add(top)
             center.BringToFront()
@@ -888,6 +921,91 @@ Namespace Forms
             Rebuild(True)
         End Sub
 
+        ' Cột Vị trí, Thành phần, Loại cố định; Cũ và Mới chia đều phần còn lại
+        Private Sub FitDetailColumns()
+            If _detail.Columns.Count < 5 Then Return
+            _detail.Columns(0).Width = 120
+            _detail.Columns(1).Width = 150
+            _detail.Columns(4).Width = 80
+            Dim rest As Integer = Math.Max(120, _detail.ClientSize.Width - 120 - 150 - 80 - SystemInformation.VerticalScrollBarWidth - 4)
+            _detail.Columns(2).Width = rest \ 2
+            _detail.Columns(3).Width = rest - rest \ 2
+        End Sub
+
+        ' Rút gọn một dòng thành một đoạn ngắn: bỏ mã định dạng ⟨...⟩ và phần đầu "[...] ▸ " của nhóm Định dạng chữ, chỉ lấy dòng đầu
+        Private Function Snippet(s As String) As String
+            If String.IsNullOrEmpty(s) Then Return ""
+            Dim v As String = s.Replace(vbTab, " ")
+            Dim k As Integer = v.IndexOf(" ▸ ", StringComparison.Ordinal)
+            If v.StartsWith("[", StringComparison.Ordinal) AndAlso k > 0 Then v = v.Substring(k + 3)
+            ' Nhóm Định dạng chữ: hai bên có thể cùng chữ, nên kèm các kiểu định dạng để thấy chỗ khác
+            Dim sigs As New List(Of String)()
+            If _formatText Then
+                For Each m As System.Text.RegularExpressions.Match In FmtStripRx.Matches(v)
+                    Dim sg As String = m.Value.Substring(1, m.Value.Length - 2)
+                    If sg.Length > 0 AndAlso Not sigs.Contains(sg) Then sigs.Add(sg)
+                Next
+            End If
+            v = FmtStripRx.Replace(v, "")
+            Dim nl As Integer = v.IndexOfAny(New Char() {ControlChars.Cr, ControlChars.Lf})
+            If nl >= 0 Then v = v.Substring(0, nl) & " …"
+            If v.Length > 60 AndAlso sigs.Count > 0 Then v = v.Substring(0, 60) & "…"
+            If v.Length > 120 Then v = v.Substring(0, 120) & "…"
+            If sigs.Count > 0 Then v &= "  [" & String.Join(" | ", sigs) & "]"
+            Return v
+        End Function
+        Private Shared Function KindText(k As RowKind) As String
+            Select Case k
+                Case RowKind.Added : Return Loc.T("Thêm")
+                Case RowKind.Deleted : Return Loc.T("Xóa")
+                Case RowKind.Moved : Return Loc.T("Di chuyển")
+                Case Else : Return Loc.T("Sửa")
+            End Select
+        End Function
+
+        Private Shared Function KindColor(k As RowKind) As Color
+            Select Case k
+                Case RowKind.Added : Return PvCellGrid.StateColor(2)
+                Case RowKind.Deleted : Return PvCellGrid.StateColor(3)
+                Case Else : Return PvCellGrid.StateColor(1)
+            End Select
+        End Function
+
+        ' Dựng lại bảng chi tiết cho khối đang xem (mỗi hàng khác nhau của khối là một dòng, tối đa 300 dòng)
+        Private Sub FillDetail(hk As DiffHunk)
+            _detail.BeginUpdate()
+            Try
+                _detail.Items.Clear()
+                Dim count As Integer = 0, extra As Integer = 0
+                For i As Integer = hk.First To hk.Last
+                    Dim r As DiffRow = _res.Rows(i)
+                    If r.Kind = RowKind.Same OrElse HeaderOf(r) IsNot Nothing Then Continue For
+                    If count >= 300 Then
+                        extra += 1
+                        Continue For
+                    End If
+                    count += 1
+                    Dim la As String = _labelOld(i), lb As String = _labelNew(i)
+                    Dim pos As String = If(r.OldNo > 0 AndAlso r.NewNo > 0, "A " & la & " · B " & lb, If(r.OldNo > 0, "A " & la, "B " & lb))
+                    Dim li As New ListViewItem(pos) With {.Tag = i, .UseItemStyleForSubItems = False}
+                    li.SubItems.Add(SecName(_sections(_sectionOf(i))))
+                    li.SubItems.Add(If(r.OldNo > 0, Snippet(r.OldText), ""))
+                    li.SubItems.Add(If(r.NewNo > 0, Snippet(r.NewText), ""))
+                    Dim ks As ListViewItem.ListViewSubItem = li.SubItems.Add(KindText(r.Kind))
+                    ks.ForeColor = KindColor(r.Kind)
+                    ks.Font = New Font(_detail.Font, FontStyle.Bold)
+                    _detail.Items.Add(li)
+                Next
+                If extra > 0 Then
+                    Dim li As New ListViewItem(String.Format(Loc.T("… và {0} dòng nữa"), extra)) With {.Tag = -1, .ForeColor = Palette.Muted}
+                    _detail.Items.Add(li)
+                End If
+            Finally
+                _detail.EndUpdate()
+            End Try
+            FitDetailColumns()
+        End Sub
+
         Private Sub Rebuild(scroll As Boolean)
             If _res.Hunks.Count = 0 Then
                 _title.Text = Loc.T("Không có khối khác biệt")
@@ -945,6 +1063,7 @@ Namespace Forms
                                Loc.T("Vị trí theo cấu trúc (Đ = đoạn thứ n, h = hàng thứ r của bảng), không theo trang và dòng thật.")) & vbLf &
                              Loc.T("Khối đang xem") & ": A " & If(String.IsNullOrEmpty(posA), "–", posA) & " · B " & If(String.IsNullOrEmpty(posB), "–", posB) & vbLf &
                              Loc.T("{b1}Xanh dương: đổi  {b2}Xanh lục: thêm  {b3}Đỏ: bỏ  {or}Thanh cam: khối đang xem")
+                FillDetail(hk)
                 _btnPrev.Enabled = _index > 0
                 _btnNext.Enabled = _index < _res.Hunks.Count - 1
                 For Each li As ListViewItem In _toc.Items

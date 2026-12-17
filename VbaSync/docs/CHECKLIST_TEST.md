@@ -435,3 +435,20 @@ C. Tương thích
 ### Kết quả chạy máy cho v1.50.0 (2026-12-17)
 - A (đạt): hộp thoại Excel, Word, CAD, Text dựng được ở vi và ja, 0 điều khiển tràn khung; ảnh chụp Excel và Word đúng bố cục sáu nhóm (đã sửa dòng "Khác" bị cắt chữ). B (đạt): GroupOf đúng cho 15 TypeName; tóm tắt đúng; TypeText đúng cột Loại.
 - Chưa kiểm chứng: mục [M], bản Nhật trên màn hình thật (lệnh đổi ngôn ngữ trong script có thể chưa áp dụng), chạy Compare thật sau khi đổi, DPI 125/150.
+
+## Checklist v1.51.0 (bảng chi tiết khối trong Preview Word)
+Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file.
+A. Bảng
+- [T] Cả 5 nhóm Word (Nội dung chính, Bình luận, Header/footer, Định dạng chữ, Hình) mở Preview có bảng đủ 5 cột Vị trí, Thành phần, Cũ, Mới, Loại (vi và ja)
+- [T] Số dòng bảng bằng số hàng khác nhau của khối; sang khối sau thì bảng đổi
+- [T] Cỡ 760x520, 900x600, 1056x739, 1300x800: khung A | B còn cao tối thiểu 150 px, không đè lên bảng, tổng độ rộng cột không vượt bảng
+- [T] Bấm dòng không lỗi; Esc đóng được; nút Trước/Sau/Đóng vẫn 90x34
+- [T] Nhóm Định dạng chữ: Cũ và Mới có kiểu định dạng trong ngoặc vuông
+- [M] Bấm dòng thì khung A | B cuộn tới hàng đó; Loại tô đúng màu xanh dương/xanh lục/đỏ ở tone Tối; chữ Nhật không bị cắt
+- [M] Khối có rất nhiều dòng (trên 300) hiện "… và n dòng nữa"
+B. Hồi quy
+- [T] Preview Excel không đổi (1056x741/757)
+
+### Kết quả chạy máy cho v1.51.0 (2026-12-17, bản sao file Word, Sáng/Việt và Tối/Nhật)
+- A (đạt): 82 phép kiểm, 0 lỗi mỗi tone; bảng đúng số dòng, đổi khi sang khối sau, đủ cột ở 4 cỡ cửa sổ. Lỗi tìm thấy khi test: thanh cuộn ngang thừa (đã chừa lề cột), nhóm Định dạng chữ hai bên giống hệt nhau (đã thêm kiểu định dạng).
+- Chưa kiểm chứng: mục [M], DPI 125/150, khối trên 300 dòng, hồi quy Preview Excel (chưa chạy lại lần này).
