@@ -81,7 +81,6 @@ Namespace Forms
         ' Khung bọc zoom của khung A / B (lưới ô, khung UserForm, khung hình); hộp văn bản (_boxA/_boxB) tự đổi cỡ chữ
         Private _zhA As PvZoomHost
         Private _zhB As PvZoomHost
-        Private _chkHide As CheckBox
         Private _chkFormula As CheckBox
         Private _viewMode As PvViewMode
         Private _canMerge As Boolean
@@ -374,15 +373,14 @@ Namespace Forms
         Private Sub BuildUi(nameA As String, nameB As String)
             ' Hàng đầu (khung chung PreviewShell): tiêu đề và tùy chọn
             Dim top As Panel = TopBar
-            Dim opt As New FlowLayoutPanel() With {.Dock = DockStyle.Right, .AutoSize = True, .FlowDirection = FlowDirection.LeftToRight, .WrapContents = False, .BackColor = Color.Transparent}
             If _kind = 1 Then
                 _chkFormula = New CheckBox() With {.Text = Loc.T("Hiện công thức"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(0, 6, 0, 0)}
                 AddHandler _chkFormula.CheckedChanged, Sub() ShowCurrent()
-                opt.Controls.Add(_chkFormula)
+                top.Controls.Add(_chkFormula) : TopChecks.Add(_chkFormula)
             ElseIf _kind = 3 AndAlso _valA IsNot Nothing Then
                 _chkAddr = New CheckBox() With {.Text = Loc.T("Hiện địa chỉ ô"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(0, 6, 0, 0)}
                 AddHandler _chkAddr.CheckedChanged, Sub() ShowCurrent()
-                opt.Controls.Add(_chkAddr)
+                top.Controls.Add(_chkAddr) : TopChecks.Add(_chkAddr)
             End If
             ' Ô chọn kiểu xem dùng chung (v1.57.0) thay ô "Chồng lớp": A | B, Hợp nhất (UserForm: chồng lớp; ô Excel: một lưới, "cũ → mới"), Chỉ khác biệt (làm mờ phần giống)
             _canMerge = (_kind = 1 AndAlso Not _cellFmt) OrElse _kind = 2 OrElse _kind = 3 OrElse _kind = 4 OrElse _kind = 5
@@ -391,39 +389,34 @@ Namespace Forms
             _viewMode.SetModeEnabled(PvViewMode.ModeMerged, _canMerge, If(_canMerge, "", Loc.T("Nhóm này chưa có kiểu Hợp nhất")))
             _viewMode.SetModeEnabled(PvViewMode.ModeDiffOnly, _canDim, If(_canDim, "", Loc.T("Nhóm này chưa có kiểu Chỉ khác biệt")))
             AddHandler _viewMode.Changed, Sub() ApplyOverlayMode()
-            opt.Controls.Add(_viewMode)
             If ((_kind = 1 AndAlso _cellFmt) OrElse (_kind = 3 AndAlso _valA IsNot Nothing)) AndAlso _fmtA IsNot Nothing AndAlso _fmtB IsNot Nothing AndAlso (_fmtA.SheetProtected OrElse _fmtB.SheetProtected) Then
                 _chkProt = New CheckBox() With {.Text = Loc.T("Hiện bảo vệ ô"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
                 AddHandler _chkProt.CheckedChanged, Sub() ShowCurrent()
-                opt.Controls.Add(_chkProt)
+                top.Controls.Add(_chkProt) : TopChecks.Add(_chkProt)
             End If
             If ((_kind = 1 AndAlso _cellFmt) OrElse (_kind = 3 AndAlso _valA IsNot Nothing)) AndAlso _exA IsNot Nothing AndAlso _exB IsNot Nothing AndAlso (_exA.HasDv OrElse _exB.HasDv) Then
                 _chkInvalid = New CheckBox() With {.Text = Loc.T("Khoanh dữ liệu sai"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
                 AddHandler _chkInvalid.CheckedChanged, Sub() ShowCurrent()
-                opt.Controls.Add(_chkInvalid)
+                top.Controls.Add(_chkInvalid) : TopChecks.Add(_chkInvalid)
             End If
             If ((_kind = 1 AndAlso _cellFmt) OrElse (_kind = 3 AndAlso _valA IsNot Nothing)) AndAlso _condA IsNot Nothing AndAlso _condB IsNot Nothing AndAlso (_condA.HasRules OrElse _condB.HasRules) Then
                 _chkCf = New CheckBox() With {.Text = Loc.T("Hiện True/False của quy tắc"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
                 AddHandler _chkCf.CheckedChanged, Sub() ShowCurrent()
-                opt.Controls.Add(_chkCf)
+                top.Controls.Add(_chkCf) : TopChecks.Add(_chkCf)
             End If
             If ((_kind = 1 AndAlso _cellFmt) OrElse (_kind = 3 AndAlso _valA IsNot Nothing)) AndAlso _exA IsNot Nothing AndAlso _exB IsNot Nothing AndAlso (_exA.Notes.Count > 0 OrElse _exB.Notes.Count > 0) Then
                 _chkNotes = New CheckBox() With {.Text = Loc.T("Hiện tất cả ghi chú"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
                 AddHandler _chkNotes.CheckedChanged, Sub() ShowCurrent()
-                opt.Controls.Add(_chkNotes)
+                top.Controls.Add(_chkNotes) : TopChecks.Add(_chkNotes)
             End If
             If ((_kind = 1 AndAlso _cellFmt) OrElse _kind = 3) AndAlso _fmtA IsNot Nothing AndAlso _fmtB IsNot Nothing AndAlso (_fmtA.HasView() OrElse _fmtB.HasView()) Then
                 _chkView = New CheckBox() With {.Text = Loc.T("Hiện in ấn và khung nhìn"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
                 AddHandler _chkView.CheckedChanged, Sub() ShowCurrent()
-                opt.Controls.Add(_chkView)
+                top.Controls.Add(_chkView) : TopChecks.Add(_chkView)
             End If
-            ' Thanh tab sheet liệt kê cả sheet không đổi: cho ẩn bớt, giống "Ẩn phần giống nhau" của Preview Word
-            If _kind = 5 AndAlso _typeName = XlsxReader.SheetsType Then
-                _chkHide = New CheckBox() With {.Text = Loc.T("Ẩn phần giống nhau"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
-                AddHandler _chkHide.CheckedChanged, Sub() ShowCurrent()
-                opt.Controls.Add(_chkHide)
-            End If
-            top.Controls.Add(opt)
+            TopPill = PvViewMode.HostOf(_viewMode)
+            top.Controls.Add(TopPill)
+            LayoutTopBar()
 
             ' Hàng cuối: ghi chú và nút
             Dim bottom As New Panel() With {.Dock = DockStyle.Bottom, .Height = 44, .BackColor = Color.Transparent}
@@ -1519,10 +1512,6 @@ Namespace Forms
                         If t.State = 0 Then t.State = 1
                     End If
                 Next
-                If _chkHide IsNot Nothing AndAlso _chkHide.Checked Then
-                    ca.Tabs = ca.Tabs.Where(Function(x) x.State <> 0).ToList()
-                    cb.Tabs = cb.Tabs.Where(Function(x) x.State <> 0).ToList()
-                End If
                 ApplyCardView(ca, cb)
                 SetCols(_list, "Sheet", "Cũ", "Mới")
                 _list.Items.Clear()

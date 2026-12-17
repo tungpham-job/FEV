@@ -1281,7 +1281,9 @@ Namespace Forms
             _mode = New PvViewMode()
             _mode.SelectedIndex = PvViewMode.ModeDiffOnly
             _mode.SetModeEnabled(PvViewMode.ModeMerged, _canMerge, If(_canMerge, "", Loc.T("Nhóm này chưa có kiểu Hợp nhất")))
-            top.Controls.Add(PvViewMode.HostOf(_mode))
+            TopPill = PvViewMode.HostOf(_mode)
+            top.Controls.Add(TopPill)
+            LayoutTopBar()
 
             ' Hàng cuối giống PreviewForm: ghi chú bên trái, nút Trước / Sau / Đóng sát lề phải (ghi chú không bao giờ đè lên nút)
             Dim bottom As New Panel() With {.Dock = DockStyle.Bottom, .Height = 56, .BackColor = Color.Transparent}

@@ -44,9 +44,14 @@ Namespace Forms
             TitleLabel = New Label() With {.Text = "", .ForeColor = Palette.Ink, .AutoSize = True, .BackColor = Color.Transparent,
                                            .Font = New Font(Loc.FontName, 9.75F, FontStyle.Bold), .Location = New Point(0, 6)}
             TopBar.Controls.Add(TitleLabel)
-            ZoomLabel = New Label() With {.AutoSize = True, .Dock = DockStyle.Right, .ForeColor = Palette.Muted, .BackColor = Color.Transparent,
-                                          .Padding = New Padding(0, 6, 14, 0), .Visible = False}
+            ZoomLabel = New Label() With {.AutoSize = True, .ForeColor = Palette.Muted, .BackColor = Color.Transparent,
+                                          .Padding = New Padding(0, 6, 10, 0), .Visible = False}
             TopBar.Controls.Add(ZoomLabel)
+            ' Thứ tự thanh trên (v1.59.1): tiêu đề | checkbox | zoom % | bộ chọn kiểu xem sát phải; không đủ chỗ thì checkbox xuống dòng thứ hai
+            AddHandler TopBar.Resize, Sub() LayoutTopBar()
+            AddHandler TitleLabel.SizeChanged, Sub() LayoutTopBar()
+            AddHandler ZoomLabel.VisibleChanged, Sub() LayoutTopBar()
+            AddHandler ZoomLabel.SizeChanged, Sub() LayoutTopBar()
             Dim tip As New ToolTip()
             tip.SetToolTip(ZoomLabel, Loc.T("Ctrl + lăn chuột để phóng to, thu nhỏ; Ctrl + 0 về 100%"))
 
@@ -56,6 +61,52 @@ Namespace Forms
             AddHandler BtnClose.Click, Sub() Close()
             AddHandler BtnNext.Click, Sub() MoveBlock(1)
             AddHandler BtnPrev.Click, Sub() MoveBlock(-1)
+        End Sub
+
+        ''' <summary>Các checkbox của thanh trên (theo thứ tự trái sang phải) và ô chứa bộ chọn kiểu xem; lớp con thêm vào TopBar rồi gọi LayoutTopBar.</summary>
+        Protected ReadOnly TopChecks As New List(Of Control)()
+        Protected TopPill As Control
+        Private _inTopLayout As Boolean
+
+        Protected Sub LayoutTopBar()
+            If _inTopLayout OrElse TopBar Is Nothing Then Return
+            _inTopLayout = True
+            Try
+                Const rowH As Integer = 34
+                Const gap As Integer = 16
+                Dim w As Integer = TopBar.ClientSize.Width
+                If TopPill IsNot Nothing AndAlso TopPill.Dock <> DockStyle.None Then
+                    TopPill.Dock = DockStyle.None
+                    TopPill.Height = rowH
+                End If
+                Dim pillW As Integer = If(TopPill Is Nothing, 0, TopPill.Width)
+                Dim zoomW As Integer = If(ZoomLabel.Visible, ZoomLabel.PreferredSize.Width, 0)
+                Dim checksW As Integer = 0
+                For Each c As Control In TopChecks
+                    c.Size = c.GetPreferredSize(Size.Empty)
+                    checksW += c.Width + gap
+                Next
+                Dim oneRow As Boolean = TopChecks.Count = 0 OrElse TitleLabel.Width + 20 + checksW + zoomW + pillW <= w
+                Dim x As Integer = w
+                If TopPill IsNot Nothing Then
+                    x -= pillW
+                    TopPill.Location = New Point(x, 0)
+                End If
+                If ZoomLabel.Visible Then
+                    x -= zoomW
+                    ZoomLabel.Location = New Point(x, 0)
+                End If
+                Dim cy As Integer = If(oneRow, 6, rowH + 2)
+                If Not oneRow Then x = w
+                For i As Integer = TopChecks.Count - 1 To 0 Step -1
+                    x -= TopChecks(i).Width + If(i = TopChecks.Count - 1 AndAlso oneRow, 12, gap)
+                    TopChecks(i).Location = New Point(Math.Max(0, x + If(i = TopChecks.Count - 1 AndAlso oneRow, 0, 0)), cy)
+                Next
+                Dim wantH As Integer = If(oneRow, rowH, rowH + 28)
+                If TopBar.Height <> wantH Then TopBar.Height = wantH
+            Finally
+                _inTopLayout = False
+            End Try
         End Sub
 
         ''' <summary>Chuyển sang khối trước (delta = -1) hoặc sau (delta = 1); form tự kiểm tra biên.</summary>

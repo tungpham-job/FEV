@@ -638,3 +638,11 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Bỏ tick Luôn hủy rồi import lỗi lần nữa: ghi file rồi mới báo như bản cũ
 - [ ] Huy hiệu Reference OK / Compile OK hh:mm ở thanh dưới sau Export và Import; đổi file thì huy hiệu đổi theo
 - Máy (bản sao Sample): ExcelHost.Import với BadTest.bas lỗi cú pháp trả CompName=BadTest, dòng 4, nội dung dòng đúng; đọc đủ 7 Reference; hai hộp thoại dựng và chụp ảnh đúng (tone Sáng, tiếng Nhật). Chưa thử luồng giao diện thật, Reference MISSING thật, Word, BricsCAD
+
+## Checklist v1.59.1 (thanh trên cùng Preview)
+- [ ] Excel Ô (Giá trị), Ô kèm Định dạng, Định dạng, Tên vùng, Sheet, Đối tượng, UserForm: bộ chọn sát phải, checkbox nằm trước bộ chọn
+- [ ] Phóng to/thu nhỏ bằng Ctrl + lăn chuột: nhãn Zoom hiện giữa checkbox và bộ chọn
+- [ ] Cửa sổ nhỏ nhất (1040 px) mà có nhiều checkbox: checkbox xuống dòng thứ hai, không đè lên tiêu đề; kéo rộng ra thì về một dòng
+- [ ] Preview Sheet không còn checkbox Ẩn phần giống nhau; Chỉ khác biệt ẩn sheet giống nhau
+- [ ] Word (Nội dung chính, Bình luận, Hình) và .dvb: bộ chọn sát phải như cũ
+- Máy: Excel Ô (có/không Định dạng, rộng 1240 và 1040, có zoom), Word Nội dung chính. Chưa thử DPI 125 đến 150 phần trăm, tiếng Nhật, UserForm/.dvb thật
