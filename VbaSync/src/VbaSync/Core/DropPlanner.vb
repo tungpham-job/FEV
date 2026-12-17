@@ -74,7 +74,7 @@ Namespace Core
             If SyncFileOk(p) Then
                 Dim cad As Boolean = (ext = ".dvb")
                 Dim word As Boolean = WordFiles.HasWordMacroExt(p)
-                Return Zone(DropZoneState.Hot, DropZoneIcon.UploadFile, If(cad, Palette.Blue, If(word, Palette.Word, Palette.Green)),
+                Return Zone(DropZoneState.Hot, DropZoneIcon.UploadFile, If(cad, Palette.Cad, If(word, Palette.Word, Palette.Green)),
                             String.Format(Loc.T("Thả để chọn {0}"), NameOf_(p)),
                             Loc.T(If(cad, "File CAD (.dvb)", If(word, "File Word có VBA (.docm, .dotm)", "File Excel có VBA (.xlsm, .xlam)"))))
             End If
@@ -172,6 +172,10 @@ Namespace Core
         End Function
 
         Private Shared Function AccentFor(p As String) As Color
+            ' Cùng bảng màu loại file với thẻ File ở tab Compare: thư mục cam, text tím, CAD xanh ngọc, Word xanh dương, Excel xanh lục
+            If CompareService.IsDir(p) Then Return Palette.Orange
+            If CompareService.IsText(p) Then Return Palette.Violet
+            If CompareService.IsCad(p) Then Return Palette.Cad
             Return If(WordFiles.IsCompareWord(p), Palette.Word, Palette.Green)
         End Function
 

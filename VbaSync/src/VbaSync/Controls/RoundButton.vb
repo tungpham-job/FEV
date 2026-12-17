@@ -8,6 +8,8 @@ Namespace Controls
         Normal
         Green
         Blue
+        ''' <summary>Xanh ngọc, nút Import của CAD.</summary>
+        Teal
         Orange
         Dark
         Amber
@@ -128,6 +130,7 @@ Namespace Controls
             Select Case _kind
                 Case ButtonKind.Green : back = Palette.BtnGreen : fore = Color.White : border = Palette.BtnGreen
                 Case ButtonKind.Blue : back = Palette.BtnBlue : fore = Color.White : border = Palette.BtnBlue
+                Case ButtonKind.Teal : back = Palette.BtnTeal : fore = Color.White : border = Palette.BtnTeal
                 Case ButtonKind.Orange : back = Palette.BtnOrange : fore = Color.White : border = Palette.BtnOrange
                 Case ButtonKind.Dark
                     ' Cả hai chế độ Sáng/Tối dùng xanh lá của nút OK (BtnGreen)

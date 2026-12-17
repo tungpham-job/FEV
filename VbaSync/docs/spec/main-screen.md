@@ -1,4 +1,4 @@
-﻿# Màn hình chính và trạng thái file
+# Màn hình chính và trạng thái file
 
 <!-- Chép nguyên văn từ CLAUDE.md cũ (bản sao lưu: docs/spec/_CLAUDE.md.bak). Không diễn đạt lại. -->
 
@@ -7,7 +7,7 @@ Kích thước mockup 1200×760. Link bên trong các file `.dc.html` còn trỏ
 
 Nền `#EEF1F0`, khung trắng bo góc. Từ trên xuống:
 1. Tiêu đề `VbaSync`, phụ đề `Đồng bộ code VBA`, bên phải: `Excel` / `CAD` (nút đang chọn nền `#143D36`), `Cài đặt`.
-2. Hai thẻ hai phía: trái `File VBA` (viền trên xanh lá `#1B7A4A` khi chọn Excel, xanh dương `#0B5CAD` khi chọn CAD), phải `Thư mục code` (viền trên cam `#9A4B00` ở cả hai chế độ; đã đổi so với mockup, mockup vẫn là xanh dương), mỗi thẻ có tên và đường dẫn. Thẻ trái có nút `Đổi ▾`, thẻ phải có `Mở` và `Đổi ▾`. Ở giữa, căn giữa hai thẻ: `Export →` (cam `#9A4B00`), `← Import (n)` (cùng màu thẻ File VBA: xanh lá khi Excel, xanh dương khi CAD).
+2. Hai thẻ hai phía: trái `File VBA` (viền trên xanh lá `#1B7A4A` khi chọn Excel, xanh ngọc `#0E7C86` khi chọn CAD, tone Tối `#2BB5C2`; từ v1.54.1, trước đó là xanh dương `#0B5CAD`), phải `Thư mục code` (viền trên cam `#9A4B00` ở cả hai chế độ; đã đổi so với mockup, mockup vẫn là xanh dương), mỗi thẻ có tên và đường dẫn. Thẻ trái có nút `Đổi ▾`, thẻ phải có `Mở` và `Đổi ▾`. Ở giữa, căn giữa hai thẻ: `Export →` (cam `#9A4B00`), `← Import (n)` (cùng màu thẻ File VBA: xanh lá khi Excel, xanh ngọc khi CAD, xanh dương khi Word).
 3. Dải cảnh báo hồng khi có file xung đột, kèm `So sánh ngay`. Ẩn khi không có.
 4. `Chọn file đã sửa`, `Chọn tất cả`, `Bỏ chọn`.
 5. ListView: checkbox | Tên file | Loại | Trạng thái (nhãn màu) | Sửa lúc | Dòng.

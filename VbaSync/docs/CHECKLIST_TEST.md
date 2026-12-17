@@ -497,3 +497,18 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file.
 ### Kết quả chạy máy cho v1.54.0 (2026-12-17)
 - 6 phép kiểm đạt, 0 lỗi (3 lần dựng MainForm xen kẽ True/False/True, mỗi lần đổi chế độ rồi đọc settings.json). Settings thật của bạn đã sao lưu và khôi phục nguyên bytes sau test.
 - Chưa kiểm chứng: các mục [M], nhất là khởi động lại thật, kill tiến trình, và Check for Update.
+
+## Checklist v1.54.1 (màu CAD xanh ngọc)
+Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file; không dùng FDIS.DVB thật.
+- [T] Palette.Cad và BtnTeal đúng giá trị ở tone Sáng và Tối; CAD khác Word và Excel
+- [T] Thẻ File A/B, danh sách Gần đây, vùng thả file của Compare: Excel xanh lục, Word xanh dương, CAD xanh ngọc, text tím, thư mục cam
+- [T] Tab Sync: file .dvb thì thẻ File VBA xanh ngọc và nút Import teal; .xlsm xanh lục; (Word nút Import xanh dương)
+- [T] Nút Teal vẽ ra đúng màu
+- [M] Mở thật một .dvb bản sao ở Sync: thẻ, nút Import, chữ trên nút đọc rõ ở cả tone Sáng và Tối
+- [M] Compare: chọn hai file .dvb bản sao, thẻ A/B xanh ngọc; mở cửa sổ xem khác biệt: thẻ xanh ngọc; hai file Word: thẻ xanh dương
+- [M] Kéo thả một .dvb, một thư mục, một file text vào Compare: vùng thả có màu đúng từng loại
+- [M] Màu CAD phân biệt được với Excel khi mù màu đỏ-lục (chưa kiểm chứng)
+
+### Kết quả chạy máy cho v1.54.1 (2026-12-17, Sáng và Tối)
+- Đạt: màu Palette.Cad/BtnTeal đúng ở hai tone; thẻ Compare, Gần đây, thả file đúng cho Excel, Word, CAD, text, thư mục; Sync .dvb thẻ xanh ngọc + nút Import Teal, .xlsm xanh lục; nút Teal vẽ đúng màu. Báo "lỗi" của script ở màu text Sáng là do danh sách Gần đây cố ý dùng chữ đậm hơn (#6A4FB8). Settings thật đã khôi phục nguyên bytes.
+- Chưa kiểm chứng: mục [M], mở thật file .dvb, người mù màu.

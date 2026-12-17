@@ -677,7 +677,7 @@ Namespace Forms
         End Function
 
         Private Shared Function KindColorOf(path As String) As Color
-            Return If(IsCadFile(path), Palette.Blue, Palette.Green)
+            Return If(IsCadFile(path), Palette.Cad, Palette.Green)
         End Function
 
         ''' <summary>Quên một file (cả cặp) ở cả hai danh sách của Sync (Excel và CAD). Tab Compare có danh sách riêng.</summary>
@@ -962,12 +962,12 @@ Namespace Forms
             _excelMode = Not IsCadFile(_filePath)
             _wordMode = hasFile AndAlso WordFiles.HasWordMacroExt(_filePath)
             _lblTitle.Text = Loc.T(If(Not hasFile, "Đồng bộ code VBA", If(_wordMode, "Đồng bộ code Word VBA", If(_excelMode, "Đồng bộ code Excel VBA", "Đồng bộ code CAD VBA"))))
-            _cardFile.AccentColor = If(Not hasFile, Palette.BtnBorder, If(_wordMode, Palette.Word, If(_excelMode, Palette.Green, Palette.Blue)))
+            _cardFile.AccentColor = If(Not hasFile, Palette.BtnBorder, If(_wordMode, Palette.Word, If(_excelMode, Palette.Green, Palette.Cad)))
             _cardDir.AccentColor = If(hasFile, Palette.Orange, Palette.BtnBorder)
             _cardFile.Invalidate()
             _cardDir.Invalidate()
             _btnExport.Kind = If(hasFile, ButtonKind.Orange, ButtonKind.Normal)
-            _btnImport.Kind = If(Not hasFile, ButtonKind.Normal, If(_excelMode AndAlso Not _wordMode, ButtonKind.Green, ButtonKind.Blue))
+            _btnImport.Kind = If(Not hasFile, ButtonKind.Normal, If(_wordMode, ButtonKind.Blue, If(_excelMode, ButtonKind.Green, ButtonKind.Teal)))
             _btnExport.Enabled = hasFile AndAlso Not _busy
         End Sub
 

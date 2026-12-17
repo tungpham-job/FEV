@@ -537,7 +537,7 @@ Namespace Forms
             If path.Length = 0 Then Return Palette.BtnBorder
             If CompareService.IsDir(path) Then Return Palette.Orange
             If CompareService.IsText(path) Then Return Palette.Violet
-            Return If(CompareService.IsCad(path), Palette.Blue, If(WordFiles.IsCompareWord(path), Palette.Word, Palette.Green))
+            Return If(CompareService.IsCad(path), Palette.Cad, If(WordFiles.IsCompareWord(path), Palette.Word, Palette.Green))
         End Function
 
         Private Shared Sub SetCard(card As CardPanel, path As String, side As String)
@@ -688,7 +688,7 @@ Namespace Forms
         Private Shared Function KindColorOf(path As String) As Color
             If CompareService.IsDir(path) Then Return Palette.Orange
             If CompareService.IsText(path) Then Return Palette.VioletText
-            Return If(CompareService.IsCad(path), Palette.Blue, If(WordFiles.IsCompareWord(path), Palette.Word, Palette.Green))
+            Return If(CompareService.IsCad(path), Palette.Cad, If(WordFiles.IsCompareWord(path), Palette.Word, Palette.Green))
         End Function
 
         ''' <summary>Tên hai bên; trùng tên thì thêm tên thư mục chứa để phân biệt.</summary>

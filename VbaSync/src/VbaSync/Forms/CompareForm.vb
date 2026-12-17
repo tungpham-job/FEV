@@ -104,7 +104,8 @@ Namespace Forms
 
             BuildUi()
             Loc.Apply(Me)
-            Dim accent As Color = If(excel, Palette.Green, Palette.Blue)
+            ' Màu theo loại file đang so sánh: CAD xanh ngọc, Word xanh dương, Excel xanh lục (trước đây Word bị tô xanh lục như Excel)
+            Dim accent As Color = If(Not excel, Palette.Cad, If(WordFiles.IsCompareWord(_filePath), Palette.Word, Palette.Green))
             _cardOld.AccentColor = accent
             If _twoFile Then
                 _cardNew.AccentColor = accent
