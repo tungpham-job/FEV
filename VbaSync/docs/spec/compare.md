@@ -66,3 +66,7 @@
 ## Bảng chi tiết khối trong Preview Word (v1.51.0)
 - Dưới khung A | B của `DocPreviewForm` có bảng Vị trí / Thành phần / Cũ / Mới / Loại liệt kê các hàng khác nhau của khối đang xem (xem CHANGELOG v1.51.0). Bấm dòng để cuộn tới hàng đó; tối đa 300 dòng mỗi khối.
 - Excel Preview chưa có bảng này (bước 5 của lộ trình: danh sách khối bên trái và "Ẩn phần giống nhau").
+
+## Danh sách khối trong Preview Excel (v1.52.0)
+- `PreviewForm` có danh sách "Khối / Vị trí" bên trái hai khung A | B; bấm khối để xem, đồng bộ với nút Trước/Sau (xem CHANGELOG v1.52.0).
+- "Ẩn phần giống nhau" chỉ ở mục Danh sách sheet (ẩn sheet không đổi khỏi thanh tab, mặc định tắt).

@@ -72,6 +72,8 @@ Namespace Forms
         Private _capA As Label
         Private _capB As Label
         Private _list As ListView
+        Private _blocks As ListView
+        Private _chkHide As CheckBox
         Private _btnPrev As RoundButton
         Private _btnNext As RoundButton
         Private _btnClose As RoundButton
@@ -433,6 +435,12 @@ Namespace Forms
                 AddHandler _chkView.CheckedChanged, Sub() ShowCurrent()
                 opt.Controls.Add(_chkView)
             End If
+            ' Thanh tab sheet liệt kê cả sheet không đổi: cho ẩn bớt, giống "Ẩn phần giống nhau" của Preview Word
+            If _kind = 5 AndAlso _typeName = XlsxReader.SheetsType Then
+                _chkHide = New CheckBox() With {.Text = Loc.T("Ẩn phần giống nhau"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
+                AddHandler _chkHide.CheckedChanged, Sub() ShowCurrent()
+                opt.Controls.Add(_chkHide)
+            End If
             top.Controls.Add(opt)
 
             ' Hàng cuối: ghi chú và nút
@@ -468,7 +476,32 @@ Namespace Forms
             panes.Controls.Add(BuildPane(True, nameA), 0, 0)
             panes.Controls.Add(BuildPane(False, nameB), 1, 0)
 
+            ' Danh sách khối khác biệt bên trái (giống "Phần có khác biệt" của Preview Word): bấm một khối để xem
+            _blocks = New ListView() With {
+                .Dock = DockStyle.Left, .Width = 200, .View = View.Details, .FullRowSelect = True, .HideSelection = False, .MultiSelect = False,
+                .BorderStyle = BorderStyle.FixedSingle, .BackColor = Palette.Surface, .ForeColor = Palette.Ink,
+                .Font = New Font(Loc.FontName, 9.75F), .HeaderStyle = ColumnHeaderStyle.Nonclickable
+            }
+            _blocks.Columns.Add(Loc.T("Khối"), 54)
+            _blocks.Columns.Add(Loc.T("Vị trí"), 130)
+            Palette.SkinNative(_blocks)
+            For bi As Integer = 0 To _rows.Count - 1
+                Dim li As New ListViewItem((bi + 1).ToString()) With {.Tag = bi}
+                li.SubItems.Add(BlockLabel(_rows(bi)))
+                _blocks.Items.Add(li)
+            Next
+            AddHandler _blocks.SelectedIndexChanged, Sub()
+                                                         If _loading OrElse _blocks.SelectedItems.Count = 0 Then Return
+                                                         Dim bi2 As Integer = CInt(_blocks.SelectedItems(0).Tag)
+                                                         If bi2 <> _index Then
+                                                             _index = bi2
+                                                             ShowCurrent()
+                                                         End If
+                                                     End Sub
+            AddHandler _blocks.Resize, Sub() If _blocks.Columns.Count = 2 Then _blocks.Columns(1).Width = Math.Max(60, _blocks.ClientSize.Width - 54 - 4)
+
             Controls.Add(panes)
+            Controls.Add(_blocks)
             Controls.Add(_list)
             Controls.Add(bottom)
             Controls.Add(top)
@@ -582,6 +615,28 @@ Namespace Forms
             Return If(all.Count > 60, all.Take(60).ToList(), all)
         End Function
 
+        ' Nhãn ngắn của một khối: địa chỉ ô (Ô trong sheet), đường dẫn control (Giao diện) hoặc phần đầu dòng; khối nhiều dòng ghi thêm (+n)
+        Private Function BlockLabel(rows As List(Of DiffRow)) As String
+            Dim r As DiffRow = rows(0)
+            Dim txt As String = If(r.NewNo > 0, r.NewText, r.OldText)
+            Dim lab As String = ""
+            Dim c, rw As Integer
+            Dim info As PvCell = Nothing
+            If _kind = 1 AndAlso TryCell(If(txt, ""), c, rw, info) Then
+                lab = ColName(c) & rw
+            ElseIf _kind = 2 Then
+                lab = PathOfRow(r)
+            End If
+            If lab.Length = 0 Then
+                txt = If(txt, "").Trim()
+                Dim ix As Integer = txt.IndexOf(" : ", StringComparison.Ordinal)
+                If ix < 0 Then ix = txt.IndexOf(" · ", StringComparison.Ordinal)
+                lab = Loc.TData(If(ix > 0, txt.Substring(0, ix), txt))
+                If lab.Length > 30 Then lab = lab.Substring(0, 30) & "…"
+            End If
+            Return lab & If(rows.Count > 1, " (+" & (rows.Count - 1) & ")", "")
+        End Function
+
         Private Sub ShowCurrent()
             If _rows.Count = 0 Then Return
             _loading = True
@@ -589,6 +644,10 @@ Namespace Forms
                 _title.Text = Loc.T("Khối") & " " & (_index + 1) & " / " & _rows.Count & If(_rows(_index).Count > 1, " · " & _rows(_index).Count & " " & Loc.T("dòng"), "") & " · " & Loc.T(_entryName)
                 _btnPrev.Enabled = _index > 0
                 _btnNext.Enabled = _index < _rows.Count - 1
+                If _blocks IsNot Nothing AndAlso _index < _blocks.Items.Count Then
+                    _blocks.Items(_index).Selected = True
+                    _blocks.Items(_index).EnsureVisible()
+                End If
                 Select Case _kind
                     Case 1 : ShowCells()
                     Case 2 : ShowLayout()
@@ -1275,6 +1334,10 @@ Namespace Forms
                         If t.State = 0 Then t.State = 1
                     End If
                 Next
+                If _chkHide IsNot Nothing AndAlso _chkHide.Checked Then
+                    ca.Tabs = ca.Tabs.Where(Function(x) x.State <> 0).ToList()
+                    cb.Tabs = cb.Tabs.Where(Function(x) x.State <> 0).ToList()
+                End If
                 _cvA.Card = ca : _cvB.Card = cb
                 _cvA.Invalidate() : _cvB.Invalidate()
                 _capA.Text = Loc.T("A · Cũ")

@@ -452,3 +452,21 @@ B. Hồi quy
 ### Kết quả chạy máy cho v1.51.0 (2026-12-17, bản sao file Word, Sáng/Việt và Tối/Nhật)
 - A (đạt): 82 phép kiểm, 0 lỗi mỗi tone; bảng đúng số dòng, đổi khi sang khối sau, đủ cột ở 4 cỡ cửa sổ. Lỗi tìm thấy khi test: thanh cuộn ngang thừa (đã chừa lề cột), nhóm Định dạng chữ hai bên giống hệt nhau (đã thêm kiểu định dạng).
 - Chưa kiểm chứng: mục [M], DPI 125/150, khối trên 300 dòng, hồi quy Preview Excel (chưa chạy lại lần này).
+
+## Checklist v1.52.0 (danh sách khối và Ẩn phần giống nhau trong Preview Excel)
+Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file.
+A. Danh sách khối
+- [T] Preview Ô trong sheet, Định dạng, Đối tượng, Sheet, Khác, Giao diện .frx đều có danh sách; số dòng bằng số khối; không nhãn trống
+- [T] Khối đang xem được chọn sẵn; bấm khối cuối thì chuyển và tắt nút Sau; bấm Trước thì danh sách chọn lại đúng
+- [T] Cỡ 760x520, 900x600, 1056x739, 1300x800: khung A | B còn từ 450 px, cột danh sách không vượt
+- [T] Esc đóng, nút 90x34 như trước
+B. Ẩn phần giống nhau
+- [T] Chỉ có ở Danh sách sheet; bật thì tab giảm xuống chỉ còn sheet khác biệt, tắt thì đủ
+- [T] Các loại khác không có ô này
+- [M] Ở bản Nhật chữ ô tick vừa; thanh tab sau khi ẩn vẫn đúng màu thêm/bỏ
+C. Hồi quy
+- [M] Hiển thị Ô, Định dạng, Đối tượng, Giao diện của Preview giống bản 1.51.0 (chỉ hẹp đi 200 px)
+
+### Kết quả chạy máy cho v1.52.0 (2026-12-17, bản sao file, Sáng/Việt và Tối/Nhật; file Sheet tự tạo từ bản sao plain.xlsx)
+- A và B (đạt): 73 phép kiểm ở 5 nhóm (frx, Định dạng, Đối tượng, Ô, Khác) mỗi tone, cộng 57 phép ở nhóm Sheet; không lỗi thật. Hai báo "lỗi" mỗi tone là do script (PowerShell trải danh sách khi chỉ có một khối), đã đối chiếu: số dòng danh sách bằng số khối. Ô Ẩn phần giống nhau: tab bên A từ 2 xuống 0 khi bật.
+- Chưa kiểm chứng: mục [M], DPI 125/150, file nhiều khối, nhóm Tên vùng (không có mẫu), hồi quy hình ảnh so với 1.51.0.
