@@ -258,3 +258,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.57.1 Mọi cửa sổ Preview (`PreviewShell`) có chiều rộng tối thiểu 1040 (trước 760) để khung Cũ/Mới đủ rộng, chú thích không che control; màn hình hẹp hơn 1040 thì lấy theo vùng làm việc. Chiều cao tối thiểu giữ 550. Chưa kiểm chứng trên màn hình thật DPI 125–150%.
 
 - v1.57.2 Sửa: mở tool vào thẳng tab Compare (đã nhớ file ở hai thẻ) thì nút Xóa chọn (thùng rác) bị mờ sai. Nguyên nhân: lúc mở, cửa sổ chưa hiện nên `Visible` của panel con luôn trả False, `UpdateCleanButton` tưởng đang ở tab Sync (không có file). Nay dùng `IsCompareMode()` (theo `_modeTabs.SelectedIndex`) cho mọi chỗ cần biết tab hiện tại.
+
+- v1.57.3 Sửa: nhập chữ vào ô Find (Ctrl+F) của cửa sổ Compare rồi bấm Esc, quay về cửa sổ chính thì nhiều control (thẻ, thanh lọc...) không được vẽ lại, phải mở cửa sổ khác rồi đóng mới hiện. Không phải treo mà là mất lần vẽ: cửa sổ chính bị ẩn lúc mở Compare rồi hiện lại bằng `ShowWindow(SW_SHOWNA)`. `ShowDiffDialog` nay gọi `Refresh()` ngay sau `Show/Activate` và một lần nữa qua `BeginInvoke`. Chưa tái hiện được lỗi gốc trên máy dev nên chưa kiểm chứng trực tiếp.

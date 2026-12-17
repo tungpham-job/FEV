@@ -580,3 +580,7 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Đóng tool khi đang ở Compare có file ở hai thẻ, mở lại: nút thùng rác sáng; xóa chọn xong đóng mở lại: mờ
 - [ ] Đóng tool ở Sync có file, mở lại: nút sáng theo file ở Sync
 - Máy: 3 trường hợp (Compare có file, Compare không file, Sync) đúng Enabled
+
+## Checklist v1.57.3 (vẽ lại cửa sổ chính sau khi đóng Compare)
+- [ ] Compare một cặp file Word (.doc), Xem khác biệt, Ctrl+F, nhập chữ, bấm Esc: cửa sổ chính hiện đủ thẻ, thanh lọc, nút ngay, không cần mở cửa sổ khác
+- [ ] Lặp lại 5 lần, và thử cả với cửa sổ phóng to

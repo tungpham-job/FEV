@@ -1867,6 +1867,11 @@ Namespace Forms
             Finally
                 Show()
                 Activate()
+                ' Cửa sổ chính được hiện lại bằng SW_SHOWNA lúc cửa sổ so sánh đang đóng nên có lúc các control con không được vẽ lại (v1.57.3): ép vẽ lại ngay, rồi một lần nữa khi form rảnh
+                Refresh()
+                BeginInvoke(New Action(Sub()
+                                           If Not IsDisposed Then Refresh()
+                                       End Sub))
             End Try
         End Sub
         ''' <summary>Chuột phải vào dòng: chọn dòng rồi hiện menu Mở file / Mở thư mục chứa file / Sao chép đường dẫn (file trong thư mục code).</summary>
