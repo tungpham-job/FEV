@@ -545,3 +545,16 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file; không dù
 - [M] Bấm Hủy ở hộp thoại Lưu: không mở gì, không báo lỗi
 - [M] Lưu trùng tên file đang mở trong trình duyệt, hoặc lưu vào thư mục không ghi được: báo lỗi như cũ, không mở
 - Chưa kiểm chứng: toàn bộ mục trên (cần thao tác hộp thoại Lưu bằng tay; máy test không tự bấm hộp thoại hệ thống).
+## Checklist v1.56.0 (Preview Word đợt B: neo bình luận, ảnh thu nhỏ, bản đồ khác biệt)
+Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
+- [T] Bình luận: thẻ có dòng neo (“chữ” · Đoạn n) ở cả A và B; vị trí đoạn đổi đúng khi đoạn bị chèn (Đoạn 2 → Đoạn 3); chữ khác trong nội dung được tô
+- [T] Hình: ảnh thu nhỏ Cũ/Mới hiện đúng, ghi kích thước px, bên B ghi "ảnh khác" và "to hơn 29%"; cửa sổ nhỏ nhất thì ảnh tự ẩn, chữ vẫn đủ
+- [T] Dải bản đồ có ở mọi nhóm Preview Word; bấm dải nhảy đúng vị trí (20.000 đoạn: sai số dưới 1%); zoom 150% không hỏng
+- [T] Nội dung chính, Định dạng chữ, Vùng phụ, Hình, Bình luận: mở, zoom 150/50/100%, Trước/Sau, cỡ nhỏ nhất 760x550 đều không lỗi (Sáng/Việt và Tối/Nhật, 18 + 10 phép kiểm, 0 lỗi)
+- [M] Bình luận thật trong file Word của bạn (bản sao): neo đúng đoạn, bình luận phủ nhiều đoạn, bình luận trong bảng ("Bảng t, hàng r")
+- [M] Hình thật (ảnh chụp, logo PNG/JPG, ảnh EMF): ảnh thu nhỏ đúng, ảnh khác/cùng ảnh đúng; file nhiều ảnh lớn: mở Compare có chậm không
+- [M] Kéo dải bản đồ bằng chuột thật; nhìn dải ở tone Tối và DPI 125%/150%
+- Chưa kiểm chứng: toàn bộ [M], bình luận trả lời lồng nhau, ảnh EMF/WMF, `.doc`.
+
+### Kết quả chạy máy cho v1.56.0 (2026-12-17, Sáng/Việt và Tối/Nhật)
+- Đạt: neo bình luận (ca/cb: p2 → p3), tô chữ khác, ảnh thu nhỏ (img_a 400x300 vs img_b 640x480, +29%), dải bản đồ trên huge_a/b 20.000 đoạn, 8 nhóm Word quét nhanh. Settings thật đã khôi phục nguyên bytes. Ghi chú: script test cũ (t_det, t_xl5...) đã bị dọn khỏi thư mục tạm nên hồi quy Excel đợt này không chạy lại; đợt B không đụng PreviewForm.

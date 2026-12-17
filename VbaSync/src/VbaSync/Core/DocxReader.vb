@@ -1,4 +1,6 @@
-﻿Imports System.Globalization
+﻿Imports System.Drawing
+Imports System.Drawing.Imaging
+Imports System.Globalization
 Imports System.IO
 Imports System.IO.Compression
 Imports System.Security.Cryptography
@@ -93,7 +95,9 @@ Namespace Core
 
                 If wObj Then
                     Dim lines As New List(Of String)()
-                    If bodyEl IsNot Nothing Then AddDrawings(zip, bodyEl, lines)
+                    Dim objDisp As New List(Of String)()
+                    If bodyEl IsNot Nothing Then AddDrawings(zip, bodyEl, lines, objDisp)
+                    PadTo(objDisp, lines.Count)
                     Dim boxes As New List(Of String)()
                     CollectBoxes(body.Root, boxes)
                     For Each en As String In EntryNames(zip, "word/header").Concat(EntryNames(zip, "word/footer"))
@@ -104,14 +108,27 @@ Namespace Core
                         lines.Add(Head("Hộp văn bản"))
                         lines.AddRange(boxes)
                     End If
+                    PadTo(objDisp, lines.Count)
                     If bodyEl IsNot Nothing Then AddControls(bodyEl, lines)
-                    If lines.Count > 0 Then parts.Add(MakePart(ObjectName, ObjectType, lines))
+                    PadTo(objDisp, lines.Count)
+                    If lines.Count > 0 Then
+                        Dim op As WorkbookPart = MakePart(ObjectName, ObjectType, lines)
+                        ' Ảnh thu nhỏ đi kèm từng dòng (Display song song với Text, chỉ Preview dùng; văn bản so sánh không đổi)
+                        If objDisp.Any(Function(x) x.Length > 0) Then op.Display = String.Join(vbLf, objDisp)
+                        parts.Add(op)
+                    End If
                 End If
 
                 If wCmt Then
                     Dim lines As New List(Of String)()
-                    AddComments(zip, lines)
-                    If lines.Count > 0 Then parts.Add(MakePart(CommentName, NoteType, lines))
+                    Dim cmDisp As New List(Of String)()
+                    AddComments(zip, bodyEl, lines, cmDisp)
+                    If lines.Count > 0 Then
+                        Dim cp As WorkbookPart = MakePart(CommentName, NoteType, lines)
+                        ' Vị trí và chữ được bình luận, song song với từng bình luận (chỉ Preview dùng)
+                        If cmDisp.Any(Function(x) x.Length > 1) Then cp.Display = String.Join(vbLf, cmDisp)
+                        parts.Add(cp)
+                    End If
                 End If
 
                 If wFmt Then
@@ -192,9 +209,10 @@ Namespace Core
             End If
         End Sub
 
-        Private Shared Sub AddComments(zip As ZipArchive, lines As List(Of String))
+        Private Shared Sub AddComments(zip As ZipArchive, bodyEl As XElement, lines As List(Of String), disp As List(Of String))
             Dim doc As XDocument = Load(zip, "word/comments.xml")
             If doc Is Nothing Then Return
+            Dim anchors As Dictionary(Of String, String) = If(bodyEl IsNot Nothing, CommentAnchors(bodyEl), New Dictionary(Of String, String)())
             For Each c As XElement In doc.Root.Elements(W + "comment")
                 Dim author As String = CStr(c.Attribute(W + "author"))
                 Dim one As New List(Of String)()
@@ -202,9 +220,86 @@ Namespace Core
                 WalkBlocks(c, one, n, "", "")
                 Dim text As String = String.Join(" / ", one.Where(Function(x) x.Trim().Length > 0 AndAlso Not x.StartsWith("■ ", StringComparison.Ordinal)))
                 lines.Add("[" & If(author, "") & "] " & text)
+                Dim an As String = Nothing
+                Dim cid As String = CStr(c.Attribute(W + "id"))
+                disp.Add(If(cid IsNot Nothing AndAlso anchors.TryGetValue(cid, an), an, Chr(31)))
             Next
         End Sub
 
+        ''' <summary>Cho mỗi bình luận: nhãn vị trí ("p12" = đoạn 12 theo cách đếm của Nội dung chính, "t2r3" = bảng 2 hàng 3) + ký tự 31 + chữ được bình luận (tối đa 80 ký tự).</summary>
+        Private Shared Function CommentAnchors(bodyEl As XElement) As Dictionary(Of String, String)
+            Dim res As New Dictionary(Of String, String)(StringComparer.Ordinal)
+            If bodyEl.Descendants(W + "commentRangeStart").FirstOrDefault() Is Nothing Then Return res
+            Dim labels As New Dictionary(Of XElement, String)()
+            Dim paraNo As Integer = 0, tableNo As Integer = 0
+            LabelParas(bodyEl, labels, paraNo, tableNo)
+            Dim open As New Dictionary(Of String, System.Text.StringBuilder)(StringComparer.Ordinal)
+            Dim lab As New Dictionary(Of String, String)(StringComparer.Ordinal)
+            For Each el As XElement In bodyEl.Descendants()
+                Dim nm As XName = el.Name
+                If nm = W + "commentRangeStart" Then
+                    Dim id As String = CStr(el.Attribute(W + "id"))
+                    If id Is Nothing Then Continue For
+                    Dim p As XElement = el.Ancestors(W + "p").FirstOrDefault()
+                    Dim lb As String = Nothing
+                    If p Is Nothing OrElse Not labels.TryGetValue(p, lb) Then lb = ""
+                    open(id) = New System.Text.StringBuilder()
+                    lab(id) = lb
+                ElseIf nm = W + "commentRangeEnd" Then
+                    Dim id As String = CStr(el.Attribute(W + "id"))
+                    Dim sb As System.Text.StringBuilder = Nothing
+                    If id IsNot Nothing AndAlso open.TryGetValue(id, sb) Then
+                        res(id) = lab(id) & Chr(31) & Shorten(sb.ToString())
+                        open.Remove(id)
+                    End If
+                ElseIf nm = W + "t" AndAlso open.Count > 0 Then
+                    If el.Ancestors(Mc + "Fallback").Any() Then Continue For
+                    For Each sb As System.Text.StringBuilder In open.Values
+                        If sb.Length < 400 Then sb.Append(el.Value)
+                    Next
+                End If
+            Next
+            For Each kv As KeyValuePair(Of String, System.Text.StringBuilder) In open
+                res(kv.Key) = lab(kv.Key) & Chr(31) & Shorten(kv.Value.ToString())
+            Next
+            Return res
+        End Function
+
+        Private Shared Function Shorten(s As String) As String
+            Dim v As String = System.Text.RegularExpressions.Regex.Replace(If(s, ""), "\s+", " ").Trim()
+            Return If(v.Length > 80, v.Substring(0, 80) & "…", v)
+        End Function
+
+        ''' <summary>Gán nhãn vị trí cho từng đoạn theo cùng cách đếm với WalkBlocks (đoạn không trống đếm liên tục; đoạn trong bảng mang nhãn bảng và hàng).</summary>
+        Private Shared Sub LabelParas(container As XElement, labels As Dictionary(Of XElement, String), ByRef paraNo As Integer, ByRef tableNo As Integer)
+            For Each el As XElement In container.Elements()
+                Dim nm As XName = el.Name
+                If nm = W + "p" Then
+                    If ParaText(el).Trim().Length > 0 Then paraNo += 1
+                    labels(el) = "p" & Math.Max(1, paraNo)
+                ElseIf nm = W + "tbl" Then
+                    tableNo += 1
+                    Dim rowNo As Integer = 0
+                    For Each tr As XElement In el.Elements(W + "tr")
+                        rowNo += 1
+                        For Each p As XElement In tr.Descendants(W + "p")
+                            labels(p) = "t" & tableNo & "r" & rowNo
+                        Next
+                    Next
+                ElseIf nm = W + "sdt" Then
+                    Dim content As XElement = el.Element(W + "sdtContent")
+                    If content IsNot Nothing Then LabelParas(content, labels, paraNo, tableNo)
+                ElseIf nm = W + "ins" OrElse nm = W + "customXml" OrElse nm = W + "smartTag" Then
+                    LabelParas(el, labels, paraNo, tableNo)
+                End If
+            Next
+        End Sub
+
+        Private Shared Sub PadTo(disp As List(Of String), count As Integer)
+            Do While disp.Count < count
+                disp.Add("")
+            Loop
+        End Sub
         ''' <summary>Duyệt các khối: đoạn văn thành một dòng (bỏ đoạn trống), bảng thành "■ Bảng n" kèm từng hàng ngay tại chỗ rồi quay lại tiêu đề resume.</summary>
         Private Shared Sub WalkBlocks(container As XElement, lines As List(Of String), ByRef tableNo As Integer, prefix As String, backTitle As String)
             For Each el As XElement In container.Elements()
@@ -265,13 +360,13 @@ Namespace Core
         End Sub
 
         Private Shared Function ParaText(p As XElement) As String
-            Dim sb As New Text.StringBuilder()
+            Dim sb As New System.Text.StringBuilder()
             AppendRuns(p, sb)
             Return sb.ToString()
         End Function
 
         Private Shared Function RunText(r As XElement) As String
-            Dim sb As New Text.StringBuilder()
+            Dim sb As New System.Text.StringBuilder()
             For Each c As XElement In r.Elements()
                 Dim cn As XName = c.Name
                 If cn = W + "t" Then
@@ -287,7 +382,7 @@ Namespace Core
             Return sb.ToString()
         End Function
 
-        Private Shared Sub AppendRuns(node As XElement, sb As Text.StringBuilder)
+        Private Shared Sub AppendRuns(node As XElement, sb As System.Text.StringBuilder)
             For Each el As XElement In node.Elements()
                 Dim nm As XName = el.Name
                 If nm = W + "r" Then
@@ -380,9 +475,11 @@ Namespace Core
             Return axis & "=" & v & If(rel IsNot Nothing, " (" & rel & ")", "")
         End Function
 
-        Private Shared Sub AddDrawings(zip As ZipArchive, bodyEl As XElement, lines As List(Of String))
+        Private Shared Sub AddDrawings(zip As ZipArchive, bodyEl As XElement, lines As List(Of String), disp As List(Of String))
             Dim rels As Dictionary(Of String, String) = LoadRels(zip, "word/_rels/document.xml.rels")
             Dim sub1 As New List(Of String)()
+            Dim subDisp As New List(Of String)()
+            Dim thumbCount As Integer = 0
             For Each d As XElement In bodyEl.Descendants()
                 If d.Name <> WP + "inline" AndAlso d.Name <> WP + "anchor" Then Continue For
                 If d.Ancestors(Mc + "Fallback").Any() Then Continue For
@@ -414,15 +511,60 @@ Namespace Core
                     If rid IsNot Nothing AndAlso rels.TryGetValue(rid, target) Then
                         Dim h As String = HashOf(zip, target)
                         If h IsNot Nothing Then s &= " · nội dung ảnh " & h
+                        If thumbCount < MaxThumbs Then
+                            Dim th As String = Thumb(zip, target)
+                            If th.Length > 0 Then thumbCount += 1
+                            subDisp.Add(th)
+                            sub1.Add(s)
+                            Continue For
+                        End If
                     End If
                 End If
+                subDisp.Add("")
                 sub1.Add(s)
             Next
             If sub1.Count > 0 Then
                 lines.Add(Head("Hình, ảnh"))
+                PadTo(disp, lines.Count)
                 lines.AddRange(sub1)
+                disp.AddRange(subDisp)
             End If
         End Sub
+
+        Private Const MaxThumbs As Integer = 150
+
+        ''' <summary>Ảnh thu nhỏ (tối đa 160 x 110) của một ảnh trong gói: "rộng x cao px" + ký tự 31 + PNG dạng base64; rỗng nếu không đọc được (EMF/WMF lạ, thiếu file).</summary>
+        Private Shared Function Thumb(zip As ZipArchive, target As String) As String
+            Try
+                Dim tp As String = target.TrimStart("/"c)
+                If Not tp.StartsWith("word/", StringComparison.OrdinalIgnoreCase) Then tp = "word/" & tp
+                Dim e As ZipArchiveEntry = zip.GetEntry(tp)
+                If e Is Nothing OrElse e.Length > 20L * 1024 * 1024 Then Return ""
+                Dim ms As New MemoryStream()
+                Using s As Stream = e.Open()
+                    s.CopyTo(ms)
+                End Using
+                ms.Position = 0
+                Using img As Image = Image.FromStream(ms, False, False)
+                    Dim w As Integer = img.Width, h As Integer = img.Height
+                    If w <= 0 OrElse h <= 0 Then Return ""
+                    Dim sc As Double = Math.Min(1.0, Math.Min(160.0 / w, 110.0 / h))
+                    Dim tw As Integer = Math.Max(1, CInt(w * sc)), th As Integer = Math.Max(1, CInt(h * sc))
+                    Using bmp As New Bitmap(tw, th, PixelFormat.Format32bppArgb)
+                        Using g As Graphics = Graphics.FromImage(bmp)
+                            g.InterpolationMode = Drawing2D.InterpolationMode.HighQualityBicubic
+                            g.DrawImage(img, 0, 0, tw, th)
+                        End Using
+                        Using o As New MemoryStream()
+                            bmp.Save(o, ImageFormat.Png)
+                            Return w & " x " & h & " px" & Chr(31) & Convert.ToBase64String(o.ToArray())
+                        End Using
+                    End Using
+                End Using
+            Catch
+                Return ""
+            End Try
+        End Function
 
         Private Shared Sub AddControls(bodyEl As XElement, lines As List(Of String))
             Dim sub1 As New List(Of String)()

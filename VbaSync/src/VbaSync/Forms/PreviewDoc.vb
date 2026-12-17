@@ -16,6 +16,9 @@ Namespace Forms
         Public IsPage As Boolean ' dòng thiết lập trang: vẽ khung trang có lề
         Public LabelOld As String = ""
         Public LabelNew As String = ""
+        ''' <summary>Dữ liệu kèm theo từng bên: bình luận = vị trí + chữ được bình luận; hình = kích thước px + ảnh thu nhỏ (xem DocxReader).</summary>
+        Public ExtraOld As String = ""
+        Public ExtraNew As String = ""
         Public Top As Integer
         Public Height As Integer
     End Class
@@ -40,6 +43,10 @@ Namespace Forms
         Private _curFirst As Integer = -1
         Private _curLast As Integer = -1
         Private _zoom As Single = 1.0F
+        Private ReadOnly _sfLine As StringFormat
+        Private ReadOnly _thumbs As New Dictionary(Of String, Image)()
+
+        Public Event ViewChanged As EventHandler
 
         ''' <summary>Vẽ mỗi hàng là một thẻ (tên tác giả đậm ở trên, nội dung ở dưới), dùng cho Bình luận.</summary>
         Public Property CardMode As Boolean
@@ -60,10 +67,61 @@ Namespace Forms
             _sf = New StringFormat(StringFormat.GenericTypographic)
             _sf.FormatFlags = _sf.FormatFlags Or StringFormatFlags.MeasureTrailingSpaces
             _sf.Trimming = StringTrimming.None
+            _sfLine = New StringFormat(StringFormat.GenericTypographic)
+            _sfLine.FormatFlags = _sfLine.FormatFlags Or StringFormatFlags.NoWrap
+            _sfLine.Trimming = StringTrimming.EllipsisCharacter
             BackColor = Palette.Bg
             _bar.Dock = DockStyle.Right
             Controls.Add(_bar)
-            AddHandler _bar.Scroll, Sub() Invalidate()
+            AddHandler _bar.Scroll, Sub()
+                                        Invalidate()
+                                        RaiseEvent ViewChanged(Me, EventArgs.Empty)
+                                    End Sub
+        End Sub
+
+        Protected Overrides Sub Dispose(disposing As Boolean)
+            If disposing Then
+                For Each im As Image In _thumbs.Values
+                    If im IsNot Nothing Then im.Dispose()
+                Next
+                _thumbs.Clear()
+            End If
+            MyBase.Dispose(disposing)
+        End Sub
+
+        ' Cho dải bản đồ khác biệt (PvDiffStrip)
+        Public ReadOnly Property Items As List(Of PvDocItem)
+            Get
+                Return _items
+            End Get
+        End Property
+        Public ReadOnly Property TotalHeight As Integer
+            Get
+                Return _total
+            End Get
+        End Property
+        Public ReadOnly Property ScrollOffset As Integer
+            Get
+                Return _bar.Value
+            End Get
+        End Property
+        Public ReadOnly Property ViewportHeight As Integer
+            Get
+                Return CInt(Height / _zoom)
+            End Get
+        End Property
+        Public ReadOnly Property CurFirst As Integer
+            Get
+                Return _curFirst
+            End Get
+        End Property
+        Public ReadOnly Property CurLast As Integer
+            Get
+                Return _curLast
+            End Get
+        End Property
+        Public Sub ScrollToOffset(v As Integer)
+            SetScroll(v)
         End Sub
 
         ''' <summary>Hệ số zoom (v1.55.0): mọi toạ độ bố cục tính theo đơn vị logic, khi vẽ nhân hệ số này (chữ vẽ bằng DrawString nên co giãn đúng).</summary>
@@ -112,6 +170,7 @@ Namespace Forms
             _curFirst = firstRow
             _curLast = lastRow
             Invalidate()
+            RaiseEvent ViewChanged(Me, EventArgs.Empty)
         End Sub
 
         Public Sub ScrollToRow(rowIndex As Integer)
@@ -127,6 +186,7 @@ Namespace Forms
             Dim hi As Integer = Math.Max(_bar.Minimum, _bar.Maximum - _bar.LargeChange + 1)
             _bar.Value = Math.Max(_bar.Minimum, Math.Min(v, hi))
             Invalidate()
+            RaiseEvent ViewChanged(Me, EventArgs.Empty)
         End Sub
 
         Private Function TextWidth() As Integer
@@ -155,6 +215,7 @@ Namespace Forms
             Dim hi As Integer = Math.Max(0, _bar.Maximum - _bar.LargeChange + 1)
             If _bar.Value > hi Then _bar.Value = hi
             Invalidate()
+            RaiseEvent ViewChanged(Me, EventArgs.Empty)
         End Sub
 
         Protected Overrides Sub OnResize(e As EventArgs)
@@ -196,7 +257,7 @@ Namespace Forms
             ElseIf it.IsPage Then
                 h = 150
             ElseIf CardMode Then
-                h = Math.Max(Measure(g, CardBody(it.Row.OldText), TextWidth()), Measure(g, CardBody(it.Row.NewText), TextWidth())) + 18
+                h = Math.Max(Measure(g, CardBody(it.Row.OldText), TextWidth()), Measure(g, CardBody(it.Row.NewText), TextWidth())) + 18 + If(HasAnchor(it), 16, 0)
             Else
                 h = Math.Max(Measure(g, Clean(it.Row.OldText), TextWidth()), Measure(g, Clean(it.Row.NewText), TextWidth()))
             End If
@@ -212,6 +273,59 @@ Namespace Forms
             Dim m As System.Text.RegularExpressions.Match = CardRx.Match(Clean(s))
             Return If(m.Success, m.Groups(1).Value, "")
         End Function
+
+        ''' <summary>Vị trí ký tự bắt đầu phần nội dung của thẻ (sau "[tác giả] "), để đổi vị trí đoạn khác biệt từ cả dòng sang phần nội dung.</summary>
+        Private Shared Function CardSkip(s As String) As Integer
+            Dim m As System.Text.RegularExpressions.Match = CardRx.Match(Clean(s))
+            Return If(m.Success, m.Groups(2).Index, 0)
+        End Function
+
+        Private Shared Function PosLabel(lab As String) As String
+            If lab.Length > 1 AndAlso lab(0) = "p"c Then Return Loc.T("Đoạn") & " " & lab.Substring(1)
+            Dim m As System.Text.RegularExpressions.Match = System.Text.RegularExpressions.Regex.Match(lab, "^t(\d+)r(\d+)$")
+            If m.Success Then Return Loc.T("Bảng") & " " & m.Groups(1).Value & ", " & Loc.T("hàng") & " " & m.Groups(2).Value
+            Return ""
+        End Function
+
+        ''' <summary>Tách dữ liệu neo của bình luận: vị trí (Đoạn 12) và chữ được bình luận. False nếu bình luận không có neo.</summary>
+        Private Shared Function AnchorOf(raw As String, ByRef pos As String, ByRef txt As String) As Boolean
+            pos = "" : txt = ""
+            If String.IsNullOrEmpty(raw) Then Return False
+            Dim k As Integer = raw.IndexOf(ChrW(31))
+            If k < 0 Then Return False
+            pos = PosLabel(raw.Substring(0, k))
+            txt = raw.Substring(k + 1)
+            Return pos.Length > 0 OrElse txt.Length > 0
+        End Function
+
+        Private Shared Function HasAnchor(it As PvDocItem) As Boolean
+            Dim p As String = "", t As String = ""
+            Return AnchorOf(it.ExtraOld, p, t) OrElse AnchorOf(it.ExtraNew, p, t)
+        End Function
+
+        ''' <summary>Giải mã ảnh thu nhỏ ("rộng x cao px" + ký tự 31 + PNG base64); trả Nothing nếu không có. Ảnh được giữ trong bộ nhớ đệm.</summary>
+        Private Function ThumbOf(raw As String, ByRef sizeText As String) As Image
+            sizeText = ""
+            If String.IsNullOrEmpty(raw) Then Return Nothing
+            Dim k As Integer = raw.IndexOf(ChrW(31))
+            If k <= 0 OrElse k >= raw.Length - 1 Then Return Nothing
+            sizeText = raw.Substring(0, k)
+            Dim im As Image = Nothing
+            If _thumbs.TryGetValue(raw, im) Then Return im
+            Try
+                Using ms As New IO.MemoryStream(Convert.FromBase64String(raw.Substring(k + 1)))
+                    Using src As Image = Image.FromStream(ms)
+                        im = New Bitmap(src)
+                    End Using
+                End Using
+            Catch
+                im = Nothing
+            End Try
+            _thumbs(raw) = im
+            Return im
+        End Function
+
+        Private Shared ReadOnly HashRx As New System.Text.RegularExpressions.Regex("nội dung ảnh (\w+)", System.Text.RegularExpressions.RegexOptions.Compiled)
 
         Private Shared ReadOnly FmtRx As New System.Text.RegularExpressions.Regex("([^⟨]*)⟨([^⟩]*)⟩", System.Text.RegularExpressions.RegexOptions.Compiled)
         Private ReadOnly _fcache As New Dictionary(Of String, Font)()
@@ -463,7 +577,7 @@ Namespace Forms
             If it.IsTable Then
                 DrawTableRow(g, it, isOld, tx, y)
             ElseIf ObjectMode AndAlso ObjRx.IsMatch(text) Then
-                DrawObjectRow(g, text, segs, r.Kind, tx, y, it.Height)
+                DrawObjectRow(g, text, segs, r.Kind, tx, y, it.Height, If(isOld, it.ExtraOld, it.ExtraNew), If(isOld, Nothing, Clean(r.OldText)))
             ElseIf FormatMode Then
                 DrawFormatText(g, If(isOld, r.OldText, r.NewText), tx, y, it.Height)
             ElseIf it.IsPage Then
@@ -473,9 +587,23 @@ Namespace Forms
                 Using br As New SolidBrush(Palette.Word)
                     g.DrawString(CardAuthor(raw), _bold, br, tx, y + PadY)
                 End Using
-                Dim cr As New RectangleF(tx, y + PadY + 18, TextWidth(), it.Height - PadY * 2 - 18)
+                Dim by As Integer = y + PadY + 18
+                ' Dòng neo: chữ được bình luận và vị trí đoạn (v1.56.0)
+                Dim apos As String = "", atxt As String = ""
+                If AnchorOf(If(isOld, it.ExtraOld, it.ExtraNew), apos, atxt) Then
+                    Dim cap As String = If(atxt.Length > 0, ChrW(&H201C) & atxt & ChrW(&H201D), "") & If(apos.Length > 0, If(atxt.Length > 0, "  ·  ", "") & apos, "")
+                    Using br As New SolidBrush(Palette.Muted)
+                        g.DrawString(cap, _small, br, New RectangleF(tx, by, TextWidth(), 14), _sfLine)
+                    End Using
+                    by += 16
+                ElseIf HasAnchor(it) Then
+                    by += 16
+                End If
+                Dim body As String = CardBody(raw)
+                Dim cr As New RectangleF(tx, by, TextWidth(), Math.Max(10, it.Height - PadY - (by - y)))
+                If r.Kind = RowKind.Modified AndAlso segs IsNot Nothing Then HighlightSegs(g, body, segs, cr, CardSkip(raw))
                 Using br As New SolidBrush(Palette.Ink)
-                    g.DrawString(CardBody(raw), _font, br, cr, _sf)
+                    g.DrawString(body, _font, br, cr, _sf)
                 End Using
             Else
                 Dim lr As New RectangleF(tx, y + PadY, TextWidth(), it.Height - PadY * 2)
@@ -551,7 +679,7 @@ Namespace Forms
             End Select
         End Function
 
-        Private Sub DrawObjectRow(g As Graphics, text As String, segs As List(Of DiffSegment), kind As RowKind, tx As Integer, y As Integer, h As Integer)
+        Private Sub DrawObjectRow(g As Graphics, text As String, segs As List(Of DiffSegment), kind As RowKind, tx As Integer, y As Integer, h As Integer, thumbRaw As String, otherText As String)
             Dim m As System.Text.RegularExpressions.Match = ObjRx.Match(text)
             Dim frameW As Integer = 0
             If m.Success Then
@@ -589,7 +717,40 @@ Namespace Forms
                 End Using
             End If
             Dim lx As Integer = tx + frameW + 14
-            Dim lr As New RectangleF(lx, y + PadY, Math.Max(40, TextWidth() - frameW - 14), h - PadY * 2)
+            Dim availW As Integer = Math.Max(40, TextWidth() - frameW - 14)
+            Dim textX As Integer = lx
+            ' Ảnh thu nhỏ (v1.56.0): hộp 112 x 84 bên trái chữ mô tả, dưới có kích thước px và (bên B) ghi chú ảnh khác / đổi cỡ
+            Dim sizeText As String = ""
+            Dim thumb As Image = ThumbOf(thumbRaw, sizeText)
+            If thumb IsNot Nothing AndAlso availW >= 150 Then
+                Dim bw As Integer = Math.Min(112, availW \ 2 - 4)
+                Dim bh As Integer = 84
+                Dim box As New Rectangle(lx, y + PadY, bw, bh)
+                Using br As New SolidBrush(Color.White)
+                    g.FillRectangle(br, box)
+                End Using
+                Dim sc As Single = Math.Min((bw - 2) / CSng(thumb.Width), (bh - 2) / CSng(thumb.Height))
+                Dim iw As Integer = Math.Max(1, CInt(thumb.Width * sc))
+                Dim ih As Integer = Math.Max(1, CInt(thumb.Height * sc))
+                g.DrawImage(thumb, New Rectangle(box.X + (bw - iw) \ 2, box.Y + (bh - ih) \ 2, iw, ih))
+                Using pen As New Pen(Palette.PaneGutter)
+                    g.DrawRectangle(pen, box)
+                End Using
+                Dim ny As Integer = box.Bottom + 2
+                Using br As New SolidBrush(Palette.Muted)
+                    g.DrawString(sizeText, _small, br, New RectangleF(lx, ny, bw + 40, 14), _sfLine)
+                End Using
+                ny += 14
+                Dim note As String = ImageNote(text, otherText)
+                If note.Length > 0 Then
+                    Using br As New SolidBrush(ModColor)
+                        g.DrawString(note, _small, br, New RectangleF(lx, ny, Math.Max(bw, availW - 4), 14), _sfLine)
+                    End Using
+                End If
+                textX = lx + bw + 10
+                availW = Math.Max(40, availW - bw - 10)
+            End If
+            Dim lr As New RectangleF(textX, y + PadY, availW, h - PadY * 2)
             If kind = RowKind.Modified AndAlso segs IsNot Nothing Then HighlightSegs(g, text, segs, lr)
             Using br As New SolidBrush(Palette.Ink)
                 g.DrawString(text, _font, br, lr, _sf)
@@ -601,12 +762,42 @@ Namespace Forms
             End If
         End Sub
 
-        Private Sub HighlightSegs(g As Graphics, text As String, segs As List(Of DiffSegment), lr As RectangleF)
+        ''' <summary>Ghi chú dưới ảnh bên B: ảnh khác hay cùng ảnh (so mã nội dung), to hơn / nhỏ hơn bao nhiêu % (so chiều rộng). Rỗng nếu bên A không có ảnh.</summary>
+        Private Function ImageNote(textNew As String, textOld As String) As String
+            If String.IsNullOrEmpty(textOld) Then Return ""
+            Dim parts As New List(Of String)()
+            Dim hn As System.Text.RegularExpressions.Match = HashRx.Match(textNew)
+            Dim ho As System.Text.RegularExpressions.Match = HashRx.Match(textOld)
+            If hn.Success AndAlso ho.Success Then parts.Add(If(String.Equals(hn.Groups(1).Value, ho.Groups(1).Value, StringComparison.Ordinal), Loc.T("cùng ảnh"), Loc.T("ảnh khác")))
+            Dim mn As System.Text.RegularExpressions.Match = ObjRx.Match(textNew)
+            Dim mo As System.Text.RegularExpressions.Match = ObjRx.Match(textOld)
+            If mn.Success AndAlso mo.Success Then
+                Dim wo As Single = Num(mo.Groups(3).Value)
+                Dim wn As Single = Num(mn.Groups(3).Value)
+                If wo > 0 AndAlso wn > 0 Then
+                    Dim pct As Integer = CInt(Math.Round((wn / wo - 1) * 100))
+                    If pct >= 1 Then parts.Add(String.Format(Loc.T("to hơn {0}%"), pct))
+                    If pct <= -1 Then parts.Add(String.Format(Loc.T("nhỏ hơn {0}%"), -pct))
+                End If
+            End If
+            Return String.Join(" · ", parts)
+        End Function
+
+        Private Sub HighlightSegs(g As Graphics, text As String, segs As List(Of DiffSegment), lr As RectangleF, Optional skip As Integer = 0)
             Dim ranges As New List(Of CharacterRange)()
             Dim pos As Integer = 0
             For Each s As DiffSegment In segs
                 Dim len As Integer = Clean(s.Text).Length
-                If s.Changed AndAlso len > 0 AndAlso pos + len <= text.Length AndAlso ranges.Count < 32 Then ranges.Add(New CharacterRange(pos, len))
+                If s.Changed AndAlso len > 0 AndAlso ranges.Count < 32 Then
+                    Dim st As Integer = pos - skip
+                    Dim ln As Integer = len
+                    If st < 0 Then
+                        ln += st
+                        st = 0
+                    End If
+                    If st + ln > text.Length Then ln = text.Length - st
+                    If ln > 0 Then ranges.Add(New CharacterRange(st, ln))
+                End If
                 pos += len
             Next
             If ranges.Count = 0 Then Return
@@ -663,6 +854,9 @@ Namespace Forms
         Private ReadOnly _isTable As New List(Of Boolean)()
         Private ReadOnly _labelOld As String()
         Private ReadOnly _labelNew As String()
+        Private ReadOnly _extraOld As String()
+        Private ReadOnly _extraNew As String()
+        Private ReadOnly _strip As PvDiffStrip
         Private ReadOnly _view As New PvDocView()
         Private ReadOnly _toc As New ListView()
         Private ReadOnly _detail As New ListView()
@@ -698,7 +892,8 @@ Namespace Forms
             _formatText = formatText
             _res = DiffEngine.Compare(If(textA, ""), If(textB, ""))
             ' Nhóm Định dạng chữ: so sánh trên dòng chỉ có định dạng, nhưng vẽ bằng dòng có chữ
-            If dispA IsNot Nothing OrElse dispB IsNot Nothing Then
+            Dim keepText As Boolean = cards OrElse objects ' Bình luận, Hình: Display chỉ là dữ liệu kèm (neo, ảnh thu nhỏ), không thay chữ
+            If Not keepText AndAlso (dispA IsNot Nothing OrElse dispB IsNot Nothing) Then
                 Dim la As String() = If(dispA, "").Split(ControlChars.Lf)
                 Dim lb As String() = If(dispB, "").Split(ControlChars.Lf)
                 For Each r As DiffRow In _res.Rows
@@ -712,6 +907,17 @@ Namespace Forms
             _sectionOf = New Integer(n - 1) {}
             _labelOld = New String(n - 1) {}
             _labelNew = New String(n - 1) {}
+            _extraOld = New String(n - 1) {}
+            _extraNew = New String(n - 1) {}
+            If keepText AndAlso (dispA IsNot Nothing OrElse dispB IsNot Nothing) Then
+                Dim xa As String() = If(dispA, "").Split(ControlChars.Lf)
+                Dim xb As String() = If(dispB, "").Split(ControlChars.Lf)
+                For i As Integer = 0 To n - 1
+                    Dim rr As DiffRow = _res.Rows(i)
+                    If rr.OldNo > 0 AndAlso rr.OldNo <= xa.Length Then _extraOld(i) = xa(rr.OldNo - 1)
+                    If rr.NewNo > 0 AndAlso rr.NewNo <= xb.Length Then _extraNew(i) = xb(rr.NewNo - 1)
+                Next
+            End If
             Dim cur As Integer = -1
             Dim paraOld As Integer = 0, paraNew As Integer = 0, rowOld As Integer = 0, rowNew As Integer = 0
             For i As Integer = 0 To n - 1
@@ -813,6 +1019,8 @@ Namespace Forms
             _toc.Visible = Not cards
             Dim center As New Panel() With {.Dock = DockStyle.Fill, .Padding = New Padding(10, 0, 0, 0), .BackColor = Color.Transparent}
             center.Controls.Add(_view)
+            _strip = New PvDiffStrip(_view)
+            center.Controls.Add(_strip)
             center.Controls.Add(cap)
             AddHandler cap.Resize, Sub() PlaceCaptions()
             AddHandler _view.Resize, Sub() PlaceCaptions()
@@ -1104,7 +1312,7 @@ Namespace Forms
                         items.Add(New PvDocItem With {.Kind = 1, .Text = "■ " & SecName(_sections(s))})
                         lastSection = s
                     End If
-                    items.Add(New PvDocItem With {.Kind = 0, .Row = r, .RowIndex = i, .IsTable = _isTable(s), .IsPage = String.Equals(_sections(s), "Thiết lập trang", StringComparison.Ordinal), .LabelOld = _labelOld(i), .LabelNew = _labelNew(i)})
+                    items.Add(New PvDocItem With {.Kind = 0, .Row = r, .RowIndex = i, .IsTable = _isTable(s), .IsPage = String.Equals(_sections(s), "Thiết lập trang", StringComparison.Ordinal), .LabelOld = _labelOld(i), .LabelNew = _labelNew(i), .ExtraOld = If(_extraOld(i), ""), .ExtraNew = If(_extraNew(i), "")})
                 Next
                 If hidden > 0 Then items.Add(New PvDocItem With {.Kind = 2, .Text = String.Format(Loc.T("… {0} dòng giống nhau …"), hidden)})
                 _view.SetItems(items)

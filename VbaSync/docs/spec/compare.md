@@ -80,3 +80,5 @@
 - `PreviewShell.MinimumSize` = 760x550 (thanh lọc 30 px).
 - Zoom: Ctrl + lăn chuột trên khung A hoặc B (cả hai khung cùng zoom), Ctrl + 0 về 100%, Ctrl + (+/-). Cơ chế ở `PreviewShell` (`IMessageFilter` + `ZoomTargets/ApplyZoom/OnTargetWheel` để form con cài). Word dùng `ScaleTransform`; Excel/UserForm dùng `PvZoomHost` (Forms\PreviewZoom.vb) + `UserZoom` trên khung vẽ; thẻ `PvCardView` vẽ ảnh tạm rồi phóng. Hệ quả cho code: mọi chỗ trước đây dùng `_scA.Parent`/`_canvA.Parent` để lấy panel của khung phải dùng `PaneOf(control)` vì nay còn một lớp `PvZoomHost`.
 - `DocPreviewForm.Rebuild` chỉ dựng lại danh sách đoạn khi đổi ô "Ẩn phần giống nhau" (`BuildItems`, khóa `_itemsKey`); chuyển khối chỉ đổi thanh cam và cuộn.
+## Preview Word đợt B (v1.56.0)
+- Bình luận: neo đoạn + tô chữ khác; Hình: ảnh thu nhỏ Cũ/Mới; mọi Preview Word: dải bản đồ khác biệt `PvDiffStrip` (xem CHANGELOG v1.56.0). Dữ liệu neo và ảnh thu nhỏ đi qua `WorkbookPart.Display` (chỉ Preview dùng), không đổi văn bản so sánh hay báo cáo HTML.
