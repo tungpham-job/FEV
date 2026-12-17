@@ -629,3 +629,12 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Ô gộp dọc: ô tiếp nối trống, không có đường ngang phía trên
 - [ ] Bảng không gộp giữ nguyên như bản 1.58.2
 - Máy: .docx tự dựng (tiêu đề gộp 3, gộp 2, gộp dọc, một ô đổi): A | B, Hợp nhất, Chỉ khác biệt đều chạy, ảnh chụp đúng. Chưa thử bảng gộp phức tạp (lồng nhau, gộp ngang kết hợp dọc), file Word thật, DPI 125 đến 150 phần trăm
+
+## Checklist v1.59.0 (Reference, compile khi import)
+- [ ] Import file có Reference MISSING (bản sao): hộp thoại liệt kê đủ Reference, MISSING màu đỏ; Enter = Hủy; Sao chép danh sách dán được; Tiếp tục thì import chạy
+- [ ] Import với code có lỗi cú pháp (bản sao): hộp thoại hiện lỗi, component, dòng; Enter = Hủy import; file VBA gốc nguyên vẹn, thư mục code không bị thay đổi manifest
+- [ ] Nút Mở file code mở đúng file trong thư mục code
+- [ ] Chọn Vẫn ghi file: file được ghi, không hiện thêm hộp thoại cảnh báo lần hai, thanh dưới báo compile lỗi
+- [ ] Bỏ tick Luôn hủy rồi import lỗi lần nữa: ghi file rồi mới báo như bản cũ
+- [ ] Huy hiệu Reference OK / Compile OK hh:mm ở thanh dưới sau Export và Import; đổi file thì huy hiệu đổi theo
+- Máy (bản sao Sample): ExcelHost.Import với BadTest.bas lỗi cú pháp trả CompName=BadTest, dòng 4, nội dung dòng đúng; đọc đủ 7 Reference; hai hộp thoại dựng và chụp ảnh đúng (tone Sáng, tiếng Nhật). Chưa thử luồng giao diện thật, Reference MISSING thật, Word, BricsCAD

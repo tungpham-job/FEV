@@ -15,6 +15,20 @@ Namespace Hosts
         Public Property Location As String = ""
         ''' <summary>Lý do không chạy được Compile (khi Ran = False).</summary>
         Public Property Note As String = ""
+        ''' <summary>Component, số dòng và nội dung dòng báo lỗi (v1.59.0), rỗng/0 nếu không xác định được.</summary>
+        Public Property CompName As String = ""
+        Public Property CompLine As Integer
+        Public Property CodeLine As String = ""
+    End Class
+
+    ''' <summary>Một Reference của project VBA (v1.59.0).</summary>
+    Public Class RefInfo
+        Public Property Name As String = ""
+        Public Property Description As String = ""
+        Public Property Version As String = ""
+        Public Property Path As String = ""
+        Public Property Broken As Boolean
+        Public Property BuiltIn As Boolean
     End Class
 
     ''' <summary>Compile project bằng lệnh Debug > Compile của VBA IDE. Lỗi compile hiện trong hộp thoại của IDE nên có luồng nền đọc rồi đóng hộp thoại đó.</summary>
@@ -110,7 +124,7 @@ Namespace Hosts
                     End If
                 End Using
                 res.Ran = True
-                If res.HasError Then res.Location = ErrorLocation(vbe)
+                If res.HasError Then res.Location = ErrorLocation(vbe, res)
             Catch ex As Exception
                 res.Ran = False
                 res.HasError = False
@@ -127,7 +141,7 @@ Namespace Hosts
         End Function
 
         ''' <summary>Sau lỗi compile, VBA IDE chọn đoạn code gây lỗi trong khung code đang active.</summary>
-        Private Shared Function ErrorLocation(vbe As Object) As String
+        Private Shared Function ErrorLocation(vbe As Object, res As CompileResult) As String
             Dim pane As Object = Nothing
             Dim cm As Object = Nothing
             Dim comp As Object = Nothing
@@ -139,6 +153,9 @@ Namespace Hosts
                 cm = pane.CodeModule
                 comp = cm.Parent
                 Dim text As String = CStr(cm.Lines(sl, 1)).Trim()
+                res.CompName = CStr(comp.Name)
+                res.CompLine = sl
+                res.CodeLine = text
                 Return CStr(comp.Name) & ", dòng " & sl & If(text.Length > 0, vbCrLf & "  " & text, "")
             Catch
                 Return ""
@@ -147,6 +164,38 @@ Namespace Hosts
                 ExcelHost.ReleaseCom(cm)
                 ExcelHost.ReleaseCom(pane)
             End Try
+        End Function
+
+        ''' <summary>Toàn bộ Reference của project (tên, mô tả, phiên bản, đường dẫn, MISSING). Nothing nếu không đọc được.</summary>
+        Public Shared Function ReadReferences(proj As Object) As List(Of RefInfo)
+            Dim result As New List(Of RefInfo)()
+            Dim refs As Object = Nothing
+            Try
+                refs = proj.References
+                Dim n As Integer = CInt(refs.Count)
+                For i As Integer = 1 To n
+                    Dim r As Object = refs.Item(i)
+                    Try
+                        Dim ri As New RefInfo()
+                        ri.Name = CStr(r.Name)
+                        Try : ri.Description = CStr(r.Description) : Catch : End Try
+                        Try : ri.Version = CStr(r.Major) & "." & CStr(r.Minor) : Catch : End Try
+                        Try : ri.Path = CStr(r.FullPath) : Catch : End Try
+                        Try : ri.Broken = CBool(r.IsBroken) : Catch : End Try
+                        Try : ri.BuiltIn = CBool(r.BuiltIn) : Catch : End Try
+                        result.Add(ri)
+                    Catch
+                    Finally
+                        ExcelHost.ReleaseCom(r)
+                    End Try
+                Next
+            Catch ex As Exception
+                Core.AppData.Log("Could not read the full reference list: " & ex.Message)
+                Return Nothing
+            Finally
+                ExcelHost.ReleaseCom(refs)
+            End Try
+            Return result
         End Function
 
         ''' <summary>Tên các Reference bị MISSING. Rỗng nếu không có hoặc không đọc được.</summary>

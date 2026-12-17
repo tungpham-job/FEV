@@ -87,6 +87,8 @@ Namespace Forms
         Private Shared ReadOnly MsgGreen As Color = Palette.MsgGreen
         Private _hiddenTicked As Integer
         Private _lblMsg As Label
+        Private _lblBadge As Label
+        Private ReadOnly _badges As New Dictionary(Of String, Tuple(Of String, Boolean))(StringComparer.OrdinalIgnoreCase)
         Private _chkBackup As CheckBox
         Private _btnRestore As RoundButton
         Private _btnLog As RoundButton
@@ -611,10 +613,10 @@ Namespace Forms
         End Function
 
         Private Function BuildFooter() As Control
-            Dim t As TableLayoutPanel = NewTable(4)
+            Dim t As TableLayoutPanel = NewTable(5)
             t.Margin = New Padding(0)
             t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-            For i As Integer = 1 To 3
+            For i As Integer = 1 To 4
                 t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
             Next
 
@@ -634,9 +636,15 @@ Namespace Forms
             _btnRestore = NewButton("Khôi phục backup")
             _btnRestore.Margin = New Padding(0, 0, 12, 0)
             _btnLog = NewButton("Xem log")
-            t.Controls.Add(_chkBackup, 1, 0)
-            t.Controls.Add(_btnRestore, 2, 0)
-            t.Controls.Add(_btnLog, 3, 0)
+            ' Huy hiệu Reference/Compile của lần Export/Import gần nhất trên file đang chọn (v1.59.0)
+            _lblBadge = NewLabel("", Palette.Muted)
+            _lblBadge.AutoSize = True
+            _lblBadge.Anchor = AnchorStyles.Right
+            _lblBadge.Margin = New Padding(0, 0, 12, 0)
+            t.Controls.Add(_lblBadge, 1, 0)
+            t.Controls.Add(_chkBackup, 2, 0)
+            t.Controls.Add(_btnRestore, 3, 0)
+            t.Controls.Add(_btnLog, 4, 0)
 
             AddHandler _btnRestore.Click, Sub() StartRestore()
             AddHandler _btnLog.Click, Sub() OpenLog()
@@ -985,6 +993,7 @@ Namespace Forms
             ApplyKind()
             SetFileCard(_filePath)
             SetDirCard(_dirPath)
+            RefreshBadge()
             UpdateCleanButton()
             _filter = Nothing
             _txtSearch.Text = ""
@@ -1203,6 +1212,11 @@ Namespace Forms
 
         Private Function ConfirmMissingRefsCore(refs As List(Of String), forImport As Boolean) As Boolean
             Activate()
+            If ExcelHost.LastRefs IsNot Nothing AndAlso ExcelHost.LastRefs.Count > 0 Then
+                Using dlg As New RefsDialog(ExcelHost.LastRefs, refs.Count, forImport)
+                    Return dlg.ShowDialog(Me) = DialogResult.Yes
+                End Using
+            End If
             Dim shown As IEnumerable(Of String) = refs.Take(10).Select(Function(r) "  " & r)
             Dim more As String = If(refs.Count > 10, vbCrLf & "  ... và " & (refs.Count - 10) & " reference khác", "")
             Dim text As String = "Project VBA có Reference bị thiếu (MISSING):" & vbCrLf & vbCrLf &
@@ -1215,6 +1229,7 @@ Namespace Forms
 
         Private Sub FinishCancel(tempDir As String, message As String)
             EndProgress()
+            ExcelHost.TakeRefCount()
             AppData.Log(message)
             SetMessage(message & _cadNote)
             ExportService.CleanTemp(tempDir)
@@ -1230,6 +1245,7 @@ Namespace Forms
         Private Sub FinishExport(file As String, outDir As String, tempDir As String,
                                  comps As List(Of ExportedComponent), errText As String)
             EndProgress()
+            Dim refN As Integer = ExcelHost.TakeRefCount()
             Try
                 If errText IsNot Nothing Then
                     AppData.Log("Export failed: " & errText.Replace(vbCrLf, " "))
@@ -1238,6 +1254,7 @@ Namespace Forms
                     Return
                 End If
 
+                SetBadge(refN, Nothing, False)
                 Dim plan As ExportService.Plan = ExportService.Prepare(file, tempDir, outDir, comps)
                 If plan.Overwrites.Count > 0 Then
                     Dim shown As IEnumerable(Of String) = plan.Overwrites.Take(10)
@@ -1461,6 +1478,8 @@ Namespace Forms
                                  modified As String, backup As String, errText As String, compile As CompileResult)
             Dim result As String = "Lỗi không xác định"
             EndProgress()
+            Dim refN As Integer = ExcelHost.TakeRefCount()
+            Dim compileWarned As Boolean = False
             Try
                 If errText IsNot Nothing Then
                     result = "Lỗi: " & errText.Replace(vbCrLf, " ")
@@ -1478,6 +1497,25 @@ Namespace Forms
                     MessageDialog.Show(Me, "Không tạo được bản sao đã import." & vbCrLf & "File VBA gốc chưa bị thay đổi.",
                                     "Import thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     Return
+                End If
+
+                ' Compile lỗi: mặc định hủy import, chưa ghi vào file VBA gốc (v1.59.0)
+                If compile IsNot Nothing AndAlso compile.Ran AndAlso compile.HasError AndAlso AppSettings.Current.ImportCancelOnCompileError _
+                   AndAlso Not String.Equals(modified, file, StringComparison.OrdinalIgnoreCase) Then
+                    Dim writeAnyway As Boolean
+                    Using cdlg As New CompileErrorDialog(compile, dir)
+                        writeAnyway = cdlg.ShowDialog(Me) = DialogResult.Yes
+                        AppSettings.Current.ImportCancelOnCompileError = cdlg.AlwaysCancel
+                        AppSettings.Current.Save()
+                    End Using
+                    compileWarned = True
+                    If Not writeAnyway Then
+                        result = "Hủy: compile có lỗi, file VBA chưa bị thay đổi"
+                        AppData.Log("Import cancelled because compile failed: " & compile.Message.Replace(vbCrLf, " "))
+                        SetBadge(refN, compile, True)
+                        SetMessage("Đã hủy import vì compile có lỗi, file VBA chưa bị thay đổi", True)
+                        Return
+                    End If
                 End If
 
                 Try
@@ -1507,7 +1545,8 @@ Namespace Forms
                 SetMessage("Đã import " & plan.Items.Count & " file lúc " & DateTime.Now.ToString("HH:mm:ss") &
                            If(backup IsNot Nothing, " (đã backup)", "") & compileNote & _cadNote, compileFailed)
                 AppData.Log("Import done: " & plan.Items.Count & " files" & If(backup IsNot Nothing, ", backup " & backup, ", no backup"))
-                If compileFailed Then
+                SetBadge(refN, compile, True)
+                If compileFailed AndAlso Not compileWarned Then
                     MessageDialog.Show(Me,
                         "Đã import và lưu, nhưng VBA báo lỗi khi compile:" & vbCrLf & vbCrLf & compile.Message &
                         If(compile.Location.Length > 0, vbCrLf & vbCrLf & "Vị trí: " & compile.Location, "") & vbCrLf & vbCrLf &
@@ -1945,6 +1984,41 @@ Namespace Forms
             Catch ex As Exception
                 SetMessage("Không khởi động lại được: " & ex.Message, True)
             End Try
+        End Sub
+
+        Private Sub SetBadge(refN As Integer, compile As CompileResult, isImport As Boolean)
+            Dim parts As New List(Of String)()
+            Dim bad As Boolean = False
+            If refN = 0 Then
+                parts.Add(Loc.T("Reference OK"))
+            ElseIf refN > 0 Then
+                parts.Add(Loc.T("Reference thiếu") & " " & refN)
+                bad = True
+            End If
+            If isImport Then
+                If compile Is Nothing OrElse Not compile.Ran Then
+                    parts.Add(Loc.T("Chưa compile"))
+                ElseIf compile.HasError Then
+                    parts.Add(Loc.T("Compile lỗi"))
+                    bad = True
+                Else
+                    parts.Add(Loc.T("Compile OK"))
+                End If
+            End If
+            If parts.Count = 0 OrElse _filePath.Length = 0 Then Return
+            _badges(_filePath) = Tuple.Create(String.Join(" · ", parts) & " · " & DateTime.Now.ToString("HH:mm"), bad)
+            RefreshBadge()
+        End Sub
+
+        Private Sub RefreshBadge()
+            If _lblBadge Is Nothing Then Return
+            Dim b As Tuple(Of String, Boolean) = Nothing
+            If _filePath.Length > 0 AndAlso _badges.TryGetValue(_filePath, b) Then
+                _lblBadge.Text = b.Item1
+                _lblBadge.ForeColor = If(b.Item2, MsgRed, MsgGreen)
+            Else
+                _lblBadge.Text = ""
+            End If
         End Sub
 
         Private Sub SetMessage(text As String, Optional alert As Boolean = False)

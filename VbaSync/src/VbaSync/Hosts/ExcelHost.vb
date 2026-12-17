@@ -57,9 +57,21 @@ Namespace Hosts
             Throw New HostException("Nhập sai mật khẩu mở file " & MaxOpenTries & " lần, hoặc file bị hỏng")
         End Function
 
+        ''' <summary>Kết quả kiểm tra Reference lần gần nhất (v1.59.0): danh sách đầy đủ và số Reference MISSING (-1 = chưa kiểm hoặc không đọc được).</summary>
+        Friend Shared LastRefs As List(Of RefInfo)
+        Friend Shared LastMissingCount As Integer = -1
+
+        Friend Shared Function TakeRefCount() As Integer
+            Dim n As Integer = LastMissingCount
+            LastMissingCount = -1
+            Return n
+        End Function
+
         ''' <summary>Có Reference MISSING thì hỏi người dùng (nếu có callback), không đồng ý thì hủy.</summary>
         Friend Shared Sub CheckReferences(proj As Object, confirm As Func(Of List(Of String), Boolean), cancelMessage As String)
             Dim missing As List(Of String) = VbeCompiler.MissingReferences(proj)
+            LastRefs = VbeCompiler.ReadReferences(proj)
+            LastMissingCount = If(LastRefs Is Nothing, -1, missing.Count)
             If missing.Count = 0 Then Return
             Core.AppData.Log("Missing references: " & String.Join(" | ", missing))
             If confirm IsNot Nothing AndAlso Not confirm(missing) Then

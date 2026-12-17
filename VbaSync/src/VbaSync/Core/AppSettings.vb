@@ -36,6 +36,8 @@ Namespace Core
         ''' <summary>"vi" hoặc "ja".</summary>
         Public Property Language As String = "vi"
         Public Property BackupKeep As Integer = 10
+        ''' <summary>Import mà compile báo lỗi: True = hỏi và mặc định hủy (chưa ghi vào file VBA); False = ghi file rồi mới báo như bản cũ (v1.59.0).</summary>
+        Public Property ImportCancelOnCompileError As Boolean = True
         ''' <summary>Số mục tối đa của mỗi danh sách Gần đây (1–50).</summary>
         Public Property RecentKeep As Integer = 10
         ''' <summary>Số ngày giữ dòng log trong vbasync.log (1–365); dòng cũ hơn bị xóa khi mở tool.</summary>
