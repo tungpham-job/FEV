@@ -539,3 +539,9 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file; không dù
 - [M] Rút màn hình phụ rồi mở: cửa sổ vào màn hình còn lại
 - [M] Lần đầu (xóa PreviewBounds khỏi settings): cỡ 1040x700 như cũ
 - Chưa kiểm chứng: các mục [M]. Kết quả máy 2026-12-17: kích thước nhớ đúng (3 phép kiểm, 0 lỗi); settings thật đã khôi phục nguyên bytes.
+## Checklist v1.55.2 (Xuất HTML tự mở trình duyệt)
+- [M] Tab Sync: chọn dòng, Xuất HTML, lưu: báo cáo tự mở trong trình duyệt
+- [M] Tab Compare: Xuất HTML (n) và nút Xuất HTML trong cửa sổ so sánh: cùng hành vi
+- [M] Bấm Hủy ở hộp thoại Lưu: không mở gì, không báo lỗi
+- [M] Lưu trùng tên file đang mở trong trình duyệt, hoặc lưu vào thư mục không ghi được: báo lỗi như cũ, không mở
+- Chưa kiểm chứng: toàn bộ mục trên (cần thao tác hộp thoại Lưu bằng tay; máy test không tự bấm hộp thoại hệ thống).

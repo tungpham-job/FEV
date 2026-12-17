@@ -28,6 +28,9 @@ Namespace Forms
                 Try
                     File.WriteAllText(dlg.FileName, html, New UTF8Encoding(True))
                     AppData.Log("Exported HTML report: " & dlg.FileName)
+                    ' Mở báo cáo ngay bằng ứng dụng mặc định của .html (thường là trình duyệt); không mở được thì chỉ ghi log, file vẫn đã lưu (v1.55.2)
+                    Dim openErr As String = ShellActions.OpenFile(dlg.FileName)
+                    If openErr IsNot Nothing Then AppData.Log("Report saved but not opened: " & openErr)
                     Return dlg.FileName
                 Catch ex As Exception
                     AppData.Log("Could not write HTML report " & dlg.FileName & ": " & ex.Message)
