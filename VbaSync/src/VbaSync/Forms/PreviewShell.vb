@@ -33,7 +33,8 @@ Namespace Forms
             BackColor = Palette.Bg
             ForeColor = Palette.Ink
             ClientSize = New Size(1040, 700)
-            MinimumSize = New Size(760, 550) ' cao thêm 30 px so với trước v1.55.0 để vừa thanh lọc
+            ' Rộng tối thiểu 1040 (v1.57.1) để khung Cũ/Mới đủ rộng, chú thích không che control; màn hình hẹp hơn thì lấy theo màn hình. Cao 550 (thêm 30 px từ v1.55.0 để vừa thanh lọc)
+            MinimumSize = New Size(Math.Min(1040, Screen.PrimaryScreen.WorkingArea.Width), 550)
             StartPosition = FormStartPosition.CenterParent
             ShowInTaskbar = False
             Padding = New Padding(14, 10, 14, 10)

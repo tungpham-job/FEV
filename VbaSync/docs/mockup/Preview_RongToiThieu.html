@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Preview: chiều rộng tối thiểu</title>
+<style>
+body{font-family:"Segoe UI",sans-serif;background:#f3f4f2;margin:24px;color:#1d2b24}
+h1{font-size:20px} .note{max-width:900px;color:#51605a;font-size:13px;line-height:1.6}
+.opt{margin:26px 0;padding:16px;background:#fff;border:2px solid #cfd8d2;border-radius:10px}
+.opt.rec{border-color:#1b7f4b}
+.opt h2{font-size:16px;margin:0 0 6px} .tag{background:#1b7f4b;color:#fff;border-radius:10px;padding:1px 9px;font-size:12px;margin-left:8px}
+.win{border:1px solid #888;background:#eef0ee;margin-top:10px;padding:8px;box-sizing:border-box;position:relative;height:210px}
+.list{position:absolute;left:8px;top:30px;bottom:50px;width:150px;background:#fff;border:1px solid #bbb;font-size:11px;padding:3px}
+.pane{position:absolute;top:30px;bottom:50px;background:#fff;border:1px solid #bbb;font-size:11px;padding:3px}
+.pane i{position:absolute;left:14%;top:30%;width:50%;height:36%;border:2px solid #2a6fd1;background:#e6eefb}
+.call{position:absolute;left:10%;top:62%;background:#fff;border:2px solid #2a6fd1;font-size:10px;padding:2px 4px;white-space:nowrap}
+.btns{position:absolute;right:8px;bottom:8px;font-size:11px}.btns b{display:inline-block;border:1px solid #999;padding:3px 10px;margin-left:4px;background:#fff}
+.ok{color:#1b7f4b}.ng{color:#c0392b}
+ul{font-size:13px;line-height:1.6;margin:8px 0 0 18px;padding:0}
+</style></head><body>
+<h1>Preview: chiều rộng tối thiểu của cửa sổ (chiều cao giữ nguyên 550)</h1>
+<p class="note">Hiện tối thiểu là 760. Ở độ rộng đó mỗi khung Cũ/Mới chỉ còn ~290 px, form bị thu nhỏ và khung chú thích đè lên control. Hình dưới vẽ theo tỉ lệ 1:2 so với kích thước thật (số px ghi bên dưới là kích thước thật). Màn hình laptop 1366 px hay 1920 px ở 125% đều còn khoảng 1092 / 1536 px khả dụng.</p>
+
+<div class="opt"><h2>A. Tối thiểu 900 px</h2>
+<div class="win" style="width:450px"><div class="list"></div><div class="pane" style="left:166px;width:130px">A · Cũ<i></i><span class="call">Control sửa</span></div><div class="pane" style="left:302px;width:130px">B · Mới<i></i><span class="call">Control sửa</span></div><div class="btns"><b>‹ Trước</b><b>Sau ›</b><b>Đóng</b></div></div>
+<ul><li>Mỗi khung form ~330 px: <span class="ng">vẫn còn đè nhẹ khi form cao và có nhiều control sát nhau</span></li><li class="ok">Vừa mọi màn hình, kể cả laptop 1366 ở 150%</li></ul></div>
+
+<div class="opt rec"><h2>B. Tối thiểu 1040 px <span class="tag">đề xuất</span></h2>
+<div class="win" style="width:520px"><div class="list"></div><div class="pane" style="left:166px;width:166px">A · Cũ<i></i><span class="call">Control sửa</span></div><div class="pane" style="left:338px;width:166px">B · Mới<i></i><span class="call">Control sửa</span></div><div class="btns"><b>‹ Trước</b><b>Sau ›</b><b>Đóng</b></div></div>
+<ul><li class="ok">Mỗi khung form ~400 px, gần bằng kích thước form trong ảnh bạn gửi (432 pt): chú thích không còn che control</li><li class="ok">Vừa laptop 1366 ở 125% (khả dụng ~1092 px)</li><li class="ng">Ở 150% trên màn 1366 (khả dụng ~910 px) cửa sổ sẽ rộng hơn màn hình, phải kéo ngang</li></ul></div>
+
+<div class="opt"><h2>C. Tối thiểu 1180 px</h2>
+<div class="win" style="width:590px"><div class="list"></div><div class="pane" style="left:166px;width:200px">A · Cũ<i></i><span class="call">Control sửa</span></div><div class="pane" style="left:372px;width:200px">B · Mới<i></i><span class="call">Control sửa</span></div><div class="btns"><b>‹ Trước</b><b>Sau ›</b><b>Đóng</b></div></div>
+<ul><li class="ok">Mỗi khung ~470 px: rộng rãi nhất, form to hơn</li><li class="ng">Không vừa laptop 1366 ở 125% trở lên (khả dụng ~1092 px)</li></ul></div>
+
+<p class="note"><b>Ghi chú áp dụng chung:</b> chỉ đặt chiều rộng tối thiểu cho Preview Excel/UserForm (và Word nếu bạn muốn, Word hiện vẫn dùng được ở 760). Chiều cao tối thiểu giữ 550. Nếu màn hình nhỏ hơn mức tối thiểu thì cửa sổ vẫn mở, tự thu về chiều rộng màn hình.</p>
+</body></html>

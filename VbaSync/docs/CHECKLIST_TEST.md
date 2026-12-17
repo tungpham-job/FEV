@@ -571,3 +571,7 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - Excel/UserForm: 17 kiểm tra 0 lỗi (ô: 3 kiểu bật; UserForm: 3 kiểu bật; Định dạng và Đối tượng/thẻ: Hợp nhất và Chỉ khác biệt mờ)
 - Hồi quy `t_mix` (8 nhóm Word) 18 kiểm tra 0 lỗi ở cả hai tone; `t_b` 10 kiểm tra (bản đồ khác biệt, ảnh, bình luận) 0 lỗi
 - Chưa kiểm chứng: màn hình thật và DPI 125–150%, `.dvb` thật, file Word do Word tạo (nhiều kiểu danh sách Nhật, bảng gộp ô), ẩn hàng/cột giống nhau ở Excel
+
+## Checklist v1.57.1 (Preview rộng tối thiểu 1040)
+- [ ] Kéo thu nhỏ mọi Preview (Word, Excel, UserForm): không nhỏ hơn 1040 px rộng; chú thích Control sửa không che control ở UserForm
+- [ ] Màn hình hẹp (laptop 125%): cửa sổ vẫn mở được, nút Đóng/Sau thấy đủ
