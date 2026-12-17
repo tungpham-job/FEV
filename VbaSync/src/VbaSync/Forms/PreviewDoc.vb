@@ -144,7 +144,7 @@ Namespace Forms
         End Property
 
         Private Function UseMerge(it As PvDocItem) As Boolean
-            Return _merge AndAlso Not (CardMode OrElse FormatMode OrElse ObjectMode OrElse it.IsPage)
+            Return _merge AndAlso Not (FormatMode OrElse ObjectMode OrElse it.IsPage)
         End Function
 
         ''' <summary>Hệ số zoom (v1.55.0): mọi toạ độ bố cục tính theo đơn vị logic, khi vẽ nhân hệ số này (chữ vẽ bằng DrawString nên co giãn đúng).</summary>
@@ -479,8 +479,26 @@ Namespace Forms
             Return cy + Math.Max(lh, 14)
         End Function
 
+        ''' <summary>Dãy chữ nội dung của một bình luận ở kiểu Hợp nhất (v1.58.0): bỏ phần "[tác giả] " ở đầu vì tác giả vẽ riêng thành dòng tiêu đề.</summary>
+        Private Shared Function CardRuns(r As DiffRow) As List(Of MergeRun)
+            Dim left As Integer = CardSkip(If(r.NewNo > 0, r.NewText, r.OldText))
+            Dim res As New List(Of MergeRun)()
+            For Each m As MergeRun In MergeRuns(r)
+                If left <= 0 Then
+                    res.Add(m)
+                ElseIf m.Text.Length <= left Then
+                    left -= m.Text.Length
+                Else
+                    res.Add(New MergeRun With {.Text = m.Text.Substring(left), .Kind = m.Kind})
+                    left = 0
+                End If
+            Next
+            Return res
+        End Function
+
         Private Function MergeHeight(g As Graphics, it As PvDocItem) As Integer
             Dim r As DiffRow = it.Row
+            If CardMode Then Return CInt(Math.Ceiling(FlowMerge(g, CardRuns(r), 0, 0, MergeW(), False))) + 18 + If(HasAnchor(it), 16, 0)
             If it.IsTable Then
                 Dim cells As List(Of List(Of MergeRun)) = SplitCells(MergeRuns(r))
                 Dim cw As Integer = Math.Max(30, MergeW() \ Math.Max(1, cells.Count) - 8)
@@ -520,7 +538,24 @@ Namespace Forms
                 g.DrawString(If(r.NewNo > 0, it.LabelNew, it.LabelOld), _small, br, 8, y + PadY + 1)
             End Using
             Dim tx As Integer = Gutter
-            If it.IsTable Then
+            If CardMode Then
+                Dim craw As String = If(r.NewNo > 0, r.NewText, r.OldText)
+                Using br As New SolidBrush(Palette.Word)
+                    g.DrawString(CardAuthor(craw), _bold, br, tx, y + PadY)
+                End Using
+                Dim cby As Integer = y + PadY + 18
+                Dim cpos As String = "", ctxt As String = ""
+                If AnchorOf(If(r.NewNo > 0, it.ExtraNew, it.ExtraOld), cpos, ctxt) Then
+                    Dim ccap As String = If(ctxt.Length > 0, ChrW(&H201C) & ctxt & ChrW(&H201D), "") & If(cpos.Length > 0, If(ctxt.Length > 0, "  ·  ", "") & cpos, "")
+                    Using br As New SolidBrush(Palette.Muted)
+                        g.DrawString(ccap, _small, br, New RectangleF(tx, cby, MergeW(), 14), _sfLine)
+                    End Using
+                    cby += 16
+                ElseIf HasAnchor(it) Then
+                    cby += 16
+                End If
+                FlowMerge(g, CardRuns(r), tx, cby, MergeW(), True)
+            ElseIf it.IsTable Then
                 Dim cells As List(Of List(Of MergeRun)) = SplitCells(MergeRuns(r))
                 Dim n As Integer = Math.Max(1, cells.Count)
                 Dim cw As Integer = Math.Max(30, MergeW() \ n)
@@ -1208,7 +1243,7 @@ Namespace Forms
 
             Dim top As Panel = TopBar
             ' Ô chọn kiểu xem (v1.57.0) thay ô "Ẩn phần giống nhau": A | B = đủ nội dung, Hợp nhất = một cột, Chỉ khác biệt = ẩn đoạn giống nhau (mặc định như trước)
-            _canMerge = Not (cards OrElse formatText OrElse objects)
+            _canMerge = Not (formatText OrElse objects)
             _mode = New PvViewMode()
             _mode.SelectedIndex = PvViewMode.ModeDiffOnly
             _mode.SetModeEnabled(PvViewMode.ModeMerged, _canMerge, If(_canMerge, "", Loc.T("Nhóm này chưa có kiểu Hợp nhất")))

@@ -385,8 +385,8 @@ Namespace Forms
                 opt.Controls.Add(_chkAddr)
             End If
             ' Ô chọn kiểu xem dùng chung (v1.57.0) thay ô "Chồng lớp": A | B, Hợp nhất (UserForm: chồng lớp; ô Excel: một lưới, "cũ → mới"), Chỉ khác biệt (làm mờ phần giống)
-            _canMerge = (_kind = 1 AndAlso Not _cellFmt) OrElse _kind = 2 OrElse _kind = 4
-            _canDim = (_kind = 1 AndAlso Not _cellFmt) OrElse _kind = 2
+            _canMerge = (_kind = 1 AndAlso Not _cellFmt) OrElse _kind = 2 OrElse _kind = 3 OrElse _kind = 4 OrElse _kind = 5
+            _canDim = (_kind = 1 AndAlso Not _cellFmt) OrElse _kind = 2 OrElse _kind = 3 OrElse _kind = 5
             _viewMode = New PvViewMode()
             _viewMode.SetModeEnabled(PvViewMode.ModeMerged, _canMerge, If(_canMerge, "", Loc.T("Nhóm này chưa có kiểu Hợp nhất")))
             _viewMode.SetModeEnabled(PvViewMode.ModeDiffOnly, _canDim, If(_canDim, "", Loc.T("Nhóm này chưa có kiểu Chỉ khác biệt")))
@@ -525,6 +525,10 @@ Namespace Forms
                     Else
                         Dim g As New PvCellGrid() With {.Dock = DockStyle.Fill, .IsOld = isOld}
                         If isOld Then _gridA = g Else _gridB = g
+                        AddHandler g.FoldOpened, Sub(isRow As Boolean, first As Integer, last As Integer)
+                                                     _gridA.Expand(isRow, first, last)
+                                                     _gridB.Expand(isRow, first, last)
+                                                 End Sub
                         body = Hosted(g, isOld)
                     End If
                 Case 3
@@ -635,6 +639,23 @@ Namespace Forms
                 PaneOf(_gridB).Visible = Not ov
                 Dim tb1 As TableLayoutPanel = TryCast(PaneOf(_gridA).Parent, TableLayoutPanel)
                 If tb1 IsNot Nothing Then tb1.SetColumnSpan(PaneOf(_gridA), If(ov, 2, 1))
+                If Not _loading Then ShowCurrent()
+                Return
+            End If
+            If _kind = 3 Then
+                ' Định dạng (v1.58.0): Hợp nhất = một lưới vẽ theo bên Mới, ô khác bên Cũ có khung xanh; Chỉ khác biệt = làm mờ ô giống
+                _fgA.Merged = ov : _fgA.DimSame = dm : _fgB.DimSame = dm
+                PaneOf(_fgB).Visible = Not ov
+                Dim tb3 As TableLayoutPanel = TryCast(PaneOf(_fgA).Parent, TableLayoutPanel)
+                If tb3 IsNot Nothing Then tb3.SetColumnSpan(PaneOf(_fgA), If(ov, 2, 1))
+                If Not _loading Then ShowCurrent()
+                Return
+            End If
+            If _kind = 5 Then
+                ' Tên vùng, danh sách sheet (v1.58.0): Hợp nhất = một thẻ gộp, Chỉ khác biệt = ẩn mục giống
+                PaneOf(_cvB).Visible = Not ov
+                Dim tb5 As TableLayoutPanel = TryCast(PaneOf(_cvA).Parent, TableLayoutPanel)
+                If tb5 IsNot Nothing Then tb5.SetColumnSpan(PaneOf(_cvA), If(ov, 2, 1))
                 If Not _loading Then ShowCurrent()
                 Return
             End If
@@ -849,7 +870,17 @@ Namespace Forms
                     pr.Key.Text = "fx  " & If(fcv Is Nothing, "", If(fcv.Formula.Length > 0, fcv.Formula, fcv.Value))
                 Next
             End If
+            Dim keys As New SortedSet(Of Long)
+            For Each br As DiffRow In CurRows()
+                Dim bc, brw As Integer
+                Dim bi As PvCell = Nothing
+                If br.OldNo > 0 AndAlso TryCell(If(br.OldText, ""), bc, brw, bi) Then keys.Add(CellKey(bc, brw))
+                If br.NewNo > 0 AndAlso TryCell(If(br.NewText, ""), bc, brw, bi) Then keys.Add(CellKey(bc, brw))
+            Next
+            Dim foldOn As Boolean = IsDimOnly() AndAlso Not _cellFmt
             For Each g As PvCellGrid In If(_cellFmt, New PvCellGrid() {}, New PvCellGrid() {_gridA, _gridB})
+                g.ResetExpand()
+                g.Fold = foldOn : g.Changed = keys : g.Ctx = Math.Max(1, Math.Min(5, AppSettings.Current.ContextLines))
                 g.C0 = c0 : g.R0 = r0 : g.Cols = 5 : g.Rows = 9
                 g.FocusCol = c : g.FocusRow = rw
                 g.Own = If(g.IsOld, _cellsA, _cellsB)
@@ -862,13 +893,6 @@ Namespace Forms
 
             SetCols(_list, "Ô", "Cũ", "Mới", "Loại")
             _list.Items.Clear()
-            Dim keys As New SortedSet(Of Long)
-            For Each br As DiffRow In CurRows()
-                Dim bc, brw As Integer
-                Dim bi As PvCell = Nothing
-                If br.OldNo > 0 AndAlso TryCell(If(br.OldText, ""), bc, brw, bi) Then keys.Add(CellKey(bc, brw))
-                If br.NewNo > 0 AndAlso TryCell(If(br.NewText, ""), bc, brw, bi) Then keys.Add(CellKey(bc, brw))
-            Next
             For Each k As Long In keys
                 Dim kc As Integer = CInt(k Mod 100000L)
                 Dim kr As Integer = CInt(k \ 100000L)
@@ -881,7 +905,7 @@ Namespace Forms
                 _list.Items.Add(New ListViewItem(New String() {ColName(kc) & kr, CellText(a), CellText(b), Loc.T(kind)}))
             Next
             FitCols(_list, 1, 4, 4, 1)
-            _note.Text = Loc.T("Giá trị tính sẵn lưu trong file; Preview không tính lại công thức") & If(_cellFmt, vbLf & Loc.T("{b1}Ô sửa  {b2}Ô thêm  {b3}Ô xóa  {or}Viền cam: ô đang xem"), "") & NoteExtra()
+            _note.Text = Loc.T("Giá trị tính sẵn lưu trong file; Preview không tính lại công thức") & If(foldOn, vbLf & Loc.T("Chỉ khác biệt: hàng và cột giống nhau được gập lại, bấm thanh gạch chéo để mở"), "") & If(_cellFmt, vbLf & Loc.T("{b1}Ô sửa  {b2}Ô thêm  {b3}Ô xóa  {or}Viền cam: ô đang xem"), "") & NoteExtra()
         End Sub
 
         Private Const BottomBaseH As Integer = 44
@@ -1226,15 +1250,20 @@ Namespace Forms
             Next
             Dim c0 As Integer = Math.Max(1, fc1 - 1)
             Dim r0 As Integer = Math.Max(1, fr1 - 2)
+            Dim ov3 As Boolean = _kind = 3 AndAlso IsMerged()
+            _fgA.Merged = ov3
             For Each g As PvFmtGrid In {_fgA, _fgB}
-                g.Own = If(g.IsOld, _fmtA, _fmtB)
-                g.Other = If(g.IsOld, _fmtB, _fmtA)
+                ' Hợp nhất (v1.58.0): lưới A vẽ dữ liệu bên Mới, bên Cũ là "bên kia" để đánh dấu ô khác
+                Dim useOld As Boolean = (g Is _fgA) AndAlso Not ov3
+                g.IsOld = useOld
+                g.Own = If(useOld, _fmtA, _fmtB)
+                g.Other = If(useOld, _fmtB, _fmtA)
                 g.C0 = c0 : g.R0 = r0 : g.Cols = 5 : g.Rows = 8
-                g.Values = If(g.IsOld, _valA, _valB)
+                g.Values = If(useOld, _valA, _valB)
                 g.ShowAddress = _chkAddr IsNot Nothing AndAlso _chkAddr.Checked
-                g.Cond = If(g.IsOld, _condA, _condB)
+                g.Cond = If(useOld, _condA, _condB)
                 g.ShowProtect = _chkProt IsNot Nothing AndAlso _chkProt.Checked
-                g.Extras = If(g.IsOld, _exA, _exB)
+                g.Extras = If(useOld, _exA, _exB)
                 g.ShowInvalid = _chkInvalid IsNot Nothing AndAlso _chkInvalid.Checked
                 g.ShowCf = _chkCf IsNot Nothing AndAlso _chkCf.Checked
                 g.ShowAllNotes = _chkNotes IsNot Nothing AndAlso _chkNotes.Checked
@@ -1243,7 +1272,7 @@ Namespace Forms
                 g.Invalidate()
             Next
             Dim addr As String = PvSheetFmt.ColName(fc1) & fr1 & If(fc2 <> fc1 OrElse fr2 <> fr1, ":" & PvSheetFmt.ColName(fc2) & fr2, "")
-            _capA.Text = Loc.T("A · Cũ") & " — " & addr
+            _capA.Text = If(ov3, Loc.T("Hợp nhất") & " — " & addr & " (" & Loc.T("vẽ theo bên Mới, góc và khung xanh: khác bên Cũ") & ")", Loc.T("A · Cũ") & " — " & addr)
             _capB.Text = Loc.T("B · Mới") & " — " & addr
             FillPieceTable(rows)
             _note.Text = If(_valA IsNot Nothing, Loc.T("Chữ trong ô là giá trị đã lưu, áp định dạng số; không tính lại công thức"), Loc.T("Chữ trong ô là địa chỉ ô")) & vbLf & Loc.T("{tri}Góc xanh dương: khác bên kia  {or}Viền cam: vùng đang xem")
@@ -1376,11 +1405,13 @@ Namespace Forms
             _cvA.Visible = cardOn : _cvB.Visible = cardOn
             If _viewMode Is Nothing OrElse (_kind <> 2 AndAlso _kind <> 4) Then Return
             If cardOn Then
-                _viewMode.SetModeEnabled(PvViewMode.ModeMerged, False)
-                _viewMode.SetModeEnabled(PvViewMode.ModeDiffOnly, False)
-                PaneOf(_scB).Visible = True
+                ' Dòng dạng thẻ (v1.58.0): có Hợp nhất (một thẻ gộp) và Chỉ khác biệt (ẩn mục giống)
+                _viewMode.SetModeEnabled(PvViewMode.ModeMerged, True)
+                _viewMode.SetModeEnabled(PvViewMode.ModeDiffOnly, True)
+                Dim ovc As Boolean = IsMerged()
+                PaneOf(_scB).Visible = Not ovc
                 Dim tb As TableLayoutPanel = TryCast(PaneOf(_scA).Parent, TableLayoutPanel)
-                If tb IsNot Nothing Then tb.SetColumnSpan(PaneOf(_scA), 1)
+                If tb IsNot Nothing Then tb.SetColumnSpan(PaneOf(_scA), If(ovc, 2, 1))
             Else
                 _viewMode.SetModeEnabled(PvViewMode.ModeMerged, _canMerge)
                 _viewMode.SetModeEnabled(PvViewMode.ModeDiffOnly, _canDim)
@@ -1388,13 +1419,28 @@ Namespace Forms
             End If
         End Sub
 
-        Private Sub ShowCardPair(ca As PvCard, cb As PvCard)
-            PvCardBuilder.Compare(ca, cb)
-            _cvA.Card = ca : _cvB.Card = cb
+        ''' <summary>Đưa hai thẻ đã so sánh lên khung theo kiểu xem đang chọn (v1.58.0): A | B, Hợp nhất (một thẻ gộp, khung B ẩn) hoặc Chỉ khác biệt (chỉ mục có khác biệt).</summary>
+        Private Sub ApplyCardView(ca As PvCard, cb As PvCard)
+            Dim ov As Boolean = IsMerged()
+            Dim dm As Boolean = IsDimOnly()
+            _cvA.Merged = ov : _cvB.Merged = False
+            If ov Then
+                _cvA.Card = PvCardBuilder.MergePair(ca, cb)
+                _cvB.Card = Nothing
+                _capA.Text = Loc.T("Hợp nhất") & " (" & Loc.T("Cũ") & " → " & Loc.T("Mới") & ")"
+            Else
+                _cvA.Card = If(dm, PvCardBuilder.OnlyChanged(ca), ca)
+                _cvB.Card = If(dm, PvCardBuilder.OnlyChanged(cb), cb)
+                _capA.Text = Loc.T("A · Cũ")
+                _capB.Text = Loc.T("B · Mới")
+            End If
             _cvA.AutoScrollPosition = New Point(0, 0) : _cvB.AutoScrollPosition = New Point(0, 0)
             _cvA.Invalidate() : _cvB.Invalidate()
-            _capA.Text = Loc.T("A · Cũ")
-            _capB.Text = Loc.T("B · Mới")
+        End Sub
+
+        Private Sub ShowCardPair(ca As PvCard, cb As PvCard)
+            PvCardBuilder.Compare(ca, cb)
+            ApplyCardView(ca, cb)
             SetCols(_list, "Thành phần", "Cũ", "Mới")
             _list.Items.Clear()
             Dim keys As New List(Of String)
@@ -1477,10 +1523,7 @@ Namespace Forms
                     ca.Tabs = ca.Tabs.Where(Function(x) x.State <> 0).ToList()
                     cb.Tabs = cb.Tabs.Where(Function(x) x.State <> 0).ToList()
                 End If
-                _cvA.Card = ca : _cvB.Card = cb
-                _cvA.Invalidate() : _cvB.Invalidate()
-                _capA.Text = Loc.T("A · Cũ")
-                _capB.Text = Loc.T("B · Mới")
+                ApplyCardView(ca, cb)
                 SetCols(_list, "Sheet", "Cũ", "Mới")
                 _list.Items.Clear()
                 Dim none As String = Loc.T("(không có)")
@@ -1675,15 +1718,115 @@ Namespace Forms
             Return s
         End Function
 
+        ' ---------- Gập hàng/cột giống nhau (v1.58.1, kiểu Chỉ khác biệt) ----------
+        ''' <summary>Bật: chỉ hiện hàng/cột có ô khác (Changed) kèm Ctx hàng/cột xung quanh; đoạn giống nhau ở giữa gập thành thanh, bấm để mở.</summary>
+        Public Fold As Boolean
+        Public Changed As ISet(Of Long)
+        Public Ctx As Integer = 2
+        Private ReadOnly _expRows As New HashSet(Of Integer)
+        Private ReadOnly _expCols As New HashSet(Of Integer)
+        Private ReadOnly _hits As New List(Of FoldHit)
+        Public Event FoldOpened(isRow As Boolean, first As Integer, last As Integer)
+
+        Private NotInheritable Class FoldHit
+            Public Rc As Rectangle
+            Public IsRow As Boolean
+            Public First As Integer
+            Public Last As Integer
+        End Class
+
+        Private NotInheritable Class Ent
+            Public N1 As Integer
+            Public N2 As Integer
+            Public IsGap As Boolean
+        End Class
+
+        Public Sub ResetExpand()
+            _expRows.Clear()
+            _expCols.Clear()
+        End Sub
+
+        Public Sub Expand(isRow As Boolean, first As Integer, last As Integer)
+            Dim s As HashSet(Of Integer) = If(isRow, _expRows, _expCols)
+            For i As Integer = first To Math.Min(last, first + 300)
+                s.Add(i)
+            Next
+            Invalidate()
+        End Sub
+
+        Private Function BuildEntries(isRow As Boolean) As List(Of Ent)
+            Dim res As New List(Of Ent)()
+            If Not Fold OrElse Changed Is Nothing OrElse Changed.Count = 0 Then
+                Dim n As Integer = If(isRow, Rows, Cols)
+                Dim st As Integer = If(isRow, R0, C0)
+                For i As Integer = 0 To n - 1
+                    res.Add(New Ent With {.N1 = st + i, .N2 = st + i})
+                Next
+                Return res
+            End If
+            Dim want As New SortedSet(Of Integer)()
+            For Each k As Long In Changed
+                Dim v As Integer = If(isRow, CInt(k \ 100000L), CInt(k Mod 100000L))
+                For d As Integer = -Ctx To Ctx
+                    If v + d >= 1 Then want.Add(v + d)
+                Next
+            Next
+            want.UnionWith(If(isRow, _expRows, _expCols))
+            Dim cap As Integer = If(isRow, 40, 12) + If(isRow, _expRows.Count, _expCols.Count)
+            Dim prev As Integer = 0
+            Dim shown As Integer = 0
+            For Each v As Integer In want
+                If prev > 0 AndAlso v - prev > 1 Then
+                    If v - prev = 2 Then
+                        res.Add(New Ent With {.N1 = prev + 1, .N2 = prev + 1})
+                    Else
+                        res.Add(New Ent With {.N1 = prev + 1, .N2 = v - 1, .IsGap = True})
+                    End If
+                End If
+                res.Add(New Ent With {.N1 = v, .N2 = v})
+                prev = v
+                shown += 1
+                If shown >= cap Then Exit For
+            Next
+            Return res
+        End Function
+
+        Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
+            MyBase.OnMouseDown(e)
+            For Each h As FoldHit In _hits
+                If h.Rc.Contains(e.Location) Then
+                    RaiseEvent FoldOpened(h.IsRow, h.First, h.Last)
+                    Return
+                End If
+            Next
+        End Sub
+
+        Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
+            MyBase.OnMouseMove(e)
+            Dim over As Boolean = _hits.Any(Function(h) h.Rc.Contains(e.Location))
+            Cursor = If(over, Cursors.Hand, Cursors.Default)
+        End Sub
+
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g As Graphics = e.Graphics
             g.Clear(Palette.Surface)
+            _hits.Clear()
             If Own Is Nothing Then Return
             Using f As New Font(AppSettings.Current.FontName, 9.0F * UserZoom)
                 Dim fh As Integer = CInt(24 * UserZoom)
                 Dim rowH As Integer = CInt(22 * UserZoom)
+                Dim gapH As Integer = CInt(18 * UserZoom)
+                Dim gapW As Integer = CInt(34 * UserZoom)
                 Dim hdrW As Integer = CInt(36 * UserZoom)
-                Dim colW As Integer = Math.Max(CInt(70 * UserZoom), (Width - hdrW - 2) \ Cols)
+                Dim rowsE As List(Of Ent) = BuildEntries(True)
+                Dim colsE As List(Of Ent) = BuildEntries(False)
+                Dim nReal As Integer = Math.Max(1, colsE.Where(Function(x) Not x.IsGap).Count())
+                Dim nGap As Integer = colsE.Where(Function(x) x.IsGap).Count()
+                Dim colW As Integer = Math.Max(CInt(If(Fold, 40, 70) * UserZoom), (Width - hdrW - 2 - nGap * gapW) \ nReal)
+                Dim xs(colsE.Count) As Integer
+                For i As Integer = 0 To colsE.Count - 1
+                    xs(i + 1) = xs(i) + If(colsE(i).IsGap, gapW, colW)
+                Next
                 Dim k0 As Long = CLng(FocusRow) * 100000L + FocusCol
                 Dim fc As PvCell = Nothing
                 Own.TryGetValue(k0, fc)
@@ -1694,71 +1837,102 @@ Namespace Forms
                 TextRenderer.DrawText(g, "fx  " & If(fc Is Nothing, "", If(fc.Formula.Length > 0, fc.Formula, fc.Value)), f, New Rectangle(6, 0, Width - 8, fh), Palette.Ink,
                                       TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
                 Dim y0 As Integer = fh + 4
-                Using grid As New Pen(Palette.Line)
-                    ' tiêu đề cột
-                    For ci As Integer = 0 To Cols - 1
-                        Dim r As New Rectangle(hdrW + ci * colW, y0, colW, rowH)
-                        Using b As New SolidBrush(Palette.Bg)
-                            g.FillRectangle(b, r)
-                        End Using
-                        g.DrawRectangle(grid, r)
-                        TextRenderer.DrawText(g, ColName(C0 + ci), f, r, Palette.Muted, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
-                    Next
-                    For ri As Integer = 0 To Rows - 1
-                        Dim hr As New Rectangle(0, y0 + rowH * (ri + 1), hdrW, rowH)
-                        Using b As New SolidBrush(Palette.Bg)
-                            g.FillRectangle(b, hr)
-                        End Using
-                        g.DrawRectangle(grid, hr)
-                        TextRenderer.DrawText(g, (R0 + ri).ToString(), f, hr, Palette.Muted, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
-                        For ci As Integer = 0 To Cols - 1
-                            Dim r As New Rectangle(hdrW + ci * colW, y0 + rowH * (ri + 1), colW, rowH)
-                            Dim key As Long = CLng(R0 + ri) * 100000L + (C0 + ci)
-                            Dim a As PvCell = Nothing
-                            Dim o As PvCell = Nothing
-                            Own.TryGetValue(key, a)
-                            Other.TryGetValue(key, o)
-                            Dim state As Integer = 0
-                            If a IsNot Nothing AndAlso o IsNot Nothing Then
-                                If a.Value <> o.Value OrElse a.Formula <> o.Formula Then state = 1
-                            ElseIf a IsNot Nothing Then
-                                ' chỉ có ở bên này: bên Cũ là ô bị xóa (đỏ), bên Mới là ô thêm (lục); ô trống bên này không tô
-                                state = If(IsOld, 3, 2)
-                            ElseIf Merged AndAlso o IsNot Nothing Then
-                                state = 2 ' Hợp nhất: ô chỉ có ở bên Mới
-                            End If
-                            Dim col As Color = StateColor(state)
-                            If state <> 0 Then
-                                Using b As New SolidBrush(Color.FromArgb(40, col))
+                Dim totalW As Integer = xs(colsE.Count)
+                Dim yEnd As Integer = y0 + rowH
+                For Each re As Ent In rowsE
+                    yEnd += If(re.IsGap, gapH, rowH)
+                Next
+                Using gapBr As New Drawing2D.HatchBrush(Drawing2D.HatchStyle.LightUpwardDiagonal, Palette.Line, Palette.Bg)
+                    Using grid As New Pen(Palette.Line)
+                        ' tiêu đề cột
+                        For ci As Integer = 0 To colsE.Count - 1
+                            Dim ce As Ent = colsE(ci)
+                            Dim r As New Rectangle(hdrW + xs(ci), y0, xs(ci + 1) - xs(ci), rowH)
+                            If ce.IsGap Then
+                                g.FillRectangle(gapBr, hdrW + xs(ci), y0, r.Width, yEnd - y0)
+                                g.DrawRectangle(grid, hdrW + xs(ci), y0, r.Width, yEnd - y0)
+                                TextRenderer.DrawText(g, ChrW(&H22EF) & (ce.N2 - ce.N1 + 1), f, r, Palette.Muted, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+                                _hits.Add(New FoldHit With {.Rc = New Rectangle(hdrW + xs(ci), y0, r.Width, yEnd - y0), .IsRow = False, .First = ce.N1, .Last = ce.N2})
+                            Else
+                                Using b As New SolidBrush(Palette.Bg)
                                     g.FillRectangle(b, r)
                                 End Using
-                            End If
-                            g.DrawRectangle(grid, r)
-                            Dim shown As PvCell = If(a IsNot Nothing, a, If(Merged, o, Nothing))
-                            If shown IsNot Nothing Then
-                                Dim t As String = CellText(shown)
-                                If Merged AndAlso state = 1 AndAlso o IsNot Nothing Then t = CellText(a) & "  →  " & CellText(o)
-                                Dim ink As Color = If(DimSame AndAlso state = 0, Palette.DisabledFore, Palette.Ink)
-                                TextRenderer.DrawText(g, t, f, New Rectangle(r.X + 3, r.Y, r.Width - 6, r.Height), ink,
-                                                      TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
-                            End If
-                            If state <> 0 Then
-                                Using p As New Pen(col, 2)
-                                    g.DrawRectangle(p, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2)
-                                End Using
-                            End If
-                            If C0 + ci = FocusCol AndAlso R0 + ri = FocusRow Then
-                                Using p As New Pen(Palette.Ink, 1)
-                                    p.DashStyle = Drawing2D.DashStyle.Dot
-                                    g.DrawRectangle(p, r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6)
-                                End Using
+                                g.DrawRectangle(grid, r)
+                                TextRenderer.DrawText(g, ColName(ce.N1), f, r, Palette.Muted, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
                             End If
                         Next
-                    Next
+                        Dim y As Integer = y0 + rowH
+                        For Each re As Ent In rowsE
+                            If re.IsGap Then
+                                Dim gr As New Rectangle(0, y, hdrW + totalW, gapH)
+                                g.FillRectangle(gapBr, gr)
+                                g.DrawRectangle(grid, gr)
+                                Using bb As New SolidBrush(Color.FromArgb(200, Palette.Surface))
+                                    Dim lab As String = ChrW(&H22EF) & " " & (re.N2 - re.N1 + 1) & " " & Loc.T("hàng giống nhau") & " (" & Loc.T("bấm để mở") & ")"
+                                    Dim tw As Size = TextRenderer.MeasureText(g, lab, f)
+                                    g.FillRectangle(bb, hdrW + totalW \ 2 - tw.Width \ 2 - 6, y + 1, tw.Width + 12, gapH - 2)
+                                End Using
+                                TextRenderer.DrawText(g, ChrW(&H22EF) & " " & (re.N2 - re.N1 + 1) & " " & Loc.T("hàng giống nhau") & " (" & Loc.T("bấm để mở") & ")", f, New Rectangle(hdrW, y, totalW, gapH), Palette.Muted, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+                                _hits.Add(New FoldHit With {.Rc = gr, .IsRow = True, .First = re.N1, .Last = re.N2})
+                                y += gapH
+                                Continue For
+                            End If
+                            Dim hr As New Rectangle(0, y, hdrW, rowH)
+                            Using b As New SolidBrush(Palette.Bg)
+                                g.FillRectangle(b, hr)
+                            End Using
+                            g.DrawRectangle(grid, hr)
+                            TextRenderer.DrawText(g, re.N1.ToString(), f, hr, Palette.Muted, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+                            For ci As Integer = 0 To colsE.Count - 1
+                                If colsE(ci).IsGap Then Continue For
+                                Dim r As New Rectangle(hdrW + xs(ci), y, xs(ci + 1) - xs(ci), rowH)
+                                Dim key As Long = CLng(re.N1) * 100000L + colsE(ci).N1
+                                Dim a As PvCell = Nothing
+                                Dim o As PvCell = Nothing
+                                Own.TryGetValue(key, a)
+                                Other.TryGetValue(key, o)
+                                Dim state As Integer = 0
+                                If a IsNot Nothing AndAlso o IsNot Nothing Then
+                                    If a.Value <> o.Value OrElse a.Formula <> o.Formula Then state = 1
+                                ElseIf a IsNot Nothing Then
+                                    ' chỉ có ở bên này: bên Cũ là ô bị xóa (đỏ), bên Mới là ô thêm (lục); ô trống bên này không tô
+                                    state = If(IsOld, 3, 2)
+                                ElseIf Merged AndAlso o IsNot Nothing Then
+                                    state = 2 ' Hợp nhất: ô chỉ có ở bên Mới
+                                End If
+                                Dim col As Color = StateColor(state)
+                                If state <> 0 Then
+                                    Using b As New SolidBrush(Color.FromArgb(40, col))
+                                        g.FillRectangle(b, r)
+                                    End Using
+                                End If
+                                g.DrawRectangle(grid, r)
+                                Dim shown As PvCell = If(a IsNot Nothing, a, If(Merged, o, Nothing))
+                                If shown IsNot Nothing Then
+                                    Dim t As String = CellText(shown)
+                                    If Merged AndAlso state = 1 AndAlso o IsNot Nothing Then t = CellText(a) & "  →  " & CellText(o)
+                                    Dim ink As Color = If(DimSame AndAlso state = 0, Palette.DisabledFore, Palette.Ink)
+                                    TextRenderer.DrawText(g, t, f, New Rectangle(r.X + 3, r.Y, r.Width - 6, r.Height), ink,
+                                                          TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
+                                End If
+                                If state <> 0 Then
+                                    Using p As New Pen(col, 2)
+                                        g.DrawRectangle(p, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2)
+                                    End Using
+                                End If
+                                If colsE(ci).N1 = FocusCol AndAlso re.N1 = FocusRow Then
+                                    Using p As New Pen(Palette.Ink, 1)
+                                        p.DashStyle = Drawing2D.DashStyle.Dot
+                                        g.DrawRectangle(p, r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6)
+                                    End Using
+                                End If
+                            Next
+                            y += rowH
+                        Next
+                    End Using
                 End Using
             End Using
         End Sub
-
         Private Function CellText(c As PvCell) As String
             Return If(ShowFormula AndAlso c.Formula.Length > 0, c.Formula, Disp(c.Value))
         End Function

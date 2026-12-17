@@ -450,6 +450,9 @@ Namespace Forms
         Inherits Control
 
         Public IsOld As Boolean
+        ''' <summary>Hợp nhất (v1.58.0): ô khác bên kia thêm khung xanh 2 px. DimSame: làm mờ ô giống nhau (Chỉ khác biệt).</summary>
+        Public Merged As Boolean
+        Public DimSame As Boolean
         Public Own As PvSheetFmt
         Public Other As PvSheetFmt
         Public C0 As Integer = 1
@@ -694,6 +697,16 @@ Namespace Forms
                         If changed Then
                             Using b As New SolidBrush(PvCellGrid.StateColor(1))
                                 g.FillPolygon(b, New Point() {New Point(rc.Right - 9, rc.Top + 1), New Point(rc.Right - 1, rc.Top + 1), New Point(rc.Right - 1, rc.Top + 9)})
+                            End Using
+                            If Merged Then
+                                Using p As New Pen(PvCellGrid.StateColor(1), 2)
+                                    g.DrawRectangle(p, rc.X + 1, rc.Y + 1, rc.Width - 2, rc.Height - 2)
+                                End Using
+                            End If
+                        End If
+                        If DimSame AndAlso Not changed AndAlso vstate = 0 AndAlso Not (FocusC1 > 0 AndAlso c >= FocusC1 AndAlso c <= FocusC2 AndAlso r >= FocusR1 AndAlso r <= FocusR2) Then
+                            Using b As New SolidBrush(Color.FromArgb(150, Palette.Surface))
+                                g.FillRectangle(b, rc)
                             End Using
                         End If
                     Next

@@ -604,3 +604,17 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 ## Checklist v1.57.7 (thứ tự Mục x / y)
 - [ ] Sắp xếp bảng theo cột Loại, chọn dòng đầu rồi Xem khác biệt: hiện 1 / n; Mục sau đi đúng dòng kế bên dưới trong bảng
 - [ ] Đang lọc Chỉ A/Chỉ B: chỉ duyệt các dòng đang hiện
+
+## Checklist v1.58.0 (Hợp nhất / Chỉ khác biệt thêm nhóm)
+- [ ] Excel Định dạng: Hợp nhất hiện một lưới (theo bên Mới), ô khác bên Cũ có góc và khung xanh; Chỉ khác biệt làm mờ ô giống, vùng đang xem không mờ
+- [ ] Tên vùng: Hợp nhất hiện một thẻ, dòng Tham chiếu ghi cũ gạch đỏ rồi mới xanh lục; Chỉ khác biệt chỉ còn mục khác
+- [ ] Danh sách sheet: Hợp nhất hiện một thanh tab (sheet đổi tên = tab đỏ cạnh tab xanh lục, sheet dời chỗ có ↔); Chỉ khác biệt chỉ còn tab có khác biệt
+- [ ] Word Bình luận: Hợp nhất hiện tên tác giả, dòng neo rồi nội dung gộp chữ xóa/thêm; chuyển 3 kiểu không vỡ bố cục, zoom đúng
+- [ ] Word Hình và Định dạng chữ vẫn chỉ có A | B (hai kiểu còn lại tắt mờ)
+- Máy (bản sao file): Định dạng 3 kiểu không lỗi; Tên vùng, Sheet, Đối tượng dạng thẻ: Hợp nhất ẩn khung B, gộp đúng (Sheet: trạng thái tab 0,0,1,3,2 theo đúng thứ tự), Chỉ khác biệt còn 2 tab/2 mục; Word Bình luận (2 cặp file) 3 kiểu; hồi quy 19 + 8 + 18 kiểm tra không lỗi. Chưa thử DPI 125 đến 150 phần trăm, file Excel thật của bạn có Tên vùng khác nhau
+
+## Checklist v1.58.1 (gập hàng/cột giống nhau)
+- [ ] Excel mục Ô (chỉ bật Giá trị), Chỉ khác biệt: khối có hai ô cách xa nhau hiện cả hai ô, đoạn giống ở giữa gập thành thanh; số hàng/cột thật ở tiêu đề
+- [ ] Bấm thanh gạch chéo: mở ra, cả hai khung A và B cùng mở; chuyển khối rồi quay lại thì gập lại
+- [ ] A | B và Hợp nhất vẫn như bản 1.58.0 (cửa sổ 5 cột)
+- Máy (bản sao file): 2 cặp file, Chỉ khác biệt bật gập, Expand mở đúng hàng 1 đến 3; hồi quy t_xl1 19 kiểm tra. Chưa thử khối rất nhiều ô khác, sheet rộng trên 12 cột khác nhau, DPI 125 đến 150 phần trăm

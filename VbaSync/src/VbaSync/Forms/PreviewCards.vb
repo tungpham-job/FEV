@@ -122,6 +122,8 @@ Namespace Forms
         Public FontCol As Color = Color.Empty
         Public Grad As List(Of Color)
         Public Sample As Boolean
+        ''' <summary>Giá trị bên Cũ khi mục bị sửa (chỉ dùng ở kiểu Hợp nhất, v1.58.0).</summary>
+        Public OldValue As String = Nothing
     End Class
 
     Friend Class PvTab
@@ -488,6 +490,101 @@ Namespace Forms
             Return c
         End Function
 
+        ''' <summary>Kiểu Hợp nhất (v1.58.0): gộp hai thẻ Cũ | Mới thành một thẻ; mục sửa ghi cả giá trị cũ lẫn mới, mục chỉ có ở một bên giữ trạng thái thêm/bỏ. Hai thẻ đã qua Compare.</summary>
+        Public Function MergePair(a As PvCard, b As PvCard) As PvCard
+            If a Is Nothing AndAlso b Is Nothing Then Return Nothing
+            Dim src As PvCard = If(b, a)
+            Dim m As New PvCard With {.Title = src.Title, .Range = src.Range, .NoteAuthor = src.NoteAuthor, .NoteText = src.NoteText, .NoteState = src.NoteState, .LinkText = src.LinkText}
+            If a IsNot Nothing AndAlso b IsNot Nothing Then
+                If a.Range <> b.Range Then m.OtherRange = a.Range
+                If a.NoteText <> b.NoteText OrElse a.NoteAuthor <> b.NoteAuthor Then
+                    m.NoteText = a.NoteText & "  →  " & b.NoteText
+                    m.NoteState = 1
+                End If
+            End If
+            Dim keys As New List(Of String)
+            If b IsNot Nothing Then keys.AddRange(b.Fields.Select(Function(f) f.Key))
+            If a IsNot Nothing Then
+                For Each f As PvField In a.Fields
+                    If Not keys.Contains(f.Key) Then keys.Add(f.Key)
+                Next
+            End If
+            For Each k As String In keys
+                Dim fa As PvField = If(a Is Nothing, Nothing, a.Field(k))
+                Dim fb As PvField = If(b Is Nothing, Nothing, b.Field(k))
+                Dim c As PvField = CloneField(If(fb, fa))
+                If fa IsNot Nothing AndAlso fb IsNot Nothing Then
+                    c.State = If(fa.Value <> fb.Value, 1, 0)
+                    If c.State = 1 Then c.OldValue = fa.Value
+                Else
+                    c.State = If(fb IsNot Nothing, 2, 3)
+                End If
+                m.Fields.Add(c)
+            Next
+            If b IsNot Nothing Then
+                For Each it As PvField In b.Items
+                    Dim c As PvField = CloneField(it)
+                    c.State = If(a IsNot Nothing AndAlso a.Items.Any(Function(x) x.Key = it.Key), 0, 2)
+                    m.Items.Add(c)
+                Next
+            End If
+            If a IsNot Nothing Then
+                For Each it As PvField In a.Items
+                    If b Is Nothing OrElse Not b.Items.Any(Function(x) x.Key = it.Key) Then
+                        Dim c As PvField = CloneField(it)
+                        c.State = 3
+                        m.Items.Add(c)
+                    End If
+                Next
+            End If
+            If (a IsNot Nothing AndAlso a.Tabs IsNot Nothing) OrElse (b IsNot Nothing AndAlso b.Tabs IsNot Nothing) Then
+                m.Tabs = New List(Of PvTab)()
+                If b IsNot Nothing AndAlso b.Tabs IsNot Nothing Then
+                    For Each t As PvTab In b.Tabs
+                        m.Tabs.Add(CloneTab(t))
+                    Next
+                End If
+                If a IsNot Nothing AndAlso a.Tabs IsNot Nothing Then
+                    For i As Integer = 0 To a.Tabs.Count - 1
+                        Dim t As PvTab = a.Tabs(i)
+                        If m.Tabs.Any(Function(x) x.Name = t.Name) Then Continue For
+                        ' sheet chỉ có ở Cũ: chèn ngay sau sheet đứng trước nó ở bên Cũ
+                        Dim at As Integer = 0
+                        For j As Integer = i - 1 To 0 Step -1
+                            Dim pn As String = a.Tabs(j).Name
+                            Dim ix As Integer = m.Tabs.FindIndex(Function(x) x.Name = pn)
+                            If ix >= 0 Then
+                                at = ix + 1
+                                Exit For
+                            End If
+                        Next
+                        Dim c As PvTab = CloneTab(t)
+                        c.State = 3
+                        m.Tabs.Insert(at, c)
+                    Next
+                End If
+            End If
+            Return m
+        End Function
+
+        ''' <summary>Kiểu Chỉ khác biệt (v1.58.0): bản sao của thẻ chỉ giữ mục, mục thả xuống, tab có khác biệt.</summary>
+        Public Function OnlyChanged(c As PvCard) As PvCard
+            If c Is Nothing Then Return Nothing
+            Dim r As New PvCard With {.Title = c.Title, .Range = c.Range, .OtherRange = c.OtherRange, .NoteAuthor = c.NoteAuthor,
+                                      .NoteText = If(c.NoteState <> 0, c.NoteText, ""), .NoteState = c.NoteState, .LinkText = c.LinkText}
+            r.Fields.AddRange(c.Fields.Where(Function(f) f.State <> 0))
+            r.Items.AddRange(c.Items.Where(Function(f) f.State <> 0))
+            If c.Tabs IsNot Nothing Then r.Tabs = c.Tabs.Where(Function(t) t.State <> 0).ToList()
+            Return r
+        End Function
+
+        Private Function CloneField(f As PvField) As PvField
+            Return New PvField With {.Key = f.Key, .Value = f.Value, .State = f.State, .Fill = f.Fill, .FontCol = f.FontCol, .Grad = f.Grad, .Sample = f.Sample}
+        End Function
+
+        Private Function CloneTab(t As PvTab) As PvTab
+            Return New PvTab With {.Name = t.Name, .Info = t.Info, .Hidden = t.Hidden, .TabColor = t.TabColor, .State = t.State, .Moved = t.Moved}
+        End Function
         ''' <summary>So hai thẻ Cũ | Mới và đặt State cho từng mục.</summary>
         Public Sub Compare(a As PvCard, b As PvCard)
             If a IsNot Nothing AndAlso b IsNot Nothing AndAlso a.Range <> b.Range Then
@@ -523,6 +620,8 @@ Namespace Forms
 
         Public Card As PvCard
         Public IsOld As Boolean
+        ''' <summary>Thẻ đã gộp Cũ + Mới (v1.58.0): mục bỏ gạch ngang, mục sửa ghi cũ gạch đỏ rồi mới màu xanh lục.</summary>
+        Public Merged As Boolean
 
         Public Sub New()
             SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
@@ -594,10 +693,15 @@ Namespace Forms
                     End If
                     If Card.Range.Length > 0 Then y = DrawRangeGrid(g, f, y)
                     Dim keyW As Integer = 112
+                    Using fStrike As New Font(f, FontStyle.Strikeout)
                     For Each fld As PvField In Card.Fields
                         Dim vw As Integer = Math.Max(40, _lw - keyW - 16 - If(fld.Sample, 0, 0))
+                        Dim wrapF As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.WordBreak Or TextFormatFlags.NoPadding
+                        Dim twoLine As Boolean = Merged AndAlso fld.State = 1 AndAlso fld.OldValue IsNot Nothing
+                        Dim hOld As Integer = 0
                         Dim sz As Size = TextRenderer.MeasureText(g, fld.Value, f, New Size(vw, 0), TextFormatFlags.WordBreak Or TextFormatFlags.NoPadding)
-                        Dim h As Integer = Math.Max(20, sz.Height + 4)
+                        If twoLine Then hOld = TextRenderer.MeasureText(g, fld.OldValue, fStrike, New Size(vw, 0), TextFormatFlags.WordBreak Or TextFormatFlags.NoPadding).Height
+                        Dim h As Integer = Math.Max(20, sz.Height + 4 + If(twoLine, hOld + 2, 0))
                         Dim bk As Color = StateBack(fld.State)
                         If Not bk.IsEmpty Then
                             Using b As New SolidBrush(bk)
@@ -605,10 +709,20 @@ Namespace Forms
                             End Using
                         End If
                         TextRenderer.DrawText(g, fld.Key, f, New Rectangle(6, y + 2, keyW - 6, h), Palette.Muted, TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis)
-                        TextRenderer.DrawText(g, fld.Value, f, New Rectangle(keyW + 4, y + 2, vw, h), Palette.Ink, TextFormatFlags.Left Or TextFormatFlags.WordBreak Or TextFormatFlags.NoPadding)
+                        If twoLine Then
+                            TextRenderer.DrawText(g, fld.OldValue, fStrike, New Rectangle(keyW + 4, y + 2, vw, hOld), PvCellGrid.StateColor(3), wrapF)
+                            TextRenderer.DrawText(g, fld.Value, f, New Rectangle(keyW + 4, y + 4 + hOld, vw, sz.Height), PvCellGrid.StateColor(2), wrapF)
+                        ElseIf Merged AndAlso fld.State = 3 Then
+                            TextRenderer.DrawText(g, fld.Value, fStrike, New Rectangle(keyW + 4, y + 2, vw, h), PvCellGrid.StateColor(3), wrapF)
+                        ElseIf Merged AndAlso fld.State = 2 Then
+                            TextRenderer.DrawText(g, fld.Value, f, New Rectangle(keyW + 4, y + 2, vw, h), PvCellGrid.StateColor(2), wrapF)
+                        Else
+                            TextRenderer.DrawText(g, fld.Value, f, New Rectangle(keyW + 4, y + 2, vw, h), Palette.Ink, wrapF)
+                        End If
                         y += h
                         If fld.Sample Then y = DrawSample(g, f, fld, keyW + 4, y)
                     Next
+                    End Using
                     If Card.Items.Count > 0 Then y = DrawDropdown(g, f, y + 4)
                     If Card.NoteText.Length > 0 Then y = DrawNote(g, f, bold, y + 6)
                     If Card.LinkText.Length > 0 Then

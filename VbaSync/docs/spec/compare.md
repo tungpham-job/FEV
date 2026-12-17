@@ -87,3 +87,7 @@
 - Ô chọn kiểu xem `PvViewMode`: `A | B`, `Hợp nhất`, `Chỉ khác biệt`. Bảng hỗ trợ: Word Nội dung chính/Vùng phụ: cả 3 (Chỉ khác biệt là mặc định, ẩn đoạn giống nhau, ngữ cảnh 2 dòng); UserForm kind 2: cả 3; Hình kind 4: A | B và Hợp nhất (chồng lớp); Excel ô: cả 3 (Chỉ khác biệt mới làm mờ, chưa ẩn hàng/cột); còn lại chỉ A | B.
 - Word: `PvDocView.MergeMode` vẽ một cột từ `OldSegs/NewSegs`; số thứ tự `NumCtx` trong `DocxReader` (nhãn + ký tự 31 + cấp; dòng tiêu đề bảng ghi `tb` + ký tự 31 + 1/0 cho có/không viền) đi qua `Display` (`keepText` cho mọi nhóm trừ Định dạng).
 - Chưa kiểm chứng: xem mục `Chưa kiểm chứng` ở v1.57.0 trong CHANGELOG.md.
+
+## Hợp nhất và Chỉ khác biệt đợt C bước 1A (v1.58.0)
+- Có ở: Excel Ô, Giao diện UserForm (từ v1.57.0), Định dạng, Tên vùng, Sheet, Đối tượng dạng thẻ; Word Nội dung và Bình luận. Chưa có Vùng phụ (Word) ở Hợp nhất theo ghi nhận hiện tại, chưa kiểm chứng riêng. Không có: Excel Đối tượng dạng hình có neo (chỉ Hợp nhất), Định dạng của ô trong mục Ô, Word Hình và Định dạng chữ (đã chốt không làm Hình).
+- Khung màu: Sửa xanh dương, Thêm xanh lục, Xóa đỏ (giống các Preview khác); khung cam vẫn là vùng đang xem.
