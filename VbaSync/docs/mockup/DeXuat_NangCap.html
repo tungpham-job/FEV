@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>VbaSync: đề xuất nâng cấp</title>
+<style>
+:root{--g:#1b7f4b;--b:#2a6fd1;--r:#d03030;--o:#e08a00;--ink:#1d2b24;--mut:#5d6b64;--line:#cfd8d2}
+*{box-sizing:border-box}body{font-family:"Segoe UI","Yu Gothic UI",sans-serif;background:#f1f3f1;color:var(--ink);margin:0;padding:28px;line-height:1.55}
+.wrap{max-width:1100px;margin:auto}h1{font-size:24px;margin:0 0 4px}.sub{color:var(--mut);font-size:14px;margin-bottom:18px}
+table.sum{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);font-size:13px;margin-bottom:26px}
+.sum th,.sum td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}.sum th{background:#e8efe9}
+.tag{display:inline-block;border-radius:10px;padding:0 9px;font-size:12px;color:#fff;margin-right:4px}
+.s{background:var(--g)}.m{background:var(--o)}.l{background:var(--r)}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px;margin:18px 0}
+.card h2{font-size:18px;margin:0 0 4px}.card p{margin:4px 0 10px;font-size:14px}.card ul{font-size:13px;margin:6px 0 0 18px;padding:0}
+.row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.win{border:1px solid #8b948f;background:#eef0ee;border-radius:6px;font-size:12px;overflow:hidden;box-shadow:0 2px 6px #0002}
+.win .tb{background:#f6f7f6;border-bottom:1px solid var(--line);padding:4px 8px;font-weight:600}
+.win .bd{padding:8px}
+.pill{display:inline-flex;border:1.5px solid var(--g);border-radius:14px;overflow:hidden;font-size:11px}
+.pill span{padding:2px 10px;color:var(--g)}.pill .on{background:#17402d;color:#fff}.pill .off{color:#aab;}
+.cell{display:inline-block;border:1px solid #c8cfca;background:#fff;padding:2px 6px;min-width:64px;font-size:11px}
+.del{color:var(--r);text-decoration:line-through;background:#fde4e4}.add{color:var(--g);text-decoration:underline;background:#dff3e6}
+.mod{background:#e3edfb;border:2px solid var(--b)}.dim{color:#aab;background:#f4f5f4}
+.col{flex:1;min-width:300px}.lab{font-size:12px;color:var(--mut);margin-bottom:3px}
+.bar{height:8px;border-radius:4px;background:#d9dfdb;margin:3px 0}
+.tl{border-left:3px solid var(--g);margin-left:8px;padding-left:12px}.tl div{margin:6px 0;font-size:12px}.tl b{color:var(--g)}
+.three{display:flex;gap:6px}.three div{flex:1;border:1px solid var(--line);background:#fff;padding:6px;font-size:11px}
+.three .mid{border:2px solid var(--b)}
+.btn{display:inline-block;border:1px solid #999;border-radius:6px;padding:2px 10px;background:#fff;font-size:11px}
+.rec{border:2px solid var(--g)}
+.foot{font-size:12px;color:var(--mut);margin-top:24px}
+</style></head><body><div class="wrap">
+<h1>VbaSync: đề xuất nâng cấp</h1>
+<div class="sub">Tóm tắt kèm hình minh họa (vẽ tay bằng HTML, không phải ảnh chụp tool thật). Tool đang ở giai đoạn demo; mọi mục dưới đây là đề xuất, chưa có mục nào được làm.</div>
+
+<table class="sum">
+<tr><th>#</th><th>Đề xuất</th><th>Công sức</th><th>Giá trị</th></tr>
+<tr><td>1</td><td>Hoàn thiện đợt C: Hợp nhất cho Excel Định dạng/Tên vùng/Sheet, Word Bình luận/Hình; ẩn hàng cột giống ở Excel; số thứ tự Nhật, ô gộp</td><td><span class="tag s">Nhỏ–vừa</span></td><td>Đồng bộ trải nghiệm các Preview</td></tr>
+<tr><td>2</td><td>Lịch sử chỉnh sửa (Track Changes): ghi tên máy, thời gian, file đổi mỗi lần Import</td><td><span class="tag m">Vừa</span></td><td>Kiểm soát khi nhiều người dùng chung file (<b>đề xuất làm trước</b>)</td></tr>
+<tr><td>3</td><td>Độ ổn định: log chẩn đoán, thử trên màn hình thật/DPI cao, file do Word tạo, tối ưu tài liệu rất lớn</td><td><span class="tag s">Nhỏ–vừa</span></td><td>Giảm lỗi khó tái hiện</td></tr>
+<tr><td>4</td><td>Tính năng mới: so sánh 3 bên, xuất Excel/PDF, Import từng khối, kiểm tra References và compile</td><td><span class="tag l">Lớn</span></td><td>Mở rộng phạm vi dùng</td></tr>
+<tr><td>5</td><td>Quy trình: commit các bản 1.57.x, chuẩn bị demo cho phía Nhật duyệt</td><td><span class="tag s">Nhỏ</span></td><td>Chốt mốc, trình bày</td></tr>
+</table>
+
+<div class="card"><h2>1. Hoàn thiện đợt C</h2>
+<p>Hiện chỉ Word nội dung, UserForm và Excel ô có đủ 3 kiểu xem. Các nhóm còn lại mờ kiểu Hợp nhất. Đề xuất bổ sung dần, và ở Excel ẩn hẳn hàng/cột giống nhau.</p>
+<div class="row">
+<div class="col"><div class="lab">Hiện tại: Excel Định dạng chỉ có A | B</div>
+<div class="win"><div class="tb">Preview · [Sheet] Định dạng <span class="pill" style="float:right"><span class="on">A | B</span><span class="off">Hợp nhất</span><span class="off">Chỉ khác biệt</span></span></div><div class="bd"><span class="cell">A1 đậm</span> <span class="cell">B1</span> &nbsp;|&nbsp; <span class="cell">A1</span> <span class="cell mod">B1 đỏ</span></div></div></div>
+<div class="col"><div class="lab">Đề xuất: Hợp nhất một lưới, ô khác ghi cũ → mới, hàng giống bị ẩn</div>
+<div class="win"><div class="tb">Preview · [Sheet] Định dạng <span class="pill" style="float:right"><span>A | B</span><span class="on">Hợp nhất</span><span>Chỉ khác biệt</span></span></div><div class="bd">
+<span class="cell dim">… 12 hàng giống nhau …</span><br>
+<span class="cell">A20</span> <span class="cell mod"><span class="del">đen</span> → <span class="add">đỏ</span></span> <span class="cell">C20</span><br>
+<span class="cell dim">… 30 hàng giống nhau …</span></div></div></div></div></div>
+
+<div class="card rec"><h2>2. Lịch sử chỉnh sửa (Track Changes) <span class="tag s">đề xuất làm trước</span></h2>
+<p>Mỗi lần Import (và có thể cả Export/Restore) ghi một dòng: thời gian, tên máy, tên người dùng Windows, file, component đổi, số dòng đổi. Có tab xem lại và lọc theo file, máy, ngày. Chỉ ghi nhật ký, không làm đổi nội dung code.</p>
+<div class="row">
+<div class="col"><div class="lab">Tab "Lịch sử" (mockup)</div>
+<div class="win"><div class="tb">Lịch sử chỉnh sửa · 耐震計算ソフト.xlsm</div><div class="bd">
+<div class="tl">
+<div><b>2026/12/17 16:40</b> · WKSTN596 · Import · <span class="add">+12</span> <span class="del">−3</span> dòng · Module1.bas, fr_Input.frm</div>
+<div><b>2026/12/17 13:03</b> · WKSTN412 · Import · <span class="add">+2</span> <span class="del">−0</span> dòng · ThisWorkbook.cls</div>
+<div><b>2026/12/16 22:25</b> · WKSTN596 · Restore từ backup 20261216_222501</div></div>
+<div style="margin-top:6px"><span class="btn">Lọc máy ▾</span> <span class="btn">Lọc ngày ▾</span> <span class="btn">Xem khác biệt</span> <span class="btn">Xuất CSV</span></div></div></div></div>
+<div class="col"><div class="lab">Lưu ở đâu và lưu gì</div><ul style="font-size:13px"><li>File <code>.vbasync_history.jsonl</code> cạnh thư mục code (mỗi dòng một sự kiện)</li><li>Chỉ ghi tên máy, tên Windows, thời gian, đường dẫn; <b>không</b> gửi ra ngoài mạng</li><li>Nút "Xem khác biệt" mở lại cửa sổ Compare giữa hai thời điểm (cần lưu snapshot, tốn dung lượng; cần chốt)</li><li>Áp dụng cho Excel, CAD, Word</li></ul></div></div></div>
+
+<div class="card"><h2>3. Độ ổn định</h2>
+<p>Gồm: log chẩn đoán lúc cửa sổ kẹt hoặc mất vẽ; thử trên màn hình thật DPI 125–150%, <code>.dvb</code> thật, file Word do Word tạo (nhiều kiểu danh sách Nhật, bảng gộp ô); tối ưu Preview Word cho tài liệu 20.000 đoạn (bật "hiện tất cả" ~1 s, zoom ~1–2 s).</p>
+<div class="row"><div class="col"><div class="lab">Log chẩn đoán (ví dụ dòng trong vbasync.log)</div><div class="win"><div class="bd" style="font-family:Consolas,monospace;font-size:11px">16:41:02 Compare dialog closed (maximized, find=on)<br>16:41:02 Main: Show+Refresh done in 38 ms<br><span style="color:var(--r)">16:41:09 UI thread blocked 3.2 s at ComparePanel.RefreshGrid</span></div></div></div>
+<div class="col"><div class="lab">Danh sách cần thử máy thật</div><ul style="font-size:13px"><li>DPI 125% / 150% với Preview rộng 1040</li><li><code>.dvb</code> thật qua BricsCAD</li><li>File .docx do Word tạo, danh sách kiểu Nhật</li></ul></div></div></div>
+
+<div class="card"><h2>4. Tính năng mới</h2>
+<div class="row">
+<div class="col"><b>So sánh 3 bên</b><p>Gốc, bản của mình, bản của người khác; đánh dấu xung đột khi cùng sửa một chỗ.</p>
+<div class="three"><div>Gốc<div class="bar"></div><div class="bar"></div></div><div class="mid">Của mình<div class="bar"></div><div class="bar" style="background:#b9cdf2"></div></div><div>Của người khác<div class="bar"></div><div class="bar" style="background:#f2b9b9"></div></div></div></div>
+<div class="col"><b>Import từng khối</b><p>Tick từng khối khác biệt trong Compare, chỉ đưa các khối đã chọn vào file.</p>
+<div class="win"><div class="bd">☑ Khối 1 · dòng 12–18 <span class="add">+3</span><br>☐ Khối 2 · dòng 40–41 <span class="mod">sửa</span><br>☑ Khối 3 · dòng 77 <span class="del">−1</span><br><span class="btn">Import 2 khối đã chọn</span></div></div></div>
+<div class="col"><b>Xuất Excel / PDF; kiểm tra References</b><p>Báo cáo ngoài HTML; cảnh báo Reference bị thiếu và compile thử sau Import.</p>
+<div class="win"><div class="bd"><span class="btn">HTML</span> <span class="btn">Excel</span> <span class="btn">PDF</span><br><span style="color:var(--o)">⚠ Thiếu Reference: Microsoft Scripting Runtime</span><br><span style="color:var(--g)">✓ Compile thử: không lỗi</span></div></div></div></div></div>
+
+<div class="card"><h2>5. Quy trình</h2>
+<ul style="font-size:14px"><li>Commit các thay đổi 1.57.0–1.57.3 (hiện chưa commit); không commit <code>test/samples/</code>.</li><li>Tool đang ở giai đoạn demo; chỉ làm bản chính thức sau khi phía Nhật duyệt. Chuẩn bị bộ ảnh hoặc video demo ngắn để trình bày (Sync, Compare, Preview 3 kiểu xem).</li></ul></div>
+
+<div class="foot">Công sức (Nhỏ/Vừa/Lớn) là ước lượng của mình, chưa đo. Hình minh họa chỉ để chọn hướng, bố cục thật có thể khác.</div>
+</div></body></html>

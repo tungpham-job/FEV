@@ -584,3 +584,7 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 ## Checklist v1.57.3 (vẽ lại cửa sổ chính sau khi đóng Compare)
 - [ ] Compare một cặp file Word (.doc), Xem khác biệt, Ctrl+F, nhập chữ, bấm Esc: cửa sổ chính hiện đủ thẻ, thanh lọc, nút ngay, không cần mở cửa sổ khác
 - [ ] Lặp lại 5 lần, và thử cả với cửa sổ phóng to
+
+## Checklist v1.57.4 (danh sách Khối ngang khung A)
+- [ ] Preview UserForm/Hình/Excel có danh sách Khối: cạnh dưới danh sách ngang cạnh dưới khung A · Cũ, ở cả cửa sổ nhỏ nhất và phóng to
+- Máy: đo UserForm Sáng/Việt, chênh 1 px (viền), ảnh chụp đạt

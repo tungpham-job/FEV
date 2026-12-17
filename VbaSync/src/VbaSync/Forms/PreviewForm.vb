@@ -453,7 +453,7 @@ Namespace Forms
 
             ' Danh sách khối khác biệt bên trái (giống "Phần có khác biệt" của Preview Word): bấm một khối để xem
             _blocks = New ListView() With {
-                .Dock = DockStyle.Left, .Width = 200, .View = View.Details, .FullRowSelect = True, .HideSelection = False, .MultiSelect = False,
+                .Dock = DockStyle.Fill, .View = View.Details, .FullRowSelect = True, .HideSelection = False, .MultiSelect = False,
                 .BorderStyle = BorderStyle.FixedSingle, .BackColor = Palette.Surface, .ForeColor = Palette.Ink,
                 .Font = New Font(Loc.FontName, 9.75F), .HeaderStyle = ColumnHeaderStyle.Nonclickable
             }
@@ -483,7 +483,10 @@ Namespace Forms
             AddHandler _list.Resize, Sub() _listEmpty.SetBounds(2, 30, Math.Max(20, _list.ClientSize.Width - 4), 24)
 
             Controls.Add(panes)
-            Controls.Add(_blocks)
+            ' Khung bọc chừa 10 px dưới đáy (bằng Padding dưới của khung Cũ | Mới) để cạnh dưới danh sách Khối ngang cạnh dưới khung A (v1.57.4)
+            Dim blocksHost As New Panel() With {.Dock = DockStyle.Left, .Width = 200, .BackColor = Color.Transparent, .Padding = New Padding(0, 0, 0, 10)}
+            blocksHost.Controls.Add(_blocks)
+            Controls.Add(blocksHost)
             Controls.Add(_bar)
             Controls.Add(_list)
             Controls.Add(bottom)
