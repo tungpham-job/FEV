@@ -614,7 +614,17 @@ Namespace Core
                         Dim t As String = ParaText(p)
                         If t.Trim().Length > 0 Then parts.Add(t)
                     Next
-                    cells.Add(String.Join(" / ", parts))
+                    ' Ô gộp (v1.58.3): gridSpan thêm các ô đệm U+2060 để cột thẳng hàng, vMerge tiếp nối ghi U+2061
+                    Dim tcPr As XElement = tc.Element(W + "tcPr")
+                    Dim vm As XElement = If(tcPr Is Nothing, Nothing, tcPr.Element(W + "vMerge"))
+                    Dim gs As XElement = If(tcPr Is Nothing, Nothing, tcPr.Element(W + "gridSpan"))
+                    Dim vcont As Boolean = vm IsNot Nothing AndAlso Not String.Equals(CStr(vm.Attribute(W + "val")), "restart", StringComparison.Ordinal)
+                    Dim span As Integer = 1
+                    If gs IsNot Nothing Then Integer.TryParse(CStr(gs.Attribute(W + "val")), span)
+                    cells.Add(If(vcont AndAlso parts.Count = 0, ChrW(&H2061).ToString(), String.Join(" / ", parts)))
+                    For k As Integer = 2 To Math.Min(span, 60)
+                        cells.Add(ChrW(&H2060).ToString())
+                    Next
                 Next
                 rows.Add(String.Join(" | ", cells))
             Next

@@ -623,3 +623,9 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] So sánh hai file Word có danh sách ①②③, 一二三, 甲乙丙, アイウ, イロハ: nhãn hiện đúng ký tự, không còn số thường
 - [ ] Mẫu 第1条, (1) vẫn đúng
 - Máy: file .docx tự dựng, 9 kiểu, mục 1 đến 3 và 10 đến 12 đúng như dự kiến. Chưa thử file Word thật của người Nhật, mục trên 20 hoặc quá bảng chữ
+
+## Checklist v1.58.3 (ô gộp trong bảng Word)
+- [ ] Bảng Word có ô gộp ngang (tiêu đề trải nhiều cột): Preview A | B và Hợp nhất vẽ một ô rộng, các hàng khác thẳng cột
+- [ ] Ô gộp dọc: ô tiếp nối trống, không có đường ngang phía trên
+- [ ] Bảng không gộp giữ nguyên như bản 1.58.2
+- Máy: .docx tự dựng (tiêu đề gộp 3, gộp 2, gộp dọc, một ô đổi): A | B, Hợp nhất, Chỉ khác biệt đều chạy, ảnh chụp đúng. Chưa thử bảng gộp phức tạp (lồng nhau, gộp ngang kết hợp dọc), file Word thật, DPI 125 đến 150 phần trăm

@@ -255,6 +255,22 @@ Namespace Forms
             Return If(s, "").Replace(vbTab, "    ")
         End Function
 
+        ''' <summary>Ô đệm của ô gộp ngang (gridSpan) và ô tiếp nối gộp dọc (vMerge), do DocxReader ghi (v1.58.3).</summary>
+        Private Shared ReadOnly SpanMark As String = ChrW(&H2060).ToString()
+        Private Shared ReadOnly VMark As String = ChrW(&H2061).ToString()
+
+        Private Shared Sub DrawCellBox(g As Graphics, pen As Pen, cr As Rectangle, borders As Boolean, vCont As Boolean)
+            If Not borders Then
+                g.DrawLine(pen, cr.X, cr.Bottom, cr.Right, cr.Bottom)
+            ElseIf vCont Then
+                g.DrawLine(pen, cr.X, cr.Y - 1, cr.X, cr.Bottom)
+                g.DrawLine(pen, cr.Right, cr.Y - 1, cr.Right, cr.Bottom)
+                g.DrawLine(pen, cr.X, cr.Bottom, cr.Right, cr.Bottom)
+            Else
+                g.DrawRectangle(pen, cr)
+            End If
+        End Sub
+
         Private Shared Function Cells(s As String) As String()
             Return Clean(s).Split(New String() {" | "}, StringSplitOptions.None)
         End Function
@@ -449,6 +465,11 @@ Namespace Forms
             Return cells
         End Function
 
+        Private Shared Function CellMark(runs As List(Of MergeRun)) As String
+            If runs.Count = 1 AndAlso (runs(0).Text = SpanMark OrElse runs(0).Text = VMark) Then Return runs(0).Text
+            Return ""
+        End Function
+
         Private Function FlowMerge(g As Graphics, runs As List(Of MergeRun), x As Single, y As Single, w As Single, draw As Boolean) As Single
             Dim cx As Single = 0, cy As Single = 0
             Dim lh As Single = _font.GetHeight(g)
@@ -561,9 +582,15 @@ Namespace Forms
                 Dim cw As Integer = Math.Max(30, MergeW() \ n)
                 Using pen As New Pen(Palette.PaneGutter)
                     For i As Integer = 0 To cells.Count - 1
-                        Dim cr As New Rectangle(tx + i * cw, y + 1, cw, it.Height - 2)
-                        If it.Borders Then g.DrawRectangle(pen, cr) Else g.DrawLine(pen, cr.X, cr.Bottom, cr.Right, cr.Bottom)
-                        FlowMerge(g, cells(i), cr.X + 4, cr.Y + PadY - 1, cr.Width - 8, True)
+                        Dim mk As String = CellMark(cells(i))
+                        If mk = SpanMark Then Continue For
+                        Dim span As Integer = 1
+                        While i + span < cells.Count AndAlso CellMark(cells(i + span)) = SpanMark
+                            span += 1
+                        End While
+                        Dim cr As New Rectangle(tx + i * cw, y + 1, cw * span, it.Height - 2)
+                        DrawCellBox(g, pen, cr, it.Borders, mk = VMark)
+                        If mk <> VMark Then FlowMerge(g, cells(i), cr.X + 4, cr.Y + PadY - 1, cr.Width - 8, True)
                     Next
                 End Using
             Else
@@ -1088,17 +1115,24 @@ Namespace Forms
             Dim cw As Integer = Math.Max(30, TextWidth() \ n)
             Using pen As New Pen(Palette.PaneGutter)
                 For i As Integer = 0 To mine.Length - 1
-                    Dim cr As New Rectangle(tx + i * cw, y + 1, cw, it.Height - 2)
+                    If mine(i) = SpanMark Then Continue For
+                    Dim span As Integer = 1
+                    While i + span < mine.Length AndAlso mine(i + span) = SpanMark
+                        span += 1
+                    End While
+                    Dim cr As New Rectangle(tx + i * cw, y + 1, cw * span, it.Height - 2)
                     Dim differs As Boolean = r.Kind = RowKind.Modified AndAlso (i >= other.Length OrElse Not String.Equals(mine(i), other(i), StringComparison.Ordinal))
                     If differs Then
                         Using br As New SolidBrush(Tint(ModColor, 120))
                             g.FillRectangle(br, cr)
                         End Using
                     End If
-                    If it.Borders Then g.DrawRectangle(pen, cr) Else g.DrawLine(pen, cr.X, cr.Bottom, cr.Right, cr.Bottom)
-                    Using br As New SolidBrush(Palette.Ink)
-                        g.DrawString(mine(i), _font, br, New RectangleF(cr.X + 4, cr.Y + PadY - 1, cr.Width - 8, cr.Height - PadY), _sf)
-                    End Using
+                    DrawCellBox(g, pen, cr, it.Borders, mine(i) = VMark)
+                    If mine(i) <> VMark Then
+                        Using br As New SolidBrush(Palette.Ink)
+                            g.DrawString(mine(i), _font, br, New RectangleF(cr.X + 4, cr.Y + PadY - 1, cr.Width - 8, cr.Height - PadY), _sf)
+                        End Using
+                    End If
                 Next
             End Using
         End Sub
