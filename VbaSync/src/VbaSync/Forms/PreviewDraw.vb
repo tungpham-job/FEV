@@ -10,10 +10,58 @@ Namespace Forms
     ''' <summary>Vẽ hình Excel (dạng hình, tô, viền, xoay/lật, control biểu mẫu VML) và control UserForm (.frx) theo kiểu gần giống Windows.</summary>
     Friend Module PvDraw
 
+        Private _installed As HashSet(Of String)
+        Private ReadOnly _famCache As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+
+        ''' <summary>
+        ''' Đổi tên font trong .frx sang tên font đang cài (v1.57.5). Tên tiếng Nhật như "ＭＳ Ｐゴシック" mà GDI+ không nhận sẽ lặng lẽ rơi về
+        ''' Microsoft Sans Serif nên chữ rộng hơn thật, nhãn hẹp bị xuống dòng và chỉ hiện nửa chữ; ở đây đổi sang "MS PGothic" (tên tiếng Anh) nếu máy có.
+        ''' Không có font đó thì dùng font mặc định của tool.
+        ''' </summary>
+        Private Function ResolveFamily(name As String) As String
+            If String.IsNullOrEmpty(name) Then Return Loc.FontName
+            Dim res As String = Nothing
+            If _famCache.TryGetValue(name, res) Then Return res
+            If _installed Is Nothing Then
+                _installed = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+                Using col As New Drawing.Text.InstalledFontCollection()
+                    For Each fam As FontFamily In col.Families
+                        _installed.Add(fam.Name)
+                    Next
+                End Using
+            End If
+            res = Loc.FontName
+            If _installed.Contains(name) Then
+                res = name
+            Else
+                Dim key As String = name.Normalize(System.Text.NormalizationForm.FormKC).Replace(" ", "").Replace(ChrW(&H3000), "")
+                Dim alias1 As String = Nothing
+                Select Case key
+                    Case "MSPゴシック" : alias1 = "MS PGothic"
+                    Case "MSゴシック" : alias1 = "MS Gothic"
+                    Case "MSP明朝" : alias1 = "MS PMincho"
+                    Case "MS明朝" : alias1 = "MS Mincho"
+                    Case "MSUIGothic" : alias1 = "MS UI Gothic"
+                    Case "メイリオ" : alias1 = "Meiryo"
+                    Case "游ゴシック" : alias1 = "Yu Gothic"
+                    Case "游明朝" : alias1 = "Yu Mincho"
+                    Case "HGPゴシックM" : alias1 = "HGPGothicM"
+                    Case "HGゴシックM" : alias1 = "HGGothicM"
+                End Select
+                If alias1 IsNot Nothing AndAlso _installed.Contains(alias1) Then
+                    res = alias1
+                ElseIf name.Any(Function(ch) AscW(ch) > &H2E80) AndAlso _installed.Contains("MS PGothic") Then
+                    res = "MS PGothic" ' tên tiếng Nhật lạ: dùng font Nhật phổ biến của Windows thay vì font Latin
+                End If
+            End If
+            _famCache(name) = res
+            Return res
+        End Function
+
         Private Function MakeFont(name As String, px As Single, style As FontStyle) As Font
             px = Math.Max(5.0F, px)
             Try
-                Return New Font(If(String.IsNullOrEmpty(name), Loc.FontName, name), px, style, GraphicsUnit.Pixel)
+                Return New Font(ResolveFamily(name), px, style, GraphicsUnit.Pixel)
             Catch ex As ArgumentException
                 Return New Font(Loc.FontName, px, FontStyle.Regular, GraphicsUnit.Pixel)
             End Try
@@ -177,6 +225,14 @@ Namespace Forms
             Return def
         End Function
 
+        ''' <summary>True nếu chữ phải xuống dòng trong khung rộng availW px: có xuống dòng thật, hoặc dài hơn khung quá 12% + 2 px (sai số làm tròn pixel của GDI ở cỡ chữ nhỏ không tính).</summary>
+        Private Function NeedWrap(g As Graphics, text As String, f As Font, availW As Integer) As Boolean
+            If text.Length = 0 Then Return False
+            If text.IndexOf(vbLf) >= 0 Then Return True
+            Dim w As Integer = TextRenderer.MeasureText(g, text, f, New Size(Integer.MaxValue \ 4, f.Height * 2), TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine).Width
+            Return w > availW * 1.12 + 2
+        End Function
+
         ''' <summary>Vẽ một control UserForm theo loại: nút, nhãn, ô chữ, combo, ô tick, nút chọn, khung nhóm, danh sách, ảnh, cuộn; loại khác là khung xám ghi tên loại.</summary>
         Public Sub DrawControl(g As Graphics, kind As String, props As Dictionary(Of String, String), rc As Rectangle, s As Single, formBack As Color)
             Dim face As Color = VbColor(Prop(props, "BackColor"), SystemColors.Control)
@@ -189,13 +245,17 @@ Namespace Forms
             If Prop(props, "Font.Underline") = "True" Then fs = fs Or FontStyle.Underline
             Dim fsz As Single = 8.0F
             Single.TryParse(Prop(props, "Font.Size"), NumberStyles.Float, CultureInfo.InvariantCulture, fsz)
-            Dim caption As String = Unq(Prop(props, "Caption"))
+            ' Caption nhiều dòng được ghi dạng \n trong dòng thuộc tính (FrxLayout.Q): trả lại xuống dòng thật để vẽ
+            Dim caption As String = Unq(Prop(props, "Caption")).Replace("\n", vbLf)
+            Dim wrap As Boolean = Prop(props, "WordWrap") <> "False"
             Dim tx As String = Unq(Prop(props, "Text"))
             If tx.Length = 0 AndAlso kind <> "CheckBox" AndAlso kind <> "OptionButton" Then tx = Unq(Prop(props, "Value"))
             Dim sunken As Boolean = Prop(props, "SpecialEffect") = "2"
             Dim single_ As Boolean = Prop(props, "BorderStyle") = "1"
             Dim transparent As Boolean = Prop(props, "BackStyle") = "0"
             Using f As Font = MakeFont(Unq(Prop(props, "Font.Name")), fsz * s * 1.0F, fs)
+                ' Xuống dòng khi WordWrap bật và chữ thật sự dài hơn khung; chữ chỉ dài hơn chút do làm tròn pixel khi vẽ cỡ nhỏ thì giữ một dòng (v1.57.5)
+                Dim wrapFlag As TextFormatFlags = If(wrap AndAlso NeedWrap(g, caption, f, rc.Width), TextFormatFlags.WordBreak, TextFormatFlags.SingleLine Or TextFormatFlags.NoClipping)
                 Select Case kind
                     Case "CommandButton", "ToggleButton"
                         Fill(g, rc, face)
@@ -204,7 +264,7 @@ Namespace Forms
                             g.DrawLine(p, rc.X, rc.Bottom - 1, rc.Right - 1, rc.Bottom - 1)
                             g.DrawLine(p, rc.Right - 1, rc.Y, rc.Right - 1, rc.Bottom - 1)
                         End Using
-                        Txt(g, caption, f, Rectangle.Inflate(rc, -3, -2), fore, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.WordBreak Or TextFormatFlags.EndEllipsis)
+                        Txt(g, caption, f, Rectangle.Inflate(rc, -3, -2), fore, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or wrapFlag Or TextFormatFlags.EndEllipsis)
                     Case "Label"
                         If Not transparent Then Fill(g, rc, face)
                         If single_ Then
@@ -214,7 +274,7 @@ Namespace Forms
                         ElseIf sunken Then
                             Edge(g, rc, True)
                         End If
-                        Txt(g, caption, f, Rectangle.Inflate(rc, -2, 0), fore, AlignFlag(Prop(props, "TextAlign"), TextFormatFlags.Left) Or TextFormatFlags.Top Or TextFormatFlags.WordBreak)
+                        Txt(g, caption, f, Rectangle.Inflate(rc, -1, 0), fore, AlignFlag(Prop(props, "TextAlign"), TextFormatFlags.Left) Or TextFormatFlags.Top Or wrapFlag)
                     Case "TextBox", "ComboBox", "ListBox"
                         Dim bk As Color = VbColor(Prop(props, "BackColor"), SystemColors.Window)
                         Fill(g, rc, bk)

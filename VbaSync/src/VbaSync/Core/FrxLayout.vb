@@ -433,8 +433,9 @@ Namespace Core
             Return "&H" & c.ToString("X8") & "&"
         End Function
 
+        ''' <summary>Bao chuỗi bằng nháy kép; xuống dòng trong chuỗi (Caption nhiều dòng) ghi thành \n để mỗi thuộc tính vẫn nằm trên một dòng (v1.57.5, trước đây dòng bị cắt đôi và Preview chỉ thấy dòng đầu).</summary>
         Private Shared Function Q(s As String) As String
-            Return """" & s & """"
+            Return """" & s.Replace(vbCrLf, "\n").Replace(vbCr, "\n").Replace(vbLf, "\n") & """"
         End Function
 
         Private Shared Function TF(b As Boolean) As String

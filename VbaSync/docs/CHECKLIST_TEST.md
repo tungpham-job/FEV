@@ -588,3 +588,9 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 ## Checklist v1.57.4 (danh sách Khối ngang khung A)
 - [ ] Preview UserForm/Hình/Excel có danh sách Khối: cạnh dưới danh sách ngang cạnh dưới khung A · Cũ, ở cả cửa sổ nhỏ nhất và phóng to
 - Máy: đo UserForm Sáng/Việt, chênh 1 px (viền), ảnh chụp đạt
+
+## Checklist v1.57.5 (vẽ lại UserForm chính xác hơn)
+- [ ] Preview `fr_KeisanKabekake`: nhãn `（㎝）` hiện một dòng `(㎝)`, không còn mảnh `(` lẻ loi; so với form thật trong Excel
+- [ ] Form có nhãn Caption nhiều dòng (Label với xuống dòng): Preview hiện đủ các dòng; bảng khác biệt ghi `\n`
+- [ ] Form dùng font `ＭＳ Ｐゴシック`/`MS UI Gothic`: độ rộng chữ gần form thật
+- Máy: form trên bản sao 耐震計算ソフト, ảnh trước/sau đạt (nhãn đơn vị một dòng); chưa kiểm chứng nhãn có xuống dòng thật
