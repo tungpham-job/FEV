@@ -1203,7 +1203,11 @@ Namespace Forms
         End Sub
         Private Sub OpenDiff()
             If _busy OrElse _current Is Nothing OrElse _current.Status = CmpStatus.Same Then Return
-            Using dlg As New CompareForm(_items, _current, _fileA, _fileB, Not CompareService.IsCad(_fileA))
+            ' Thứ tự "Mục x / y" theo đúng thứ tự dòng đang hiển thị (đã sắp xếp/lọc) trong bảng
+            Dim shown As List(Of CompareItem) = _grid.Rows.Cast(Of DataGridViewRow)().
+                Select(Function(r) TryCast(r.Tag, CompareItem)).Where(Function(x) x IsNot Nothing).ToList()
+            If shown.Count = 0 OrElse Not shown.Contains(_current) Then shown = _items
+            Using dlg As New CompareForm(shown, _current, _fileA, _fileB, Not CompareService.IsCad(_fileA))
                 Dim main As MainForm = TryCast(FindForm(), MainForm)
                 If main IsNot Nothing Then main.ShowDiffDialog(dlg) Else dlg.ShowDialog(FindForm())
             End Using

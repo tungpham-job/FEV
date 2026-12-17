@@ -600,3 +600,7 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Ctrl+Shift+C chép cả dòng (cột cách nhau Tab); chuột phải có 3 mục, Sao chép cả bảng có dòng tiêu đề
 - [ ] Làm tương tự với danh sách Khối (Excel/UserForm) và Phần có khác biệt, bảng chi tiết (Word)
 - Máy: Ctrl+C ô, Ctrl+Shift+C dòng, Ctrl+C ở danh sách Khối đúng (đã khôi phục clipboard của máy sau khi thử); chưa thử menu chuột phải và Preview Word bằng tay
+
+## Checklist v1.57.7 (thứ tự Mục x / y)
+- [ ] Sắp xếp bảng theo cột Loại, chọn dòng đầu rồi Xem khác biệt: hiện 1 / n; Mục sau đi đúng dòng kế bên dưới trong bảng
+- [ ] Đang lọc Chỉ A/Chỉ B: chỉ duyệt các dòng đang hiện
