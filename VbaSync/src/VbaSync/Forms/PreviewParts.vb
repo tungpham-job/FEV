@@ -475,6 +475,8 @@ Namespace Forms
         Public ShowAllNotes As Boolean
         ''' <summary>Hiện khung nhìn / in ấn: đường cố định, ngắt trang, vùng in, đường lưới ẩn và thanh tóm tắt.</summary>
         Public ShowView As Boolean
+        ''' <summary>Hệ số zoom của người dùng (v1.55.0): nới trần tỉ lệ vẽ; khung bọc PvZoomHost làm to khung vẽ.</summary>
+        Public UserZoom As Single = 1.0F
 
         Private Class PvPendText
             Public Rc As Rectangle
@@ -534,8 +536,8 @@ Namespace Forms
             For i As Integer = 0 To Rows - 1
                 ys(i + 1) = ys(i) + RowPx(Own, R0 + i)
             Next
-            Dim sx As Single = Math.Min(1.6F, (Width - hdrW - 6) / CSng(Math.Max(1, xs(Cols))))
-            Dim sy As Single = Math.Min(1.6F, (Height - fxH - hdrH - 6) / CSng(Math.Max(1, ys(Rows))))
+            Dim sx As Single = Math.Min(1.6F * Math.Max(1.0F, UserZoom), (Width - hdrW - 6) / CSng(Math.Max(1, xs(Cols))))
+            Dim sy As Single = Math.Min(1.6F * Math.Max(1.0F, UserZoom), (Height - fxH - hdrH - 6) / CSng(Math.Max(1, ys(Rows))))
             Dim s As Single = Math.Min(sx, sy)
             Using grid As New Pen(Palette.Line)
                 Using hf As New Font(Loc.FontName, 8.5F)
@@ -1418,6 +1420,8 @@ Namespace Forms
         Public View As RectangleF
         ''' <summary>Hình học cột/hàng dùng vẽ lưới (Nothing thì cột 64 px, hàng 20 px).</summary>
         Public Geom As PvGeom
+        ''' <summary>Hệ số zoom của người dùng (v1.55.0): nới trần tỉ lệ vẽ; khung bọc PvZoomHost làm to khung vẽ.</summary>
+        Public UserZoom As Single = 1.0F
 
         Public Sub New()
             SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
@@ -1429,7 +1433,7 @@ Namespace Forms
             g.Clear(Palette.Surface)
             If View.Width <= 0 OrElse View.Height <= 0 Then Return
             Dim s As Single = Math.Min((Width - 44) / View.Width, (Height - 26) / View.Height)
-            s = Math.Min(s, 3.0F)
+            s = Math.Min(s, 3.0F * Math.Max(1.0F, UserZoom))
             Dim ox As Integer = 40
             Dim oy As Integer = 22
             Dim gm As PvGeom = If(Geom, PvGeom.Approx)

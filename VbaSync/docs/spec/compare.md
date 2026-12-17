@@ -74,3 +74,9 @@
 ## Khung chung PreviewShell (v1.53.0)
 - `PreviewForm` (Excel) và `DocPreviewForm` (Word) kế thừa `Forms\PreviewShell.vb`: chung thiết lập cửa sổ, hàng đầu với tiêu đề, ba nút Trước/Sau/Đóng, Esc. Hàng ghi chú dưới và phần giữa do từng form dựng (khác nhau có chủ ý, xem CHANGELOG v1.53.0).
 - Thêm nút hoặc tùy chọn chung cho cả hai cửa sổ Preview thì sửa ở `PreviewShell`.
+
+## Thanh lọc và zoom trong Preview (v1.55.0)
+- Thanh lọc `PvFilterBar` (Forms\PreviewFilter.vb) nằm giữa khung A | B và bảng chi tiết, ở cả `PreviewForm` và `DocPreviewForm`: chip Tất cả/Sửa/Thêm/Xóa (kèm số lượng) và ô tìm; bộ lọc giữ khi chuyển khối. Chip chỉ có ở Word, Ô, Giao diện UserForm và Danh sách sheet; Định dạng / Đối tượng / Khác chỉ có ô tìm. Dòng "… và n dòng nữa" (khối quá dài) chỉ hiện khi không lọc, lọc chạy trên toàn bộ dòng đã nạp (tối đa 300 dòng mỗi khối ở Word).
+- `PreviewShell.MinimumSize` = 760x550 (thanh lọc 30 px).
+- Zoom: Ctrl + lăn chuột trên khung A hoặc B (cả hai khung cùng zoom), Ctrl + 0 về 100%, Ctrl + (+/-). Cơ chế ở `PreviewShell` (`IMessageFilter` + `ZoomTargets/ApplyZoom/OnTargetWheel` để form con cài). Word dùng `ScaleTransform`; Excel/UserForm dùng `PvZoomHost` (Forms\PreviewZoom.vb) + `UserZoom` trên khung vẽ; thẻ `PvCardView` vẽ ảnh tạm rồi phóng. Hệ quả cho code: mọi chỗ trước đây dùng `_scA.Parent`/`_canvA.Parent` để lấy panel của khung phải dùng `PaneOf(control)` vì nay còn một lớp `PvZoomHost`.
+- `DocPreviewForm.Rebuild` chỉ dựng lại danh sách đoạn khi đổi ô "Ẩn phần giống nhau" (`BuildItems`, khóa `_itemsKey`); chuyển khối chỉ đổi thanh cam và cuộn.

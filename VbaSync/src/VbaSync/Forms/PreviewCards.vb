@@ -540,17 +540,54 @@ Namespace Forms
             Return Color.FromArgb(55, PvCellGrid.StateColor(state))
         End Function
 
+        ''' <summary>Hệ số zoom của người dùng (v1.55.0). Khác 1 thì vẽ thẻ ở kích thước logic (rộng = Width / zoom) vào ảnh tạm rồi phóng ra khung.</summary>
+        Public Property UserZoom As Single
+            Get
+                Return _zoom
+            End Get
+            Set(value As Single)
+                If Math.Abs(value - _zoom) < 0.001F Then Return
+                _zoom = value
+                AutoScrollMinSize = Size.Empty
+                Invalidate()
+            End Set
+        End Property
+
+        Private _zoom As Single = 1.0F
+        Private _lw As Integer
+        Private _sy As Integer
+
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
-            Dim g As Graphics = e.Graphics
-            g.Clear(Palette.Surface)
-            If Card Is Nothing Then
-                TextRenderer.DrawText(g, If(IsOld, Loc.T("(không có ở bên Cũ)"), Loc.T("(không có ở bên Mới)")), Font, New Rectangle(8, 8, Width - 16, 24), Palette.Muted)
+            If Math.Abs(_zoom - 1.0F) < 0.001F Then
+                _lw = Width
+                _sy = AutoScrollPosition.Y
+                PaintCard(e.Graphics)
                 Return
             End If
-            Dim y As Integer = 4 + AutoScrollPosition.Y
+            _lw = Math.Max(60, CInt(Width / _zoom))
+            _sy = CInt(AutoScrollPosition.Y / _zoom)
+            Dim lh As Integer = Math.Max(10, CInt(Height / _zoom))
+            Using bmp As New Bitmap(_lw, lh)
+                Using bg As Graphics = Graphics.FromImage(bmp)
+                    PaintCard(bg)
+                End Using
+                Dim g As Graphics = e.Graphics
+                g.InterpolationMode = Drawing2D.InterpolationMode.HighQualityBicubic
+                g.PixelOffsetMode = Drawing2D.PixelOffsetMode.Half
+                g.DrawImage(bmp, New Rectangle(0, 0, CInt(_lw * _zoom), CInt(lh * _zoom)), 0, 0, _lw, lh, GraphicsUnit.Pixel)
+            End Using
+        End Sub
+
+        Private Sub PaintCard(g As Graphics)
+            g.Clear(Palette.Surface)
+            If Card Is Nothing Then
+                TextRenderer.DrawText(g, If(IsOld, Loc.T("(không có ở bên Cũ)"), Loc.T("(không có ở bên Mới)")), Font, New Rectangle(8, 8, _lw - 16, 24), Palette.Muted)
+                Return
+            End If
+            Dim y As Integer = 4 + _sy
             Using bold As New Font(Loc.FontName, 10.0F, FontStyle.Bold)
                 Using f As New Font(Loc.FontName, 9.75F)
-                    TextRenderer.DrawText(g, Card.Title, bold, New Rectangle(4, y, Width - 8, 22), Palette.Ink, TextFormatFlags.Left Or TextFormatFlags.NoPadding)
+                    TextRenderer.DrawText(g, Card.Title, bold, New Rectangle(4, y, _lw - 8, 22), Palette.Ink, TextFormatFlags.Left Or TextFormatFlags.NoPadding)
                     y += 26
                     If Card.Tabs IsNot Nothing Then
                         y = DrawTabs(g, f, y)
@@ -558,13 +595,13 @@ Namespace Forms
                     If Card.Range.Length > 0 Then y = DrawRangeGrid(g, f, y)
                     Dim keyW As Integer = 112
                     For Each fld As PvField In Card.Fields
-                        Dim vw As Integer = Math.Max(40, Width - keyW - 16 - If(fld.Sample, 0, 0))
+                        Dim vw As Integer = Math.Max(40, _lw - keyW - 16 - If(fld.Sample, 0, 0))
                         Dim sz As Size = TextRenderer.MeasureText(g, fld.Value, f, New Size(vw, 0), TextFormatFlags.WordBreak Or TextFormatFlags.NoPadding)
                         Dim h As Integer = Math.Max(20, sz.Height + 4)
                         Dim bk As Color = StateBack(fld.State)
                         If Not bk.IsEmpty Then
                             Using b As New SolidBrush(bk)
-                                g.FillRectangle(b, 2, y, Width - 4, h)
+                                g.FillRectangle(b, 2, y, _lw - 4, h)
                             End Using
                         End If
                         TextRenderer.DrawText(g, fld.Key, f, New Rectangle(6, y + 2, keyW - 6, h), Palette.Muted, TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis)
@@ -576,11 +613,11 @@ Namespace Forms
                     If Card.NoteText.Length > 0 Then y = DrawNote(g, f, bold, y + 6)
                     If Card.LinkText.Length > 0 Then
                         Using lf As New Font(Loc.FontName, 10.5F, FontStyle.Underline)
-                            TextRenderer.DrawText(g, Card.LinkText, lf, New Rectangle(8, y + 6, Width - 16, 24), ColorTranslator.FromHtml("#0563C1"), TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis)
+                            TextRenderer.DrawText(g, Card.LinkText, lf, New Rectangle(8, y + 6, _lw - 16, 24), ColorTranslator.FromHtml("#0563C1"), TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis)
                         End Using
                         y += 32
                     End If
-                    Dim need As Integer = y - AutoScrollPosition.Y + 8
+                    Dim need As Integer = CInt((y - _sy + 8) * _zoom)
                     If AutoScrollMinSize.Height <> need Then AutoScrollMinSize = New Size(0, need)
                 End Using
             End Using
@@ -645,7 +682,7 @@ Namespace Forms
         End Function
 
         Private Function DrawNote(g As Graphics, f As Font, bold As Font, y As Integer) As Integer
-            Dim w As Integer = Math.Min(Width - 20, 300)
+            Dim w As Integer = Math.Min(_lw - 20, 300)
             Dim txt As String = Card.NoteText
             Dim sz As Size = TextRenderer.MeasureText(g, txt, f, New Size(w - 16, 0), TextFormatFlags.WordBreak Or TextFormatFlags.NoPadding)
             Dim rc As New Rectangle(8, y, w, sz.Height + 38)
@@ -665,12 +702,12 @@ Namespace Forms
             Dim x As Integer = 6
             Dim h As Integer = 26
             Using p As New Pen(ColorTranslator.FromHtml("#1B7A4A"), 2)
-                g.DrawLine(p, 0, y + h, Width, y + h)
+                g.DrawLine(p, 0, y + h, _lw, y + h)
             End Using
             For Each t As PvTab In Card.Tabs
                 Dim label As String = If(t.Moved, "↔ ", "") & t.Name & If(t.Hidden, " (" & Loc.T("ẩn") & ")", "")
                 Dim w As Integer = TextRenderer.MeasureText(g, label, f).Width + 18
-                If x + w > Width Then
+                If x + w > _lw Then
                     x = 6
                     y += h + 4
                 End If

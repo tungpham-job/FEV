@@ -20,6 +20,12 @@ Namespace Forms
         Protected ReadOnly BtnNext As RoundButton
         Protected ReadOnly BtnClose As RoundButton
 
+        ' ---- Zoom khung xem bằng Ctrl + lăn chuột (v1.55.0) ----
+        Private Shared ReadOnly ZoomSteps As Single() = {0.5F, 0.67F, 0.8F, 0.9F, 1.0F, 1.1F, 1.25F, 1.5F, 1.75F, 2.0F, 2.5F, 3.0F}
+        Protected ReadOnly ZoomLabel As Label
+        Private _zoom As Single = 1.0F
+        Private _wheel As WheelFilter
+
         Protected Sub New()
             Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
@@ -27,7 +33,7 @@ Namespace Forms
             BackColor = Palette.Bg
             ForeColor = Palette.Ink
             ClientSize = New Size(1040, 700)
-            MinimumSize = New Size(760, 520)
+            MinimumSize = New Size(760, 550) ' cao thêm 30 px so với trước v1.55.0 để vừa thanh lọc
             StartPosition = FormStartPosition.CenterParent
             ShowInTaskbar = False
             Padding = New Padding(14, 10, 14, 10)
@@ -37,8 +43,13 @@ Namespace Forms
             TitleLabel = New Label() With {.Text = "", .ForeColor = Palette.Ink, .AutoSize = True, .BackColor = Color.Transparent,
                                            .Font = New Font(Loc.FontName, 9.75F, FontStyle.Bold), .Location = New Point(0, 6)}
             TopBar.Controls.Add(TitleLabel)
+            ZoomLabel = New Label() With {.AutoSize = True, .Dock = DockStyle.Right, .ForeColor = Palette.Muted, .BackColor = Color.Transparent,
+                                          .Padding = New Padding(0, 6, 14, 0), .Visible = False}
+            TopBar.Controls.Add(ZoomLabel)
+            Dim tip As New ToolTip()
+            tip.SetToolTip(ZoomLabel, Loc.T("Ctrl + lăn chuột để phóng to, thu nhỏ; Ctrl + 0 về 100%"))
 
-            BtnClose = NewButton("Đóng", ButtonKind.Green, True)
+            BtnClose =NewButton("Đóng", ButtonKind.Green, True)
             BtnNext = NewButton("Sau ›")
             BtnPrev = NewButton("‹ Trước")
             AddHandler BtnClose.Click, Sub() Close()
@@ -68,14 +79,140 @@ Namespace Forms
             Return Loc.T("Khối") & " " & (index + 1) & " / " & count & tail
         End Function
 
-        ' Phím Esc đóng cửa sổ Preview
+        ' Phím Esc đóng cửa sổ Preview (đang gõ trong ô tìm của thanh lọc thì Esc chỉ xóa chữ tìm); Ctrl + 0, +, - đổi zoom
         Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
             If keyData = Keys.Escape Then
+                Dim tb As TextBox = TryCast(ActiveControl, TextBox)
+                If tb IsNot Nothing AndAlso tb.Text.Length > 0 AndAlso TypeOf tb.Parent Is PvFilterBar Then
+                    tb.Text = ""
+                    Return True
+                End If
                 Close()
+                Return True
+            End If
+            If keyData = (Keys.Control Or Keys.D0) OrElse keyData = (Keys.Control Or Keys.NumPad0) Then
+                SetZoom(1.0F)
+                Return True
+            End If
+            If keyData = (Keys.Control Or Keys.Oemplus) OrElse keyData = (Keys.Control Or Keys.Add) Then
+                StepZoom(1)
+                Return True
+            End If
+            If keyData = (Keys.Control Or Keys.OemMinus) OrElse keyData = (Keys.Control Or Keys.Subtract) Then
+                StepZoom(-1)
                 Return True
             End If
             Return MyBase.ProcessCmdKey(msg, keyData)
         End Function
+
+        ''' <summary>Hệ số zoom hiện tại (1 = 100%).</summary>
+        Public ReadOnly Property ZoomFactor As Single
+            Get
+                Return _zoom
+            End Get
+        End Property
+
+        ''' <summary>Các khung nhận Ctrl + lăn chuột (khung A và B); form con trả về danh sách của mình.</summary>
+        Protected Overridable Function ZoomTargets() As IEnumerable(Of Control)
+            Return New Control() {}
+        End Function
+
+        ''' <summary>Áp hệ số zoom lên các khung; form con làm việc cụ thể (đổi cỡ chữ, bọc cuộn...).</summary>
+        Protected Overridable Sub ApplyZoom(z As Single)
+        End Sub
+
+        ''' <summary>Lăn chuột (không giữ Ctrl) trên khung đích: form con trả True nếu tự cuộn (ví dụ khung đang phóng to).</summary>
+        Protected Overridable Function OnTargetWheel(target As Control, delta As Integer, horizontal As Boolean) As Boolean
+            Return False
+        End Function
+
+        Friend Sub SetZoom(z As Single)
+            Dim best As Single = ZoomSteps(4)
+            Dim d As Single = Single.MaxValue
+            For Each s As Single In ZoomSteps
+                If Math.Abs(s - z) < d Then
+                    d = Math.Abs(s - z)
+                    best = s
+                End If
+            Next
+            If Math.Abs(best - _zoom) < 0.001F Then Return
+            _zoom = best
+            ApplyZoom(best)
+            ZoomLabel.Text = Loc.T("Zoom") & " " & CInt(Math.Round(best * 100)) & "%"
+            ZoomLabel.Visible = Math.Abs(best - 1.0F) > 0.001F
+        End Sub
+
+        Friend Sub StepZoom(dir As Integer)
+            Dim idx As Integer = 4
+            Dim d As Single = Single.MaxValue
+            For i As Integer = 0 To ZoomSteps.Length - 1
+                If Math.Abs(ZoomSteps(i) - _zoom) < d Then
+                    d = Math.Abs(ZoomSteps(i) - _zoom)
+                    idx = i
+                End If
+            Next
+            SetZoom(ZoomSteps(Math.Max(0, Math.Min(ZoomSteps.Length - 1, idx + dir))))
+        End Sub
+
+        Protected Overrides Sub OnHandleCreated(e As EventArgs)
+            MyBase.OnHandleCreated(e)
+            If _wheel Is Nothing Then
+                _wheel = New WheelFilter(Me)
+                Application.AddMessageFilter(_wheel)
+            End If
+        End Sub
+
+        Protected Overrides Sub OnHandleDestroyed(e As EventArgs)
+            If _wheel IsNot Nothing Then
+                Application.RemoveMessageFilter(_wheel)
+                _wheel = Nothing
+            End If
+            MyBase.OnHandleDestroyed(e)
+        End Sub
+
+        ''' <summary>Bắt con lăn chuột ở mức ứng dụng: Ctrl + lăn trên khung A hoặc B đổi zoom (không cần khung đang giữ focus); lăn thường chuyển cho form con.</summary>
+        Private NotInheritable Class WheelFilter
+            Implements IMessageFilter
+
+            Private Const WmMouseWheel As Integer = &H20A
+            Private Const WmMouseHWheel As Integer = &H20E
+            Private ReadOnly _owner As PreviewShell
+
+            Public Sub New(owner As PreviewShell)
+                _owner = owner
+            End Sub
+
+            Private Shared Function Lo16(v As Long) As Integer
+                Dim x As Integer = CInt(v And &HFFFFL)
+                Return If(x > 32767, x - 65536, x)
+            End Function
+
+            Private Shared Function Hi16(v As Long) As Integer
+                Dim x As Integer = CInt((v >> 16) And &HFFFFL)
+                Return If(x > 32767, x - 65536, x)
+            End Function
+
+            Public Function PreFilterMessage(ByRef m As Message) As Boolean Implements IMessageFilter.PreFilterMessage
+                If m.Msg <> WmMouseWheel AndAlso m.Msg <> WmMouseHWheel Then Return False
+                If Not _owner.Visible OrElse Form.ActiveForm IsNot _owner Then Return False
+                Dim pt As New Point(Lo16(m.LParam.ToInt64()), Hi16(m.LParam.ToInt64()))
+                Dim delta As Integer = Hi16(m.WParam.ToInt64())
+                If delta = 0 Then Return False
+                Dim ctrl As Boolean = (Control.ModifierKeys And Keys.Control) = Keys.Control
+                For Each t As Control In _owner.ZoomTargets()
+                    If t Is Nothing OrElse Not t.Visible OrElse Not t.IsHandleCreated Then Continue For
+                    If Not t.RectangleToScreen(t.ClientRectangle).Contains(pt) Then Continue For
+                    If ctrl Then
+                        If m.Msg = WmMouseHWheel Then Return False
+                        _owner.StepZoom(If(delta > 0, 1, -1))
+                        Return True
+                    End If
+                    Dim horizontal As Boolean = m.Msg = WmMouseHWheel OrElse (Control.ModifierKeys And Keys.Shift) = Keys.Shift
+                    Return _owner.OnTargetWheel(t, delta, horizontal)
+                Next
+                Return False
+            End Function
+        End Class
     End Class
 
 End Namespace

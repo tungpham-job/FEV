@@ -72,6 +72,15 @@ Namespace Forms
         Private _capB As Label
         Private _list As ListView
         Private _blocks As ListView
+        ' Thanh lọc phía trên bảng thuộc tính (v1.55.0): giữ toàn bộ dòng và trạng thái từng dòng, bảng chỉ hiện các dòng qua bộ lọc
+        Private _bar As PvFilterBar
+        Private ReadOnly _allRows As New List(Of ListViewItem)()
+        Private ReadOnly _allStates As New List(Of Integer)()
+        Private ReadOnly _rowState As New Dictionary(Of ListViewItem, Integer)()
+        Private _listEmpty As Label
+        ' Khung bọc zoom của khung A / B (lưới ô, khung UserForm, khung hình); hộp văn bản (_boxA/_boxB) tự đổi cỡ chữ
+        Private _zhA As PvZoomHost
+        Private _zhB As PvZoomHost
         Private _chkHide As CheckBox
         Private _chkFormula As CheckBox
         Private _chkOverlay As CheckBox
@@ -460,8 +469,16 @@ Namespace Forms
                                                      End Sub
             AddHandler _blocks.Resize, Sub() If _blocks.Columns.Count = 2 Then _blocks.Columns(1).Width = Math.Max(60, _blocks.ClientSize.Width - 54 - 4)
 
+            _bar = New PvFilterBar()
+            AddHandler _bar.Changed, Sub() ApplyListFilter()
+            _listEmpty = New Label() With {.AutoSize = False, .TextAlign = ContentAlignment.MiddleCenter, .ForeColor = Palette.Muted, .BackColor = Palette.Surface,
+                                           .Text = Loc.T("Không có dòng nào khớp bộ lọc"), .Visible = False}
+            _list.Controls.Add(_listEmpty)
+            AddHandler _list.Resize, Sub() _listEmpty.SetBounds(2, 30, Math.Max(20, _list.ClientSize.Width - 4), 24)
+
             Controls.Add(panes)
             Controls.Add(_blocks)
+            Controls.Add(_bar)
             Controls.Add(_list)
             Controls.Add(bottom)
             Controls.Add(top)
@@ -491,22 +508,22 @@ Namespace Forms
                         Dim host1 As New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
                         Dim fx As New Label() With {.Dock = DockStyle.Top, .Height = 24, .AutoSize = False, .TextAlign = ContentAlignment.MiddleLeft, .BackColor = Palette.Bg, .ForeColor = Palette.Ink, .Padding = New Padding(6, 0, 0, 0)}
                         If isOld Then _fxA = fx Else _fxB = fx
-                        host1.Controls.Add(fg1)
+                        host1.Controls.Add(Hosted(fg1, isOld))
                         host1.Controls.Add(fx)
                         body = host1
                     Else
                         Dim g As New PvCellGrid() With {.Dock = DockStyle.Fill, .IsOld = isOld}
                         If isOld Then _gridA = g Else _gridB = g
-                        body = g
+                        body = Hosted(g, isOld)
                     End If
                 Case 3
                     Dim fg As New PvFmtGrid() With {.Dock = DockStyle.Fill, .IsOld = isOld}
                     If isOld Then _fgA = fg Else _fgB = fg
-                    body = fg
+                    body = Hosted(fg, isOld)
                 Case 4
                     Dim sc As New PvShapeCanvas() With {.Dock = DockStyle.Fill, .IsOld = isOld}
                     If isOld Then _scA = sc Else _scB = sc
-                    body = sc
+                    body = Hosted(sc, isOld)
                     Dim cv4 As New PvCardView() With {.Dock = DockStyle.Fill, .IsOld = isOld, .Visible = False}
                     If isOld Then _cvA = cv4 Else _cvB = cv4
                     extra = cv4
@@ -517,7 +534,7 @@ Namespace Forms
                 Case 2
                     Dim c As New PvFormCanvas() With {.Dock = DockStyle.Fill, .IsOld = isOld}
                     If isOld Then _canvA = c Else _canvB = c
-                    body = c
+                    body = Hosted(c, isOld)
                 Case Else
                     Dim t As New TextBox() With {.Dock = DockStyle.Fill, .Multiline = True, .ReadOnly = True, .ScrollBars = ScrollBars.Vertical,
                                                  .BorderStyle = BorderStyle.None, .BackColor = Palette.Surface, .ForeColor = Palette.Ink,
@@ -534,21 +551,77 @@ Namespace Forms
             Return p
         End Function
 
+        ' ---------- Zoom bằng Ctrl + lăn chuột (v1.55.0) ----------
+        Private Function Hosted(view As Control, isOld As Boolean) As Control
+            Dim zh As New PvZoomHost(view)
+            If isOld Then _zhA = zh Else _zhB = zh
+            AddHandler zh.Scrolled, Sub() If isOld Then _zhB?.ScrollTo(_zhA.Offset) Else _zhA?.ScrollTo(_zhB.Offset)
+            Return zh
+        End Function
+
+        ''' <summary>Panel của khung A hoặc B (cha trực tiếp của hàng tiêu đề và nội dung), kể cả khi nội dung nằm trong khung bọc zoom.</summary>
+        Private Shared Function PaneOf(c As Control) As Control
+            Dim p As Control = c.Parent
+            While p IsNot Nothing AndAlso Not TypeOf p.Parent Is TableLayoutPanel
+                p = p.Parent
+            End While
+            Return p
+        End Function
+
+        Protected Overrides Function ZoomTargets() As IEnumerable(Of Control)
+            Dim l As New List(Of Control)
+            For Each c As Control In New Control() {_zhA, _zhB, _boxA, _boxB, _cvA, _cvB}
+                If c IsNot Nothing Then l.Add(c)
+            Next
+            Return l
+        End Function
+
+        Protected Overrides Sub ApplyZoom(z As Single)
+            For Each zh As PvZoomHost In {_zhA, _zhB}
+                If zh Is Nothing Then Continue For
+                Dim v As Control = zh.Child
+                If TypeOf v Is PvFormCanvas Then
+                    DirectCast(v, PvFormCanvas).UserZoom = z
+                ElseIf TypeOf v Is PvFmtGrid Then
+                    DirectCast(v, PvFmtGrid).UserZoom = z
+                ElseIf TypeOf v Is PvShapeCanvas Then
+                    DirectCast(v, PvShapeCanvas).UserZoom = z
+                ElseIf TypeOf v Is PvCellGrid Then
+                    DirectCast(v, PvCellGrid).UserZoom = z
+                End If
+                zh.Zoom = z
+            Next
+            For Each cv As PvCardView In New PvCardView() {_cvA, _cvB}
+                If cv IsNot Nothing Then cv.UserZoom = z
+            Next
+            For Each tb As TextBox In {_boxA, _boxB}
+                If tb Is Nothing Then Continue For
+                Dim old As Font = tb.Font
+                tb.Font = New Font(AppSettings.Current.FontName, CSng(AppSettings.Current.FontSize) * z)
+                old.Dispose()
+            Next
+        End Sub
+
+        Protected Overrides Function OnTargetWheel(target As Control, delta As Integer, horizontal As Boolean) As Boolean
+            Dim zh As PvZoomHost = TryCast(target, PvZoomHost)
+            If zh Is Nothing Then Return False
+            Return zh.WheelScroll(delta, horizontal)
+        End Function
         Private Sub ApplyOverlayMode()
             If _kind <> 2 AndAlso _kind <> 4 Then Return
             Dim ov As Boolean = _chkOverlay.Checked
             If _kind = 4 Then
-                _scB.Parent.Visible = Not ov
-                Dim tb4 As TableLayoutPanel = TryCast(_scA.Parent.Parent, TableLayoutPanel)
-                If tb4 IsNot Nothing Then tb4.SetColumnSpan(_scA.Parent, If(ov, 2, 1))
+                PaneOf(_scB).Visible = Not ov
+                Dim tb4 As TableLayoutPanel = TryCast(PaneOf(_scA).Parent, TableLayoutPanel)
+                If tb4 IsNot Nothing Then tb4.SetColumnSpan(PaneOf(_scA), If(ov, 2, 1))
                 If Not _loading Then ShowCurrent()
                 Return
             End If
             _canvA.Overlay = ov
-            _canvB.Parent.Visible = Not ov
-            Dim tbl As TableLayoutPanel = TryCast(_canvA.Parent.Parent, TableLayoutPanel)
+            PaneOf(_canvB).Visible = Not ov
+            Dim tbl As TableLayoutPanel = TryCast(PaneOf(_canvA).Parent, TableLayoutPanel)
             If tbl IsNot Nothing Then
-                tbl.SetColumnSpan(_canvA.Parent, If(ov, 2, 1))
+                tbl.SetColumnSpan(PaneOf(_canvA), If(ov, 2, 1))
             End If
             _capA.Text = If(ov, Loc.T("Chồng lớp: Cũ nét đỏ đứt, Mới nét xanh liền"), Loc.T("A · Cũ") & " — " & Fmt(_formA))
             _canvA.Invalidate()
@@ -615,9 +688,82 @@ Namespace Forms
                     Case 5 : ShowCards()
                     Case Else : ShowPieces()
                 End Select
+                CaptureRows()
             Finally
                 _loading = False
             End Try
+        End Sub
+
+        ' ---------- Thanh lọc bảng thuộc tính ----------
+        ' Trạng thái từng dòng: Ô lấy từ cột Loại, Giao diện lấy từ AddRow, Danh sách sheet suy ra từ "(không có)"; các loại khác không có (chỉ ô tìm)
+        Private Function RowStateOf(it As ListViewItem) As Integer
+            Select Case _kind
+                Case 1
+                    Dim t As String = it.SubItems(it.SubItems.Count - 1).Text
+                    Return If(t = Loc.T("Thêm"), 2, If(t = Loc.T("Xóa"), 3, 1))
+                Case 2
+                    Dim st As Integer = 0
+                    _rowState.TryGetValue(it, st)
+                    Return st
+                Case 5
+                    If _typeName <> XlsxReader.SheetsType OrElse it.SubItems.Count < 3 Then Return 0
+                    Dim none As String = Loc.T("(không có)")
+                    Return If(it.SubItems(1).Text = none, 2, If(it.SubItems(2).Text = none, 3, 1))
+            End Select
+            Return 0
+        End Function
+
+        Private Sub CaptureRows()
+            _allRows.Clear()
+            _allStates.Clear()
+            Dim c1 As Integer = 0, c2 As Integer = 0, c3 As Integer = 0
+            For Each it As ListViewItem In _list.Items
+                Dim st As Integer = RowStateOf(it)
+                _allRows.Add(it)
+                _allStates.Add(st)
+                If st = 1 Then c1 += 1 Else If st = 2 Then c2 += 1 Else If st = 3 Then c3 += 1
+            Next
+            _rowState.Clear()
+            _bar.ChipsVisible = (_kind = 1 OrElse _kind = 2 OrElse (_kind = 5 AndAlso _typeName = XlsxReader.SheetsType))
+            _bar.SetCounts(_allRows.Count, c1, c2, c3)
+            ApplyListFilter()
+        End Sub
+
+        Private Sub ApplyListFilter()
+            Dim selTag As Object = If(_list.SelectedItems.Count > 0, _list.SelectedItems(0).Tag, Nothing)
+            Dim wasLoading As Boolean = _loading
+            _loading = True
+            Dim shown As Integer = 0
+            _list.BeginUpdate()
+            Try
+                _list.Items.Clear()
+                For i As Integer = 0 To _allRows.Count - 1
+                    Dim it As ListViewItem = _allRows(i)
+                    Dim texts(it.SubItems.Count - 1) As String
+                    For k As Integer = 0 To texts.Length - 1
+                        texts(k) = it.SubItems(k).Text
+                    Next
+                    If _bar.Accepts(_allStates(i), texts) Then
+                        _list.Items.Add(it)
+                        shown += 1
+                    End If
+                Next
+                If selTag IsNot Nothing Then
+                    For Each it As ListViewItem In _list.Items
+                        If it.Tag IsNot Nothing AndAlso it.Tag.Equals(selTag) Then
+                            it.Selected = True
+                            Exit For
+                        End If
+                    Next
+                End If
+            Finally
+                _list.EndUpdate()
+                _loading = wasLoading
+            End Try
+            _bar.SetShown(shown, _allRows.Count)
+            _listEmpty.Visible = shown = 0 AndAlso _allRows.Count > 0
+            _listEmpty.SetBounds(2, 30, Math.Max(20, _list.ClientSize.Width - 4), 24)
+            _listEmpty.BringToFront()
         End Sub
 
         Private Shared Sub SetCols(lv As ListView, ParamArray cols As String())
@@ -958,6 +1104,7 @@ Namespace Forms
         Private Sub AddRow(path As String, kind As String, prop As String, a As String, b As String, Optional state As Integer = 0)
             Dim parts As String() = path.Split(New String() {" > "}, StringSplitOptions.None)
             Dim it As New ListViewItem(New String() {parts(parts.Length - 1), kind, Loc.T(prop), a, b}) With {.Tag = path}
+            _rowState(it) = state
             If state > 0 Then
                 Dim sc As Color = PvCellGrid.StateColor(state)
                 Dim bg As Color = _list.BackColor
@@ -1194,14 +1341,14 @@ Namespace Forms
 
         ' ---------- Thẻ thông tin ----------
         Private Sub SetCardMode(cardOn As Boolean)
-            _scA.Visible = Not cardOn : _scB.Visible = Not cardOn
+            _scA.Parent.Visible = Not cardOn : _scB.Parent.Visible = Not cardOn
             _cvA.Visible = cardOn : _cvB.Visible = cardOn
             If _chkOverlay Is Nothing Then Return
             If cardOn Then
                 _chkOverlay.Enabled = False
-                _scB.Parent.Visible = True
-                Dim tb As TableLayoutPanel = TryCast(_scA.Parent.Parent, TableLayoutPanel)
-                If tb IsNot Nothing Then tb.SetColumnSpan(_scA.Parent, 1)
+                PaneOf(_scB).Visible = True
+                Dim tb As TableLayoutPanel = TryCast(PaneOf(_scA).Parent, TableLayoutPanel)
+                If tb IsNot Nothing Then tb.SetColumnSpan(PaneOf(_scA), 1)
             Else
                 _chkOverlay.Enabled = True
                 ApplyOverlayMode()
@@ -1474,6 +1621,8 @@ Namespace Forms
         Public Own As Dictionary(Of Long, PvCell)
         Public Other As Dictionary(Of Long, PvCell)
         Public ShowFormula As Boolean
+        ''' <summary>Hệ số zoom của người dùng (v1.55.0): nhân cỡ chữ và chiều cao hàng; độ rộng cột theo khung bọc PvZoomHost.</summary>
+        Public UserZoom As Single = 1.0F
 
         Public Sub New()
             SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
@@ -1494,11 +1643,11 @@ Namespace Forms
             Dim g As Graphics = e.Graphics
             g.Clear(Palette.Surface)
             If Own Is Nothing Then Return
-            Using f As New Font(AppSettings.Current.FontName, 9.0F)
-                Dim fh As Integer = 24
-                Dim rowH As Integer = 22
-                Dim hdrW As Integer = 36
-                Dim colW As Integer = Math.Max(70, (Width - hdrW - 2) \ Cols)
+            Using f As New Font(AppSettings.Current.FontName, 9.0F * UserZoom)
+                Dim fh As Integer = CInt(24 * UserZoom)
+                Dim rowH As Integer = CInt(22 * UserZoom)
+                Dim hdrW As Integer = CInt(36 * UserZoom)
+                Dim colW As Integer = Math.Max(CInt(70 * UserZoom), (Width - hdrW - 2) \ Cols)
                 Dim k0 As Long = CLng(FocusRow) * 100000L + FocusCol
                 Dim fc As PvCell = Nothing
                 Own.TryGetValue(k0, fc)
@@ -1599,6 +1748,8 @@ Namespace Forms
         Public Missing As New List(Of PvItem)
         Public SelectedPath As String = ""
         Public Event SelectionChanged As EventHandler
+        ''' <summary>Hệ số zoom của người dùng (v1.55.0): nới trần tỉ lệ vẽ và cỡ chữ; khung bọc PvZoomHost làm to khung vẽ.</summary>
+        Public UserZoom As Single = 1.0F
 
         Public Sub New()
             SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
@@ -1613,7 +1764,7 @@ Namespace Forms
                 h = Math.Max(h, PeerSize.Height)
             End If
             If w <= 0 OrElse h <= 0 Then Return 1
-            Return Math.Min(1.5F, Math.Min((Width - 20) / w, (Height - 20) / h))
+            Return Math.Min(1.5F * Math.Max(1.0F, UserZoom), Math.Min((Width - 20) / w, (Height - 20) / h))
         End Function
 
         Private Shared Function R(rc As RectangleF, s As Single, ox As Integer, oy As Integer) As Rectangle
@@ -1638,7 +1789,7 @@ Namespace Forms
             Using p As New Pen(Palette.BtnBorder)
                 g.DrawRectangle(p, ox, oy, CInt(fw * s), CInt(fh * s))
             End Using
-            Using f As New Font(Loc.FontName, Math.Max(7.0F, 8.5F * Math.Min(1.0F, s)))
+            Using f As New Font(Loc.FontName, Math.Max(7.0F, 8.5F * Math.Min(Math.Max(1.0F, UserZoom), s)))
                 If Overlay Then
                     ' Cũ nét đỏ đứt, Mới nét xanh liền; chỉ vẽ nền riêng cho control thêm/xóa
                     For Each it As PvItem In Items

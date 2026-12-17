@@ -512,3 +512,23 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file; không dù
 ### Kết quả chạy máy cho v1.54.1 (2026-12-17, Sáng và Tối)
 - Đạt: màu Palette.Cad/BtnTeal đúng ở hai tone; thẻ Compare, Gần đây, thả file đúng cho Excel, Word, CAD, text, thư mục; Sync .dvb thẻ xanh ngọc + nút Import Teal, .xlsm xanh lục; nút Teal vẽ đúng màu. Báo "lỗi" của script ở màu text Sáng là do danh sách Gần đây cố ý dùng chữ đậm hơn (#6A4FB8). Settings thật đã khôi phục nguyên bytes.
 - Chưa kiểm chứng: mục [M], mở thật file .dvb, người mù màu.
+
+## Checklist v1.55.0 (thanh lọc Sửa/Thêm/Xóa + ô tìm, zoom Preview, đo Word dài)
+Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file; không dùng FDIS.DVB thật.
+- [T] Word: bảng chi tiết có chip Tất cả/Sửa/Thêm/Xóa, số chip cộng lại bằng tổng; chip 0 dòng mờ; bấm chip lọc đúng; bấm lại chip đang chọn thì về Tất cả
+- [T] Ô tìm thu hẹp bảng, không khớp thì hiện "Không có dòng nào khớp bộ lọc", xóa chữ thì trả đủ dòng; bộ lọc giữ khi bấm Trước/Sau
+- [T] Excel: Ô, Giao diện UserForm, Danh sách sheet có chip; Định dạng / Đối tượng / Khác chỉ có ô tìm
+- [T] Thanh lọc không đè bảng ở cỡ cửa sổ tối thiểu 760x550; Esc đóng Preview
+- [T] Zoom 200/50/150/100% trên Word (Nội dung, Định dạng), Ô, Giao diện, Định dạng, Đối tượng (thẻ), Khác: nhãn "Zoom n%" hiện/ẩn đúng, khung vẽ to đúng, có thanh cuộn khi phóng to, 100% trả về vừa khung
+- [T] Hai khung A và B cuộn cùng nhau khi phóng to; Ctrl + (+) tăng, Ctrl + 0 về 100%
+- [T] Word 20.000 đoạn (bản sao): mở Preview dưới 0,3 giây, chuyển khối 12 ms, bộ nhớ khoảng 33 MB; bỏ ẩn phần giống nhau rồi Trước/Sau chỉ vài ms
+- [M] Ctrl + lăn chuột bằng chuột thật trên khung A rồi khung B (cả hai khung cùng đổi zoom), lăn thường cuộn khi đang phóng to
+- [M] Gõ trong ô tìm rồi Esc: chỉ xóa chữ; Esc lần hai đóng cửa sổ
+- [M] Tone Tối và tiếng Nhật: chip, ô tìm, nhãn Zoom đọc rõ, không bị cắt
+- [M] DPI 125% và 150%: thanh lọc và nhãn Zoom không đè nhau, chiều cao cửa sổ Excel còn vừa màn hình
+- [M] Preview Giao diện của `.dvb` thật (bản sao): có thanh lọc và zoom giống Excel
+- [M] Thẻ (Đối tượng) phóng to: chữ hơi mềm, chấp nhận được không (chưa kiểm chứng)
+### Kết quả chạy máy cho v1.55.0 (2026-12-17, Sáng/Việt và Tối/Nhật)
+- Đạt: zoom 144 phép kiểm, 0 lỗi ở cả hai tone (Word, Ô, Giao diện, Định dạng, Đối tượng, Khác); Chi tiết Word 82/0 lỗi; Preview Compare nhóm C/D 123 và 110 phép kiểm, 0 lỗi; lọc: chip cộng đúng tổng, ô tìm thu hẹp, báo không khớp, chip bật/tắt, thanh lọc không đè bảng ở 760x550. Word 20.000 đoạn: mở 0,18 đến 0,25 giây, chuyển khối 12 ms (4 ms sau khi sửa cache), bộ nhớ khoảng 33 MB.
+- Báo FAIL còn lại là sai kỳ vọng của script, không phải lỗi app: t_xl5/t_xl5s "số khối 1 != n" (khối đơn), t_flt 4 mục từ khóa tìm (khối đầu không chứa từ khóa dự kiến; 'Font' khớp 6 dòng vì 2 control x 3 thuộc tính).
+- Chưa kiểm chứng: mục [M], màn hình thật, DPI 125%/150%, `.dvb` thật, đổi zoom khi hiện đủ 20.000 đoạn mất 1 đến 2 giây. Settings thật đã khôi phục nguyên bytes.

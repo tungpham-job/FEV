@@ -39,6 +39,7 @@ Namespace Forms
         Private _total As Integer
         Private _curFirst As Integer = -1
         Private _curLast As Integer = -1
+        Private _zoom As Single = 1.0F
 
         ''' <summary>Vẽ mỗi hàng là một thẻ (tên tác giả đậm ở trên, nội dung ở dưới), dùng cho Bình luận.</summary>
         Public Property CardMode As Boolean
@@ -65,15 +66,40 @@ Namespace Forms
             AddHandler _bar.Scroll, Sub() Invalidate()
         End Sub
 
+        ''' <summary>Hệ số zoom (v1.55.0): mọi toạ độ bố cục tính theo đơn vị logic, khi vẽ nhân hệ số này (chữ vẽ bằng DrawString nên co giãn đúng).</summary>
+        Public Property UserZoom As Single
+            Get
+                Return _zoom
+            End Get
+            Set(value As Single)
+                If Math.Abs(value - _zoom) < 0.001F Then Return
+                _zoom = value
+                Relayout()
+            End Set
+        End Property
+
         Public ReadOnly Property ContentWidth As Integer
             Get
-                Return Math.Max(100, Width - _bar.Width)
+                Return Math.Max(100, CInt((Width - _bar.Width) / _zoom))
             End Get
         End Property
 
         Public ReadOnly Property PaneWidth As Integer
             Get
                 Return (ContentWidth - 6) \ 2
+            End Get
+        End Property
+
+        ''' <summary>Độ rộng một khung (A hoặc B) và lề trái nội dung tính bằng pixel màn hình (đã nhân zoom), để đặt nhãn A · Cũ / B · Mới.</summary>
+        Public ReadOnly Property PaneWidthPx As Integer
+            Get
+                Return CInt(PaneWidth * _zoom)
+            End Get
+        End Property
+
+        Public ReadOnly Property GutterPx As Integer
+            Get
+                Return CInt(Gutter * _zoom)
             End Get
         End Property
 
@@ -123,7 +149,7 @@ Namespace Forms
                 _total = y + 8
             End Using
             _bar.Minimum = 0
-            _bar.LargeChange = Math.Max(10, Height)
+            _bar.LargeChange = Math.Max(10, CInt(Height / _zoom))
             _bar.SmallChange = 30
             _bar.Maximum = Math.Max(_bar.LargeChange, _total)
             Dim hi As Integer = Math.Max(0, _bar.Maximum - _bar.LargeChange + 1)
@@ -362,14 +388,16 @@ Namespace Forms
             Dim g As Graphics = e.Graphics
             g.Clear(Palette.Bg)
             g.TextRenderingHint = Drawing.Text.TextRenderingHint.ClearTypeGridFit
+            g.ScaleTransform(_zoom, _zoom)
             Dim off As Integer = _bar.Value
+            Dim viewH As Integer = CInt(Height / _zoom)
             Dim pw As Integer = PaneWidth
             Dim xa As Integer = 0
             Dim xb As Integer = pw + 6
             For Each it As PvDocItem In _items
                 Dim y As Integer = it.Top - off
                 If y + it.Height < 0 Then Continue For
-                If y > Height Then Exit For
+                If y > viewH Then Exit For
                 Select Case it.Kind
                     Case 1
                         Using br As New SolidBrush(Tint(Palette.Word, 40))
@@ -638,6 +666,11 @@ Namespace Forms
         Private ReadOnly _view As New PvDocView()
         Private ReadOnly _toc As New ListView()
         Private ReadOnly _detail As New ListView()
+        Private ReadOnly _bar As New PvFilterBar()
+        Private ReadOnly _detailAll As New List(Of ListViewItem)()
+        Private ReadOnly _detailState As New Dictionary(Of ListViewItem, Integer)()
+        Private _detailExtra As ListViewItem
+        Private ReadOnly _detailEmpty As New Label()
         Private Shared ReadOnly FmtStripRx As New System.Text.RegularExpressions.Regex("⟨[^⟩]*⟩", System.Text.RegularExpressions.RegexOptions.Compiled)
         Private ReadOnly _note As PvNoteBox
         Private ReadOnly _chkHide As CheckBox
@@ -811,9 +844,20 @@ Namespace Forms
                                                          If ri >= 0 Then _view.ScrollToRow(ri)
                                                      End Sub
             Dim detailGap As New Panel() With {.Dock = DockStyle.Bottom, .Height = 6, .BackColor = Color.Transparent}
+            ' Thanh lọc Sửa/Thêm/Xóa và ô tìm nằm sát phía trên bảng chi tiết (v1.55.0)
+            AddHandler _bar.Changed, Sub() ApplyDetailFilter()
+            _detailEmpty.AutoSize = False
+            _detailEmpty.TextAlign = ContentAlignment.MiddleCenter
+            _detailEmpty.ForeColor = Palette.Muted
+            _detailEmpty.BackColor = Palette.Surface
+            _detailEmpty.Text = Loc.T("Không có dòng nào khớp bộ lọc")
+            _detailEmpty.Visible = False
+            _detail.Controls.Add(_detailEmpty)
+            AddHandler _detail.Resize, Sub() _detailEmpty.SetBounds(2, 30, Math.Max(20, _detail.ClientSize.Width - 4), 24)
 
             Controls.Add(_toc)
             Controls.Add(detailGap)
+            Controls.Add(_bar)
             Controls.Add(_detail)
             Controls.Add(bottom)
             Controls.Add(top)
@@ -833,9 +877,19 @@ Namespace Forms
         End Sub
 
         Private Sub PlaceCaptions()
-            Dim pw As Integer = _view.PaneWidth
-            _capA.Location = New Point(PvDocView.Gutter, 4)
-            _capB.Location = New Point(pw + 6 + PvDocView.Gutter, 4)
+            Dim pw As Integer = _view.PaneWidthPx
+            Dim gp As Integer = _view.GutterPx
+            _capA.Location = New Point(gp, 4)
+            _capB.Location = New Point(pw + CInt(6 * _view.UserZoom) + gp, 4)
+        End Sub
+
+        Protected Overrides Function ZoomTargets() As IEnumerable(Of Control)
+            Return New Control() {_view}
+        End Function
+
+        Protected Overrides Sub ApplyZoom(z As Single)
+            _view.UserZoom = z
+            PlaceCaptions()
         End Sub
 
         Private Sub FillToc()
@@ -934,9 +988,11 @@ Namespace Forms
 
         ' Dựng lại bảng chi tiết cho khối đang xem (mỗi hàng khác nhau của khối là một dòng, tối đa 300 dòng)
         Private Sub FillDetail(hk As DiffHunk)
-            _detail.BeginUpdate()
+            _detailAll.Clear()
+            _detailState.Clear()
+            _detailExtra = Nothing
+            Dim nEdit As Integer = 0, nAdd As Integer = 0, nDel As Integer = 0
             Try
-                _detail.Items.Clear()
                 Dim count As Integer = 0, extra As Integer = 0
                 For i As Integer = hk.First To hk.Last
                     Dim r As DiffRow = _res.Rows(i)
@@ -955,16 +1011,41 @@ Namespace Forms
                     Dim ks As ListViewItem.ListViewSubItem = li.SubItems.Add(KindText(r.Kind))
                     ks.ForeColor = KindColor(r.Kind)
                     ks.Font = New Font(_detail.Font, FontStyle.Bold)
-                    _detail.Items.Add(li)
+                    Dim st As Integer = If(r.Kind = RowKind.Added, 2, If(r.Kind = RowKind.Deleted, 3, 1))
+                    If st = 1 Then nEdit += 1 Else If st = 2 Then nAdd += 1 Else nDel += 1
+                    _detailAll.Add(li)
+                    _detailState(li) = st
                 Next
                 If extra > 0 Then
-                    Dim li As New ListViewItem(String.Format(Loc.T("… và {0} dòng nữa"), extra)) With {.Tag = -1, .ForeColor = Palette.Muted}
-                    _detail.Items.Add(li)
+                    _detailExtra = New ListViewItem(String.Format(Loc.T("… và {0} dòng nữa"), extra)) With {.Tag = -1, .ForeColor = Palette.Muted}
                 End If
+            Finally
+                _bar.SetCounts(_detailAll.Count, nEdit, nAdd, nDel)
+            End Try
+            ApplyDetailFilter()
+            FitDetailColumns()
+        End Sub
+
+        ' Dựng lại bảng chi tiết theo bộ lọc (trạng thái và chữ tìm trong bốn cột đầu); dòng "… và n dòng nữa" chỉ hiện khi không lọc
+        Private Sub ApplyDetailFilter()
+            Dim shown As Integer = 0
+            _detail.BeginUpdate()
+            Try
+                _detail.Items.Clear()
+                For Each li As ListViewItem In _detailAll
+                    If _bar.Accepts(_detailState(li), li.SubItems(0).Text, li.SubItems(1).Text, li.SubItems(2).Text, li.SubItems(3).Text) Then
+                        _detail.Items.Add(li)
+                        shown += 1
+                    End If
+                Next
+                If _detailExtra IsNot Nothing AndAlso Not _bar.Active Then _detail.Items.Add(_detailExtra)
             Finally
                 _detail.EndUpdate()
             End Try
-            FitDetailColumns()
+            _bar.SetShown(shown, _detailAll.Count)
+            _detailEmpty.Visible = shown = 0 AndAlso _detailAll.Count > 0
+            _detailEmpty.SetBounds(2, 30, Math.Max(20, _detail.ClientSize.Width - 4), 24)
+            _detailEmpty.BringToFront()
         End Sub
 
         Private Sub Rebuild(scroll As Boolean)
@@ -974,6 +1055,21 @@ Namespace Forms
             End If
             _loading = True
             Try
+                ' Danh sách đoạn chỉ đổi khi bật/tắt ô Ẩn phần giống nhau (v1.55.0): chuyển khối chỉ đổi thanh cam và cuộn, không bố cục lại cả tài liệu
+                Dim hideKey As Integer = If(_chkHide.Checked, 1, 0)
+                If _itemsKey <> hideKey Then BuildItems()
+                _itemsKey = hideKey
+                _view.SetCurrent(_res.Hunks(_index).First, _res.Hunks(_index).Last)
+                RebuildRest(scroll)
+            Finally
+                _loading = False
+            End Try
+        End Sub
+
+        Private _itemsKey As Integer = -1
+
+        Private Sub BuildItems()
+            Do
                 Dim n As Integer = _res.Rows.Count
                 Dim show(n - 1) As Boolean
                 If Not _chkHide.Checked Then
@@ -1012,8 +1108,12 @@ Namespace Forms
                 Next
                 If hidden > 0 Then items.Add(New PvDocItem With {.Kind = 2, .Text = String.Format(Loc.T("… {0} dòng giống nhau …"), hidden)})
                 _view.SetItems(items)
+            Loop While False
+        End Sub
+
+        Private Sub RebuildRest(scroll As Boolean)
+            Try
                 Dim hk As DiffHunk = _res.Hunks(_index)
-                _view.SetCurrent(hk.First, hk.Last)
                 If scroll Then _view.ScrollToRow(hk.First)
 
                 Dim sec As Integer = _sectionOf(hk.First)
