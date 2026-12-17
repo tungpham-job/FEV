@@ -82,3 +82,8 @@
 - `DocPreviewForm.Rebuild` chỉ dựng lại danh sách đoạn khi đổi ô "Ẩn phần giống nhau" (`BuildItems`, khóa `_itemsKey`); chuyển khối chỉ đổi thanh cam và cuộn.
 ## Preview Word đợt B (v1.56.0)
 - Bình luận: neo đoạn + tô chữ khác; Hình: ảnh thu nhỏ Cũ/Mới; mọi Preview Word: dải bản đồ khác biệt `PvDiffStrip` (xem CHANGELOG v1.56.0). Dữ liệu neo và ảnh thu nhỏ đi qua `WorkbookPart.Display` (chỉ Preview dùng), không đổi văn bản so sánh hay báo cáo HTML.
+
+## Preview đợt C (v1.57.0)
+- Ô chọn kiểu xem `PvViewMode`: `A | B`, `Hợp nhất`, `Chỉ khác biệt`. Bảng hỗ trợ: Word Nội dung chính/Vùng phụ: cả 3 (Chỉ khác biệt là mặc định, ẩn đoạn giống nhau, ngữ cảnh 2 dòng); UserForm kind 2: cả 3; Hình kind 4: A | B và Hợp nhất (chồng lớp); Excel ô: cả 3 (Chỉ khác biệt mới làm mờ, chưa ẩn hàng/cột); còn lại chỉ A | B.
+- Word: `PvDocView.MergeMode` vẽ một cột từ `OldSegs/NewSegs`; số thứ tự `NumCtx` trong `DocxReader` (nhãn + ký tự 31 + cấp; dòng tiêu đề bảng ghi `tb` + ký tự 31 + 1/0 cho có/không viền) đi qua `Display` (`keepText` cho mọi nhóm trừ Định dạng).
+- Chưa kiểm chứng: xem mục `Chưa kiểm chứng` ở v1.57.0 trong CHANGELOG.md.

@@ -558,3 +558,16 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 
 ### Kết quả chạy máy cho v1.56.0 (2026-12-17, Sáng/Việt và Tối/Nhật)
 - Đạt: neo bình luận (ca/cb: p2 → p3), tô chữ khác, ảnh thu nhỏ (img_a 400x300 vs img_b 640x480, +29%), dải bản đồ trên huge_a/b 20.000 đoạn, 8 nhóm Word quét nhanh. Settings thật đã khôi phục nguyên bytes. Ghi chú: script test cũ (t_det, t_xl5...) đã bị dọn khỏi thư mục tạm nên hồi quy Excel đợt này không chạy lại; đợt B không đụng PreviewForm.
+
+## Checklist v1.57.0 (Preview đợt C: ô chọn kiểu xem, số thứ tự và viền bảng Word)
+- [ ] Preview Word Nội dung chính: góc phải thanh trên có ô `A | B / Hợp nhất / Chỉ khác biệt`, mặc định Chỉ khác biệt; A | B hiện đủ đoạn; Hợp nhất một cột, chữ xóa gạch đỏ, chữ thêm gạch chân xanh
+- [ ] Danh sách đánh số trong Word hiện `1.`, `a)`, gạch đầu dòng và thụt theo cấp (so với Word thật); bảng có viền vẽ khung, bảng không viền chỉ kẻ mờ dưới hàng
+- [ ] Bình luận, Định dạng, Hình (Word): Hợp nhất mờ, có lời giải thích khi rê chuột
+- [ ] UserForm: Hợp nhất = chồng lớp như trước; Chỉ khác biệt làm mờ control không đổi; thẻ và Hình: các kiểu không hợp mờ
+- [ ] Excel ô: Hợp nhất = một lưới, ô sửa ghi cũ → mới; Chỉ khác biệt làm mờ ô giống nhau
+- [ ] Cửa sổ nhỏ nhất 760x550 vẫn thấy đủ ô chọn; zoom, bộ lọc, bản đồ, nhớ kích thước cửa sổ vẫn chạy
+### Kết quả chạy máy cho v1.57.0 (2026-12-17, Sáng/Việt và Tối/Nhật, file Word tự dựng `C:\VbaSyncWord\c\num_a/b.docx` và bản sao Excel)
+- Word: 8 kiểm tra 0 lỗi (mặc định Chỉ khác biệt, chuyển 3 kiểu, 6 nhãn số thứ tự, cờ viền bảng `True,True,True,False,True` đúng thứ tự bảng có/không viền); ảnh chụp xem đạt ở Sáng/Việt và Tối/Nhật, cửa sổ 760x550
+- Excel/UserForm: 17 kiểm tra 0 lỗi (ô: 3 kiểu bật; UserForm: 3 kiểu bật; Định dạng và Đối tượng/thẻ: Hợp nhất và Chỉ khác biệt mờ)
+- Hồi quy `t_mix` (8 nhóm Word) 18 kiểm tra 0 lỗi ở cả hai tone; `t_b` 10 kiểm tra (bản đồ khác biệt, ảnh, bình luận) 0 lỗi
+- Chưa kiểm chứng: màn hình thật và DPI 125–150%, `.dvb` thật, file Word do Word tạo (nhiều kiểu danh sách Nhật, bảng gộp ô), ẩn hàng/cột giống nhau ở Excel

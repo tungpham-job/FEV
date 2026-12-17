@@ -19,6 +19,8 @@ Namespace Forms
         ''' <summary>Dữ liệu kèm theo từng bên: bình luận = vị trí + chữ được bình luận; hình = kích thước px + ảnh thu nhỏ (xem DocxReader).</summary>
         Public ExtraOld As String = ""
         Public ExtraNew As String = ""
+        ''' <summary>Bảng có viền (đọc từ kiểu bảng của Word); False thì chỉ kẻ đường mờ giữa các hàng.</summary>
+        Public Borders As Boolean = True
         Public Top As Integer
         Public Height As Integer
     End Class
@@ -44,6 +46,9 @@ Namespace Forms
         Private _curLast As Integer = -1
         Private _zoom As Single = 1.0F
         Private ReadOnly _sfLine As StringFormat
+        Private ReadOnly _fontDel As Font
+        Private ReadOnly _fontIns As Font
+        Private _merge As Boolean
         Private ReadOnly _thumbs As New Dictionary(Of String, Image)()
 
         Public Event ViewChanged As EventHandler
@@ -64,6 +69,8 @@ Namespace Forms
             _font = New Font(Loc.FontName, 10.5F)
             _bold = New Font(Loc.FontName, 10.0F, FontStyle.Bold)
             _small = New Font(Loc.FontName, 8.5F)
+            _fontDel = New Font(Loc.FontName, 10.5F, FontStyle.Strikeout)
+            _fontIns = New Font(Loc.FontName, 10.5F, FontStyle.Underline)
             _sf = New StringFormat(StringFormat.GenericTypographic)
             _sf.FormatFlags = _sf.FormatFlags Or StringFormatFlags.MeasureTrailingSpaces
             _sf.Trimming = StringTrimming.None
@@ -123,6 +130,22 @@ Namespace Forms
         Public Sub ScrollToOffset(v As Integer)
             SetScroll(v)
         End Sub
+
+        ''' <summary>Kiểu Hợp nhất (v1.57.0): một cột duy nhất cho đoạn và bảng, chữ xóa gạch đỏ, chữ thêm gạch chân xanh. Chỉ áp cho dòng chữ (không áp cho thẻ, định dạng, hình, thiết lập trang).</summary>
+        Public Property MergeMode As Boolean
+            Get
+                Return _merge
+            End Get
+            Set(value As Boolean)
+                If _merge = value Then Return
+                _merge = value
+                Relayout()
+            End Set
+        End Property
+
+        Private Function UseMerge(it As PvDocItem) As Boolean
+            Return _merge AndAlso Not (CardMode OrElse FormatMode OrElse ObjectMode OrElse it.IsPage)
+        End Function
 
         ''' <summary>Hệ số zoom (v1.55.0): mọi toạ độ bố cục tính theo đơn vị logic, khi vẽ nhân hệ số này (chữ vẽ bằng DrawString nên co giãn đúng).</summary>
         Public Property UserZoom As Single
@@ -242,7 +265,9 @@ Namespace Forms
 
         Private Function RowHeight(g As Graphics, it As PvDocItem) As Integer
             Dim h As Integer = 0
-            If it.IsTable Then
+            If UseMerge(it) Then
+                h = MergeHeight(g, it)
+            ElseIf it.IsTable Then
                 Dim ca As String() = Cells(it.Row.OldText)
                 Dim cb As String() = Cells(it.Row.NewText)
                 Dim n As Integer = Math.Max(1, Math.Max(ca.Length, cb.Length))
@@ -259,7 +284,10 @@ Namespace Forms
             ElseIf CardMode Then
                 h = Math.Max(Measure(g, CardBody(it.Row.OldText), TextWidth()), Measure(g, CardBody(it.Row.NewText), TextWidth())) + 18 + If(HasAnchor(it), 16, 0)
             Else
-                h = Math.Max(Measure(g, Clean(it.Row.OldText), TextWidth()), Measure(g, Clean(it.Row.NewText), TextWidth()))
+                Dim lbl As String = ""
+                Dim wOld As Integer = Math.Max(40, TextWidth() - NumIndent(g, it.ExtraOld, lbl))
+                Dim wNew As Integer = Math.Max(40, TextWidth() - NumIndent(g, it.ExtraNew, lbl))
+                h = Math.Max(Measure(g, Clean(it.Row.OldText), wOld), Measure(g, Clean(it.Row.NewText), wNew))
             End If
             Return h + PadY * 2
         End Function
@@ -327,6 +355,201 @@ Namespace Forms
 
         Private Shared ReadOnly HashRx As New System.Text.RegularExpressions.Regex("nội dung ảnh (\w+)", System.Text.RegularExpressions.RegexOptions.Compiled)
 
+        ' ---------- Số thứ tự (v1.57.0) ----------
+        ''' <summary>Tách dữ liệu số thứ tự của một đoạn ("nhãn" + ký tự 31 + cấp): False nếu đoạn không đánh số.</summary>
+        Private Shared Function NumOf(raw As String, ByRef label As String, ByRef level As Integer) As Boolean
+            label = "" : level = 0
+            If String.IsNullOrEmpty(raw) Then Return False
+            Dim k As Integer = raw.IndexOf(ChrW(31))
+            If k <= 0 Then Return False
+            label = raw.Substring(0, k)
+            If label = "tb" Then
+                label = ""
+                Return False
+            End If
+            Integer.TryParse(raw.Substring(k + 1), level)
+            Return True
+        End Function
+
+        ''' <summary>Độ thụt của chữ vì có số thứ tự: cấp x 14 px + chiều rộng nhãn (tối thiểu 20 px). 0 nếu không đánh số.</summary>
+        Private Function NumIndent(g As Graphics, raw As String, ByRef label As String) As Integer
+            Dim lv As Integer
+            If Not NumOf(raw, label, lv) Then Return 0
+            Dim lw As Integer = CInt(Math.Ceiling(g.MeasureString(label, _font, PointF.Empty, _sf).Width)) + 6
+            Return Math.Min(TextWidth() \ 2, lv * 14 + Math.Max(20, lw))
+        End Function
+
+        Private Sub DrawNumLabel(g As Graphics, raw As String, tx As Integer, y As Integer)
+            Dim lbl As String = "", lv As Integer
+            If Not NumOf(raw, lbl, lv) Then Return
+            Using br As New SolidBrush(Palette.Ink)
+                g.DrawString(lbl, _font, br, tx + Math.Min(TextWidth() \ 4, lv * 14), y + PadY, _sf)
+            End Using
+        End Sub
+
+        ' ---------- Kiểu Hợp nhất (v1.57.0) ----------
+        Private NotInheritable Class MergeRun
+            Public Text As String
+            Public Kind As Integer ' 0 giữ nguyên, 1 xóa, 2 thêm
+        End Class
+
+        Private Function MergeW() As Integer
+            Return Math.Max(40, ContentWidth - Gutter - PadX * 2)
+        End Function
+
+        ''' <summary>Gộp hai bên của một hàng thành một dãy đoạn chữ: phần giữ nguyên, phần xóa (bên A), phần thêm (bên B).</summary>
+        Private Shared Function MergeRuns(r As DiffRow) As List(Of MergeRun)
+            Dim res As New List(Of MergeRun)()
+            Dim ot As String = Clean(r.OldText), nt As String = Clean(r.NewText)
+            If r.Kind = RowKind.Added OrElse r.OldNo <= 0 Then
+                res.Add(New MergeRun With {.Text = nt, .Kind = 2})
+            ElseIf r.Kind = RowKind.Deleted OrElse r.NewNo <= 0 Then
+                res.Add(New MergeRun With {.Text = ot, .Kind = 1})
+            ElseIf r.OldSegs Is Nothing OrElse r.NewSegs Is Nothing Then
+                If String.Equals(ot, nt, StringComparison.Ordinal) Then
+                    res.Add(New MergeRun With {.Text = nt, .Kind = 0})
+                Else
+                    res.Add(New MergeRun With {.Text = ot, .Kind = 1})
+                    res.Add(New MergeRun With {.Text = nt, .Kind = 2})
+                End If
+            Else
+                Dim i As Integer = 0, j As Integer = 0
+                Dim os As List(Of DiffSegment) = r.OldSegs, ns As List(Of DiffSegment) = r.NewSegs
+                While i < os.Count OrElse j < ns.Count
+                    If i < os.Count AndAlso os(i).Changed Then
+                        res.Add(New MergeRun With {.Text = Clean(os(i).Text), .Kind = 1})
+                        i += 1
+                    ElseIf j < ns.Count AndAlso ns(j).Changed Then
+                        res.Add(New MergeRun With {.Text = Clean(ns(j).Text), .Kind = 2})
+                        j += 1
+                    Else
+                        If j < ns.Count Then
+                            res.Add(New MergeRun With {.Text = Clean(ns(j).Text), .Kind = 0})
+                        ElseIf i < os.Count Then
+                            res.Add(New MergeRun With {.Text = Clean(os(i).Text), .Kind = 0})
+                        End If
+                        i += 1 : j += 1
+                    End If
+                End While
+            End If
+            Return res
+        End Function
+
+        ''' <summary>Tách dãy đoạn chữ theo dấu " | " thành các ô của một hàng bảng.</summary>
+        Private Shared Function SplitCells(runs As List(Of MergeRun)) As List(Of List(Of MergeRun))
+            Dim cells As New List(Of List(Of MergeRun))()
+            cells.Add(New List(Of MergeRun)())
+            For Each r As MergeRun In runs
+                Dim parts As String() = r.Text.Split(New String() {" | "}, StringSplitOptions.None)
+                For k As Integer = 0 To parts.Length - 1
+                    If k > 0 Then cells.Add(New List(Of MergeRun)())
+                    If parts(k).Length > 0 Then cells(cells.Count - 1).Add(New MergeRun With {.Text = parts(k), .Kind = r.Kind})
+                Next
+            Next
+            Return cells
+        End Function
+
+        Private Function FlowMerge(g As Graphics, runs As List(Of MergeRun), x As Single, y As Single, w As Single, draw As Boolean) As Single
+            Dim cx As Single = 0, cy As Single = 0
+            Dim lh As Single = _font.GetHeight(g)
+            Using sf As New StringFormat(StringFormat.GenericTypographic)
+                sf.FormatFlags = sf.FormatFlags Or StringFormatFlags.MeasureTrailingSpaces Or StringFormatFlags.NoWrap
+                For Each r As MergeRun In runs
+                    Dim f As Font = If(r.Kind = 1, _fontDel, If(r.Kind = 2, _fontIns, _font))
+                    Dim col As Color = If(r.Kind = 1, DelColor, If(r.Kind = 2, AddColor, Palette.Ink))
+                    For Each tk As String In Tokens(r.Text)
+                        Dim tw As Single = g.MeasureString(tk, f, PointF.Empty, sf).Width
+                        If cx > 0 AndAlso cx + tw > w Then
+                            cx = 0 : cy += lh + 2
+                        End If
+                        If draw Then
+                            If r.Kind <> 0 Then
+                                Using hb As New SolidBrush(Tint(col, 36))
+                                    g.FillRectangle(hb, x + cx, y + cy, tw, lh)
+                                End Using
+                            End If
+                            Using br As New SolidBrush(col)
+                                g.DrawString(tk, f, br, x + cx, y + cy, sf)
+                            End Using
+                        End If
+                        cx += tw
+                    Next
+                Next
+            End Using
+            Return cy + Math.Max(lh, 14)
+        End Function
+
+        Private Function MergeHeight(g As Graphics, it As PvDocItem) As Integer
+            Dim r As DiffRow = it.Row
+            If it.IsTable Then
+                Dim cells As List(Of List(Of MergeRun)) = SplitCells(MergeRuns(r))
+                Dim cw As Integer = Math.Max(30, MergeW() \ Math.Max(1, cells.Count) - 8)
+                Dim h As Integer = 0
+                For Each c As List(Of MergeRun) In cells
+                    h = Math.Max(h, CInt(Math.Ceiling(FlowMerge(g, c, 0, 0, cw, False))))
+                Next
+                Return h
+            End If
+            Dim lbl As String = ""
+            Dim ind As Integer = NumIndent(g, If(r.NewNo > 0, it.ExtraNew, it.ExtraOld), lbl)
+            If r.Kind = RowKind.Same Then Return Measure(g, Clean(r.NewText), Math.Max(40, MergeW() - ind))
+            Return CInt(Math.Ceiling(FlowMerge(g, MergeRuns(r), 0, 0, Math.Max(40, MergeW() - ind), False)))
+        End Function
+
+        Private Sub DrawMergedRow(g As Graphics, it As PvDocItem, y As Integer)
+            Dim r As DiffRow = it.Row
+            Dim rect As New Rectangle(0, y, ContentWidth, it.Height)
+            Using br As New SolidBrush(Palette.Surface)
+                g.FillRectangle(br, rect)
+            End Using
+            Dim tint1 As Color = Color.Empty
+            Select Case r.Kind
+                Case RowKind.Added : tint1 = AddColor
+                Case RowKind.Deleted : tint1 = DelColor
+                Case RowKind.Modified, RowKind.Moved : tint1 = ModColor
+            End Select
+            If tint1 <> Color.Empty Then
+                Using br As New SolidBrush(Tint(tint1, 24))
+                    g.FillRectangle(br, rect)
+                End Using
+                Using br As New SolidBrush(tint1)
+                    g.FillRectangle(br, 0, y, 4, it.Height)
+                End Using
+            End If
+            Using br As New SolidBrush(Palette.Muted)
+                g.DrawString(If(r.NewNo > 0, it.LabelNew, it.LabelOld), _small, br, 8, y + PadY + 1)
+            End Using
+            Dim tx As Integer = Gutter
+            If it.IsTable Then
+                Dim cells As List(Of List(Of MergeRun)) = SplitCells(MergeRuns(r))
+                Dim n As Integer = Math.Max(1, cells.Count)
+                Dim cw As Integer = Math.Max(30, MergeW() \ n)
+                Using pen As New Pen(Palette.PaneGutter)
+                    For i As Integer = 0 To cells.Count - 1
+                        Dim cr As New Rectangle(tx + i * cw, y + 1, cw, it.Height - 2)
+                        If it.Borders Then g.DrawRectangle(pen, cr) Else g.DrawLine(pen, cr.X, cr.Bottom, cr.Right, cr.Bottom)
+                        FlowMerge(g, cells(i), cr.X + 4, cr.Y + PadY - 1, cr.Width - 8, True)
+                    Next
+                End Using
+            Else
+                Dim raw As String = If(r.NewNo > 0, it.ExtraNew, it.ExtraOld)
+                Dim lbl As String = ""
+                Dim ind As Integer = NumIndent(g, raw, lbl)
+                DrawNumLabel(g, raw, tx, y)
+                If r.Kind = RowKind.Same Then
+                    Using br As New SolidBrush(Palette.Ink)
+                        g.DrawString(Clean(r.NewText), _font, br, New RectangleF(tx + ind, y + PadY, Math.Max(40, MergeW() - ind), it.Height - PadY * 2), _sf)
+                    End Using
+                Else
+                    FlowMerge(g, MergeRuns(r), tx + ind, y + PadY, Math.Max(40, MergeW() - ind), True)
+                End If
+            End If
+            If it.RowIndex >= _curFirst AndAlso it.RowIndex <= _curLast Then
+                Using pen As New Pen(Palette.Orange, 3)
+                    g.DrawLine(pen, 1, y, 1, y + it.Height)
+                End Using
+            End If
+        End Sub
         Private Shared ReadOnly FmtRx As New System.Text.RegularExpressions.Regex("([^⟨]*)⟨([^⟩]*)⟩", System.Text.RegularExpressions.RegexOptions.Compiled)
         Private ReadOnly _fcache As New Dictionary(Of String, Font)()
 
@@ -529,6 +752,10 @@ Namespace Forms
                             g.DrawLine(pen, 10, y + it.Height \ 2, ContentWidth - 10, y + it.Height \ 2)
                         End Using
                     Case Else
+                        If UseMerge(it) Then
+                            DrawMergedRow(g, it, y)
+                            Continue For
+                        End If
                         DrawSide(g, it, True, xa, y, pw)
                         DrawSide(g, it, False, xb, y, pw)
                         If it.RowIndex >= _curFirst AndAlso it.RowIndex <= _curLast Then
@@ -606,7 +833,11 @@ Namespace Forms
                     g.DrawString(body, _font, br, cr, _sf)
                 End Using
             Else
-                Dim lr As New RectangleF(tx, y + PadY, TextWidth(), it.Height - PadY * 2)
+                Dim raw2 As String = If(isOld, it.ExtraOld, it.ExtraNew)
+                Dim nl As String = ""
+                Dim ind As Integer = NumIndent(g, raw2, nl)
+                DrawNumLabel(g, raw2, tx, y)
+                Dim lr As New RectangleF(tx + ind, y + PadY, Math.Max(40, TextWidth() - ind), it.Height - PadY * 2)
                 If r.Kind = RowKind.Modified AndAlso segs IsNot Nothing Then HighlightSegs(g, text, segs, lr)
                 Using br As New SolidBrush(Palette.Ink)
                     g.DrawString(text, _font, br, lr, _sf)
@@ -829,7 +1060,7 @@ Namespace Forms
                             g.FillRectangle(br, cr)
                         End Using
                     End If
-                    g.DrawRectangle(pen, cr)
+                    If it.Borders Then g.DrawRectangle(pen, cr) Else g.DrawLine(pen, cr.X, cr.Bottom, cr.Right, cr.Bottom)
                     Using br As New SolidBrush(Palette.Ink)
                         g.DrawString(mine(i), _font, br, New RectangleF(cr.X + 4, cr.Y + PadY - 1, cr.Width - 8, cr.Height - PadY), _sf)
                     End Using
@@ -867,7 +1098,10 @@ Namespace Forms
         Private ReadOnly _detailEmpty As New Label()
         Private Shared ReadOnly FmtStripRx As New System.Text.RegularExpressions.Regex("⟨[^⟩]*⟩", System.Text.RegularExpressions.RegexOptions.Compiled)
         Private ReadOnly _note As PvNoteBox
-        Private ReadOnly _chkHide As CheckBox
+        Private ReadOnly _mode As PvViewMode
+        Private ReadOnly _tblBorder As New List(Of Boolean)()
+        Private _capAText As String
+        Private ReadOnly _canMerge As Boolean
         Private ReadOnly _capA As Label
         Private ReadOnly _capB As Label
         Private ReadOnly _cards As Boolean
@@ -892,7 +1126,7 @@ Namespace Forms
             _formatText = formatText
             _res = DiffEngine.Compare(If(textA, ""), If(textB, ""))
             ' Nhóm Định dạng chữ: so sánh trên dòng chỉ có định dạng, nhưng vẽ bằng dòng có chữ
-            Dim keepText As Boolean = cards OrElse objects ' Bình luận, Hình: Display chỉ là dữ liệu kèm (neo, ảnh thu nhỏ), không thay chữ
+            Dim keepText As Boolean = Not formatText ' Bình luận, Hình, Nội dung chính: Display chỉ là dữ liệu kèm (neo, ảnh thu nhỏ, số thứ tự, kiểu bảng), không thay chữ
             If Not keepText AndAlso (dispA IsNot Nothing OrElse dispB IsNot Nothing) Then
                 Dim la As String() = If(dispA, "").Split(ControlChars.Lf)
                 Dim lb As String() = If(dispB, "").Split(ControlChars.Lf)
@@ -956,6 +1190,15 @@ Namespace Forms
                     End If
                 End If
             Next
+            ' Kiểu bảng: cờ viền lấy từ dòng tiêu đề của từng bảng (Display "tb" + ký tự 31 + 1 hoặc 0); không có dữ liệu thì vẽ viền như trước
+            For s As Integer = 0 To _sections.Count - 1
+                _tblBorder.Add(True)
+            Next
+            For i As Integer = 0 To n - 1
+                If HeaderOf(_res.Rows(i)) Is Nothing Then Continue For
+                Dim rawB As String = If(String.IsNullOrEmpty(_extraNew(i)), _extraOld(i), _extraNew(i))
+                If rawB IsNot Nothing AndAlso rawB.StartsWith("tb" & ChrW(31), StringComparison.Ordinal) Then _tblBorder(_sectionOf(i)) = rawB.EndsWith("1", StringComparison.Ordinal)
+            Next
             _index = 0
             For k As Integer = 0 To _res.Hunks.Count - 1
                 If startRow >= _res.Hunks(k).First AndAlso startRow <= _res.Hunks(k).Last Then _index = k
@@ -964,8 +1207,12 @@ Namespace Forms
             Text = "Preview · " & Loc.T(entryName)
 
             Dim top As Panel = TopBar
-            _chkHide = New CheckBox() With {.Text = Loc.T("Ẩn phần giống nhau"), .AutoSize = True, .Checked = True, .BackColor = Color.Transparent, .Dock = DockStyle.Right}
-            top.Controls.Add(_chkHide)
+            ' Ô chọn kiểu xem (v1.57.0) thay ô "Ẩn phần giống nhau": A | B = đủ nội dung, Hợp nhất = một cột, Chỉ khác biệt = ẩn đoạn giống nhau (mặc định như trước)
+            _canMerge = Not (cards OrElse formatText OrElse objects)
+            _mode = New PvViewMode()
+            _mode.SelectedIndex = PvViewMode.ModeDiffOnly
+            _mode.SetModeEnabled(PvViewMode.ModeMerged, _canMerge, If(_canMerge, "", Loc.T("Nhóm này chưa có kiểu Hợp nhất")))
+            top.Controls.Add(PvViewMode.HostOf(_mode))
 
             ' Hàng cuối giống PreviewForm: ghi chú bên trái, nút Trước / Sau / Đóng sát lề phải (ghi chú không bao giờ đè lên nút)
             Dim bottom As New Panel() With {.Dock = DockStyle.Bottom, .Height = 56, .BackColor = Color.Transparent}
@@ -1075,9 +1322,11 @@ Namespace Forms
 
             FillToc()
             AddHandler _toc.SelectedIndexChanged, Sub() OnTocPicked()
-            AddHandler _chkHide.CheckedChanged, Sub()
-                                                    If Not _loading Then Rebuild(True)
-                                                End Sub
+            AddHandler _mode.Changed, Sub()
+                                          _view.MergeMode = (_mode.SelectedIndex = PvViewMode.ModeMerged)
+                                          PlaceCaptions()
+                                          If Not _loading Then Rebuild(True)
+                                      End Sub
             AddHandler Shown, Sub()
                                   PlaceCaptions()
                                   Rebuild(True)
@@ -1089,6 +1338,11 @@ Namespace Forms
             Dim gp As Integer = _view.GutterPx
             _capA.Location = New Point(gp, 4)
             _capB.Location = New Point(pw + CInt(6 * _view.UserZoom) + gp, 4)
+            ' Hợp nhất: một cột, chú thích chung
+            Dim merged As Boolean = _view.MergeMode
+            _capB.Visible = Not merged
+            If _capAText Is Nothing Then _capAText = _capA.Text
+            _capA.Text = If(merged, Loc.T("Hợp nhất") & ": " & _capAText.Substring(_capAText.IndexOf(" — ", StringComparison.Ordinal) + 3) & " → " & _capB.Text.Substring(_capB.Text.IndexOf(" — ", StringComparison.Ordinal) + 3), _capAText)
         End Sub
 
         Protected Overrides Function ZoomTargets() As IEnumerable(Of Control)
@@ -1264,7 +1518,7 @@ Namespace Forms
             _loading = True
             Try
                 ' Danh sách đoạn chỉ đổi khi bật/tắt ô Ẩn phần giống nhau (v1.55.0): chuyển khối chỉ đổi thanh cam và cuộn, không bố cục lại cả tài liệu
-                Dim hideKey As Integer = If(_chkHide.Checked, 1, 0)
+                Dim hideKey As Integer = If(_mode.SelectedIndex = PvViewMode.ModeDiffOnly, 1, 0)
                 If _itemsKey <> hideKey Then BuildItems()
                 _itemsKey = hideKey
                 _view.SetCurrent(_res.Hunks(_index).First, _res.Hunks(_index).Last)
@@ -1280,7 +1534,7 @@ Namespace Forms
             Do
                 Dim n As Integer = _res.Rows.Count
                 Dim show(n - 1) As Boolean
-                If Not _chkHide.Checked Then
+                If _mode.SelectedIndex <> PvViewMode.ModeDiffOnly Then
                     For i As Integer = 0 To n - 1
                         show(i) = True
                     Next
@@ -1312,7 +1566,7 @@ Namespace Forms
                         items.Add(New PvDocItem With {.Kind = 1, .Text = "■ " & SecName(_sections(s))})
                         lastSection = s
                     End If
-                    items.Add(New PvDocItem With {.Kind = 0, .Row = r, .RowIndex = i, .IsTable = _isTable(s), .IsPage = String.Equals(_sections(s), "Thiết lập trang", StringComparison.Ordinal), .LabelOld = _labelOld(i), .LabelNew = _labelNew(i), .ExtraOld = If(_extraOld(i), ""), .ExtraNew = If(_extraNew(i), "")})
+                    items.Add(New PvDocItem With {.Kind = 0, .Row = r, .RowIndex = i, .IsTable = _isTable(s), .IsPage = String.Equals(_sections(s), "Thiết lập trang", StringComparison.Ordinal), .LabelOld = _labelOld(i), .LabelNew = _labelNew(i), .ExtraOld = If(_extraOld(i), ""), .ExtraNew = If(_extraNew(i), ""), .Borders = _tblBorder(s)})
                 Next
                 If hidden > 0 Then items.Add(New PvDocItem With {.Kind = 2, .Text = String.Format(Loc.T("… {0} dòng giống nhau …"), hidden)})
                 _view.SetItems(items)

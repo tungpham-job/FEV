@@ -83,7 +83,9 @@ Namespace Forms
         Private _zhB As PvZoomHost
         Private _chkHide As CheckBox
         Private _chkFormula As CheckBox
-        Private _chkOverlay As CheckBox
+        Private _viewMode As PvViewMode
+        Private _canMerge As Boolean
+        Private _canDim As Boolean
         Private _note As PvNoteBox
         Private _bottom As Panel
         Private _loading As Boolean
@@ -381,11 +383,15 @@ Namespace Forms
                 _chkAddr = New CheckBox() With {.Text = Loc.T("Hiện địa chỉ ô"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(0, 6, 0, 0)}
                 AddHandler _chkAddr.CheckedChanged, Sub() ShowCurrent()
                 opt.Controls.Add(_chkAddr)
-            ElseIf _kind = 2 OrElse _kind = 4 Then
-                _chkOverlay = New CheckBox() With {.Text = Loc.T("Chồng lớp"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(0, 6, 0, 0)}
-                AddHandler _chkOverlay.CheckedChanged, Sub() ApplyOverlayMode()
-                opt.Controls.Add(_chkOverlay)
             End If
+            ' Ô chọn kiểu xem dùng chung (v1.57.0) thay ô "Chồng lớp": A | B, Hợp nhất (UserForm: chồng lớp; ô Excel: một lưới, "cũ → mới"), Chỉ khác biệt (làm mờ phần giống)
+            _canMerge = (_kind = 1 AndAlso Not _cellFmt) OrElse _kind = 2 OrElse _kind = 4
+            _canDim = (_kind = 1 AndAlso Not _cellFmt) OrElse _kind = 2
+            _viewMode = New PvViewMode()
+            _viewMode.SetModeEnabled(PvViewMode.ModeMerged, _canMerge, If(_canMerge, "", Loc.T("Nhóm này chưa có kiểu Hợp nhất")))
+            _viewMode.SetModeEnabled(PvViewMode.ModeDiffOnly, _canDim, If(_canDim, "", Loc.T("Nhóm này chưa có kiểu Chỉ khác biệt")))
+            AddHandler _viewMode.Changed, Sub() ApplyOverlayMode()
+            opt.Controls.Add(_viewMode)
             If ((_kind = 1 AndAlso _cellFmt) OrElse (_kind = 3 AndAlso _valA IsNot Nothing)) AndAlso _fmtA IsNot Nothing AndAlso _fmtB IsNot Nothing AndAlso (_fmtA.SheetProtected OrElse _fmtB.SheetProtected) Then
                 _chkProt = New CheckBox() With {.Text = Loc.T("Hiện bảo vệ ô"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(12, 6, 0, 0)}
                 AddHandler _chkProt.CheckedChanged, Sub() ShowCurrent()
@@ -607,9 +613,27 @@ Namespace Forms
             If zh Is Nothing Then Return False
             Return zh.WheelScroll(delta, horizontal)
         End Function
+        Private Function IsMerged() As Boolean
+            Return _viewMode IsNot Nothing AndAlso _viewMode.SelectedIndex = PvViewMode.ModeMerged AndAlso _viewMode.IsModeEnabled(PvViewMode.ModeMerged)
+        End Function
+
+        Private Function IsDimOnly() As Boolean
+            Return _viewMode IsNot Nothing AndAlso _viewMode.SelectedIndex = PvViewMode.ModeDiffOnly AndAlso _viewMode.IsModeEnabled(PvViewMode.ModeDiffOnly)
+        End Function
+
         Private Sub ApplyOverlayMode()
+            If _viewMode Is Nothing Then Return
+            Dim ov As Boolean = IsMerged()
+            Dim dm As Boolean = IsDimOnly()
+            If _kind = 1 AndAlso Not _cellFmt Then
+                _gridA.Merged = ov : _gridA.DimSame = dm : _gridB.DimSame = dm
+                PaneOf(_gridB).Visible = Not ov
+                Dim tb1 As TableLayoutPanel = TryCast(PaneOf(_gridA).Parent, TableLayoutPanel)
+                If tb1 IsNot Nothing Then tb1.SetColumnSpan(PaneOf(_gridA), If(ov, 2, 1))
+                If Not _loading Then ShowCurrent()
+                Return
+            End If
             If _kind <> 2 AndAlso _kind <> 4 Then Return
-            Dim ov As Boolean = _chkOverlay.Checked
             If _kind = 4 Then
                 PaneOf(_scB).Visible = Not ov
                 Dim tb4 As TableLayoutPanel = TryCast(PaneOf(_scA).Parent, TableLayoutPanel)
@@ -618,6 +642,8 @@ Namespace Forms
                 Return
             End If
             _canvA.Overlay = ov
+            _canvA.DimSame = dm : _canvB.DimSame = dm
+            _canvB.Invalidate()
             PaneOf(_canvB).Visible = Not ov
             Dim tbl As TableLayoutPanel = TryCast(PaneOf(_canvA).Parent, TableLayoutPanel)
             If tbl IsNot Nothing Then
@@ -826,7 +852,7 @@ Namespace Forms
                 g.ShowFormula = _chkFormula.Checked
                 g.Invalidate()
             Next
-            _capA.Text = Loc.T("A · Cũ") & " — " & ColName(c) & rw
+            _capA.Text = If(IsMerged() AndAlso Not _cellFmt, Loc.T("Hợp nhất") & " — " & ColName(c) & rw & " (" & Loc.T("Cũ") & " → " & Loc.T("Mới") & ")", Loc.T("A · Cũ") & " — " & ColName(c) & rw)
             _capB.Text = Loc.T("B · Mới") & " — " & ColName(c) & rw
 
             SetCols(_list, "Ô", "Cũ", "Mới", "Loại")
@@ -1260,7 +1286,7 @@ Namespace Forms
                 Dim y As Single = Math.Max(0, view.Y)
                 view = New RectangleF(x, y, Math.Min(Math.Max(view.Right - x, PvShape.ColPx * 5), PvShape.ColPx * 40), Math.Min(Math.Max(view.Bottom - y, PvShape.RowPx * 10), PvShape.RowPx * 60))
             End If
-            Dim ov As Boolean = _chkOverlay IsNot Nothing AndAlso _chkOverlay.Checked
+            Dim ov As Boolean = IsMerged()
             _scA.Overlay = ov
             _scA.View = view : _scB.View = view
             _scA.Geom = If(ov, _geomB, _geomA)
@@ -1343,14 +1369,16 @@ Namespace Forms
         Private Sub SetCardMode(cardOn As Boolean)
             _scA.Parent.Visible = Not cardOn : _scB.Parent.Visible = Not cardOn
             _cvA.Visible = cardOn : _cvB.Visible = cardOn
-            If _chkOverlay Is Nothing Then Return
+            If _viewMode Is Nothing OrElse (_kind <> 2 AndAlso _kind <> 4) Then Return
             If cardOn Then
-                _chkOverlay.Enabled = False
+                _viewMode.SetModeEnabled(PvViewMode.ModeMerged, False)
+                _viewMode.SetModeEnabled(PvViewMode.ModeDiffOnly, False)
                 PaneOf(_scB).Visible = True
                 Dim tb As TableLayoutPanel = TryCast(PaneOf(_scA).Parent, TableLayoutPanel)
                 If tb IsNot Nothing Then tb.SetColumnSpan(PaneOf(_scA), 1)
             Else
-                _chkOverlay.Enabled = True
+                _viewMode.SetModeEnabled(PvViewMode.ModeMerged, _canMerge)
+                _viewMode.SetModeEnabled(PvViewMode.ModeDiffOnly, _canDim)
                 ApplyOverlayMode()
             End If
         End Sub
@@ -1621,6 +1649,9 @@ Namespace Forms
         Public Own As Dictionary(Of Long, PvCell)
         Public Other As Dictionary(Of Long, PvCell)
         Public ShowFormula As Boolean
+        ''' <summary>Kiểu Hợp nhất (v1.57.0): một lưới, ô sửa ghi "cũ → mới", ô thêm hiện giá trị mới. DimSame: làm mờ ô giống nhau.</summary>
+        Public Merged As Boolean
+        Public DimSame As Boolean
         ''' <summary>Hệ số zoom của người dùng (v1.55.0): nhân cỡ chữ và chiều cao hàng; độ rộng cột theo khung bọc PvZoomHost.</summary>
         Public UserZoom As Single = 1.0F
 
@@ -1688,6 +1719,8 @@ Namespace Forms
                             ElseIf a IsNot Nothing Then
                                 ' chỉ có ở bên này: bên Cũ là ô bị xóa (đỏ), bên Mới là ô thêm (lục); ô trống bên này không tô
                                 state = If(IsOld, 3, 2)
+                            ElseIf Merged AndAlso o IsNot Nothing Then
+                                state = 2 ' Hợp nhất: ô chỉ có ở bên Mới
                             End If
                             Dim col As Color = StateColor(state)
                             If state <> 0 Then
@@ -1696,9 +1729,12 @@ Namespace Forms
                                 End Using
                             End If
                             g.DrawRectangle(grid, r)
-                            If a IsNot Nothing Then
-                                Dim t As String = If(ShowFormula AndAlso a.Formula.Length > 0, a.Formula, Disp(a.Value))
-                                TextRenderer.DrawText(g, t, f, New Rectangle(r.X + 3, r.Y, r.Width - 6, r.Height), Palette.Ink,
+                            Dim shown As PvCell = If(a IsNot Nothing, a, If(Merged, o, Nothing))
+                            If shown IsNot Nothing Then
+                                Dim t As String = CellText(shown)
+                                If Merged AndAlso state = 1 AndAlso o IsNot Nothing Then t = CellText(a) & "  →  " & CellText(o)
+                                Dim ink As Color = If(DimSame AndAlso state = 0, Palette.DisabledFore, Palette.Ink)
+                                TextRenderer.DrawText(g, t, f, New Rectangle(r.X + 3, r.Y, r.Width - 6, r.Height), ink,
                                                       TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
                             End If
                             If state <> 0 Then
@@ -1717,6 +1753,10 @@ Namespace Forms
                 End Using
             End Using
         End Sub
+
+        Private Function CellText(c As PvCell) As String
+            Return If(ShowFormula AndAlso c.Formula.Length > 0, c.Formula, Disp(c.Value))
+        End Function
 
         Private Shared Function Disp(v As String) As String
             If v.Length >= 2 AndAlso v.StartsWith("""", StringComparison.Ordinal) AndAlso v.EndsWith("""", StringComparison.Ordinal) Then Return v.Substring(1, v.Length - 2)
@@ -1739,6 +1779,8 @@ Namespace Forms
 
         Public IsOld As Boolean
         Public Overlay As Boolean
+        ''' <summary>Kiểu Chỉ khác biệt (v1.57.0): làm mờ control không đổi, giữ rõ control thêm, xóa, sửa.</summary>
+        Public DimSame As Boolean
         Public FormSize As SizeF
         Public PeerSize As SizeF
         Public FormBack As Color = SystemColors.Control
@@ -1820,6 +1862,7 @@ Namespace Forms
                     For Each it As PvItem In Items
                         If it.Props Is Nothing Then
                             DrawBox(g, f, it, s, ox, oy, it.State, True)
+                            If DimSame AndAlso it.State = 0 Then DimBox(g, R(it.Rect, s, ox, oy))
                             Continue For
                         End If
                         Dim irc As Rectangle = R(it.Rect, s, ox, oy)
@@ -1839,6 +1882,8 @@ Namespace Forms
                                 If it.State = 3 Then p.DashStyle = Drawing2D.DashStyle.Dash
                                 g.DrawRectangle(p, irc)
                             End Using
+                        ElseIf DimSame Then
+                            DimBox(g, irc)
                         End If
                     Next
                 End If
@@ -1868,6 +1913,12 @@ Namespace Forms
                     End Using
                     DrawCallout(g, f, sel, R(sel.Rect, s, ox, oy))
                 End If
+            End Using
+        End Sub
+
+        Private Sub DimBox(g As Graphics, rc As Rectangle)
+            Using b As New SolidBrush(Color.FromArgb(170, FormBack))
+                g.FillRectangle(b, rc)
             End Using
         End Sub
 

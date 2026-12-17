@@ -65,10 +65,16 @@ Namespace Core
                 If wMain Then
                     Dim lines As New List(Of String)()
                     Dim n As Integer = 0
+                    Dim mainDisp As New List(Of String)()
                     lines.Add(Head(ParaTitle))
-                    If bodyEl IsNot Nothing Then WalkBlocks(bodyEl, lines, n, "", ParaTitle)
+                    If bodyEl IsNot Nothing Then WalkBlocks(bodyEl, lines, n, "", ParaTitle, mainDisp, NumCtx.Build(zip))
                     TrimTrailingHead(lines)
-                    parts.Add(MakePart(MainName, TextType, lines))
+                    Dim mp As WorkbookPart = MakePart(MainName, TextType, lines)
+                    ' Số thứ tự và kiểu bảng đi kèm từng dòng (Display song song với Text, chỉ Preview dùng; văn bản so sánh không đổi)
+                    PadTo(mainDisp, lines.Count)
+                    If mainDisp.Count > lines.Count Then mainDisp.RemoveRange(lines.Count, mainDisp.Count - lines.Count)
+                    If mainDisp.Any(Function(x) x.Length > 0) Then mp.Display = String.Join(vbLf, mainDisp)
+                    parts.Add(mp)
                 End If
 
                 If wAux Then
@@ -301,25 +307,238 @@ Namespace Core
             Loop
         End Sub
         ''' <summary>Duyệt các khối: đoạn văn thành một dòng (bỏ đoạn trống), bảng thành "■ Bảng n" kèm từng hàng ngay tại chỗ rồi quay lại tiêu đề resume.</summary>
-        Private Shared Sub WalkBlocks(container As XElement, lines As List(Of String), ByRef tableNo As Integer, prefix As String, backTitle As String)
+        Private Shared Sub WalkBlocks(container As XElement, lines As List(Of String), ByRef tableNo As Integer, prefix As String, backTitle As String,
+                                      Optional disp As List(Of String) = Nothing, Optional nc As NumCtx = Nothing)
             For Each el As XElement In container.Elements()
                 Dim nm As XName = el.Name
                 If nm = W + "p" Then
                     Dim t As String = ParaText(el)
-                    If t.Trim().Length > 0 Then lines.Add(t)
+                    ' đếm số thứ tự cả với đoạn trống (Word vẫn đếm), nhưng chỉ ghi nhãn cho đoạn có chữ
+                    Dim lab As String = If(nc IsNot Nothing, nc.LabelOf(el), "")
+                    If t.Trim().Length > 0 Then
+                        lines.Add(t)
+                        If disp IsNot Nothing Then
+                            PadTo(disp, lines.Count - 1)
+                            disp.Add(lab)
+                        End If
+                    End If
                 ElseIf nm = W + "tbl" Then
                     tableNo += 1
                     lines.Add(Head(prefix & "Bảng " & tableNo))
+                    If disp IsNot Nothing Then
+                        PadTo(disp, lines.Count - 1)
+                        disp.Add("tb" & ChrW(31) & If(nc Is Nothing OrElse nc.TableHasBorders(el), "1", "0"))
+                    End If
                     lines.AddRange(TableLines(el))
                     If backTitle.Length > 0 Then lines.Add(Head(backTitle))
                 ElseIf nm = W + "sdt" Then
                     Dim content As XElement = el.Element(W + "sdtContent")
-                    If content IsNot Nothing Then WalkBlocks(content, lines, tableNo, prefix, backTitle)
+                    If content IsNot Nothing Then WalkBlocks(content, lines, tableNo, prefix, backTitle, disp, nc)
                 ElseIf nm = W + "ins" OrElse nm = W + "customXml" OrElse nm = W + "smartTag" Then
-                    WalkBlocks(el, lines, tableNo, prefix, backTitle)
+                    WalkBlocks(el, lines, tableNo, prefix, backTitle, disp, nc)
                 End If
             Next
         End Sub
+
+        ''' <summary>Số thứ tự và kiểu bảng của Word (v1.57.0, vẽ gần đúng cho Preview): đọc numbering.xml, numPr của đoạn hoặc kiểu đoạn, viền bảng từ tblBorders hoặc kiểu bảng.</summary>
+        Private NotInheritable Class NumCtx
+            Private Class Lvl
+                Public Fmt As String = "decimal"
+                Public Text As String = "%1."
+                Public Start As Integer = 1
+            End Class
+            Private ReadOnly _abs As New Dictionary(Of String, Dictionary(Of Integer, Lvl))()
+            Private ReadOnly _num As New Dictionary(Of String, String)()
+            Private ReadOnly _count As New Dictionary(Of String, Integer())()
+            Private ReadOnly _paraStyleNum As New Dictionary(Of String, XElement)()
+            Private ReadOnly _paraBased As New Dictionary(Of String, String)()
+            Private ReadOnly _tblBorder As New Dictionary(Of String, Boolean)()
+            Private ReadOnly _tblBased As New Dictionary(Of String, String)()
+
+            Public Shared Function Build(zip As ZipArchive) As NumCtx
+                Dim c As New NumCtx()
+                Try
+                    Dim nd As XDocument = Load(zip, "word/numbering.xml")
+                    If nd IsNot Nothing Then
+                        For Each an As XElement In nd.Root.Elements(W + "abstractNum")
+                            Dim id As String = CStr(an.Attribute(W + "abstractNumId"))
+                            If id Is Nothing Then Continue For
+                            Dim lv As New Dictionary(Of Integer, Lvl)()
+                            For Each l As XElement In an.Elements(W + "lvl")
+                                Dim il As Integer
+                                If Not Integer.TryParse(CStr(l.Attribute(W + "ilvl")), il) Then Continue For
+                                Dim x As New Lvl()
+                                Dim e1 As XElement = l.Element(W + "numFmt")
+                                If e1 IsNot Nothing Then x.Fmt = If(CStr(e1.Attribute(W + "val")), "decimal")
+                                e1 = l.Element(W + "lvlText")
+                                If e1 IsNot Nothing Then x.Text = If(CStr(e1.Attribute(W + "val")), "")
+                                e1 = l.Element(W + "start")
+                                If e1 IsNot Nothing Then Integer.TryParse(CStr(e1.Attribute(W + "val")), x.Start)
+                                lv(il) = x
+                            Next
+                            c._abs(id) = lv
+                        Next
+                        For Each n As XElement In nd.Root.Elements(W + "num")
+                            Dim id As String = CStr(n.Attribute(W + "numId"))
+                            Dim ai As XElement = n.Element(W + "abstractNumId")
+                            If id IsNot Nothing AndAlso ai IsNot Nothing Then c._num(id) = CStr(ai.Attribute(W + "val"))
+                        Next
+                    End If
+                    Dim sd As XDocument = Load(zip, "word/styles.xml")
+                    If sd IsNot Nothing Then
+                        For Each st As XElement In sd.Root.Elements(W + "style")
+                            Dim sid As String = CStr(st.Attribute(W + "styleId"))
+                            If sid Is Nothing Then Continue For
+                            Dim bo As XElement = st.Element(W + "basedOn")
+                            Dim based As String = If(bo IsNot Nothing, CStr(bo.Attribute(W + "val")), Nothing)
+                            If CStr(st.Attribute(W + "type")) = "paragraph" Then
+                                Dim pp As XElement = st.Element(W + "pPr")
+                                If pp IsNot Nothing AndAlso pp.Element(W + "numPr") IsNot Nothing Then c._paraStyleNum(sid) = pp.Element(W + "numPr")
+                                If based IsNot Nothing Then c._paraBased(sid) = based
+                            ElseIf CStr(st.Attribute(W + "type")) = "table" Then
+                                Dim tp As XElement = st.Element(W + "tblPr")
+                                If tp IsNot Nothing AndAlso tp.Element(W + "tblBorders") IsNot Nothing Then c._tblBorder(sid) = HasLines(tp.Element(W + "tblBorders"))
+                                If based IsNot Nothing Then c._tblBased(sid) = based
+                            End If
+                        Next
+                    End If
+                Catch
+                    ' hỏng numbering.xml hoặc styles.xml: không có nhãn, bảng vẽ có viền như trước
+                End Try
+                Return c
+            End Function
+
+            Private Shared Function HasLines(b As XElement) As Boolean
+                For Each e As XElement In b.Elements()
+                    Dim v As String = CStr(e.Attribute(W + "val"))
+                    If v IsNot Nothing AndAlso v <> "nil" AndAlso v <> "none" Then Return True
+                Next
+                Return False
+            End Function
+
+            Public Function TableHasBorders(tbl As XElement) As Boolean
+                Dim tp As XElement = tbl.Element(W + "tblPr")
+                If tp IsNot Nothing Then
+                    Dim b As XElement = tp.Element(W + "tblBorders")
+                    If b IsNot Nothing Then Return HasLines(b)
+                    Dim ts As XElement = tp.Element(W + "tblStyle")
+                    Dim sid As String = If(ts IsNot Nothing, CStr(ts.Attribute(W + "val")), Nothing)
+                    Dim guard As Integer = 0
+                    While sid IsNot Nothing AndAlso guard < 10
+                        Dim v As Boolean
+                        If _tblBorder.TryGetValue(sid, v) Then Return v
+                        If Not _tblBased.TryGetValue(sid, sid) Then sid = Nothing
+                        guard += 1
+                    End While
+                End If
+                ' không có tblBorders và kiểu bảng: xem ô đầu có viền riêng không
+                Dim cb As XElement = tbl.Descendants(W + "tcBorders").FirstOrDefault()
+                Return cb IsNot Nothing AndAlso HasLines(cb)
+            End Function
+
+            Private Function NumPrOf(p As XElement) As XElement
+                Dim pp As XElement = p.Element(W + "pPr")
+                If pp Is Nothing Then Return Nothing
+                Dim np As XElement = pp.Element(W + "numPr")
+                If np IsNot Nothing Then Return np
+                Dim ps As XElement = pp.Element(W + "pStyle")
+                Dim sid As String = If(ps IsNot Nothing, CStr(ps.Attribute(W + "val")), Nothing)
+                Dim guard As Integer = 0
+                While sid IsNot Nothing AndAlso guard < 10
+                    Dim x As XElement = Nothing
+                    If _paraStyleNum.TryGetValue(sid, x) Then Return x
+                    If Not _paraBased.TryGetValue(sid, sid) Then sid = Nothing
+                    guard += 1
+                End While
+                Return Nothing
+            End Function
+
+            ''' <summary>Nhãn số thứ tự của đoạn kèm cấp (nhãn + ký tự 31 + cấp), rỗng nếu đoạn không đánh số. Đếm tiếp bộ đếm theo danh sách.</summary>
+            Public Function LabelOf(p As XElement) As String
+                Try
+                    Dim np As XElement = NumPrOf(p)
+                    If np Is Nothing Then Return ""
+                    Dim ne As XElement = np.Element(W + "numId")
+                    Dim nid As String = If(ne IsNot Nothing, CStr(ne.Attribute(W + "val")), Nothing)
+                    If nid Is Nothing OrElse nid = "0" Then Return ""
+                    Dim le As XElement = np.Element(W + "ilvl")
+                    Dim lvl As Integer = 0
+                    If le IsNot Nothing Then Integer.TryParse(CStr(le.Attribute(W + "val")), lvl)
+                    lvl = Math.Max(0, Math.Min(8, lvl))
+                    Dim aid As String = Nothing
+                    If Not _num.TryGetValue(nid, aid) Then Return ""
+                    Dim lv As Dictionary(Of Integer, Lvl) = Nothing
+                    If Not _abs.TryGetValue(aid, lv) Then Return ""
+                    Dim cnt As Integer() = Nothing
+                    If Not _count.TryGetValue(aid, cnt) Then
+                        cnt = New Integer(8) {}
+                        For i As Integer = 0 To 8
+                            cnt(i) = Integer.MinValue
+                        Next
+                        _count(aid) = cnt
+                    End If
+                    Dim cur As Lvl = Nothing
+                    If Not lv.TryGetValue(lvl, cur) Then cur = New Lvl()
+                    cnt(lvl) = If(cnt(lvl) = Integer.MinValue, cur.Start, cnt(lvl) + 1)
+                    For i As Integer = lvl + 1 To 8
+                        cnt(i) = Integer.MinValue
+                    Next
+                    If cur.Fmt = "bullet" Then Return ChrW(8226) & ChrW(31) & lvl
+                    If cur.Fmt = "none" Then Return ""
+                    Dim res As String = cur.Text
+                    For i As Integer = 0 To 8
+                        Dim token As String = "%" & (i + 1)
+                        If res.Contains(token) Then
+                            Dim lf As Lvl = Nothing
+                            Dim fmt As String = If(lv.TryGetValue(i, lf), lf.Fmt, "decimal")
+                            Dim v As Integer = If(cnt(i) = Integer.MinValue, If(lf IsNot Nothing, lf.Start, 1), cnt(i))
+                            res = res.Replace(token, FormatNum(v, fmt))
+                        End If
+                    Next
+                    Return res & ChrW(31) & lvl
+                Catch
+                    Return ""
+                End Try
+            End Function
+
+            Private Shared Function FormatNum(v As Integer, f As String) As String
+                Select Case f
+                    Case "lowerLetter" : Return Letters(v, False)
+                    Case "upperLetter" : Return Letters(v, True)
+                    Case "lowerRoman" : Return Roman(v).ToLowerInvariant()
+                    Case "upperRoman" : Return Roman(v)
+                    Case "decimalZero" : Return v.ToString("00")
+                    Case Else : Return v.ToString()
+                End Select
+            End Function
+
+            Private Shared Function Letters(v As Integer, upper As Boolean) As String
+                If v < 1 Then Return v.ToString()
+                Dim s As String = ""
+                Dim n As Integer = v
+                While n > 0
+                    n -= 1
+                    s = ChrW(Asc("a"c) + n Mod 26) & s
+                    n \= 26
+                End While
+                Return If(upper, s.ToUpperInvariant(), s)
+            End Function
+
+            Private Shared Function Roman(v As Integer) As String
+                If v < 1 OrElse v > 3999 Then Return v.ToString()
+                Dim vals As Integer() = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1}
+                Dim syms As String() = {"M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"}
+                Dim sb As New System.Text.StringBuilder()
+                Dim n As Integer = v
+                For i As Integer = 0 To vals.Length - 1
+                    While n >= vals(i)
+                        sb.Append(syms(i))
+                        n -= vals(i)
+                    End While
+                Next
+                Return sb.ToString()
+            End Function
+        End Class
 
         Private Shared Function TableLines(tbl As XElement) As List(Of String)
             Dim rows As New List(Of String)()
