@@ -70,3 +70,7 @@
 ## Danh sách khối trong Preview Excel (v1.52.0)
 - `PreviewForm` có danh sách "Khối / Vị trí" bên trái hai khung A | B; bấm khối để xem, đồng bộ với nút Trước/Sau (xem CHANGELOG v1.52.0).
 - "Ẩn phần giống nhau" chỉ ở mục Danh sách sheet (ẩn sheet không đổi khỏi thanh tab, mặc định tắt).
+
+## Khung chung PreviewShell (v1.53.0)
+- `PreviewForm` (Excel) và `DocPreviewForm` (Word) kế thừa `Forms\PreviewShell.vb`: chung thiết lập cửa sổ, hàng đầu với tiêu đề, ba nút Trước/Sau/Đóng, Esc. Hàng ghi chú dưới và phần giữa do từng form dựng (khác nhau có chủ ý, xem CHANGELOG v1.53.0).
+- Thêm nút hoặc tùy chọn chung cho cả hai cửa sổ Preview thì sửa ở `PreviewShell`.

@@ -625,7 +625,7 @@ Namespace Forms
     ''' Vị trí báo theo cấu trúc (đoạn thứ n, bảng hàng r), không theo trang và dòng thật vì chưa dàn trang.
     ''' </summary>
     Public Class DocPreviewForm
-        Inherits Form
+        Inherits PreviewShell
 
         Private Const Context As Integer = 2
         Private ReadOnly _entry As String
@@ -639,12 +639,8 @@ Namespace Forms
         Private ReadOnly _toc As New ListView()
         Private ReadOnly _detail As New ListView()
         Private Shared ReadOnly FmtStripRx As New System.Text.RegularExpressions.Regex("⟨[^⟩]*⟩", System.Text.RegularExpressions.RegexOptions.Compiled)
-        Private ReadOnly _title As Label
         Private ReadOnly _note As PvNoteBox
         Private ReadOnly _chkHide As CheckBox
-        Private ReadOnly _btnPrev As RoundButton
-        Private ReadOnly _btnNext As RoundButton
-        Private ReadOnly _btnClose As RoundButton
         Private ReadOnly _capA As Label
         Private ReadOnly _capB As Label
         Private ReadOnly _cards As Boolean
@@ -727,33 +723,18 @@ Namespace Forms
             Next
 
             Text = "Preview · " & Loc.T(entryName)
-            Icon = AppIcon.Load()
-            AutoScaleMode = AutoScaleMode.None
-            Font = New Font(Loc.FontName, 9.75F)
-            BackColor = Palette.Bg
-            ForeColor = Palette.Ink
-            ClientSize = New Size(1040, 700)
-            MinimumSize = New Size(760, 520)
-            StartPosition = FormStartPosition.CenterParent
-            ShowInTaskbar = False
-            Padding = New Padding(14, 10, 14, 10)
 
-            Dim top As New Panel() With {.Dock = DockStyle.Top, .Height = 34, .BackColor = Color.Transparent}
-            _title = New Label() With {.AutoSize = True, .Font = New Font(Loc.FontName, 9.75F, FontStyle.Bold), .BackColor = Color.Transparent, .Location = New Point(0, 6)}
+            Dim top As Panel = TopBar
             _chkHide = New CheckBox() With {.Text = Loc.T("Ẩn phần giống nhau"), .AutoSize = True, .Checked = True, .BackColor = Color.Transparent, .Dock = DockStyle.Right}
-            top.Controls.Add(_title)
             top.Controls.Add(_chkHide)
 
             ' Hàng cuối giống PreviewForm: ghi chú bên trái, nút Trước / Sau / Đóng sát lề phải (ghi chú không bao giờ đè lên nút)
             Dim bottom As New Panel() With {.Dock = DockStyle.Bottom, .Height = 56, .BackColor = Color.Transparent}
-            _btnClose = NewButton("Đóng", ButtonKind.Green, True)
-            _btnNext = NewButton("Sau ›")
-            _btnPrev = NewButton("‹ Trước")
-            Dim btnHost As New Panel() With {.Dock = DockStyle.Right, .BackColor = Color.Transparent, .Width = _btnClose.Width + _btnNext.Width + _btnPrev.Width + 16 + 16}
-            _btnClose.Location = New Point(btnHost.Width - _btnClose.Width, 6) : _btnClose.Anchor = AnchorStyles.Top Or AnchorStyles.Right
-            _btnNext.Location = New Point(_btnClose.Left - _btnNext.Width - 8, 6) : _btnNext.Anchor = AnchorStyles.Top Or AnchorStyles.Right
-            _btnPrev.Location = New Point(_btnNext.Left - _btnPrev.Width - 8, 6) : _btnPrev.Anchor = AnchorStyles.Top Or AnchorStyles.Right
-            btnHost.Controls.AddRange(New Control() {_btnPrev, _btnNext, _btnClose})
+            Dim btnHost As New Panel() With {.Dock = DockStyle.Right, .BackColor = Color.Transparent, .Width = BtnClose.Width + BtnNext.Width + BtnPrev.Width + 16 + 16}
+            BtnClose.Location = New Point(btnHost.Width - BtnClose.Width, 6) : BtnClose.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            BtnNext.Location = New Point(BtnClose.Left - BtnNext.Width - 8, 6) : BtnNext.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            BtnPrev.Location = New Point(BtnNext.Left - BtnPrev.Width - 8, 6) : BtnPrev.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            btnHost.Controls.AddRange(New Control() {BtnPrev, BtnNext, BtnClose})
             ' Ghi chú dùng chung PvNoteBox với PreviewForm (ô màu mẫu {b1} {b2} {b3} {or}, tự xuống dòng)
             _note = New PvNoteBox() With {.Dock = DockStyle.Fill}
             Dim noteHost As New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent, .Padding = New Padding(0, 6, 8, 0)}
@@ -772,10 +753,6 @@ Namespace Forms
             AddHandler _note.Resize, Sub() If IsHandleCreated Then BeginInvoke(fitBottom)
             AddHandler _note.TextChanged, Sub() If IsHandleCreated Then BeginInvoke(fitBottom)
             bottom.Controls.Add(btnHost)
-            AddHandler _btnClose.Click, Sub() Close()
-            AddHandler _btnNext.Click, Sub() MoveBlock(1)
-            AddHandler _btnPrev.Click, Sub() MoveBlock(-1)
-            CancelButton = Nothing
 
             _toc.Dock = DockStyle.Left
             _toc.Width = 220
@@ -855,22 +832,6 @@ Namespace Forms
                               End Sub
         End Sub
 
-        Private Shared Function NewButton(text As String, Optional kind As ButtonKind = ButtonKind.Normal, Optional bold As Boolean = False) As RoundButton
-            Dim b As New RoundButton() With {.Text = Loc.T(text), .Kind = kind, .BoldText = bold}
-            b.Size = b.GetPreferredSize(Size.Empty)
-            b.Width = Math.Max(b.Width, 90)
-            Return b
-        End Function
-
-        ' Phím Esc đóng cửa sổ Preview (giống PreviewForm)
-        Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
-            If keyData = Keys.Escape Then
-                Close()
-                Return True
-            End If
-            Return MyBase.ProcessCmdKey(msg, keyData)
-        End Function
-
         Private Sub PlaceCaptions()
             Dim pw As Integer = _view.PaneWidth
             _capA.Location = New Point(PvDocView.Gutter, 4)
@@ -914,7 +875,7 @@ Namespace Forms
             Next
         End Sub
 
-        Private Sub MoveBlock(delta As Integer)
+        Protected Overrides Sub MoveBlock(delta As Integer)
             Dim n As Integer = _index + delta
             If n < 0 OrElse n >= _res.Hunks.Count Then Return
             _index = n
@@ -1008,7 +969,7 @@ Namespace Forms
 
         Private Sub Rebuild(scroll As Boolean)
             If _res.Hunks.Count = 0 Then
-                _title.Text = Loc.T("Không có khối khác biệt")
+                TitleLabel.Text = Loc.T("Không có khối khác biệt")
                 Return
             End If
             _loading = True
@@ -1058,14 +1019,13 @@ Namespace Forms
                 Dim sec As Integer = _sectionOf(hk.First)
                 Dim posA As String = _labelOld(hk.First)
                 Dim posB As String = _labelNew(hk.First)
-                _title.Text = Loc.T("Khối") & " " & (_index + 1) & " / " & _res.Hunks.Count & " · " & SecName(_sections(sec))
+                TitleLabel.Text = Loc.T("Khối") & " " & (_index + 1) & " / " & _res.Hunks.Count & " · " & SecName(_sections(sec))
                 _note.Text = If(_cards, Loc.T("Vị trí theo thứ tự bình luận (BL = bình luận thứ n), không theo trang và dòng thật."),
                                Loc.T("Vị trí theo cấu trúc (Đ = đoạn thứ n, h = hàng thứ r của bảng), không theo trang và dòng thật.")) & vbLf &
                              Loc.T("Khối đang xem") & ": A " & If(String.IsNullOrEmpty(posA), "–", posA) & " · B " & If(String.IsNullOrEmpty(posB), "–", posB) & vbLf &
                              Loc.T("{b1}Xanh dương: đổi  {b2}Xanh lục: thêm  {b3}Đỏ: bỏ  {or}Thanh cam: khối đang xem")
                 FillDetail(hk)
-                _btnPrev.Enabled = _index > 0
-                _btnNext.Enabled = _index < _res.Hunks.Count - 1
+                SetNav(_index, _res.Hunks.Count)
                 For Each li As ListViewItem In _toc.Items
                     li.Selected = CInt(li.Tag) = sec
                 Next

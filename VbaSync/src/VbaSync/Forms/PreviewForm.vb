@@ -12,7 +12,7 @@ Namespace Forms
     ''' Định dạng, Đối tượng và các loại khác: bảng thuộc tính khác nhau của dòng đang xem (chưa vẽ).
     ''' </summary>
     Public Class PreviewForm
-        Inherits Form
+        Inherits PreviewShell
 
         Private Const Blue As String = "#1B6FD1"
         Private Const Red As String = "#D03030"
@@ -62,7 +62,6 @@ Namespace Forms
         Private _cvA As PvCardView
         Private _cvB As PvCardView
 
-        Private _title As Label
         Private _gridA As PvCellGrid
         Private _gridB As PvCellGrid
         Private _canvA As PvFormCanvas
@@ -74,9 +73,6 @@ Namespace Forms
         Private _list As ListView
         Private _blocks As ListView
         Private _chkHide As CheckBox
-        Private _btnPrev As RoundButton
-        Private _btnNext As RoundButton
-        Private _btnClose As RoundButton
         Private _chkFormula As CheckBox
         Private _chkOverlay As CheckBox
         Private _note As PvNoteBox
@@ -100,15 +96,6 @@ Namespace Forms
             _linesB = SplitLines(_textB)
 
             Text = "Preview · " & entryName
-            Icon = AppIcon.Load()
-            AutoScaleMode = AutoScaleMode.None
-            Font = New Font(Loc.FontName, 9.75F)
-            BackColor = Palette.Bg
-            ForeColor = Palette.Ink
-            ClientSize = New Size(1040, 700)
-            MinimumSize = New Size(760, 520)
-            StartPosition = FormStartPosition.CenterParent
-            ShowInTaskbar = False
 
             If typeName = XlsxReader.CellsType Then
                 _kind = 1
@@ -173,14 +160,6 @@ Namespace Forms
             ShowCurrent()
         End Sub
 
-        ' Phím Esc đóng cửa sổ Preview
-        Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
-            If keyData = Keys.Escape Then
-                Close()
-                Return True
-            End If
-            Return MyBase.ProcessCmdKey(msg, keyData)
-        End Function
 #Region "Đọc văn bản"
 
         Private Shared Function SplitLines(t As String) As String()
@@ -376,26 +355,14 @@ Namespace Forms
 
 #Region "Dựng giao diện"
 
-        Private Shared Function NewButton(text As String, Optional kind As ButtonKind = ButtonKind.Normal, Optional bold As Boolean = False) As RoundButton
-            Dim b As New RoundButton() With {.Text = Loc.T(text), .Kind = kind, .BoldText = bold}
-            b.Size = b.GetPreferredSize(Size.Empty)
-            b.Width = Math.Max(b.Width, 90)
-            Return b
-        End Function
-
         Private Shared Function NewLabel(text As String, color As Color, Optional bold As Boolean = False) As Label
             Return New Label() With {.Text = text, .ForeColor = color, .AutoSize = True, .BackColor = Color.Transparent,
                                      .Font = New Font(Loc.FontName, 9.75F, If(bold, FontStyle.Bold, FontStyle.Regular))}
         End Function
 
         Private Sub BuildUi(nameA As String, nameB As String)
-            Padding = New Padding(14, 10, 14, 10)
-
-            ' Hàng đầu: tiêu đề và tùy chọn
-            Dim top As New Panel() With {.Dock = DockStyle.Top, .Height = 34, .BackColor = Color.Transparent}
-            _title = NewLabel("", Palette.Ink, True)
-            _title.Location = New Point(0, 6)
-            top.Controls.Add(_title)
+            ' Hàng đầu (khung chung PreviewShell): tiêu đề và tùy chọn
+            Dim top As Panel = TopBar
             Dim opt As New FlowLayoutPanel() With {.Dock = DockStyle.Right, .AutoSize = True, .FlowDirection = FlowDirection.LeftToRight, .WrapContents = False, .BackColor = Color.Transparent}
             If _kind = 1 Then
                 _chkFormula = New CheckBox() With {.Text = Loc.T("Hiện công thức"), .AutoSize = True, .BackColor = Color.Transparent, .Margin = New Padding(0, 6, 0, 0)}
@@ -445,21 +412,14 @@ Namespace Forms
 
             ' Hàng cuối: ghi chú và nút
             Dim bottom As New Panel() With {.Dock = DockStyle.Bottom, .Height = 44, .BackColor = Color.Transparent}
-            _btnClose = NewButton("Đóng", ButtonKind.Green, True)
-            _btnNext = NewButton("Sau ›")
-            _btnPrev = NewButton("‹ Trước")
-            _btnClose.Location = New Point(bottom.Width - _btnClose.Width, 6) : _btnClose.Anchor = AnchorStyles.Top Or AnchorStyles.Right
-            _btnNext.Location = New Point(_btnClose.Left - _btnNext.Width - 8, 6) : _btnNext.Anchor = AnchorStyles.Top Or AnchorStyles.Right
-            _btnPrev.Location = New Point(_btnNext.Left - _btnPrev.Width - 8, 6) : _btnPrev.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            BtnClose.Location = New Point(bottom.Width - BtnClose.Width, 6) : BtnClose.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            BtnNext.Location = New Point(BtnClose.Left - BtnNext.Width - 8, 6) : BtnNext.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+            BtnPrev.Location = New Point(BtnNext.Left - BtnPrev.Width - 8, 6) : BtnPrev.Anchor = AnchorStyles.Top Or AnchorStyles.Right
             _bottom = bottom
             _note = New PvNoteBox()
             _note.Location = New Point(0, 6)
             AddHandler _note.TextChanged, Sub() AdjustNote()
-            bottom.Controls.AddRange(New Control() {_note, _btnPrev, _btnNext, _btnClose})
-            AddHandler _btnClose.Click, Sub() Close()
-            AddHandler _btnNext.Click, Sub() MoveIndex(1)
-            AddHandler _btnPrev.Click, Sub() MoveIndex(-1)
-            CancelButton = Nothing
+            bottom.Controls.AddRange(New Control() {_note, BtnPrev, BtnNext, BtnClose})
 
             ' Bảng thuộc tính khác nhau
             _list = New ListView() With {
@@ -598,7 +558,7 @@ Namespace Forms
 
 #Region "Hiển thị"
 
-        Private Sub MoveIndex(delta As Integer)
+        Protected Overrides Sub MoveBlock(delta As Integer)
             Dim n As Integer = _index + delta
             If n < 0 OrElse n >= _rows.Count Then Return
             _index = n
@@ -641,9 +601,8 @@ Namespace Forms
             If _rows.Count = 0 Then Return
             _loading = True
             Try
-                _title.Text = Loc.T("Khối") & " " & (_index + 1) & " / " & _rows.Count & If(_rows(_index).Count > 1, " · " & _rows(_index).Count & " " & Loc.T("dòng"), "") & " · " & Loc.T(_entryName)
-                _btnPrev.Enabled = _index > 0
-                _btnNext.Enabled = _index < _rows.Count - 1
+                TitleLabel.Text = Loc.T("Khối") & " " & (_index + 1) & " / " & _rows.Count & If(_rows(_index).Count > 1, " · " & _rows(_index).Count & " " & Loc.T("dòng"), "") & " · " & Loc.T(_entryName)
+                SetNav(_index, _rows.Count)
                 If _blocks IsNot Nothing AndAlso _index < _blocks.Items.Count Then
                     _blocks.Items(_index).Selected = True
                     _blocks.Items(_index).EnsureVisible()
@@ -752,8 +711,8 @@ Namespace Forms
 
         ' Ghi chú dài hơn 2 dòng thì nâng chiều cao khung dưới và cả cửa sổ lên đúng phần thiếu
         Private Sub AdjustNote()
-            If _note Is Nothing OrElse _bottom Is Nothing OrElse _btnPrev Is Nothing Then Return
-            Dim w As Integer = ClientSize.Width - Padding.Horizontal - (_btnClose.Width + _btnNext.Width + _btnPrev.Width + 36)
+            If _note Is Nothing OrElse _bottom Is Nothing OrElse BtnPrev Is Nothing Then Return
+            Dim w As Integer = ClientSize.Width - Padding.Horizontal - (BtnClose.Width + BtnNext.Width + BtnPrev.Width + 36)
             Dim need As Integer = _note.NeededHeight(w)
             _note.SetBounds(0, 6, Math.Max(60, w), need)
             Dim want As Integer = Math.Max(BottomBaseH, need + 14)

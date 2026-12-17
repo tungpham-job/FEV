@@ -470,3 +470,16 @@ C. Hồi quy
 ### Kết quả chạy máy cho v1.52.0 (2026-12-17, bản sao file, Sáng/Việt và Tối/Nhật; file Sheet tự tạo từ bản sao plain.xlsx)
 - A và B (đạt): 73 phép kiểm ở 5 nhóm (frx, Định dạng, Đối tượng, Ô, Khác) mỗi tone, cộng 57 phép ở nhóm Sheet; không lỗi thật. Hai báo "lỗi" mỗi tone là do script (PowerShell trải danh sách khi chỉ có một khối), đã đối chiếu: số dòng danh sách bằng số khối. Ô Ẩn phần giống nhau: tab bên A từ 2 xuống 0 khi bật.
 - Chưa kiểm chứng: mục [M], DPI 125/150, file nhiều khối, nhóm Tên vùng (không có mẫu), hồi quy hình ảnh so với 1.51.0.
+
+## Checklist v1.53.0 (khung chung PreviewShell, không đổi giao diện)
+Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file. Mục tiêu: hai cửa sổ Preview chạy y như 1.52.0.
+A. Word (5 nhóm)
+- [T] Nút Trước/Sau/Đóng 90x34, sát lề phải; Esc đóng; ghi chú không đè nút ở 760, 900, 1056, 1300 px; bảng chi tiết đủ 5 cột; sang khối sau thì bảng đổi
+B. Excel
+- [T] Ô trong sheet, Định dạng, Đối tượng, Giao diện, Sheet, Khác: có danh sách khối, Trước/Sau đồng bộ, nút 90x34, Esc đóng, kích cỡ 1056x741 / 1056x741 / 1056x757 như trước
+C. Xem tay
+- [M] Hai cửa sổ có cùng hàng đầu, cùng cỡ chữ tiêu đề, nút Trước/Sau/Đóng cùng chỗ; bản Nhật; tone Tối; DPI 125% và 150%
+
+### Kết quả chạy máy cho v1.53.0 (2026-12-17, bản sao file, Sáng/Việt và Tối/Nhật)
+- Bộ kiểm cũ chạy lại sau khi đổi tên trường: Word và Excel 123 phép (Sáng) và 110 phép (Tối), 0 lỗi; bảng chi tiết Word 82 phép, 0 lỗi; danh sách khối Excel 73 phép và nhóm Sheet 57 phép, chỉ còn các báo giả của script đã biết khi một khối (đối chiếu: số dòng đúng). Cỡ Preview Excel 741/741/757 không đổi.
+- Chưa kiểm chứng: so ảnh từng pixel với 1.52.0, mục [M], DPI 125/150.
