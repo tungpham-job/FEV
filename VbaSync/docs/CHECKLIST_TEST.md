@@ -483,3 +483,17 @@ C. Xem tay
 ### Kết quả chạy máy cho v1.53.0 (2026-12-17, bản sao file, Sáng/Việt và Tối/Nhật)
 - Bộ kiểm cũ chạy lại sau khi đổi tên trường: Word và Excel 123 phép (Sáng) và 110 phép (Tối), 0 lỗi; bảng chi tiết Word 82 phép, 0 lỗi; danh sách khối Excel 73 phép và nhóm Sheet 57 phép, chỉ còn các báo giả của script đã biết khi một khối (đối chiếu: số dòng đúng). Cỡ Preview Excel 741/741/757 không đổi.
 - Chưa kiểm chứng: so ảnh từng pixel với 1.52.0, mục [M], DPI 125/150.
+
+## Checklist v1.54.0 (nhớ chế độ Sync / Compare khi mở lại)
+Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file.
+- [T] StartCompare=True: dựng MainForm thì vào Compare mode (công tắc ở ô Compare, panel Compare hiện, Sync ẩn); False: vào Sync mode
+- [T] Đổi chế độ thì settings.json ghi ngay StartCompare đúng
+- [M] Đóng app khi đang ở Compare mode, mở lại: vào Compare mode, hai file A và B vẫn như cũ, danh sách trống, thanh trạng thái "Bấm So sánh để bắt đầu"
+- [M] Đóng app khi đang ở Sync mode, mở lại: vào Sync mode, file và thư mục như cũ
+- [M] Nâng cấp từ bản cũ (settings chưa có khóa): vào Sync mode
+- [M] Kill tiến trình VbaSync khi đang ở Compare mode, mở lại: vẫn vào Compare mode
+- [M] Sau Check for Update (tự khởi động lại): vào đúng chế độ trước khi cập nhật
+
+### Kết quả chạy máy cho v1.54.0 (2026-12-17)
+- 6 phép kiểm đạt, 0 lỗi (3 lần dựng MainForm xen kẽ True/False/True, mỗi lần đổi chế độ rồi đọc settings.json). Settings thật của bạn đã sao lưu và khôi phục nguyên bytes sau test.
+- Chưa kiểm chứng: các mục [M], nhất là khởi động lại thật, kill tiến trình, và Check for Update.

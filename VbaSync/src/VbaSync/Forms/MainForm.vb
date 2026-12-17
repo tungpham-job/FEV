@@ -120,6 +120,8 @@ Namespace Forms
             AddHandler Shown, Sub() RepaintGridLater()
 
             LoadStartup()
+            ' Mở lại đúng chế độ (Sync / Compare) của lần dùng trước
+            If AppSettings.Current.StartCompare Then SetCompareMode(True)
         End Sub
 
 #Region "Dựng giao diện"
@@ -224,6 +226,12 @@ Namespace Forms
                 ApplyKind()
             End If
             UpdateCleanButton()
+            ' Ghi ngay khi đổi chế độ (không chờ lúc đóng) để tắt đột ngột vẫn nhớ
+            Dim st As AppSettings = AppSettings.Current
+            If st.StartCompare <> compare Then
+                st.StartCompare = compare
+                st.Save()
+            End If
         End Sub
 
         Private Function BuildHeader() As Control

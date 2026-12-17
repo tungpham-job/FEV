@@ -69,6 +69,8 @@ Namespace Core
         Public Property SyncDir As String = ""
         Public Property CompareFileA As String = ""
         Public Property CompareFileB As String = ""
+        ''' <summary>Chế độ đang mở khi đóng app: True = Compare mode, False = Sync mode (mặc định). Mở lại app vào đúng chế độ này.</summary>
+        Public Property StartCompare As Boolean
         ''' <summary>Vị trí và kích thước cửa sổ lần dùng trước, dạng "x,y,w,h" (rỗng = chưa nhớ).</summary>
         Public Property MainBounds As String = ""
         Public Property MainMaximized As Boolean
