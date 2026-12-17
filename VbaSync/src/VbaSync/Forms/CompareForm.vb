@@ -220,9 +220,9 @@ Namespace Forms
 
             Dim right As FlowLayoutPanel = NewFlow(AnchorStyles.Right)
             _btnRefresh = NewButton("Làm mới (F5)", ButtonKind.Outline, True, "↻")
-            _btnPrevFile = NewButton("‹ File trước")
+            _btnPrevFile = NewButton(If(_twoFile, "‹ Mục trước", "‹ File trước"))
             _lblPos = NewLabel("", Palette.Muted, NavLabelSize, True)
-            _btnNextFile = NewButton("File sau ›")
+            _btnNextFile = NewButton(If(_twoFile, "Mục sau ›", "File sau ›"))
             _btnRefresh.Width = Math.Max(_btnRefresh.Width, 130)
             _btnRefresh.Margin = New Padding(13, 0, 0, 0)
             _lblPos.Margin = New Padding(14, Math.Max(0, (_btnPrevFile.Height - _lblPos.GetPreferredSize(New Size(0, 0)).Height) \ 2), 14, 0)
@@ -892,6 +892,7 @@ Namespace Forms
             _view.Language = EffectiveLang(en.Name)
             _view.PreviewEnabled = IsPreviewType(en.TypeName)
             UpdateLangLabel(en.Name)
+            _dropLang.Visible = Not IsDataType(en.TypeName)
             _view.SetResult(res)
             UpdatePreviewButton()
             _legMod.Count = res.ModifiedCount
@@ -901,7 +902,7 @@ Namespace Forms
             _view.SetInfo(Loc.T(If(it.Status <> CmpStatus.OnlyB, "Lines: " & it.LinesA, "Không có trong file này")),
                           Loc.T(If(it.Status <> CmpStatus.OnlyA, "Lines: " & it.LinesB, "Không có trong file này")))
 
-            _lblPos.Text = Loc.T("File " & (_index + 1) & " / " & _list.Count)
+            _lblPos.Text = Loc.T("Mục " & (_index + 1) & " / " & _list.Count)
             UpdateNavState()
             UpdateHunkInfo()
             SetMessage(en.Name & If(it.Status = CmpStatus.OnlyA, " · Chỉ có ở A", If(it.Status = CmpStatus.OnlyB, " · Chỉ có ở B", "")) &
@@ -959,6 +960,11 @@ Namespace Forms
             _origRows = res.Rows.Select(Function(r) New DiffRow With {.Kind = r.Kind, .OldNo = r.OldNo, .NewNo = r.NewNo, .OldText = r.OldText, .NewText = r.NewText, .OldSegs = r.OldSegs, .NewSegs = r.NewSegs}).ToList()
             DiffEngine.Retext(res, AddressOf Loc.TData)
         End Sub
+
+        ' Mục dữ liệu (ô, định dạng, đối tượng, giao diện, nội dung Word), không phải code: không cần ô chọn ngôn ngữ tô màu
+        Private Shared Function IsDataType(typeName As String) As Boolean
+            Return IsPreviewType(typeName) OrElse typeName = XlsxReader.OtherType
+        End Function
 
         Private Shared Function IsPreviewType(typeName As String) As Boolean
             Return typeName = XlsxReader.CellsType OrElse typeName = XlsxReader.FormatType OrElse typeName = XlsxReader.ObjectsType OrElse typeName = XlsxReader.SheetsType OrElse typeName = XlsxReader.NamesType OrElse typeName = FileEntry.LayoutTypeName OrElse IsDocPreviewItem(typeName)

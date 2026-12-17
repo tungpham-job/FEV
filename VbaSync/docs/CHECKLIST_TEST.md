@@ -319,3 +319,68 @@ Chưa chạy được (cần người thử): kéo thả bằng chuột thật t
 - [ ] v1.49.3: mọi Preview Word (5 nhóm) và Preview UserForm/Excel: bấm Esc đóng được (cả khi đang chọn mục lục hoặc ô tick); nút ‹ Trước, Sau ›, Đóng cùng vị trí, cùng cỡ ở hai loại Preview; kéo rộng, thu hẹp cửa sổ và thử DPI 125%/150%: nút luôn thấy, ghi chú không đè lên nút; bản Nhật
 - [ ] v1.49.4: Compare nhóm Định dạng chữ với 2 file chỉ khác chữ (ví dụ 009.doc và 010.doc) phải ra Giống; đổi cỡ, đậm, font một đoạn thì ra Khác và Preview vẽ đúng chữ; file tiếng Việt/Nhật đổi chữ vẫn Giống; thêm hoặc xóa một đoạn (chấp nhận báo Khác)
 - [ ] v1.49.5 cô lập Word (chỉ thử trên bản sao, bằng Word THẬT của bạn): mở sẵn 2 file Word khác (một file gõ thêm chữ chưa lưu), chạy Compare, Export, Import và bấm Hủy giữa chừng: hai file đó vẫn mở, chữ chưa lưu còn, không hộp thoại lưu hiện ra, Word của bạn không thoát; so sánh với file bạn đang mở thì báo "đang được mở ở chương trình khác"; thử A và B cùng tên khác thư mục
+
+## Word: checklist test lại các phần còn lại (v1.49.5, cần người thử)
+Chỉ thử trên bản sao. Phần chạy tự động đã đạt nằm ở mục "Kết quả chạy thử tự động" phía trên. Mục dưới đây cần bạn thử bằng tay hoặc bằng Word thật.
+
+### 1. Kéo thả bằng chuột thật
+- [ ] Sync: kéo 1 `.docm` và 1 `.dotm` từ Explorer vào cửa sổ: thẻ File VBA sáng xanh, thả được
+- [ ] Sync: kéo `.docx`, `.doc`, `~$...docm`, `Normal.dotm`, `.txt`, 2 file: thẻ đỏ, con trỏ cấm, thả không có tác dụng
+- [ ] Compare: kéo 1 file vào A trước, rồi thay B; rê vào thẻ A hoặc B vào đúng thẻ đó
+- [ ] Compare: kéo 2 file Word cùng lúc: cũ vào A, mới vào B kèm ngày sửa
+- [ ] Compare: kéo Word với Excel, file với thư mục: thẻ đỏ "Hai file phải cùng loại"
+- [ ] Kéo ra khỏi cửa sổ hoặc nhấn Esc: hiệu ứng tắt hết
+### 2. Compare: tùy chọn (v1.49.2)
+- [ ] Đã có kết quả, mở Tùy chọn, đổi một Đối tượng hoặc một mục Bỏ qua rồi OK: danh sách trống, ô tìm và bộ lọc về mặc định, dòng nhắc "bấm So sánh để chạy lại"
+- [ ] Mở Tùy chọn rồi OK không đổi gì: giữ nguyên danh sách
+- [ ] Thử cả Excel, Word và CAD; bản Nhật
+### 3. Preview: nút và phím (v1.49.3)
+- [ ] 5 Preview Word + Preview UserForm + Preview Excel: bấm Esc đóng được (cả khi đang chọn mục lục hoặc ô tick)
+- [ ] `‹ Trước`, `Sau ›`, `Đóng` cùng vị trí, cùng cỡ, cùng thứ tự ở mọi Preview
+- [ ] Kéo rộng, thu hẹp cửa sổ: nút luôn thấy, ghi chú không đè lên nút
+- [ ] Cửa sổ mở đầu cùng cỡ ở Preview Word và Excel
+- [ ] DPI 125% và 150% (máy của bạn): hàng cuối đủ chỗ, chữ không bị cắt
+### 4. Định dạng chữ: chỉ so theo định dạng (v1.49.4)
+- [ ] `009.doc` với `010.doc` (đúng cặp bạn đã gặp): nhóm Định dạng chữ không còn báo khác chỉ vì chữ "009" và "010"
+- [ ] Đổi cỡ, đậm, nghiêng, font của một đoạn thì ra Khác, Preview vẽ đúng chữ và dòng chú thích
+- [ ] File tiếng Việt, Nhật, Anh chỉ đổi chữ: Giống
+- [ ] Thêm hoặc xóa một đoạn: báo Khác (đã biết, chấp nhận), ghi lại nếu bạn thấy phiền
+- [ ] Đổi chỗ chữ đậm trong cùng một đoạn: ghi lại có phát hiện không (đã biết là không)
+- [ ] "Xem khác biệt" nhóm này chỉ hiện dòng định dạng, bạn có thấy khó đọc không
+### 5. Cô lập Word (v1.49.5, dùng Word thật của bạn)
+- [ ] Mở sẵn 2 file Word khác, một file gõ thêm chữ chưa lưu; chạy Compare, Export, Import: hai file đó vẫn mở, chữ chưa lưu còn, không hộp thoại lưu hiện ra
+- [ ] Bấm Hủy giữa chừng khi đang so sánh: Word của bạn không thoát, Word của tool biến mất khỏi Task Manager
+- [ ] So sánh hoặc Export file bạn đang mở trong Word: báo "đang được mở ở chương trình khác", file đó không bị đóng
+- [ ] Mở Word của bạn đúng lúc tool bắt đầu (bấm So sánh rồi mở ngay Word): Word của bạn không bị đóng
+- [ ] A và B cùng tên khác thư mục; hoán đổi A/B: kết quả đối xứng, không lẫn
+- [ ] Sau mỗi lần: không còn `WINWORD.EXE` của tool trong Task Manager
+### 6. Sync, mật khẩu, Reference
+- [ ] Import vào file có mật khẩu project: hộp nhập mật khẩu, thử sai rồi đúng, import thành công
+- [ ] File có Reference thiếu (MISSING): báo rõ khi Export/Import, hỏi xác nhận
+- [ ] Nhập sai mật khẩu lần 2 và 3 (bản Việt và Nhật): dòng đỏ cách nút OK/Hủy
+- [ ] Khôi phục backup từ nút Khôi phục trên giao diện, chọn đúng bản
+### 7. Compare: phần chưa chạy bằng giao diện
+- [ ] Xuất HTML với file Word (chọn dòng, mở file HTML ra xem đủ nội dung)
+- [ ] Xem khác biệt của 5 nhóm Word
+- [ ] Phím tắt và nút: F5, Đổi bên, Tìm trong danh sách, bộ lọc Khác nhau / Chỉ A / Chỉ B
+### 8. Preview: nội dung đặc biệt
+- [ ] Tài liệu rất dài (vài chục trang): thời gian mở và bấm Trước/Sau (đo thử 3000 đoạn mất 4,7 giây mở, 0,8 giây mỗi lần Sau)
+- [ ] Bảng ô gộp, bảng nhiều cột, nhiều section, header trang chẵn/lẻ, trang đầu khác
+- [ ] Kiểu bảng và danh sách đánh số trong Định dạng chữ; font không cài trên máy
+- [ ] Hình nổi: giấy không phải A4, ảnh trong header/footer, ảnh VML của `.doc` (có thể ra "Chỉ B")
+- [ ] Bình luận có trả lời (thread), file nhiều bình luận
+- [ ] Chữ Hàn, Trung, Thái, Ả Rập (chưa kiểm chứng); đoạn Nhật chỉ tô cả câu (đã biết)
+### 9. Giao diện
+- [ ] Tone Sáng và Tối ở mọi Preview Word (đã chụp ảnh, cần bạn xem trên màn hình thật)
+- [ ] Bản Nhật: các hộp thoại ngoài Preview (Tùy chọn, mật khẩu, thông báo) có còn chữ Việt không
+- [ ] Tab Compare và Sync ở DPI cao
+
+### Kết quả chạy thử tự động mục "test lại các phần còn lại" (bản 1.49.5, 2026-12-17, chỉ trên bản sao)
+- Mục 2 Tùy chọn Compare: không đổi thì giữ danh sách (đạt); đổi mục Bỏ qua thì danh sách về 0 dòng (đạt). Chưa thử Excel, CAD, bản Nhật.
+- Mục 3 Preview Word: Esc đóng được ở 5 nhóm, tone Sáng/vi và Tối/ja (đạt). Nút Trước/Sau/Đóng cùng cỡ 90x34, cách nhau 8 px, neo phải ở 3 cỡ cửa sổ (1056x739, 900x600, 1300x800) (đạt). Cỡ mở đầu 1040x700 và cỡ tối thiểu 760x520 giống Preview Excel (đối chiếu mã nguồn). Chưa thử Preview Excel/UserForm bằng giao diện, chưa thử DPI 125/150.
+- Mục 4 Định dạng chữ: c_010.docm với ed_010.docm = Giống (Nội dung chính = Khác); fa/fb = Khác; ml_a/ml_b (Việt, Nhật, Anh chỉ đổi chữ) = Giống; a_doc/b_doc = Khác (thêm đoạn, giới hạn đã biết). Chưa thử đúng cặp 009.doc và 010.doc thật của bạn.
+- Mục 7 Xuất HTML: dựng báo cáo cho 5 nhóm Word và cặp Việt/Nhật/Anh, đủ nội dung, ký tự đúng (đạt). Gọi trực tiếp ReportBuilder, chưa qua hộp thoại Lưu của giao diện.
+- Mục 8 Tài liệu 3000 đoạn: mở Preview 4,7 giây, 4 lần Sau 3,1 giây. Cặp .doc có file B chỉ chứa macro (nội dung rỗng): Nội dung chính = Khác, Định dạng chữ = Chỉ A (hơi lệch nhau giữa hai nhóm, chưa xử lý).
+- Mục 5 Cô lập Word: xem kết quả v1.49.5 (Word giả lập), sau các lần chạy không còn WINWORD.EXE của tool.
+- Chưa chạy (cần người): mục 1 kéo thả chuột thật, DPI, Word thật của bạn, mục 6 qua giao diện, bảng ô gộp, header chẵn/lẻ, font lạ, ảnh VML, chữ Hàn/Trung/Thái/Ả Rập.
+- [ ] v1.49.6 (cần xem bằng mắt): Compare hai file Excel, mở mục Ô trong sheet, Định dạng, Giao diện, Đối tượng: không còn ô "Tự động: VBA"; mở mục Module, UserForm, Document: ô vẫn hiện và đổi được; nhãn "Mục n / m", nút "‹ Mục trước", "Mục sau ›"; Compare chế độ Sync vẫn ghi "File"; Preview Word 5 nhóm: dòng Sửa xanh dương (không còn vàng), có dòng chú thích 4 ô màu, nút không bị che, cả tone Tối và bản Nhật; Excel Preview không đổi

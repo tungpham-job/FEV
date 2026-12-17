@@ -355,7 +355,8 @@ Namespace Forms
 
         Private Shared ReadOnly AddColor As Color = Color.FromArgb(27, 154, 85)
         Private Shared ReadOnly DelColor As Color = Color.FromArgb(208, 48, 48)
-        Private Shared ReadOnly ModColor As Color = Color.FromArgb(217, 160, 0)
+        ' Màu Sửa cùng xanh dương với cửa sổ Compare và Preview Excel (viền cam chỉ dành cho khối đang xem)
+        Private Shared ReadOnly ModColor As Color = PvCellGrid.StateColor(1)
 
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g As Graphics = e.Graphics
@@ -637,7 +638,7 @@ Namespace Forms
         Private ReadOnly _view As New PvDocView()
         Private ReadOnly _toc As New ListView()
         Private ReadOnly _title As Label
-        Private ReadOnly _note As Label
+        Private ReadOnly _note As PvNoteBox
         Private ReadOnly _chkHide As CheckBox
         Private ReadOnly _btnPrev As RoundButton
         Private ReadOnly _btnNext As RoundButton
@@ -749,9 +750,11 @@ Namespace Forms
             _btnNext.Location = New Point(_btnClose.Left - _btnNext.Width - 8, 6) : _btnNext.Anchor = AnchorStyles.Top Or AnchorStyles.Right
             _btnPrev.Location = New Point(_btnNext.Left - _btnPrev.Width - 8, 6) : _btnPrev.Anchor = AnchorStyles.Top Or AnchorStyles.Right
             btnHost.Controls.AddRange(New Control() {_btnPrev, _btnNext, _btnClose})
-            _note = New Label() With {.AutoSize = False, .Dock = DockStyle.Fill, .ForeColor = Palette.Muted, .BackColor = Color.Transparent,
-                                      .Font = New Font(Loc.FontName, 9.0F), .Padding = New Padding(0, 6, 8, 0)}
-            bottom.Controls.Add(_note)
+            ' Ghi chú dùng chung PvNoteBox với PreviewForm (ô màu mẫu {b1} {b2} {b3} {or}, tự xuống dòng)
+            _note = New PvNoteBox() With {.Dock = DockStyle.Fill}
+            Dim noteHost As New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent, .Padding = New Padding(0, 6, 8, 0)}
+            noteHost.Controls.Add(_note)
+            bottom.Controls.Add(noteHost)
             bottom.Controls.Add(btnHost)
             AddHandler _btnClose.Click, Sub() Close()
             AddHandler _btnNext.Click, Sub() MoveBlock(1)
@@ -927,8 +930,9 @@ Namespace Forms
                 Dim posB As String = _labelNew(hk.First)
                 _title.Text = Loc.T("Khối") & " " & (_index + 1) & " / " & _res.Hunks.Count & " · " & SecName(_sections(sec))
                 _note.Text = If(_cards, Loc.T("Vị trí theo thứ tự bình luận (BL = bình luận thứ n), không theo trang và dòng thật."),
-                               Loc.T("Vị trí theo cấu trúc (Đ = đoạn thứ n, h = hàng thứ r của bảng), không theo trang và dòng thật.")) & vbCrLf &
-                             Loc.T("Khối đang xem") & ": A " & If(String.IsNullOrEmpty(posA), "–", posA) & " · B " & If(String.IsNullOrEmpty(posB), "–", posB)
+                               Loc.T("Vị trí theo cấu trúc (Đ = đoạn thứ n, h = hàng thứ r của bảng), không theo trang và dòng thật.")) & vbLf &
+                             Loc.T("Khối đang xem") & ": A " & If(String.IsNullOrEmpty(posA), "–", posA) & " · B " & If(String.IsNullOrEmpty(posB), "–", posB) & vbLf &
+                             Loc.T("{b1}Xanh dương: đổi  {b2}Xanh lục: thêm  {b3}Đỏ: bỏ  {or}Thanh cam: khối đang xem")
                 _btnPrev.Enabled = _index > 0
                 _btnNext.Enabled = _index < _res.Hunks.Count - 1
                 For Each li As ListViewItem In _toc.Items
