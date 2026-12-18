@@ -982,6 +982,7 @@ Namespace Forms
             _btnExport.Kind = If(hasFile, ButtonKind.Orange, ButtonKind.Normal)
             _btnImport.Kind = If(Not hasFile, ButtonKind.Normal, If(_wordMode, ButtonKind.Blue, If(_excelMode, ButtonKind.Green, ButtonKind.Teal)))
             _btnExport.Enabled = hasFile AndAlso Not _busy
+            _btnRestore.Enabled = hasFile AndAlso Not _busy
         End Sub
 
         Private Sub ApplyPaths()
@@ -1006,7 +1007,7 @@ Namespace Forms
             ElseIf _filePath.Length > 0 Then
                 SetMessage("Sẵn sàng · Chưa export lần nào")
             Else
-                SetMessage("Chưa chọn file VBA", True)
+                SetMessage("Hãy chọn file VBA")
             End If
         End Sub
 
@@ -1062,7 +1063,7 @@ Namespace Forms
             _btnExport.Enabled = Not busy AndAlso _filePath.Length > 0
             _btnFileChange.Enabled = Not busy
             _btnDirChange.Enabled = Not busy
-            _btnRestore.Enabled = Not busy
+            _btnRestore.Enabled = Not busy AndAlso _filePath.Length > 0
             _modeTabs.Enabled = Not busy
             Cursor = If(busy, Cursors.AppStarting, Cursors.Default)
             ' Phím Enter gửi tới cửa sổ này (lúc nhập mật khẩu) sẽ kích hoạt nút đang có focus, ví dụ nút Mở

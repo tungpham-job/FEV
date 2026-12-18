@@ -705,3 +705,10 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Chọn đủ hai file: nút So sánh trở lại xanh; đang so sánh nút mờ nhưng vẫn xanh
 - [ ] Tone Tối, tiếng Nhật
 - Máy: kiểm Kind và Enabled ở ba trạng thái (không file, đủ hai file, chỉ file A) và chụp nút; chưa xem trong cửa sổ thật
+
+## Checklist v1.60.9 (nhãn thông báo, Khôi phục backup, khối lọc Compare)
+- [ ] SYNC MODE chưa chọn file VBA: thông báo "Hãy chọn file VBA" màu xanh lá (không còn đỏ)
+- [ ] Nút Khôi phục backup mờ khi chưa chọn file VBA; chọn file thì sáng; đang Export/Import thì mờ
+- [ ] COMPARE MODE vừa mở, chưa có kết quả: Khác nhau, Chỉ A, Chỉ B mờ; Tất cả sáng ở trạng thái đang chọn (giống SYNC MODE); có kết quả thì sáng theo số lượng
+- [ ] Bấm Xóa chọn rồi quay lại: các nút lọc Compare mờ lại; tone Tối, tiếng Nhật
+- Máy: dựng MainForm trong script, kiểm thông báo, nút Khôi phục (không file, có file, đang xử lý) và bốn nút lọc Compare; chưa xem trong cửa sổ thật

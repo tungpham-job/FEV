@@ -369,6 +369,7 @@ Namespace Core
             Add("Export lần cuối {0}", "前回のエクスポート {0}")
             Add("Chưa export lần nào", "エクスポート履歴なし")
             Add("Chưa chọn file VBA", "VBAファイルが未選択です")
+            Add("Hãy chọn file VBA", "VBAファイルを選択してください")
             Add("Hãy chọn file VBA và thư mục code trước", "先にVBAファイルとコードフォルダーを選択してください")
             Add("Chỉ hỗ trợ file .xlsm và .xlam", ".xlsm と .xlam のみ対応しています")
             Add("Chế độ CAD chỉ hỗ trợ file .dvb", "CADモードは .dvb のみ対応しています")

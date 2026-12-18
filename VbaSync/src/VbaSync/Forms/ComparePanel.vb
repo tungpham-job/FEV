@@ -109,7 +109,7 @@ Namespace Forms
             RestoreFiles()
             ApplyKind()
             SetMessage(If(_fileA.Length > 0 AndAlso _fileB.Length > 0, "Bấm So sánh để bắt đầu", "Chọn hai file cùng loại rồi bấm So sánh"))
-            UpdateButtons()
+            RefreshGrid()
         End Sub
 
         ''' <summary>Nạp lại File A và File B của lần dùng trước (bỏ qua file đã mất hoặc không còn so sánh được với nhau).</summary>
