@@ -320,19 +320,44 @@ Namespace Core
             Dim s As AppSettings = Nothing
             Try
                 If File.Exists(FilePath) Then
-                    s = New JavaScriptSerializer().Deserialize(Of AppSettings)(File.ReadAllText(FilePath, Encoding.UTF8))
+                    Dim text As String = File.ReadAllText(FilePath, Encoding.UTF8)
+                    Try
+                        s = New JavaScriptSerializer().Deserialize(Of AppSettings)(text)
+                    Catch ex As Exception
+                        ' Một trường sai kiểu không được làm mất cả cài đặt: đọc từng trường, trường nào lỗi thì bỏ
+                        AppData.Log("settings.json has an invalid field, reading field by field: " & ex.Message)
+                        s = LoadTolerant(text)
+                    End Try
                 End If
             Catch ex As Exception
                 AppData.Log("Could not read settings.json: " & ex.Message)
+                AtomicFile.KeepCorrupt(FilePath)
             End Try
             If s Is Nothing Then s = New AppSettings()
             s.Normalize()
             Return s
         End Function
 
+        Private Shared Function LoadTolerant(text As String) As AppSettings
+            Dim ser As New JavaScriptSerializer()
+            Dim d As Dictionary(Of String, Object) = TryCast(ser.DeserializeObject(text), Dictionary(Of String, Object))
+            If d Is Nothing Then Throw New InvalidDataException("settings.json không phải đối tượng JSON")
+            Dim s As New AppSettings()
+            For Each p As System.Reflection.PropertyInfo In GetType(AppSettings).GetProperties()
+                Dim v As Object = Nothing
+                If Not p.CanWrite OrElse p.GetIndexParameters().Length > 0 OrElse Not d.TryGetValue(p.Name, v) Then Continue For
+                Try
+                    p.SetValue(s, ser.ConvertToType(v, p.PropertyType), Nothing)
+                Catch ex As Exception
+                    AppData.Log("settings.json: ignored invalid field " & p.Name & ": " & ex.Message)
+                End Try
+            Next
+            Return s
+        End Function
+
         Public Sub Save()
             Try
-                File.WriteAllText(FilePath, New JavaScriptSerializer().Serialize(Me), New UTF8Encoding(False))
+                AtomicFile.WriteAllText(FilePath, New JavaScriptSerializer().Serialize(Me), New UTF8Encoding(False))
             Catch ex As Exception
                 AppData.Log("Could not write settings.json: " & ex.Message)
             End Try

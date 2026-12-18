@@ -32,13 +32,23 @@ Namespace Core
         ''' <summary>Thay toàn bộ bản sao bằng danh sách mới (tên file, nội dung thô).</summary>
         Public Shared Sub ReplaceAll(dir As String, files As IEnumerable(Of KeyValuePair(Of String, Byte())))
             Dim r As String = RootOf(dir)
-            Directory.CreateDirectory(r)
-            For Each f As String In Directory.GetFiles(r)
-                File.Delete(f)
-            Next
-            For Each kv As KeyValuePair(Of String, Byte()) In files
-                File.WriteAllBytes(Path.Combine(r, kv.Key), kv.Value)
-            Next
+            ' Ghi ra thư mục tạm rồi mới thay: lỗi giữa chừng (tên sai, đầy đĩa, crash) thì bản "Cũ" hiện có còn nguyên
+            Dim stage As String = r & ".new"
+            If Directory.Exists(stage) Then Directory.Delete(stage, True)
+            Directory.CreateDirectory(stage)
+            Try
+                For Each kv As KeyValuePair(Of String, Byte()) In files
+                    File.WriteAllBytes(Path.Combine(stage, kv.Key), kv.Value)
+                Next
+            Catch
+                Try
+                    Directory.Delete(stage, True)
+                Catch
+                End Try
+                Throw
+            End Try
+            If Directory.Exists(r) Then Directory.Delete(r, True)
+            Directory.Move(stage, r)
         End Sub
 
         Public Shared Sub Put(dir As String, fileName As String, bytes As Byte())

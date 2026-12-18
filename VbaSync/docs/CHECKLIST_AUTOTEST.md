@@ -127,3 +127,6 @@ Lưu ý khi viết fixture xlsx: `xf` thiếu `fontId` làm reader ném "Value c
 
 ### Sau khi sửa nhóm dễ (1.60.11)
 PASS 13, FAIL 3 (T-C01, T-C02, T-C11), SKIP 8. Đã sửa: T-C03, T-C04, T-C07, T-C13, T-C14, T-C15, T-C18, T-C19, T-H14. T-C15 đổi nội dung: bỏ ca chênh 0,86 giây (Excel cũng hiển thị cùng giờ, không phải lỗi), thay bằng serial 61.
+
+### Sau 1.60.12
+Nhóm A: PASS 16, FAIL 0, SKIP 8. T-C01, T-C02, T-C11 đã sửa. T-C01 kiểm bằng `ExportService.KeepLocal` (không chạy Export thật qua Excel, nhóm C).

@@ -48,9 +48,27 @@ Namespace Core
             Return plan
         End Function
 
+        ''' <summary>
+        ''' True nếu nên giữ file trong thư mục code thay vì ghi đè bằng bản export: file chưa bị sửa kể từ lần đồng bộ trước,
+        ''' và code trong Excel cũng chưa đổi kể từ lần import (bản "Cũ"). Trường hợp này bản export chỉ khác vì Import đã đổi ký tự
+        ''' không lưu được trong CP932 thành "?", ghi đè sẽ làm mất ký tự gốc.
+        ''' </summary>
+        Public Shared Function KeepLocal(outDir As String, mainFile As String, exportedFile As String, old As Manifest) As Boolean
+            Dim dest As String = Path.Combine(CodeDirOf(outDir), mainFile)
+            Dim snap As String = Path.Combine(SnapshotStore.RootOf(outDir), mainFile)
+            If old Is Nothing OrElse Not File.Exists(dest) OrElse Not File.Exists(snap) OrElse Not File.Exists(exportedFile) Then Return False
+            Dim e As ManifestEntry = old.Find(mainFile)
+            If e Is Nothing Then Return False
+            Dim cur As String = Normalizer.HashFile(dest)
+            Dim fresh As String = Normalizer.HashFile(exportedFile)
+            If cur = fresh Then Return False
+            Return String.Equals(e.Sha256, cur, StringComparison.OrdinalIgnoreCase) AndAlso Normalizer.HashFile(snap) = fresh
+        End Function
+
         Public Shared Sub Commit(plan As Plan)
             Dim codeDir As String = CodeDirOf(plan.OutDir)
             Directory.CreateDirectory(codeDir)
+            Dim priorManifest As Core.Manifest = Core.Manifest.Load(plan.OutDir)
 
             Dim manifest As New Manifest With {
                 .Host = "Excel", .SourceFile = plan.SourceFile,
@@ -64,6 +82,7 @@ Namespace Core
                     Dim files As New List(Of String) From {c.MainFile}
                     files.AddRange(c.ExtraFiles)
                     For Each f As String In files
+                        If f = c.MainFile AndAlso KeepLocal(plan.OutDir, f, Path.Combine(plan.TempDir, f), priorManifest) Then Continue For
                         Dim dest As String = Path.Combine(codeDir, f)
                         If File.Exists(dest) Then
                             Dim bak As String = Path.Combine(plan.TempDir, "_undo_" & undo.Count)

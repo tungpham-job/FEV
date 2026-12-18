@@ -101,7 +101,7 @@ Namespace Core
         End Function
         Public Sub Save()
             Try
-                File.WriteAllText(FilePath, New JavaScriptSerializer().Serialize(Me), New UTF8Encoding(False))
+                AtomicFile.WriteAllText(FilePath, New JavaScriptSerializer().Serialize(Me), New UTF8Encoding(False))
             Catch ex As Exception
                 AppData.Log("Could not write " & _fileName & ": " & ex.Message)
             End Try

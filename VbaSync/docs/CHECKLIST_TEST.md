@@ -723,3 +723,10 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] File text UTF-16 (PowerShell Out-File) so sánh/import hiện đúng chữ
 - [ ] Mở .docx 0 byte để so sánh: báo "File Word rỗng, bị cắt hoặc không phải .docx"
 - Máy: chỉ chạy script nhóm A (reflection); chưa thử trong cửa sổ thật
+
+## Checklist v1.60.12 (ghi file an toàn, ký tự ngoài CP932)
+- [ ] Đổi cài đặt, đóng mở lại: cài đặt còn; không có file `settings.json.tmp` còn sót
+- [ ] Sửa settings.json thành một trường sai kiểu (`BackupKeep: abc`): mở app, các cài đặt khác còn
+- [ ] Làm hỏng manifest (cắt cụt `.vbasync.json`): có `.vbasync.json.corrupt` cạnh file
+- [ ] Module có emoji: Import rồi Export ngay: file trong thư mục code còn emoji; sửa code trong Excel rồi Export: file được cập nhật bình thường
+- Máy: kiểm bằng script nhóm A (16 PASS) và một lần Save/Load; chưa thử với Excel thật

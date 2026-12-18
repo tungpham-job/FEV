@@ -187,7 +187,7 @@ Test 'T-C11' 'settings.json một trường sai kiểu: các trường hợp l�
 }
 
 # ===== T-C01: ký tự ngoài CP932 và hash manifest =====
-Test 'T-C01' 'Import ký tự ngoài CP932: Lossy và hash manifest khớp bản Excel sẽ trả về' {
+Test 'T-C01' 'Import ký tự ngoài CP932: Export không ghi đè mất ký tự gốc' {
     $dir = Join-Path $Tmp 'c01'; $code = Val (Call 'ExportService' 'CodeDirOf' @($dir))
     New-Item -ItemType Directory $code -Force | Out-Null
     $emoji = [char]::ConvertFromUtf32(0x1F600)
@@ -201,11 +201,15 @@ Test 'T-C01' 'Import ký tự ngoài CP932: Lossy và hash manifest khớp bản
     if ($plan.Lossy.Count -eq 0) { $msg += 'Prepare không đưa file vào Lossy' }
     Call 'ImportService' 'CommitManifest' @($plan) | Out-Null
     $m = Val (Call 'Manifest' 'Load' @($dir))
-    $snap = [IO.File]::ReadAllBytes((Join-Path (Val (Call 'SnapshotStore' 'RootOf' @($dir))) 'Mod1.bas'))
-    $excelText = Val (Call 'Normalizer' 'Normalize' @((Val (Call 'Normalizer' 'DecodeText' @(, $snap))), $false))
-    $excelHash = Val (Call 'Normalizer' 'HashText' @($excelText))
-    $e = $m.Entries | Where-Object { $_.File -eq 'Mod1.bas' } | Select-Object -First 1
-    if ($e.Sha256 -ne $excelHash) { $msg += 'hash manifest là của file gốc (có emoji), Excel sẽ trả bản có "?": Export sau coi là chưa sửa và ghi đè mất ký tự gốc' }
+    $snapPath = Join-Path (Val (Call 'SnapshotStore' 'RootOf' @($dir))) 'Mod1.bas'
+    # Excel trả về đúng bản đã import (có "?" thay ký tự ngoài CP932)
+    $exp = Join-Path $Tmp 'c01_export.bas'; Copy-Item $snapPath $exp
+    $keep = Val (Call 'ExportService' 'KeepLocal' @([string]$dir, 'Mod1.bas', [string]$exp, $m))
+    if (-not $keep) { $msg += 'Excel chưa đổi từ lần import nhưng Export vẫn ghi đè file gốc (mất emoji)' }
+    # Excel đã đổi thật: phải ghi đè bình thường
+    [IO.File]::WriteAllText($exp, "Attribute VB_Name = `"Mod1`"`r`nSub A()`r`nEnd Sub`r`n", $Cp932)
+    $keep2 = Val (Call 'ExportService' 'KeepLocal' @([string]$dir, 'Mod1.bas', [string]$exp, $m))
+    if ($keep2) { $msg += 'Excel đã đổi nhưng Export lại giữ file cũ (sẽ mất thay đổi từ Excel)' }
     $msg -join '; '
 }
 
