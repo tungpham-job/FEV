@@ -86,7 +86,7 @@ Nguồn: `docs/mockup/RaSoat_Loi.html` (mã H-xx, C-xx, U-xx). Báo cáo dựa t
 
 ## Thứ tự đề xuất
 1. Nhóm A (không cần Office): T-C02, T-C01, T-C04, T-C03, T-C13, T-H14, T-C12, T-C05, T-C06.
-2. Nhóm B: T-H03, T-H04, T-H05 (rủi ro mất dữ liệu).
+2. Nhóm B: T-H03, T-H04, T-H05 (rủi ro mất dữ liệu). Đã viết, xem kết quả cuối file.
 3. Nhóm D: T-U01, T-U04, T-U05, T-U08, T-LOC.
 4. Nhóm C chỉ chạy ở máy cô lập, sau khi người dùng đồng ý.
 5. Sửa lỗi theo từng giai đoạn, mỗi lần một nhóm, build và chờ người dùng thử trước khi sang nhóm sau.
@@ -130,3 +130,22 @@ PASS 13, FAIL 3 (T-C01, T-C02, T-C11), SKIP 8. Đã sửa: T-C03, T-C04, T-C07, 
 
 ### Sau 1.60.12
 Nhóm A: PASS 16, FAIL 0, SKIP 8. T-C01, T-C02, T-C11 đã sửa. T-C01 kiểm bằng `ExportService.KeepLocal` (không chạy Export thật qua Excel, nhóm C).
+
+## Kết quả chạy nhóm B (2026-12-18, VbaSync 1.60.12, chưa sửa lỗi nào)
+Script `test/auto/GroupB.ps1` (không cần Office, chạy trong thư mục tạm, `settings.json` thật không đổi). PASS 2, FAIL 6, SKIP 7. Kết quả ở mức hàm Core; luồng MainForm chưa chạy thật.
+
+| Mã | Kết quả | Ghi nhận |
+|---|---|---|
+| T-H03 | FAIL | backup A/B (nội dung khác) bị Prune đẩy mất sau 3 lần Create cùng nội dung; còn lại C,C,C |
+| T-H04 | FAIL | backup an toàn của Restore bị Prune xóa sau 4 lần Create (keep=3) |
+| T-H05 | FAIL | Create lỗi ở bước copy manifest để lại 1 thư mục dở; List vẫn liệt kê và Restore dùng được bản cụt |
+| T-H05b (mới) | FAIL | Create 3 lần trong cùng giây, keep=1: còn Y thay vì Z (tên bù giây được dùng lại sau Prune nên bản mới bị xóa ngay; chỉ xảy ra khi hai Create cách nhau dưới 1 giây, thực tế hiếm) |
+| T-H06 | FAIL | Restore lỗi ở bước manifest: file VBA đã bị ghi đè nhưng manifest giữ cũ (lệch trạng thái), kèm 1 backup an toàn |
+| T-H06b | PASS | file VBA bị khóa: Restore dừng ngay, không tạo backup thừa |
+| T-H08 | PASS | `ReplaceFileSafely` với file gốc bị khóa hoặc ReadOnly: file giữ nguyên, `.vbasync_tmp` được dọn (ca source cụt, ACL chặn Delete chưa thử) |
+| T-H12 | FAIL | `CommitManifest` ghi hash của file sửa sau `Prepare`, nên file đó thành "Không đổi" dù chưa vào VBA |
+| T-H07, T-H09, T-H13, T-H16, T-C09, T-H20, T-C21 | SKIP | cần host thật hoặc dựng form; lý do ghi trong script |
+
+Lưu ý: T-H03 và T-H04 phải chờ 1,1 giây giữa các lần Create (script đã có) vì tên thư mục backup theo giây.
+### Sau 1.60.13
+Nhóm B: PASS 8, FAIL 0, SKIP 7. Đã sửa T-H03, T-H04, T-H05, T-H05b, T-H06, T-H12. Script T-H05 cũng được sửa (đếm List bị bọc mảng nên báo thừa 1 bản).

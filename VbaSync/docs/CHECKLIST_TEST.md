@@ -730,3 +730,11 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Làm hỏng manifest (cắt cụt `.vbasync.json`): có `.vbasync.json.corrupt` cạnh file
 - [ ] Module có emoji: Import rồi Export ngay: file trong thư mục code còn emoji; sửa code trong Excel rồi Export: file được cập nhật bình thường
 - Máy: kiểm bằng script nhóm A (16 PASS) và một lần Save/Load; chưa thử với Excel thật
+
+## Checklist v1.60.13 (sửa lỗi backup)
+- [ ] Import vài lần liên tiếp khi file VBA không đổi: các backup khác nội dung vẫn còn, chỉ giữ một bản trùng
+- [ ] Khôi phục một backup rồi Import nhiều lần (vượt số backup giữ): backup an toàn của lần Khôi phục vẫn còn trong danh sách
+- [ ] Khôi phục khi manifest bị khóa hoặc file VBA đang mở: báo lỗi, file VBA và thư mục code không đổi
+- [ ] Import, sửa một file code trong lúc import chạy: file đó hiện Đã sửa sau khi xong
+- [ ] Không còn thư mục .part trong .vbasync_backup
+- Máy: kiểm bằng GroupB.ps1; chưa thử Import/Restore thật với Excel

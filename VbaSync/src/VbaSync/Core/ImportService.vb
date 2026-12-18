@@ -17,6 +17,14 @@ Namespace Core
             Public Property Lossy As New List(Of String)
             ''' <summary>Lỗi phải sửa trước khi import (tên file không hợp lệ, tên không khớp Attribute VB_Name).</summary>
             Public Property Problems As New List(Of String)
+            ''' <summary>Nội dung đã đọc lúc Prepare (hash, số dòng, bản "Cũ" CP932) để manifest khớp đúng thứ được import dù file sửa sau đó.</summary>
+            Friend ReadOnly Prepared As New Dictionary(Of String, PreparedFile)(StringComparer.OrdinalIgnoreCase)
+        End Class
+
+        Friend Class PreparedFile
+            Public Sha256 As String
+            Public Lines As Integer
+            Public Snapshot As Byte()
         End Class
 
         Private Shared ReadOnly NamePattern As New System.Text.RegularExpressions.Regex("^\p{L}[\p{L}\p{Nd}_]{0,30}$")
@@ -65,6 +73,8 @@ Namespace Core
                     .Name = Path.GetFileNameWithoutExtension(en.Name), .TypeName = en.TypeName, .FileName = en.Name
                 }
                 Dim bytes As Byte() = Cp932Lossy.GetBytes(text)
+                Dim norm As String = Normalizer.Normalize(Normalizer.DecodeText(File.ReadAllBytes(p)), String.Equals(Path.GetExtension(p), ".frm", StringComparison.OrdinalIgnoreCase))
+                plan.Prepared(en.Name) = New PreparedFile With {.Sha256 = Normalizer.HashText(norm), .Lines = Normalizer.CountLines(norm), .Snapshot = bytes}
                 If item.IsDocument Then
                     item.Body = StripHeader(Cp932Lossy.GetString(bytes)).TrimEnd(ControlChars.Cr, ControlChars.Lf)
                 Else
@@ -122,20 +132,31 @@ Namespace Core
             Dim codeDir As String = ExportService.CodeDirOf(plan.Dir)
 
             For Each item As ImportItem In plan.Items
-                Dim text As String = Normalizer.ReadNormalized(Path.Combine(codeDir, item.FileName))
+                Dim prep As PreparedFile = Nothing
+                plan.Prepared.TryGetValue(item.FileName, prep)
+                Dim text As String = If(prep Is Nothing, Normalizer.ReadNormalized(Path.Combine(codeDir, item.FileName)), Nothing)
                 Dim e As ManifestEntry = m.Find(item.FileName)
                 If e Is Nothing Then
                     e = New ManifestEntry With {.Name = item.Name, .TypeName = item.TypeName, .File = item.FileName}
                     m.Entries.Add(e)
                 End If
-                e.Sha256 = Normalizer.HashText(text)
-                e.Lines = Normalizer.CountLines(text)
+                If prep IsNot Nothing Then
+                    e.Sha256 = prep.Sha256
+                    e.Lines = prep.Lines
+                Else
+                    e.Sha256 = Normalizer.HashText(text)
+                    e.Lines = Normalizer.CountLines(text)
+                End If
 
                 ' Bản "Cũ" sau import: đúng như Excel sẽ chứa (CP932, ký tự không lưu được thành ?)
                 Try
-                    Dim raw As String = Normalizer.DecodeText(File.ReadAllBytes(Path.Combine(codeDir, item.FileName)))
-                    raw = raw.Replace(vbCrLf, vbLf).Replace(vbCr, vbLf).Replace(vbLf, vbCrLf)
-                    SnapshotStore.Put(plan.Dir, item.FileName, Cp932Lossy.GetBytes(raw))
+                    If prep IsNot Nothing Then
+                        SnapshotStore.Put(plan.Dir, item.FileName, prep.Snapshot)
+                    Else
+                        Dim raw As String = Normalizer.DecodeText(File.ReadAllBytes(Path.Combine(codeDir, item.FileName)))
+                        raw = raw.Replace(vbCrLf, vbLf).Replace(vbCr, vbLf).Replace(vbLf, vbCrLf)
+                        SnapshotStore.Put(plan.Dir, item.FileName, Cp932Lossy.GetBytes(raw))
+                    End If
                 Catch ex As Exception
                     AppData.Log("Could not update the old snapshot of " & item.FileName & ": " & ex.Message)
                 End Try
