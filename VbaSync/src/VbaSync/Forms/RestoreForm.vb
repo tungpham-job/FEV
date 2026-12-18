@@ -61,7 +61,10 @@ Namespace Forms
                 If Not s.Exists Then it.SubItems(2).ForeColor = Palette.Muted
                 _list.Items.Add(it)
             Next
-            AddHandler _list.SelectedIndexChanged, Sub() UpdateSummaryButton()
+            AddHandler _list.SelectedIndexChanged, Sub()
+                                                       UpdateSummaryButton()
+                                                       _ok.Enabled = _list.SelectedItems.Count > 0
+                                                   End Sub
 
             _ok = New RoundButton() With {.Text = "Khôi phục", .Kind = ButtonKind.Orange, .BoldText = True, .Size = New Size(120, 34)}
             Dim cancel As New RoundButton() With {.Text = "Hủy", .Size = New Size(100, 34)}
@@ -71,6 +74,7 @@ Namespace Forms
             cancel.Location = New Point(ClientSize.Width - 22 - 100, 328)
             If _list.Items.Count > 0 Then _list.Items(0).Selected = True
             UpdateSummaryButton()
+            _ok.Enabled = _list.SelectedItems.Count > 0
 
             AddHandler _btnSummary.Click, Sub() OpenSummary()
             AddHandler _ok.Click, Sub() Accept()
@@ -82,6 +86,15 @@ Namespace Forms
                 col.Text = Loc.T(col.Text)
             Next
         End Sub
+
+        ' Esc đóng hộp thoại dù focus đang ở danh sách hay nút
+        Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+            If keyData = Keys.Escape Then
+                DialogResult = DialogResult.Cancel
+                Return True
+            End If
+            Return MyBase.ProcessCmdKey(msg, keyData)
+        End Function
 
         ''' <summary>Cột Ghi chú / Nội dung: ghi chú (kèm số file) nếu có, không thì liệt kê vài file đầu.</summary>
         Private Shared Function ContentText(s As BackupSummaryInfo) As String

@@ -99,6 +99,15 @@ Namespace Forms
             MyBase.OnShown(e)
             _txt.Focus()
         End Sub
+
+        ' Esc hủy dù focus đang ở ô nhập hay ở nút
+        Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+            If keyData = Keys.Escape Then
+                DialogResult = DialogResult.Cancel
+                Return True
+            End If
+            Return MyBase.ProcessCmdKey(msg, keyData)
+        End Function
     End Class
 
 End Namespace

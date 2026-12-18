@@ -759,3 +759,9 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Bảng Sync: bấm tiêu đề Dòng: 9 đứng trước 10 và 100, cả hai chiều
 - [ ] Xuất báo cáo vào thư mục không có quyền ghi: có thông báo lỗi, chuột về bình thường
 - Máy: chỉ build, chưa xem trên cửa sổ thật
+
+## Checklist v1.60.17 (phím Esc)
+- [ ] Khôi phục backup: bấm vào danh sách rồi Esc: hộp đóng; chọn một bản, Tab sang nút rồi Esc: đóng
+- [ ] Hộp nhập mật khẩu: Esc khi focus ở nút hoặc ở ô nhập: hủy
+- [ ] Compare: Ctrl+F rồi Esc: chỉ thanh Find đóng; Esc lần nữa: cửa sổ đóng; không mở Find: Esc đóng cửa sổ như trước
+- Máy: chỉ build và thử RestoreForm bằng reflection

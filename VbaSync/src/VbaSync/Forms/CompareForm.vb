@@ -1185,7 +1185,12 @@ Namespace Forms
         Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
             Select Case keyData
                 Case Keys.Escape
-                    If Not _busy Then Close()
+                    ' Thanh Find đang mở thì Esc chỉ đóng thanh Find, Esc lần hai mới đóng cửa sổ
+                    If _findBar IsNot Nothing AndAlso _findBar.Visible Then
+                        CloseFind()
+                    ElseIf Not _busy Then
+                        Close()
+                    End If
                     Return True
                 Case Keys.Control Or Keys.F
                     ShowFind()
