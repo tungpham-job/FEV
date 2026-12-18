@@ -776,3 +776,7 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Kéo file vào cửa sổ chính nhiều lần (vài chục): lớp mờ vẫn đúng, hai thẻ vẫn sáng; Task Manager cột GDI objects không tăng đều
 - [ ] Nút có biểu tượng + chữ (ví dụ nút trong tab Sync) vẫn vẽ đúng, rê chuột nhiều lần không tăng GDI
 - Máy: chỉ build
+
+## Checklist v1.60.20 (Find)
+- [ ] Compare: Ctrl+F, gõ chuỗi không có: hiện Không tìm thấy đỏ; gõ lại chuỗi có kết quả hoặc xóa ô: dòng đỏ biến mất
+- Máy: chỉ build

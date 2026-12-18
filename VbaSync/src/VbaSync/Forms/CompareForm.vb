@@ -508,8 +508,17 @@ Namespace Forms
         Private Sub RunFind()
             If _findBusy OrElse _findBar Is Nothing OrElse Not _findBar.Visible Then Return
             _view.SetSearch(_cmbFind.Text, _chkMatchCase.Checked, _chkWhole.Checked, _cmbSide.SelectedIndex + 1)
-            If _cmbFind.Text.Length > 0 AndAlso _view.HitCount = 0 Then SetMessage("Không tìm thấy", True)
+            If _cmbFind.Text.Length > 0 AndAlso _view.HitCount = 0 Then
+                SetMessage("Không tìm thấy", True)
+                _notFoundShown = True
+            ElseIf _notFoundShown Then
+                ' Có kết quả (hoặc ô tìm đã xóa): bỏ dòng "Không tìm thấy" đỏ còn sót
+                _notFoundShown = False
+                If _lblMsg.Text = Loc.T("Không tìm thấy") Then SetMessage("")
+            End If
         End Sub
+
+        Private _notFoundShown As Boolean
 
         Private Sub RememberFind()
             Dim t As String = _cmbFind.Text.Trim()
