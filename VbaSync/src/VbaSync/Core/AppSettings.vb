@@ -65,6 +65,8 @@ Namespace Core
         Public Property CmpIgnoreCase As Boolean
         Public Property CmpIgnoreBlank As Boolean
         Public Property CmpIgnoreComment As Boolean
+        Public Property CmpIgnoreRowPos As Boolean
+        Public Property CmpRowKey As String = "A"
         ''' <summary>Các file đang chọn trên thẻ ở lần dùng trước (tab Sync: file VBA + thư mục code; tab Compare: File A và B).</summary>
         Public Property SyncSaved As Boolean
         Public Property SyncFile As String = ""

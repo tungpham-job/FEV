@@ -22,3 +22,7 @@
 - Word: Nội dung = Nội dung chính + Bình luận; Định dạng và bố cục = Định dạng chữ + Header, footer, thiết lập trang; Đối tượng = Hình nổi, ảnh và control.
 - Không còn công tắc cha "Nội dung workbook" / "Nội dung văn bản"; mỗi mục tick độc lập, OK cần ít nhất một đối tượng. Lựa chọn cũ trong settings.json giữ nguyên ý nghĩa (khóa không đổi).
 - Dòng tóm tắt "Đối tượng: ... | Bỏ qua: ..." và cột Loại của danh sách kết quả dùng cùng tên nhóm (`CompareGroups.GroupOf` theo TypeName; mục không nhận ra coi là Code).
+## Bỏ qua "Vị trí hàng" (v1.60.0, Excel)
+- Hộp thoại Excel: Frame "Bỏ qua khi so sánh" có hai nhóm nhỏ: "Áp cho Code, Giao diện, file text" (4 mục cũ) và "Áp cho Nội dung workbook" (Vị trí hàng + Cột khóa A..Z, mặc định A). Mục này chỉ sáng khi tick "Giá trị và công thức".
+- Tick thì ô sheet ("Ô trong sheet") được ghép hàng theo giá trị ô ở cột khóa (`CompareService.AlignRows`, ghép theo thứ tự khi trùng khóa) rồi đánh số hàng chung; mặc định tắt. Số hàng trong kết quả là số hàng sau khi căn.
+- Lưu `CmpIgnoreRowPos`, `CmpRowKey`. Chưa kiểm chứng: file lớn, ô gộp, Preview, tiếng Nhật.

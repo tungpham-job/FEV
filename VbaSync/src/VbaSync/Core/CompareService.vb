@@ -293,8 +293,17 @@ Namespace Core
                     Hosts.CancelSource.Check()
                     Dim pb As List(Of WorkbookPart) = ReadWorkbook(fileB, "B", progress, openPw, convert)
                     Hosts.CancelSource.Check()
-                    AddWorkbookItems(result, pa.Where(Function(x) opts.IncludesWorkbookType(x.TypeName)).ToList(),
-                                     pb.Where(Function(x) opts.IncludesWorkbookType(x.TypeName)).ToList())
+                    Dim fa As List(Of WorkbookPart) = pa.Where(Function(x) opts.IncludesWorkbookType(x.TypeName)).ToList()
+                    Dim fb As List(Of WorkbookPart) = pb.Where(Function(x) opts.IncludesWorkbookType(x.TypeName)).ToList()
+                    Dim rowNotes As Dictionary(Of String, String) = If(opts.RowAlign, AlignRows(fa, fb, opts.RowKey), Nothing)
+                    Dim firstNew As Integer = result.Count
+                    AddWorkbookItems(result, fa, fb)
+                    If rowNotes IsNot Nothing Then
+                        For i As Integer = firstNew To result.Count - 1
+                            Dim nt As String = Nothing
+                            If rowNotes.TryGetValue(result(i).Name, nt) Then result(i).Note = nt
+                        Next
+                    End If
                 End If
             End If
             Return result
@@ -312,6 +321,110 @@ Namespace Core
             Dim needVba As Boolean = opts.Code OrElse opts.Layout
             Return New Boolean() {HasVba(fileA) AndAlso needVba, HasVba(fileB) AndAlso needVba, IsExcelFile(fileA) AndAlso IsExcelFile(fileB) AndAlso opts.Workbook OrElse WordFiles.IsCompareWord(fileA) AndAlso WordFiles.IsCompareWord(fileB) AndAlso opts.AnyDoc}
         End Function
+
+        Private NotInheritable Class RowCells
+            Public Key As String = ""
+            Public ReadOnly Cols As New List(Of String)()
+            Public ReadOnly Rests As New List(Of String)()
+        End Class
+
+        Private NotInheritable Class AlignEntry
+            Public AIdx As Integer = -1
+            Public BIdx As Integer = -1
+        End Class
+
+        ' Tách text "Ô trong sheet" (mỗi dòng "A30 = giá trị   công thức") thành các hàng; Key là phần sau " = " của ô ở cột khóa
+        Private Shared Function SplitRows(text As String, keyCol As String) As List(Of RowCells)
+            Dim rows As New List(Of RowCells)()
+            Dim cur As RowCells = Nothing
+            Dim curRow As Integer = -1
+            For Each line As String In text.Split({vbCrLf}, StringSplitOptions.RemoveEmptyEntries)
+                Dim sp As Integer = line.IndexOf(" = ", StringComparison.Ordinal)
+                Dim d As Integer = 0
+                While d < line.Length AndAlso Char.IsLetter(line(d)) : d += 1 : End While
+                Dim e As Integer = d
+                While e < line.Length AndAlso Char.IsDigit(line(e)) : e += 1 : End While
+                Dim rowNo As Integer = 0
+                If sp < 0 OrElse d = 0 OrElse e = d OrElse e <> sp OrElse Not Integer.TryParse(line.Substring(d, e - d), rowNo) Then
+                    ' Dòng không đúng dạng địa chỉ ô: giữ nguyên, gắn vào hàng đang xét
+                    If cur Is Nothing Then cur = New RowCells() : rows.Add(cur)
+                    cur.Cols.Add("") : cur.Rests.Add(line)
+                    Continue For
+                End If
+                If cur Is Nothing OrElse rowNo <> curRow Then
+                    cur = New RowCells() : rows.Add(cur) : curRow = rowNo
+                End If
+                Dim col As String = line.Substring(0, d)
+                Dim rest As String = line.Substring(sp + 3)
+                cur.Cols.Add(col) : cur.Rests.Add(rest)
+                If String.Equals(col, keyCol, StringComparison.OrdinalIgnoreCase) Then cur.Key = rest
+            Next
+            Return rows
+        End Function
+
+        ''' <summary>Tùy chọn Bỏ qua "Vị trí hàng": với mỗi sheet có ở cả hai bên, ghép hàng A với hàng B có cùng giá trị ở cột khóa rồi đánh lại số hàng chung (hàng căn), nên hàng chèn, xóa hoặc đổi chỗ không làm lệch các hàng còn lại. Sửa Text của hai phần; trả về ghi chú theo tên phần (sheet).</summary>
+        Private Shared Function AlignRows(pa As List(Of WorkbookPart), pb As List(Of WorkbookPart), keyCol As String) As Dictionary(Of String, String)
+            Dim notes As New Dictionary(Of String, String)(StringComparer.Ordinal)
+            Dim byName As New Dictionary(Of String, WorkbookPart)(StringComparer.Ordinal)
+            For Each p As WorkbookPart In pb
+                If p.TypeName = XlsxReader.CellsType Then byName(p.Name) = p
+            Next
+            For Each a As WorkbookPart In pa
+                Dim b As WorkbookPart = Nothing
+                If a.TypeName <> XlsxReader.CellsType OrElse Not byName.TryGetValue(a.Name, b) Then Continue For
+                Dim ra As List(Of RowCells) = SplitRows(a.Text, keyCol)
+                Dim rb As List(Of RowCells) = SplitRows(b.Text, keyCol)
+                Dim queues As New Dictionary(Of String, Queue(Of Integer))(StringComparer.Ordinal)
+                Dim dup As Boolean = False
+                Dim list As New LinkedList(Of AlignEntry)()
+                Dim nodeA(ra.Count - 1) As LinkedListNode(Of AlignEntry)
+                For i As Integer = 0 To ra.Count - 1
+                    Dim q As Queue(Of Integer) = Nothing
+                    If Not queues.TryGetValue(ra(i).Key, q) Then q = New Queue(Of Integer)() : queues(ra(i).Key) = q
+                    If q.Count > 0 AndAlso ra(i).Key.Length > 0 Then dup = True
+                    q.Enqueue(i)
+                    nodeA(i) = list.AddLast(New AlignEntry With {.AIdx = i})
+                Next
+                Dim last As LinkedListNode(Of AlignEntry) = Nothing
+                Dim seenB As New HashSet(Of String)(StringComparer.Ordinal)
+                For j As Integer = 0 To rb.Count - 1
+                    Dim key As String = rb(j).Key
+                    If key.Length > 0 AndAlso Not seenB.Add(key) Then dup = True
+                    Dim q As Queue(Of Integer) = Nothing
+                    If queues.TryGetValue(key, q) AndAlso q.Count > 0 Then
+                        Dim ai As Integer = q.Dequeue()
+                        nodeA(ai).Value.BIdx = j
+                        last = nodeA(ai)
+                    Else
+                        Dim en As New AlignEntry With {.BIdx = j}
+                        last = If(last Is Nothing, list.AddFirst(en), list.AddAfter(last, en))
+                    End If
+                Next
+                Dim sa As New System.Text.StringBuilder(), sb As New System.Text.StringBuilder()
+                Dim n As Integer = 0
+                For Each en As AlignEntry In list
+                    n += 1
+                    If en.AIdx >= 0 Then AppendRow(sa, ra(en.AIdx), n)
+                    If en.BIdx >= 0 Then AppendRow(sb, rb(en.BIdx), n)
+                Next
+                a.Text = sa.ToString()
+                b.Text = sb.ToString()
+                Dim msg As String = Loc.T("Hàng đã ghép theo cột khóa") & " " & keyCol & "; " & Loc.T("số hàng trong kết quả là số hàng sau khi căn, không phải số hàng gốc")
+                If dup Then msg &= ". " & Loc.T("Cột khóa có giá trị trùng nhau, kết quả có thể ghép nhầm hàng")
+                notes(a.Name) = msg
+            Next
+            Return notes
+        End Function
+
+        Private Shared Sub AppendRow(sb As System.Text.StringBuilder, r As RowCells, rowNo As Integer)
+            For k As Integer = 0 To r.Cols.Count - 1
+                If r.Cols(k).Length = 0 Then
+                    sb.Append(r.Rests(k)).Append(vbCrLf)
+                Else
+                    sb.Append(r.Cols(k)).Append(rowNo).Append(" = ").Append(r.Rests(k)).Append(vbCrLf)
+                End If
+            Next
+        End Sub
 
         ''' <summary>Thêm các dòng nội dung workbook (danh sách sheet, tên vùng, ô từng sheet, phần chưa đọc cụ thể), ghép theo tên.</summary>
         Private Shared Sub AddWorkbookItems(result As List(Of CompareItem), pa As List(Of WorkbookPart), pb As List(Of WorkbookPart))

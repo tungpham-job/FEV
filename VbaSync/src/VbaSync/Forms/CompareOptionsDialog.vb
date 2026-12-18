@@ -27,6 +27,10 @@ Namespace Forms
         Private ReadOnly _case As CheckBox
         Private ReadOnly _blank As CheckBox
         Private ReadOnly _comment As CheckBox
+        Private ReadOnly _rowPos As CheckBox
+        Private ReadOnly _rowKey As ComboBox
+        Private ReadOnly _rowKeyLbl As Label
+        Private ReadOnly _rowKeyNote As Label
         Private ReadOnly _ok As RoundButton
         Private _y As Integer = 20
         Private _frame As RoundPanel
@@ -94,11 +98,35 @@ Namespace Forms
                 EndFrame()
             End If
 
-            BeginFrame("Bỏ qua khi so sánh", If(kind = CompareKind.Text, Nothing, "(áp cho Code và Giao diện)"))
+            BeginFrame("Bỏ qua khi so sánh", If(kind = CompareKind.Text OrElse kind = CompareKind.Excel, Nothing, "(áp cho Code và Giao diện)"))
+            If kind = CompareKind.Excel Then AddSubHead("Áp cho Code, Giao diện, file text", False)
             _space = AddCheck("Khoảng trắng đầu/cuối dòng", Nothing, 0)
             _case = AddCheck("Khác biệt hoa/thường", Nothing, 0)
             _blank = AddCheck("Dòng trống", Nothing, 0)
             _comment = AddCheck("Dòng chú thích, comment", Nothing, 0)
+            If kind = CompareKind.Excel Then
+                AddSubHead("Áp cho Nội dung workbook", True)
+                _rowPos = AddCheck("Vị trí hàng", "So hàng theo nội dung, không theo số hàng. Chèn, xóa hay đổi chỗ hàng xem như không làm lệch các hàng khác", 0)
+                Dim host As Control = _frame
+                _rowKeyLbl = New Label() With {
+                    .Text = Loc.T("Cột khóa") & ":", .AutoSize = True, .Location = New Point(14 + 21, _y + 3), .BackColor = Palette.Surface,
+                    .ForeColor = Palette.Ink, .Font = New Font(Loc.FontName, 9.75F)}
+                host.Controls.Add(_rowKeyLbl)
+                _rowKey = New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList, .Width = 64, .Font = New Font(Loc.FontName, 9.75F)}
+                For c As Integer = 0 To 25
+                    _rowKey.Items.Add(Chr(65 + c).ToString())
+                Next
+                _rowKey.Location = New Point(_rowKeyLbl.Right + 8, _y)
+                host.Controls.Add(_rowKey)
+                _y += 30
+                _rowKeyNote = New Label() With {
+                    .Text = Loc.T("Cột dùng để nhận ra cùng một hàng (ví dụ mã đơn hàng)"), .AutoSize = False, .Location = New Point(14 + 21, _y - 4),
+                    .Size = New Size(W - 48 - 28 - 21, 18), .ForeColor = Palette.Muted, .BackColor = Palette.Surface, .Font = New Font(Loc.FontName, 9.0F)}
+                host.Controls.Add(_rowKeyNote)
+                _y += 22
+                AddHandler _rowPos.CheckedChanged, Sub() UpdateRowKey()
+                AddHandler _values.CheckedChanged, Sub() UpdateRowKey()
+            End If
             EndFrame()
             _y += 4
 
@@ -163,6 +191,30 @@ Namespace Forms
                 .Font = New Font(Loc.FontName, 9.5F, FontStyle.Bold)})
         End Sub
 
+        ' Tiêu đề nhóm nhỏ trong Frame Bỏ qua (đậm nhỏ, màu xám; có đường kẻ phía trên khi không phải nhóm đầu)
+        Private Sub AddSubHead(text As String, line As Boolean)
+            If line Then
+                _y += 4
+                _frame.Controls.Add(New Panel() With {.Location = New Point(14, _y), .Size = New Size(W - 48 - 28, 1), .BackColor = Palette.Line})
+                _y += 6
+            End If
+            _frame.Controls.Add(New Label() With {
+                .Text = Loc.T(text), .AutoSize = True, .Location = New Point(14, _y), .BackColor = Palette.Surface, .ForeColor = Palette.Muted,
+                .Font = New Font(Loc.FontName, 9.0F, FontStyle.Bold)})
+            _y += 22
+        End Sub
+
+        Private Sub UpdateRowKey()
+            If _rowPos Is Nothing Then Return
+            Dim on1 As Boolean = _values IsNot Nothing AndAlso _values.Checked
+            _rowPos.Enabled = on1
+            Dim k As Boolean = on1 AndAlso _rowPos.Checked
+            _rowKey.Enabled = k
+            _rowKeyLbl.Enabled = k
+            _rowKeyNote.ForeColor = If(k, Palette.Muted, Palette.Line)
+            _rowKeyLbl.ForeColor = If(k, Palette.Ink, Palette.Muted)
+        End Sub
+
         ' Dòng chú thích nhỏ màu xám (không có ô tick)
         Private Sub AddNote(text As String, indent As Integer)
             _frame.Controls.Add(New Label() With {
@@ -180,10 +232,14 @@ Namespace Forms
             host.Controls.Add(c)
             _y += 24
             If help IsNot Nothing Then
+                Dim hf As New Font(Loc.FontName, 9.0F)
+                Dim hw As Integer = W - 48 - 28 - indent - 21
+                ' Chú thích dài hơn một dòng thì cao hai dòng (không bị cắt chữ)
+                Dim hh As Integer = If(TextRenderer.MeasureText(Loc.T(help), hf).Width > hw - 6, 34, 18)
                 host.Controls.Add(New Label() With {
-                    .Text = Loc.T(help), .AutoSize = False, .Location = New Point(x + indent + 21, _y - 2), .Size = New Size(W - 48 - 28 - indent - 21, 18),
-                    .ForeColor = Palette.Muted, .BackColor = Palette.Surface, .Font = New Font(Loc.FontName, 9.0F)})
-                _y += 22
+                    .Text = Loc.T(help), .AutoSize = False, .Location = New Point(x + indent + 21, _y - 2), .Size = New Size(hw, hh),
+                    .ForeColor = Palette.Muted, .BackColor = Palette.Surface, .Font = hf})
+                _y += hh + 4
             End If
             Return c
         End Function
@@ -207,6 +263,12 @@ Namespace Forms
             _case.Checked = o.IgnoreCase
             _blank.Checked = o.IgnoreBlank
             _comment.Checked = o.IgnoreComment
+            If _rowPos IsNot Nothing Then
+                _rowPos.Checked = o.IgnoreRowPos
+                Dim ki As Integer = _rowKey.Items.IndexOf(If(String.IsNullOrEmpty(o.RowKey), "A", o.RowKey.ToUpperInvariant()))
+                _rowKey.SelectedIndex = If(ki < 0, 0, ki)
+                UpdateRowKey()
+            End If
             _loading = False
             UpdateOk()
         End Sub
@@ -231,6 +293,10 @@ Namespace Forms
             o.IgnoreCase = _case.Checked
             o.IgnoreBlank = _blank.Checked
             o.IgnoreComment = _comment.Checked
+            If _rowPos IsNot Nothing Then
+                o.IgnoreRowPos = _rowPos.Checked
+                o.RowKey = If(_rowKey.SelectedItem IsNot Nothing, _rowKey.SelectedItem.ToString(), "A")
+            End If
             Return o
         End Function
 
@@ -250,6 +316,9 @@ Namespace Forms
             End If
             If _values Is Nothing Then
                 o.Values = keep.Values : o.Format = keep.Format : o.Objects = keep.Objects
+            End If
+            If _rowPos Is Nothing Then
+                o.IgnoreRowPos = keep.IgnoreRowPos : o.RowKey = keep.RowKey
             End If
             _Result = o
             DialogResult = DialogResult.OK

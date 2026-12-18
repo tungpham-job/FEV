@@ -27,12 +27,24 @@
         Public Property IgnoreCase As Boolean
         Public Property IgnoreBlank As Boolean
         Public Property IgnoreComment As Boolean
+        ''' <summary>Excel, nhóm Nội dung: ghép hàng theo giá trị ở cột khóa thay vì theo số hàng (hàng chèn, xóa, đổi chỗ không làm lệch các hàng khác).</summary>
+        Public Property IgnoreRowPos As Boolean
+        ''' <summary>Tên cột khóa (A, B, ... Z) dùng khi IgnoreRowPos bật.</summary>
+        Public Property RowKey As String = "A"
+
+        ''' <summary>Có áp dụng ghép hàng theo cột khóa: cần bật Vị trí hàng và có chọn Giá trị và công thức.</summary>
+        Public ReadOnly Property RowAlign As Boolean
+            Get
+                Return IgnoreRowPos AndAlso Values
+            End Get
+        End Property
 
         Public Shared Function FromSettings() As CompareOptions
             Dim s As AppSettings = AppSettings.Current
             Return New CompareOptions With {
                 .Code = s.CmpCode, .Layout = s.CmpLayout, .Values = s.CmpValues, .Format = s.CmpFormat, .Objects = s.CmpObjects, .DocMain = s.CmpDocMain, .DocAux = s.CmpDocAux, .DocComment = s.CmpDocComment, .DocFormat = s.CmpDocFormat, .DocObjects = s.CmpDocObjects,
-                .IgnoreSpace = s.CmpIgnoreSpace, .IgnoreCase = s.CmpIgnoreCase, .IgnoreBlank = s.CmpIgnoreBlank, .IgnoreComment = s.CmpIgnoreComment
+                .IgnoreSpace = s.CmpIgnoreSpace, .IgnoreCase = s.CmpIgnoreCase, .IgnoreBlank = s.CmpIgnoreBlank, .IgnoreComment = s.CmpIgnoreComment,
+                .IgnoreRowPos = s.CmpIgnoreRowPos, .RowKey = If(String.IsNullOrWhiteSpace(s.CmpRowKey), "A", s.CmpRowKey.Trim().ToUpperInvariant())
             }
         End Function
 
@@ -40,6 +52,7 @@
             Dim s As AppSettings = AppSettings.Current
             s.CmpCode = Code : s.CmpLayout = Layout : s.CmpValues = Values : s.CmpFormat = Format : s.CmpObjects = Objects : s.CmpDocMain = DocMain : s.CmpDocAux = DocAux : s.CmpDocComment = DocComment : s.CmpDocFormat = DocFormat : s.CmpDocObjects = DocObjects
             s.CmpIgnoreSpace = IgnoreSpace : s.CmpIgnoreCase = IgnoreCase : s.CmpIgnoreBlank = IgnoreBlank : s.CmpIgnoreComment = IgnoreComment
+            s.CmpIgnoreRowPos = IgnoreRowPos : s.CmpRowKey = RowKey
             s.Save()
         End Sub
 
@@ -102,7 +115,8 @@
             If o Is Nothing Then Return False
             Return Code = o.Code AndAlso Layout = o.Layout AndAlso Values = o.Values AndAlso Format = o.Format AndAlso Objects = o.Objects AndAlso
                    DocMain = o.DocMain AndAlso DocAux = o.DocAux AndAlso DocComment = o.DocComment AndAlso DocFormat = o.DocFormat AndAlso DocObjects = o.DocObjects AndAlso
-                   IgnoreSpace = o.IgnoreSpace AndAlso IgnoreCase = o.IgnoreCase AndAlso IgnoreBlank = o.IgnoreBlank AndAlso IgnoreComment = o.IgnoreComment
+                   IgnoreSpace = o.IgnoreSpace AndAlso IgnoreCase = o.IgnoreCase AndAlso IgnoreBlank = o.IgnoreBlank AndAlso IgnoreComment = o.IgnoreComment AndAlso
+                   IgnoreRowPos = o.IgnoreRowPos AndAlso String.Equals(RowKey, o.RowKey, StringComparison.OrdinalIgnoreCase)
         End Function
 
         Public Function Summary(kind As CompareKind) As String
@@ -128,6 +142,7 @@
             If IgnoreCase Then ig.Add(Loc.T("Hoa thường"))
             If IgnoreBlank Then ig.Add(Loc.T("Dòng trống"))
             If IgnoreComment Then ig.Add(Loc.T("Dòng chú thích, comment"))
+            If kind = CompareKind.Excel AndAlso RowAlign Then ig.Add(Loc.T("Vị trí hàng") & " (" & Loc.T("khóa") & " " & RowKey & ")")
             parts.Add(Loc.T("Bỏ qua") & ": " & If(ig.Count > 0, String.Join(", ", ig), Loc.T("(không)")))
             Return String.Join("   |   ", parts)
         End Function

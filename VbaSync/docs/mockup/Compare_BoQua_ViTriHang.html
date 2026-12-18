@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>VbaSync · Mockup v2: Bỏ qua "Vị trí hàng" (gộp vào Bỏ qua khi so sánh)</title><style>:root{--bg:#f3f4f2;--ink:#1d2a25;--mut:#6b7a73;--line:#d5dad6;--g:#0f5d46;--gl:#e4f2ec;--al:#fdf1d6;--red:#fbe4e1;--redl:#c0392b;--grn:#dff3e3;--ylw:#fff4cf}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Segoe UI","Yu Gothic UI",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:26px 22px 80px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 6px;padding-top:12px;border-top:2px solid var(--g);color:var(--g)}h3{font-size:14.5px;margin:14px 0 4px}
+p{margin:6px 0}.mut{color:var(--mut)}code{background:#eef1ee;padding:0 4px;border-radius:3px;font-size:12.5px}
+.ok{background:var(--gl);border:1px solid #9fd1bd;border-radius:8px;padding:10px 14px;margin:12px 0}
+.note{background:var(--al);border:1px solid #ecd48f;border-radius:8px;padding:10px 14px;margin:12px 0}
+.q{background:#fff;border:1px dashed var(--g);border-radius:8px;padding:10px 14px;margin:10px 0}
+table.nm{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line)}
+table.nm th{font-size:11.5px;color:var(--mut);text-align:left;padding:5px 10px;background:#f0f3f1}
+table.nm td{padding:8px 10px;border-top:1px solid #e7ebe8;vertical-align:top}
+tr.rec td{background:var(--gl)}
+.dlg{width:600px;background:#fff;border:1px solid #9aa6a0;border-radius:6px;box-shadow:0 6px 20px #0002}
+.dlg .tt{padding:9px 14px;font-weight:600;border-bottom:1px solid var(--line)}
+.dlg .bd{padding:12px 14px}
+.fr{border:1px solid var(--line);border-radius:8px;padding:8px 12px 10px;margin-bottom:10px}
+.fr .ft{font-weight:600;font-size:13px;margin-bottom:2px}
+.sg{font-size:12px;color:var(--mut);font-weight:600;margin:8px 0 2px;padding-top:6px;border-top:1px solid #e7ebe8}.sg:first-of-type{border-top:0;padding-top:0;margin-top:2px}
+.cb{display:flex;gap:8px;align-items:flex-start;padding:2px 0}
+.cb i{flex:none;width:15px;height:15px;border:1.5px solid #6b7a73;border-radius:3px;margin-top:3px;background:#fff;font-style:normal;font-size:11px;line-height:12px;text-align:center;color:#fff}
+.cb i.on{background:var(--g);border-color:var(--g)}
+.cb small,.nt{display:block;color:var(--mut);font-size:12px;line-height:1.4}
+.sub{margin:4px 0 2px 25px;padding:6px 10px;border-left:3px solid var(--g);background:#f6faf8;border-radius:0 6px 6px 0}
+.sel{display:inline-block;border:1px solid #9aa6a0;border-radius:4px;padding:0 24px 0 8px;background:#fff;font-size:13px;position:relative;margin-left:4px}.sel:after{content:"▾";position:absolute;right:7px;top:0}
+.dim{opacity:.45}
+.dlg .ft2{padding:10px 14px;border-top:1px solid var(--line);text-align:right}
+.bt{display:inline-block;padding:5px 18px;border-radius:5px;border:1px solid #9aa6a0;margin-left:6px;background:#fff}.bt.ok2{background:var(--g);color:#fff;border-color:var(--g)}
+.hl{outline:2px solid #e08a00;outline-offset:2px;border-radius:4px}
+table.rs{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);font-size:13px}
+table.rs th{background:#f0f3f1;font-size:11.5px;color:var(--mut);text-align:left;padding:4px 8px}
+table.rs td{padding:3px 8px;border-top:1px solid #e7ebe8;font-family:Consolas,"Yu Gothic UI",monospace;font-size:12.5px;white-space:nowrap}
+.tg{display:inline-block;font:600 11px "Segoe UI";padding:0 7px;border-radius:9px;margin-right:6px}
+.t-mod{background:var(--ylw);color:#7a5b00}.t-add{background:var(--grn);color:#1f6b35}.t-del{background:var(--red);color:var(--redl)}
+tr.mod td{background:#fffaf0}tr.add td{background:#f1fbf3}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.sm{font-size:12px;color:var(--mut)}
+</style></head><body><div class="wrap">
+<h1>Bỏ qua "Vị trí hàng": bản chỉnh theo góp ý</h1>
+<p class="mut">Hình minh họa bằng HTML, chưa sửa code. Số liệu "sau khi tick" là <b>dự kiến theo thiết kế, chưa kiểm chứng bằng code</b>.</p>
+<div class="ok"><b>Đã chỉnh theo góp ý:</b><ul style="margin:6px 0 0 18px">
+<li>Chỉ còn <b>một Frame "Bỏ qua khi so sánh"</b>, chia hai nhóm nhỏ: <i>Áp cho Code, Giao diện, file text</i> và <i>Áp cho Nội dung workbook</i>. Bỏ Frame "Bảng tính" riêng.</li>
+<li>Phần tùy chỉnh rút gọn còn <b>"Cột khóa"</b>, mặc định <b>A</b>. Bỏ chế độ "Tự động" và ô "Ghi chú hàng dời chỗ".</li>
+<li>Viết lại các dòng chú thích cho dễ hiểu (xem mục 2).</li></ul></div>
+
+<h2>1. Hộp thoại Tùy chọn so sánh (Excel)</h2>
+<div class="cols">
+<div><h3>Chưa tick</h3>
+<div class="dlg"><div class="tt">Loại file so sánh: Excel</div><div class="bd">
+<div class="fr"><div class="ft">Đối tượng so sánh</div><div class="cb"><i>✓</i>Code VBA</div><div class="cb"><i class="on">✓</i>Nội dung: Giá trị và công thức</div><div class="cb"><i>✓</i>Định dạng và bố cục</div></div>
+<div class="fr" style="margin-bottom:0"><div class="ft">Bỏ qua khi so sánh</div>
+<div class="sg">Áp cho Code, Giao diện, file text</div>
+<div class="cb"><i></i>Khoảng trắng đầu/cuối dòng</div><div class="cb"><i></i>Hoa thường</div><div class="cb"><i></i>Dòng trống</div><div class="cb"><i></i>Dòng chú thích/comment</div>
+<div class="sg">Áp cho Nội dung workbook</div>
+<div class="cb hl"><i></i><span>Vị trí hàng <small>So hàng theo nội dung, không theo số hàng. Chèn, xóa hay đổi chỗ hàng xem như không làm lệch các hàng khác</small></span></div></div>
+</div><div class="ft2"><span class="bt">Đặt lại mặc định</span><span class="bt ok2">OK</span></div></div></div>
+
+<div><h3>Đã tick</h3>
+<div class="dlg"><div class="tt">Loại file so sánh: Excel</div><div class="bd">
+<div class="fr"><div class="ft">Đối tượng so sánh</div><div class="cb"><i>✓</i>Code VBA</div><div class="cb"><i class="on">✓</i>Nội dung: Giá trị và công thức</div><div class="cb"><i>✓</i>Định dạng và bố cục</div></div>
+<div class="fr" style="margin-bottom:0"><div class="ft">Bỏ qua khi so sánh</div>
+<div class="sg">Áp cho Code, Giao diện, file text</div>
+<div class="cb"><i></i>Khoảng trắng đầu/cuối dòng</div><div class="cb"><i></i>Hoa thường</div><div class="cb"><i></i>Dòng trống</div><div class="cb"><i></i>Dòng chú thích/comment</div>
+<div class="sg">Áp cho Nội dung workbook</div>
+<div class="cb hl"><i class="on">✓</i><span>Vị trí hàng <small>So hàng theo nội dung, không theo số hàng. Chèn, xóa hay đổi chỗ hàng xem như không làm lệch các hàng khác</small></span></div>
+<div class="sub">Cột khóa: <span class="sel">A</span>
+<span class="nt" style="margin-top:3px">Cột dùng để nhận ra cùng một hàng (ví dụ mã đơn hàng)</span></div></div>
+</div><div class="ft2"><span class="bt">Đặt lại mặc định</span><span class="bt ok2">OK</span></div></div></div>
+</div>
+<p class="sm">Cả nhóm "Áp cho Nội dung workbook" mờ (và dòng tóm tắt không ghi) khi bỏ tick "Nội dung: Giá trị và công thức". Với file Code/text/CAD không có nhóm này. Mặc định tắt, cột khóa mặc định A. Dòng tóm tắt ngoài tab Compare: <code>Đối tượng: Nội dung | Bỏ qua: Vị trí hàng (khóa A)</code>.</p>
+
+<div class="ok"><b>Chú thích đã chốt theo bạn:</b> ô "Vị trí hàng": "So hàng theo nội dung, không theo số hàng. Chèn, xóa hay đổi chỗ hàng xem như không làm lệch các hàng khác". Ô "Cột khóa": "Cột dùng để nhận ra cùng một hàng (ví dụ mã đơn hàng)". Bảng bên dưới là các gợi ý cũ, chỉ để tham khảo.</div>
+<h2>2. Gợi ý cách viết chú thích (đã thay bằng bản của bạn)</h2>
+<table class="nm"><tr><th style="width:34px">#</th><th style="width:26%">Vị trí</th><th>Cách viết</th></tr>
+<tr class="rec"><td>1</td><td>Chú thích ô "Vị trí hàng" <span class="sm">(mình đề xuất)</span></td><td>Hàng được so theo nội dung, không theo số hàng. Chèn, xóa hay đổi chỗ hàng không làm lệch kết quả các hàng còn lại.</td></tr>
+<tr><td>1b</td><td>Cách ngắn hơn</td><td>So hàng theo nội dung, không theo số hàng, nên chèn, xóa hoặc đổi chỗ hàng không làm lệch các hàng khác.</td></tr>
+<tr class="rec"><td>2</td><td>Chú thích "Cột khóa" <span class="sm">(đề xuất)</span></td><td>Chọn cột có giá trị không trùng giữa các hàng (ví dụ mã đơn hàng). Hai hàng cùng giá trị ở cột này được coi là cùng một hàng và được so với nhau; chỉ đổi vị trí thì không báo khác biệt.</td></tr>
+<tr><td>2b</td><td>Cách ngắn hơn</td><td>Cột dùng để nhận ra "cùng một hàng" (ví dụ mã đơn hàng, không nên trùng nhau). Hàng cùng giá trị cột này được so với nhau dù nằm ở số hàng khác.</td></tr>
+</table>
+<p class="sm">Câu "Khi chỉ đổi vị trí xem như giống nhau" mình gộp vào chú thích 2 ("chỉ đổi vị trí thì không báo khác biệt") vì giờ đã bỏ ô "Ghi chú hàng dời chỗ", không cần dòng riêng.</p>
+
+<h2>3. Kết quả với cặp file A / B của bạn</h2>
+<div class="cols">
+<div><h3>Hiện tại (đã đo): 104 ô "Sửa" + 2 ô "Thêm"</h3>
+<table class="rs"><tr><th>Ô</th><th>A</th><th>B</th></tr>
+<tr class="mod"><td><span class="tg t-mod">Sửa</span>A16</td><td>…0792</td><td>…0793</td></tr>
+<tr class="mod"><td><span class="tg t-mod">Sửa</span>A30</td><td>…0808</td><td><b>…0807</b></td></tr>
+<tr class="mod"><td><span class="tg t-mod">Sửa</span>B30</td><td>15</td><td>40</td></tr>
+<tr class="mod"><td colspan="3" class="sm" style="font-family:inherit">… khoảng 100 dòng "Sửa" liên tiếp tới hàng 81 …</td></tr>
+<tr class="add"><td><span class="tg t-add">Thêm</span>A82, B82</td><td></td><td>SUM, 1622</td></tr></table></div>
+<div><h3>Tick "Vị trí hàng", cột khóa A (dự kiến): 2 dòng</h3>
+<table class="rs"><tr><th>Hàng A → B</th><th>Nội dung</th></tr>
+<tr class="add"><td><span class="tg t-add">Thêm</span>— → 30</td><td>FEV-2026-DSN-0807 · 40</td></tr>
+<tr class="mod"><td><span class="tg t-mod">Sửa</span>81 → 82</td><td>SUM: B 1582 <small>=SUM(B2:B80)</small> → 1622 <small>=SUM(B2:B81)</small></td></tr></table>
+<p class="sm">Ba hàng 0792/0793/0794 đổi thứ tự nhưng cùng khóa, cùng nội dung nên <b>không báo</b>. Hơn 70 hàng còn lại chỉ bị dịch hàng nên giống nhau.</p></div>
+</div>
+
+<h2>4. Cách hoạt động (đề xuất)</h2>
+<div class="ok"><ol style="margin:4px 0 0 18px;padding:0">
+<li>Mỗi hàng nhận khóa là giá trị ô ở <b>cột khóa</b>. Hàng A và hàng B cùng khóa được ghép với nhau, bất kể số hàng.</li>
+<li>Ghép được: so từng ô; khác thì <b>Sửa</b>, giống thì không báo (kể cả khi đổi vị trí).</li>
+<li>Khóa chỉ có ở B → <b>Thêm</b>; chỉ có ở A → <b>Xóa</b>.</li>
+<li>Hàng ở bảng có giá trị khóa <b>trùng nhau</b>: ghép theo thứ tự xuất hiện; hàng có khóa <b>trống</b> ghép theo thứ tự trong nhóm trống. Có trùng khóa thì cửa sổ kết quả ghi một dòng nhắc "Cột khóa A có giá trị trùng, kết quả có thể chưa chính xác" (chỉ nhắc, không chặn).</li>
+<li>Địa chỉ trong kết quả ghi hàng của A → hàng của B (ví dụ <code>A81 → A82</code>); Preview dạng Ô căn hàng ghép cạnh nhau, hàng Thêm/Xóa có ô trống đối diện.</li>
+<li>Chỉ áp cho Excel và mục "Giá trị và công thức", chưa áp cho "Định dạng và bố cục". Công thức giữ nguyên, không tự điều chỉnh địa chỉ theo hàng chèn.</li>
+</ol></div>
+
+<h2>5. Chưa kiểm chứng / chưa xử lý</h2>
+<ul style="margin:4px 0 0 18px">
+<li>Toàn bộ kết quả "Tick Vị trí hàng", tiếng Nhật (bản dịch do Claude soạn khi làm), tone Tối.</li>
+<li>Chọn "A" mặc định hợp với file này; với bảng có cột đầu trùng nhiều, người dùng phải tự chọn cột khác (hộp thổ xuống liệt kê A, B, C...).</li>
+<li>Ô gộp, hàng ẩn, bảng có nhiều dòng tiêu đề: chưa xét. Dòng tiêu đề (hàng 1) cũng được ghép theo khóa như hàng thường.</li>
+<li>Bảng rất lớn: chưa đo thời gian (ghép theo khóa dùng bảng băm nên dự kiến nhanh, chưa kiểm chứng).</li>
+<li>Vị trí cột (chèn cột): chưa nằm trong đề xuất.</li>
+</ul>
+
+<div class="q"><b>Bạn duyệt:</b> (1) bố cục hai nhóm trong một Frame như hình; (2) cột khóa mặc định A, chỉ một ô chọn cột; (3) chọn cách viết chú thích 1 hay 1b, 2 hay 2b (hoặc chỉnh lại).</div>
+</div></body></html>

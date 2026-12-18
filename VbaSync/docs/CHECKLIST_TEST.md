@@ -653,3 +653,13 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Tone Tối và tiếng Nhật: nút bấm được đậm, nút khóa sọc rõ, chữ không bị cắt
 - [ ] Cửa sổ 1040 px: thanh trên vẫn gọn (checkbox xuống dòng nếu thiếu chỗ)
 - Máy: dựng riêng bộ chọn 6 tình huống ở Sáng, Tối, tiếng Việt, tiếng Nhật (ảnh chụp đúng); chưa thử trong cửa sổ Preview thật
+
+## Checklist v1.60.0 (Bỏ qua "Vị trí hàng" khi so sánh Excel)
+- [ ] Tùy chọn so sánh (Excel): Frame "Bỏ qua khi so sánh" có hai nhóm "Áp cho Code, Giao diện, file text" và "Áp cho Nội dung workbook"; mục "Vị trí hàng" kèm chú thích, "Cột khóa" mặc định A
+- [ ] Bỏ tick "Giá trị và công thức" thì "Vị trí hàng" và "Cột khóa" mờ; bỏ tick "Vị trí hàng" thì "Cột khóa" mờ
+- [ ] Cặp A/B (chèn hàng 0807, đổi chỗ 0792-0794, SUM đổi): tắt thì ~104 dòng Sửa; bật khóa A chỉ còn Thêm 0807 và Sửa dòng SUM
+- [ ] Dòng ghi chú của sheet nêu "đã ghép theo cột khóa", số hàng là số hàng sau khi căn; cột khóa trùng giá trị thì có thêm cảnh báo
+- [ ] Dòng tóm tắt: "Bỏ qua: Vị trí hàng (khóa A)"; đổi tùy chọn khi có kết quả thì danh sách bị xóa để So sánh lại
+- [ ] Cửa sổ Preview dạng Ô với kết quả đã căn hàng: xem hàng Thêm/Sửa hiển thị đúng
+- [ ] Tiếng Nhật, tone Tối, file .xls và .xlsm
+- Máy: chạy Compare trên bản sao A/B bằng script (kết quả đúng như trên, tắt thì như cũ); chụp hộp thoại Excel ba trạng thái. Chưa thử trong cửa sổ VbaSync thật, Preview, file lớn, cột khóa trùng nhiều, ô gộp
