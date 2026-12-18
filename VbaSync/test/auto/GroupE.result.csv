@@ -1,0 +1,6 @@
+﻿"Id","Ten","KetQua","ChiTiet"
+"T-K01","H-02: DialogWatcher bỏ qua hộp thoại có sẵn của tiến trình, chỉ đóng hộp thoại mới","PASS",""
+"T-K02","Export file khóa project, mật khẩu sai: hỏi tối đa 3 lần, báo lỗi rõ, không sót EXCEL, ≤120 giây","PASS",""
+"T-K03","H-01: cửa sổ khác giành focus lúc mở khóa: không ký tự/Enter nào lọt sang cửa sổ đó","PASS",""
+"T-K04","Đối chứng: TypeText có kiểm foreground chặn đúng; không kiểm thì phím lọt vào cửa sổ foreground (chứng tỏ cửa sổ thử bắt được)","PASS",""
+"T-K99","Không còn EXCEL.EXE mới sau khi chạy","PASS",""

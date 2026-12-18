@@ -213,3 +213,47 @@ GroupA 17 PASS/7 SKIP, GroupB 8 PASS/7 SKIP, GroupC 12 PASS, GroupD 9 PASS. ``Ap
 | U-12 (T-U12b) | xếp lệch 32 px | PASS: 208,78 / 240,110 / 272,142, vị trí nhớ giữ 208,78 |
 
 Giới hạn: T-H19 đặt cờ bận của ComparePanel bằng reflection (chưa chạy Compare thật chậm); T-C21 kiểm hàm PathCheck, chưa tạo cây thư mục sâu thật; U-12 chưa thử bằng chuột.
+
+## Kết quả nhóm E: H-01, H-02 (VbaSync 1.60.25, Excel thật, không đổi code)
+Script `test/auto/GroupE.ps1` (mặc định dùng bản sao `test/samples/FEV案件管理システム.xlsm`, project VBA đang khóa: `Protection` = 1). Mật khẩu thử là chuỗi giả sai, nên **đường đúng mật khẩu chưa chạy** (không có mật khẩu thật). Script hiện một cửa sổ thử "VbaSync-canary" để giả làm ứng dụng của người dùng. **5 PASS.** Chạy lại T-K02/T-K03 hai lần cho kết quả giống nhau. File mẫu, `%APPDATA%\VbaSync` giữ nguyên, không sót EXCEL.EXE.
+
+| Mã | Kết quả | Số đo |
+|---|---|---|
+| T-K01 (H-02) | PASS | Hộp thoại #32770 có sẵn của tiến trình không bị `DialogWatcher` đóng, không bị đọc chữ; hộp thoại mới sau khi watcher chạy bị đóng và đọc được. Thử trên tiến trình của chính script (không dùng BricsCAD) |
+| T-K02 | PASS | Export file khóa, mật khẩu sai: hỏi đúng 3 lần, báo "Nhập sai mật khẩu 3 lần, đã dừng" sau 10-11 giây, không sót Excel |
+| T-K03 (H-01) | PASS | Cửa sổ khác cướp focus liên tục (34-35 lần thành công lúc hộp mật khẩu đang hiện): 0 ký tự và không Enter nào lọt sang cửa sổ đó; Export dừng sau 8,5 giây với thông báo "Không điều khiển được hộp thoại mật khẩu của Excel" |
+| T-K04 | PASS | Đối chứng: `NativeWin.TypeText` với đích không phải foreground trả False và không gõ; với đích đúng foreground gõ được (cửa sổ thử nhận "abc"), chứng tỏ cửa sổ thử bắt được phím |
+
+Giới hạn: H-02 chỉ kiểm logic `DialogWatcher` với tiến trình giả lập, chưa chạy trên BricsCAD thật (không mở .dvb). H-01 còn một khe nhỏ giữa lúc kiểm foreground và lúc gửi phím từng ký tự (không đo được bằng script); đường đúng mật khẩu và Word chưa thử. Lần chạy đầu của T-K02 ngay sau T-K01 từng thất bại vì hộp thoại thử của T-K01 còn chiếm foreground; chạy riêng thì đạt.
+
+## Kết quả nhóm F: BricsCAD thật (VbaSync 1.60.25, BricsCAD V19 ja_JP x86, không đổi code)
+Script ``test/auto/GroupF.ps1``: gọi ``CadHost`` thật, chỉ trên BẢN SAO ``test/samples/QASProject.dvb`` (64 component) trong thư mục tạm; nếu máy đang có tiến trình bricscad của người dùng thì cả nhóm SKIP. **6 PASS.** File mẫu, ``%APPDATA%\VbaSync`` giữ nguyên, không sót tiến trình bricscad, ``FDIS.DVB`` thật của người dùng không bị đổi (kiểm ngày ghi).
+
+| Mã | Kết quả | Số đo |
+|---|---|---|
+| T-F01 | PASS | Export 64 component (Module 44, UserForm 18, Class 1, Document 1) trong 10-15 giây gồm cả thời gian khởi động BricsCAD; BricsCAD tự đóng; bản sao không đổi |
+| T-F02 | PASS | Export hai lần: file text giống nhau (không tính .frx), Overwrites = 0 |
+| T-F03 | PASS | Import vào bản sao tạm: file .dvb đưa vào không bị ghi, bản sao tạm khác gốc, compile ``Ran=True HasError=False``, Export lại thấy hàm mới (12 giây) |
+| T-F04 | PASS | Import code sai cú pháp: compile ``HasError=True``, ``Compile error: Syntax error``, vị trí lỗi báo đúng module/dòng; hộp thoại lỗi bị đóng, không treo, BricsCAD tự đóng (12,5 giây) |
+| T-F05 | PASS | Hủy khi BricsCAD đang khởi động (3,5 giây sau khi bắt đầu): dừng trong 3 giây bằng ``HostCancelException``, không sót tiến trình |
+| T-F06 | PASS | **BricsCAD đang mở sẵn** (do test tự mở ở tiến trình riêng, đã nạp một project): Export rồi Import (có lỗi compile) không đóng BricsCAD đó, danh sách project của nó giữ nguyên, project do VbaSync nạp được gỡ, compile vẫn phát hiện lỗi |
+
+Phát hiện: BricsCAD mỗi lần khởi động tự nạp ``C:\fdis\_Bricscad\DVB\FDIS.DVB`` (project khởi động của người dùng). Test và VbaSync không ghi gì vào file đó (ngày ghi không đổi) và BricsCAD đóng không lưu.
+Phát hiện phụ (lỗi của chính script, không phải của app): giữ "người dùng" và CadHost trong cùng một tiến trình PowerShell làm danh sách project đọc ra rỗng, vì CadHost giải phóng đối tượng COM dùng chung; phần "người dùng" phải chạy ở tiến trình riêng. Trong app thật hai việc ở hai tiến trình khác nhau nên không gặp.
+Giới hạn: chỉ BricsCAD V19 x86; chưa thử khi người dùng mở cửa sổ BricsCAD mới đúng lúc VbaSync đang chờ khởi động; hộp thoại của người dùng đang mở sẵn trong BricsCAD chưa dựng được để thử ``DialogWatcher`` (chỉ chứng minh danh sách project và tiến trình giữ nguyên); khôi phục backup (UnloadDVB/LoadDVB) và project CAD khóa mật khẩu chưa chạy.
+
+### Kết quả nhóm G (BricsCAD thật, tình huống còn lại)
+
+Script ``test/auto/GroupG.ps1``: gọi ``CadHost``, ``BackupService``, ``CompareService`` thật, chỉ trên BẢN SAO ``QASProject.dvb`` trong thư mục tạm; "BricsCAD của người dùng" do test tự mở ở tiến trình riêng (chỉ dừng đúng PID đó). Máy có bricscad thật của người dùng thì cả nhóm SKIP. **4 PASS, 1 SKIP.** Sau chạy: ``FDIS.DVB`` không đổi ngày ghi, file mẫu không đổi, không sót bricscad, ``%APPDATA%\VbaSync`` giữ nguyên.
+
+| Mã | Kết quả | Số đo |
+|---|---|---|
+| T-G01 | PASS | Khôi phục backup CAD: chưa có BricsCAD thì ``UnloadIfLoaded`` trả False trong 0 giây và không mở BricsCAD; file chưa nạp thì không gỡ gì; file đang nạp thì gỡ đúng project đó (project khác giữ nguyên), ``Backup.Restore`` ghi đè đúng bản backup (hash bằng bản gốc) và tạo backup an toàn, ``Reload`` nạp lại (đọc được 64 component), BricsCAD không bị đóng. File đang nạp không bị khóa độc quyền |
+| T-G02 | SKIP | Cần file .dvb khóa mật khẩu (``-LockedDvb``). Đã quét 88 file .dvb thật của máy (bản sao, dưới 1,6 MB): cả 88 đều ``Protection=0``, không file nào khóa; không dựng được file khóa bằng cách ghép dòng CMG/DPB/GC (độ dài khác nhau) |
+| T-G03 | PASS | Người dùng mở thêm BricsCAD 2,5 giây sau khi VbaSync bắt đầu mở: Export xong 64 component sau 21 giây, BricsCAD của người dùng còn chạy, không bị nạp project của VbaSync. Log không có dòng "skipped a BricsCAD window" nên chưa gặp tình huống cửa sổ kia đăng ký COM trước (cửa sổ VbaSync đã sẵn sàng sau 8 giây) |
+| T-G03b | PASS | Người dùng mở BricsCAD trước, VbaSync Export ngay sau 1,5 giây: báo ngay (0,3 giây) "BricsCAD đang mở nhưng chưa cho điều khiển từ bên ngoài... hãy đợi", không treo, không đóng BricsCAD đó |
+| T-G04 | PASS | Compare hai .dvb (A và B đã Import thêm một hàm): không có BricsCAD người dùng 12 giây, có BricsCAD đang nạp A 2 giây; kết quả giống hệt (Different=3 Same=61), project A của người dùng vẫn nạp, project B được gỡ, số project không đổi |
+
+Phát hiện phụ: sau Import một module vào .dvb, hai UserForm không được sửa (TeikakuInputFrm, HBreakerInputFrm) cũng bị Compare báo Different vì VBE đổi hoa/thường tên biến (``LST1`` thành ``Lst1``), cùng số dòng. Import rỗng (không module nào) thì không đổi. Đây là hành vi của BricsCAD VBE, không phải lỗi so sánh.
+Lưu ý trình tự: VbaSync tự đóng BricsCAD của nó bằng ``Quit``; trong T-G03 log ghi "stopped BricsCAD launched by VbaSync" (dừng theo PID sau thời hạn đợi) thay vì "closed", chưa tìm hiểu vì sao.
+Giới hạn: chỉ BricsCAD V19 x86; project CAD khóa mật khẩu chưa chạy được (không có file mẫu khóa); chưa thử khôi phục khi project đang có thay đổi chưa lưu hay đang mở form/cửa sổ code; cửa sổ BricsCAD của người dùng đăng ký COM trước cửa sổ VbaSync chưa tái hiện được.

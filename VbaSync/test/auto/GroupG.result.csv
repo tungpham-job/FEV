@@ -1,0 +1,6 @@
+﻿"Id","Ten","KetQua","ChiTiet"
+"T-G01","Khôi phục backup CAD: gỡ project khỏi BricsCAD, ghi đè file, nạp lại; BricsCAD không bị đóng","PASS",""
+"T-G02","Project CAD khóa mật khẩu: Export và Import báo rõ, không treo, không ghi file, không sót project/tiến trình","SKIP","chưa có file .dvb khóa mật khẩu (truyền -LockedDvb <đường dẫn>; test chỉ chạy trên bản sao)"
+"T-G03","Mở BricsCAD mới khi VbaSync đang đợi khởi động: Export xong, không nối nhầm/đóng nhầm BricsCAD của người dùng","PASS",""
+"T-G03b","BricsCAD của người dùng vừa mở, chưa sẵn sàng: Export không treo, không đóng BricsCAD đó, không để lại project","PASS",""
+"T-G04","Compare hai .dvb khi BricsCAD đang mở: kết quả giống lúc không mở, không đóng BricsCAD, không đổi project đang nạp","PASS",""
