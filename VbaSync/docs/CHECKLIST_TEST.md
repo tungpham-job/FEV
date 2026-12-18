@@ -680,3 +680,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Các ô tick, chú thích và hàng Cột khóa trong khung Bỏ qua thụt 20 px so với nhãn "Áp dụng cho ..." (Excel, Word, CAD, Text)
 - [ ] Chú thích dài của Vị trí hàng xuống hai dòng khi hết chỗ, không bị cắt; tiếng Nhật, tone Tối
 - Máy: chụp hộp thoại Excel và Word; chưa xem trong cửa sổ thật
+
+## Checklist v1.60.5 (hộp thoại rộng 760 px)
+- [ ] Hộp thoại Tùy chọn so sánh rộng 760 px (mọi loại file); chú thích Vị trí hàng vừa một dòng, không còn khoảng trống thừa trước hàng Cột khóa
+- [ ] Tiếng Nhật, tone Tối, DPI 125 đến 150 phần trăm: chú thích vừa một dòng hoặc xuống hai dòng đủ chỗ, không bị cắt
+- Máy: chụp hộp thoại Excel; chưa xem trong cửa sổ thật

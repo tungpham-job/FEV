@@ -9,7 +9,7 @@ Namespace Forms
     Public NotInheritable Class CompareOptionsDialog
         Inherits Form
 
-        Private Const W As Integer = 720
+        Private Const W As Integer = 760
         ' Cột trái của khung Đối tượng là tên nhóm; ô tick và chú thích nằm lùi vào GroupIndent
         Private Const GroupIndent As Integer = 150
         ' Các ô tick trong khung Bỏ qua thụt vào so với nhãn "Áp dụng cho ..."
@@ -260,7 +260,7 @@ Namespace Forms
                 Dim hf As New Font(Loc.FontName, 9.0F)
                 Dim hw As Integer = W - 48 - 28 - indent - 21
                 ' Chú thích dài hơn một dòng thì cao hai dòng (không bị cắt chữ)
-                Dim hh As Integer = If(TextRenderer.MeasureText(Loc.T(help), hf).Width > hw - 6, 34, 18)
+                Dim hh As Integer = If(TextRenderer.MeasureText(Loc.T(help), hf, New Size(Integer.MaxValue, 100), TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine).Width > hw - 4, 34, 18)
                 host.Controls.Add(New Label() With {
                     .Text = Loc.T(help), .AutoSize = False, .Location = New Point(x + indent + 21, _y - 2), .Size = New Size(hw, hh),
                     .ForeColor = Palette.Muted, .BackColor = Palette.Surface, .Font = hf})
