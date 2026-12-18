@@ -765,3 +765,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Hộp nhập mật khẩu: Esc khi focus ở nút hoặc ở ô nhập: hủy
 - [ ] Compare: Ctrl+F rồi Esc: chỉ thanh Find đóng; Esc lần nữa: cửa sổ đóng; không mở Find: Esc đóng cửa sổ như trước
 - Máy: chỉ build và thử RestoreForm bằng reflection
+
+## Checklist v1.60.18 (hộp tiến độ)
+- [ ] Import chậm (>0,5 giây) vài lần liên tiếp rồi kéo/đổi kích thước cửa sổ chính: không lỗi, lớp che mờ vẫn đi theo cửa sổ khi đang chạy
+- [ ] File khóa mật khẩu: hộp tiến độ ẩn lúc hỏi mật khẩu rồi hiện lại đúng một lần, không chớp, không biến mất
+- Máy: chỉ build

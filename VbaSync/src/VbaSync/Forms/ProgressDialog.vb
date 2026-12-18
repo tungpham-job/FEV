@@ -65,8 +65,11 @@ Namespace Forms
                                         _delay.Stop()
                                         Reveal()
                                     End Sub
+            _clock = Stopwatch.StartNew()
             _delay.Start()
         End Sub
+
+        Private ReadOnly _clock As Stopwatch
 
         ''' <summary>Nhận thông báo tiến trình do ExcelHost/CadHost/CompareService gửi.</summary>
         Public Sub Feed(msg As String)
@@ -124,6 +127,8 @@ Namespace Forms
                 _dim?.Show()
                 Show()
             Else
+                ' Chỉ chờ phần thời gian trễ còn lại, không đếm lại từ đầu (hộp tiến độ không bị trễ thêm hoặc không hiện)
+                _delay.Interval = Math.Max(1, ShowDelayMs - CInt(_clock.ElapsedMilliseconds))
                 _delay.Start()
             End If
         End Sub
@@ -155,21 +160,32 @@ Namespace Forms
             Inherits Form
 
             Private ReadOnly _target As Form
+            Private ReadOnly _onChange As EventHandler
 
             Public Sub New(target As Form)
                 _target = target
+                _onChange = Sub(s, e) Sync()
                 FormBorderStyle = FormBorderStyle.None
                 ShowInTaskbar = False
                 StartPosition = FormStartPosition.Manual
                 BackColor = Color.Black
                 Opacity = 0.3
                 Sync()
-                AddHandler target.Move, Sub() Sync()
-                AddHandler target.Resize, Sub() Sync()
+                AddHandler target.Move, _onChange
+                AddHandler target.Resize, _onChange
+            End Sub
+
+            ' Gỡ handler khỏi cửa sổ chính, nếu không mỗi lần hiện hộp tiến độ để lại một handler và form đã Dispose vẫn được gọi
+            Protected Overrides Sub Dispose(disposing As Boolean)
+                If disposing Then
+                    RemoveHandler _target.Move, _onChange
+                    RemoveHandler _target.Resize, _onChange
+                End If
+                MyBase.Dispose(disposing)
             End Sub
 
             Private Sub Sync()
-                If _target.IsDisposed Then Return
+                If IsDisposed OrElse _target.IsDisposed Then Return
                 Bounds = _target.RectangleToScreen(_target.ClientRectangle)
             End Sub
 
