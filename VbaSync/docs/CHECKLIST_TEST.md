@@ -671,3 +671,7 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 ## Checklist v1.60.2 (chú thích Vị trí hàng)
 - [ ] Chú thích ô Vị trí hàng kết thúc "...không làm lệch hàng khác"; ô Cột khóa và nhãn nằm sát dưới dòng chú thích
 - Máy: chụp hộp thoại Excel; chưa xem trong cửa sổ thật
+
+## Checklist v1.60.3 (Cột khóa cùng hàng với chú thích)
+- [ ] Ô Cột khóa và chú thích "Cột dùng để nhận ra..." cùng một hàng, chú thích bên phải ô chọn, không đè lên nhau
+- Máy: chụp hộp thoại Excel (tiếng Việt và tiếng Nhật); chưa xem trong cửa sổ thật

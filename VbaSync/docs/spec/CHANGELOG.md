@@ -287,3 +287,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - **1.60.1** Hộp thoại Tùy chọn so sánh: đổi tiêu đề nhóm trong Frame Bỏ qua thành "Áp dụng cho ..." và xuống dòng riêng dưới tên Frame cho mọi loại file (Excel: Code, Giao diện, file text; Word và CAD: Code, Giao diện; Text, thư mục: file text); bỏ chú thích cạnh tiêu đề. Excel: nhóm "Áp dụng cho Nội dung workbook" ẩn hẳn khi bỏ tick Giá trị và công thức, hộp thoại co lại (mockup docs/mockup/Compare_BoQua_TieuDe.html). Chụp hộp thoại đúng; chưa xem trong cửa sổ thật, tiếng Nhật, tone Tối.
 
 - **1.60.2** Tùy chọn so sánh Excel: chú thích ô Vị trí hàng bỏ chữ "các" ("...không làm lệch hàng khác"); ô Cột khóa và nhãn bên dưới dời sát lên dòng chú thích.
+
+- **1.60.3** Tùy chọn so sánh Excel: chú thích của Cột khóa chuyển lên cùng hàng với ô chọn cột, nằm bên phải (mockup docs/mockup/Compare_CotKhoa_KhoangCach.html, phương án 2); sửa lỗi chú thích đè lên ô chọn ở 1.60.2.

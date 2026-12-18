@@ -118,7 +118,6 @@ Namespace Forms
                 AddSubHead("Áp dụng cho Nội dung workbook", True)
                 _rowPos = AddCheck("Vị trí hàng", "So hàng theo nội dung, không theo số hàng. Chèn, xóa hay đổi chỗ hàng xem như không làm lệch hàng khác", 0)
                 Dim host As Control = _frame
-                _y -= 6
                 _rowKeyLbl = New Label() With {
                     .Text = Loc.T("Cột khóa") & ":", .AutoSize = True, .Location = New Point(14 + 21, _y + 3), .BackColor = Palette.Surface,
                     .ForeColor = Palette.Ink, .Font = New Font(Loc.FontName, 9.75F)}
@@ -129,12 +128,12 @@ Namespace Forms
                 Next
                 _rowKey.Location = New Point(_rowKeyLbl.Right + 8, _y)
                 host.Controls.Add(_rowKey)
-                _y += 28
+                ' Chú thích cùng hàng với ô chọn, bên phải ô chọn
                 _rowKeyNote = New Label() With {
-                    .Text = Loc.T("Cột dùng để nhận ra cùng một hàng (ví dụ mã đơn hàng)"), .AutoSize = False, .Location = New Point(14 + 21, _y - 6),
-                    .Size = New Size(W - 48 - 28 - 21, 18), .ForeColor = Palette.Muted, .BackColor = Palette.Surface, .Font = New Font(Loc.FontName, 9.0F)}
+                    .Text = Loc.T("Cột dùng để nhận ra cùng một hàng (ví dụ mã đơn hàng)"), .AutoSize = False, .Location = New Point(_rowKey.Right + 12, _y + 4),
+                    .Size = New Size(W - 48 - 28 - (_rowKey.Right + 12), 18), .ForeColor = Palette.Muted, .BackColor = Palette.Surface, .Font = New Font(Loc.FontName, 9.0F)}
                 host.Controls.Add(_rowKeyNote)
-                _y += 22
+                _y += 28
                 AddHandler _rowPos.CheckedChanged, Sub() UpdateRowKey()
                 AddHandler _values.CheckedChanged, Sub() UpdateRowKey()
                 _grpH = _y - _grpY
