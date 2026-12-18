@@ -663,3 +663,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Cửa sổ Preview dạng Ô với kết quả đã căn hàng: xem hàng Thêm/Sửa hiển thị đúng
 - [ ] Tiếng Nhật, tone Tối, file .xls và .xlsm
 - Máy: chạy Compare trên bản sao A/B bằng script (kết quả đúng như trên, tắt thì như cũ); chụp hộp thoại Excel ba trạng thái. Chưa thử trong cửa sổ VbaSync thật, Preview, file lớn, cột khóa trùng nhiều, ô gộp
+## Checklist v1.60.1 (tiêu đề nhóm trong Bỏ qua khi so sánh)
+- [ ] Excel: "Áp dụng cho Code, Giao diện, file text"; nhóm "Áp dụng cho Nội dung workbook" chỉ hiện khi tick "Giá trị và công thức", bỏ tick thì ẩn và hộp thoại co lại
+- [ ] Word, CAD: "Áp dụng cho Code, Giao diện" ở dòng riêng dưới tên Frame; Text, thư mục: "Áp dụng cho file text"
+- [ ] Tiếng Nhật, tone Tối; tick lại "Giá trị và công thức" thì "Vị trí hàng" và "Cột khóa" giữ giá trị cũ
+- Máy: chụp hộp thoại Excel (có/không tick Giá trị), Word, CAD, Text; chưa xem trong cửa sổ VbaSync thật, tiếng Nhật, tone Tối

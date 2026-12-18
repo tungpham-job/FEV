@@ -32,6 +32,14 @@ Namespace Forms
         Private ReadOnly _rowKeyLbl As Label
         Private ReadOnly _rowKeyNote As Label
         Private ReadOnly _ok As RoundButton
+        ' Excel: nhóm "Áp dụng cho Nội dung workbook" ẩn khi bỏ tick Giá trị và công thức; hộp thoại co lại theo
+        Private ReadOnly _grpCtl As New List(Of Control)()
+        Private _grpY As Integer
+        Private _grpH As Integer
+        Private _grpFrom As Integer
+        Private _box As RoundPanel
+        Private _bar As Panel
+        Private _boxFullH As Integer
         Private _y As Integer = 20
         Private _frame As RoundPanel
         Private _frameTop As Integer
@@ -98,14 +106,16 @@ Namespace Forms
                 EndFrame()
             End If
 
-            BeginFrame("Bỏ qua khi so sánh", If(kind = CompareKind.Text OrElse kind = CompareKind.Excel, Nothing, "(áp cho Code và Giao diện)"))
-            If kind = CompareKind.Excel Then AddSubHead("Áp cho Code, Giao diện, file text", False)
+            BeginFrame("Bỏ qua khi so sánh", Nothing)
+            AddSubHead(If(kind = CompareKind.Excel, "Áp dụng cho Code, Giao diện, file text", If(kind = CompareKind.Text, "Áp dụng cho file text", "Áp dụng cho Code, Giao diện")), False)
             _space = AddCheck("Khoảng trắng đầu/cuối dòng", Nothing, 0)
             _case = AddCheck("Khác biệt hoa/thường", Nothing, 0)
             _blank = AddCheck("Dòng trống", Nothing, 0)
             _comment = AddCheck("Dòng chú thích, comment", Nothing, 0)
             If kind = CompareKind.Excel Then
-                AddSubHead("Áp cho Nội dung workbook", True)
+                _grpY = _y
+                _grpFrom = _frame.Controls.Count
+                AddSubHead("Áp dụng cho Nội dung workbook", True)
                 _rowPos = AddCheck("Vị trí hàng", "So hàng theo nội dung, không theo số hàng. Chèn, xóa hay đổi chỗ hàng xem như không làm lệch các hàng khác", 0)
                 Dim host As Control = _frame
                 _rowKeyLbl = New Label() With {
@@ -126,11 +136,17 @@ Namespace Forms
                 _y += 22
                 AddHandler _rowPos.CheckedChanged, Sub() UpdateRowKey()
                 AddHandler _values.CheckedChanged, Sub() UpdateRowKey()
+                _grpH = _y - _grpY
+                For i As Integer = _grpFrom To _frame.Controls.Count - 1
+                    _grpCtl.Add(_frame.Controls(i))
+                Next
             End If
+            _box = _frame
             EndFrame()
             _y += 4
 
-            Dim bar As New Panel() With {.Location = New Point(0, _y), .Size = New Size(W, 64), .BackColor = Palette.Bg}
+            _bar = New Panel() With {.Location = New Point(0, _y), .Size = New Size(W, 64), .BackColor = Palette.Bg}
+            Dim bar As Panel = _bar
             Controls.Add(bar)
             ClientSize = New Size(W, _y + 64)
 
@@ -207,6 +223,13 @@ Namespace Forms
         Private Sub UpdateRowKey()
             If _rowPos Is Nothing Then Return
             Dim on1 As Boolean = _values IsNot Nothing AndAlso _values.Checked
+            If _boxFullH = 0 Then _boxFullH = _box.Height
+            For Each c As Control In _grpCtl
+                c.Visible = on1
+            Next
+            _box.Height = _boxFullH - If(on1, 0, _grpH)
+            _bar.Top = _box.Bottom + 16
+            ClientSize = New Size(W, _bar.Bottom)
             _rowPos.Enabled = on1
             Dim k As Boolean = on1 AndAlso _rowPos.Checked
             _rowKey.Enabled = k
