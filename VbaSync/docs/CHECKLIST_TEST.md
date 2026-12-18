@@ -685,3 +685,9 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Hộp thoại Tùy chọn so sánh rộng 760 px (mọi loại file); chú thích Vị trí hàng vừa một dòng, không còn khoảng trống thừa trước hàng Cột khóa
 - [ ] Tiếng Nhật, tone Tối, DPI 125 đến 150 phần trăm: chú thích vừa một dòng hoặc xuống hai dòng đủ chỗ, không bị cắt
 - Máy: chụp hộp thoại Excel; chưa xem trong cửa sổ thật
+
+## Checklist v1.60.6 (Esc đóng cửa sổ Setting)
+- [ ] Mở Setting, bấm Esc: cửa sổ đóng như bấm Hủy (không lưu thay đổi)
+- [ ] Đang mở danh sách thả xuống (preset màu, font, cỡ chữ) mà bấm Esc: chỉ đóng danh sách, cửa sổ Setting còn nguyên (chưa kiểm chứng)
+- [ ] Đang gõ trong ô số (số bản backup...) bấm Esc: đóng cửa sổ
+- Máy: gọi ProcessCmdKey bằng script (Esc trả True và DialogResult Cancel, phím khác không bị chặn); chưa thử bấm phím thật

@@ -765,6 +765,15 @@ Namespace Forms
             DialogResult = DialogResult.OK
         End Sub
 
+        ' Esc đóng cửa sổ như bấm Hủy (không lưu); hộp thả xuống đang mở tự nhận Esc trước nên không bị đóng cùng
+        Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+            If keyData = Keys.Escape Then
+                DialogResult = DialogResult.Cancel
+                Return True
+            End If
+            Return MyBase.ProcessCmdKey(msg, keyData)
+        End Function
+
 #End Region
 
     End Class

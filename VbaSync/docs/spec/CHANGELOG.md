@@ -293,3 +293,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - **1.60.4** Tùy chọn so sánh: các ô tick, chú thích và hàng Cột khóa trong khung Bỏ qua thụt vào 20 px so với nhãn "Áp dụng cho ..." (mockup docs/mockup/Compare_BoQua_Thut.html), mọi loại file. Chú thích dài của Vị trí hàng có thể xuống hai dòng.
 
 - **1.60.5** Tùy chọn so sánh: hộp thoại rộng 720 → 760 px; đo chiều rộng chú thích bằng TextRenderer không đệm (NoPadding) nên không chừa sẵn chỗ hai dòng khi chữ vừa một dòng (mockup docs/mockup/Compare_BoQua_BeRong.html).
+
+- **1.60.6** Cửa sổ Setting: phím Esc đóng cửa sổ như bấm Hủy (không lưu), SettingsForm.ProcessCmdKey. Chưa kiểm chứng: Esc khi đang mở danh sách thả xuống của DropBox.
