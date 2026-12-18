@@ -1324,6 +1324,18 @@ Namespace Forms
 
             Dim file As String = _filePath
             Dim dir As String = _dirPath
+            ' File chỉ đọc: Excel/Word làm trên bản sao cũng chỉ đọc, import chạy xong mới lỗi Save. Báo ngay, trước khi backup và mở host
+            Try
+                If IO.File.Exists(file) AndAlso (IO.File.GetAttributes(file) And IO.FileAttributes.ReadOnly) <> 0 Then
+                    SetMessage("File VBA đang ở chế độ chỉ đọc", True)
+                    MessageDialog.Show(Me, "File VBA đang ở chế độ chỉ đọc nên không ghi được:" & vbCrLf & file & vbCrLf & vbCrLf &
+                                       "Hãy bỏ thuộc tính Read-only của file rồi import lại.", "Import dừng", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                    Return
+                End If
+            Catch ex As Exception
+                AppData.Log("Could not check the read-only attribute: " & ex.Message)
+            End Try
+            _importStamp = FileStamp(file)
             Dim host As IVbaHost = CurrentHost()
             Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "import_" & Guid.NewGuid().ToString("N"))
             Dim plan As ImportService.Plan
@@ -1457,6 +1469,19 @@ Namespace Forms
         End Function
 
         ''' <summary>Ghi đè file gốc: chép bản mới sang tên tạm cạnh file gốc rồi thay thế bằng File.Replace, nên file gốc không bao giờ bị ghi dở. Không dùng được File.Replace (ví dụ ổ mạng) thì chép đè như trước.</summary>
+        Private _importStamp As String = ""
+
+        ''' <summary>Kích thước và giờ ghi của file, để biết file gốc có bị đổi trong lúc import chạy không.</summary>
+        Private Shared Function FileStamp(path As String) As String
+            Try
+                Dim fi As New FileInfo(path)
+                If Not fi.Exists Then Return ""
+                Return fi.Length & "|" & fi.LastWriteTimeUtc.Ticks
+            Catch
+                Return ""
+            End Try
+        End Function
+
         Private Shared Sub ReplaceFileSafely(source As String, target As String)
             Dim tmp As String = target & ".vbasync_tmp"
             IO.File.Copy(source, tmp, True)
@@ -1521,7 +1546,19 @@ Namespace Forms
                 End If
 
                 Try
-                    If Not String.Equals(modified, file, StringComparison.OrdinalIgnoreCase) Then ReplaceFileSafely(modified, file)
+                    If Not String.Equals(modified, file, StringComparison.OrdinalIgnoreCase) Then
+                        ' File gốc bị đổi trong lúc import (lưu từ Excel, git, OneDrive): ghi đè sẽ mất thay đổi đó
+                        If _importStamp.Length > 0 AndAlso FileStamp(file) <> _importStamp Then
+                            result = "Hủy: file VBA bị đổi trong lúc import, chưa ghi đè"
+                            AppData.Log("Import stopped: the original file changed during the import")
+                            SetMessage("Import dừng vì file VBA vừa bị đổi, chưa ghi đè", True)
+                            MessageDialog.Show(Me, "File VBA đã bị thay đổi trong lúc import (lưu từ chương trình khác, git hoặc OneDrive)." & vbCrLf &
+                                               "Để không mất thay đổi đó, VbaSync không ghi đè. File VBA và thư mục code chưa bị đổi." & vbCrLf & vbCrLf &
+                                               "Hãy chọn lại file rồi import lại.", "Import dừng", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                            Return
+                        End If
+                        ReplaceFileSafely(modified, file)
+                    End If
                 Catch ex As Exception
                     result = "Lỗi: không ghi được vào file VBA (" & ex.Message & ")"
                     AppData.Log("Could not overwrite the original file: " & ex.Message)
@@ -1531,7 +1568,18 @@ Namespace Forms
                     Return
                 End Try
 
-                ImportService.CommitManifest(plan)
+                Try
+                    ImportService.CommitManifest(plan)
+                Catch ex As Exception
+                    ' File VBA đã được ghi xong, chỉ manifest lỗi: nói rõ để không import lại vì tưởng thất bại
+                    result = "Đã ghi file VBA, nhưng lỗi ghi manifest: " & ex.Message.Replace(vbCrLf, " ")
+                    AppData.Log(ex.ToString())
+                    SetMessage("Đã import vào file VBA nhưng không ghi được manifest", True)
+                    MessageDialog.Show(Me, "Code đã được import và lưu vào file VBA, nhưng không cập nhật được manifest trong thư mục code:" & vbCrLf & ex.Message & vbCrLf & vbCrLf &
+                                       "Trạng thái file trong danh sách có thể chưa đúng. Hãy đóng chương trình đang giữ file .vbasync.json rồi Export lại để đồng bộ.",
+                                       "Import xong, lỗi manifest", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                    Return
+                End Try
                 RecentFor(file).Add(file, dir)
                 Dim done As New HashSet(Of String)(plan.Items.Select(Function(x) x.FileName), StringComparer.OrdinalIgnoreCase)
                 _entries = LoadKeepingTicks(dir)

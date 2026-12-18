@@ -738,3 +738,9 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Import, sửa một file code trong lúc import chạy: file đó hiện Đã sửa sau khi xong
 - [ ] Không còn thư mục .part trong .vbasync_backup
 - Máy: kiểm bằng GroupB.ps1; chưa thử Import/Restore thật với Excel
+## Checklist v1.60.14 (Import an toàn hơn)
+- [ ] Đặt file bản sao thành Read-only rồi Import: báo ngay, không tạo backup, không mở Excel
+- [ ] Import file lớn/chậm, trong lúc đó lưu file VBA từ chương trình khác: Import dừng, báo file bị đổi, file giữ thay đổi đó
+- [ ] Import bình thường (không đụng file): vẫn thành công, không báo nhầm file bị đổi (Excel, Word, .dvb)
+- [ ] Khóa .vbasync.json (mở chế độ không chia sẻ) khi Import: thông báo nói code đã vào file VBA, chỉ manifest lỗi
+- Máy: chỉ build, chưa chạy thật
