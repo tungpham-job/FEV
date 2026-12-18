@@ -668,3 +668,6 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Word, CAD: "Áp dụng cho Code, Giao diện" ở dòng riêng dưới tên Frame; Text, thư mục: "Áp dụng cho file text"
 - [ ] Tiếng Nhật, tone Tối; tick lại "Giá trị và công thức" thì "Vị trí hàng" và "Cột khóa" giữ giá trị cũ
 - Máy: chụp hộp thoại Excel (có/không tick Giá trị), Word, CAD, Text; chưa xem trong cửa sổ VbaSync thật, tiếng Nhật, tone Tối
+## Checklist v1.60.2 (chú thích Vị trí hàng)
+- [ ] Chú thích ô Vị trí hàng kết thúc "...không làm lệch hàng khác"; ô Cột khóa và nhãn nằm sát dưới dòng chú thích
+- Máy: chụp hộp thoại Excel; chưa xem trong cửa sổ thật

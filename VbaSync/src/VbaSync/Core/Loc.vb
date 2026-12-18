@@ -1153,7 +1153,7 @@ Namespace Core
             Add("Vị trí hàng", "行の位置")
             Add("khóa", "キー")
             Add("Cột khóa", "キー列")
-            Add("So hàng theo nội dung, không theo số hàng. Chèn, xóa hay đổi chỗ hàng xem như không làm lệch các hàng khác", "行番号ではなく内容で行を比較します。行の挿入・削除・並べ替えは、他の行をずらさないものとして扱います")
+            Add("So hàng theo nội dung, không theo số hàng. Chèn, xóa hay đổi chỗ hàng xem như không làm lệch hàng khác", "行番号ではなく内容で行を比較します。行の挿入・削除・並べ替えは、他の行をずらさないものとして扱います")
             Add("Cột dùng để nhận ra cùng một hàng (ví dụ mã đơn hàng)", "同じ行を見分けるための列(例: 発注番号)")
             Add("Hàng đã ghép theo cột khóa", "キー列で行を対応付け")
             Add("số hàng trong kết quả là số hàng sau khi căn, không phải số hàng gốc", "結果の行番号は揃えた後の番号で、元の行番号ではありません")
