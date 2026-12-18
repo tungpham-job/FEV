@@ -212,16 +212,37 @@ Namespace Forms
         ' Nhớ vị trí và kích thước (v1.55.1): áp ở OnLoad (sau khi form con dựng xong và tự chỉnh cỡ), lưu khi đóng
         Protected Overrides Sub OnLoad(e As EventArgs)
             If Not SizeRemembered AndAlso WindowMemory.Restore(Me, AppSettings.Current.PreviewBounds, AppSettings.Current.PreviewMaximized) Then SizeRemembered = True
+            ' Đã có Preview khác đang mở: xếp lệch 32 px mỗi cửa sổ để không chồng khít (U-12); cửa sổ lệch không ghi đè vị trí đã nhớ
+            Dim others As Integer = _openShells.Count
+            If others > 0 AndAlso WindowState = FormWindowState.Normal Then
+                Dim wa As Rectangle = Screen.FromRectangle(Bounds).WorkingArea
+                Dim x As Integer = Math.Max(wa.Left, Math.Min(Left + 32 * others, wa.Right - Width))
+                Dim y As Integer = Math.Max(wa.Top, Math.Min(Top + 32 * others, wa.Bottom - Height))
+                StartPosition = FormStartPosition.Manual
+                Location = New Point(x, y)
+                _cascaded = True
+            End If
+            _openShells.Add(Me)
             MyBase.OnLoad(e)
+        End Sub
+
+        Private Shared ReadOnly _openShells As New List(Of PreviewShell)()
+        Private _cascaded As Boolean
+
+        Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)
+            _openShells.Remove(Me)
+            MyBase.OnFormClosed(e)
         End Sub
 
         Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
             Try
-                Dim max As Boolean
-                Dim st As AppSettings = AppSettings.Current
-                st.PreviewBounds = WindowMemory.Capture(Me, max)
-                st.PreviewMaximized = max
-                st.Save()
+                If Not _cascaded Then
+                    Dim max As Boolean
+                    Dim st As AppSettings = AppSettings.Current
+                    st.PreviewBounds = WindowMemory.Capture(Me, max)
+                    st.PreviewMaximized = max
+                    st.Save()
+                End If
             Catch
             End Try
             MyBase.OnFormClosing(e)

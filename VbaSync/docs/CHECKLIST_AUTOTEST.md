@@ -198,3 +198,18 @@ Script ``test/auto/GroupD.ps1`` (không cần Excel): dựng form ngoài màn h�
 | T-U16 | dlg đóng ngay sau Shown: MainForm.Visible = False | **Lỗi thật (tái hiện bằng form giả đóng ngay), đã sửa 1.60.24**. Chưa chứng minh được luồng thật của CompareForm có thể đóng đủ nhanh để gặp lỗi, nên mức ảnh hưởng thực tế nhỏ |
 
 Giới hạn của phép đo: chưa kéo thả thật bằng chuột (DragEventArgs dựng tay); ổ mạng chậm và ổ HDD chưa đo; handle .NET đã Dispose trong script nhưng không đo bộ nhớ managed.
+
+## Kết quả chặng 4 (VbaSync 1.60.25)
+GroupA 17 PASS/7 SKIP, GroupB 8 PASS/7 SKIP, GroupC 12 PASS, GroupD 9 PASS. ``AppData`` giữ nguyên, không sót EXCEL.EXE.
+
+| Mã | Quyết định | Kết quả |
+|---|---|---|
+| H-16 | giữ nguyên | không làm |
+| C-09 | giữ nguyên (không theo dõi .frx) | không làm |
+| H-18 | chỉ ghi nhận | chưa tái hiện, chưa kiểm chứng |
+| H-19 (T-H19) | từ chối khi Compare bận | PASS |
+| H-20 (T-H20) | kiểm tra trước Import | PASS; phát hiện Excel nhận Error/Property/Class/Step/Name/Time/Object/Application/Err làm tên component nên không chặn |
+| C-21 (T-C21) | kiểm tra trước, báo rõ | PASS (334 ký tự báo, đường dẫn ngắn không báo) |
+| U-12 (T-U12b) | xếp lệch 32 px | PASS: 208,78 / 240,110 / 272,142, vị trí nhớ giữ 208,78 |
+
+Giới hạn: T-H19 đặt cờ bận của ComparePanel bằng reflection (chưa chạy Compare thật chậm); T-C21 kiểm hàm PathCheck, chưa tạo cây thư mục sâu thật; U-12 chưa thử bằng chuột.

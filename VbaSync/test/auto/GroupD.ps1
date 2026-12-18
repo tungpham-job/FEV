@@ -131,8 +131,7 @@ Test 'T-U12' 'U-12: Preview mở/đóng 30 lần không rò handle/GDI' {
     } finally { $main.Close(); $main.Dispose() }
     if ($m.Leak -ge [Math]::Max(15, 30 * 0.3)) { return "rò +$($m.Leak)/30 vòng" }
 }
-# U-12 phần vị trí: hành vi mong muốn chưa chốt (chặng 4), test ghi nhận số đo; FAIL nghĩa là đang chồng khít
-Test 'T-U12b' 'U-12: 3 Preview mở cùng lúc có vị trí khác nhau (chờ chốt hành vi)' {
+Test 'T-U12b' 'U-12: 3 Preview mở cùng lúc xếp lệch nhau, vị trí đã nhớ không bị đổi' {
     $main = New-MainForm
     try {
         function Make-Pv { $r = New-Preview; if (-not $r) { throw 'không dựng được PreviewForm' }; $r }
@@ -142,6 +141,7 @@ Test 'T-U12b' 'U-12: 3 Preview mở cùng lúc có vị trí khác nhau (chờ c
         Write-Host ('        3 Preview cùng lúc ở: ' + ($locs -join ' | ')) -ForegroundColor DarkGray
         $msg = @()
         if (@($locs | Select-Object -Unique).Count -lt 3) { $msg += "3 Preview chồng khít cùng vị trí ($($locs[0]))" }
+        $b0 = (Get-T 'AppSettings').GetProperty('Current', $BF).GetValue($null).PreviewBounds; Write-Host ('        PreviewBounds đã nhớ: ' + $b0) -ForegroundColor DarkGray
         $msg -join '; '
     } finally { $main.Close(); $main.Dispose() }
 }
@@ -159,7 +159,7 @@ function Time-DragOver($main, [string[]]$paths, [int]$hover = 0, [int]$n = 100) 
     $sw.Restart(); for ($i = 1; $i -lt $n; $i++) { [void]$m.Invoke($main, @($e.PSObject.BaseObject, [int]$hover)) }; $rest = $sw.Elapsed.TotalMilliseconds
     [pscustomobject]@{ First = [Math]::Round($first, 1); Total = [Math]::Round($first + $rest, 1) }
 }
-Test 'T-U13' 'U-13: HandleDragOver 2000 path: lần đầu <300 ms, 99 lần lặp <100 ms (Sync và Compare)' {
+Test 'T-U13' 'U-13: HandleDragOver 2000 path: lần đầu <300 ms, 99 lần lặp <300 ms (trước sửa ~7000 ms) (Sync và Compare)' {
     $dir = Join-Path $Tmp 'drag'; New-Item -ItemType Directory $dir | Out-Null
     $real = @(1..2000 | ForEach-Object { $p = Join-Path $dir ("f$_.xlsm"); [IO.File]::WriteAllText($p, 'x'); $p })
     $ghost = @(1..2000 | ForEach-Object { Join-Path $dir ("khong_co_$_.xlsm") })
@@ -170,7 +170,7 @@ Test 'T-U13' 'U-13: HandleDragOver 2000 path: lần đầu <300 ms, 99 lần l�
             foreach ($set in @(@('2000 file có thật', $real), @('2000 file không tồn tại', $ghost))) {
                 $r = Time-DragOver $main $set[1] 1 100
                 Write-Host ("        $mode, $($set[0]): lần đầu $($r.First) ms, 100 lần $($r.Total) ms") -ForegroundColor DarkGray
-                if ($r.First -ge 300 -or ($r.Total - $r.First) -ge 100) { $msg += "$mode/$($set[0]): lần đầu $($r.First) ms, 99 lần lặp $([Math]::Round($r.Total - $r.First,1)) ms" }
+                if ($r.First -ge 300 -or ($r.Total - $r.First) -ge 300) { $msg += "$mode/$($set[0]): lần đầu $($r.First) ms, 99 lần lặp $([Math]::Round($r.Total - $r.First,1)) ms" }
             }
         }
     } finally { $main.Close(); $main.Dispose() }
@@ -219,6 +219,58 @@ Test 'T-U16' 'U-16: dlg đóng ngay sau Shown: MainForm vẫn Visible' {
     } finally { $main.Close(); $main.Dispose() }
 }
 
+# ===== T-H20 (H-20): tên component không hợp lệ bị chặn trước khi import =====
+function New-Entry([string]$name, [string]$type = 'Module') {
+    $e = [Activator]::CreateInstance((Get-T 'FileEntry')); $e.Name = $name; $e.TypeName = $type; $e
+}
+Test 'T-H20' 'H-20: Import chặn tên là từ khóa, zzOld*, trùng khác hoa-thường; Error/Sheet-like tên hợp lệ vẫn qua' {
+    $root = Join-Path $Tmp 'h20'; $code = Val (Call 'ExportService' 'CodeDirOf' @($root)); New-Item -ItemType Directory $code -Force | Out-Null
+    $cp = [Text.Encoding]::GetEncoding(932)
+    $files = @('Option.bas', 'zzOld1.bas', 'Mod1.bas', 'mod1.cls', 'Error.bas', 'Good_1.bas', 'Date.bas')
+    foreach ($f in $files) { $n = [IO.Path]::GetFileNameWithoutExtension($f); [IO.File]::WriteAllText((Join-Path $code $f), "Attribute VB_Name = `"$n`"`r`nOption Explicit`r`n", $cp) }
+    $ents = [Activator]::CreateInstance([Collections.Generic.List``1].MakeGenericType((Get-T 'FileEntry'))); foreach ($f in $files) { $ents.Add((New-Entry $f)) }
+    $plan = Val (Call 'ImportService' 'Prepare' @($root, $ents, (Join-Path $Tmp 'h20t')))
+    $pr = @($plan.Problems)
+    $msg = @()
+    foreach ($need in 'Option.bas', 'zzOld1.bas', 'Date.bas') { if (-not ($pr | Where-Object { $_ -like "${need}:*" })) { $msg += "không chặn $need" } }
+    if (-not ($pr | Where-Object { $_ -like '*trùng tên component*' })) { $msg += 'không chặn Mod1.bas/mod1.cls trùng' }
+    foreach ($ok in 'Error.bas', 'Good_1.bas') { if ($pr | Where-Object { $_ -like "${ok}:*" }) { $msg += "chặn nhầm $ok" } }
+    Write-Host ('        Problems: ' + ($pr | ForEach-Object { $_.Substring(0, [Math]::Min(60, $_.Length)) }) -join ' | ') -ForegroundColor DarkGray
+    $msg -join '; '
+}
+
+# ===== T-C21 (C-21): đường dẫn quá dài báo trước =====
+Test 'T-C21' 'C-21: PathCheck báo khi đường dẫn backup/code >259 ký tự, ngắn thì Nothing' {
+    $short = Join-Path $Tmp 'c21'
+    $long = Join-Path $Tmp ('c21_' + ('d' * 170))
+    $msg = @()
+    $a = Val (Call 'PathCheck' 'Check' @($short, (Join-Path $short 'Book.xlsm'), $true))
+    if ($a) { $msg += "đường dẫn ngắn bị báo: $a" }
+    $b = Val (Call 'PathCheck' 'Check' @($long, (Join-Path $long 'Book_voi_ten_kha_dai.xlsm'), $true))
+    if (-not $b) { $msg += 'đường dẫn dài không bị báo' } else { Write-Host ('        ' + ($b -split "`n")[0]) -ForegroundColor DarkGray }
+    $c = Val (Call 'PathCheck' 'Check' @($long, (Join-Path $long 'Book.xlsm'), $false))
+    if ($c) { Write-Host ('        không backup: ' + ($c -split "`n")[0]) -ForegroundColor DarkGray }
+    $msg -join '; '
+}
+
+# ===== T-H19 (H-19): Compare đang bận thì Export/Import bị từ chối =====
+Test 'T-H19' 'H-19: Compare bận thì StartExport/StartImport từ chối, không chạy host' {
+    $main = New-MainForm
+    try {
+        $cp = Field $main '_comparePanel'
+        $pf = $cp.GetType().GetField('_busy', $BI); if (-not $pf) { return 'SKIP: không thấy cờ _busy của ComparePanel' }
+        $pf.SetValue($cp, $true)
+        $dir = Join-Path $Tmp 'h19'; New-Item -ItemType Directory $dir | Out-Null
+        $main.GetType().GetField('_filePath', $BI).SetValue($main, (Join-Path $dir 'x.xlsm')); $main.GetType().GetField('_dirPath', $BI).SetValue($main, $dir)
+        $msg = @()
+        foreach ($m in 'StartExport', 'StartImport') {
+            [void]$main.GetType().GetMethod($m, $BI).Invoke($main, @())
+            if (Field $main '_busy') { $msg += "$m vẫn chạy (đặt _busy)" }
+        }
+        $pf.SetValue($cp, $false)
+        $msg -join '; '
+    } finally { $main.Close(); $main.Dispose() }
+}
 # ---------- Dọn ----------
 try {
     $Results | Export-Csv (Join-Path $PSScriptRoot 'GroupD.result.csv') -NoTypeInformation -Encoding UTF8

@@ -31,6 +31,14 @@ Namespace Core
         Private Shared ReadOnly VbNamePattern As New System.Text.RegularExpressions.Regex(
             "^Attribute VB_Name\s*=\s*""([^""]*)""", System.Text.RegularExpressions.RegexOptions.Multiline)
 
+        ''' <summary>Tên Excel từ chối khi đặt cho component (đo bằng Excel thật ở chặng 4; không gồm Error, Property, Class, Step, Name, Time, Object, Application, Err vì Excel nhận). So không phân biệt hoa-thường.</summary>
+        Private Shared ReadOnly ReservedNames As New HashSet(Of String)(
+            {"Option", "Dim", "Sub", "Function", "End", "If", "Then", "Else", "For", "Next", "While", "Do", "Loop", "Select", "Case", "Let", "Set", "Get",
+             "Type", "Enum", "Const", "Static", "Public", "Private", "Friend", "New", "Nothing", "Null", "Empty", "True", "False", "Not", "And", "Or", "Xor",
+             "Mod", "Is", "Like", "With", "Call", "ByVal", "ByRef", "As", "To", "In", "Goto", "Exit", "On", "Resume", "Stop", "Print", "Input", "Open",
+             "Close", "Date", "String", "Integer", "Long", "Double", "Single", "Boolean", "Variant", "Byte", "Currency", "VBA", "Excel", "Me", "Rem"},
+            StringComparer.OrdinalIgnoreCase)
+
         ''' <summary>Excel chỉ báo lỗi chung chung khi tên sai, nên kiểm tra trước để nói rõ nguyên nhân.</summary>
         Private Shared Sub CheckName(plan As Plan, fileName As String, baseName As String, text As String, isDocument As Boolean)
             If Not NamePattern.IsMatch(baseName) Then
@@ -39,6 +47,14 @@ Namespace Core
                 Return
             End If
             If isDocument Then Return
+            If ReservedNames.Contains(baseName) Then
+                plan.Problems.Add(fileName & ": """ & baseName & """ là từ khóa của VBA nên không dùng được làm tên component. Hãy đổi tên file (và dòng Attribute VB_Name) thành tên khác")
+                Return
+            End If
+            If baseName.StartsWith("zzOld", StringComparison.OrdinalIgnoreCase) Then
+                plan.Problems.Add(fileName & ": tên bắt đầu bằng ""zzOld"" bị VbaSync dùng tạm khi thay component, hãy đổi tên khác")
+                Return
+            End If
             Dim m As System.Text.RegularExpressions.Match = VbNamePattern.Match(text)
             If m.Success AndAlso Not String.Equals(m.Groups(1).Value, baseName, StringComparison.OrdinalIgnoreCase) Then
                 plan.Problems.Add(fileName & ": tên file là """ & baseName & """ nhưng trong file ghi Attribute VB_Name = """ & m.Groups(1).Value &
@@ -86,6 +102,10 @@ Namespace Core
                     End If
                 End If
                 plan.Items.Add(item)
+            Next
+            ' Hai file khác phần mở rộng nhưng trùng tên (Mod1.bas và mod1.cls): VBA coi là một tên
+            For Each g In plan.Items.GroupBy(Function(i) i.Name, StringComparer.OrdinalIgnoreCase).Where(Function(x) x.Count() > 1)
+                plan.Problems.Add(String.Join(", ", g.Select(Function(i) i.FileName)) & ": trùng tên component """ & g.Key & """ (VBA không phân biệt hoa-thường). Hãy đổi tên một file")
             Next
             Return plan
         End Function

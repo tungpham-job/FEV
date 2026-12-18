@@ -1138,11 +1138,21 @@ Namespace Forms
 
         Private Sub StartExport()
             If _busy Then Return
+            If _comparePanel.IsBusy Then
+                SetMessage("Compare đang chạy, hãy đợi hoặc hủy Compare trước", True)
+                Return
+            End If
             If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
                 SetMessage("Hãy chọn file VBA và thư mục code trước", True)
                 Return
             End If
             If Not IsSupportedFile(_filePath) Then Return
+            Dim longPath As String = PathCheck.Check(_dirPath, _filePath, False)
+            If longPath IsNot Nothing Then
+                SetMessage("Export dừng, đường dẫn quá dài", True)
+                MessageDialog.Show(Me, longPath, "Export dừng", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Return
+            End If
 
             Dim file As String = _filePath
             Dim outDir As String = _dirPath
@@ -1354,11 +1364,21 @@ Namespace Forms
 
         Private Sub StartImport()
             If _busy Then Return
+            If _comparePanel.IsBusy Then
+                SetMessage("Compare đang chạy, hãy đợi hoặc hủy Compare trước", True)
+                Return
+            End If
             If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
                 SetMessage("Hãy chọn file VBA và thư mục code trước", True)
                 Return
             End If
             If Not IsSupportedFile(_filePath) Then Return
+            Dim longPath As String = PathCheck.Check(_dirPath, _filePath, _chkBackup.Checked)
+            If longPath IsNot Nothing Then
+                SetMessage("Import dừng, đường dẫn quá dài", True)
+                MessageDialog.Show(Me, longPath, "Import dừng", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Return
+            End If
             Dim ticked As List(Of FileEntry) = _entries.Where(Function(x) x.Checked).ToList()
             If ticked.Count = 0 Then Return
 

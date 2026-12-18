@@ -803,3 +803,12 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Tab Compare: kéo 2 file vào, nhãn/vùng thả đúng như cũ
 - [ ] Mở rồi đóng cửa sổ so sánh bình thường: cửa sổ chính ẩn khi cửa sổ so sánh mở, hiện lại khi đóng
 - Máy: GroupD T-U11..T-U16 (ngoài màn hình); chưa thử kéo thả thật bằng chuột
+
+## Checklist v1.60.25 (chặng 4: tên component, đường dẫn dài, Compare bận, Preview)
+- [ ] Thư mục code có Option.bas (hoặc Date.bas): Import báo rõ tên là từ khóa, file VBA không bị đổi, Excel không mở
+- [ ] Có Mod1.bas và mod1.cls cùng lúc: Import báo trùng tên
+- [ ] Error.bas, Name.bas vẫn import bình thường (Excel nhận các tên này)
+- [ ] Thư mục code đặt sâu để đường dẫn > 259 ký tự: Export/Import báo "đường dẫn quá dài" kèm số ký tự phải rút
+- [ ] Compare đang chạy, bấm Export (hoặc Import) ở tab Sync: báo "Compare đang chạy..." và không chạy
+- [ ] Mở 2-3 Preview cùng lúc: các cửa sổ xếp lệch nhau, đóng hết rồi mở lại: cửa sổ đầu vẫn ở vị trí đã nhớ
+- Máy: GroupD T-H19, T-H20, T-C21, T-U12b PASS; chưa thử bằng chuột trên màn hình thật
