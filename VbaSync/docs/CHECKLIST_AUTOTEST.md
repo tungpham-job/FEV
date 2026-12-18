@@ -152,3 +152,35 @@ Nhóm B: PASS 8, FAIL 0, SKIP 7. Đã sửa T-H03, T-H04, T-H05, T-H05b, T-H06, 
 
 ### Sau 1.60.22
 Nhóm A: PASS 17, SKIP 7. T-H17 đã viết và PASS (tiến trình powershell do test mở).
+
+## Kết quả chạy nhóm C, chặng 1 (2026-12-18, VbaSync 1.60.22, Excel thật chạy ẩn)
+Script `test/auto/GroupC.ps1`: dựng fixture .xlsm bằng một instance Excel riêng (có Module, Class, UserForm), gọi `ExcelHost` thật qua reflection, và dựng `MainForm` ngoài màn hình (Location -20000) để chạy `StartImport` thật, tự bấm Có ở các hộp thoại. Không hiện cửa sổ nào, không đụng Excel của người dùng (lúc chạy không có EXCEL.EXE nào khác). Chụp và khôi phục cả `%APPDATA%\VbaSync` (settings, recent). **8 PASS, 0 FAIL.**
+
+| Mã | Kết quả | Ghi nhận |
+|---|---|---|
+| T-G00 | PASS | dựng được fixture (Excel đã bật Trust access to VBA project) |
+| T-G01 | PASS | Export hai lần: file text giống nhau, Overwrites = 0, có `.frx` |
+| T-G02 | PASS | sửa Mod1.bas, Import qua ExcelHost: compile chạy không lỗi, manifest Không đổi, Export lại thấy code mới |
+| T-G03 | PASS | `StartImport` thật qua MainForm: file VBA được ghi, backup có, không bị báo nhầm "file bị đổi" (kiểm tra giờ ghi của 1.60.14 không báo sai với Excel) |
+| T-G04 | PASS | H-09: file ReadOnly báo ngay, không tạo backup |
+| T-G05 | PASS | H-07: đổi giờ ghi file gốc giữa chừng, Import dừng, manifest và file giữ nguyên |
+| T-G06 | PASS | H-13: khóa manifest, thông báo "Import xong, lỗi manifest", file VBA đã ghi |
+| T-G99 | PASS | không còn EXCEL.EXE mới sau khi chạy |
+
+Phát hiện phụ:
+- Excel xuất `.frx` không ổn định: cùng một UserForm, mỗi lần Export khác nhau 7-8 byte (cùng kích thước 2584). Hệ quả cho C-09: nếu theo dõi `.frx` bằng hash byte thì mỗi lần Export sẽ báo "Đã sửa" giả. Cần cách so khác (bỏ qua vùng đổi hoặc hash phần nội dung) trước khi làm C-09.
+- Lần chạy đầu của script để lại mục thừa trong `recent.json` (do chỉ sao lưu settings.json); đã dọn tay và script giờ sao lưu cả thư mục.
+
+Chưa làm trong chặng 1: H-01 (gõ mật khẩu, Notepad giành focus) và H-02 vì cần fixture khóa mật khẩu VBA: Excel không cho đặt mật khẩu project bằng object model, phải điều khiển hộp thoại; chưa kiểm chứng. Word và BricsCAD cũng chưa chạy.
+
+## Kết quả chạy nhóm C, chặng 2 (VbaSync 1.60.23, Excel thật chạy ẩn)
+GroupC giờ 12 PASS (GroupA 17 PASS/7 SKIP, GroupB 8 PASS/7 SKIP không đổi). `AppData` giữ nguyên, không sót EXCEL.EXE.
+
+| Mã | Kết quả | Ghi nhận |
+|---|---|---|
+| T-G07 | FAIL rồi PASS | **Lỗi thật H-11**: trước 1.60.23, Export file đặt mật khẩu mở treo 63.9 giây không hộp thoại nào (phải Hủy). Sau sửa: hiện hộp hỏi mật khẩu, Hủy thì báo rõ sau 4.5 giây |
+| T-G07b | PASS | nhập đúng mật khẩu: Export đủ Mod1.bas, Cls1.cls, frmTest.frm |
+| T-G08 | PASS | Excel treo (mở file mã hóa không có hàm hỏi), Hủy + watchdog 3 giây: `KillRegistered` dừng đúng 1 tiến trình, 3.1 giây, không sót |
+| T-G09 | PASS | như T-G08 nhưng ép `GetPid` = 0 (H-10): vẫn dừng được, 3.1 giây, không sót |
+
+Chưa kiểm chứng: lúc `GetPid` = 0 thật, `ResolvePid` có lấy đúng PID thay thế hay không (T-G09 ép cờ ở `GetPid` nên `ResolvePid` tìm tiến trình mới duy nhất rồi đăng ký, đó là đường được chạy; chưa thử trường hợp có Excel của người dùng khởi động cùng lúc). Word và BricsCAD chưa chạy.

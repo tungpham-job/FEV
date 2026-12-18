@@ -712,6 +712,7 @@ Namespace Core
             Add("File Excel đặt mật khẩu mở", "パスワード付きExcelファイル")
             Add("Nhập mật khẩu mở file", "ファイルを開くパスワードを入力")
             Add("Mật khẩu chỉ dùng một lần để mở file khi so sánh, không được lưu lại.", "パスワードは比較時にファイルを開くために1回だけ使用し、保存されません。")
+            Add("Mật khẩu chỉ dùng một lần để mở file, không được lưu lại.", "パスワードはファイルを開くために1回だけ使用し、保存されません。")
             Add("File đặt mật khẩu mở, chờ nhập mật khẩu", "ファイルにパスワードが設定されています。入力を待っています")
             Add("Đang chuyển sang định dạng đọc được", "読み取り可能な形式に変換しています")
             Add("Đã hủy: file đặt mật khẩu mở và chưa nhập mật khẩu", "キャンセル：ファイルにパスワードが設定されていますが入力されていません")

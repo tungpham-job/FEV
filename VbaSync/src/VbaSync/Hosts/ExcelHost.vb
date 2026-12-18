@@ -100,12 +100,13 @@ Namespace Hosts
 
             Try
                 progress("Đang mở Excel")
+                Dim pidsBefore As HashSet(Of Integer) = ExcelHost.ExcelPidsNow()
                 Try
                     xl = CreateObject("Excel.Application")
                 Catch ex As Exception
                     Throw New HostException("Không khởi tạo được Excel. Máy đã cài Excel chưa?" & vbCrLf & ex.Message)
                 End Try
-                pid = GetPid(xl)
+                pid = ResolvePid(xl, pidsBefore)
                 CancelSource.RegisterPid(pid)
 
                 xl.Visible = False
@@ -211,12 +212,13 @@ Namespace Hosts
 
             Try
                 progress("Đang mở Excel")
+                Dim pidsBefore As HashSet(Of Integer) = ExcelHost.ExcelPidsNow()
                 Try
                     xl = CreateObject("Excel.Application")
                 Catch ex As Exception
                     Throw New HostException("Không khởi tạo được Excel. Máy đã cài Excel chưa?" & vbCrLf & ex.Message)
                 End Try
-                pid = GetPid(xl)
+                pid = ResolvePid(xl, pidsBefore)
                 CancelSource.RegisterPid(pid)
 
                 xl.Visible = False
@@ -406,7 +408,37 @@ Namespace Hosts
             End Try
         End Sub
 
+        ''' <summary>Chỉ dùng cho test tự động: ép GetPid trả 0 như khi Excel không trả được Hwnd.</summary>
+        Friend Shared DebugNoHwndPid As Boolean
+
+        Friend Shared Function ExcelPidsNow() As HashSet(Of Integer)
+            Dim s As New HashSet(Of Integer)()
+            Try
+                For Each p As Process In Process.GetProcessesByName("EXCEL")
+                    s.Add(p.Id)
+                Next
+            Catch
+            End Try
+            Return s
+        End Function
+
+        ''' <summary>PID của Excel vừa tạo. Không lấy được từ Hwnd thì lấy tiến trình EXCEL duy nhất mới xuất hiện từ lúc tạo (có nhiều hơn một thì trả 0, không đoán để khỏi dừng nhầm Excel của người dùng).</summary>
+        Friend Shared Function ResolvePid(xl As Object, before As HashSet(Of Integer)) As Integer
+            Dim pid As Integer = GetPid(xl)
+            If pid > 0 OrElse before Is Nothing Then Return pid
+            Try
+                Dim fresh As List(Of Process) = Process.GetProcessesByName("EXCEL").Where(Function(p) Not before.Contains(p.Id)).ToList()
+                If fresh.Count = 1 Then
+                    Core.AppData.Log("Excel PID taken from the new process list (Hwnd gave none): " & fresh(0).Id)
+                    Return fresh(0).Id
+                End If
+            Catch
+            End Try
+            Return 0
+        End Function
+
         Friend Shared Function GetPid(xl As Object) As Integer
+            If DebugNoHwndPid Then Return 0
             Try
                 Dim pid As Integer = 0
                 GetWindowThreadProcessId(New IntPtr(CInt(xl.Hwnd)), pid)

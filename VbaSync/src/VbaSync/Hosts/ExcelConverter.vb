@@ -1,4 +1,4 @@
-' File này làm việc với COM bằng late binding nên tắt Option Strict
+﻿' File này làm việc với COM bằng late binding nên tắt Option Strict
 Option Strict Off
 
 Imports System.IO
@@ -27,12 +27,13 @@ Namespace Hosts
             Dim pid As Integer = 0
             Try
                 progress("Đang mở Excel")
+                Dim pidsBefore As HashSet(Of Integer) = ExcelHost.ExcelPidsNow()
                 Try
                     xl = CreateObject("Excel.Application")
                 Catch ex As Exception
                     Throw New HostException("Không khởi tạo được Excel. Máy đã cài Excel chưa?" & vbCrLf & ex.Message)
                 End Try
-                pid = ExcelHost.GetPid(xl)
+                pid = ExcelHost.ResolvePid(xl, pidsBefore)
                 CancelSource.RegisterPid(pid)
                 xl.Visible = False
                 xl.DisplayAlerts = False

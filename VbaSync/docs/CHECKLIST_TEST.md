@@ -790,3 +790,10 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Export/Import/Compare với Excel và Word bình thường: không còn EXCEL.EXE/WINWORD.EXE do VbaSync mở sau khi xong
 - [ ] Excel/Word của bạn đang mở sẵn: không bị đóng
 - Máy: GroupA T-H17 PASS; chưa thử với Excel/Word thật
+
+## Checklist v1.60.23 (mật khẩu mở file, dừng Excel treo)
+- [ ] Sync, chọn bản sao .xlsm đặt mật khẩu mở file, Export: hiện hộp "File Excel đặt mật khẩu mở"; nhập đúng thì Export chạy bình thường
+- [ ] Như trên, nhập sai 3 lần hoặc bấm Hủy: báo lỗi rõ, không treo, không còn EXCEL.EXE mồ côi
+- [ ] Import file đặt mật khẩu mở: cũng hiện hộp hỏi mật khẩu trước khi backup/ghi
+- [ ] Hủy giữa chừng khi Excel đang chạy: dừng trong khoảng 3 giây
+- Máy: GroupC T-G07, T-G07b, T-G08, T-G09 PASS (Excel thật, chạy ẩn)

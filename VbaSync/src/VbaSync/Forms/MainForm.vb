@@ -1141,6 +1141,7 @@ Namespace Forms
             Dim file As String = _filePath
             Dim outDir As String = _dirPath
             Dim host As IVbaHost = CurrentHost()
+            WireOpenPassword(host, file)
             Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "export_" & Guid.NewGuid().ToString("N"))
 
             SetBusy(True)
@@ -1198,6 +1199,29 @@ Namespace Forms
             If _wordMode Then Return New WordHost()
             If _excelMode Then Return New ExcelHost()
             Return New CadHost()
+        End Function
+
+        ''' <summary>File Excel/Word đặt mật khẩu mở: không có hàm hỏi thì Excel mở file ở hộp thoại ẩn và treo. Nối hàm hỏi mật khẩu mở file cho host.</summary>
+        Private Sub WireOpenPassword(host As IVbaHost, file As String)
+            Dim ask As Func(Of Integer, String) =
+                Function(attempt) CStr(Invoke(New Func(Of String)(Function() AskOpenPassword(file, attempt))))
+            Dim xl As ExcelHost = TryCast(host, ExcelHost)
+            If xl IsNot Nothing Then xl.OpenPasswordProvider = ask
+            Dim wd As WordHost = TryCast(host, WordHost)
+            If wd IsNot Nothing Then wd.OpenPasswordProvider = ask
+        End Sub
+
+        Private Function AskOpenPassword(file As String, attempt As Integer) As String
+            _progress?.Suspend()
+            Try
+                Activate()
+                Using dlg As New PasswordForm(IO.Path.GetFileName(file), attempt, 3, "", True)
+                    If dlg.ShowDialog(Me) = DialogResult.OK Then Return dlg.Password
+                    Return Nothing
+                End Using
+            Finally
+                _progress?.ResumeShow()
+            End Try
         End Function
 
         Private Function AskPassword(file As String, attempt As Integer) As String
@@ -1347,6 +1371,7 @@ Namespace Forms
             End Try
             _importStamp = FileStamp(file)
             Dim host As IVbaHost = CurrentHost()
+            WireOpenPassword(host, file)
             Dim tempDir As String = IO.Path.Combine(IO.Path.GetTempPath(), "VbaSync", "import_" & Guid.NewGuid().ToString("N"))
             Dim plan As ImportService.Plan
             Try

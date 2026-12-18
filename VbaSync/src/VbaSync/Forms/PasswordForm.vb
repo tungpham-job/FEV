@@ -43,7 +43,7 @@ Namespace Forms
             Dim tip As New ToolTip()
             tip.SetToolTip(fileLine, fileName)
             Dim info As New Label() With {
-                .Text = If(forFile, "Mật khẩu chỉ dùng một lần để mở file khi so sánh, không được lưu lại.", "Mật khẩu chỉ dùng một lần để mở khóa khi export hoặc import, không được lưu lại."),
+                .Text = If(forFile, "Mật khẩu chỉ dùng một lần để mở file, không được lưu lại.", "Mật khẩu chỉ dùng một lần để mở khóa khi export hoặc import, không được lưu lại."),
                 .Location = New Point(22, 70), .Size = New Size(416, 40), .ForeColor = Palette.Muted
             }
             Dim lbl As New Label() With {.Text = "Mật khẩu", .AutoSize = True, .Location = New Point(22, 118)}
