@@ -88,7 +88,7 @@ Namespace Core
         Private Shared Function ReadZip(zip As ZipArchive) As List(Of WorkbookPart)
             Dim entries As New Dictionary(Of String, ZipArchiveEntry)(StringComparer.OrdinalIgnoreCase)
             For Each e As ZipArchiveEntry In zip.Entries
-                entries(e.FullName.TrimStart("/"c)) = e
+                entries(e.FullName.Replace("\"c, "/"c).TrimStart("/"c)) = e
             Next
             Dim used As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
             Dim residual As New List(Of KeyValuePair(Of String, String))()
@@ -553,7 +553,8 @@ Namespace Core
 
         Private Shared Function DateText(serial As Double, date1904 As Boolean) As String
             Try
-                Dim dt As DateTime = If(date1904, New DateTime(1904, 1, 1).AddDays(serial), DateTime.FromOADate(serial))
+                ' Excel coi 1900 là năm nhuận (có ngày 29/2/1900 không có thật) nên serial từ 1 đến dưới 60 lệch 1 ngày so với OADate
+                Dim dt As DateTime = If(date1904, New DateTime(1904, 1, 1).AddDays(serial), DateTime.FromOADate(If(serial >= 1 AndAlso serial < 60, serial + 1, serial)))
                 Dim hasTime As Boolean = Math.Abs(serial - Math.Floor(serial)) > 0.0000001
                 If serial < 1 AndAlso hasTime Then Return dt.ToString("HH:mm:ss", CultureInfo.InvariantCulture)
                 Return dt.ToString(If(hasTime, "yyyy/MM/dd HH:mm:ss", "yyyy/MM/dd"), CultureInfo.InvariantCulture)
@@ -581,7 +582,9 @@ Namespace Core
         End Function
 
         Private Shared Function Quote(s As String) As String
-            Return """" & s.Replace(vbCr, "\r").Replace(vbLf, "\n").Replace(vbTab, "\t") & """"
+            ' Escape "\" đứng trước r, n, t, "\" để chữ a\nb khác với ô có xuống dòng thật
+            Dim e As String = Regex.Replace(s, "\\(?=[rnt\\])", "\\")
+            Return """" & e.Replace(vbCr, "\r").Replace(vbLf, "\n").Replace(vbTab, "\t") & """"
         End Function
 
         ''' <summary>Chữ của ô (bỏ phần phiên âm furigana rPh, sẽ so ở giai đoạn sau).</summary>
@@ -648,6 +651,9 @@ Namespace Core
             If String.IsNullOrEmpty(code) Then Return False
             ' Bỏ chuỗi trong ngoặc kép, ký tự thoát, [màu]/[điều kiện] rồi tìm ký hiệu ngày giờ
             Dim s As String = Regex.Replace(code, """[^""]*""|\\.|_.|\*.|\[[^\]]*\]", "")
+            ' Chữ General và số mũ (0.00E+00) không phải ký hiệu ngày giờ
+            s = Regex.Replace(s, "General", "", RegexOptions.IgnoreCase)
+            s = Regex.Replace(s, "[eE][+-]", "")
             Return Regex.IsMatch(s, "[yYmMdDhHsSeEgG]") AndAlso Not Regex.IsMatch(s, "^[#0.,%\s]*$")
         End Function
 

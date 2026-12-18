@@ -38,6 +38,9 @@ Namespace Core
 
         ''' <summary>File export từ Excel là CP932, nhưng file do Claude Code hay trình soạn thảo khác ghi có thể là UTF-8.</summary>
         Public Shared Function DecodeText(bytes As Byte()) As String
+            ' UTF-16 có BOM (ví dụ PowerShell Out-File, Notepad "Unicode"): nếu không nhận ra sẽ ra chữ rác kèm ký tự NUL
+            If bytes.Length >= 2 AndAlso bytes(0) = &HFF AndAlso bytes(1) = &HFE Then Return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2)
+            If bytes.Length >= 2 AndAlso bytes(0) = &HFE AndAlso bytes(1) = &HFF Then Return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2)
             Dim ascii As Boolean = True
             For Each b As Byte In bytes
                 If b > 127 Then ascii = False : Exit For

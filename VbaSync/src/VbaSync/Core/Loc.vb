@@ -52,20 +52,26 @@ Namespace Core
         Private ReadOnly _patterns As New List(Of Pattern)
         Private ReadOnly _cache As New Dictionary(Of String, String)(StringComparer.Ordinal)
         Private _loaded As Boolean
+        Private ReadOnly _lock As New Object()
+        Private Const MaxCache As Integer = 20000
 
         ''' <summary>Dịch một chuỗi (có thể nhiều dòng). Tiếng Việt hoặc chuỗi không có trong bảng thì giữ nguyên.</summary>
         Public Function T(s As String) As String
             If String.IsNullOrEmpty(s) OrElse Not IsJa Then Return s
-            EnsureLoaded()
-            Dim hit As String = Nothing
-            If _cache.TryGetValue(s, hit) Then Return hit
-            Dim lines As String() = s.Replace(vbCrLf, vbLf).Split(ControlChars.Lf)
-            For i As Integer = 0 To lines.Length - 1
-                lines(i) = TLine(lines(i))
-            Next
-            hit = String.Join(vbCrLf, lines)
-            _cache(s) = hit
-            Return hit
+            ' T được gọi cả từ luồng nền (so sánh, tiến độ): khóa để bảng dịch và cache không bị sửa đồng thời
+            SyncLock _lock
+                EnsureLoaded()
+                Dim hit As String = Nothing
+                If _cache.TryGetValue(s, hit) Then Return hit
+                Dim lines As String() = s.Replace(vbCrLf, vbLf).Split(ControlChars.Lf)
+                For i As Integer = 0 To lines.Length - 1
+                    lines(i) = TLine(lines(i))
+                Next
+                hit = String.Join(vbCrLf, lines)
+                If _cache.Count >= MaxCache Then _cache.Clear()
+                _cache(s) = hit
+                Return hit
+            End SyncLock
         End Function
 
         ''' <summary>Dịch tất cả Label, CheckBox, nút, tiêu đề form và tiêu đề cột bảng trong cây control (gọi một lần sau khi dựng giao diện).</summary>

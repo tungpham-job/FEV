@@ -540,10 +540,12 @@ Namespace Core
 
         Private Shared Function CountLines(text As String) As Integer
             If text.Length = 0 Then Return 0
-            Dim n As Integer = 1
+            ' Cùng cách đếm với Normalizer.CountLines: văn bản đã chuẩn hóa kết thúc bằng CRLF không được tính thêm một dòng
+            Dim n As Integer = 0
             For Each ch As Char In text
                 If ch = vbLf Then n += 1
             Next
+            If text(text.Length - 1) <> vbLf Then n += 1
             Return n
         End Function
 

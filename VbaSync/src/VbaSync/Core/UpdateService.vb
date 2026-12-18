@@ -1,4 +1,4 @@
-Imports System.Collections
+﻿Imports System.Collections
 Imports System.Collections.Generic
 Imports System.Diagnostics
 Imports System.Globalization
@@ -82,8 +82,12 @@ Namespace Core
             If tag Is Nothing OrElse Not tag.StartsWith(TagPrefix, StringComparison.OrdinalIgnoreCase) Then Return Nothing
             Dim m As Match = Regex.Match(tag.Substring(TagPrefix.Length), "^(\d+)\.(\d+)(?:\.(\d+))?$")
             If Not m.Success Then Return Nothing
-            Return New Version(Integer.Parse(m.Groups(1).Value, CultureInfo.InvariantCulture), Integer.Parse(m.Groups(2).Value, CultureInfo.InvariantCulture),
-                               If(m.Groups(3).Success, Integer.Parse(m.Groups(3).Value, CultureInfo.InvariantCulture), 0))
+            ' Số quá lớn (tràn Integer) thì coi như tag không hợp lệ, không làm hỏng cả bước kiểm tra cập nhật
+            Dim major, minor, build As Integer
+            If Not Integer.TryParse(m.Groups(1).Value, NumberStyles.None, CultureInfo.InvariantCulture, major) Then Return Nothing
+            If Not Integer.TryParse(m.Groups(2).Value, NumberStyles.None, CultureInfo.InvariantCulture, minor) Then Return Nothing
+            If m.Groups(3).Success AndAlso Not Integer.TryParse(m.Groups(3).Value, NumberStyles.None, CultureInfo.InvariantCulture, build) Then Return Nothing
+            Return New Version(major, minor, build)
         End Function
 
         Private Shared Function ReadAll(url As String, accept As String) As String

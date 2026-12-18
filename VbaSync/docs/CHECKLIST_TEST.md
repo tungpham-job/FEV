@@ -715,3 +715,11 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 
 ## Checklist v1.60.10 (chỉ tăng số phiên bản)
 - [ ] Hộp thoại giới thiệu/Check for Update hiện 1.60.10; chức năng giữ nguyên như 1.60.9
+
+## Checklist v1.60.11 (sửa lỗi nhóm dễ)
+- [ ] Chạy `test/auto/GroupA.ps1`: 13 PASS, còn FAIL T-C01, T-C02, T-C11 (chưa sửa)
+- [ ] So sánh Excel: ô có chữ `\n` khác ô xuống dòng thật; ô định dạng khoa học (1.23E+05) hiện số, không hiện ngày; ngày serial dưới 60 đúng
+- [ ] Tiếng Nhật: mở Compare, Preview, đổi qua lại nhiều lần không lỗi, chữ dịch như trước
+- [ ] File text UTF-16 (PowerShell Out-File) so sánh/import hiện đúng chữ
+- [ ] Mở .docx 0 byte để so sánh: báo "File Word rỗng, bị cắt hoặc không phải .docx"
+- Máy: chỉ chạy script nhóm A (reflection); chưa thử trong cửa sổ thật

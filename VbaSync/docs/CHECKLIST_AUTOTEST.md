@@ -1,0 +1,129 @@
+# Checklist automation test các lỗi có thể mắc phải (VbaSync 1.60.10)
+
+Nguồn: `docs/mockup/RaSoat_Loi.html` (mã H-xx, C-xx, U-xx). Báo cáo dựa trên đọc mã, **chưa tái hiện bằng chạy**; mỗi test đầu tiên nên chạy để xác nhận lỗi có thật (đỏ) trước khi sửa. Mục "nghi ngờ" có thể ra xanh ngay.
+
+## Quy ước chung
+- Test chạy trên BẢN SAO fixture trong thư mục tạm, không bao giờ trên file thật (`FDIS.DVB`, `FEV案件管理システム.xlsm`...). Không mở `.dvb` thật.
+- Test COM dùng instance riêng (`CreateObject`). Trước/sau mỗi test chụp danh sách PID `EXCEL/WINWORD/bricscad`; assert không có tiến trình mới còn sót và PID của người dùng không đổi.
+- Test settings: sao lưu byte `%APPDATA%\VbaSync\settings.json` trước, khôi phục sau (`try/finally`).
+- Test UI: dựng form bằng reflection như harness hiện có (form ngoài màn hình, chỉ `DrawToBitmap`, không chụp màn hình). Mỗi test UI chạy tone Sáng và Tối, vi và ja.
+- Mỗi test ghi PASS/FAIL + giá trị đo; chạy một lệnh duy nhất cho nhóm Unit (không cần Office), nhóm COM và nhóm UI tách riêng.
+- Ưu tiên: P1 = Nghiêm trọng, P2 = Trung bình, P3 = Nhẹ.
+
+## Nhóm A - Unit, không cần Office (chạy nhanh, làm trước)
+| Mã | Lỗi | Fixture | Assert | Ưu tiên |
+|---|---|---|---|---|
+| T-C03 | C-03 | xlsx numFmt `0.00E+00`, `General" kg"` | text ô là số nguyên văn, A1=45000.5 vs 45000.50001 → Khác nhau | P2 |
+| T-C04 | C-04 | A1=`a\nb` (chữ) vs A1=`a`+LF+`b` | CompareService trả Khác nhau | P2 |
+| T-C13 | C-13 | JSON release có tag `vbasync-v99999999999.0` + tag hợp lệ | PickLatest trả bản hợp lệ, không ném | P2 |
+| T-C02 | C-02 | settings.json/manifest cắt dở, rỗng | Load không ném, giữ `.bak`; ReplaceAll lỗi thì snapshot cũ còn | P1 |
+| T-C11 | C-11 | settings.json một trường sai kiểu | các trường hợp lệ còn nguyên | P2 |
+| T-C01 | C-01 | module UTF-8 có `😀 ①` | Prepare đưa vào Lossy; Import→Export không ghi đè im lặng | P1 |
+| T-H14 | H-14/C-08 | `.bas` UTF-16LE, UTF-8 BOM, UTF-8 không BOM tiếng Việt, CP932, LF/CR lẫn | từ chối/cảnh báo UTF-16; CP932 round-trip đúng; CRLF chuẩn | P2 |
+| T-C12 | C-12 | Run với progress=Nothing, host giả | không NRE | P2 |
+| T-C14 | C-14 | `"a\r\nb\r\n"` | LinesA=2 ở cả hai đường tính | P3 |
+| T-C15 | C-15 | serial 59, 61, 45000.000001 | ngày đúng, giờ không bị nuốt | P3 |
+| T-C20 | C-20 | cột A rỗng nhiều hàng | cảnh báo hoặc không ghép nhầm | P3 |
+| T-C22 | C-22 | tên 2 dấu cách, mảng Items ngắn | Write→Read khớp, không IndexOutOfRange | P3 |
+| T-C25 | C-25 | dữ liệu ngẫu nhiên × tập tùy chọn | `AreEquivalent == (Compare.Hunks=0)` | P3 |
+| T-H22 | H-22 | chuỗi thật host phát | Percent tăng đơn điệu, về 100 khi Complete | P3 |
+| T-C06 | C-06 | 20.000 dòng "End If"/"x" xáo trộn; dòng 300 KB | <5 s, Rows.Count đúng | P2 |
+| T-C05 | C-05 | workbook.xml entity lồng; entry nén 1 GB | Read xong <10 s, bộ nhớ dưới ngưỡng, trả fallback | P2 |
+| T-C18 | C-18 | docx 0 byte, cụt "PK" | lỗi thân thiện hoặc fallback | P3 |
+| T-C19 | C-19 | zip entry dùng `\` | đọc được ô | P3 |
+| T-C16/17 | C-16, C-17 | `.frx` Caption "テスト" nén; FAT vòng | đọc đúng; <1 s, <50 MB, Failed=True | P3 |
+| T-C07 | C-07 | Language=ja, 8 luồng × 100k chuỗi | không ném lỗi, dịch ổn định | P2 |
+| T-C24 | C-24 | Build song song 2 bộ dữ liệu | HTML = chạy tuần tự | P3 |
+| T-H17 | H-17 | KillIfSame với StartTime khác | không kill | P3 |
+
+## Nhóm B - Backup / Import / Restore (file giả, host giả hoặc Excel của test)
+| Mã | Lỗi | Cách làm | Assert | Ưu tiên |
+|---|---|---|---|---|
+| T-H03 | H-03 | BackupKeep=3, backup A/B/C, ép host.Import lỗi sớm, chạy 3 lần | A/B/C còn nguyên hoặc backup thừa bị xóa | P1 |
+| T-H04 | H-04 | tạo safety, Create keep+1 lần | safety còn | P1 |
+| T-H05 | H-05 | tiêm lỗi IO ở File.Copy lần 2 / ổ nhỏ | không còn thư mục dở, hash backup == nguồn, List không liệt kê bản cụt | P1 |
+| T-H06 | H-06 | tiêm lỗi bước copy manifest; Restore khi file bị khóa | file/manifest/snapshot cùng đổi hoặc không đổi; không backup thừa | P2 |
+| T-H07 | H-07 | đổi file gốc trong lúc host chạy chậm | FinishImport phát hiện, dừng | P2 |
+| T-H08 | H-08 | file gốc ReadOnly, ACL chặn Delete, source cụt | gốc không cụt, tmp dọn, báo lỗi rõ | P2 |
+| T-H09 | H-09 | fixture ReadOnly | báo rõ trước khi mở Excel/tạo backup | P2 |
+| T-H12 | H-12 | Prepare → sửa file → CommitManifest | hash = nội dung đã import | P2 |
+| T-H13 | H-13 | khóa manifest.json khi import | thông báo nói file VBA đã ghi, chỉ manifest lỗi | P2 |
+| T-H16 | H-16 | thư mục có file stale + .frx sửa | manifest giữ entry; .frx vào danh sách xác nhận | P2 |
+| T-C09 | C-09 | đổi 1 byte .frx | LoadEntries Modified hoặc cảnh báo | P2 |
+| T-H20 | H-20 | `Error.bas`, `Sheet1.bas`, `module1.bas` | lỗi rõ, gốc nguyên vẹn | P3 |
+| T-C21 | C-21 | thư mục ~200 ký tự + tên Nhật | lỗi rõ, rollback đúng | P3 |
+
+## Nhóm C - COM thật (máy cô lập, instance riêng, chỉ bản sao)
+| Mã | Lỗi | Assert | Ưu tiên |
+|---|---|---|---|
+| T-H01 | H-01 | fixture khóa mật khẩu giả `test123`, Notepad chiếm focus giữa chừng: Notepad không nhận ký tự; không gõ khi foreground lệch | P1 |
+| T-H02 | H-02 | hộp thoại không phải VBE không bị đóng (chỉ BricsCAD do test mở) | P1 |
+| T-H10 | H-10 | ép GetPid=0 + Excel treo: Hủy xong ≤10 s, không tiến trình mồ côi | P2 |
+| T-H11 | H-11 | fixture mã hóa mật khẩu mở: kết thúc <30 s, lỗi rõ, không còn EXCEL.EXE | P2 |
+| T-H15 | H-15 | Import CAD rồi Hủy: project vẫn nạp hoặc có cảnh báo, BricsCAD không treo | P2 |
+| T-H18 | H-18 | PERSONAL.XLSB có MsgBox: Hủy/timeout xử lý được | P3 |
+| T-H19 | H-19 | Compare chậm rồi StartExport: bị từ chối | P3 |
+
+## Nhóm D - UI bằng reflection + DrawToBitmap
+| Mã | Lỗi | Assert | Ưu tiên |
+|---|---|---|---|
+| T-U01 | U-01 | SetBusy(True), đổi ô tick: `_btnImport.Enabled=False`, `_grid.Enabled=False`, `_txtSearch.Enabled=False`; SetBusy(False) trả đúng theo dữ liệu | P2 |
+| T-U02 | U-02 | `FormClosingEventArgs(WindowsShutDown)` khi `_busy`: theo quyết định chốt (cần user quyết) | P2 |
+| T-U03 | U-03 | 5 lần Begin/Reveal/Finish: số handler Move/Resize không tăng; `Width+=1` sau Finish không ném | P2 |
+| T-U04 | U-04 | ActiveControl=nút No, Enter → DialogResult=No (cả nút Hủy của CompareOptionsDialog) | P2 |
+| T-U05 | U-05 | mỗi form × 3 vị trí focus × Esc → Cancel/đóng; RestoreForm rỗng → OK mờ | P2 |
+| T-U06 | U-06 | Ctrl+F rồi Esc: chỉ đóng Find; Esc lần 2 đóng form | P2 |
+| T-U07 | U-07 | Lines 9/10/100 sort tăng = 9,10,100; sau RefreshGrid glyph khớp thứ tự | P2 |
+| T-U08 | U-08 | CellDoubleClick(0,0) ở ComparePanel không mở CompareForm | P2 |
+| T-U09-12 | U-09..U-12 | lặp N lần (5000 paint, 200 drag, 300 dialog, 30 preview), `GetGuiResources` trước/sau tăng < ngưỡng | P3 |
+| T-U13 | U-13 | 100 lần HandleDragOver 2000 path <200 ms | P3 |
+| T-U14 | U-14 | thư mục 20000 file / không quyền: <300 ms, không ném | P3 |
+| T-U15 | U-15 | 50000 dòng SetSearch <50 ms; "Không tìm thấy" xóa khi có kết quả | P3 |
+| T-U16 | U-16 | đóng CompareForm ngay sau Shown: MainForm.Visible=True | P3 |
+| T-U17-20 | U-17..U-20 | ja: chuỗi update theo quy ước; Compare bận không mở Settings; ReportFactory ném IOException có thông báo; Suspend/Resume Progress hiện đúng 1 lần | P3 |
+| T-LOC | quét Loc | mọi literal tiếng Việt trong SetMessage/MessageDialog.Show, bật ja: kết quả khác gốc, không còn chữ Việt có dấu | P2 |
+| T-DPI | DPI/chữ Nhật cắt | DrawToBitmap 100/125/150% × Sáng/Tối × vi/ja; `TextRenderer.MeasureText` ≤ kích thước control (chưa có bằng chứng lỗi, cần chạy) | P2 |
+
+## Thứ tự đề xuất
+1. Nhóm A (không cần Office): T-C02, T-C01, T-C04, T-C03, T-C13, T-H14, T-C12, T-C05, T-C06.
+2. Nhóm B: T-H03, T-H04, T-H05 (rủi ro mất dữ liệu).
+3. Nhóm D: T-U01, T-U04, T-U05, T-U08, T-LOC.
+4. Nhóm C chỉ chạy ở máy cô lập, sau khi người dùng đồng ý.
+5. Sửa lỗi theo từng giai đoạn, mỗi lần một nhóm, build và chờ người dùng thử trước khi sang nhóm sau.
+
+## Câu hỏi cần người dùng chốt trước khi viết test
+- U-02: khi Windows tắt máy lúc đang bận, vẫn chặn hay cho thoát và hủy nền?
+- U-17: chuỗi "Checking.../Downloading..." giữ tiếng Anh có chủ ý không?
+- H-14: file UTF-16 thì từ chối hay tự nhận dạng?
+
+## Kết quả chạy nhóm A (2026-12-18, VbaSync 1.60.10)
+Script: `test/auto/GroupA.ps1` (nạp VbaSync.exe bằng reflection, không cần Office). Chạy:
+```
+powershell -STA -NoProfile -ExecutionPolicy Bypass -File test\auto\GroupA.ps1 -Exe <đường dẫn VbaSync.exe> [-Only T-C03,T-C04]
+```
+FAIL = lỗi tái hiện được (kỳ vọng vì chưa sửa). Kết quả ghi thêm ở `test/auto/GroupA.result.csv`. Script sao lưu và khôi phục `settings.json` thật (đã kiểm hash trước/sau).
+
+| Mã | Kết quả | Ghi chú |
+|---|---|---|
+| T-C01 | FAIL | Prepare có đưa vào Lossy, nhưng hash manifest là của file gốc có emoji, khác bản Excel sẽ trả về |
+| T-C02 | FAIL | settings.json/manifest hỏng không được lưu bản .bak; ReplaceAll lỗi giữa chừng đã xóa snapshot cũ |
+| T-C03 | FAIL | `0.00E+00` bị in như ngày; hai số khác nhau 0,00001 báo Giống nhau |
+| T-C04 | FAIL | ô `a\nb` (chữ) và ô có xuống dòng thật ra cùng chuỗi |
+| T-C05 | PASS | **Phát hiện C-05 về entity DTD không đúng**: reader đã giới hạn (log báo vượt MaxCharactersFromEntities, rơi về phần dự phòng). Phần zip bomb 1 GB chưa test |
+| T-C06 | PASS | 20.000 dòng lặp xáo trộn <5 s và dòng 150.000 ký tự <3 s (nghi ngờ C-06 chưa được chứng minh ở quy mô này) |
+| T-C07 | FAIL | Loc.T chế độ Nhật ném InvalidOperationException/NullReferenceException khi 8 luồng gọi song song |
+| T-C11 | FAIL | một trường sai kiểu làm mất Language="ja" |
+| T-C12 | PASS | chỉ đường xlsx (không qua host); ca Excel/CAD thuộc nhóm C |
+| T-C13 | FAIL | PickLatest ném OverflowException, kiểm tra cập nhật hỏng |
+| T-C14 | FAIL | CompareService đếm 3 dòng, Normalizer đếm 2 (văn bản 2 dòng) |
+| T-C15 | FAIL | serial 59 ra 1900/02/27 (Excel: 02/28); chênh 0,86 giây bị nuốt |
+| T-C18 | FAIL | .docx 0 byte và cụt ném IOException thô |
+| T-C19 | FAIL | entry zip dùng `\` làm cả sheet rơi vào "Phần khác" (ít gặp) |
+| T-C25 | PASS | 400 ca ngẫu nhiên: AreEquivalent khớp Compare |
+| T-H14 | FAIL | UTF-16LE có BOM giải mã ra rác có NUL (phần UTF-8, CP932, CRLF chưa báo lỗi riêng vì kiểm tuần tự, sửa UTF-16 rồi chạy lại để xem tiếp) |
+| T-C09, T-C16, T-C17, T-C20, T-C22, T-C24, T-H17, T-H22 | SKIP | lý do ghi trong script: thuộc nhóm B, cần dựng CFB nhị phân, cần chốt hành vi mong muốn, hoặc hàm chưa có để test |
+
+Lưu ý khi viết fixture xlsx: `xf` thiếu `fontId` làm reader ném "Value cannot be null (key)" rồi rơi về phần dự phòng; file Excel thật luôn có fontId nên chỉ ghi nhận, không tính là lỗi.
+
+### Sau khi sửa nhóm dễ (1.60.11)
+PASS 13, FAIL 3 (T-C01, T-C02, T-C11), SKIP 8. Đã sửa: T-C03, T-C04, T-C07, T-C13, T-C14, T-C15, T-C18, T-C19, T-H14. T-C15 đổi nội dung: bỏ ca chênh 0,86 giây (Excel cũng hiển thị cùng giờ, không phải lỗi), thay bằng serial 61.

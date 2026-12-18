@@ -57,7 +57,13 @@ Namespace Core
             End If
             Dim bytes As Byte() = File.ReadAllBytes(path)
             Dim parts As New List(Of WorkbookPart)()
-            Using zip As New ZipArchive(New MemoryStream(bytes), ZipArchiveMode.Read)
+            Dim opened As ZipArchive
+            Try
+                opened = New ZipArchive(New MemoryStream(bytes), ZipArchiveMode.Read)
+            Catch ex As Exception When TypeOf ex Is InvalidDataException OrElse TypeOf ex Is IOException OrElse TypeOf ex Is ArgumentException
+                Throw New Hosts.HostException("File Word rỗng, bị cắt hoặc không phải .docx: " & IO.Path.GetFileName(path))
+            End Try
+            Using zip As ZipArchive = opened
                 Dim body As XDocument = Load(zip, "word/document.xml")
                 If body Is Nothing Then Throw New Hosts.HostException("Không đọc được nội dung văn bản (không thấy word/document.xml): " & IO.Path.GetFileName(path))
                 Dim bodyEl As XElement = body.Root.Element(W + "body")
