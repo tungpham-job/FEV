@@ -797,3 +797,9 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Import file đặt mật khẩu mở: cũng hiện hộp hỏi mật khẩu trước khi backup/ghi
 - [ ] Hủy giữa chừng khi Excel đang chạy: dừng trong khoảng 3 giây
 - Máy: GroupC T-G07, T-G07b, T-G08, T-G09 PASS (Excel thật, chạy ẩn)
+
+## Checklist v1.60.24 (kéo thả, mở cửa sổ so sánh)
+- [ ] Kéo thả 1 file .xlsm vào cửa sổ: vùng thả và nhãn hiện như cũ; kéo thư mục chứa nhiều file thì không bị giật
+- [ ] Tab Compare: kéo 2 file vào, nhãn/vùng thả đúng như cũ
+- [ ] Mở rồi đóng cửa sổ so sánh bình thường: cửa sổ chính ẩn khi cửa sổ so sánh mở, hiện lại khi đóng
+- Máy: GroupD T-U11..T-U16 (ngoài màn hình); chưa thử kéo thả thật bằng chuột

@@ -799,6 +799,7 @@ Namespace Forms
         Private _dropTimer As Windows.Forms.Timer
         Private _dropActive As Boolean
         Private _dropKey As String = ""
+        Private _dropAccept As Boolean
 
         Private Sub BuildDropOverlay()
             _scrim = New DropScrim()
@@ -866,10 +867,15 @@ Namespace Forms
             End If
             _dropActive = True
             Dim compare As Boolean = IsCompareMode()
-            Dim plan As DropPlan = If(compare, DropPlanner.ForCompare(paths, _comparePanel.FileA, _comparePanel.FileB, hover), DropPlanner.ForSync(paths))
-            e.Effect = If(plan.Accept, DragDropEffects.Copy, DragDropEffects.None)
+            ' Cùng bộ path và cùng thẻ đang rê: dùng lại kết quả cũ, không chạy lại DropPlanner (quét File.Exists từng path mỗi sự kiện DragOver)
             Dim key As String = String.Join("|", paths) & "#" & hover & "#" & compare
-            If key = _dropKey AndAlso _scrim.Visible Then Return
+            If key = _dropKey AndAlso _scrim.Visible Then
+                e.Effect = If(_dropAccept, DragDropEffects.Copy, DragDropEffects.None)
+                Return
+            End If
+            Dim plan As DropPlan = If(compare, DropPlanner.ForCompare(paths, _comparePanel.FileA, _comparePanel.FileB, hover), DropPlanner.ForSync(paths))
+            _dropAccept = plan.Accept
+            e.Effect = If(plan.Accept, DragDropEffects.Copy, DragDropEffects.None)
             _dropKey = key
             If Not _scrim.Visible Then ShowScrim()
             Dim cards As CardPanel() = CurrentDropCards()
@@ -1994,6 +2000,8 @@ Namespace Forms
             AddHandler dlg.Shown, Sub()
                                       ' Chạy sau OnShown của cửa sổ so sánh (nội dung đã nạp xong)
                                       BeginInvoke(Sub()
+                                                      ' Cửa sổ so sánh đã đóng trước khi callback này chạy (đóng ngay sau Shown) thì không ẩn cửa sổ chính nữa
+                                                      If dlg.IsDisposed OrElse Not dlg.Visible Then Return
                                                       dlg.Opacity = 1
                                                       Hide()
                                                   End Sub)

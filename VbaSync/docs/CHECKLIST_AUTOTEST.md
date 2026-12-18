@@ -184,3 +184,17 @@ GroupC giờ 12 PASS (GroupA 17 PASS/7 SKIP, GroupB 8 PASS/7 SKIP không đổi)
 | T-G09 | PASS | như T-G08 nhưng ép `GetPid` = 0 (H-10): vẫn dừng được, 3.1 giây, không sót |
 
 Chưa kiểm chứng: lúc `GetPid` = 0 thật, `ResolvePid` có lấy đúng PID thay thế hay không (T-G09 ép cờ ở `GetPid` nên `ResolvePid` tìm tiến trình mới duy nhất rồi đăng ký, đó là đường được chạy; chưa thử trường hợp có Excel của người dùng khởi động cùng lúc). Word và BricsCAD chưa chạy.
+
+## Kết quả chạy nhóm D, chặng 3: đo U-11..U-14, U-16 (VbaSync 1.60.24)
+Script ``test/auto/GroupD.ps1`` (không cần Excel): dựng form ngoài màn hình, đo ``GetGuiResources`` và handle sau GC (3 lần Collect). **6 PASS** sau khi sửa (trước khi sửa: T-U13 và T-U16 FAIL, T-U12b FAIL nay vẫn ghi nhận).
+
+| Mã | Đo được | Kết luận |
+|---|---|---|
+| T-U11 | MessageDialog x300: GDI 43->43, USER 77->77, handle -1; StaleFilesDialog x100 và SettingsForm x100: GDI +0, USER +0, handle -1 | Không rò, không cần sửa |
+| T-U12 | PreviewForm x30: GDI +0, USER +0, handle -11 | Không rò |
+| T-U12b | 3 Preview mở cùng lúc đều ở 208,78 | Chồng khít (vị trí nhớ lần trước). Hành vi mong muốn chưa chốt (chặng 4); đề xuất xếp lệch 32 px khi đã có Preview khác đang mở |
+| T-U13 | trước: 2000 file thật, 100 lần HandleDragOver = 7016 ms (70 ms/lần); sau: lần đầu 126-135 ms, 99 lần lặp ~70 ms tổng (<1 ms/lần) | **Lỗi thật, đã sửa 1.60.24** (cache kết quả DropPlanner theo key). Ảnh hưởng chủ yếu khi kéo hàng nghìn file; kéo 1-2 file không thấy khác biệt |
+| T-U14 | ScanFolder 20000 file: 62-67 ms; SetCard 6-58 ms; thư mục không quyền (deny ACL) và không tồn tại: không ném | Không cần sửa. Quét vẫn trên luồng UI nhưng dưới ngưỡng 300 ms với 20000 file (ổ SSD/cache nóng); ổ mạng chậm chưa đo |
+| T-U16 | dlg đóng ngay sau Shown: MainForm.Visible = False | **Lỗi thật (tái hiện bằng form giả đóng ngay), đã sửa 1.60.24**. Chưa chứng minh được luồng thật của CompareForm có thể đóng đủ nhanh để gặp lỗi, nên mức ảnh hưởng thực tế nhỏ |
+
+Giới hạn của phép đo: chưa kéo thả thật bằng chuột (DragEventArgs dựng tay); ổ mạng chậm và ổ HDD chưa đo; handle .NET đã Dispose trong script nhưng không đo bộ nhớ managed.
