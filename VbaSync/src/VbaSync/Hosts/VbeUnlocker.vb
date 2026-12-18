@@ -74,6 +74,11 @@ Namespace Hosts
                     CloseAllDialogs(pid)
                     Return UnlockResult.InputFailed
                 End If
+                If Not NativeWin.IsForeground(dlg) Then
+                    NativeWin.ClearEdit(dlg, IdPasswordEdit)
+                    CloseAllDialogs(pid)
+                    Return UnlockResult.InputFailed
+                End If
                 NativeWin.PressEnter()
 
                 ' Chờ kết quả: hộp thoại Properties hiện ra (đúng), hoặc hộp báo lỗi (sai), hoặc hộp mật khẩu biến mất
@@ -104,7 +109,13 @@ Namespace Hosts
                 NativeWin.ClearEdit(dlg, IdPasswordEdit)
                 NativeWin.Foreground(dlg)
                 Thread.Sleep(300)
-                If useVirtualKeys Then NativeWin.TypeTextVk(password) Else NativeWin.TypeText(password)
+                ' Phím đi vào cửa sổ đang giữ focus: hộp thoại không phải foreground (người dùng vừa bấm sang chỗ khác) thì không gõ
+                If Not NativeWin.IsForeground(dlg) Then
+                    Thread.Sleep(300)
+                    Continue For
+                End If
+                Dim typed As Boolean = If(useVirtualKeys, NativeWin.TypeTextVk(password, dlg), NativeWin.TypeText(password, dlg))
+                If Not typed Then Continue For
                 Thread.Sleep(200)
                 If NativeWin.EditLength(dlg, IdPasswordEdit) = password.Length Then Return True
             Next

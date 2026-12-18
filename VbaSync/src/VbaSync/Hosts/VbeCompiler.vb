@@ -45,9 +45,17 @@ Namespace Hosts
             Private _stop As Boolean
             Private ReadOnly _thread As Thread
             Public Text As String = ""
+            ''' <summary>Hộp thoại đã có từ trước khi bắt đầu Compile (với BricsCAD là của người dùng): không đọc, không đóng.</summary>
+            Private ReadOnly _existing As New HashSet(Of IntPtr)()
 
             Public Sub New(pid As Integer)
                 _pid = pid
+                Try
+                    For Each d As IntPtr In NativeWin.Dialogs(pid)
+                        _existing.Add(d)
+                    Next
+                Catch
+                End Try
                 _thread = New Thread(AddressOf Run) With {.IsBackground = True}
                 _thread.Start()
             End Sub
@@ -56,6 +64,7 @@ Namespace Hosts
                 Do While Not _stop
                     Try
                         For Each d As IntPtr In NativeWin.Dialogs(_pid)
+                            If _existing.Contains(d) Then Continue For
                             Dim t As String = NativeWin.DialogText(d)
                             If Text.Length = 0 AndAlso t.Length > 0 Then Text = t
                             NativeWin.CloseWindow(d)

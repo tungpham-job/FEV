@@ -213,6 +213,15 @@ Namespace Hosts
             SetForegroundWindow(h)
         End Sub
 
+        <DllImport("user32.dll")>
+        Private Shared Function GetForegroundWindow() As IntPtr
+        End Function
+
+        ''' <summary>True nếu h đang là cửa sổ foreground. Phải kiểm tra trước khi gõ bằng SendInput vì phím đi vào cửa sổ đang giữ focus, kể cả của chương trình khác.</summary>
+        Public Shared Function IsForeground(h As IntPtr) As Boolean
+            Return h <> IntPtr.Zero AndAlso GetForegroundWindow() = h
+        End Function
+
         Public Shared Function EditLength(dlg As IntPtr, ctrlId As Integer) As Integer
             Dim e As IntPtr = FindChild(dlg, ctrlId)
             If e = IntPtr.Zero Then Return -1
@@ -225,18 +234,22 @@ Namespace Hosts
         End Sub
 
         ''' <summary>Gõ từng ký tự bằng SendInput (Unicode) vào cửa sổ đang giữ focus. Excel chỉ chấp nhận phím thật.</summary>
-        Public Shared Sub TypeText(text As String)
+        Public Shared Function TypeText(text As String, Optional mustBeForeground As IntPtr = Nothing) As Boolean
             For Each ch As Char In text
+                ' Mất focus giữa chừng (người dùng bấm sang cửa sổ khác) thì dừng, không để ký tự vào chương trình khác
+                If mustBeForeground <> IntPtr.Zero AndAlso Not IsForeground(mustBeForeground) Then Return False
                 Dim down As INPUT = KeyUnicode(ch, 0UI)
                 Dim up As INPUT = KeyUnicode(ch, KEYEVENTF_KEYUP)
                 SendInput(2UI, New INPUT() {down, up}, Marshal.SizeOf(GetType(INPUT)))
                 Threading.Thread.Sleep(12)
             Next
-        End Sub
+            Return True
+        End Function
 
         ''' <summary>Gõ bằng mã phím ảo (kèm Shift nếu cần), ký tự không có phím thì gõ Unicode. Hộp mật khẩu của VBA IDE trong Word không nhận gói Unicode (đã đo: gõ đúng độ dài nhưng bị báo sai mật khẩu), còn Excel nhận cả hai.</summary>
-        Public Shared Sub TypeTextVk(text As String)
+        Public Shared Function TypeTextVk(text As String, Optional mustBeForeground As IntPtr = Nothing) As Boolean
             For Each ch As Char In text
+                If mustBeForeground <> IntPtr.Zero AndAlso Not IsForeground(mustBeForeground) Then Return False
                 Dim vk As Short = VkKeyScan(ch)
                 If vk = -1 Then
                     Dim d As INPUT = KeyUnicode(ch, 0UI)
@@ -258,7 +271,8 @@ Namespace Hosts
                 End If
                 Threading.Thread.Sleep(30)
             Next
-        End Sub
+            Return True
+        End Function
 
         Private Shared Function KeyVk(vk As UShort, flags As UInteger) As INPUT
             Dim i As New INPUT With {.type = INPUT_KEYBOARD}

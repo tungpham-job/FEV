@@ -744,3 +744,10 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Import bình thường (không đụng file): vẫn thành công, không báo nhầm file bị đổi (Excel, Word, .dvb)
 - [ ] Khóa .vbasync.json (mở chế độ không chia sẻ) khi Import: thông báo nói code đã vào file VBA, chỉ manifest lỗi
 - Máy: chỉ build, chưa chạy thật
+
+## Checklist v1.60.15 (an toàn khi gõ mật khẩu, Compile)
+- [ ] Bản sao Excel khóa project (mật khẩu đã biết): Compare/Export vẫn mở khóa được, không báo nhầm không nhập được; thử cả Word
+- [ ] Trong lúc VbaSync mở khóa, bấm sang Notepad: Notepad không nhận ký tự nào, VbaSync báo không mở khóa được
+- [ ] BricsCAD (bản của test): mở sẵn một hộp thoại, chạy Import/Export có Compile: hộp thoại đó không bị đóng
+- [ ] Compile bằng lỗi thật vẫn báo đúng thông báo lỗi
+- Máy: chỉ build, chưa chạy thật
