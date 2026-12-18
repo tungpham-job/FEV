@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>VbaSync · Mockup: ba nút chọn của SYNC MODE mờ khi không có file</title><style>:root{--bg:#f3f4f2;--ink:#1d2a25;--mut:#6b7a73;--line:#d5dad6;--g:#0f5d46;--gl:#e4f2ec;--al:#fdf1d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Segoe UI","Yu Gothic UI",sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:26px 22px 80px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:24px 0 6px;padding-top:10px;border-top:2px solid var(--g);color:var(--g)}
+p{margin:6px 0}.mut{color:var(--mut)}.sm{font-size:12px;color:var(--mut)}code{background:#eef1ee;padding:0 4px;border-radius:3px;font-size:12.5px}
+.ok{background:var(--gl);border:1px solid #9fd1bd;border-radius:8px;padding:10px 14px;margin:12px 0}
+.note{background:var(--al);border:1px solid #ecd48f;border-radius:8px;padding:10px 14px;margin:12px 0}
+.q{background:#fff;border:1px dashed var(--g);border-radius:8px;padding:10px 14px;margin:10px 0}
+table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line)}
+th{font-size:11.5px;color:var(--mut);text-align:left;padding:5px 10px;background:#f0f3f1}
+td{padding:9px 10px;border-top:1px solid #e7ebe8;vertical-align:middle;white-space:nowrap}
+td.lb{white-space:normal;font-size:13px;width:34%}
+.bt{display:inline-block;padding:4px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:12.5px;margin-right:6px;color:#1d2a25}
+.bt.off{background:#e8ecea;color:#9aa5a0;border-color:#e1e6e3}
+.hl{outline:2px solid #e08a00;outline-offset:1px}
+.rec{background:var(--gl);border:1px solid #9fd1bd;border-radius:10px;padding:0 10px;font-size:12px;margin-left:8px}
+</style></head><body><div class="wrap">
+<h1>SYNC MODE: ba nút chọn mờ khi chưa có file</h1>
+<p class="mut">Hình minh họa bằng HTML, chưa sửa code. Màu nút mờ lấy theo nút mờ của COMPARE MODE (nền xám nhạt, chữ xám). Ô viền cam là chỗ khác so với hiện tại.</p>
+
+<div class="note"><b>Hiện tại:</b> ở SYNC MODE khi chưa chọn file VBA / thư mục, ba nút "Chọn file đã sửa", "Chọn tất cả", "Bỏ chọn" vẫn sáng và bấm được (bấm cũng không làm gì vì danh sách rỗng). COMPARE MODE đã làm mờ đúng như vậy: "Chọn file khác nhau" và "Chọn tất cả" mờ khi chưa có dòng nào khác nhau; "Bỏ chọn" mờ khi chưa có dòng nào được tick; tất cả mờ khi đang so sánh.</div>
+
+<h2>Quy tắc đề xuất (theo COMPARE MODE)</h2>
+<div class="ok"><ul style="margin:4px 0 0 18px;padding:0">
+<li><b>Chọn tất cả:</b> sáng khi danh sách có ít nhất một file chọn được; mờ khi không có file nào.</li>
+<li><b>Chọn file đã sửa:</b> sáng khi có ít nhất một file trạng thái "Đã sửa" <span class="rec">đề xuất</span>. (Cách khác: sáng khi danh sách có file, như Chọn tất cả; xem phần bên dưới.)</li>
+<li><b>Bỏ chọn:</b> sáng khi có ít nhất một file đang được tick.</li>
+<li><b>Đang Export / Import / làm mới:</b> cả ba mờ (giống COMPARE MODE khi đang so sánh).</li>
+</ul></div>
+
+<h2>Các trạng thái (Hiện tại → Đề xuất)</h2>
+<table><tr><th>Tình huống</th><th>Hiện tại</th><th>Đề xuất</th></tr>
+<tr><td class="lb">1. Chưa chọn file VBA / thư mục (như ảnh bạn gửi)</td>
+<td><span class="bt">Chọn file đã sửa</span><span class="bt">Chọn tất cả</span><span class="bt">Bỏ chọn</span></td>
+<td><span class="bt off hl">Chọn file đã sửa</span><span class="bt off hl">Chọn tất cả</span><span class="bt off hl">Bỏ chọn</span></td></tr>
+<tr><td class="lb">2. Đã chọn nhưng danh sách trống (thư mục chưa có file code)</td>
+<td><span class="bt">Chọn file đã sửa</span><span class="bt">Chọn tất cả</span><span class="bt">Bỏ chọn</span></td>
+<td><span class="bt off hl">Chọn file đã sửa</span><span class="bt off hl">Chọn tất cả</span><span class="bt off hl">Bỏ chọn</span></td></tr>
+<tr><td class="lb">3. Có danh sách, có file "Đã sửa", chưa tick</td>
+<td><span class="bt">Chọn file đã sửa</span><span class="bt">Chọn tất cả</span><span class="bt">Bỏ chọn</span></td>
+<td><span class="bt">Chọn file đã sửa</span><span class="bt">Chọn tất cả</span><span class="bt off hl">Bỏ chọn</span></td></tr>
+<tr><td class="lb">4. Có danh sách, không có file "Đã sửa" (chỉ Giống nhau / Mới)</td>
+<td><span class="bt">Chọn file đã sửa</span><span class="bt">Chọn tất cả</span><span class="bt">Bỏ chọn</span></td>
+<td><span class="bt off hl">Chọn file đã sửa</span><span class="bt">Chọn tất cả</span><span class="bt off hl">Bỏ chọn</span></td></tr>
+<tr><td class="lb">5. Có danh sách, đã tick ít nhất một file</td>
+<td><span class="bt">Chọn file đã sửa</span><span class="bt">Chọn tất cả</span><span class="bt">Bỏ chọn</span></td>
+<td><span class="bt">Chọn file đã sửa</span><span class="bt">Chọn tất cả</span><span class="bt">Bỏ chọn</span></td></tr>
+<tr><td class="lb">6. Đang Export / Import / làm mới</td>
+<td><span class="bt">Chọn file đã sửa</span><span class="bt">Chọn tất cả</span><span class="bt">Bỏ chọn</span></td>
+<td><span class="bt off hl">Chọn file đã sửa</span><span class="bt off hl">Chọn tất cả</span><span class="bt off hl">Bỏ chọn</span></td></tr>
+</table>
+
+<div class="note"><b>Một điểm cần bạn chọn:</b> trường hợp 4 (có danh sách nhưng không có file "Đã sửa").<br>
+<b>Cách A (đề xuất):</b> nút "Chọn file đã sửa" mờ, vì bấm cũng không chọn được file nào.<br>
+<b>Cách B:</b> nút vẫn sáng như "Chọn tất cả" (giống COMPARE MODE, nơi "Chọn file khác nhau" sáng khi có dòng khác nhau chứ không đếm riêng).</div>
+
+<div class="ok"><b>Cập nhật khi nào:</b> ngay khi danh sách đổi (chọn file, F5, tick/bỏ tick một file, sau Export/Import). Dùng cùng kiểu mờ nút của COMPARE MODE nên không đổi màu hay kích thước. Chỉ đổi SYNC MODE; COMPARE MODE giữ nguyên.</div>
+<div class="sm">Chưa kiểm chứng: trạng thái mờ khi tone Tối, tiếng Nhật; việc nhận biết "file chọn được" của danh sách Sync sẽ dò lại trong code trước khi làm.</div>
+
+<div class="q"><b>Bạn duyệt:</b> quy tắc như bảng trên, và chọn Cách A hay B cho trường hợp 4.</div>
+</div></body></html>

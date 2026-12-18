@@ -691,3 +691,11 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Đang mở danh sách thả xuống (preset màu, font, cỡ chữ) mà bấm Esc: chỉ đóng danh sách, cửa sổ Setting còn nguyên (chưa kiểm chứng)
 - [ ] Đang gõ trong ô số (số bản backup...) bấm Esc: đóng cửa sổ
 - Máy: gọi ProcessCmdKey bằng script (Esc trả True và DialogResult Cancel, phím khác không bị chặn); chưa thử bấm phím thật
+
+## Checklist v1.60.7 (SYNC MODE: nút chọn nhanh mờ khi không có gì để chọn)
+- [ ] Chưa chọn file VBA/thư mục: Chọn file đã sửa, Chọn tất cả, Bỏ chọn đều mờ
+- [ ] Có danh sách nhưng không có file Đã sửa: Chọn file đã sửa mờ, Chọn tất cả sáng, Bỏ chọn mờ
+- [ ] Có file Đã sửa: cả Chọn file đã sửa và Chọn tất cả sáng; tick một file thì Bỏ chọn sáng, bỏ tick hết thì mờ lại
+- [ ] Đang Export/Import/làm mới: cả ba mờ, xong thì trở lại đúng trạng thái; đổi bộ lọc (Đã sửa, Mới, Xung đột) cập nhật theo file đang hiện
+- [ ] Tone Tối, tiếng Nhật; COMPARE MODE không đổi
+- Máy: dựng MainForm trong script, đặt danh sách giả (Unchanged/Modified), kiểm tra 6 trạng thái đúng; chưa thử bằng thao tác thật hay bộ lọc

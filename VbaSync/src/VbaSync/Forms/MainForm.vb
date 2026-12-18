@@ -1068,6 +1068,7 @@ Namespace Forms
             ' Phím Enter gửi tới cửa sổ này (lúc nhập mật khẩu) sẽ kích hoạt nút đang có focus, ví dụ nút Mở
             If busy Then ActiveControl = _grid
             If busy Then _btnImport.Enabled = False Else UpdateSummary()
+            If busy Then UpdateSelectButtons()
             UpdateCleanButton()
             ShowMessage()
             If Not busy Then EndProgress()
@@ -1802,6 +1803,7 @@ Namespace Forms
             Dim ticked As Integer = _entries.Where(Function(x) x.Checked).Count()
             _btnImport.Text = "Import (" & ticked & ")"
             _btnImport.Enabled = ticked > 0
+            UpdateSelectButtons()
 
             Dim canDiff As Boolean = _current IsNot Nothing AndAlso _current.Status <> FileStatus.Unchanged
             _btnDiff.Enabled = canDiff
@@ -1819,6 +1821,14 @@ Namespace Forms
                 _alertText.Text = Loc.T(String.Join(", ", conflicts.Select(Function(x) x.Name)) &
                                         " đã sửa ở cả hai bên. Hãy so sánh trước khi import")
             End If
+        End Sub
+
+        ''' <summary>Ba nút chọn nhanh mờ khi không có gì để chọn (giống tab Compare): Chọn tất cả cần có file đang hiện; Chọn file đã sửa cần có file Đã sửa đang hiện; Bỏ chọn cần có file đang tick; đang Export/Import thì mờ cả ba.</summary>
+        Private Sub UpdateSelectButtons()
+            If _btnSelAll Is Nothing Then Return
+            _btnSelAll.Enabled = Not _busy AndAlso _entries.Any(Function(x) Matches(x))
+            _btnSelChanged.Enabled = Not _busy AndAlso _entries.Any(Function(x) x.Status = FileStatus.Modified AndAlso Matches(x))
+            _btnSelNone.Enabled = Not _busy AndAlso _entries.Any(Function(x) x.Checked)
         End Sub
 
         Private Sub ApplyCheck(predicate As Func(Of FileEntry, Boolean))
