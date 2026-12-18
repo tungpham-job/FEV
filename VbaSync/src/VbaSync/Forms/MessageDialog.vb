@@ -175,6 +175,12 @@ Namespace Forms
             If keyData = Keys.Enter Then
                 ' Đang gõ ghi chú thì Enter không được chốt hộp thoại
                 If _noteBox IsNot Nothing AndAlso _noteBox.Focused Then Return True
+                ' Tab sang nút "Không" rồi Enter thì chọn nút đang focus, không phải nút mặc định
+                Dim focused As RoundButton = TryCast(ActiveControl, RoundButton)
+                If focused IsNot Nothing Then
+                    focused.PerformClick()
+                    Return True
+                End If
                 DialogResult = _defaultResult
                 Return True
             ElseIf keyData = Keys.Escape Then

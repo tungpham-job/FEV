@@ -289,6 +289,11 @@ Namespace Controls
             MyBase.OnKeyUp(e)
         End Sub
 
+        ''' <summary>Kích hoạt nút như khi bấm (dùng khi form bắt phím Enter ở mức form).</summary>
+        Public Sub PerformClick()
+            If Enabled Then OnClick(EventArgs.Empty)
+        End Sub
+
         Protected Overrides Function IsInputKey(keyData As Keys) As Boolean
             Return keyData = Keys.Enter OrElse MyBase.IsInputKey(keyData)
         End Function

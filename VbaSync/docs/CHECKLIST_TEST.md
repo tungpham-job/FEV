@@ -751,3 +751,11 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] BricsCAD (bản của test): mở sẵn một hộp thoại, chạy Import/Export có Compile: hộp thoại đó không bị đóng
 - [ ] Compile bằng lỗi thật vẫn báo đúng thông báo lỗi
 - Máy: chỉ build, chưa chạy thật
+
+## Checklist v1.60.16 (giao diện)
+- [ ] Sync: bấm Export/Import, trong lúc chạy bấm tick ô trong bảng: ô tick không đổi, nút Import vẫn mờ
+- [ ] Hộp thoại Xác nhận import: Tab sang nút Không rồi Enter: ra Không (hủy); Enter ngay khi mở: vẫn ra nút mặc định; Esc: hủy
+- [ ] Hộp thoại có ô Ghi chú: Enter trong ô ghi chú không chốt hộp thoại
+- [ ] Bảng Sync: bấm tiêu đề Dòng: 9 đứng trước 10 và 100, cả hai chiều
+- [ ] Xuất báo cáo vào thư mục không có quyền ghi: có thông báo lỗi, chuột về bình thường
+- Máy: chỉ build, chưa xem trên cửa sổ thật

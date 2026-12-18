@@ -592,6 +592,16 @@ Namespace Forms
                     End If
                 End Sub
             AddHandler _grid.CellValueChanged, AddressOf OnGridCellValueChanged
+            ' Cột Dòng là số: sắp theo số, không theo chuỗi ("10" không đứng trước "9")
+            AddHandler _grid.SortCompare,
+                Sub(s, ev)
+                    If ev.Column.Index <> 5 Then Return
+                    Dim a, b As Integer
+                    Integer.TryParse(Convert.ToString(ev.CellValue1), a)
+                    Integer.TryParse(Convert.ToString(ev.CellValue2), b)
+                    ev.SortResult = a.CompareTo(b)
+                    ev.Handled = True
+                End Sub
             AddHandler _grid.CellMouseDown, AddressOf OnGridRightClick
             ' Phím Space tick/bỏ tick dòng đang chọn từ bất kỳ cột nào (ở cột Chọn, ô tick tự xử lý)
             AddHandler _grid.KeyDown,
@@ -1913,8 +1923,14 @@ Namespace Forms
                 SetMessage(err, True)
                 Return
             End If
-            Dim saved As String = ReportSaver.Save(Me, Path.GetFileNameWithoutExtension(_filePath), html)
-            If saved IsNot Nothing Then SetMessage("Đã xuất báo cáo: " & saved)
+            Try
+                Dim saved As String = ReportSaver.Save(Me, Path.GetFileNameWithoutExtension(_filePath), html)
+                If saved IsNot Nothing Then SetMessage("Đã xuất báo cáo: " & saved)
+            Catch ex As Exception
+                AppData.Log(ex.ToString())
+                SetMessage("Xuất báo cáo thất bại", True)
+                MessageDialog.Show(Me, "Không lưu được báo cáo:" & vbCrLf & ex.Message, "Xuất báo cáo", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            End Try
         End Sub
 
         Private Sub OpenCompare()
@@ -2101,6 +2117,16 @@ Namespace Forms
             If _rebuilding OrElse e.RowIndex < 0 OrElse e.ColumnIndex <> 0 Then Return
             Dim en As FileEntry = TryCast(_grid.Rows(e.RowIndex).Tag, FileEntry)
             If en Is Nothing Then Return
+            If _busy Then
+                ' Đang Export/Import: không đổi lựa chọn (nút Import không được sáng lại), trả ô tick về giá trị cũ
+                _rebuilding = True
+                Try
+                    _grid.Rows(e.RowIndex).Cells(0).Value = en.Checked
+                Finally
+                    _rebuilding = False
+                End Try
+                Return
+            End If
             en.Checked = CBool(_grid.Rows(e.RowIndex).Cells(0).Value)
             UpdateSummary()
         End Sub
