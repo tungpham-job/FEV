@@ -699,3 +699,9 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Đang Export/Import/làm mới: cả ba mờ, xong thì trở lại đúng trạng thái; đổi bộ lọc (Đã sửa, Mới, Xung đột) cập nhật theo file đang hiện
 - [ ] Tone Tối, tiếng Nhật; COMPARE MODE không đổi
 - Máy: dựng MainForm trong script, đặt danh sách giả (Unchanged/Modified), kiểm tra 6 trạng thái đúng; chưa thử bằng thao tác thật hay bộ lọc
+
+## Checklist v1.60.8 (nút So sánh xám khi chưa đủ hai file)
+- [ ] COMPARE MODE chưa chọn file A hoặc B: nút So sánh (F5) màu xám, chữ đậm, giống nút Export của SYNC MODE khi chưa có file
+- [ ] Chọn đủ hai file: nút So sánh trở lại xanh; đang so sánh nút mờ nhưng vẫn xanh
+- [ ] Tone Tối, tiếng Nhật
+- Máy: kiểm Kind và Enabled ở ba trạng thái (không file, đủ hai file, chỉ file A) và chụp nút; chưa xem trong cửa sổ thật

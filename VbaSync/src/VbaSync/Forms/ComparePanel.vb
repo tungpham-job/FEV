@@ -567,7 +567,10 @@ Namespace Forms
             _btnChangeA.Enabled = Not _busy
             _btnChangeB.Enabled = Not _busy
             _btnSwap.Enabled = Not _busy AndAlso (_fileA.Length > 0 OrElse _fileB.Length > 0)
-            _btnRun.Enabled = Not _busy AndAlso _fileA.Length > 0 AndAlso _fileB.Length > 0 AndAlso _opts.HasTarget(CompareService.KindOf(_fileA))
+            Dim canPair As Boolean = _fileA.Length > 0 AndAlso _fileB.Length > 0 AndAlso _opts.HasTarget(CompareService.KindOf(_fileA))
+            _btnRun.Enabled = Not _busy AndAlso canPair
+            ' Chưa đủ hai file: nút So sánh về tông xám (chữ vẫn đậm) như nút Export của tab Sync khi chưa có file
+            _btnRun.Kind = If(canPair, ButtonKind.Dark, ButtonKind.Normal)
             If _btnOpts IsNot Nothing Then _btnOpts.Enabled = Not _busy
             Dim hasRows As Boolean = Not _busy AndAlso _items.Any(Function(x) x.Status <> CmpStatus.Same)
             _btnSelDiff.Enabled = hasRows

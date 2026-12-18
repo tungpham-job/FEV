@@ -297,3 +297,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - **1.60.6** Cửa sổ Setting: phím Esc đóng cửa sổ như bấm Hủy (không lưu), SettingsForm.ProcessCmdKey. Chưa kiểm chứng: Esc khi đang mở danh sách thả xuống của DropBox.
 
 - **1.60.7** SYNC MODE: ba nút chọn nhanh (Chọn file đã sửa, Chọn tất cả, Bỏ chọn) mờ khi không có gì để chọn, như COMPARE MODE (mockup docs/mockup/Sync_NutChon_TrangThai.html, cách A). MainForm.UpdateSelectButtons (gọi từ UpdateSummary và SetBusy): Chọn tất cả cần có file đang hiện; Chọn file đã sửa cần có file Đã sửa đang hiện; Bỏ chọn cần có file đang tick; đang xử lý thì mờ cả ba. Đã thử 6 trạng thái bằng script; chưa thử thao tác thật.
+
+- **1.60.8** COMPARE MODE: nút So sánh (F5) về tông xám (chữ vẫn đậm) khi chưa đủ hai file hoặc không có đối tượng áp dụng, giống nút Export của SYNC MODE khi chưa có file; đủ điều kiện thì xanh như cũ (ComparePanel.UpdateButtons).
