@@ -301,3 +301,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - **1.60.8** COMPARE MODE: nút So sánh (F5) về tông xám (chữ vẫn đậm) khi chưa đủ hai file hoặc không có đối tượng áp dụng, giống nút Export của SYNC MODE khi chưa có file; đủ điều kiện thì xanh như cũ (ComparePanel.UpdateButtons).
 
 - **1.60.9** (1) SYNC MODE: thông báo khi chưa chọn file đổi từ "Chưa chọn file VBA" (đỏ) thành "Hãy chọn file VBA" (xanh lá). (2) Nút Khôi phục backup mờ khi chưa chọn file VBA (MainForm.ApplyKind, SetBusy). (3) COMPARE MODE: khối lọc Tất cả / Khác nhau / Chỉ A / Chỉ B khi mới mở (chưa có kết quả) trước đây sáng cả bốn vì chưa cập nhật trạng thái; nay ComparePanel.New gọi RefreshGrid nên ba nút mờ theo số lượng 0, Tất cả ở trạng thái đang chọn, giống SYNC MODE.
+
+- **1.60.10** Đánh số lại phiên bản theo yêu cầu, không đổi chức năng so với 1.60.9.

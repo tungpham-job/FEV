@@ -712,3 +712,6 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] COMPARE MODE vừa mở, chưa có kết quả: Khác nhau, Chỉ A, Chỉ B mờ; Tất cả sáng ở trạng thái đang chọn (giống SYNC MODE); có kết quả thì sáng theo số lượng
 - [ ] Bấm Xóa chọn rồi quay lại: các nút lọc Compare mờ lại; tone Tối, tiếng Nhật
 - Máy: dựng MainForm trong script, kiểm thông báo, nút Khôi phục (không file, có file, đang xử lý) và bốn nút lọc Compare; chưa xem trong cửa sổ thật
+
+## Checklist v1.60.10 (chỉ tăng số phiên bản)
+- [ ] Hộp thoại giới thiệu/Check for Update hiện 1.60.10; chức năng giữ nguyên như 1.60.9
