@@ -227,7 +227,10 @@ Namespace Controls
                                           TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding Or
                                           TextFormatFlags.EndEllipsis)
                 Else
-                    Dim wSym As Integer = MeasureText(_symbol, SymbolFont())
+                    Dim wSym As Integer
+                    Using sf0 As Font = SymbolFont()
+                        wSym = MeasureText(_symbol, sf0)
+                    End Using
                     Dim wTxt As Integer = MeasureText(ShownText(), f)
                     Dim gap As Integer = If(Text.Length > 0, SymbolGap, 0)
                     Dim x As Integer = (Width - (wSym + gap + wTxt)) \ 2

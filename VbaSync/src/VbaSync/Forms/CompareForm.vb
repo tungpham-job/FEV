@@ -1163,8 +1163,14 @@ Namespace Forms
                 If Not File.Exists(newPath) Then rf.StatusNote = "Không có file"
             End If
             Dim html As String = ReportBuilder.Build(info, New List(Of ReportFile) From {rf})
-            Dim saved As String = ReportSaver.Save(Me, IO.Path.GetFileNameWithoutExtension(en.Name), html)
-            If saved IsNot Nothing Then SetMessage("Đã xuất báo cáo: " & saved)
+            Try
+                Dim saved As String = ReportSaver.Save(Me, IO.Path.GetFileNameWithoutExtension(en.Name), html)
+                If saved IsNot Nothing Then SetMessage("Đã xuất báo cáo: " & saved)
+            Catch ex As Exception
+                AppData.Log(ex.ToString())
+                SetMessage("Xuất báo cáo thất bại", True)
+                MessageDialog.Show(Me, "Không lưu được báo cáo:" & vbCrLf & ex.Message, "Xuất báo cáo", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            End Try
         End Sub
 
         Private Sub OpenNewFile()

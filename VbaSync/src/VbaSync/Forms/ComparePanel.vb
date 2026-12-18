@@ -1200,9 +1200,16 @@ Namespace Forms
             Finally
                 Cursor = Cursors.Default
             End Try
+            If html Is Nothing Then Return
             Dim baseName As String = If(CompareService.IsDir(_fileA), IO.Path.GetFileName(_fileA), IO.Path.GetFileNameWithoutExtension(_fileA))
-            Dim saved As String = ReportSaver.Save(FindForm(), baseName, html)
-            If saved IsNot Nothing Then SetMessage("Đã xuất báo cáo: " & saved)
+            Try
+                Dim saved As String = ReportSaver.Save(FindForm(), baseName, html)
+                If saved IsNot Nothing Then SetMessage("Đã xuất báo cáo: " & saved)
+            Catch ex As Exception
+                AppData.Log(ex.ToString())
+                SetMessage("Xuất báo cáo thất bại", True)
+                MessageDialog.Show(FindForm(), "Không lưu được báo cáo:" & vbCrLf & ex.Message, "Xuất báo cáo", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            End Try
         End Sub
         Private Sub OpenDiff()
             If _busy OrElse _current Is Nothing OrElse _current.Status = CmpStatus.Same Then Return

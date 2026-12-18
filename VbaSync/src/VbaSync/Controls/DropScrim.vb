@@ -35,7 +35,10 @@ Namespace Controls
                     r.Exclude(path)
                 End Using
             Next
+            Dim old As Region = Region
             Region = r
+            ' Mỗi lần kéo file tạo Region mới: giải phóng Region cũ để không rò GDI
+            If old IsNot Nothing Then old.Dispose()
         End Sub
 
         Public Sub ReleaseImage()
