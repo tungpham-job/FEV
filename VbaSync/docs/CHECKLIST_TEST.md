@@ -780,3 +780,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 ## Checklist v1.60.20 (Find)
 - [ ] Compare: Ctrl+F, gõ chuỗi không có: hiện Không tìm thấy đỏ; gõ lại chuỗi có kết quả hoặc xóa ô: dòng đỏ biến mất
 - Máy: chỉ build
+
+## Checklist v1.60.21 (tắt máy khi đang bận)
+- [ ] Đang Import chậm, bấm nút đóng cửa sổ: vẫn bị chặn, có thông báo như cũ
+- [ ] Đang Import/Compare, Windows Đăng xuất hoặc Tắt máy: VbaSync không hiện cảnh báo chặn tắt máy; sau khi đăng nhập lại, file VBA mở được, không còn EXCEL.EXE mồ côi
+- Máy: chỉ build, chưa thử đăng xuất

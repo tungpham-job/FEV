@@ -704,7 +704,7 @@ Namespace Forms
         Public Property PositionRestored As Boolean
 
         Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
-            If _busy Then
+            If _busy AndAlso e.CloseReason <> CloseReason.WindowsShutDown Then
                 e.Cancel = True
                 SetMessage("Đang đọc file VBA, vui lòng đợi xong rồi đóng", True)
                 Return

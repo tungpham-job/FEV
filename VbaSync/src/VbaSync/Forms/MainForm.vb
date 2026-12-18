@@ -1714,7 +1714,8 @@ Namespace Forms
         End Sub
 
         Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
-            If _busy OrElse _comparePanel.IsBusy Then
+            ' Windows tắt máy/đăng xuất thì không chặn: chặn chỉ khiến Windows hiện "chương trình đang ngăn tắt máy"
+            If (_busy OrElse _comparePanel.IsBusy) AndAlso e.CloseReason <> CloseReason.WindowsShutDown Then
                 e.Cancel = True
                 SetMessage("Đang xử lý, vui lòng đợi xong rồi đóng", True)
             Else
