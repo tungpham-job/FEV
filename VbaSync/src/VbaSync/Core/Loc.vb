@@ -1112,6 +1112,8 @@ Namespace Core
             Add("Chưa compile", "未コンパイル")
             Add("Đã hủy import vì compile có lỗi, file VBA chưa bị thay đổi", "コンパイルエラーのためインポートを中止しました。VBAファイルは未変更")
             Add("Project VBA có {0} Reference bị thiếu (MISSING)", "VBAプロジェクトに参照不足（MISSING）が {0} 件あります")
+            Add("Không dùng được", "使用できません")
+            Add("nhóm này chưa có kiểu này", "このグループには未対応の表示です")
             Add("Sao chép ô", "セルをコピー")
             Add("Sao chép dòng", "行をコピー")
             Add("Sao chép cả bảng", "表全体をコピー")

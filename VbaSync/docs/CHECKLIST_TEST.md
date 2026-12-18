@@ -646,3 +646,10 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Preview Sheet không còn checkbox Ẩn phần giống nhau; Chỉ khác biệt ẩn sheet giống nhau
 - [ ] Word (Nội dung chính, Bình luận, Hình) và .dvb: bộ chọn sát phải như cũ
 - Máy: Excel Ô (có/không Định dạng, rộng 1240 và 1040, có zoom), Word Nội dung chính. Chưa thử DPI 125 đến 150 phần trăm, tiếng Nhật, UserForm/.dvb thật
+
+## Checklist v1.59.2 (nút khóa của bộ chọn kiểu xem)
+- [ ] Ô kèm Định dạng (Hợp nhất và Chỉ khác biệt bị khóa): hai nút nền sọc chéo, chữ thường xám; A | B đậm
+- [ ] Rê chuột lên nút khóa: con trỏ thường, không đổi nền, tooltip Không dùng được: ...; rê lên nút bấm được: bàn tay và nền xanh nhạt
+- [ ] Tone Tối và tiếng Nhật: nút bấm được đậm, nút khóa sọc rõ, chữ không bị cắt
+- [ ] Cửa sổ 1040 px: thanh trên vẫn gọn (checkbox xuống dòng nếu thiếu chỗ)
+- Máy: dựng riêng bộ chọn 6 tình huống ở Sáng, Tối, tiếng Việt, tiếng Nhật (ảnh chụp đúng); chưa thử trong cửa sổ Preview thật

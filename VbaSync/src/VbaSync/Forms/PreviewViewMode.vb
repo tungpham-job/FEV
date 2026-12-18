@@ -24,6 +24,7 @@ Namespace Forms
         Private ReadOnly _tip As New ToolTip()
         Private _sel As Integer
         Private _hover As Integer = -1
+        Private ReadOnly _bold As Font
 
         ''' <summary>Người dùng chọn một kiểu khác (không bắn khi đặt SelectedIndex bằng mã).</summary>
         Public Event Changed As EventHandler
@@ -31,12 +32,13 @@ Namespace Forms
         Public Sub New()
             SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or ControlStyles.SupportsTransparentBackColor, True)
             BackColor = Color.Transparent
-            Cursor = Cursors.Hand
             Font = New Font(Loc.FontName, 9.0F)
+            _bold = New Font(Font, FontStyle.Bold)
             _w = New Integer(2) {}
             Dim total As Integer = 0
             For i As Integer = 0 To 2
-                _w(i) = TextRenderer.MeasureText(Loc.T(_items(i)), Font).Width + 22
+                ' Đo bằng chữ đậm (nút bấm được và nút đang chọn dùng chữ đậm) để bề rộng không đổi khi bật/khóa nút
+                _w(i) = TextRenderer.MeasureText(Loc.T(_items(i)), _bold).Width + 22
                 total += _w(i)
             Next
             Size = New Size(total + 2, 26)
@@ -88,12 +90,15 @@ Namespace Forms
             Dim h As Integer = SegAt(e.X)
             If h <> _hover Then
                 _hover = h
+                ' Bàn tay chỉ trên nút bấm được; nút khóa dùng con trỏ thường (v1.59.2)
+                Cursor = If(h >= 0 AndAlso _enabled(h), Cursors.Hand, Cursors.Default)
                 Invalidate()
                 If h >= 0 Then _tip.SetToolTip(Me, TipOf(h))
             End If
         End Sub
 
         Private Function TipOf(i As Integer) As String
+            If Not _enabled(i) Then Return Loc.T("Không dùng được") & ": " & If(_tips(i).Length > 0, _tips(i), Loc.T("nhóm này chưa có kiểu này"))
             If _tips(i).Length > 0 Then Return _tips(i)
             Select Case i
                 Case 0 : Return Loc.T("A | B: hai khung đủ nội dung, giống nhau và khác nhau")
@@ -137,6 +142,7 @@ Namespace Forms
             For i As Integer = 0 To 2
                 Dim r As New Rectangle(x + 1, 2, _w(i) - 2, Height - 5)
                 Dim fore As Color
+                Dim fnt As Font = _bold
                 If i = _sel Then
                     Using path As GraphicsPath = Palette.RoundRect(r, r.Height \ 2)
                         Using b As New SolidBrush(selBack)
@@ -145,7 +151,16 @@ Namespace Forms
                     End Using
                     fore = Color.White
                 ElseIf Not _enabled(i) Then
-                    fore = Palette.DisabledFore
+                    ' Nút khóa: nền sọc chéo đậm, chữ thường xám (v1.59.2)
+                    Dim hBack As Color = If(Palette.IsDark, Color.FromArgb(&H26, &H30, &H2C), Color.FromArgb(&HEC, &HEF, &HF0))
+                    Dim hLine As Color = If(Palette.IsDark, Color.FromArgb(&H46, &H54, &H4D), Color.FromArgb(&HC3, &HCB, &HC6))
+                    Using path As GraphicsPath = Palette.RoundRect(r, r.Height \ 2)
+                        Using hb As New HatchBrush(HatchStyle.WideUpwardDiagonal, hLine, hBack)
+                            g.FillPath(hb, path)
+                        End Using
+                    End Using
+                    fore = If(Palette.IsDark, Color.FromArgb(&H8A, &H97, &H8F), Color.FromArgb(&H7D, &H89, &H83))
+                    fnt = Font
                 Else
                     If i = _hover Then
                         Using path As GraphicsPath = Palette.RoundRect(r, r.Height \ 2)
@@ -156,13 +171,16 @@ Namespace Forms
                     End If
                     fore = accent
                 End If
-                TextRenderer.DrawText(g, Loc.T(_items(i)), Font, r, fore, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine)
+                TextRenderer.DrawText(g, Loc.T(_items(i)), fnt, r, fore, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine)
                 x += _w(i)
             Next
         End Sub
 
         Protected Overrides Sub Dispose(disposing As Boolean)
-            If disposing Then _tip.Dispose()
+            If disposing Then
+                _tip.Dispose()
+                _bold.Dispose()
+            End If
             MyBase.Dispose(disposing)
         End Sub
     End Class
