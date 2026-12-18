@@ -360,13 +360,27 @@ Test 'T-C07' 'Loc.T chế độ Nhật: 8 luồng gọi song song không ném l�
 
 # ===== Chưa viết được =====
 Test 'T-C09' '(nhóm B) .frx sửa riêng' { 'SKIP: thuộc nhóm B' }
+# ===== T-H17: KillIfSame không dừng tiến trình khác giờ bắt đầu / khác tên =====
+Test 'T-H17' 'KillIfSame: sai giờ bắt đầu hoặc sai tên thì không kill, đúng thì kill' {
+    $proc = Start-Process powershell -ArgumentList '-NoProfile', '-Command', 'Start-Sleep 60' -WindowStyle Hidden -PassThru   # chỉ dừng tiến trình này, theo PID
+    try {
+        Start-Sleep -Milliseconds 800
+        $started = $proc.StartTime
+        $r1 = (Val (Call 'CancelSource' 'KillIfSame' @($proc, 'powershell', $started.AddSeconds(5))))
+        $proc.Refresh(); if ($r1 -or $proc.HasExited) { return 'kill dù giờ bắt đầu khác' }
+        $r2 = (Val (Call 'CancelSource' 'KillIfSame' @($proc, 'EXCEL', $started)))
+        $proc.Refresh(); if ($r2 -or $proc.HasExited) { return 'kill dù tên khác' }
+        $r3 = (Val (Call 'CancelSource' 'KillIfSame' @($proc, 'powershell', $started)))
+        $proc.WaitForExit(3000) | Out-Null
+        if (-not $r3 -or -not $proc.HasExited) { return 'không kill khi đúng tên và giờ bắt đầu' }
+    } finally { if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force } }
+}
 foreach ($x in @(
     @('T-C16', 'Chuỗi nén .frx tiếng Nhật', 'cần dựng file compound (CFB) nhị phân; làm riêng cùng FrxLayout'),
     @('T-C17', 'CFB có FAT vòng', 'cần dựng file compound (CFB) nhị phân'),
     @('T-C20', 'AlignRows hàng khóa rỗng', 'cần định nghĩa hành vi mong muốn (cảnh báo hay không ghép) trước khi viết assert'),
     @('T-C22', 'BackupSummary tên 2 dấu cách', 'chưa xem kiểu BackupMeta; viết cùng nhóm B (Backup)'),
     @('T-C24', 'ReportBuilder song song', 'chưa có chữ ký Build ổn định để gọi; cần đọc thêm'),
-    @('T-H17', 'KillIfSame', 'hàm này chưa tồn tại trong code (cần sửa code để có điểm test)'),
     @('T-H22', 'ProgressTracker Feed', 'cần trích chuỗi thật host phát; viết cùng nhóm C')
 )) { $id = $x[0]; $nm = $x[1]; $why = $x[2]; Test $id $nm ([scriptblock]::Create("'SKIP: $why'")) }
 

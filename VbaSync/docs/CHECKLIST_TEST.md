@@ -785,3 +785,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Đang Import chậm, bấm nút đóng cửa sổ: vẫn bị chặn, có thông báo như cũ
 - [ ] Đang Import/Compare, Windows Đăng xuất hoặc Tắt máy: VbaSync không hiện cảnh báo chặn tắt máy; sau khi đăng nhập lại, file VBA mở được, không còn EXCEL.EXE mồ côi
 - Máy: chỉ build, chưa thử đăng xuất
+
+## Checklist v1.60.22 (dừng tiến trình đúng)
+- [ ] Export/Import/Compare với Excel và Word bình thường: không còn EXCEL.EXE/WINWORD.EXE do VbaSync mở sau khi xong
+- [ ] Excel/Word của bạn đang mở sẵn: không bị đóng
+- Máy: GroupA T-H17 PASS; chưa thử với Excel/Word thật

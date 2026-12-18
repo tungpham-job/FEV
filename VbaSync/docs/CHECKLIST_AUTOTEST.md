@@ -149,3 +149,6 @@ Script `test/auto/GroupB.ps1` (không cần Office, chạy trong thư mục tạ
 Lưu ý: T-H03 và T-H04 phải chờ 1,1 giây giữa các lần Create (script đã có) vì tên thư mục backup theo giây.
 ### Sau 1.60.13
 Nhóm B: PASS 8, FAIL 0, SKIP 7. Đã sửa T-H03, T-H04, T-H05, T-H05b, T-H06, T-H12. Script T-H05 cũng được sửa (đếm List bị bọc mảng nên báo thừa 1 bản).
+
+### Sau 1.60.22
+Nhóm A: PASS 17, SKIP 7. T-H17 đã viết và PASS (tiến trình powershell do test mở).

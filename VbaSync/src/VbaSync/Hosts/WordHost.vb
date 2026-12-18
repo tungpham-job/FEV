@@ -409,14 +409,15 @@ Namespace Hosts
             GC.WaitForPendingFinalizers()
             GC.Collect()
 
+            Dim started As DateTime = CancelSource.StartOf(pid)
             CancelSource.UnregisterPid(pid)
-            ' Chỉ đụng tới đúng tiến trình Word do tool tạo (Word thoát chậm khoảng 2,6 giây sau Quit, đã đo)
+            ' Chỉ đụng tới đúng tiến trình Word do tool tạo (Word thoát chậm khoảng 2,6 giây sau Quit, đã đo); kiểm tên và giờ bắt đầu, phòng PID bị dùng lại
             If pid > 0 Then
                 Try
                     Dim p As Process = Process.GetProcessById(pid)
-                    If Not p.WaitForExit(8000) Then
+                    If CancelSource.IsSame(p, "WINWORD", started) AndAlso Not p.WaitForExit(8000) Then
                         Core.AppData.Log("WINWORD.EXE (PID " & pid & ") did not exit by itself, forced close")
-                        p.Kill()
+                        CancelSource.KillIfSame(p, "WINWORD", started)
                     End If
                 Catch
                 End Try

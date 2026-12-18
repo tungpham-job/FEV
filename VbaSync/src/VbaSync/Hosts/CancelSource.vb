@@ -64,6 +64,33 @@
             End SyncLock
         End Sub
 
+        ''' <summary>Giờ bắt đầu đã ghi nhận của tiến trình pid (MinValue nếu chưa đăng ký).</summary>
+        Public Shared Function StartOf(pid As Integer) As DateTime
+            Dim c As CancelSource = _current
+            If c Is Nothing Then Return DateTime.MinValue
+            SyncLock c._lock
+                Dim t As Tracked = c._tracked.FirstOrDefault(Function(x) x.Pid = pid)
+                Return If(t Is Nothing, DateTime.MinValue, t.Started)
+            End SyncLock
+        End Function
+
+        ''' <summary>True nếu p đúng là tiến trình tên name, và (khi started có giá trị) đúng giờ bắt đầu đó: PID bị dùng lại thì không khớp.</summary>
+        Public Shared Function IsSame(p As Process, name As String, started As DateTime) As Boolean
+            Try
+                If Not String.Equals(p.ProcessName, name, StringComparison.OrdinalIgnoreCase) Then Return False
+                Return started = DateTime.MinValue OrElse p.StartTime = started
+            Catch
+                Return False
+            End Try
+        End Function
+
+        ''' <summary>Dừng p chỉ khi đúng tiến trình đã ghi nhận (IsSame). Trả về True nếu đã dừng.</summary>
+        Public Shared Function KillIfSame(p As Process, name As String, started As DateTime) As Boolean
+            If Not IsSame(p, name, started) Then Return False
+            p.Kill()
+            Return True
+        End Function
+
         Public Shared Sub UnregisterPid(pid As Integer)
             Dim c As CancelSource = _current
             If c Is Nothing Then Return

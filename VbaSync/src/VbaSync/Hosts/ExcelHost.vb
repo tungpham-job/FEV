@@ -442,14 +442,15 @@ Namespace Hosts
             GC.WaitForPendingFinalizers()
             GC.Collect()
 
+            Dim started As DateTime = CancelSource.StartOf(pid)
             CancelSource.UnregisterPid(pid)
-            ' Chỉ đụng tới đúng tiến trình Excel do tool tạo
+            ' Chỉ đụng tới đúng tiến trình Excel do tool tạo (kiểm tên và giờ bắt đầu, phòng PID bị dùng lại)
             If pid > 0 Then
                 Try
                     Dim p As Process = Process.GetProcessById(pid)
-                    If Not p.WaitForExit(8000) Then
+                    If CancelSource.IsSame(p, "EXCEL", started) AndAlso Not p.WaitForExit(8000) Then
                         Core.AppData.Log("EXCEL.EXE (PID " & pid & ") did not exit by itself, forced close")
-                        p.Kill()
+                        CancelSource.KillIfSame(p, "EXCEL", started)
                     End If
                 Catch
                 End Try
