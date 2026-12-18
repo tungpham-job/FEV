@@ -289,3 +289,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - **1.60.2** Tùy chọn so sánh Excel: chú thích ô Vị trí hàng bỏ chữ "các" ("...không làm lệch hàng khác"); ô Cột khóa và nhãn bên dưới dời sát lên dòng chú thích.
 
 - **1.60.3** Tùy chọn so sánh Excel: chú thích của Cột khóa chuyển lên cùng hàng với ô chọn cột, nằm bên phải (mockup docs/mockup/Compare_CotKhoa_KhoangCach.html, phương án 2); sửa lỗi chú thích đè lên ô chọn ở 1.60.2.
+
+- **1.60.4** Tùy chọn so sánh: các ô tick, chú thích và hàng Cột khóa trong khung Bỏ qua thụt vào 20 px so với nhãn "Áp dụng cho ..." (mockup docs/mockup/Compare_BoQua_Thut.html), mọi loại file. Chú thích dài của Vị trí hàng có thể xuống hai dòng.

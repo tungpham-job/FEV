@@ -675,3 +675,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 ## Checklist v1.60.3 (Cột khóa cùng hàng với chú thích)
 - [ ] Ô Cột khóa và chú thích "Cột dùng để nhận ra..." cùng một hàng, chú thích bên phải ô chọn, không đè lên nhau
 - Máy: chụp hộp thoại Excel (tiếng Việt và tiếng Nhật); chưa xem trong cửa sổ thật
+
+## Checklist v1.60.4 (thụt lề trong khung Bỏ qua)
+- [ ] Các ô tick, chú thích và hàng Cột khóa trong khung Bỏ qua thụt 20 px so với nhãn "Áp dụng cho ..." (Excel, Word, CAD, Text)
+- [ ] Chú thích dài của Vị trí hàng xuống hai dòng khi hết chỗ, không bị cắt; tiếng Nhật, tone Tối
+- Máy: chụp hộp thoại Excel và Word; chưa xem trong cửa sổ thật

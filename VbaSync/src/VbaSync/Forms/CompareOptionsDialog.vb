@@ -12,6 +12,8 @@ Namespace Forms
         Private Const W As Integer = 720
         ' Cột trái của khung Đối tượng là tên nhóm; ô tick và chú thích nằm lùi vào GroupIndent
         Private Const GroupIndent As Integer = 150
+        ' Các ô tick trong khung Bỏ qua thụt vào so với nhãn "Áp dụng cho ..."
+        Private Const IgnoreIndent As Integer = 20
         Private ReadOnly _kind As CompareKind
         Private ReadOnly _code As CheckBox
         Private ReadOnly _layout As CheckBox
@@ -108,18 +110,18 @@ Namespace Forms
 
             BeginFrame("Bỏ qua khi so sánh", Nothing)
             AddSubHead(If(kind = CompareKind.Excel, "Áp dụng cho Code, Giao diện, file text", If(kind = CompareKind.Text, "Áp dụng cho file text", "Áp dụng cho Code, Giao diện")), False)
-            _space = AddCheck("Khoảng trắng đầu/cuối dòng", Nothing, 0)
-            _case = AddCheck("Khác biệt hoa/thường", Nothing, 0)
-            _blank = AddCheck("Dòng trống", Nothing, 0)
-            _comment = AddCheck("Dòng chú thích, comment", Nothing, 0)
+            _space = AddCheck("Khoảng trắng đầu/cuối dòng", Nothing, IgnoreIndent)
+            _case = AddCheck("Khác biệt hoa/thường", Nothing, IgnoreIndent)
+            _blank = AddCheck("Dòng trống", Nothing, IgnoreIndent)
+            _comment = AddCheck("Dòng chú thích, comment", Nothing, IgnoreIndent)
             If kind = CompareKind.Excel Then
                 _grpY = _y
                 _grpFrom = _frame.Controls.Count
                 AddSubHead("Áp dụng cho Nội dung workbook", True)
-                _rowPos = AddCheck("Vị trí hàng", "So hàng theo nội dung, không theo số hàng. Chèn, xóa hay đổi chỗ hàng xem như không làm lệch hàng khác", 0)
+                _rowPos = AddCheck("Vị trí hàng", "So hàng theo nội dung, không theo số hàng. Chèn, xóa hay đổi chỗ hàng xem như không làm lệch hàng khác", IgnoreIndent)
                 Dim host As Control = _frame
                 _rowKeyLbl = New Label() With {
-                    .Text = Loc.T("Cột khóa") & ":", .AutoSize = True, .Location = New Point(14 + 21, _y + 3), .BackColor = Palette.Surface,
+                    .Text = Loc.T("Cột khóa") & ":", .AutoSize = True, .Location = New Point(14 + IgnoreIndent + 21, _y + 3), .BackColor = Palette.Surface,
                     .ForeColor = Palette.Ink, .Font = New Font(Loc.FontName, 9.75F)}
                 host.Controls.Add(_rowKeyLbl)
                 _rowKey = New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList, .Width = 64, .Font = New Font(Loc.FontName, 9.75F)}
