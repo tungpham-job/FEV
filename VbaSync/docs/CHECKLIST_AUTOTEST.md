@@ -331,3 +331,19 @@ Ghi chú: code VBA được đọc bằng cách mở chỉ đọc trực tiếp 
 Chuột thật (script hỗ trợ): Export .xls (19 component, ~4 giây), sửa ngoài + Làm mới + Import bị chặn bằng thông báo, Khôi phục bị chặn; chọn .doc bằng hộp thoại (bộ lọc mới), chọn thư mục Mặc định, Export 14 component (~9 giây); sửa ngoài + Import .doc bị chặn; hash .xls/.doc gốc không đổi, không sinh .xlsm/.docm.
 
 Lưu ý phát hiện khi viết nhóm I: cách viết `Dir-Hashes (Val (Call ...))[0]` trong GroupH T-H02 làm so sánh hai thư mục có thể rỗng (kết quả "giống nhau" không đáng tin); nhóm I dùng biến trung gian. Đã sửa T-H02 (GroupH) và T-F02 (GroupF), thêm kiểm tra thư mục không rỗng, chạy lại: vẫn PASS (Word 14 file, BricsCAD 64 file giống nhau), nên kết luận cũ vẫn đúng.
+
+Kết quả nhóm J (Import và Khôi phục .xls/.doc, giai đoạn 2, Excel/Word thật, bản sao 連絡表.xls và  10.doc)
+
+| # | Hạng mục | Kết quả |
+|---|---|---|
+| T-J01 | Import: còn định dạng OLE, đuôi giữ nguyên, compile OK, chữ Nhật còn, chỉ module sửa khác | PASS |
+| T-J02 | Compare gốc và bản Import (Code, giao diện, nội dung, định dạng, đối tượng): chỉ module sửa khác | PASS |
+| T-J03 | Import UserForm: compile OK, chỉ form đó khác | PASS |
+| T-J04 | Code sai cú pháp: compile báo lỗi, file gốc không đổi | PASS |
+| T-J05 | Hủy giữa chừng: file gốc không đổi, Office tự đóng | PASS |
+| T-J06 | File đang bị giữ: báo rõ, không mở Office | PASS |
+| T-J07 | Backup, Import, Khôi phục: hash trở lại như gốc, có backup an toàn | PASS |
+| T-J08 | Import 5 lần: đủ 5 hàm, kích thước ổn định sau lần đầu | PASS |
+| T-J99 | Không sót Office, AppData không đổi | PASS |
+
+Ghi chú: so sánh text bỏ qua dòng trống vì VBE thêm dòng trống quanh Option Explicit/Attribute khi Import lại. Chạy: powershell -STA -NoProfile -ExecutionPolicy Bypass -File test\auto\GroupJ.ps1 [-Exe ...]

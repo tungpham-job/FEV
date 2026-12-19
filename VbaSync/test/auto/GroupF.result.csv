@@ -1,3 +1,7 @@
 ﻿"Id","Ten","KetQua","ChiTiet"
 "T-F01","Export bản sao .dvb: có component, file text, BricsCAD tự đóng","PASS",""
 "T-F02","Export hai lần liên tiếp: file text giống nhau, không báo ghi đè","PASS",""
+"T-F03","Import: file .dvb gốc không bị ghi, bản sao tạm có code mới, compile chạy","PASS",""
+"T-F04","Import code sai cú pháp: compile báo lỗi, không treo vì hộp thoại lỗi, BricsCAD tự đóng","PASS",""
+"T-F05","Hủy khi BricsCAD đang khởi động: dừng ≤25 giây, không sót tiến trình BricsCAD","PASS",""
+"T-F06","BricsCAD đang mở sẵn: Export/Import không đóng BricsCAD, không gỡ project đang mở, chỉ gỡ project do VbaSync nạp","PASS",""

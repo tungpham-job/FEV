@@ -1373,10 +1373,6 @@ Namespace Forms
                 Return
             End If
             If Not IsSupportedFile(_filePath) Then Return
-            If LegacyFiles.IsLegacy(_filePath) Then
-                SetMessage(LegacyFiles.WriteBlockedMessage, True)
-                Return
-            End If
             Dim longPath As String = PathCheck.Check(_dirPath, _filePath, _chkBackup.Checked)
             If longPath IsNot Nothing Then
                 SetMessage("Import dừng, đường dẫn quá dài", True)
@@ -1520,6 +1516,9 @@ Namespace Forms
                 For Each s As String In plan.Lossy
                     sb.AppendLine("  " & s)
                 Next
+            End If
+            If LegacyFiles.IsLegacy(file) Then
+                sb.AppendLine().AppendLine("Lưu ý: file .xls/.doc sẽ được Excel/Word lưu lại toàn bộ, kích thước file có thể thay đổi (file .doc có thể lớn hơn). Nội dung và định dạng không đổi.")
             End If
             sb.AppendLine().AppendLine(If(doBackup, "File VBA sẽ được backup trước khi import.", "Không backup (đang tắt tùy chọn Backup)."))
             If doBackup Then
@@ -1686,10 +1685,6 @@ Namespace Forms
             If _busy Then Return
             If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
                 SetMessage("Hãy chọn file VBA và thư mục code trước", True)
-                Return
-            End If
-            If LegacyFiles.IsLegacy(_filePath) Then
-                SetMessage(LegacyFiles.WriteBlockedMessage, True)
                 Return
             End If
             Dim backups As List(Of BackupInfo) = BackupService.List(_dirPath)

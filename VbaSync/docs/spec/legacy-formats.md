@@ -7,15 +7,15 @@ Hỗ trợ trực tiếp trên định dạng gốc, không tự chuyển sang `
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 1 | Mở cổng nhận file + Export. Import và Khôi phục backup bị chặn (`LegacyFiles.WriteBlockedMessage`) | Đã code (1.61.0), chờ người dùng test |
-| 2 | Import vào bản sao tạm cùng định dạng, backup, khôi phục | Chưa làm |
+| 1 | Mở cổng nhận file + Export | Xong (1.61.0) |
+| 2 | Import vào bản sao tạm cùng định dạng, backup, khôi phục | Đã code (1.62.0), GroupJ 9 PASS, chuột thật đạt, chờ người dùng test |
 | 3 | Trường hợp đặc biệt: khóa VBA, mật khẩu mở, UserForm, chữ Nhật | Chưa làm |
 
 ## Giai đoạn 1: những gì đổi
 - `DropPlanner.SyncFileOk`, `MainForm.IsSupportedFile`, bộ lọc hộp chọn file: nhận `.xls` và `.doc`.
 - `WordFiles.HasWordMacroExt` nhận thêm `.doc` (chế độ Word, nhãn [Word]); `WordFiles.Reject` không còn từ chối `.doc`. `.docx`/`.dotx` vẫn bị từ chối (không có macro). `.xlsx` vẫn không nhận ở Sync.
-- `LegacyFiles` (mới): `IsLegacy`, `IsXls`, `WriteBlockedMessage`.
-- `StartImport` và `StartRestore` thoát ngay với file `.xls`/`.doc`, báo "Import và Khôi phục backup chưa hỗ trợ file .xls/.doc, hãy lưu thành .xlsm/.docm". Không ghi gì vào file gốc.
+- `LegacyFiles` (mới): `IsLegacy`, `IsXls`.
+- (Giai đoạn 1 chặn Import/Khôi phục bằng `WriteBlockedMessage`; giai đoạn 2 đã bỏ chặn.)
 - Export dùng lại `ExcelHost.Export` / `WordHost.Export` (mở chỉ đọc), đã đo trên bản sao: `連絡表.xls` 19 component, `010.doc` 14 component.
 
 ## Kế hoạch test giai đoạn 1 (chỉ trên bản sao)

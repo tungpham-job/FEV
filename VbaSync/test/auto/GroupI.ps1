@@ -133,7 +133,7 @@ Test 'T-I04' 'Hồi quy: Export .docm vẫn đạt' $true {
 # ===== T-I05: chuỗi Nhật có đủ =====
 Test 'T-I05' 'Loc: chuỗi mới có bản dịch Nhật' $false {
     $ls = Get-T 'Loc'; $msg = @()
-    foreach ($k in 'Chỉ nhận .xlsm · .xlam · .xls · .docm · .dotm · .doc · .dvb', 'File Excel có VBA (.xlsm, .xlam, .xls)', 'File Word có VBA (.docm, .dotm, .doc)', 'Import và Khôi phục backup chưa hỗ trợ file .xls/.doc, hãy lưu thành .xlsm/.docm') {
+    foreach ($k in 'Chỉ nhận .xlsm · .xlam · .xls · .docm · .dotm · .doc · .dvb', 'File Excel có VBA (.xlsm, .xlam, .xls)', 'File Word có VBA (.docm, .dotm, .doc)', 'Lưu ý: file .xls/.doc sẽ được Excel/Word lưu lại toàn bộ, kích thước file có thể thay đổi (file .doc có thể lớn hơn). Nội dung và định dạng không đổi.') {
         $found = $false
         foreach ($m in $ls.GetMethods($BF)) { if ($m.Name -eq 'Has' -and $m.GetParameters().Count -eq 1) { $found = [bool]$m.Invoke($null, @($k)); break } }
         if (-not $found) { $src = Get-Content (Join-Path $PSScriptRoot '..\..\src\VbaSync\Core\Loc.vb') -Raw -Encoding UTF8; if ($src.Contains('Add("' + $k + '"')) { $found = $true } }

@@ -4,7 +4,7 @@ Namespace Core
 
     ''' <summary>
     ''' Định dạng nhị phân cũ (.xls Excel 97-2003, .doc Word 97-2003) ở tab Sync.
-    ''' Giai đoạn 1: chỉ Export. Import và Khôi phục backup bị chặn cho tới khi kiểm chứng xong (xem docs/spec/legacy-formats.md).
+    ''' Giai đoạn 2 (v1.62.0): Export, Import và Khôi phục backup đều dùng chung luồng với .xlsm/.docm; Import làm trên bản sao tạm cùng đuôi (xem docs/spec/legacy-formats.md).
     ''' </summary>
     Public Module LegacyFiles
 
@@ -20,7 +20,5 @@ Namespace Core
                    Not IO.Path.GetFileName(path).StartsWith("~$", StringComparison.Ordinal)
         End Function
 
-        ''' <summary>Lý do Import/Khôi phục chưa dùng được với .xls/.doc (chưa dịch).</summary>
-        Public Const WriteBlockedMessage As String = "Import và Khôi phục backup chưa hỗ trợ file .xls/.doc, hãy lưu thành .xlsm/.docm"
     End Module
 End Namespace

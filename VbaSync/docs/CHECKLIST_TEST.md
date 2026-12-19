@@ -823,3 +823,15 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Bấm Khôi phục backup với `.xls`/`.doc`: báo cùng thông báo, không mở hộp thoại
 - [ ] Hồi quy: `.xlsm`, `.docm`, `.dvb` Export/Import vẫn bình thường
 - Máy: GroupI 6 PASS; chuột thật đạt với `.xls` và `.doc`; chưa thử Hủy giữa chừng Export `.xls`/`.doc`
+
+## Checklist v1.62.0 (Sync nhận .xls và .doc, giai đoạn 2: Import và Khôi phục backup)
+- [ ] .xls (bản sao): Export, sửa một .bas (thêm hàm, có chữ Nhật trong chú thích), Làm mới, tick, Import: hộp xác nhận có dòng lưu ý .xls/.doc; xong báo Compile OK; Export lại thấy hàm mới, các file khác không đổi
+- [ ] Như trên với .doc (bản sao); file sau Import vẫn là .doc (mở bằng Word, không phải .docm)
+- [ ] .doc: kích thước tăng sau Import đầu là bình thường; Import tiếp 4 lần kích thước gần như không đổi
+- [ ] Import UserForm (.frm) của .xls/.doc: Compare trước/sau chỉ khác form đó, giao diện không đổi
+- [ ] Sửa code sai cú pháp rồi Import: báo lỗi compile, mặc định không ghi file gốc (hash không đổi)
+- [ ] Hủy giữa lúc Import: file gốc không đổi, không sót EXCEL/WINWORD
+- [ ] Mở sẵn file trong Excel/Word rồi Import: báo file đang mở, không ghi
+- [ ] Khôi phục backup: chọn bản vừa tạo, hash file trở về như lúc đầu, có thêm backup an toàn
+- [ ] Hồi quy: .xlsm, .xlam, .docm, .dotm, .dvb Import/Khôi phục vẫn bình thường
+- Máy: GroupJ 9 PASS, GroupI 6 PASS, GroupH/F/E/G đạt; chuột thật đạt với .xls và .doc (Import, Khôi phục); chưa thử file .xls/.doc khóa VBA hay mật khẩu mở
