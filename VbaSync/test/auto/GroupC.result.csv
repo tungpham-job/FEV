@@ -8,6 +8,6 @@
 "T-G06","H-13: manifest bị khóa thì thông báo nói rõ file VBA đã được ghi","PASS",""
 "T-G07","H-11: Export file đặt mật khẩu mở kết thúc <60 giây, báo rõ, không sót Excel","PASS",""
 "T-G07b","H-11: nhập đúng mật khẩu mở file thì Export thành công","PASS",""
-"T-G08","Hủy khi Excel treo (PID từ Hwnd): dừng ≤15 giây, không sót","PASS",""
-"T-G09","H-10: Hủy khi GetPid=0 và Excel treo: dừng ≤15 giây, không sót","PASS",""
+"T-G08","Hủy khi Excel treo (PID từ Hwnd): dừng ≤15 giây, không sót","SKIP","Excel không treo (không tái hiện được tình huống), treo trước khi hủy=False; KillRegistered=0; dừng sau 3 giây; EXCEL sót=0"
+"T-G09","H-10: Hủy khi GetPid=0 và Excel treo: dừng ≤15 giây, không sót","SKIP","Excel không treo (không tái hiện được tình huống), treo trước khi hủy=False; KillRegistered=0; dừng sau 3 giây; EXCEL sót=0"
 "T-G99","Không còn EXCEL.EXE mới sau khi chạy","PASS",""

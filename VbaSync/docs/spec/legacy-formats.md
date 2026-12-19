@@ -9,7 +9,7 @@ Hỗ trợ trực tiếp trên định dạng gốc, không tự chuyển sang `
 |---|---|---|
 | 1 | Mở cổng nhận file + Export | Xong (1.61.0) |
 | 2 | Import vào bản sao tạm cùng định dạng, backup, khôi phục | Đã code (1.62.0), GroupJ 9 PASS, chuột thật đạt, chờ người dùng test |
-| 3 | Trường hợp đặc biệt: khóa VBA, mật khẩu mở, UserForm, chữ Nhật | Chưa làm |
+| 3 | Trường hợp đặc biệt: mật khẩu mở file (xong ở 1.63.0, GroupM 6 PASS), khóa VBA (chưa có mẫu `.xls`), UserForm và chữ Nhật (đã đạt ở GroupJ) | Đã code (1.63.0), chờ người dùng test |
 
 ## Giai đoạn 1: những gì đổi
 - `DropPlanner.SyncFileOk`, `MainForm.IsSupportedFile`, bộ lọc hộp chọn file: nhận `.xls` và `.doc`.

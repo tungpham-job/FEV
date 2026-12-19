@@ -835,3 +835,15 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Khôi phục backup: chọn bản vừa tạo, hash file trở về như lúc đầu, có thêm backup an toàn
 - [ ] Hồi quy: .xlsm, .xlam, .docm, .dotm, .dvb Import/Khôi phục vẫn bình thường
 - Máy: GroupJ 9 PASS, GroupI 6 PASS, GroupH/F/E/G đạt; chuột thật đạt với .xls và .doc (Import, Khôi phục); chưa thử file .xls/.doc khóa VBA hay mật khẩu mở
+
+## Checklist v1.63.0 (Sync: .xls/.doc đặt mật khẩu mở file, khóa VBA; giai đoạn 3)
+- [ ] Bản sao .xls đặt mật khẩu mở: Export hiện hộp nhập mật khẩu, nhập đúng thì Export xong (19 component với mẫu 連絡表.xls)
+- [ ] Như trên với .doc (Word)
+- [ ] Nhập sai 3 lần thì dừng có thông báo; bấm Hủy ở hộp nhập thì báo đã hủy; không treo, không sót EXCEL/WINWORD
+- [ ] Sửa .bas, Import vào file mật khẩu mở (cả .xls và .doc): hỏi mật khẩu, Compile OK; mở file kết quả bằng Excel/Word vẫn bị hỏi mật khẩu (mật khẩu không bị gỡ)
+- [ ] Khôi phục backup file mật khẩu mở: file về như cũ
+- [ ] .xlsm/.xlam đặt mật khẩu mở: Import cũng hỏi mật khẩu (trước v1.63.0 báo lỗi)
+- [ ] .doc khóa VBA ( 09_pass.doc bản sao): Export, Import hỏi mật khẩu project VBA, người dùng tự gõ
+- [ ] .xls khóa VBA (cần có file mẫu): Export và Import hỏi mật khẩu project
+- [ ] Hồi quy .xlsm/.docm/.dvb Export, Import
+- Máy: GroupM 6 PASS, GroupJ 9 PASS, GroupC đạt; chưa thử bằng chuột thật và chưa có .xls khóa VBA

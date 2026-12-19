@@ -1,0 +1,7 @@
+﻿"Id","Ten","KetQua","ChiTiet"
+"T-M01","Fixture: file có mật khẩu mở thật sự (mở không mật khẩu bị từ chối), file mẫu gốc không đổi","PASS",""
+"T-M02","Export file mật khẩu mở: nhập đúng thì xong, số component như file không mật khẩu, hộp nhập được hỏi, file không đổi","PASS",""
+"T-M03","Mật khẩu sai 3 lần thì dừng có thông báo; hủy nhập thì báo hủy; không treo, Office tự đóng","PASS",""
+"T-M04","Import vào file mật khẩu mở: bản mới VẪN đặt mật khẩu mở (mở không mật khẩu bị từ chối), code mới có mặt, compile OK, file gốc không đổi","PASS",""
+"T-M05","Backup và Khôi phục file mật khẩu mở: hash trở lại như gốc","PASS",""
+"T-M99","Sau khi chạy: không sót Office của test, file mẫu gốc không đổi, %APPDATA%\VbaSync không đổi","PASS",""

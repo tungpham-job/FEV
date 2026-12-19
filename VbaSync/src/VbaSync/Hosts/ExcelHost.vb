@@ -24,13 +24,17 @@ Namespace Hosts
         Private Const MaxOpenTries As Integer = 3
 
         ''' <summary>Mở file chỉ đọc; nếu không mở được vì mật khẩu mở file (file OOXML không phải ZIP, hoặc .xls) thì hỏi mật khẩu tối đa 3 lần.</summary>
-        Friend Shared Function OpenWorkbook(wbs As Object, filePath As String, provider As Func(Of Integer, String), progress As Action(Of String)) As Object
+        Friend Shared Function OpenWorkbook(wbs As Object, filePath As String, provider As Func(Of Integer, String), progress As Action(Of String),
+                                          Optional readOnlyMode As Boolean = True) As Object
             Dim firstErr As Exception = Nothing
             ' File đã biết là đặt mật khẩu mở thì hỏi ngay (mở không mật khẩu sẽ treo ở hộp thoại ẩn của Excel)
-            Dim encrypted As Boolean = provider IsNot Nothing AndAlso Core.FileProbe.IsEncryptedWorkbook(filePath)
+            Dim encrypted As Boolean = Core.FileProbe.IsEncryptedWorkbook(filePath)
+            If encrypted AndAlso provider Is Nothing Then
+                Throw New HostException("File Excel đặt mật khẩu mở file nên không mở được (chưa có hộp nhập mật khẩu).")
+            End If
             If Not encrypted Then
                 Try
-                    Return wbs.Open(filePath, 0, True)
+                    Return wbs.Open(filePath, 0, readOnlyMode)
                 Catch ex As Exception
                     firstErr = ex
                 End Try
@@ -46,7 +50,7 @@ Namespace Hosts
                     Throw New HostException("Đã hủy: file đặt mật khẩu mở và chưa nhập mật khẩu")
                 End If
                 Try
-                    Dim wb As Object = wbs.Open(filePath, 0, True, Type.Missing, pw)
+                    Dim wb As Object = wbs.Open(filePath, 0, readOnlyMode, Type.Missing, pw)
                     pw = Nothing
                     Return wb
                 Catch ex As Exception
@@ -230,7 +234,9 @@ Namespace Hosts
                 progress("Đang mở bản sao tạm của file")
                 Try
                     wbs = xl.Workbooks
-                    wb = wbs.Open(copyPath, 0, False)
+                    wb = OpenWorkbook(wbs, copyPath, OpenPasswordProvider, progress, False)
+                Catch ex As HostException
+                    Throw
                 Catch ex As Exception
                     ThrowIfExcelLost(ex)
                     Throw New HostException("Không mở được file bằng Excel (file hỏng, hoặc đặt mật khẩu mở file)." & vbCrLf & ex.Message)

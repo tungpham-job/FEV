@@ -347,3 +347,16 @@ Kết quả nhóm J (Import và Khôi phục .xls/.doc, giai đoạn 2, Excel/Wo
 | T-J99 | Không sót Office, AppData không đổi | PASS |
 
 Ghi chú: so sánh text bỏ qua dòng trống vì VBE thêm dòng trống quanh Option Explicit/Attribute khi Import lại. Chạy: powershell -STA -NoProfile -ExecutionPolicy Bypass -File test\auto\GroupJ.ps1 [-Exe ...]
+
+Kết quả nhóm M (.xls/.doc đặt mật khẩu mở, giai đoạn 3; fixture do script tạo trên bản sao, mật khẩu giả TestPw1)
+
+| # | Hạng mục | Kết quả |
+|---|---|---|
+| T-M01 | Mở không mật khẩu bị từ chối (xls: báo ngay không treo, doc: Word từ chối) | PASS |
+| T-M02 | Export nhập đúng: 19 và 14 component, hỏi mật khẩu 1 lần, file không đổi | PASS |
+| T-M03 | Sai 3 lần dừng; hủy báo hủy; không treo | PASS |
+| T-M04 | Import: mật khẩu mở không bị gỡ, hàm mới có mặt, compile OK, file gốc không đổi | PASS (sau sửa ExcelHost.Import ở v1.63.0; trước đó ERROR vì Import Excel không hỏi mật khẩu) |
+| T-M05 | Backup và Khôi phục: hash như gốc | PASS |
+| T-M99 | Không sót Office, AppData không đổi | PASS |
+
+Ghi chú: giá trị trả về Nothing từ scriptblock ép sang Func[int,string] thành chuỗi rỗng, nên test hủy nhập dùng lớp C# PwProvider. Lần chạy đầu treo vì gọi ExcelHost.Export không có hộp nhập trên file mật khẩu (Excel hiện hộp thoại), đã sửa như ghi ở CHANGELOG v1.63.0.
