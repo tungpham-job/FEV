@@ -1,0 +1,7 @@
+﻿"Id","Ten","KetQua","ChiTiet"
+"T-I01","Cổng kéo thả Sync: nhận .xls/.doc/.docm/.xlsm, từ chối .docx/.xlsx/file tạm ~$","PASS",""
+"T-I02","Export bản sao .xls: đủ component, hai lần giống nhau, file gốc không đổi, Office tự đóng","PASS",""
+"T-I03","Export bản sao .doc: đủ component, hai lần giống nhau, file gốc không đổi, Office tự đóng","PASS",""
+"T-I04","Hồi quy: Export .docm vẫn đạt","PASS",""
+"T-I05","Loc: chuỗi mới có bản dịch Nhật","PASS",""
+"T-I99","Sau khi chạy: không sót Office của test, %APPDATA%\VbaSync không đổi","PASS",""

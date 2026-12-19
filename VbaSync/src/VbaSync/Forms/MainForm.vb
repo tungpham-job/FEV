@@ -755,7 +755,7 @@ Namespace Forms
             ElseIf IsSupportedFile(paths(0)) Then
                 PickPair(paths(0))
             Else
-                SetMessage("Chỉ nhận file .xlsm, .xlam, .docm, .dotm hoặc .dvb", True)
+                SetMessage("Chỉ nhận file .xlsm, .xlam, .xls, .docm, .dotm, .doc hoặc .dvb", True)
             End If
         End Sub
 
@@ -776,7 +776,7 @@ Namespace Forms
         Private Sub ChooseFile()
             Using dlg As New OpenFileDialog() With {
                 .Title = Loc.T("Chọn file VBA"),
-                .Filter = Loc.T("File VBA (*.xlsm;*.xlam;*.docm;*.dotm;*.dvb)|*.xlsm;*.xlam;*.docm;*.dotm;*.dvb|File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|File Word có VBA (*.docm;*.dotm)|*.docm;*.dotm|File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*")
+                .Filter = Loc.T("File VBA (*.xlsm;*.xlam;*.xls;*.docm;*.dotm;*.doc;*.dvb)|*.xlsm;*.xlam;*.xls;*.docm;*.dotm;*.doc;*.dvb|File Excel có VBA (*.xlsm;*.xlam;*.xls)|*.xlsm;*.xlam;*.xls|File Word có VBA (*.docm;*.dotm;*.doc)|*.docm;*.dotm;*.doc|File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*")
             }
                 If _filePath.Length > 0 Then dlg.InitialDirectory = IO.Path.GetDirectoryName(_filePath)
                 If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
@@ -1201,12 +1201,12 @@ Namespace Forms
 
         Private Function IsSupportedFile(path As String) As Boolean
             Dim ext As String = IO.Path.GetExtension(path).ToLowerInvariant()
-            If ext = ".xlsm" OrElse ext = ".xlam" OrElse ext = ".dvb" OrElse WordFiles.IsWordVba(path) Then Return True
+            If ext = ".xlsm" OrElse ext = ".xlam" OrElse LegacyFiles.IsXls(path) OrElse ext = ".dvb" OrElse WordFiles.IsWordVba(path) Then Return True
             Dim wt As String = "", ws As String = ""
             If WordFiles.Reject(path, wt, ws) Then
                 SetMessage(Loc.T(wt) & ". " & Loc.T(ws), True)
             Else
-                SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .docm, .dotm và .dvb", True)
+                SetMessage("Chỉ hỗ trợ file .xlsm, .xlam, .xls, .docm, .dotm, .doc và .dvb", True)
             End If
             Return False
         End Function
@@ -1373,6 +1373,10 @@ Namespace Forms
                 Return
             End If
             If Not IsSupportedFile(_filePath) Then Return
+            If LegacyFiles.IsLegacy(_filePath) Then
+                SetMessage(LegacyFiles.WriteBlockedMessage, True)
+                Return
+            End If
             Dim longPath As String = PathCheck.Check(_dirPath, _filePath, _chkBackup.Checked)
             If longPath IsNot Nothing Then
                 SetMessage("Import dừng, đường dẫn quá dài", True)
@@ -1682,6 +1686,10 @@ Namespace Forms
             If _busy Then Return
             If _filePath.Length = 0 OrElse _dirPath.Length = 0 Then
                 SetMessage("Hãy chọn file VBA và thư mục code trước", True)
+                Return
+            End If
+            If LegacyFiles.IsLegacy(_filePath) Then
+                SetMessage(LegacyFiles.WriteBlockedMessage, True)
                 Return
             End If
             Dim backups As List(Of BackupInfo) = BackupService.List(_dirPath)

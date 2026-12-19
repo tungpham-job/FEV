@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>VbaSync - Hỗ trợ .doc / .xls và đề xuất cho SYNC MODE</title>
+<style>
+:root{--g:#12382e;--bg:#f1f4f2;--line:#e1e7e4;--mut:#5b6b66}
+body{font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);margin:0;padding:28px 32px 48px;color:#16302a;max-width:1080px}
+h1{font-size:21px;margin:0 0 4px}h2{font-size:16px;margin:30px 0 10px;color:var(--g)}
+p.sub{margin:0 0 6px;color:var(--mut);font-size:13px}
+table{border-collapse:separate;border-spacing:0;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px #0002;width:100%}
+th,td{padding:11px 14px;text-align:left;font-size:13.5px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--g);color:#fff;font-weight:600}tr:last-child td{border-bottom:0}
+td.f{font-weight:600;white-space:nowrap}
+.ok,.no,.mid{display:inline-block;padding:2px 11px;border-radius:12px;font-weight:600;font-size:12.5px;white-space:nowrap}
+.ok{background:#dff3e6;color:#17683a}.no{background:#fadadd;color:#b3202e}.mid{background:#fff0c7;color:#8a5a00}
+small{display:block;color:var(--mut);margin-top:4px;font-size:12px;font-weight:400;line-height:1.45}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 4px #0002;padding:14px 16px;border-top:4px solid #9fb3ab}
+.card.rec{border-top-color:#17683a;outline:2px solid #17683a33}
+.card h3{margin:0 0 6px;font-size:14.5px}.card p{margin:4px 0;font-size:13px;line-height:1.5}
+.tag{font-size:11.5px;background:#17683a;color:#fff;padding:1px 8px;border-radius:9px;margin-left:6px;vertical-align:middle}
+.plus{color:#17683a}.minus{color:#b3202e}
+.phase{display:flex;gap:12px;margin-top:6px}
+.ph{flex:1;background:#fff;border-radius:10px;box-shadow:0 1px 4px #0002;padding:13px 15px;border-left:5px solid var(--g)}
+.ph b{display:block;margin-bottom:6px}.ph ul{margin:4px 0 0 18px;padding:0;font-size:13px;line-height:1.55}
+.warn{margin-top:14px;background:#fff8e6;border-left:4px solid #e0a100;padding:11px 15px;font-size:13px;line-height:1.55;border-radius:6px}
+code{background:#eef2f0;padding:1px 5px;border-radius:4px;font-size:12.5px}
+</style></head><body>
+<h1>.doc (Word) và .xls (Excel) trong VbaSync</h1>
+<p class="sub">Tóm tắt trạng thái hiện tại (đã test thật trên bản sao 010.doc và 連絡表.xls) và đề xuất cho SYNC MODE. Demo, chưa phải bản chính thức</p>
+
+<h2>1. Trạng thái hiện tại</h2>
+<table>
+<tr><th>Hạng mục</th><th>Word .doc</th><th>Excel .xls</th></tr>
+<tr><td class="f">SYNC MODE: cổng kéo thả, chọn file</td>
+ <td><span class="no">Từ chối</span><small>Thẻ đỏ "Chưa hỗ trợ file .doc, hãy lưu thành .docm rồi kéo lại". Đã thử bằng chuột thật</small></td>
+ <td><span class="no">Từ chối</span><small>Thông báo chung "Chỉ nhận .xlsm · .xlam · …", chưa có lời hướng dẫn riêng. Đã kiểm bằng code (DropPlanner.ForSync); chưa thử kéo bằng chuột</small></td></tr>
+<tr><td class="f">SYNC: phần xử lý phía sau (Export)</td>
+ <td><span class="ok">Đọc được</span><small>WordHost.Export: 14 component (nhóm test H)</small></td>
+ <td><span class="ok">Đọc được</span><small>ExcelHost.Export: 19 component, ~5 giây, Excel tự thoát</small></td></tr>
+<tr><td class="f">SYNC: phần xử lý phía sau (Import)</td>
+ <td><span class="mid">Chưa kiểm chứng</span><small>Import hiện ghi bằng <code>doc.Save()</code> trên bản sao tạm</small></td>
+ <td><span class="mid">Chưa kiểm chứng</span><small>Import hiện ghi bằng <code>wb.Save()</code> (giữ nguyên định dạng của file mở)</small></td></tr>
+<tr><td class="f">COMPARE MODE: so code VBA</td>
+ <td><span class="ok">Có</span><small>Mở chỉ đọc, export trực tiếp, không chuyển đổi. 14 mục, ~10 giây</small></td>
+ <td><span class="ok">Có</span><small>Mở chỉ đọc, export trực tiếp, không chuyển đổi. 19 mục, ~14 giây</small></td></tr>
+<tr><td class="f">COMPARE MODE: so nội dung / định dạng / đối tượng</td>
+ <td><span class="ok">Có</span><small>Word SaveAs <code>converted.docx</code> tạm rồi DocxReader đọc XML. 18 mục, ~25 giây</small></td>
+ <td><span class="ok">Có</span><small>Excel SaveAs <code>converted.xlsm</code> tạm rồi XlsxReader đọc XML. 38 mục, ~18 giây</small></td></tr>
+<tr><td class="f">File tạm sau Compare</td>
+ <td colspan="2"><span class="ok">Được xóa</span> trong khối Finally (CleanTemp). Không có .xlsm/.docm nào sinh cạnh file gốc; file gốc không đổi (đã kiểm hash). <small>Có 1 thư mục tạm cũ (17/12) còn sót, nhiều khả năng do lần chạy cũ bị dừng đột ngột (chưa kiểm chứng). Chưa thử riêng trường hợp bấm Hủy giữa bước chuyển đổi</small></td></tr>
+<tr><td class="f">Chưa thử</td>
+ <td colspan="2">Hai file .doc / .xls khác nhau thật (kiểm báo đúng khác biệt định dạng/đối tượng); .xls khóa VBA hoặc mật khẩu mở; .xls so với .xlsm</td></tr>
+</table>
+<div class="warn"><b>Quy trình Compare giữ nguyên hai giai đoạn:</b> A (đọc code, chỉ đọc, không file tạm) và B (đọc nội dung qua bản tạm .xlsm/.docx, chỉ khi bật so nội dung). Không gộp, vì hai giai đoạn theo hai tùy chọn riêng và lỗi ở một giai đoạn không kéo theo giai đoạn kia.</div>
+
+<h2>2. Các hướng xử lý để hỗ trợ .xls / .doc trong SYNC MODE</h2>
+<div class="cards">
+ <div class="card rec"><h3>A. Hỗ trợ trực tiếp, giữ nguyên định dạng <span class="tag">Đề xuất</span></h3>
+  <p>Mở cổng Sync cho <code>.xls</code> và <code>.doc</code>. Export/Import làm trên chính định dạng gốc (<code>.xls</code>, <code>.doc</code>), theo đúng luồng đang dùng cho .xlsm / .docm: backup, Import vào bản sao tạm, kiểm tra compile, rồi thay file.</p>
+  <p class="plus">+ Người dùng không phải lưu đổi đuôi, không mất tính năng riêng của định dạng cũ</p>
+  <p class="plus">+ Backend Export đã chạy được cả hai</p>
+  <p class="minus">− Import trên định dạng cũ chưa kiểm chứng: phải test kỹ trên bản sao</p>
+ </div>
+ <div class="card"><h3>B. Chỉ Export, chặn Import</h3>
+  <p>Mở cổng cho .xls/.doc nhưng nút Import bị khóa, kèm ghi chú "chỉ xem/sửa code ngoài, chưa ghi ngược".</p>
+  <p class="plus">+ An toàn, làm nhanh, không đụng file gốc</p>
+  <p class="minus">− Không hoàn thiện vòng Export → sửa → Import; người dùng vẫn phải lưu .xlsm/.docm để import</p>
+ </div>
+ <div class="card"><h3>C. Tự chuyển sang .xlsm / .docm rồi làm việc</h3>
+  <p>Khi kéo .xls/.doc vào, app tạo bản <code>.xlsm</code>/<code>.docm</code> cạnh file gốc rồi chạy Sync trên bản đó.</p>
+  <p class="plus">+ Dùng lại 100% luồng hiện có</p>
+  <p class="minus">− Tạo file mới ngoài ý người dùng; chuyển đổi có thể làm mất/biến đổi chi tiết; muốn có lại .xls/.doc phải lưu ngược thủ công</p>
+ </div>
+ <div class="card"><h3>D. Giữ nguyên, chỉ cải thiện thông báo</h3>
+  <p>Giữ Sync từ chối .xls/.doc; thêm lời hướng dẫn riêng cho .xls ("Hãy lưu thành .xlsm rồi kéo lại") như .doc.</p>
+  <p class="plus">+ Gần như không rủi ro, làm trong vài phút</p>
+  <p class="minus">− Không thêm khả năng mới</p>
+ </div>
+</div>
+
+<h2>3. Kế hoạch đề xuất cho hướng A (làm từng giai đoạn, build và chờ bạn test rồi mới sang giai đoạn sau)</h2>
+<div class="phase">
+ <div class="ph"><b>Giai đoạn 1 · Export</b>
+  <ul>
+   <li>Mở cổng: <code>DropPlanner.SyncFileOk</code>, <code>WordFiles.Reject / IsWordVba</code>, kiểm tra ở <code>MainForm</code> (dòng ~1204) và bộ lọc hộp chọn file</li>
+   <li>Nhận diện loại file: nhãn [Word]/[Excel], chế độ Word (<code>_wordMode</code>) cho .doc</li>
+   <li>Thêm chuỗi Nhật vào <code>Loc.vb</code>; cập nhật gợi ý ".xlsm · .xlam · .xls · .docm · .dotm · .doc · .dvb"</li>
+   <li>Import tạm thời bị khóa cho .xls/.doc (hướng B) cho tới giai đoạn 2</li>
+   <li>Test: Export bằng chuột thật, Export hai lần cho kết quả giống nhau, Excel/Word thoát sạch</li>
+  </ul></div>
+ <div class="ph"><b>Giai đoạn 2 · Import</b>
+  <ul>
+   <li>Import vào bản sao tạm cùng định dạng (<code>.xls</code>/<code>.doc</code>), kiểm tra compile, rồi thay file gốc</li>
+   <li>Kiểm chứng ghi đúng định dạng cũ khi Save (không bị đổi sang .xlsx/.docx, không hiện hộp thoại)</li>
+   <li>Backup trước khi import và Khôi phục backup với đuôi .xls/.doc</li>
+   <li>Test: Export → sửa → Import → Export lại phải khớp; lỗi cú pháp; cancel; file đang mở ở Excel/Word khác</li>
+  </ul></div>
+ <div class="ph"><b>Giai đoạn 3 · Trường hợp đặc biệt</b>
+  <ul>
+   <li>.xls/.doc khóa VBA hoặc đặt mật khẩu mở (đã có OpenPasswordProvider, cần thử thật)</li>
+   <li>.xls có UserForm (.frx) và chữ Nhật: kiểm tra không vỡ ký tự</li>
+   <li>Ghi docs: <code>sync.md</code>, <code>export-import.md</code>, CHANGELOG, CHECKLIST_TEST</li>
+   <li>Bản nâng MINOR (thêm tính năng tương thích ngược)</li>
+  </ul></div>
+</div>
+
+<h2>4. Rủi ro và điều chưa kiểm chứng</h2>
+<table>
+<tr><th>Rủi ro</th><th>Tình trạng</th></tr>
+<tr><td>Import trên .xls/.doc có ghi đúng định dạng cũ, không hỏi/đổi định dạng</td><td><span class="mid">Chưa kiểm chứng</span> (phải thử trên bản sao)</td></tr>
+<tr><td>Tính toàn vẹn của file nhị phân cũ sau Import (macro, form, tên vùng, đối tượng)</td><td><span class="mid">Chưa kiểm chứng</span>, nên so lại bằng Compare trước/sau Import</td></tr>
+<tr><td>Export → Import → Export cho kết quả giống nhau trên .xls/.doc</td><td><span class="mid">Chưa kiểm chứng</span> (đã đạt với .docm và .xlsm)</td></tr>
+<tr><td>Quy tắc "chỉ test trên bản sao" cho mọi bước</td><td>Giữ nguyên, file gốc trong <code>test\samples</code> không bị ghi</td></tr>
+<tr><td>Excel/Word do người dùng đang mở file</td><td>Đã có kiểm tra <code>CheckNotOpenElsewhere</code> cho Word/Excel; cần thử với đuôi cũ</td></tr>
+</table>
+<div class="warn"><b>Cần bạn quyết:</b> chọn hướng A (kèm lộ trình 3 giai đoạn), hay B (chỉ Export), hay D (chỉ đổi thông báo). Tôi đề nghị A, bắt đầu từ giai đoạn 1; nếu muốn an toàn hơn có thể dừng sau giai đoạn 1 rồi mới quyết Import.</div>
+</body></html>

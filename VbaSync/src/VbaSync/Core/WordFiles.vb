@@ -5,13 +5,13 @@ Namespace Core
     ''' <summary>Nhận diện file Word: Sync nhận .docm và .dotm có macro; Compare nhận thêm .doc. Không nhận .docx/.dotx (không có macro), file tạm ~$ và mẫu toàn cục Normal.dotm.</summary>
     Public Module WordFiles
 
-        ''' <summary>Đuôi .docm hoặc .dotm, kể cả file bị từ chối bởi Reject.</summary>
+        ''' <summary>Đuôi .docm, .dotm hoặc .doc (Word 97-2003, Sync chỉ Export), kể cả file bị từ chối bởi Reject.</summary>
         Public Function HasWordMacroExt(path As String) As Boolean
             Dim e As String = IO.Path.GetExtension(path).ToLowerInvariant()
-            Return e = ".docm" OrElse e = ".dotm"
+            Return e = ".docm" OrElse e = ".dotm" OrElse e = ".doc"
         End Function
 
-        ''' <summary>File Word dùng được cho Sync: đuôi .docm/.dotm và không bị từ chối.</summary>
+        ''' <summary>File Word dùng được cho Sync: đuôi .docm/.dotm/.doc và không bị từ chối.</summary>
         Public Function IsWordVba(path As String) As Boolean
             Dim t As String = "", s As String = ""
             Return HasWordMacroExt(path) AndAlso Not Reject(path, t, s)
@@ -55,11 +55,7 @@ Namespace Core
             If IsTempOrGlobal(path, title, subtitle) Then Return True
             Dim e As String = IO.Path.GetExtension(path).ToLowerInvariant()
             If e = ".docx" OrElse e = ".dotx" Then
-                title = If(e = ".docx", "File .docx không chứa macro", "File .dotx không chứa macro") : subtitle = "Chỉ nhận .xlsm · .xlam · .docm · .dotm · .dvb"
-                Return True
-            End If
-            If e = ".doc" Then
-                title = "Chưa hỗ trợ file .doc" : subtitle = "Hãy lưu thành .docm rồi kéo lại"
+                title = If(e = ".docx", "File .docx không chứa macro", "File .dotx không chứa macro") : subtitle = "Chỉ nhận .xlsm · .xlam · .xls · .docm · .dotm · .doc · .dvb"
                 Return True
             End If
             Return False

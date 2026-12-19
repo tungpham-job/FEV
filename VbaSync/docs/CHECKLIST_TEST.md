@@ -812,3 +812,14 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Compare đang chạy, bấm Export (hoặc Import) ở tab Sync: báo "Compare đang chạy..." và không chạy
 - [ ] Mở 2-3 Preview cùng lúc: các cửa sổ xếp lệch nhau, đóng hết rồi mở lại: cửa sổ đầu vẫn ở vị trí đã nhớ
 - Máy: GroupD T-H19, T-H20, T-C21, T-U12b PASS; chưa thử bằng chuột trên màn hình thật
+
+## Checklist v1.61.0 (Sync nhận .xls và .doc, giai đoạn 1: chỉ Export)
+- [ ] Kéo `.xls` vào thẻ File VBA: thẻ xanh lá "Thả để chọn ...", thả xong hiện "Đồng bộ code Excel VBA"; kéo `.doc`: thẻ xanh dương, "Đồng bộ code Word VBA"
+- [ ] Kéo `.xlsx`, `.docx`, `~$x.xls`: bị từ chối (thẻ đỏ), thẻ cũ giữ nguyên
+- [ ] Chọn file bằng hộp thoại: bộ lọc mặc định thấy cả `.xls` và `.doc`
+- [ ] Export `.xls` (bản sao): đủ component, tên chữ Nhật (自動抽出.bas...) không vỡ, UserForm có .frx; Excel tự đóng; file `.xls` không đổi
+- [ ] Export `.doc` (bản sao): đủ component; Word tự đóng; file `.doc` không đổi; không sinh `.docm`/`.xlsm` cạnh file
+- [ ] Sửa một file `.bas` ngoài, Làm mới: hiện Đã sửa; bấm Import: báo "Import và Khôi phục backup chưa hỗ trợ file .xls/.doc...", không mở hộp thoại, file gốc không đổi
+- [ ] Bấm Khôi phục backup với `.xls`/`.doc`: báo cùng thông báo, không mở hộp thoại
+- [ ] Hồi quy: `.xlsm`, `.docm`, `.dvb` Export/Import vẫn bình thường
+- Máy: GroupI 6 PASS; chuột thật đạt với `.xls` và `.doc`; chưa thử Hủy giữa chừng Export `.xls`/`.doc`

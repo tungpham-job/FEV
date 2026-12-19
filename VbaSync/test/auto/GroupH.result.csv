@@ -1,0 +1,3 @@
+﻿"Id","Ten","KetQua","ChiTiet"
+"T-H01","Export bản sao .docm: có component, file text, Word tự đóng, file gốc không đổi","PASS",""
+"T-H02","Export hai lần liên tiếp: file text giống nhau, không báo ghi đè","PASS",""

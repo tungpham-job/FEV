@@ -10,6 +10,7 @@ param(
     [string]$Docm = '',
     [string]$Doc = '',
     [string]$LockedDoc = '',
+    [string]$PwOpenDoc = '',
     [string[]]$Only = @()
 )
 $ErrorActionPreference = 'Stop'
@@ -17,12 +18,28 @@ $Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 if (-not $Exe) { $Exe = Join-Path $PSScriptRoot '..\..\src\VbaSync\bin\Debug\net48\VbaSync.exe' }
 $Exe = (Resolve-Path $Exe).Path
 if (-not $Docm) { $Docm = Join-Path $PSScriptRoot '..\samples\010.docm' }
+if (-not $LockedDoc) { $LockedDoc = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'test\samples\009_pass.doc' }
 if (-not $Doc) { $Doc = Join-Path $PSScriptRoot '..\samples\010.doc' }
 
 Add-Type -TypeDefinition @'
 using System; using System.Threading;
-public class RunHolder { public volatile bool Done; public string Error; public string Result; }
+public class PwProvider { public int Calls; public string Pw; public PwProvider(string pw) { Pw = (pw == "<cancel>") ? null : pw; } public string Next(int n) { Calls++; return Pw; } public Func<int,string> F { get { return Next; } } }
+public class RunHolder { public volatile bool Done; public string Error; public string Result; public volatile string LastProgress; }
 public static class HostRun {
+  public static RunHolder ExportPw(object host, Type cancelType, object cancel, string file, string tmp, Func<int,string> provider) {
+    var h = new RunHolder();
+    var t = new Thread(() => {
+      try {
+        cancelType.GetProperty("Current", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).SetValue(null, cancel, null);
+        Action<string> prog = s => { h.LastProgress = s; };
+        var r = host.GetType().GetMethod("Export").Invoke(host, new object[] { file, tmp, prog, provider, null }) as System.Collections.ICollection;
+        h.Result = "OK " + (r == null ? 0 : r.Count);
+      } catch (Exception e) { var b = e.GetBaseException(); h.Error = b.GetType().Name + ": " + b.Message; }
+      finally { h.Done = true; }
+    });
+    t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start();
+    return h;
+  }
   public static RunHolder Export(object host, Type cancelType, object cancel, string file, string tmp) {
     var h = new RunHolder();
     var t = new Thread(() => {
@@ -136,7 +153,7 @@ Test 'T-H02' 'Export hai lần liên tiếp: file text giống nhau, không báo
     $r2 = Export-To $script:ExpFile $out2 (Join-Path (Split-Path $script:ExpFile) 't2')
     $null = Call 'ExportService' 'Commit' @($r2.Plan)
     $left = Wait-WordGone
-    $a = (Dir-Hashes (Val (Call 'ExportService' 'CodeDirOf' @($script:ExpDir)))[0]); $b = (Dir-Hashes (Val (Call 'ExportService' 'CodeDirOf' @($out2)))[0])
+    $cd1 = [string](Call 'ExportService' 'CodeDirOf' @($script:ExpDir)); $cd2 = [string](Call 'ExportService' 'CodeDirOf' @($out2)); $a = Dir-Hashes $cd1; $b = Dir-Hashes $cd2; if ($a.Count -eq 0) { return 'FAIL: thư mục Export lần 1 rỗng, so sánh vô nghĩa' }
     $diff = @($a.Keys | Where-Object { $_ -notlike '*.frx' -and $b[$_] -ne $a[$_] })
     $r3 = Val (Call 'ExportService' 'Prepare' @($script:ExpFile, (Join-Path (Split-Path $script:ExpFile) 't2'), $script:ExpDir, $r2.Comps))
     Info ("file giống nhau (không tính .frx): " + ($diff.Count -eq 0) + "; Overwrites khi export đè: $($r3.Overwrites.Count)")
@@ -295,64 +312,78 @@ Test 'T-H07' 'File .doc: Export được, ConvertToTemp ra .docx tạm, file g�
     $msg -join '; '
 }
 
-# ===== T-H08: file Word đặt mật khẩu mở =====
-Test 'T-H08' 'File đặt mật khẩu mở: không có hộp thoại thì báo rõ không treo; nhập đúng thì Export được; sai 3 lần thì dừng' {
-    $src = New-Copy $Docm 'h08src' 'Src.docm'
-    $f = Join-Path $Tmp 'h08\Pw.docm'; New-Item -ItemType Directory (Split-Path $f) | Out-Null
-    $pw = 'Zq9dummy'
-    $mk = New-Object -ComObject Word.Application
-    try {
-        $mk.Visible = $false; $mk.DisplayAlerts = 0; $mk.AutomationSecurity = 3
-        Info "maker: mo file"; $dd = $mk.Documents.Open($src); Info "maker: da mo"
-        $dd.Password = $pw; Info "maker: da dat mat khau"; $dd.SaveAs2($f, 13); Info "maker: da luu"
-        $dd.Close([ref]0)
-    } finally { try { $mk.Quit([ref]0) } catch {}; try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($mk) } catch {}; Start-Sleep -Seconds 1; [void](Wait-WordGone 15) }
-    if (-not (Test-Path $f)) { return 'không dựng được file đặt mật khẩu' }
-    $h0 = (Get-FileHash $f).Hash; $msg = @()
-    # a. Không có hộp nhập mật khẩu
-    $sw = [Diagnostics.Stopwatch]::StartNew(); $e1 = ''
-    try { [void](New-Word).Export($f, (Join-Path $Tmp 'h08a'), $NoMsg, $null, $null) } catch { $e1 = $_.Exception.GetBaseException().Message }
-    [void](Wait-WordGone)
-    Info ("không có hộp nhập: $([Math]::Round($sw.Elapsed.TotalSeconds,1)) giây; lỗi: " + $e1.Replace("`r`n", ' '))
-    if (-not $e1) { $msg += 'file đặt mật khẩu mà Export không báo lỗi' } elseif ($e1 -notmatch 'mật khẩu') { $msg += 'thông báo không nhắc mật khẩu' }
-    if ($sw.Elapsed.TotalSeconds -gt 60) { $msg += 'mất hơn 60 giây' }
-    # b. Nhập đúng
+# ===== T-H08: file Word đặt mật khẩu MỞ FILE =====
+# Chưa dựng được fixture bằng script (SaveAs2 có Password trong chính script bị treo trước khi gọi WordHost), nên cần file có sẵn.
+Test 'T-H08' 'File đặt mật khẩu mở: sai 3 lần thì dừng, hủy thì báo hủy, không treo' {
+    if (-not $PwOpenDoc) { return 'SKIP: chưa có file Word đặt mật khẩu MỞ FILE (truyền -PwOpenDoc <đường dẫn>)' }
+    if (-not (Test-Path $PwOpenDoc)) { return "SKIP: không thấy $PwOpenDoc" }
+    $f = New-Copy $PwOpenDoc 'h08' ('PwOpen' + [IO.Path]::GetExtension($PwOpenDoc)); $h0 = (Get-FileHash $f).Hash; $msg = @()
     $calls = New-Object Collections.Generic.List[int]
-    $w = New-Word; $w.OpenPasswordProvider = [Func[int, string]] { param($n) $calls.Add($n); $pw }
-    $sw.Restart(); $n = 0; $e2 = ''
-    try { $n = @($w.Export($f, (Join-Path $Tmp 'h08b'), $NoMsg, $null, $null)).Count } catch { $e2 = $_.Exception.GetBaseException().Message }
-    [void](Wait-WordGone)
-    Info ("nhập đúng: $([Math]::Round($sw.Elapsed.TotalSeconds,1)) giây; $n component; hỏi $($calls.Count) lần; lỗi: $e2")
-    if ($e2) { $msg += "nhập đúng mà Export lỗi: $e2" } elseif ($n -eq 0) { $msg += 'nhập đúng mà không ra component' }
-    # c. Sai 3 lần
-    $calls2 = New-Object Collections.Generic.List[int]
-    $w = New-Word; $w.OpenPasswordProvider = [Func[int, string]] { param($n) $calls2.Add($n); 'sai-mat-khau' }
-    $sw.Restart(); $e3 = ''
+    $w = New-Word; $w.OpenPasswordProvider = [Func[int, string]] { param($n) $calls.Add($n); 'sai-mat-khau' }
+    $sw = [Diagnostics.Stopwatch]::StartNew(); $e3 = ''
     try { [void]$w.Export($f, (Join-Path $Tmp 'h08c'), $NoMsg, $null, $null) } catch { $e3 = $_.Exception.GetBaseException().Message }
     [void](Wait-WordGone)
-    Info ("sai 3 lần: $([Math]::Round($sw.Elapsed.TotalSeconds,1)) giây; hỏi $($calls2.Count) lần; lỗi: " + $e3.Replace("`r`n", ' '))
-    if ($calls2.Count -ne 3) { $msg += "hỏi $($calls2.Count) lần thay vì 3" }
+    Info ("sai 3 lần: $([Math]::Round($sw.Elapsed.TotalSeconds,1)) giây; hỏi $($calls.Count) lần; lỗi: " + $e3.Replace("`r`n", ' '))
+    if ($calls.Count -ne 3) { $msg += "hỏi $($calls.Count) lần thay vì 3" }
     if ($e3 -notmatch '3 lần') { $msg += 'thông báo không nói sai 3 lần' }
-    # d. Hủy nhập
     $w = New-Word; $w.OpenPasswordProvider = [Func[int, string]] { param($n) $null }
     $e4 = ''; try { [void]$w.Export($f, (Join-Path $Tmp 'h08d'), $NoMsg, $null, $null) } catch { $e4 = $_.Exception.GetBaseException().Message }
     [void](Wait-WordGone)
     if ($e4 -notmatch 'hủy') { $msg += "hủy nhập mật khẩu: thông báo không đúng ($e4)" }
-    if ((Get-FileHash $f).Hash -ne $h0) { $msg += 'file đặt mật khẩu bị đổi' }
+    if ((Get-FileHash $f).Hash -ne $h0) { $msg += 'file bị đổi' }
     $msg -join '; '
 }
 
-# ===== T-H09: project VBA khóa mật khẩu =====
-Test 'T-H09' 'Project VBA Word khóa mật khẩu: không có hộp nhập thì báo rõ, file không đổi' {
-    if (-not $LockedDoc) { return 'SKIP: chưa có file Word có project VBA khóa (truyền -LockedDoc <đường dẫn>; chỉ chạy trên bản sao)' }
+# ===== T-H09: project VBA khóa mật khẩu (mặc định test\samples\009_pass.doc; không biết mật khẩu đúng nên chỉ thử mật khẩu sai / hủy) =====
+function Run-ExportPw([string]$file, [string]$tmp, [Func[int, string]]$provider, [int]$deadline) {
+    $ct = Get-T 'CancelSource'; $cancel = [Activator]::CreateInstance($ct)
+    $h = [HostRun]::ExportPw((New-Word), $ct, $cancel, $file, $tmp, $provider)
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $h.Done -and $sw.Elapsed.TotalSeconds -lt $deadline) { Pump 200 }
+    $stuck = -not $h.Done
+    $last = $h.LastProgress
+    if ($stuck) { $cancel.Cancel(); Pump 2500; if (-not $h.Done) { $null = $cancel.KillRegistered() }; $z = [Diagnostics.Stopwatch]::StartNew(); while (-not $h.Done -and $z.Elapsed.TotalSeconds -lt 15) { Pump 100 } }
+    @{ H = $h; Secs = [Math]::Round($sw.Elapsed.TotalSeconds, 1); Stuck = $stuck; Last = $last }
+}
+Test 'T-H09' 'Project VBA Word khóa mật khẩu: không có hộp nhập thì báo rõ; mật khẩu sai 3 lần thì dừng; hủy thì báo hủy; không treo' {
     if (-not (Test-Path $LockedDoc)) { return "SKIP: không thấy $LockedDoc" }
     $f = New-Copy $LockedDoc 'h09' ('Locked' + [IO.Path]::GetExtension($LockedDoc)); $h0 = (Get-FileHash $f).Hash
-    $msg = @(); $err = ''
+    $msg = @()
+    # a. Export không có hộp nhập mật khẩu
+    $err = ''; $sw = [Diagnostics.Stopwatch]::StartNew()
     try { [void](New-Word).Export($f, (Join-Path (Split-Path $f) 't'), $NoMsg, $null, $null) } catch { $err = $_.Exception.GetBaseException().Message }
-    $left = Wait-WordGone
-    Info ('Export: ' + $err.Replace("`r`n", ' '))
-    if (-not $err) { $msg += 'project khóa mà Export không báo lỗi' } elseif ($err -notmatch 'khóa') { $msg += 'thông báo không nói project bị khóa' }
-    if ($left -gt 0) { $msg += "sót $left WINWORD" }
+    $l = Wait-WordGone
+    Info ("a. Export không có hộp nhập: $([Math]::Round($sw.Elapsed.TotalSeconds,1)) giây; " + $err.Replace("`r`n", ' '))
+    if (-not $err) { $msg += 'project khóa mà Export không báo lỗi' } elseif ($err -notmatch 'khóa') { $msg += 'thông báo Export không nói project bị khóa' }
+    if ($l -gt 0) { $msg += "sót $l WINWORD sau (a)" }
+    # b. Import không có hộp nhập mật khẩu
+    $err = ''; $sw.Restart()
+    try {
+        $imp = (Get-T 'ImportItem'); $items = [Activator]::CreateInstance([Collections.Generic.List[int]].GetGenericTypeDefinition().MakeGenericType($imp))
+        [void](New-Word).Import($f, (Join-Path $Tmp 'h09w'), $items, $NoMsg, $null, $null)
+    } catch { $err = $_.Exception.GetBaseException().Message }
+    $l = Wait-WordGone
+    Info ("b. Import không có hộp nhập: $([Math]::Round($sw.Elapsed.TotalSeconds,1)) giây; " + $err.Replace("`r`n", ' '))
+    if (-not $err) { $msg += 'project khóa mà Import không báo lỗi' } elseif ($err -notmatch 'khóa') { $msg += 'thông báo Import không nói project bị khóa' }
+    if ($l -gt 0) { $msg += "sót $l WINWORD sau (b)" }
+    # c. Người dùng bấm Hủy ở hộp nhập mật khẩu
+    $pc = New-Object PwProvider -ArgumentList @('<cancel>')
+    $r = Run-ExportPw $f (Join-Path $Tmp 'h09c') $pc.F 60
+    $l = Wait-WordGone
+    Info ("c. Hủy nhập: $($r.Secs) giây; kết quả: $($r.H.Result)$($r.H.Error); tiến độ cuối: $($r.Last)")
+    if ($r.Stuck) { $msg += "(c) treo, tiến độ cuối: $($r.Last)" } elseif ($r.H.Error -notmatch 'hủy') { $msg += "(c) thông báo không nói đã hủy: $($r.H.Error)" }
+    if ($l -gt 0) { $msg += "sót $l WINWORD sau (c)" }
+    # d. Mật khẩu sai 3 lần (gõ vào hộp thoại của VBE ẩn; VbeUnlocker chỉ gõ khi cửa sổ đúng là foreground)
+    $pd = New-Object PwProvider -ArgumentList @('Zq9dummy')
+    $r = Run-ExportPw $f (Join-Path $Tmp 'h09d') $pd.F 120
+    $l = Wait-WordGone
+    Info ("d. Sai mật khẩu: $($r.Secs) giây; hỏi $($pd.Calls) lần; kết quả: $($r.H.Result)$($r.H.Error); tiến độ cuối: $($r.Last)")
+    if ($r.Stuck) { $msg += "(d) treo sau $($r.Secs) giây, tiến độ cuối: $($r.Last)" }
+    else {
+        if ($r.H.Result) { $msg += '(d) mật khẩu sai mà Export thành công' }
+        elseif ($r.H.Error -notmatch '3 lần|điều khiển được hộp thoại') { $msg += "(d) thông báo lạ: $($r.H.Error)" }
+    }
+    if ($l -gt 0) { $msg += "sót $l WINWORD sau (d)" }
     if ((Get-FileHash $f).Hash -ne $h0) { $msg += 'file bị đổi' }
     $msg -join '; '
 }

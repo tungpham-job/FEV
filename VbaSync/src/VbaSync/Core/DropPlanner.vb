@@ -66,7 +66,7 @@ Namespace Core
 
         Private Shared Function SyncFileOk(p As String) As Boolean
             Dim ext As String = Path.GetExtension(p).ToLowerInvariant()
-            Return ext = ".xlsm" OrElse ext = ".xlam" OrElse ext = ".dvb" OrElse WordFiles.IsWordVba(p)
+            Return ext = ".xlsm" OrElse ext = ".xlam" OrElse LegacyFiles.IsXls(p) OrElse ext = ".dvb" OrElse WordFiles.IsWordVba(p)
         End Function
 
         Private Shared Function SyncFileZone(p As String) As DropZoneInfo
@@ -76,20 +76,20 @@ Namespace Core
                 Dim word As Boolean = WordFiles.HasWordMacroExt(p)
                 Return Zone(DropZoneState.Hot, DropZoneIcon.UploadFile, If(cad, Palette.Cad, If(word, Palette.Word, Palette.Green)),
                             String.Format(Loc.T("Thả để chọn {0}"), NameOf_(p)),
-                            Loc.T(If(cad, "File CAD (.dvb)", If(word, "File Word có VBA (.docm, .dotm)", "File Excel có VBA (.xlsm, .xlam)"))))
+                            Loc.T(If(cad, "File CAD (.dvb)", If(word, "File Word có VBA (.docm, .dotm, .doc)", "File Excel có VBA (.xlsm, .xlam, .xls)"))))
             End If
             Dim wt As String = "", ws As String = ""
             If WordFiles.Reject(p, wt, ws) Then
                 Return Zone(DropZoneState.Bad, DropZoneIcon.UploadFile, Color.Empty, Loc.T(wt), Loc.T(ws))
             End If
-            Return Zone(DropZoneState.Bad, DropZoneIcon.UploadFile, Color.Empty, UnsupportedTitle(p), Loc.T("Chỉ nhận .xlsm · .xlam · .docm · .dotm · .dvb"))
+            Return Zone(DropZoneState.Bad, DropZoneIcon.UploadFile, Color.Empty, UnsupportedTitle(p), Loc.T("Chỉ nhận .xlsm · .xlam · .xls · .docm · .dotm · .doc · .dvb"))
         End Function
 
         Private Shared Function SyncDirZone(p As String) As DropZoneInfo
             Return Zone(DropZoneState.Hot, DropZoneIcon.Folder, Palette.Orange, Loc.T("Thả để chọn thư mục"), NameOf_(p))
         End Function
 
-        ''' <summary>Tab Sync: nhận 1 file (.xlsm .xlam .dvb), 1 thư mục, hoặc 1 file cùng 1 thư mục.</summary>
+        ''' <summary>Tab Sync: nhận 1 file (.xlsm .xlam .xls .docm .dotm .doc .dvb), 1 thư mục, hoặc 1 file cùng 1 thư mục.</summary>
         Public Shared Function ForSync(paths As String()) As DropPlan
             Dim plan As New DropPlan()
             Dim files As New List(Of String)()

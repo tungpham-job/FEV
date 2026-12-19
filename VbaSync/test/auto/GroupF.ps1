@@ -121,7 +121,7 @@ Test 'T-F02' 'Export hai lần liên tiếp: file text giống nhau, không báo
     $r2 = Export-To $script:ExpFile $out2 (Join-Path (Split-Path $script:ExpFile) 't2')
     $null = Call 'ExportService' 'Commit' @($r2.Plan)
     Start-Sleep -Seconds 3; $left = Kill-NewCad
-    $a = Dir-Hashes (Val (Call 'ExportService' 'CodeDirOf' @($script:ExpDir)))[0]; $b = Dir-Hashes (Val (Call 'ExportService' 'CodeDirOf' @($out2)))[0]
+    $cd1 = [string](Call 'ExportService' 'CodeDirOf' @($script:ExpDir)); $cd2 = [string](Call 'ExportService' 'CodeDirOf' @($out2)); $a = Dir-Hashes $cd1; $b = Dir-Hashes $cd2; if ($a.Count -eq 0) { return 'FAIL: thư mục Export lần 1 rỗng, so sánh vô nghĩa' }
     $diff = @($a.Keys | Where-Object { $_ -notlike '*.frx' -and $b[$_] -ne $a[$_] })
     $msg = @()
     if ($diff.Count -gt 0) { $msg += "khác nhau: $($diff -join ', ')" }

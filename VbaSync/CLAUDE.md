@@ -41,6 +41,7 @@ VbaSync/
 - frx-layout.md: đọc khi sửa so sánh giao diện UserForm từ `.frx` (`FrxLayout`, `FrxComctl`).
 - workbook-compare.md: đọc khi sửa so nội dung workbook Excel (`XlsxReader`), `.xls`, file đặt mật khẩu mở.
 - progress-cancel.md: đọc khi sửa hộp thoại tiến độ, nút Hủy (`CancelSource`), Import CAD trên bản tạm.
+- legacy-formats.md: đọc khi sửa việc nhận `.xls`/`.doc` ở Sync (`LegacyFiles`), kế hoạch giai đoạn 2 (Import) và kế hoạch test.
 - decisions.md: các điểm đã chốt/chưa chốt (backup, manifest, nơi lưu log...).
 - CHANGELOG.md: nhật ký mọi phiên bản (v7.25 đến nay, gồm cả v7.x của giao diện Sync/Compare/Cài đặt); tìm theo từ khóa trước khi sửa một tính năng cũ.
 - _MIGRATION.md: bảng đối chiếu nội dung CLAUDE.md cũ (bản sao `_CLAUDE.md.bak`) sang nơi mới; không cần đọc khi làm việc thường.

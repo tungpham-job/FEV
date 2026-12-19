@@ -257,6 +257,77 @@ Script ``test/auto/GroupG.ps1``: gọi ``CadHost``, ``BackupService``, ``Compare
 Phát hiện phụ: sau Import một module vào .dvb, hai UserForm không được sửa (TeikakuInputFrm, HBreakerInputFrm) cũng bị Compare báo Different vì VBE đổi hoa/thường tên biến (``LST1`` thành ``Lst1``), cùng số dòng. Import rỗng (không module nào) thì không đổi. Đây là hành vi của BricsCAD VBE, không phải lỗi so sánh.
 Lưu ý trình tự: VbaSync tự đóng BricsCAD của nó bằng ``Quit``; trong T-G03 log ghi "stopped BricsCAD launched by VbaSync" (dừng theo PID sau thời hạn đợi) thay vì "closed", chưa tìm hiểu vì sao.
 Giới hạn: chỉ BricsCAD V19 x86; project CAD khóa mật khẩu chưa chạy được (không có file mẫu khóa); chưa thử khôi phục khi project đang có thay đổi chưa lưu hay đang mở form/cửa sổ code; cửa sổ BricsCAD của người dùng đăng ký COM trước cửa sổ VbaSync chưa tái hiện được.
-### Nhóm H (Word thật): script đã viết, chưa hoàn tất
 
-``test/auto/GroupH.ps1`` (T-H01..T-H09). Đã chạy được và đạt: T-H01 Export .docm (14 component, 6 giây), T-H02 Export hai lần giống nhau, T-H03 Import vào bản sao tạm (compile chạy không lỗi, Export lại thấy hàm mới), T-H04 code sai cú pháp (compile báo "構文エラー" kèm module/dòng), T-H05 Hủy khi Word đang khởi động (3 giây), T-H06 Word đang mở sẵn (file đang mở bị chặn rõ ràng, file khác Export/Import được, Word đó không bị đóng), T-H07 file .doc (Export 14 component, ConvertToTemp ra .docx). **T-H08 (file đặt mật khẩu mở) bị treo ở bước dựng fixture** (``SaveAs2`` sau khi đặt ``Password`` trong chính script, trước khi gọi WordHost), chưa chạy tới phần kiểm tra app; T-H09 (project VBA Word khóa) SKIP vì chưa có file khóa. Chưa kết luận gì về WordHost với file đặt mật khẩu mở.
+### Kết quả nhóm H (Word thật)
+
+Script ``test/auto/GroupH.ps1``: gọi ``WordHost`` thật, chỉ trên BẢN SAO ``010.docm``, ``010.doc``, ``009_pass.doc`` (project VBA khóa mật khẩu) trong thư mục tạm; máy có WINWORD của người dùng thì cả nhóm SKIP; chỉ dừng đúng PID do test tạo. **8 PASS, 1 SKIP.** Sau chạy không sót WINWORD, không sót thư mục tạm, ``%APPDATA%\VbaSync`` giữ nguyên.
+
+| Mã | Kết quả | Số đo |
+|---|---|---|
+| T-H01 | PASS | Export 14 component (Document 1, UserForm 3, Module 9, Class 1) trong 6 giây, Word tự đóng, file gốc không đổi |
+| T-H02 | PASS | Export hai lần: file text giống nhau, Overwrites = 0 |
+| T-H03 | PASS | Import vào bản sao tạm: compile ``Ran=True HasError=False``, Export lại thấy hàm mới, file gốc không bị ghi |
+| T-H04 | PASS | Code sai cú pháp: compile báo lỗi kèm module (npcp) và dòng, hộp thoại lỗi bị đóng, 7,6 giây |
+| T-H05 | PASS | Hủy khi Word đang khởi động: dừng sau 3 giây, không sót WINWORD |
+| T-H06 | PASS | Word đang mở sẵn (do test tự mở): Export đúng file đang mở bị chặn bằng thông báo "File đang được mở ở chương trình khác"; file khác Export và Import (có lỗi compile) được; Word đó không bị đóng, số tài liệu không đổi |
+| T-H07 | PASS | .doc: Export 14 component; ConvertToTemp ra .docx hợp lệ (5,2 giây); file gốc không đổi |
+| T-H08 | SKIP | File đặt mật khẩu MỞ FILE: chưa có file (truyền ``-PwOpenDoc``); không dựng được bằng script vì ``SaveAs2`` có Password trong chính script bị treo trước khi gọi WordHost (Word dừng sau khi đặt mật khẩu) |
+| T-H09 | PASS | ``009_pass.doc`` (project VBA khóa): Export và Import không có hộp nhập báo rõ "đang khóa" trong 4 giây; Hủy ở hộp nhập báo "Đã hủy" (5,3 giây); mật khẩu sai 3 lần: hỏi đúng 3 lần, dừng với "Nhập sai mật khẩu 3 lần, đã dừng" sau 9 giây; file không đổi |
+
+Lỗi của script (không phải của app) đã gặp và sửa: nạp sai thư mục khi chuẩn bị Import (T-H03/H04/H06 báo FAIL giả); ``Quit(0)`` trên COM cần ``[ref]``; delegate viết bằng scriptblock PowerShell không chạy được trên luồng của host nên dùng lớp C# ``PwProvider``.
+Giới hạn: chưa biết mật khẩu đúng của ``009_pass.doc`` nên đường mở khóa thành công chưa kiểm chứng; chưa có file đặt mật khẩu mở file (T-H08); chưa thử Word bản khác 16; chưa thử Trust access bị tắt (không đổi cài đặt Office của máy).
+### Kiểm tra bằng chuột thật trên màn hình thật (2026-12, thủ công có hỗ trợ script, không tự động hóa lại được hoàn toàn)
+
+Cách làm: script PowerShell mở ``VbaSync.exe`` trên màn hình, click bằng ``SetCursorPos`` + ``mouse_event`` (chuột thật) và chụp màn hình; chỉ dùng bản sao ``009_pass.doc``, ``010.docm`` trong thư mục tạm; ``%APPDATA%\VbaSync`` được chụp trước và khôi phục sau.
+
+| Thao tác | Kết quả |
+|---|---|
+| Bấm SYNC MODE / COMPARE MODE | Đổi tab đúng |
+| Bấm "Đổi" của thẻ File A/B, menu Gần đây hiện đủ, bấm "Chọn file…", hộp thoại chọn file mở | Đạt. Chọn file bằng cách dán đường dẫn (gõ bằng SendKeys sai ký tự trên bàn phím/IME tiếng Nhật, nên dùng clipboard) |
+| Compare hai bản sao ``009_pass.doc`` (Word khóa VBA), bấm So sánh (F5), **người dùng tự nhập mật khẩu đúng vào hộp thoại** | Đạt, hai lần chạy: log ``Unlock VBA project (Word), attempt 1: Success`` cho cả file A và B, kết quả 20 component, 0 khác nhau (~40 giây). Mật khẩu do người dùng gõ, không đi qua script/chat |
+| Sync: Export ``010.docm`` bằng chuột (Export 14 component, ~6 giây) | Đạt, bảng hiện 14 file Không đổi |
+| Sync: Export rồi bấm Hủy trong hộp tiến độ sau ~1,3 giây | Đạt: log ``Cancel requested: export``, thông báo "Đã hủy export", Word tắt sau 3,3 giây, bảng cũ giữ nguyên |
+
+Phát hiện: tab Sync **không nhận file .doc** (thanh trạng thái báo "Chưa hỗ trợ file .doc. Hãy lưu thành .docm rồi kéo lại"), trong khi Compare nhận .doc và WordHost Export được .doc; file .doc khóa VBA vì vậy chỉ thử được qua Compare.
+Chưa làm: kéo thả file thật bằng chuột, Import bằng chuột, nhập mật khẩu **sai** bằng tay, Preview/Xem khác biệt, hộp thoại Cài đặt.
+### Kiểm tra kéo thả và Import bằng chuột thật (2026-12, bản sao ``010.docm``, ``Other.docm``, ``Old.doc``)
+
+Cách làm như mục trước; kéo thả dùng ``mouse_event`` giữ chuột, di chuyển từng bước từ cửa sổ Explorer thật sang cửa sổ VbaSync rồi thả.
+
+| Thao tác | Kết quả |
+|---|---|
+| Sync: Export bằng chuột, sửa ``npcp.bas`` bên ngoài, bấm Làm mới | Đạt: dòng npcp.bas báo "Đã sửa", 1441 → 1445 dòng |
+| Tick ``npcp.bas``, bấm Import, hộp "Xác nhận import" (có ô ghi chú backup), bấm Có | Đạt: log "Compile: OK", "Import done: 1 files", tạo ``.vbasync_backup\<thời gian>``, thanh trạng thái "Đã import 1 file … (đã backup) · Compile OK", Word tắt, ~7 giây |
+| Export lại sau Import | Đạt: ``npcp.bas`` chứa hàm vừa thêm, chứng tỏ import thật sự vào file |
+| Kéo file ``.docm`` vào thẻ File VBA | Đạt: thẻ sáng "Thả để chọn Other.docm", thả xong thẻ đổi sang file mới, bảng xóa sạch |
+| Kéo thư mục vào thẻ Thư mục code | Đạt: thẻ cam "Thả để chọn thư mục", thả xong hiện ``drop\FolderToDrop`` |
+| Kéo file ``.doc`` vào thẻ File VBA (Sync) | Bị từ chối đúng như thiết kế: thẻ đỏ "Chưa hỗ trợ file .doc", thả xong thẻ giữ nguyên |
+
+Ghi chú: file mẫu gốc không đổi; chỉ file trong thư mục tạm bị Import. Lần kéo đầu của tôi trượt vì cột Explorer bị cuộn ngang (lỗi script, không phải lỗi app).
+Chưa làm: kéo thả vào tab Compare, kéo nhiều file một lúc, Import khi file Word đang mở, "Khôi phục backup" bằng chuột, Import có xung đột.
+### Kiểm tra thực tế định dạng .doc và .xls (2026-12, bản sao ``010.doc`` và ``連絡表.xls``, Excel/Word thật)
+
+| Thao tác | .doc (Word) | .xls (Excel) |
+|---|---|---|
+| Sync: DropPlanner.ForSync (cổng kéo thả) | Accept=False (từ chối) | Accept=False (từ chối) |
+| Backend chạy trực tiếp (bỏ qua cổng của UI) | WordHost.Export 14 component (nhóm H) | ExcelHost.Export 19 component trong ~5 giây, Excel tự thoát |
+| Compare, chỉ Code | 14 mục, Same=14, ~10 giây | 19 mục, Same=19, ~14 giây |
+| Compare, bật cả Giao diện/Nội dung/Định dạng/Đối tượng | 18 mục, Same=18, ~25 giây | 38 mục, Same=38, ~18 giây |
+| File gốc | Không đổi (hash) | Không đổi (hash) |
+| File .docm/.xlsm tạo cạnh file gốc | Không | Không |
+
+Ghi chú: code VBA được đọc bằng cách mở chỉ đọc trực tiếp ``.doc``/``.xls``, không chuyển đổi. Chỉ khi bật so nội dung (ô, định dạng, đối tượng, văn bản) mới có bước "Đang chuyển sang định dạng đọc được": lưu bản tạm .xlsm/.docx trong ``%TEMP%\VbaSync\cmpx_*`` / ``cmpw_*`` rồi xóa sau khi đọc. Chưa thử: .xls/.doc khác nhau thật (chỉ so với bản sao), file .xls khóa VBA hoặc mật khẩu mở, Sync .xls thật trên màn hình.
+### Kết quả nhóm I (Sync nhận .xls/.doc, giai đoạn 1, Excel/Word thật)
+
+| # | Hạng mục | Kết quả |
+|---|---|---|
+| T-I01 | Cổng kéo thả Sync nhận .xls/.doc/.docm/.dotm/.xlsm/.xlam; từ chối .docx/.dotx/.xlsx/~$.xls/~$.doc/.txt | PASS |
+| T-I02 | Export bản sao .xls: 19 component (Document 4, Module 8, UserForm 7), 19 file text, tên chữ Nhật, hai lần giống nhau, file gốc không đổi, Excel tự thoát | PASS |
+| T-I03 | Export bản sao .doc: 14 component, hai lần giống nhau, file gốc không đổi, Word tự thoát | PASS |
+| T-I04 | Hồi quy Export .docm: 14 component | PASS |
+| T-I05 | Chuỗi mới có bản dịch Nhật | PASS |
+| T-I99 | Không sót Office, %APPDATA% không đổi | PASS |
+
+Chuột thật (script hỗ trợ): Export .xls (19 component, ~4 giây), sửa ngoài + Làm mới + Import bị chặn bằng thông báo, Khôi phục bị chặn; chọn .doc bằng hộp thoại (bộ lọc mới), chọn thư mục Mặc định, Export 14 component (~9 giây); sửa ngoài + Import .doc bị chặn; hash .xls/.doc gốc không đổi, không sinh .xlsm/.docm.
+
+Lưu ý phát hiện khi viết nhóm I: cách viết `Dir-Hashes (Val (Call ...))[0]` trong GroupH T-H02 làm so sánh hai thư mục có thể rỗng (kết quả "giống nhau" không đáng tin); nhóm I dùng biến trung gian. Đã sửa T-H02 (GroupH) và T-F02 (GroupF), thêm kiểm tra thư mục không rỗng, chạy lại: vẫn PASS (Word 14 file, BricsCAD 64 file giống nhau), nên kết luận cũ vẫn đúng.
