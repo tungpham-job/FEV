@@ -63,6 +63,9 @@ Namespace Forms
         Private ReadOnly _pair As Dictionary(Of String, CompareItem)
         Private ReadOnly _fileB As String
 
+        ''' <summary>Kích thước vùng client mặc định (dùng khi Khôi phục mặc định ở Cài đặt).</summary>
+        Friend Shared ReadOnly DefaultClientSize As New Size(1280, 760)
+
         Public Sub New(items As List(Of CompareItem), start As CompareItem, fileA As String, fileB As String, excel As Boolean)
             _twoFile = True
             _pair = items.ToDictionary(Function(x) x.Name, StringComparer.OrdinalIgnoreCase)
@@ -95,7 +98,7 @@ Namespace Forms
             Font = New Font(Loc.FontName, 9.75F)
             BackColor = Palette.Bg
             ForeColor = Palette.Ink
-            ClientSize = New Size(1280, 760)
+            ClientSize = DefaultClientSize
             MinimumSize = New Size(1000, 600)
             StartPosition = FormStartPosition.CenterParent
             PositionRestored = WindowMemory.Restore(Me, AppSettings.Current.CompareBounds, AppSettings.Current.CompareMaximized)

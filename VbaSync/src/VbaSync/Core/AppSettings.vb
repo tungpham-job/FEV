@@ -279,6 +279,10 @@ Namespace Core
             FontSize = 10.0
             Styles = New Dictionary(Of String, TokenStyle)
             DarkStyles = New Dictionary(Of String, TokenStyle)
+            ' Kích thước và vị trí các cửa sổ về mặc định (cửa sổ đang mở được đặt lại ở SettingsForm sau khi Lưu)
+            MainBounds = "" : MainMaximized = False
+            CompareBounds = "" : CompareMaximized = False
+            PreviewBounds = "" : PreviewMaximized = False
             Normalize()
         End Sub
 

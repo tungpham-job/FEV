@@ -1025,7 +1025,7 @@ Namespace Core
             Add("Số", "数値")
             Add("Chỉ thị ( #If, Attribute )", "ディレクティブ（#If, Attribute）")
             Add("Nền khung code", "コード背景")
-            Add("Đưa mọi cài đặt (tone màu, ngôn ngữ, màu code, font, số bản backup, lịch sử gần đây) về mặc định?", "すべての設定（テーマ、言語、コードの色、フォント、バックアップ保持数、ファイル履歴数）を既定に戻しますか？")
+            Add("Đưa mọi cài đặt (tone màu, ngôn ngữ, màu code, font, số bản backup, lịch sử gần đây, kích thước và vị trí cửa sổ) về mặc định?", "すべての設定（テーマ、言語、コードの色、フォント、バックアップ保持数、ファイル履歴数、ウィンドウのサイズと位置）を既定に戻しますか？")
             Add("Thay đổi chỉ có hiệu lực sau khi bấm Lưu.", "変更は「保存」を押すと反映されます。")
 
             ' ===== Mật khẩu, khôi phục =====

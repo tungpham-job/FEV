@@ -26,13 +26,16 @@ Namespace Forms
         Private _zoom As Single = 1.0F
         Private _wheel As WheelFilter
 
+        ''' <summary>Kích thước vùng client mặc định (dùng khi Khôi phục mặc định ở Cài đặt).</summary>
+        Friend Shared ReadOnly DefaultClientSize As New Size(1040, 700)
+
         Protected Sub New()
             Icon = AppIcon.Load()
             AutoScaleMode = AutoScaleMode.None
             Font = New Font(Loc.FontName, 9.75F)
             BackColor = Palette.Bg
             ForeColor = Palette.Ink
-            ClientSize = New Size(1040, 700)
+            ClientSize = DefaultClientSize
             ' Rộng tối thiểu 1040 (v1.57.1) để khung Cũ/Mới đủ rộng, chú thích không che control; màn hình hẹp hơn thì lấy theo màn hình. Cao 550 (thêm 30 px từ v1.55.0 để vừa thanh lọc)
             MinimumSize = New Size(Math.Min(1040, Screen.PrimaryScreen.WorkingArea.Width), 550)
             StartPosition = FormStartPosition.CenterParent

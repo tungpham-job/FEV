@@ -746,12 +746,37 @@ Namespace Forms
 #End Region
 
         Private Sub ResetAll()
-            If MessageDialog.Show(Me, "Đưa mọi cài đặt (tone màu, ngôn ngữ, màu code, font, số bản backup, lịch sử gần đây) về mặc định?" & vbCrLf &
+            If MessageDialog.Show(Me, "Đưa mọi cài đặt (tone màu, ngôn ngữ, màu code, font, số bản backup, lịch sử gần đây, kích thước và vị trí cửa sổ) về mặc định?" & vbCrLf &
                                   "Thay đổi chỉ có hiệu lực sau khi bấm Lưu.", "Khôi phục mặc định",
                                   MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return
             _work.ResetAll()
+            _windowsReset = True
             _baseStyles.Clear()
             RefreshAll()
+        End Sub
+
+        ' Đã bấm Khôi phục mặc định: sau khi Lưu, đặt lại cả các cửa sổ đang mở (cửa sổ này đóng thì cửa sổ chính mới lưu vị trí lúc thoát)
+        Private _windowsReset As Boolean
+
+        Private Shared Sub ResetOpenWindows(self As Form)
+            For Each f As Form In Application.OpenForms.Cast(Of Form)().ToList()
+                If f Is self OrElse f.IsDisposed Then Continue For
+                Dim size As Size
+                If TypeOf f Is MainForm Then
+                    size = MainForm.DefaultClientSize
+                ElseIf TypeOf f Is CompareForm Then
+                    size = CompareForm.DefaultClientSize
+                ElseIf TypeOf f Is PreviewShell Then
+                    size = PreviewShell.DefaultClientSize
+                Else
+                    Continue For
+                End If
+                f.WindowState = FormWindowState.Normal
+                f.ClientSize = size
+                Dim wa As Rectangle = Screen.FromControl(f).WorkingArea
+                f.Left = wa.Left + Math.Max(0, (wa.Width - f.Width) \ 2)
+                f.Top = wa.Top + Math.Max(0, (wa.Height - f.Height) \ 2)
+            Next
         End Sub
 
         Private Sub SaveAndClose()
@@ -762,6 +787,7 @@ Namespace Forms
             AppSettings.Current = _work
             _work.Save()
             AppData.Log("Settings saved")
+            If _windowsReset Then ResetOpenWindows(Me)
             DialogResult = DialogResult.OK
         End Sub
 

@@ -96,6 +96,9 @@ Namespace Forms
         Private ReadOnly _fileMenu As New ContextMenuStrip()
         Private ReadOnly _dirMenu As New ContextMenuStrip()
 
+        ''' <summary>Kích thước vùng client mặc định của cửa sổ chính (dùng khi Khôi phục mặc định ở Cài đặt).</summary>
+        Friend Shared ReadOnly DefaultClientSize As New Size(1200, 760)
+
         Public Sub New()
             Text = "VbaSync"
             Icon = AppIcon.Load()
@@ -103,7 +106,7 @@ Namespace Forms
             Font = New Font(Loc.FontName, 9.75F)
             BackColor = Palette.Bg
             ForeColor = Palette.Ink
-            ClientSize = New Size(1200, 760)
+            ClientSize = DefaultClientSize
             MinimumSize = New Size(1000, 600)
             StartPosition = FormStartPosition.CenterScreen
             WindowMemory.Restore(Me, AppSettings.Current.MainBounds, AppSettings.Current.MainMaximized)

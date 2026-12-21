@@ -855,3 +855,11 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ]  09_pass.doc (bản sao): như trên, 14 component
 - [ ] Nhập sai mật khẩu VBA 3 lần: dừng có thông báo, không treo (chưa thử)
 - Máy: GroupN 5 PASS; chuột thật đạt .xls và .doc khóa VBA (Export, Import, Khôi phục)
+
+## Checklist v1.64.0 (Khôi phục mặc định đưa cả cửa sổ về mặc định)
+- [ ] Kéo cửa sổ chính sang chỗ khác, đổi kích thước; mở Cài đặt, Khôi phục mặc định (câu hỏi có nhắc kích thước và vị trí cửa sổ), Có, Lưu: cửa sổ chính về 1200x760 giữa màn hình
+- [ ] Như trên khi đang mở cửa sổ so sánh chi tiết (Compare) và Preview: về cỡ mặc định, bỏ phóng to
+- [ ] Khôi phục mặc định rồi bấm Hủy (không Lưu): cửa sổ giữ nguyên
+- [ ] Đóng và mở lại app sau Lưu: cửa sổ chính vẫn ở giữa, cỡ mặc định; mở cửa sổ Compare/Preview mới cũng cỡ mặc định
+- [ ] Giao diện tiếng Nhật: câu xác nhận có bản dịch
+- Máy: build 0 lỗi; ResetAll xóa vị trí (reflection); chưa thử cửa sổ đang mở bằng chuột
