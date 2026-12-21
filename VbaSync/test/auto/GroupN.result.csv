@@ -1,0 +1,6 @@
+﻿"Id","Ten","KetQua","ChiTiet"
+"T-N01","Export file khóa VBA không có hộp nhập: báo rõ, không treo, file không đổi","PASS",""
+"T-N02","Export, hủy nhập mật khẩu VBA: báo hủy, không treo, Office tự đóng","PASS",""
+"T-N03","Export, nhập sai 3 lần (mật khẩu giả): dừng sau đúng 3 lần, báo rõ, không treo","PASS",""
+"T-N04","Import vào file khóa VBA không có hộp nhập: báo rõ, không ghi file gốc","PASS",""
+"T-N99","Không sót Office, AppData không đổi","PASS",""

@@ -847,3 +847,11 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] .xls khóa VBA (cần có file mẫu): Export và Import hỏi mật khẩu project
 - [ ] Hồi quy .xlsm/.docm/.dvb Export, Import
 - Máy: GroupM 6 PASS, GroupJ 9 PASS, GroupC đạt; chưa thử bằng chuột thật và chưa có .xls khóa VBA
+
+## Checklist v1.63.1 (sửa hộp Khôi phục backup; file khóa VBA .xls/.doc)
+- [ ] Import một file (trạng thái cột trống cũng được) rồi bấm Khôi phục backup: mở hộp bình thường, không có hộp lỗi chưa xử lý, cột Nội dung hiện đúng tên file
+- [ ] Khôi phục chọn bản vừa tạo: hash về như gốc
+- [ ] 連絡表_pass.xls (bản sao): Export nhập mật khẩu VBA, ra 19 component; Import hỏi lại mật khẩu, Compile OK; Export không hộp nhập báo vẫn khóa
+- [ ]  09_pass.doc (bản sao): như trên, 14 component
+- [ ] Nhập sai mật khẩu VBA 3 lần: dừng có thông báo, không treo (chưa thử)
+- Máy: GroupN 5 PASS; chuột thật đạt .xls và .doc khóa VBA (Export, Import, Khôi phục)

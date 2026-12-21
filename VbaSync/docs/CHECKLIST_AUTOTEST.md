@@ -360,3 +360,13 @@ Kết quả nhóm M (.xls/.doc đặt mật khẩu mở, giai đoạn 3; fixture
 | T-M99 | Không sót Office, AppData không đổi | PASS |
 
 Ghi chú: giá trị trả về Nothing từ scriptblock ép sang Func[int,string] thành chuỗi rỗng, nên test hủy nhập dùng lớp C# PwProvider. Lần chạy đầu treo vì gọi ExcelHost.Export không có hộp nhập trên file mật khẩu (Excel hiện hộp thoại), đã sửa như ghi ở CHANGELOG v1.63.0.
+
+Kết quả nhóm N (.xls/.doc khóa VBA, không biết mật khẩu: chỉ các đường không cần mật khẩu đúng)
+
+| # | Hạng mục | Kết quả |
+|---|---|---|
+| T-N01 | Export không hộp nhập: báo Project VBA đang khóa, không treo, file không đổi | PASS |
+| T-N02 | Hủy nhập: báo hủy | PASS |
+| T-N03 | Gõ sai: dừng có thông báo (chạy ẩn nên chỉ thử 1 lần, báo không điều khiển được hộp thoại) | PASS (chỉ kiểm không treo) |
+| T-N04 | Import không hộp nhập: báo rõ, không ghi | PASS |
+| T-N99 | Không sót Office, AppData không đổi | PASS |

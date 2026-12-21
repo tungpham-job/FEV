@@ -9,7 +9,7 @@ Hỗ trợ trực tiếp trên định dạng gốc, không tự chuyển sang `
 |---|---|---|
 | 1 | Mở cổng nhận file + Export | Xong (1.61.0) |
 | 2 | Import vào bản sao tạm cùng định dạng, backup, khôi phục | Đã code (1.62.0), GroupJ 9 PASS, chuột thật đạt, chờ người dùng test |
-| 3 | Trường hợp đặc biệt: mật khẩu mở file (xong ở 1.63.0, GroupM 6 PASS), khóa VBA (chưa có mẫu `.xls`), UserForm và chữ Nhật (đã đạt ở GroupJ) | Đã code (1.63.0), chờ người dùng test |
+| 3 | Trường hợp đặc biệt: mật khẩu mở file (xong ở 1.63.0, GroupM 6 PASS), khóa VBA (đạt chuột thật ở 1.63.1), UserForm và chữ Nhật (đã đạt ở GroupJ) | Đã code (1.63.1), chờ người dùng test |
 
 ## Giai đoạn 1: những gì đổi
 - `DropPlanner.SyncFileOk`, `MainForm.IsSupportedFile`, bộ lọc hộp chọn file: nhận `.xls` và `.doc`.
@@ -51,7 +51,9 @@ B. Test chức năng:
  - Dung lượng và số lần Import liên tiếp (5 lần) không làm file phình bất thường.
 C. Hồi quy: `.xlsm`, `.xlam`, `.docm`, `.dotm`, `.dvb` Import vẫn đạt (GroupA-H).
 
+- Khóa VBA (1.63.1): `連絡表_pass.xls` và `009_pass.doc` Export, Import, Khôi phục đạt bằng chuột thật, project vẫn khóa sau Import; sửa lỗi crash hộp Khôi phục.
+
 ## Chưa kiểm chứng
-- Import/Khôi phục trên `.xls`/`.doc` (đang chặn).
-- `.xls`/`.doc` khóa VBA hoặc đặt mật khẩu mở ở Sync.
-- Kéo thả `.xls` bằng chuột thật (mới kiểm bằng code).
+- Gõ sai mật khẩu VBA tới 3 lần trên màn hình thật; file vừa khóa VBA vừa đặt mật khẩu mở; mật khẩu rỗng ở hộp nhập.
+- .doc có nội dung phức tạp hơn mẫu (nhiều shape, theo dõi thay đổi, trường) sau khi Save lại.
+- Kéo thả .xls bằng chuột thật (mới kiểm bằng code).

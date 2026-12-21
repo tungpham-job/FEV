@@ -101,7 +101,7 @@ Namespace Forms
             Dim n As Integer = s.Items.Count
             If s.Note.Length > 0 Then Return s.Note & If(n > 0, "  (" & n & " " & Loc.T("file") & ")", "")
             If n = 0 Then Return ""
-            Dim names As IEnumerable(Of String) = s.Items.Take(3).Select(Function(x) x.Substring(0, x.LastIndexOf(" (", StringComparison.Ordinal)))
+            Dim names As IEnumerable(Of String) = s.Items.Take(3).Select(Function(x) If(x.LastIndexOf(" (", StringComparison.Ordinal) < 0, x, x.Substring(0, x.LastIndexOf(" (", StringComparison.Ordinal))))
             Return n & " " & Loc.T("file") & ": " & String.Join(", ", names) & If(n > 3, ", ...", "")
         End Function
 
