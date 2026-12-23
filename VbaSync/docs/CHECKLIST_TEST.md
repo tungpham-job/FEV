@@ -908,3 +908,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Đổi tên tạm %APPDATA%\VbaSync rồi mở VbaSync: giao diện tiếng Nhật, tone Sáng (xong thì khôi phục thư mục)
 - [ ] Đổi sang tiếng Việt/tone Tối, bấm Khôi phục mặc định: về tiếng Nhật + tone Sáng, giống lần mở máy mới
 - [ ] Người dùng đã lưu tiếng Việt: mở lại vẫn tiếng Việt
+
+## Checklist v1.67.1 (Check for Update, cần bản phát hành thật nên thử từ bản 1.67.1 lên bản kế)
+- [ ] Bấm Update: cửa sổ cũ đóng hẳn rồi mới thấy cửa sổ mới; không có lúc hai cửa sổ cùng hiện; hộp thoại "đã cập nhật" chỉ hiện ở bản mới
+- [ ] Để bản cũ đang bận (đang Import/Compare) rồi bấm Update: sau khoảng 20 giây bản mới tự thoát, bản cũ còn nguyên, VbaSync.exe là bản cũ, log có "Update rollback"
+- [ ] Sau cập nhật thành công: VbaSync.exe.bak là bản cũ; lần cập nhật sau xóa .bak và .failed cũ

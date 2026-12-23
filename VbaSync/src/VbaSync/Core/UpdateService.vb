@@ -38,7 +38,10 @@ Namespace Core
         Public Const AssetName As String = "VbaSync.exe"
         Public Const ShaAssetName As String = "VbaSync.exe.sha256"
         Private Const OfficialApi As String = "https://api.github.com/repos/" & Repo & "/releases?per_page=30"
-        Private Const StartWaitMs As Integer = 4000
+        ''' <summary>Bản cũ chỉ chờ ngắn để phát hiện bản mới chết ngay lúc khởi động; bản mới tự chờ bản cũ thoát rồi mới hiện form nên hai cửa sổ không cùng hiện.</summary>
+        Private Const StartWaitMs As Integer = 1500
+        ''' <summary>Bản mới chờ bản cũ thoát tối đa bao lâu trước khi tự trả bản cũ về chỗ cũ.</summary>
+        Public Const OldExitWaitMs As Integer = 20000
 
         ''' <summary>Chỉ để kiểm thử: biến môi trường VBASYNC_UPDATE_API, chỉ nhận địa chỉ cục bộ http://127.0.0.1:...</summary>
         Private Shared Function ApiUrl() As String
@@ -235,6 +238,10 @@ Namespace Core
             Dim swapped As Boolean = False
             Try
                 If File.Exists(bak) Then File.Delete(bak)
+                Try
+                    If File.Exists(exePath & ".failed") Then File.Delete(exePath & ".failed")
+                Catch
+                End Try
                 File.Move(exePath, bak)
                 Try
                     File.Move(newPath, exePath)
@@ -243,7 +250,7 @@ Namespace Core
                     File.Move(bak, exePath)
                     Throw
                 End Try
-                Dim psi As New ProcessStartInfo(exePath, "--updated") With {.UseShellExecute = False, .WorkingDirectory = Path.GetDirectoryName(exePath)}
+                Dim psi As New ProcessStartInfo(exePath, "--updated " & Process.GetCurrentProcess().Id) With {.UseShellExecute = False, .WorkingDirectory = Path.GetDirectoryName(exePath)}
                 Using p As Process = Process.Start(psi)
                     If p.WaitForExit(StartWaitMs) Then Throw New InvalidOperationException("Bản mới thoát ngay sau khi khởi động (mã " & p.ExitCode & ")")
                 End Using
@@ -266,6 +273,52 @@ Namespace Core
             End Try
         End Function
 
+
+        ''' <summary>Số tiến trình bản cũ sau tham số --updated (0 nếu không có).</summary>
+        Public Shared Function UpdatedFromPid(args As String()) As Integer
+            If args Is Nothing Then Return 0
+            For i As Integer = 0 To args.Length - 1
+                If args(i) = "--updated" Then
+                    Dim pid As Integer = 0
+                    If i + 1 < args.Length AndAlso Integer.TryParse(args(i + 1), pid) AndAlso pid > 0 Then Return pid
+                    Return 0
+                End If
+            Next
+            Return 0
+        End Function
+
+        ''' <summary>Bản mới chờ bản cũ (pid) thoát hẳn. True = đã thoát hoặc không còn tiến trình đó.</summary>
+        Public Shared Function WaitForOldExit(pid As Integer, timeoutMs As Integer) As Boolean
+            Try
+                Using p As Process = Process.GetProcessById(pid)
+                    Return p.WaitForExit(timeoutMs)
+                End Using
+            Catch ex As ArgumentException
+                Return True
+            Catch
+                Return False
+            End Try
+        End Function
+
+        ''' <summary>
+        ''' Bản mới gọi khi bản cũ không chịu thoát: đổi tên chính nó (đang chạy vẫn đổi tên được) thành .failed rồi đặt .bak về chỗ exe.
+        ''' True = đã trả bản cũ về chỗ cũ.
+        ''' </summary>
+        Public Shared Function RestoreOld(exePath As String, ByRef err As String) As Boolean
+            Dim bak As String = exePath & ".bak"
+            Try
+                If Not File.Exists(bak) Then
+                    err = "Không thấy " & bak
+                    Return False
+                End If
+                File.Move(exePath, exePath & ".failed")
+                File.Move(bak, exePath)
+                Return True
+            Catch ex As Exception
+                err = ex.Message
+                Return False
+            End Try
+        End Function
     End Class
 
 End Namespace

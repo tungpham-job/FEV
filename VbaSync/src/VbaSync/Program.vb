@@ -46,6 +46,14 @@ Module Program
         Application.EnableVisualStyles()
         Application.SetCompatibleTextRenderingDefault(False)
         AppData.PurgeLog(AppSettings.Current.LogKeepDays)
+        ' Khởi động sau Check for Update: chờ bản cũ đóng hẳn rồi mới hiện form (không để hai cửa sổ cùng mở); bản cũ không đóng thì trả bản cũ về chỗ cũ và thoát
+        Dim oldPid As Integer = UpdateService.UpdatedFromPid(Environment.GetCommandLineArgs())
+        If oldPid > 0 AndAlso Not UpdateService.WaitForOldExit(oldPid, UpdateService.OldExitWaitMs) Then
+            Dim err As String = Nothing
+            Dim restored As Boolean = UpdateService.RestoreOld(Application.ExecutablePath, err)
+            AppData.Log("Update rollback: bản cũ không đóng sau " & UpdateService.OldExitWaitMs & " ms; " & If(restored, "đã trả bản cũ về chỗ cũ", "không trả được: " & err))
+            Return
+        End If
         Application.Run(New MainForm())
     End Sub
 

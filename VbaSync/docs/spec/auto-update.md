@@ -26,3 +26,4 @@ Nút chữ xanh "Check for Update" ở chân cửa sổ Cài đặt (v1.20.0). C
 - 32 ca với server GitHub giả lập cục bộ: chọn bản mới nhất, bỏ draft/prerelease/tag lạ, thiếu SHA, JSON hỏng, sai hash/kích thước/MZ/phiên bản, URL ngoài, 404, Install trên exe đang chạy thật, rollback khi bản mới thoát ngay hoặc thiếu `.new`.
 - Giao diện: bấm chữ trong SettingsForm thật hiện hộp thoại xác nhận (đã thử trường hợp có bản mới).
 - Chưa kiểm chứng: lần chạy trên GitHub Releases thật (khi viết chưa có release nào trong repo), bấm "Có" trong giao diện (tự thay exe thật và khởi động lại), tiếng Nhật của các thông báo, và máy bị chặn mạng/proxy.
+- Trình tự cài (v1.67.1): bản cũ đổi tên exe thành .bak, đặt bản mới, mở `VbaSync.exe --updated <pid>`, chờ 1,5 giây xem bản mới có chết không rồi `Application.Exit`; bản mới `WaitForOldExit(pid, 20 giây)` rồi mới hiện form; hết hạn mà bản cũ còn chạy thì `RestoreOld`. Chưa kiểm chứng trên luồng cập nhật thật.
