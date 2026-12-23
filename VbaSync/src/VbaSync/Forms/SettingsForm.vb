@@ -165,9 +165,9 @@ Namespace Forms
 
         ''' <summary>Tiêu đề nhóm của tab Chung, có một đường kẻ dưới tên nhóm; trong nhóm không có đường chia.</summary>
         Private Function AddGroup(y As Integer, title As String) As Integer
-            _pageGeneral.Controls.Add(NewLabel(title, 16, y + 2, Palette.Ink, 9.75F, True))
-            _pageGeneral.Controls.Add(New Panel() With {.Location = New Point(16, y + 22), .Size = New Size(664, 2), .BackColor = Palette.SelGlow})
-            Return y + 26
+            _pageGeneral.Controls.Add(NewLabel(title, 16, y + 2, Palette.Ink, 10.5F, True))
+            _pageGeneral.Controls.Add(New Panel() With {.Location = New Point(16, y + 24), .Size = New Size(664, 2), .BackColor = Palette.SelGlow})
+            Return y + 28
         End Function
 
         ''' <summary>Một hàng của tab Chung: tiêu đề bên trái, trả về y của hàng kế tiếp (ô điều khiển cao 38 đặt giữa hàng).</summary>

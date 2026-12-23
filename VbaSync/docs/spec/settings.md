@@ -19,3 +19,5 @@
 - v1.73.1: `Loc.TWord` / `Loc.TWordSig` dịch phần mô tả của dòng DocxReader khi hiển thị (cửa sổ Compare, báo cáo, Preview), giữ nguyên chữ của tài liệu; thêm từ khóa mới vào DocxReader thì thêm vào đây.
 
 - v1.73.3 (tab Chung): tên nhóm đậm màu Ink, nhãn hàng không đậm.
+
+- v1.73.4 (tab Chung): tên nhóm 10.5pt đậm.
