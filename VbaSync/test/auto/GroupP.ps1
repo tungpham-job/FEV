@@ -175,6 +175,11 @@ try {
     Scroll ($endA - 1)
     Check 'T-P16' ($null -ne (Sticky 0)) 'top=dong truoc End Sub: con thay End Sub -> hien'
 
+    Scroll ($endA + 1)
+    Check 'T-P17' ($null -eq (Sticky 0)) 'top=dong trong sau End Sub: an'
+    Scroll (RowOf '    x = 1' 0)
+    Check 'T-P18' ($null -ne (Sticky 0)) 'top=dong dau than ham: hien'
+
     # T-P14 file khong phai code VBA: tat dong dinh
     $view.SetScopeOwner('', '')
     Scroll $x20

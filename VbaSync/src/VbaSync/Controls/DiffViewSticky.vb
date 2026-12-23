@@ -175,17 +175,15 @@ Namespace Controls
         Private Function StickyFor(side As Integer) As StickyInfo
             If _scopeModule.Length = 0 OrElse _vis.Count = 0 OrElse _vbar.Value <= 0 Then Return Nothing
             Dim top As Integer = TopRow
-            ' Dòng đầu khung bị chính dòng dính che, nên xét từ dòng thấy được đầu tiên (top + 1)
-            Dim vis1 As Integer = Math.Min(top + 1, _rows.Count - 1)
-            Dim a As Integer = vis1
+            Dim a As Integer = Math.Min(top, _rows.Count - 1)
             While a >= 0 AndAlso IsPad(side, _rows(a))
                 a -= 1
             End While
             Dim sc As Integer = If(a >= 0, ScopeIndexAt(side, a), -1)
-            ' Chỉ hiện khi dòng đầu khung còn nằm trong hàm (đầu khung <= dòng End của hàm); ngoài hàm thì không hiện gì
-            If sc < 0 OrElse (a < vis1 AndAlso _scopes(side)(sc).EndRow = a) Then Return Nothing
+            ' Chỉ hiện khi dòng đầu khung là dòng thân hàm: sau dòng khai báo và trước dòng End (đã thấy tên hàm / đã qua End / ngoài hàm thì ẩn)
+            If sc < 0 Then Return Nothing
             Dim s As ProcScope = _scopes(side)(sc)
-            If s.StartRow >= top Then Return Nothing
+            If a <= s.StartRow OrElse a >= s.EndRow Then Return Nothing
             Dim info As New StickyInfo()
             info.HasFn = True
             info.Sig = s.Sig
