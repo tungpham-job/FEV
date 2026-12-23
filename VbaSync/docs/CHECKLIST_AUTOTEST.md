@@ -442,3 +442,6 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.73.7
 - Build; dựng SettingsForm qua reflection và chụp ảnh (tiếng Việt, tiếng Nhật). Chưa xem tone Tối.
+
+## v1.73.8
+- Chỉ build; không chụp ảnh lại.

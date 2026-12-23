@@ -991,3 +991,6 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 
 ## v1.73.7
 - [ ] Cài đặt: tiêu đề tab cỡ 11.5, không bị cắt chữ (tiếng Việt, tiếng Nhật, tone Tối).
+
+## v1.73.8
+- [ ] Cài đặt: tiêu đề tab cỡ 11.
