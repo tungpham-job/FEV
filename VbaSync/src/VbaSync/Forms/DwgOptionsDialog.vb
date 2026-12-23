@@ -14,6 +14,7 @@ Namespace Forms
         Private ReadOnly _checks As New Dictionary(Of String, CheckBox)()
         Private ReadOnly _tol As TextBox
         Private ReadOnly _layers As TextBox
+        Private ReadOnly _attrs As TextBox
         Private ReadOnly _ok As RoundButton
         Private _result As DwgOptions
 
@@ -47,35 +48,50 @@ Namespace Forms
                 New String() {"blk", "Block và thuộc tính", "Vị trí, tỉ lệ, góc xoay, thuộc tính PARTS, DEVICE, MAKER, TYPE..."},
                 New String() {"txt", "Chữ", "TEXT, MTEXT, đường dẫn chú thích"},
                 New String() {"dim", "Kích thước", "Số đo, chữ ghi đè, điểm đặt"},
-                New String() {"lay", "Lớp", "Đối tượng chuyển sang lớp khác"},
+                New String() {"lay", "Layer", "Đối tượng chuyển sang layer khác"},
                 New String() {"ttl", "Khung tên", "Block có thuộc tính TITLE..."},
-                New String() {"oth", "Hatch và loại khác", "Hatch (mẫu và điểm), loại chưa đọc riêng"}}
+                New String() {"oth", "Hatch và loại khác", "Hatch (mẫu và điểm), loại chưa đọc riêng"},
+                New String() {"fmt", "Định dạng", "Chỉ đổi cách hiển thị, hình không đổi"}}
             Dim y As Integer = 36
             For Each r As String() In rows
                 AddCheck(objects, r(0), r(1), 14, y)
                 objects.Controls.Add(NewLabel(Loc.T(r(2)), 250, y + 3, 9.0F, FontStyle.Regular, Palette.Muted))
                 y += 25
             Next
-            objects.Height = y + 8
+            Dim x As Integer = 36
+            For Each r As String() In {New String() {"fc", "Màu"}, New String() {"fl", "Kiểu nét"}, New String() {"fw", "Độ dày"}, New String() {"ff", "Kiểu chữ (font)"}}
+                x += AddCheck(objects, r(0), r(1), x, y).PreferredSize.Width + 20
+            Next
+            objects.Height = y + 34
 
             Dim ignore As RoundPanel = NewFrame("Bỏ qua khi so sánh", objects.Bottom + 12)
             y = 36
-            ignore.Controls.Add(NewLabel(Loc.T("Sai số tọa độ nhỏ hơn"), 14, y + 3, 9.75F, FontStyle.Regular, Palette.Ink))
-            _tol = New TextBox() With {.Location = New Point(250, y), .Width = 70, .BorderStyle = BorderStyle.FixedSingle, .BackColor = Palette.Surface, .ForeColor = Palette.Ink}
-            ignore.Controls.Add(_tol)
+            Dim tolLabel As Label = NewLabel(Loc.T("Sai số tọa độ nhỏ hơn"), 14, y + 3, 9.75F, FontStyle.Regular, Palette.Ink)
+            ignore.Controls.Add(tolLabel)
+            _tol = NewBox(ignore, tolLabel.Left + tolLabel.PreferredWidth + 8, y, 64)
+            ignore.Controls.Add(NewLabel("mm", _tol.Right + 8, y + 3, 9.75F, FontStyle.Regular, Palette.Ink))
             y += 27
-            AddCheck(ignore, "shift", "Dời cả bản vẽ (bản vẽ lại)", 14, y) : y += 25
-            AddCheck(ignore, "width", "Khác biệt toàn góc / nửa góc (全角 / 半角)", 14, y) : y += 25
-            AddCheck(ignore, "case", "Khác biệt hoa/thường", 14, y) : y += 25
-            AddCheck(ignore, "hid", "Đối tượng trên lớp tắt hoặc đóng băng", 14, y) : y += 25
-            AddCheck(ignore, "named", "Lớp có tên:", 14, y)
-            _layers = New TextBox() With {.Location = New Point(250, y), .Width = 250, .BorderStyle = BorderStyle.FixedSingle, .BackColor = Palette.Surface, .ForeColor = Palette.Ink}
-            ignore.Controls.Add(_layers)
-            ignore.Controls.Add(NewLabel(Loc.T("Cách nhau bằng dấu phẩy, dùng được *"), 510, y + 3, 9.0F, FontStyle.Regular, Palette.Muted))
+            AddCheck(ignore, "shift", "Dời cả bản vẽ (bản vẽ lại)", 14, y) : y += 24
+            AddCheck(ignore, "width", "Khác biệt text 全角 / 半角", 14, y) : y += 24
+            AddCheck(ignore, "trim", "Khoảng trắng đầu/cuối trong text", 14, y) : y += 24
+            AddCheck(ignore, "case", "Khác biệt text hoa/thường", 14, y) : y += 24
+            AddCheck(ignore, "hid", "Đối tượng trên layer tắt hoặc đóng băng", 14, y) : y += 24
+            Dim named As CheckBox = AddCheck(ignore, "named", "Layer có tên:", 14, y)
+            _layers = NewBox(ignore, named.Left + named.PreferredSize.Width + 8, y - 1, 220)
+            ignore.Controls.Add(NewLabel(Loc.T("Cách nhau bằng dấu phẩy"), _layers.Right + 8, y + 2, 9.0F, FontStyle.Regular, Palette.Muted))
+            y += 26
+            Dim dup As CheckBox = AddCheck(ignore, "dup", "Đối tượng trùng khít chồng lên nhau", 14, y)
+            ignore.Controls.Add(NewLabel(Loc.T("Vẽ đè 2 lần chỉ tính 1"), dup.Left + dup.PreferredSize.Width + 8, y + 2, 9.0F, FontStyle.Regular, Palette.Muted))
+            y += 24
+            Dim attr As CheckBox = AddCheck(ignore, "attr", "Thuộc tính block có tên:", 14, y)
+            _attrs = NewBox(ignore, attr.Left + attr.PreferredSize.Width + 8, y - 1, 150)
+            ignore.Controls.Add(NewLabel(Loc.T("Cách nhau bằng dấu phẩy"), _attrs.Right + 8, y + 2, 9.0F, FontStyle.Regular, Palette.Muted))
+            y += 26
+            Dim mt As CheckBox = AddCheck(ignore, "mtext", "TEXT và MTEXT cùng nội dung", 14, y)
+            ignore.Controls.Add(NewLabel(Loc.T("Coi là cùng một đối tượng"), mt.Left + mt.PreferredSize.Width + 8, y + 2, 9.0F, FontStyle.Regular, Palette.Muted))
             y += 30
-            ignore.Controls.Add(NewLabel(Loc.T("Luôn bỏ qua: ngày lưu, biến hệ thống, thứ tự vẽ, handle, khoảng trắng đầu/cuối chữ"), 14, y, 9.0F, FontStyle.Regular, Palette.Muted))
+            ignore.Controls.Add(NewLabel(Loc.T("Luôn bỏ qua: ngày lưu, biến hệ thống, thứ tự vẽ, handle"), 14, y, 9.0F, FontStyle.Regular, Palette.Muted))
             ignore.Height = y + 30
-
             Dim bar As New Panel() With {.Location = New Point(0, ignore.Bottom + 16), .Size = New Size(W, 64), .BackColor = Palette.Bg}
             Dim reset As New RoundButton() With {.Text = Loc.T("Đặt lại mặc định"), .Size = New Size(150, 34), .Location = New Point(24, 15)}
             _ok = New RoundButton() With {.Text = Loc.T("OK"), .Kind = ButtonKind.Green, .BoldText = True, .Size = New Size(96, 34)}
@@ -103,12 +119,19 @@ Namespace Forms
             Return f
         End Function
 
-        Private Sub AddCheck(host As Control, key As String, text As String, x As Integer, y As Integer)
+        Private Function AddCheck(host As Control, key As String, text As String, x As Integer, y As Integer) As CheckBox
             Dim c As New CheckBox() With {.Text = Loc.T(text), .AutoSize = True, .Location = New Point(x, y), .BackColor = Palette.Surface, .ForeColor = Palette.Ink}
             AddHandler c.CheckedChanged, Sub() UpdateOk()
             host.Controls.Add(c)
             _checks(key) = c
-        End Sub
+            Return c
+        End Function
+
+        Private Shared Function NewBox(host As Control, x As Integer, y As Integer, width As Integer) As TextBox
+            Dim b As New TextBox() With {.Location = New Point(x, y), .Width = width, .BorderStyle = BorderStyle.FixedSingle, .BackColor = Palette.Surface, .ForeColor = Palette.Ink}
+            host.Controls.Add(b)
+            Return b
+        End Function
 
         Private Sub ShowValues(o As DwgOptions)
             _checks("geo").Checked = o.Geometry
@@ -125,6 +148,16 @@ Namespace Forms
             _checks("named").Checked = o.SkipNamed
             _tol.Text = o.Tolerance.ToString("0.#####", CultureInfo.InvariantCulture)
             _layers.Text = o.LayerNames
+            _checks("fmt").Checked = o.Format
+            _checks("fc").Checked = o.FmtColor
+            _checks("fl").Checked = o.FmtLineType
+            _checks("fw").Checked = o.FmtWeight
+            _checks("ff").Checked = o.FmtFont
+            _checks("trim").Checked = o.TrimText
+            _checks("dup").Checked = o.SkipDuplicates
+            _checks("attr").Checked = o.SkipAttrs
+            _checks("mtext").Checked = o.TextMText
+            _attrs.Text = o.AttrNames
             UpdateOk()
         End Sub
 
@@ -135,11 +168,16 @@ Namespace Forms
                 .Geometry = _checks("geo").Checked, .Blocks = _checks("blk").Checked, .Texts = _checks("txt").Checked, .Dims = _checks("dim").Checked,
                 .Layers = _checks("lay").Checked, .TitleBlock = _checks("ttl").Checked, .Other = _checks("oth").Checked,
                 .AlignShift = _checks("shift").Checked, .FoldWidth = _checks("width").Checked, .IgnoreCase = _checks("case").Checked,
-                .SkipHidden = _checks("hid").Checked, .SkipNamed = _checks("named").Checked, .Tolerance = tol, .LayerNames = _layers.Text.Trim()}
+                .SkipHidden = _checks("hid").Checked, .Format = _checks("fmt").Checked, .FmtColor = _checks("fc").Checked, .FmtLineType = _checks("fl").Checked,
+                .FmtWeight = _checks("fw").Checked, .FmtFont = _checks("ff").Checked, .TrimText = _checks("trim").Checked, .SkipDuplicates = _checks("dup").Checked,
+                .SkipAttrs = _checks("attr").Checked, .TextMText = _checks("mtext").Checked, .AttrNames = _attrs.Text.Trim(), .SkipNamed = _checks("named").Checked, .Tolerance = tol, .LayerNames = _layers.Text.Trim()}
         End Function
 
         Private Sub UpdateOk()
-            If _ok Is Nothing OrElse Not _checks.ContainsKey("named") Then Return
+            If _ok Is Nothing OrElse Not _checks.ContainsKey("mtext") Then Return
+            For Each k As String In {"fc", "fl", "fw", "ff"}
+                _checks(k).Enabled = _checks("fmt").Checked
+            Next
             _ok.Enabled = {"geo", "blk", "txt", "dim", "ttl", "oth"}.Any(Function(k) _checks(k).Checked)
         End Sub
 

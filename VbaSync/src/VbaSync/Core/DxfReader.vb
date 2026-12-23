@@ -12,6 +12,8 @@ Namespace Core
         Public Text As String
         Public Nums As Double()
         Public Axes As Integer()
+        ''' <summary>Trường này là thuộc tính của block.</summary>
+        Public IsAttr As Boolean
     End Class
 
     ''' <summary>Một đối tượng trong model space đã đọc từ DXF.</summary>
@@ -22,6 +24,13 @@ Namespace Core
         Public Handle As String = ""
         ''' <summary>Ký hiệu thiết bị từ thuộc tính block (PARTS, DEVICE, DEVICE1, DEVICE2), rỗng nếu không có.</summary>
         Public DeviceKey As String = ""
+        ' Định dạng: chỉ so khi bật mục "Định dạng"
+        Public Color As String = ""
+        Public LineType As String = ""
+        Public Weight As String = ""
+        Public Font As String = ""
+        ''' <summary>Mã băm định dạng của các đối tượng bên trong block.</summary>
+        Public BlockFormat As String = ""
         Public X As Double
         Public Y As Double
         Public ReadOnly Fields As New List(Of DwgField)()
@@ -79,6 +88,8 @@ Namespace Core
             Public ReadOnly Blocks As New Dictionary(Of String, List(Of Raw))(StringComparer.OrdinalIgnoreCase)
             Public ReadOnly Bases As New Dictionary(Of String, Tuple(Of Double, Double))(StringComparer.OrdinalIgnoreCase)
             Public ReadOnly HiddenLayers As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+            ''' <summary>Kiểu chữ: tên → file font.</summary>
+            Public ReadOnly Fonts As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
         End Class
 
         Public Shared Function Read(path As String) As List(Of DwgEntity)
@@ -88,12 +99,14 @@ Namespace Core
             Dim blocks As Dictionary(Of String, List(Of Raw)) = dr.Blocks
 
             Dim hashes As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+            Dim formats As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
             Dim result As New List(Of DwgEntity)()
             For Each r As Raw In model
                 If r.Num(67) = 1 Then Continue For
-                Dim e As DwgEntity = ToEntity(r)
+                Dim e As DwgEntity = ToEntity(r, dr)
                 If r.Type = "INSERT" Then
-                    Dim h As String = BlockHash(r.Str(2), blocks, hashes, 0)
+                    e.BlockFormat = BlockHash(r.Str(2), dr, formats, 0, True)
+                    Dim h As String = BlockHash(r.Str(2), dr, hashes, 0, False)
                     If h.Length > 0 Then e.Fields.Add(Txt("Nội dung block", h))
                     e.IsTitle = r.Attribs.Any(Function(a) a.Str(2).StartsWith("TITLE", StringComparison.OrdinalIgnoreCase))
                 End If
@@ -134,6 +147,7 @@ Namespace Core
                                 block.Add(cur)
                             End If
                         ElseIf section = "TABLES" Then
+                            If cur.Type = "STYLE" Then dr.Fonts(PlainText(cur.Str(2))) = PlainText(cur.Str(3))
                             ' Lớp tắt (màu âm) hoặc đóng băng (cờ 1)
                             If cur.Type = "LAYER" AndAlso (cur.Num(62) < 0 OrElse (CInt(cur.Num(70)) And 1) <> 0) Then dr.HiddenLayers.Add(PlainText(cur.Str(2)))
                         ElseIf section = "ENTITIES" Then
@@ -274,18 +288,7 @@ Namespace Core
         ' Polyline có đoạn cong (bulge = tan của 1/4 góc ôm)
         Private Shared Sub DrawPoly(r As Raw, m As DwgXf, into As List(Of DwgPrim))
             Dim xs As New List(Of Double)(), ys As New List(Of Double)(), bs As New List(Of Double)()
-            Dim xc As Integer = If(r.Type = "POLYLINE", 1010, 10)
-            For Each p In r.Codes
-                Dim v As Double
-                If Not Double.TryParse(p.Value, NumberStyles.Float, CultureInfo.InvariantCulture, v) Then Continue For
-                If p.Key = xc Then
-                    xs.Add(v) : bs.Add(0)
-                ElseIf p.Key = xc + 10 Then
-                    ys.Add(v)
-                ElseIf p.Key = 42 AndAlso bs.Count > 0 Then
-                    bs(bs.Count - 1) = v
-                End If
-            Next
+            Vertices(r, xs, ys, bs)
             Dim count As Integer = Math.Min(xs.Count, ys.Count)
             If count < 2 Then Return
             Dim closed As Boolean = (CInt(r.Num(70)) And 1) <> 0
@@ -312,6 +315,58 @@ Namespace Core
             into.Add(New DwgPrim With {.Points = pts.ToArray()})
         End Sub
 
+        ' Đỉnh và độ cong của polyline (mỗi đỉnh một giá trị cong)
+        Private Shared Sub Vertices(r As Raw, xs As List(Of Double), ys As List(Of Double), bs As List(Of Double))
+            Dim xc As Integer = If(r.Type = "POLYLINE", 1010, 10)
+            For Each p In r.Codes
+                Dim v As Double
+                If Not Double.TryParse(p.Value, NumberStyles.Float, CultureInfo.InvariantCulture, v) Then Continue For
+                If p.Key = xc Then
+                    xs.Add(v) : bs.Add(0)
+                ElseIf p.Key = xc + 10 Then
+                    ys.Add(v)
+                ElseIf p.Key = 42 AndAlso bs.Count > 0 Then
+                    bs(bs.Count - 1) = v
+                End If
+            Next
+            Dim n As Integer = Math.Min(xs.Count, ys.Count)
+            If xs.Count > n Then xs.RemoveRange(n, xs.Count - n) : bs.RemoveRange(n, bs.Count - n)
+            If ys.Count > n Then ys.RemoveRange(n, ys.Count - n)
+        End Sub
+
+        ' Cùng một hình dù vẽ từ đầu nào: polyline hở bắt đầu từ đầu "nhỏ" hơn; polyline kín chọn dãy nhỏ nhất trong mọi điểm bắt đầu và hai chiều
+        Private Shared Sub Canonical(xs As List(Of Double), ys As List(Of Double), bs As List(Of Double), closed As Boolean)
+            Dim n As Integer = xs.Count
+            If n < 2 Then Return
+            If Not closed Then bs(n - 1) = 0
+            Dim best As List(Of Double) = Nothing
+            For Each reversed As Boolean In {False, True}
+                For start As Integer = 0 To If(closed, Math.Min(n, 2000) - 1, 0)
+                    Dim seq As New List(Of Double)(n * 3)
+                    For k As Integer = 0 To n - 1
+                        Dim i As Integer = If(closed, (start + k) Mod n, k)
+                        Dim v As Integer = If(reversed, n - 1 - i, i)
+                        Dim bulge As Double = If(reversed, -bs(((n - 2 - i) Mod n + n) Mod n), bs(i))
+                        If Not closed AndAlso k = n - 1 Then bulge = 0
+                        seq.Add(Math.Round(xs(v), 4)) : seq.Add(Math.Round(ys(v), 4)) : seq.Add(Math.Round(bulge, 6) + 0.0)
+                        ' Dãy đang xét đã lớn hơn dãy tốt nhất thì bỏ sớm
+                        If closed AndAlso best IsNot Nothing AndAlso k < 2 AndAlso Compare(seq, best) > 0 Then Exit For
+                    Next
+                    If seq.Count = n * 3 AndAlso (best Is Nothing OrElse Compare(seq, best) < 0) Then best = seq
+                Next
+            Next
+            For k As Integer = 0 To n - 1
+                xs(k) = best(3 * k) : ys(k) = best(3 * k + 1) : bs(k) = best(3 * k + 2)
+            Next
+        End Sub
+
+        Private Shared Function Compare(a As List(Of Double), b As List(Of Double)) As Integer
+            For i As Integer = 0 To Math.Min(a.Count, b.Count) - 1
+                If a(i) <> b(i) Then Return a(i).CompareTo(b(i))
+            Next
+            Return 0
+        End Function
+
         Private Shared Sub AddText(into As List(Of DwgPrim), m As DwgXf, text As String, x As Double, y As Double, height As Double,
                                    angle As Double, halign As Integer, valign As Integer)
             If text.Length = 0 Then Return
@@ -320,8 +375,8 @@ Namespace Core
         End Sub
 
         ' Mã băm nội dung block (không gồm handle): block giữ tên và vị trí nhưng bên trong bị sửa vẫn nhận ra
-        Private Shared Function BlockHash(name As String, blocks As Dictionary(Of String, List(Of Raw)),
-                                          done As Dictionary(Of String, String), depth As Integer) As String
+        Private Shared Function BlockHash(name As String, dr As Drawing, done As Dictionary(Of String, String), depth As Integer, format As Boolean) As String
+            Dim blocks As Dictionary(Of String, List(Of Raw)) = dr.Blocks
             Dim h As String = Nothing
             If done.TryGetValue(name, h) Then Return h
             Dim content As List(Of Raw) = Nothing
@@ -330,9 +385,10 @@ Namespace Core
             Dim lines As New List(Of String)()
             For Each r As Raw In content
                 If r.Type = "ATTDEF" Then Continue For
-                Dim e As DwgEntity = ToEntity(r)
+                Dim e As DwgEntity = ToEntity(r, dr)
                 Dim sb As StringBuilder = New StringBuilder(e.Kind).Append("|"c).Append(e.Block).Append("|"c).Append(e.Layer)
-                For Each f As DwgField In e.Fields
+                If format Then sb.Append("|"c).Append(e.Color).Append("|"c).Append(e.LineType).Append("|"c).Append(e.Weight).Append("|"c).Append(e.Font)
+                For Each f As DwgField In If(format, New List(Of DwgField)(), e.Fields)
                     sb.Append("|"c)
                     If f.Nums Is Nothing Then
                         sb.Append(f.Text)
@@ -342,7 +398,7 @@ Namespace Core
                         Next
                     End If
                 Next
-                If r.Type = "INSERT" Then sb.Append("|"c).Append(BlockHash(r.Str(2), blocks, done, depth + 1))
+                If r.Type = "INSERT" Then sb.Append("|"c).Append(BlockHash(r.Str(2), dr, done, depth + 1, format))
                 lines.Add(sb.ToString())
             Next
             lines.Sort(StringComparer.Ordinal)
@@ -393,14 +449,19 @@ Namespace Core
 
         ''' <summary>Giải mã \U+xxxx và bỏ mã định dạng của MTEXT.</summary>
         Friend Shared Function PlainText(s As String) As String
+            Return PlainRaw(s).Trim()
+        End Function
+
+        ' Giữ khoảng trắng đầu/cuối (mục Bỏ qua quyết định có so hay không)
+        Private Shared Function PlainRaw(s As String) As String
             s = Regex.Replace(s, "\\U\+([0-9A-Fa-f]{4})", Function(m) ChrW(Convert.ToInt32(m.Groups(1).Value, 16)).ToString())
             s = s.Replace("\P", " ")
             s = Regex.Replace(s, "\\[AfFHWQTCcp][^;\\]*;", "")
             s = Regex.Replace(s, "\\[LlOoKk]", "")
-            Return s.Replace("{", "").Replace("}", "").Replace(vbTab, " ").Trim()
+            Return s.Replace("{", "").Replace("}", "").Replace(vbTab, " ")
         End Function
 
-        Private Shared Function ToEntity(r As Raw) As DwgEntity
+        Private Shared Function ToEntity(r As Raw, dr As Drawing) As DwgEntity
             Dim e As New DwgEntity With {.Layer = PlainText(r.Str(8)), .Handle = r.Str(5), .X = r.Num(10), .Y = r.Num(20)}
             Select Case r.Type
                 Case "LINE"
@@ -425,15 +486,17 @@ Namespace Core
                     e.Fields.Add(Num("Góc", r.Num(50), r.Num(51)))
                 Case "LWPOLYLINE", "POLYLINE"
                     e.Kind = "Polyline"
-                    Dim xc As Integer = If(r.Type = "POLYLINE", 1010, 10)
-                    Dim xs As List(Of Double) = r.AllNums(xc), ys As List(Of Double) = r.AllNums(xc + 10)
-                    If xs.Count > 0 AndAlso ys.Count > 0 Then e.X = xs(0) : e.Y = ys(0)
+                    Dim xs As New List(Of Double)(), ys As New List(Of Double)(), bs As New List(Of Double)()
+                    Vertices(r, xs, ys, bs)
+                    Dim closed As Boolean = (CInt(r.Num(70)) And 1) <> 0
+                    Canonical(xs, ys, bs, closed)
+                    If xs.Count > 0 Then e.X = xs(0) : e.Y = ys(0)
                     e.Fields.Add(Pts("Đỉnh", xs, ys))
-                    e.Fields.Add(Num("Cong", r.AllNums(42).ToArray()))
-                    e.Fields.Add(Txt("Khép kín", If((CInt(r.Num(70)) And 1) <> 0, "có", "không")))
+                    e.Fields.Add(Num("Cong", If(bs.All(Function(v) v = 0), New Double() {}, bs.ToArray())))
+                    e.Fields.Add(Txt("Khép kín", If(closed, "có", "không")))
                 Case "TEXT", "ATTDEF"
                     e.Kind = "Chữ"
-                    e.Fields.Add(Txt("Chữ", PlainText(r.Str(1))))
+                    e.Fields.Add(Txt("Chữ", PlainRaw(r.Str(1))))
                     e.Fields.Add(Pt("Vị trí", e.X, e.Y))
                     e.Fields.Add(Num("Cao chữ", r.Num(40)))
                     e.Fields.Add(Num("Góc", r.Num(50)))
@@ -444,13 +507,13 @@ Namespace Core
                         If p.Key = 3 Then sb.Append(p.Value)
                     Next
                     sb.Append(r.Str(1))
-                    e.Fields.Add(Txt("Chữ", PlainText(sb.ToString())))
+                    e.Fields.Add(Txt("Chữ", PlainRaw(sb.ToString())))
                     e.Fields.Add(Pt("Vị trí", e.X, e.Y))
                     e.Fields.Add(Num("Cao chữ", r.Num(40)))
                 Case "DIMENSION"
                     e.Kind = "Kích thước"
                     e.Fields.Add(Num("Số đo", r.Num(42)))
-                    e.Fields.Add(Txt("Chữ ghi đè", PlainText(r.Str(1))))
+                    e.Fields.Add(Txt("Chữ ghi đè", PlainRaw(r.Str(1))))
                     e.Fields.Add(Pt("Đường ghi", e.X, e.Y))
                     e.Fields.Add(Pt("Điểm 1", r.Num(13), r.Num(23)))
                     e.Fields.Add(Pt("Điểm 2", r.Num(14), r.Num(24)))
@@ -469,10 +532,10 @@ Namespace Core
                             key = tag & " (" & n & ")"
                             n += 1
                         Loop
-                        atts(key) = PlainText(a.Str(1))
+                        atts(key) = PlainRaw(a.Str(1))
                     Next
                     For Each kv In atts.OrderBy(Function(x) x.Key, StringComparer.OrdinalIgnoreCase)
-                        e.Fields.Add(Txt(kv.Key, kv.Value))
+                        e.Fields.Add(New DwgField With {.Name = kv.Key, .Text = kv.Value, .IsAttr = True})
                     Next
                     Dim parts As String = ""
                     atts.TryGetValue("PARTS", parts)
@@ -481,7 +544,7 @@ Namespace Core
                         atts.TryGetValue("DEVICE", d0)
                         atts.TryGetValue("DEVICE1", d1)
                         atts.TryGetValue("DEVICE2", d2)
-                        e.DeviceKey = parts & "|" & d0 & "|" & d1 & "|" & d2
+                        e.DeviceKey = parts.Trim() & "|" & If(d0, "").Trim() & "|" & If(d1, "").Trim() & "|" & If(d2, "").Trim()
                     End If
                 Case "LEADER"
                     e.Kind = "Đường dẫn chú thích"
@@ -501,7 +564,40 @@ Namespace Core
                     e.Fields.Add(Num("Số khác", r.Codes.Where(Function(p) p.Key >= 11 AndAlso p.Key <= 59 AndAlso p.Key <> 20).
                                      Select(Function(p) r.Num(p.Key)).ToArray()))
             End Select
+            FillFormat(r, e, dr)
             Return e
+        End Function
+
+        Private Shared Sub FillFormat(r As Raw, e As DwgEntity, dr As Drawing)
+            e.Color = ColorOf(r)
+            Dim lt As String = PlainText(r.Str(6))
+            e.LineType = If(lt.Length = 0, "ByLayer", lt)
+            Dim scale As Double = r.Num(48, 1)
+            If Math.Abs(scale - 1) > 0.000001 Then e.LineType &= " ×" & scale.ToString("0.###", CultureInfo.InvariantCulture)
+            Dim w As Integer = CInt(r.Num(370, -1))
+            e.Weight = If(w = -1, "ByLayer", If(w = -2, "ByBlock", If(w = -3, "Default", (w / 100.0).ToString("0.00", CultureInfo.InvariantCulture) & " mm")))
+            Dim texts As IEnumerable(Of Raw) = If(r.Type = "INSERT", DirectCast(r.Attribs, IEnumerable(Of Raw)),
+                                                  If(r.Type = "TEXT" OrElse r.Type = "MTEXT" OrElse r.Type = "ATTDEF", {r}, New Raw() {}))
+            e.Font = String.Join(", ", texts.Select(Function(x) FontOf(x, dr)).Distinct())
+            ' Thuộc tính đổi màu riêng cũng tính là đổi định dạng của block
+            If r.Type = "INSERT" AndAlso r.Attribs.Count > 0 Then
+                Dim others As String = String.Join(", ", r.Attribs.Select(Function(a) ColorOf(a)).Distinct().Where(Function(c) c <> e.Color))
+                If others.Length > 0 Then e.Color &= " (" & others & ")"
+            End If
+        End Sub
+
+        Private Shared Function ColorOf(r As Raw) As String
+            If r.Str(420).Length > 0 Then Return "#" & (CInt(r.Num(420)) And &HFFFFFF).ToString("X6")
+            Dim c As Integer = CInt(r.Num(62, 256))
+            Return If(c = 256, "ByLayer", If(c = 0, "ByBlock", c.ToString()))
+        End Function
+
+        Private Shared Function FontOf(r As Raw, dr As Drawing) As String
+            Dim style As String = PlainText(r.Str(7))
+            If style.Length = 0 Then style = "Standard"
+            Dim file As String = ""
+            dr.Fonts.TryGetValue(style, file)
+            Return If(String.IsNullOrEmpty(file), style, style & " (" & file & ")")
         End Function
     End Class
 

@@ -1092,7 +1092,7 @@ Namespace Controls
                         Case RowKind.Modified : left = ColorTranslator.FromHtml(If(Palette.IsDark, "#3D6FA8", "#9CCBF7")) : right = left
                         Case RowKind.Moved
                             Dim mv As Color = ColorTranslator.FromHtml(If(Palette.IsDark, "#7C5FB8", "#C8A9F0"))
-                            If rows(i).OldNo > 0 Then left = mv : right = PadMap Else left = PadMap : right = mv
+                            left = If(rows(i).OldNo > 0, mv, PadMap) : right = If(rows(i).NewNo > 0, mv, PadMap)
                         Case RowKind.Added : left = PadMap : right = ColorTranslator.FromHtml(If(Palette.IsDark, "#3D8A56", "#9ADB9A"))
                         Case Else : left = ColorTranslator.FromHtml(If(Palette.IsDark, "#A84A50", "#F4A9A9")) : right = PadMap
                     End Select

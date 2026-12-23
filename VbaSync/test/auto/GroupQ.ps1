@@ -78,7 +78,7 @@ if ($Shot) {
         $bmp.Save((Join-Path $Shot $file)); $bmp.Dispose()
     }
     $type = $asm.GetType('VbaSync.Forms.DwgPreviewForm')
-    $f = ($type.GetConstructors($any) | Where-Object { -not $_.IsStatic }).Invoke(@($list, $start, "$work\A", "$work\B"))
+    $f = ($type.GetConstructors($any) | Where-Object { -not $_.IsStatic }).Invoke(@($start, "$work\A", "$work\B", 0))
     $f.StartPosition = 'Manual'; $f.Location = New-Object Drawing.Point(-3000, -3000)
     $f.Show()
     Save-Shot $f 'pv_split.png'
@@ -91,8 +91,6 @@ if ($Shot) {
     $mode.SelectedIndex = 0
     $type.GetMethod('SelectBlock', $any).Invoke($f, @(2))
     Save-Shot $f 'pv_block3.png'
-    $type.GetMethod('GoItem', $any).Invoke($f, @(-2))
-    Save-Shot $f 'pv_onlyB.png'
     $f.Close()
     $opt = $asm.GetType('VbaSync.Core.DwgOptions')
     $d = $asm.GetType('VbaSync.Forms.DwgOptionsDialog').GetConstructors($any)[0].Invoke(@([Activator]::CreateInstance($opt)))

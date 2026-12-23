@@ -307,11 +307,8 @@ Namespace Core
                 Case RowKind.Deleted
                     lc = "del" : rc = "pad" : li = "del"
                 Case RowKind.Moved
-                    If r.OldNo > 0 Then
-                        lc = "mov" : li = "mov" : rc = "pad"
-                    Else
-                        lc = "pad" : rc = "mov" : ri = "mov"
-                    End If
+                    lc = If(r.OldNo > 0, "mov", "pad") : li = If(r.OldNo > 0, "mov", "")
+                    rc = If(r.NewNo > 0, "mov", "pad") : ri = If(r.NewNo > 0, "mov", "")
             End Select
             Dim tr As String = If(far, "<tr class=""far"">", If(hunk, "<tr class=""hk"">", If(r.Kind <> RowKind.Same, "<tr class=""ch"">", "<tr>")))
             left.Append(tr)

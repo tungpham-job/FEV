@@ -79,7 +79,7 @@ Namespace Forms
                     .Name = it.Name, .TypeName = it.TypeName, .LinesA = it.LinesA, .LinesB = it.LinesB,
                     .StatusNote = If(it.Status = CmpStatus.OnlyA, "Chỉ có ở A", If(it.Status = CmpStatus.OnlyB, "Chỉ có ở B", "")),
                     .Note = it.Note,
-                    .Result = DiffEngine.Compare(it.TextA, it.TextB, If(CompareService.IsWorkbookPart(it.TypeName) OrElse it.TypeName = DwgCompare.TypeName, Nothing, opt.ForFile(it.Name)))
+                    .Result = DwgCompare.ResultOf(it, it.TextA, it.TextB, If(CompareService.IsWorkbookPart(it.TypeName) OrElse it.TypeName = DwgCompare.TypeName, Nothing, opt.ForFile(it.Name)))
                 })
             Next
             Dim info As New ReportInfo With {

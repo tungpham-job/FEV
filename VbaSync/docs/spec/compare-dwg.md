@@ -16,15 +16,19 @@ Mã: `Core/DwgCompare.vb` (ghép cặp, dựng dòng kết quả), `Core/DxfRead
 - Tên block bỏ mốc thời gian 14 chữ số ở cuối; block ẩn danh gộp theo 2 ký tự đầu.
 
 ## Preview (`Forms/DwgPreviewForm.vb`, `Controls/DwgView.vb`)
-- Nhấp đúp / Xem khác biệt trên dòng bản vẽ. Hình vẽ từ nét đọc trong DXF (`DwgEntity.Prims`), font MS Gothic; không vẽ kiểu nét, độ dày, màu gốc, nền hatch.
+- Mở từ nút Preview của cửa sổ Compare. Hình vẽ từ nét đọc trong DXF (`DwgEntity.Prims`), font MS Gothic; không vẽ kiểu nét, độ dày, màu gốc, nền hatch.
 - Bản vẽ lại có độ dời: bản B được vẽ lùi theo độ dời để chồng khớp bản A.
-- Loại "Di chuyển": chỉ khác tọa độ. Xuất HTML trong Preview là báo cáo dạng chữ (mỗi đối tượng một dòng).
+- Loại "Di chuyển": chỉ khác tọa độ.
+- Luồng (từ 1.71.0, giống Excel): danh sách → cửa sổ Compare (mỗi đối tượng một dòng, ghép đúng theo `DwgResult.Rows`, mỗi hàng khác là một khối) → nút **Preview** hoặc chuột phải mở hình ở đúng chỗ khác. Mục trước/sau và Xuất HTML chỉ ở cửa sổ Compare. Chú thích màu dưới Preview là ô màu (`PvNoteBox`).
 
 ## Tùy chọn (`Forms/DwgOptionsDialog.vb`, `DwgOptions`, lưu `CmpDwg` trong settings.json)
-- Đối tượng: Hình học, Block và thuộc tính, Chữ, Kích thước, Lớp, Khung tên (block có thuộc tính TITLE...), Hatch và loại khác.
-- Bỏ qua: sai số (mặc định 0.01), dời cả bản vẽ, toàn góc/nửa góc, hoa thường, lớp tắt/đóng băng, lớp theo tên.
+- Đối tượng: Hình học, Block và thuộc tính, Chữ, Kích thước, Layer, Khung tên (block có thuộc tính TITLE...), Hatch và loại khác, Định dạng (mặc định tắt; mục con Màu, Kiểu nét, Độ dày, Kiểu chữ).
+- Định dạng so trên chính đối tượng (mã DXF 62/420, 6, 48, 370, kiểu chữ 7 và file font). Đổi màu/kiểu nét ở bảng layer khi đối tượng để ByLayer thì **không** thấy. Font đổi giữa chừng trong MTEXT, kiểu kích thước (DIMSTYLE) chưa so. Định dạng bên trong block chỉ báo "đã đổi".
+- Bỏ qua: sai số (mặc định 0.01, đơn vị mm khi bản vẽ dùng mm), dời cả bản vẽ, text 全角/半角, khoảng trắng đầu/cuối trong text (mặc định bật), text hoa/thường, layer tắt/đóng băng, layer theo tên, đối tượng trùng khít, thuộc tính block theo tên, TEXT = MTEXT.
+- TEXT = MTEXT: so chữ, cao chữ và tâm dòng chữ ước lượng (lệch tối đa 1,5 lần cao chữ); chỉ là gần đúng.
+- Luôn bỏ qua: ngày lưu, biến hệ thống, thứ tự vẽ, handle; chiều vẽ của đoạn thẳng và polyline, điểm đầu của polyline kín.
 - Cột "Đối tượng A/B" đếm đối tượng trong phạm vi đã chọn. Thư mục chỉ có .dwg thì nút Tùy chọn mở hộp thoại CAD; thư mục lẫn file text thì mở hộp thoại text.
-- Chưa có: Định dạng và Bố cục in (mockup có, chưa đọc dữ liệu này).
+- Chưa có: Bố cục in, định nghĩa layer, ảnh và XREF (không làm theo yêu cầu).
 
 ## Đã kiểm (bản sao file mẫu, BricsCAD V21, `test/auto/GroupQ.ps1`)
 - Sửa trên bản cũ (dời 1 block, đổi 1 thuộc tính, xóa 1 block, thêm 1 chữ): ra đúng Sửa 2, thêm 1, xóa 1, ghép 64 handle.

@@ -909,6 +909,20 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Đổi sang tiếng Việt/tone Tối, bấm Khôi phục mặc định: về tiếng Nhật + tone Sáng, giống lần mở máy mới
 - [ ] Người dùng đã lưu tiếng Việt: mở lại vẫn tiếng Việt
 
+## Checklist v1.71.0 (luồng Compare → Preview của .dwg, làm trên bản sao)
+- [ ] Nhấp đúp dòng bản vẽ mở cửa sổ Compare; nút Preview sáng, không có ô chọn ngôn ngữ
+- [ ] Chỗ sửa/thêm/xóa/di chuyển ghép đúng cặp; số ở chú thích khớp dòng tóm tắt
+- [ ] ▲▼ đi từng chỗ khác; bấm Preview (hoặc chuột phải → Preview) mở đúng khối đó
+- [ ] Preview: chú thích là ô màu; không còn Mục trước/sau, Xuất HTML
+- [ ] So thư mục: Mục trước/sau đổi file, Preview theo file đang xem; Xuất HTML ở Compare và ở tab
+
+## Checklist v1.70.0 (Tùy chọn so sánh CAD, làm trên bản sao)
+- [ ] Hộp thoại đúng như mockup, cả tiếng Nhật; bốn ô con của Định dạng mờ khi Định dạng tắt; tùy chọn được nhớ sau khi đóng app
+- [ ] Bật Định dạng: đổi màu, kiểu nét, độ dày, kiểu chữ của đối tượng thì báo khác đúng mục; không đổi gì thì không báo khác giả
+- [ ] 000-B001: bật "trùng khít" và kiểm tra số đối tượng giảm
+- [ ] Thuộc tính theo tên, TEXT và MTEXT, khoảng trắng trong text
+- [ ] So bản vẽ với chính bản sao của nó: ra Giống
+
 ## Checklist v1.69.0 (Preview bản vẽ, làm trên bản sao)
 - [ ] Nhấp đúp dòng .dwg khác nhau: Preview mở, hình giống bản vẽ trong CAD (đường, chữ Nhật, kích thước, block, khung tên)
 - [ ] A | B, Hợp nhất, Chỉ khác biệt; kéo chuột dời, lăn chuột phóng to quanh con trỏ; Toàn bản vẽ

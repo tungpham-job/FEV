@@ -9,10 +9,10 @@ Namespace Forms
     Friend NotInheritable Class DwgPreviewForm
         Inherits PreviewShell
 
-        Private ReadOnly _items As List(Of CompareItem)
+        Private ReadOnly _item As CompareItem
         Private ReadOnly _fileA As String
         Private ReadOnly _fileB As String
-        Private _itemIndex As Integer
+        Private ReadOnly _start As Integer
         Private _cur As Integer
         Private _syncing As Boolean
         Private _zoomApplied As Single = 1.0F
@@ -26,9 +26,6 @@ Namespace Forms
         Private ReadOnly _filter As PvFilterBar
         Private ReadOnly _mode As PvViewMode
         Private ReadOnly _chkMark As CheckBox
-        Private ReadOnly _btnPrevItem As RoundButton
-        Private ReadOnly _btnNextItem As RoundButton
-        Private ReadOnly _lblItem As Label
 
         Private Shared ReadOnly KindNames As String() = {"", "Sửa", "Thêm", "Xóa", "Di chuyển"}
 
@@ -37,22 +34,16 @@ Namespace Forms
             Return PvCellGrid.StateColor(CInt(k))
         End Function
 
-        ''' <summary>items: các dòng bản vẽ đang hiện trong danh sách; start: dòng được mở.</summary>
-        Public Sub New(items As List(Of CompareItem), start As CompareItem, fileA As String, fileB As String)
-            _items = items
-            _itemIndex = Math.Max(0, items.IndexOf(start))
+        ''' <summary>item: dòng bản vẽ đang xem ở cửa sổ Compare; start: chỗ khác mở ra đầu tiên.</summary>
+        Public Sub New(item As CompareItem, fileA As String, fileB As String, start As Integer)
+            _item = item
             _fileA = fileA
             _fileB = fileB
+            _start = start
 
-            _btnPrevItem = NewButton("‹ Mục trước")
-            _btnNextItem = NewButton("Mục sau ›")
-            _lblItem = New Label() With {.AutoSize = True, .BackColor = Color.Transparent}
-            Dim btnHtml As RoundButton = NewButton("Xuất HTML")
             _chkMark = New CheckBox() With {.Text = Loc.T("Khoanh chỗ khác"), .AutoSize = True, .Checked = True, .BackColor = Color.Transparent}
-            For Each c As Control In New Control() {_btnPrevItem, _lblItem, _btnNextItem, btnHtml, _chkMark}
-                TopChecks.Add(c)
-                TopBar.Controls.Add(c)
-            Next
+            TopChecks.Add(_chkMark)
+            TopBar.Controls.Add(_chkMark)
             _mode = New PvViewMode()
             TopPill = PvViewMode.HostOf(_mode)
             TopBar.Controls.Add(TopPill)
@@ -75,9 +66,10 @@ Namespace Forms
             _filter = New PvFilterBar(True)
 
             Dim bottom As New Panel() With {.Dock = DockStyle.Bottom, .Height = 44, .BackColor = Color.Transparent}
-            Dim note As New Label() With {
-                .Text = Loc.T("Xanh dương: sửa · Xanh lá: thêm · Đỏ: xóa · Vàng: di chuyển · Cam: khối đang xem · Kéo chuột để dời, lăn chuột để phóng to"),
-                .AutoSize = False, .Location = New Point(0, 8), .Height = 34, .ForeColor = Palette.Muted, .BackColor = Color.Transparent}
+            ' Chú thích có ô màu mẫu, cùng kiểu với Preview của Excel
+            Dim note As New PvNoteBox() With {
+                .Text = Loc.T("{b1}Sửa  {b2}Thêm  {b3}Xóa  {ye}Di chuyển  {or}Khung cam: khối đang xem  (kéo chuột để dời, lăn chuột để phóng to)"),
+                .Location = New Point(0, 8), .Height = PvNoteBox.LineH * 2}
             Dim btnFit As RoundButton = NewButton("Toàn bản vẽ")
             Dim buttons As RoundButton() = {btnFit, BtnPrev, BtnNext, BtnClose}
             bottom.Controls.Add(note)
@@ -105,9 +97,7 @@ Namespace Forms
             Controls.Add(bottom)
             Controls.Add(TopBar)
 
-            AddHandler _btnPrevItem.Click, Sub() GoItem(-1)
-            AddHandler _btnNextItem.Click, Sub() GoItem(1)
-            AddHandler btnHtml.Click, Sub() ExportHtml()
+
             AddHandler _chkMark.CheckedChanged, Sub() Render()
             AddHandler _mode.Changed, Sub() Render()
             AddHandler btnFit.Click, Sub() FitAll()
@@ -140,7 +130,7 @@ Namespace Forms
 
         Private ReadOnly Property Data As DwgResult
             Get
-                Return _items(_itemIndex).Drawing
+                Return _item.Drawing
             End Get
         End Property
 
@@ -150,18 +140,8 @@ Namespace Forms
             LoadItem()
         End Sub
 
-        Private Sub GoItem(delta As Integer)
-            Dim i As Integer = _itemIndex + delta
-            If i < 0 OrElse i >= _items.Count Then Return
-            _itemIndex = i
-            LoadItem()
-        End Sub
-
         Private Sub LoadItem()
-            Text = "Preview — " & _items(_itemIndex).Name
-            _lblItem.Text = Loc.T("Mục") & " " & (_itemIndex + 1) & " / " & _items.Count
-            _btnPrevItem.Enabled = _itemIndex > 0
-            _btnNextItem.Enabled = _itemIndex < _items.Count - 1
+            Text = "Preview — " & _item.Name
             _filter.ResetFilter()
             _cur = 0
             _syncing = True
@@ -175,7 +155,7 @@ Namespace Forms
             FillTable()
             LayoutTopBar()
             FitAll()
-            If Data.Diffs.Count > 0 Then SelectBlock(0) Else Render()
+            If Data.Diffs.Count > 0 Then SelectBlock(Math.Max(0, Math.Min(_start, Data.Diffs.Count - 1))) Else Render()
         End Sub
 
         Private Sub FillTable()
@@ -305,7 +285,7 @@ Namespace Forms
             Next
             Dim sx As Single = CSng(-Data.ShiftX), sy As Single = CSng(-Data.ShiftY)
             Dim dim_ As Color = Color.FromArgb(If(mode = PvViewMode.ModeDiffOnly, 45, 255), Palette.Ink)
-            Dim name As String = _items(_itemIndex).Name
+            Dim name As String = _item.Name
 
             _viewA.Strokes.Clear()
             _viewB.Strokes.Clear()
@@ -323,8 +303,8 @@ Namespace Forms
                 AddDiffs(_viewA, kindA, 0, 0)
                 AddSame(_viewB, Data.B, kindB, dim_, sx, sy)
                 AddDiffs(_viewB, kindB, sx, sy)
-                _viewA.Caption = "A · " & Loc.T("Cũ") & " — " & If(_items(_itemIndex).Status = CmpStatus.OnlyB, "—", SideName(_fileA))
-                _viewB.Caption = "B · " & Loc.T("Mới") & " — " & If(_items(_itemIndex).Status = CmpStatus.OnlyA, "—", SideName(_fileB))
+                _viewA.Caption = "A · " & Loc.T("Cũ") & " — " & If(_item.Status = CmpStatus.OnlyB, "—", SideName(_fileA))
+                _viewB.Caption = "B · " & Loc.T("Mới") & " — " & If(_item.Status = CmpStatus.OnlyA, "—", SideName(_fileB))
             End If
 
             For i As Integer = 0 To Data.Diffs.Count - 1
@@ -347,7 +327,7 @@ Namespace Forms
         End Sub
 
         Private Function SideName(root As String) As String
-            If IO.Directory.Exists(root) Then Return IO.Path.GetFileName(root) & "\" & _items(_itemIndex).Name
+            If IO.Directory.Exists(root) Then Return IO.Path.GetFileName(root) & "\" & _item.Name
             Return IO.Path.GetFileName(IO.Path.GetDirectoryName(root)) & "\" & IO.Path.GetFileName(root)
         End Function
 
@@ -360,17 +340,6 @@ Namespace Forms
             For Each kv In diff
                 view.Strokes.Add(New DwgStroke With {.Prims = kv.Key.Prims, .Color = KindColor(kv.Value), .OffsetX = dx, .OffsetY = dy})
             Next
-        End Sub
-
-        Private Sub ExportHtml()
-            Try
-                Dim html As String = ReportFactory.ForCompare({_items(_itemIndex)}, _fileA, _fileB)
-                If html Is Nothing Then Return
-                ReportSaver.Save(Me, IO.Path.GetFileNameWithoutExtension(_items(_itemIndex).Name), html)
-            Catch ex As Exception
-                AppData.Log(ex.ToString())
-                MessageDialog.Show(Me, "Không lưu được báo cáo:" & vbCrLf & ex.Message, "Xuất báo cáo", MessageBoxButtons.OK, MessageBoxIcon.Warning)
-            End Try
         End Sub
 
         ' ---- Phóng to: lăn chuột (có hoặc không Ctrl) trên khung hình ----

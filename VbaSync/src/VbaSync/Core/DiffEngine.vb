@@ -213,6 +213,38 @@ Namespace Core
             Return res
         End Function
 
+        ''' <summary>Dựng kết quả từ các hàng đã ghép sẵn (bản vẽ): không ghép lại theo chữ, chỉ đánh số dòng, tô đoạn khác và đếm.</summary>
+        Public Shared Function FromRows(rows As IEnumerable(Of DiffRow)) As DiffResult
+            Dim res As New DiffResult()
+            Dim oldNo As Integer = 0, newNo As Integer = 0
+            For Each src As DiffRow In rows
+                Dim row As DiffRow = CloneRow(src)
+                row.OldNo = 0
+                row.NewNo = 0
+                If row.Kind <> RowKind.Added Then
+                    oldNo += 1
+                    row.OldNo = oldNo
+                End If
+                If row.Kind <> RowKind.Deleted Then
+                    newNo += 1
+                    row.NewNo = newNo
+                End If
+                If row.Kind = RowKind.Modified Then
+                    Dim m As SideBySideDiffModel = New SideBySideDiffBuilder(New Differ()).BuildDiffModel(row.OldText, row.NewText, False)
+                    row.OldSegs = ToSegments(m.OldText.Lines(0))
+                    row.NewSegs = ToSegments(m.NewText.Lines(0))
+                End If
+                res.Rows.Add(row)
+            Next
+            Summarize(res)
+            ' Mỗi hàng khác là một khối riêng: ▲▼ đi từng chỗ khác, số khối khớp với Preview bản vẽ
+            res.Hunks.Clear()
+            For i As Integer = 0 To res.Rows.Count - 1
+                If res.Rows(i).Kind <> RowKind.Same Then res.Hunks.Add(New DiffHunk With {.First = i, .Last = i})
+            Next
+            Return res
+        End Function
+
         Private Shared Sub Summarize(res As DiffResult)
             Dim start As Integer = -1
             For i As Integer = 0 To res.Rows.Count

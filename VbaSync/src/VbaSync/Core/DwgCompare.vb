@@ -22,6 +22,20 @@ Namespace Core
         Public Property SkipHidden As Boolean
         Public Property SkipNamed As Boolean
         Public Property LayerNames As String = "Defpoints, *HIDDEN*"
+        ''' <summary>So định dạng (chỉ đổi cách hiển thị) và bốn mục con.</summary>
+        Public Property Format As Boolean
+        Public Property FmtColor As Boolean = True
+        Public Property FmtLineType As Boolean = True
+        Public Property FmtWeight As Boolean = True
+        Public Property FmtFont As Boolean = True
+        ''' <summary>Bỏ qua khoảng trắng đầu/cuối trong text.</summary>
+        Public Property TrimText As Boolean = True
+        ''' <summary>Đối tượng trùng khít chồng lên nhau chỉ tính một.</summary>
+        Public Property SkipDuplicates As Boolean
+        Public Property SkipAttrs As Boolean
+        Public Property AttrNames As String = "DATE, PMT"
+        ''' <summary>TEXT và MTEXT cùng nội dung coi là cùng một đối tượng.</summary>
+        Public Property TextMText As Boolean
 
         Public ReadOnly Property AnyTarget As Boolean
             Get
@@ -37,7 +51,10 @@ Namespace Core
             Return o IsNot Nothing AndAlso Geometry = o.Geometry AndAlso Blocks = o.Blocks AndAlso Texts = o.Texts AndAlso Dims = o.Dims AndAlso
                    Layers = o.Layers AndAlso TitleBlock = o.TitleBlock AndAlso Other = o.Other AndAlso Tolerance = o.Tolerance AndAlso
                    AlignShift = o.AlignShift AndAlso FoldWidth = o.FoldWidth AndAlso IgnoreCase = o.IgnoreCase AndAlso SkipHidden = o.SkipHidden AndAlso
-                   SkipNamed = o.SkipNamed AndAlso String.Equals(LayerNames, o.LayerNames, StringComparison.Ordinal)
+                   SkipNamed = o.SkipNamed AndAlso String.Equals(LayerNames, o.LayerNames, StringComparison.Ordinal) AndAlso
+                   Format = o.Format AndAlso FmtColor = o.FmtColor AndAlso FmtLineType = o.FmtLineType AndAlso FmtWeight = o.FmtWeight AndAlso FmtFont = o.FmtFont AndAlso
+                   TrimText = o.TrimText AndAlso SkipDuplicates = o.SkipDuplicates AndAlso SkipAttrs = o.SkipAttrs AndAlso
+                   String.Equals(AttrNames, o.AttrNames, StringComparison.Ordinal) AndAlso TextMText = o.TextMText
         End Function
 
         Public Function Summary() As String
@@ -46,15 +63,20 @@ Namespace Core
             If Blocks Then t.Add(Loc.T("Block và thuộc tính"))
             If Texts Then t.Add(Loc.T("Chữ"))
             If Dims Then t.Add(Loc.T("Kích thước"))
-            If Layers Then t.Add(Loc.T("Lớp"))
+            If Layers Then t.Add(Loc.T("Layer"))
             If TitleBlock Then t.Add(Loc.T("Khung tên"))
             If Other Then t.Add(Loc.T("Hatch và loại khác"))
+            If Format Then t.Add(Loc.T("Định dạng"))
             Dim g As New List(Of String)() From {Loc.T("Sai số") & " " & Tolerance.ToString("0.#####", CultureInfo.InvariantCulture)}
             If AlignShift Then g.Add(Loc.T("Dời cả bản vẽ"))
-            If FoldWidth Then g.Add(Loc.T("Toàn góc / nửa góc"))
-            If IgnoreCase Then g.Add(Loc.T("Hoa thường"))
-            If SkipHidden Then g.Add(Loc.T("Lớp tắt, đóng băng"))
-            If SkipNamed AndAlso LayerNames.Trim().Length > 0 Then g.Add(Loc.T("Lớp") & " " & LayerNames.Trim())
+            If FoldWidth Then g.Add(Loc.T("Text 全角 / 半角"))
+            If TrimText Then g.Add(Loc.T("Khoảng trắng đầu/cuối trong text"))
+            If IgnoreCase Then g.Add(Loc.T("Text hoa/thường"))
+            If SkipHidden Then g.Add(Loc.T("Layer tắt, đóng băng"))
+            If SkipNamed AndAlso LayerNames.Trim().Length > 0 Then g.Add(Loc.T("Layer") & " " & LayerNames.Trim())
+            If SkipDuplicates Then g.Add(Loc.T("Đối tượng trùng khít"))
+            If SkipAttrs AndAlso AttrNames.Trim().Length > 0 Then g.Add(Loc.T("Thuộc tính") & " " & AttrNames.Trim())
+            If TextMText Then g.Add("TEXT = MTEXT")
             Return Loc.T("Đối tượng") & ": " & If(t.Count > 0, String.Join(" · ", t), Loc.T("(chưa chọn)")) & "   |   " & Loc.T("Bỏ qua") & ": " & String.Join(", ", g)
         End Function
     End Class
@@ -85,6 +107,8 @@ Namespace Core
         Public ReadOnly Diffs As New List(Of DwgDiff)()
         Public ShiftX As Double
         Public ShiftY As Double
+        ''' <summary>Hàng của cửa sổ Compare, đúng theo cặp đã ghép; hàng khác thứ i ứng với Diffs(i).</summary>
+        Public Rows As New List(Of DiffRow)()
     End Class
 
     ''' <summary>So sánh bản vẽ .dwg: CAD lưu bản sao ra DXF, đọc đối tượng model space, ghép cặp rồi dựng danh sách khác biệt
@@ -165,19 +189,52 @@ Namespace Core
             End Select
         End Function
 
+        ' Danh sách tên cách nhau bằng dấu phẩy, dùng được *
+        Private Shared Function Patterns(use As Boolean, list As String) As List(Of Text.RegularExpressions.Regex)
+            Dim result As New List(Of Text.RegularExpressions.Regex)()
+            If Not use OrElse list Is Nothing Then Return result
+            For Each n As String In list.Split({","c, "、"c}, StringSplitOptions.RemoveEmptyEntries)
+                If n.Trim().Length = 0 Then Continue For
+                result.Add(New Text.RegularExpressions.Regex("^" & Text.RegularExpressions.Regex.Escape(n.Trim()).Replace("\*", ".*") & "$",
+                                                             Text.RegularExpressions.RegexOptions.IgnoreCase))
+            Next
+            Return result
+        End Function
+
+        ' Đối tượng trùng khít (cùng nội dung, cùng chỗ trong sai số) chỉ giữ một
+        Private Function Distinct(list As List(Of DwgEntity)) As List(Of DwgEntity)
+            _shift = Nothing
+            Dim seen As New Dictionary(Of String, List(Of DwgEntity))(StringComparer.OrdinalIgnoreCase)
+            Dim result As New List(Of DwgEntity)()
+            For Each e As DwgEntity In list
+                Dim k As String = e.Kind & "|" & e.Block & "|" & LayerKey(e) & "|" & Math.Round(e.X, 1).ToString(CultureInfo.InvariantCulture) & "|" & Math.Round(e.Y, 1).ToString(CultureInfo.InvariantCulture)
+                Dim g As List(Of DwgEntity) = Nothing
+                If Not seen.TryGetValue(k, g) Then
+                    g = New List(Of DwgEntity)()
+                    seen(k) = g
+                End If
+                If g.Any(Function(x) SameEntity(x, e)) Then Continue For
+                g.Add(e)
+                result.Add(e)
+            Next
+            Return result
+        End Function
+
         ''' <summary>Dựng một dòng kết quả từ đối tượng hai bên (Nothing = không có file bên đó).</summary>
         Private Function BuildItem(name As String, allA As List(Of DwgEntity), allB As List(Of DwgEntity)) As CompareItem
-            Dim names As New List(Of Text.RegularExpressions.Regex)()
-            If _opt.SkipNamed Then
-                For Each n As String In _opt.LayerNames.Split({","c}, StringSplitOptions.RemoveEmptyEntries)
-                    If n.Trim().Length = 0 Then Continue For
-                    names.Add(New Text.RegularExpressions.Regex("^" & Text.RegularExpressions.Regex.Escape(n.Trim()).Replace("\*", ".*") & "$",
-                                                                Text.RegularExpressions.RegexOptions.IgnoreCase))
+            Dim layers As List(Of Text.RegularExpressions.Regex) = Patterns(_opt.SkipNamed, _opt.LayerNames)
+            Dim attrs As List(Of Text.RegularExpressions.Regex) = Patterns(_opt.SkipAttrs, _opt.AttrNames)
+            If attrs.Count > 0 Then
+                For Each e As DwgEntity In If(allA, New List(Of DwgEntity)()).Concat(If(allB, New List(Of DwgEntity)()))
+                    e.Fields.RemoveAll(Function(f) f.IsAttr AndAlso attrs.Any(Function(r) r.IsMatch(f.Name)))
                 Next
             End If
-            Dim ea As List(Of DwgEntity) = allA?.Where(Function(e) Included(e, names)).ToList()
-            Dim eb As List(Of DwgEntity) = allB?.Where(Function(e) Included(e, names)).ToList()
-
+            Dim ea As List(Of DwgEntity) = allA?.Where(Function(e) Included(e, layers)).ToList()
+            Dim eb As List(Of DwgEntity) = allB?.Where(Function(e) Included(e, layers)).ToList()
+            If _opt.SkipDuplicates Then
+                If ea IsNot Nothing Then ea = Distinct(ea)
+                If eb IsNot Nothing Then eb = Distinct(eb)
+            End If
             Dim data As New DwgResult With {.A = If(allA, New List(Of DwgEntity)()), .B = If(allB, New List(Of DwgEntity)())}
             Dim item As New CompareItem With {
                 .Name = name, .TypeName = TypeName, .Drawing = data,
@@ -190,6 +247,8 @@ Namespace Core
                 item.Status = If(ea Is Nothing, CmpStatus.OnlyB, CmpStatus.OnlyA)
                 For Each e As DwgEntity In sorted
                     data.Diffs.Add(Describe(If(ea Is Nothing, Nothing, e), If(ea Is Nothing, e, Nothing)))
+                    data.Rows.Add(If(ea Is Nothing, New DiffRow With {.Kind = RowKind.Added, .NewText = Line(e)},
+                                                    New DiffRow With {.Kind = RowKind.Deleted, .OldText = Line(e)}))
                 Next
                 Return item
             End If
@@ -209,14 +268,23 @@ Namespace Core
                     Dim lineA As String = Line(p.A)
                     sa.AppendLine(lineA)
                     ' Cặp bằng nhau thì ghi cùng một dòng để báo cáo không tô khác
-                    sb.AppendLine(If(same, lineA, Line(p.B)))
-                    If Not same Then data.Diffs.Add(Describe(p.A, p.B))
+                    Dim lineB As String = If(same, lineA, Line(p.B))
+                    sb.AppendLine(lineB)
+                    Dim kind As RowKind = RowKind.Same
+                    If Not same Then
+                        Dim d As DwgDiff = Describe(p.A, p.B)
+                        data.Diffs.Add(d)
+                        kind = If(d.Kind = DwgDiffKind.Moved, RowKind.Moved, RowKind.Modified)
+                    End If
+                    data.Rows.Add(New DiffRow With {.Kind = kind, .OldText = lineA, .NewText = lineB})
                 ElseIf p.A IsNot Nothing Then
                     sa.AppendLine(Line(p.A))
                     data.Diffs.Add(Describe(p.A, Nothing))
+                    data.Rows.Add(New DiffRow With {.Kind = RowKind.Deleted, .OldText = Line(p.A)})
                 Else
                     sb.AppendLine(Line(p.B))
                     data.Diffs.Add(Describe(Nothing, p.B))
+                    data.Rows.Add(New DiffRow With {.Kind = RowKind.Added, .NewText = Line(p.B)})
                 End If
             Next
             item.TextA = sa.ToString()
@@ -226,9 +294,11 @@ Namespace Core
                 Dim how As String = String.Join(", ", pairs.Where(Function(x) x.How.Length > 0).GroupBy(Function(x) x.How).
                                                 Select(Function(g) g.Count() & " " & Loc.T(g.Key)))
                 Dim note As String = String.Format(Loc.T("Sửa {0}, thêm {1}, xóa {2} · ghép theo: {3}"),
-                                                   data.Diffs.Where(Function(d) d.Kind = DwgDiffKind.Changed OrElse d.Kind = DwgDiffKind.Moved).Count(),
+                                                   data.Diffs.Where(Function(d) d.Kind = DwgDiffKind.Changed).Count(),
                                                    data.Diffs.Where(Function(d) d.Kind = DwgDiffKind.Added).Count(),
                                                    data.Diffs.Where(Function(d) d.Kind = DwgDiffKind.Deleted).Count(), how)
+                Dim moved As Integer = data.Diffs.Where(Function(d) d.Kind = DwgDiffKind.Moved).Count()
+                If moved > 0 Then note = String.Format(Loc.T("Di chuyển {0}"), moved) & " · " & note
                 If Not handleMode Then note = Loc.T("Bản vẽ vẽ lại (handle không khớp)") & " · " & note
                 If _shift IsNot Nothing Then note &= " · " & String.Format(Loc.T("đã căn lại độ dời ({0}, {1})"), F(_shift.Item1), F(_shift.Item2))
                 item.Note = note
@@ -236,11 +306,17 @@ Namespace Core
             Return item
         End Function
 
+        ''' <summary>Kết quả cho cửa sổ Compare và báo cáo: bản vẽ dùng đúng cặp đã ghép, mục khác so theo chữ như cũ.</summary>
+        Friend Shared Function ResultOf(item As CompareItem, textA As String, textB As String, opt As DiffOptions) As DiffResult
+            If item IsNot Nothing AndAlso item.Drawing IsNot Nothing Then Return DiffEngine.FromRows(item.Drawing.Rows)
+            Return DiffEngine.Compare(textA, textB, opt)
+        End Function
+
         ' ---- Mô tả một chỗ khác ----
         Private Function Describe(a As DwgEntity, b As DwgEntity) As DwgDiff
             Dim e As DwgEntity = If(b, a)
             Dim d As New DwgDiff With {.A = a, .B = b, .Subject = SubjectOf(e)}
-            d.Where = Loc.T("Lớp") & " " & e.Layer & " · (" & F(e.X) & ", " & F(e.Y) & ")"
+            d.Where = Loc.T("Layer") & " " & e.Layer & " · (" & F(e.X) & ", " & F(e.Y) & ")"
             If a Is Nothing OrElse b Is Nothing Then
                 d.Kind = If(a Is Nothing, DwgDiffKind.Added, DwgDiffKind.Deleted)
                 d.Part = Loc.T("Cả đối tượng")
@@ -254,9 +330,13 @@ Namespace Core
             Dim parts As New List(Of String)(), olds As New List(Of String)(), news As New List(Of String)()
             Dim onlyPosition As Boolean = True
             If _opt.Layers AndAlso Not String.Equals(a.Layer, b.Layer, StringComparison.OrdinalIgnoreCase) Then
-                parts.Add(Loc.T("Lớp")) : olds.Add(a.Layer) : news.Add(b.Layer)
+                parts.Add(Loc.T("Layer")) : olds.Add(a.Layer) : news.Add(b.Layer)
                 onlyPosition = False
             End If
+            For Each x In FormatDiffs(a, b)
+                parts.Add(Loc.T(x.Item1)) : olds.Add(x.Item2) : news.Add(x.Item3)
+                onlyPosition = False
+            Next
             Dim fb As New Dictionary(Of String, DwgField)(StringComparer.OrdinalIgnoreCase)
             For Each f As DwgField In b.Fields
                 fb(f.Name) = f
@@ -279,6 +359,7 @@ Namespace Core
                 onlyPosition = False
                 parts.Add(Loc.T(g.Name)) : olds.Add("—") : news.Add(ValueText(g))
             Next
+            If a.Kind <> b.Kind Then parts.Insert(0, Loc.T("Loại chữ")) : olds.Insert(0, Loc.T(a.Kind)) : news.Insert(0, Loc.T(b.Kind)) : onlyPosition = False
             d.Kind = If(onlyPosition AndAlso parts.Count > 0, DwgDiffKind.Moved, DwgDiffKind.Changed)
             d.Part = String.Join(", ", parts)
             d.OldText = String.Join(" · ", olds)
@@ -295,7 +376,54 @@ Namespace Core
         End Function
 
         ' ---- So giá trị ----
+        ' Định dạng khác nhau theo các mục con đang chọn: (tên, cũ, mới)
+        Private Function FormatDiffs(a As DwgEntity, b As DwgEntity) As List(Of Tuple(Of String, String, String))
+            Dim r As New List(Of Tuple(Of String, String, String))()
+            If Not _opt.Format Then Return r
+            If _opt.FmtColor AndAlso a.Color <> b.Color Then r.Add(Tuple.Create("Màu", a.Color, b.Color))
+            If _opt.FmtLineType AndAlso Not String.Equals(a.LineType, b.LineType, StringComparison.OrdinalIgnoreCase) Then r.Add(Tuple.Create("Kiểu nét", a.LineType, b.LineType))
+            If _opt.FmtWeight AndAlso a.Weight <> b.Weight Then r.Add(Tuple.Create("Độ dày", a.Weight, b.Weight))
+            If _opt.FmtFont AndAlso a.Kind = b.Kind AndAlso Not String.Equals(a.Font, b.Font, StringComparison.OrdinalIgnoreCase) Then r.Add(Tuple.Create("Kiểu chữ", a.Font, b.Font))
+            ' Định dạng bên trong định nghĩa block: chỉ biết là có đổi (so cả bốn mục)
+            If a.BlockFormat <> b.BlockFormat Then r.Add(Tuple.Create("Định dạng trong block", "—", Loc.T("đã đổi")))
+            Return r
+        End Function
+
+        ' Loại dùng để ghép: khi bật TEXT = MTEXT thì hai loại chữ là một
+        Private Function MatchKind(e As DwgEntity) As String
+            Return If(_opt.TextMText AndAlso e.Kind = "Chữ nhiều dòng", "Chữ", e.Kind)
+        End Function
+
+        Private Shared Function FieldOf(e As DwgEntity, name As String) As DwgField
+            Return e.Fields.FirstOrDefault(Function(f) f.Name = name)
+        End Function
+
+        ' TEXT với MTEXT: điểm chèn khác ý nghĩa nên so chữ, cao chữ và tâm dòng chữ (lệch tối đa 1,5 lần cao chữ)
+        Private Function SameTextPair(a As DwgEntity, b As DwgEntity) As Boolean
+            If Not String.Equals(LayerKey(a), LayerKey(b), StringComparison.OrdinalIgnoreCase) Then Return False
+            If Not SameField(FieldOf(a, "Chữ"), FieldOf(b, "Chữ")) OrElse Not SameField(FieldOf(a, "Cao chữ"), FieldOf(b, "Cao chữ")) Then Return False
+            If FormatDiffs(a, b).Count > 0 Then Return False
+            Dim h As Double = FieldOf(a, "Cao chữ").Nums(0)
+            Dim ca As Tuple(Of Double, Double) = TextCenter(a), cb As Tuple(Of Double, Double) = TextCenter(b)
+            Dim sx As Double = If(_shift Is Nothing, 0, _shift.Item1), sy As Double = If(_shift Is Nothing, 0, _shift.Item2)
+            Return Math.Sqrt((cb.Item1 - sx - ca.Item1) ^ 2 + (cb.Item2 - sy - ca.Item2) ^ 2) <= h * 1.5
+        End Function
+
+        Private Shared Function TextCenter(e As DwgEntity) As Tuple(Of Double, Double)
+            Dim p As DwgPrim = e.Prims.FirstOrDefault(Function(x) x.Text IsNot Nothing)
+            If p Is Nothing Then Return Tuple.Create(e.X, e.Y)
+            Dim w As Double = 0
+            For Each ch As Char In p.Text
+                w += p.Height * If(AscW(ch) < 256 AndAlso AscW(ch) >= 0, 0.6, 1.0)
+            Next
+            Dim dx As Double = w * (1 - p.HAlign) / 2.0
+            Dim dy As Double = p.Height * (1 - p.VAlign) / 2.0
+            Dim r As Double = p.Angle * Math.PI / 180
+            Return Tuple.Create(p.Points(0).X + dx * Math.Cos(r) - dy * Math.Sin(r), p.Points(0).Y + dx * Math.Sin(r) + dy * Math.Cos(r))
+        End Function
+
         Private Function Norm(s As String) As String
+            If _opt.TrimText Then s = s.Trim()
             If _opt.FoldWidth Then s = s.Normalize(NormalizationForm.FormKC)
             If _opt.IgnoreCase Then s = s.ToUpperInvariant()
             Return s
@@ -317,13 +445,14 @@ Namespace Core
         End Function
 
         Private Function SameEntity(a As DwgEntity, b As DwgEntity) As Boolean
+            If a.Kind <> b.Kind AndAlso MatchKind(a) = MatchKind(b) Then Return SameTextPair(a, b)
             If a.Kind <> b.Kind OrElse a.Fields.Count <> b.Fields.Count Then Return False
             If Not String.Equals(a.Block, b.Block, StringComparison.OrdinalIgnoreCase) Then Return False
             If Not String.Equals(LayerKey(a), LayerKey(b), StringComparison.OrdinalIgnoreCase) Then Return False
             For i As Integer = 0 To a.Fields.Count - 1
                 If a.Fields(i).Name <> b.Fields(i).Name OrElse Not SameField(a.Fields(i), b.Fields(i)) Then Return False
             Next
-            Return True
+            Return FormatDiffs(a, b).Count = 0
         End Function
 
         ' ---- Ghép cặp: handle → giống hệt → ký hiệu thiết bị → cùng nội dung khác chỗ → cùng loại gần nhất ----
@@ -362,7 +491,7 @@ Namespace Core
             Dim dy As Double = If(_shift Is Nothing, 0, _shift.Item2)
             Dim dist As Func(Of DwgEntity, DwgEntity, Double) =
                 Function(a, b) Math.Sqrt((b.X - dx - a.X) ^ 2 + (b.Y - dy - a.Y) ^ 2)
-            Dim sameGroup As Func(Of DwgEntity, String) = Function(e) e.Kind & "|" & e.Block & "|" & LayerKey(e)
+            Dim sameGroup As Func(Of DwgEntity, String) = Function(e) MatchKind(e) & "|" & e.Block & "|" & LayerKey(e)
 
             ' Giống hệt (so theo sai số): gom theo loại, block, lớp để không so mọi cặp
             Take(result, restA, restB, sameGroup, Function(a, b) SameEntity(a, b), dist, Double.MaxValue, "")
@@ -373,7 +502,7 @@ Namespace Core
             ' Cùng loại, block, lớp ở gần nhất (trong 2% đường chéo bản vẽ)
             Take(result, restA, restB, sameGroup, Function(a, b) True, dist, Diagonal(ea) * 0.02, "vị trí")
             ' Đối tượng đổi lớp: cùng loại và block, đúng chỗ
-            Take(result, restA, restB, Function(e) e.Kind & "|" & e.Block, Function(a, b) True, dist, _tol * 10, "vị trí")
+            Take(result, restA, restB, Function(e) MatchKind(e) & "|" & e.Block, Function(a, b) True, dist, _tol * 10, "vị trí")
 
             result.AddRange(restA.Select(Function(x) New Pair With {.A = x}))
             result.AddRange(restB.Select(Function(x) New Pair With {.B = x}))
@@ -446,6 +575,7 @@ Namespace Core
 
         ' Mọi thứ trừ tọa độ: loại, block, lớp, chuỗi và các số không phải vị trí
         Private Function ContentKey(e As DwgEntity) As String
+            If _opt.TextMText AndAlso MatchKind(e) = "Chữ" Then Return "Chữ|" & LayerKey(e) & "|" & Norm(FieldOf(e, "Chữ").Text) & "|" & F(FieldOf(e, "Cao chữ").Nums(0))
             Dim sb As StringBuilder = New StringBuilder(e.Kind).Append("|"c).Append(e.Block).Append("|"c).Append(LayerKey(e))
             For Each f As DwgField In e.Fields
                 sb.Append("|"c)
@@ -502,7 +632,7 @@ Namespace Core
             Dim sb As New StringBuilder()
             sb.Append("[").Append(Loc.T(e.Kind)).Append("]")
             If e.Block.Length > 0 Then sb.Append(" ").Append(e.Block)
-            sb.Append(" · ").Append(Loc.T("Lớp")).Append(" ").Append(e.Layer)
+            sb.Append(" · ").Append(Loc.T("Layer")).Append(" ").Append(e.Layer)
             For Each f As DwgField In e.Fields
                 If f.Nums IsNot Nothing AndAlso f.Nums.Length = 0 Then Continue For
                 sb.Append(" | ").Append(Loc.T(f.Name)).Append("=").Append(ValueText(f))

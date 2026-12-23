@@ -62,6 +62,29 @@ $cmp2 = $cmpType.GetConstructors($any)[0].Invoke(@($opt))
 $same = $cmpType.GetMethod('BuildItem', $any).Invoke($cmp2, @('ve-lai.dwg', $ea, $ec))
 "ve lai: {0} {1}" -f $same.Status, $same.Note
 
+# Cac muc moi (v1.70.0): moi ca so hai DXF nho voi tuy chon mac dinh va tuy chon bat
+function Test-Case($name, $x, $y, [hashtable]$set) {
+    Save-Dxf "$work\x.dxf" $x; Save-Dxf "$work\y.dxf" $y
+    $res = foreach ($on in $false, $true) {
+        $o = [Activator]::CreateInstance($asm.GetType('VbaSync.Core.DwgOptions'))
+        if ($on) { foreach ($k in $set.Keys) { $o.GetType().GetProperty($k).SetValue($o, $set[$k], $null) } }
+        $c = $cmpType.GetConstructors($any)[0].Invoke(@($o))
+        $it = $cmpType.GetMethod('BuildItem', $any).Invoke($c, @('t.dwg', $read.Invoke($null, @("$work\x.dxf")), $read.Invoke($null, @("$work\y.dxf"))))
+        $dt = $it.GetType().GetProperty('Drawing', $any).GetValue($it)
+        $list2 = @($dt.GetType().GetField('Diffs', $any).GetValue($dt))
+        "$($it.Status) [" + (($list2 | ForEach-Object { "$($_.GetType().GetField('Kind', $any).GetValue($_)):$($_.GetType().GetField('Part', $any).GetValue($_))" }) -join '; ') + "]"
+    }
+    "{0}: mac dinh = {1} | bat = {2}" -f $name, $res[0], $res[1]
+}
+$line = New-Ent 'LINE' '20' @(10, 0, 20, 0, 11, 50, 21, 0)
+Test-Case 'mau sac' $line (New-Ent 'LINE' '20' @(62, 1, 10, 0, 20, 0, 11, 50, 21, 0)) @{ Format = $true }
+Test-Case 'polyline nguoc chieu' (New-Ent 'LWPOLYLINE' '21' @(70, 0, 10, 0, 20, 0, 42, 0.5, 10, 50, 20, 0, 10, 80, 20, 40)) (New-Ent 'LWPOLYLINE' '21' @(70, 0, 10, 80, 20, 40, 10, 50, 20, 0, 42, -0.5, 10, 0, 20, 0)) @{}
+Test-Case 'polyline kin khac diem dau' (New-Ent 'LWPOLYLINE' '22' @(70, 1, 10, 0, 20, 0, 10, 50, 20, 0, 10, 50, 20, 30, 10, 0, 20, 30)) (New-Ent 'LWPOLYLINE' '22' @(70, 1, 10, 50, 20, 30, 10, 50, 20, 0, 10, 0, 20, 0, 10, 0, 20, 30)) @{}
+Test-Case 'trung khit' $line ($line + (New-Ent 'LINE' '23' @(10, 0, 20, 0, 11, 50, 21, 0))) @{ SkipDuplicates = $true }
+Test-Case 'thuoc tinh DATE' ((New-Ent 'INSERT' '24' @(2, 'DEV', 10, 0, 20, 0)) + @(0, 'ATTRIB', 8, '0', 10, 0, 20, 0, 40, 5, 1, '2025', 2, 'DATE', 0, 'SEQEND')) ((New-Ent 'INSERT' '24' @(2, 'DEV', 10, 0, 20, 0)) + @(0, 'ATTRIB', 8, '0', 10, 0, 20, 0, 40, 5, 1, '2026', 2, 'DATE', 0, 'SEQEND')) @{ SkipAttrs = $true }
+Test-Case 'khoang trang (bat = khong bo qua)' (New-Ent 'TEXT' '25' @(10, 0, 20, 0, 40, 10, 1, 'ABC')) (New-Ent 'TEXT' '25' @(10, 0, 20, 0, 40, 10, 1, 'ABC  ')) @{ TrimText = $false }
+Test-Case 'TEXT va MTEXT' (New-Ent 'TEXT' '26' @(10, 0, 20, 0, 40, 10, 1, 'ABC')) (New-Ent 'MTEXT' '27' @(10, 0, 20, 10, 40, 10, 71, 1, 1, 'ABC')) @{ TextMText = $true }
+
 $itemType = $asm.GetType('VbaSync.Core.CompareItem')
 $list = [Activator]::CreateInstance([Collections.Generic.List[object]].GetGenericTypeDefinition().MakeGenericType($itemType))
 $list.Add($item)
@@ -71,8 +94,30 @@ function Save-Shot($form, $file) {
     $form.DrawToBitmap($bmp, (New-Object Drawing.Rectangle(0, 0, $form.Width, $form.Height)))
     $bmp.Save((Join-Path $Shot $file)); $bmp.Dispose()
 }
+# Cua so Compare (v1.71.0): dong ghep dung cap ban ve, chu thich dem khop, nut Preview mo dung cho khac
+$ct = $asm.GetType('VbaSync.Forms.CompareForm')
+$ctor = $ct.GetConstructors($any) | Where-Object { -not $_.IsStatic -and $_.GetParameters()[2].ParameterType -eq [string] -and $_.GetParameters()[1].ParameterType -eq $itemType }
+$c = $ctor.Invoke(@($list, $item, 'C:\x\A\mau.dwg', 'C:\x\B\mau.dwg', $false))
+$c.StartPosition = 'Manual'; $c.Location = New-Object Drawing.Point(-3000, -3000)
+$c.Show(); Save-Shot $c 'compare.png'
+"compare: " + (('_legMod', '_legAdd', '_legDel', '_legMov' | ForEach-Object { $x = $ct.GetField($_, $any).GetValue($c); $x.GetType().GetProperty('Count', $any).GetValue($x, $null) }) -join ' / ') + " (sua / them / xoa / di chuyen) · nut Preview bat: $($ct.GetField('_btnPreview', $any).GetValue($c).Enabled)"
+$view = $ct.GetField('_view', $any).GetValue($c)
+$rows = @($view.GetType().GetProperty('Rows', $any).GetValue($view, $null))
+for ($i = 0; $i -lt $rows.Count; $i++) {
+    if ($rows[$i].Kind.ToString() -eq 'Same') { continue }
+    $ct.GetMethod('ShowPreview', $any).Invoke($c, @($i))
+    for ($k = 0; $k -lt 5; $k++) { [Windows.Forms.Application]::DoEvents() }
+    $pv = @([Windows.Forms.Application]::OpenForms | Where-Object { $_.GetType().Name -eq 'DwgPreviewForm' })[0]
+    "hang $($i + 1) $($rows[$i].Kind) -> $($pv.Text), dang chon khoi $($pv.GetType().GetField('_cur', $any).GetValue($pv) + 1)"
+    if ($i -eq 0) { Save-Shot $pv 'pv_from_compare.png' }
+    $pv.Close()
+}
+$html = $asm.GetType('VbaSync.Forms.ReportFactory').GetMethod('ForCompare', $any).Invoke($null, @($list, 'C:\x\A\mau.dwg', 'C:\x\B\mau.dwg'))
+"bao cao HTML: $($html.Length) ky tu, so o di chuyen (mong doi 2): $([regex]::Matches($html, 'class="n mov"').Count)"
+$c.Close()
+
 $type = $asm.GetType('VbaSync.Forms.DwgPreviewForm')
-$f = ($type.GetConstructors($any) | Where-Object { -not $_.IsStatic }).Invoke(@($list, $item, 'C:\x\A\mau.dwg', 'C:\x\B\mau.dwg'))
+$f = ($type.GetConstructors($any) | Where-Object { -not $_.IsStatic }).Invoke(@($item, 'C:\x\A\mau.dwg', 'C:\x\B\mau.dwg', 0))
 $f.StartPosition = 'Manual'; $f.Location = New-Object Drawing.Point(-3000, -3000)
 $f.Show()
 Save-Shot $f 'pv_split.png'

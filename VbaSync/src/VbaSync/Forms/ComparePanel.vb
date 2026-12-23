@@ -1238,15 +1238,7 @@ Namespace Forms
             Dim shown As List(Of CompareItem) = _grid.Rows.Cast(Of DataGridViewRow)().
                 Select(Function(r) TryCast(r.Tag, CompareItem)).Where(Function(x) x IsNot Nothing).ToList()
             If shown.Count = 0 OrElse Not shown.Contains(_current) Then shown = _items
-            ' Dòng bản vẽ mở Preview có hình; "Mục x / y" chỉ đếm các dòng bản vẽ
-            If _current.Drawing IsNot Nothing Then
-                Using pv As New DwgPreviewForm(shown.Where(Function(x) x.Drawing IsNot Nothing AndAlso x.Status <> CmpStatus.Same).ToList(), _current, _fileA, _fileB)
-                    pv.ShowDialog(FindForm())
-                End Using
-                Return
-            End If
-            shown = shown.Where(Function(x) x.Drawing Is Nothing).ToList()
-            Using dlg As New CompareForm(shown, _current, _fileA, _fileB, Not (CompareService.IsCad(_fileA) OrElse DwgCompare.IsDrawing(_fileA)))
+            Using dlg As New CompareForm(shown, _current, _fileA, _fileB, Not (CompareService.IsCad(_fileA) OrElse _current.Drawing IsNot Nothing))
                 Dim main As MainForm = TryCast(FindForm(), MainForm)
                 If main IsNot Nothing Then main.ShowDiffDialog(dlg) Else dlg.ShowDialog(FindForm())
             End Using

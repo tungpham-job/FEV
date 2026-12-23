@@ -910,10 +910,10 @@ Namespace Forms
 
             _lastOld = it.TextA
             _lastNew = it.TextB
-            Dim res As DiffResult = DiffEngine.Compare(it.TextA, it.TextB, IgnoreOptions())
+            Dim res As DiffResult = DwgCompare.ResultOf(it, it.TextA, it.TextB, IgnoreOptions())
             LocalizeData(res, en.TypeName)
             _view.Language = EffectiveLang(en.Name)
-            _view.PreviewEnabled = IsPreviewType(en.TypeName)
+            _view.PreviewEnabled = IsPreviewType(en.TypeName) OrElse it.Drawing IsNot Nothing
             UpdateLangLabel(en.Name)
             _dropLang.Visible = Not IsDataType(en.TypeName)
             ApplyScopeOwner(en.Name, en.TypeName)
@@ -987,7 +987,7 @@ Namespace Forms
 
         ' Mục dữ liệu (ô, định dạng, đối tượng, giao diện, nội dung Word), không phải code: không cần ô chọn ngôn ngữ tô màu
         Private Shared Function IsDataType(typeName As String) As Boolean
-            Return IsPreviewType(typeName) OrElse typeName = XlsxReader.OtherType
+            Return IsPreviewType(typeName) OrElse typeName = XlsxReader.OtherType OrElse typeName = DwgCompare.TypeName
         End Function
 
         Private Shared Function IsPreviewType(typeName As String) As Boolean
@@ -1003,6 +1003,13 @@ Namespace Forms
         Private Sub ShowPreview(rowIndex As Integer)
             If _list.Count = 0 OrElse rowIndex < 0 OrElse rowIndex >= _view.Rows.Count Then Return
             Dim en As FileEntry = Current
+            ' Bản vẽ: mở Preview có hình ở đúng chỗ khác được bấm (mỗi hàng khác ứng với một chỗ khác, theo thứ tự)
+            If _twoFile AndAlso _pair(en.Name).Drawing IsNot Nothing Then
+                Dim diffIndex As Integer = _view.Rows.Take(rowIndex).Count(Function(r) r.Kind <> RowKind.Same)
+                Dim dw As New DwgPreviewForm(_pair(en.Name), _filePath, _fileB, diffIndex)
+                dw.Show(Me)
+                Return
+            End If
             ' Preview đếm theo khối khác biệt, giống số 1 / N ở thanh điều hướng của Compare
             Dim blocks As New List(Of List(Of DiffRow))()
             Dim start As Integer = -1
@@ -1198,7 +1205,7 @@ Namespace Forms
             If _busy OrElse _list.Count = 0 Then Return
             Dim en As FileEntry = Current
             Dim opt As DiffOptions = IgnoreOptions()
-            Dim res As DiffResult = DiffEngine.Compare(_lastOld, _lastNew, opt)
+            Dim res As DiffResult = DwgCompare.ResultOf(If(_twoFile, _pair(en.Name), Nothing), _lastOld, _lastNew, opt)
             LocalizeData(res, en.TypeName)
             Dim rf As New ReportFile With {
                 .Name = en.Name, .TypeName = en.TypeName, .Result = res, .Language = _langPick,

@@ -5,7 +5,7 @@ Imports VbaSync.Core
 
 Namespace Forms
 
-    ''' <summary>Ghi chú dưới cửa sổ Preview: mỗi dòng (vbLf) là một ý, tự xuống dòng khi hết chỗ; mã {hat} {lv} {dr} {tri} {or} {dash} {bold} {b1} {b2} {b3} được vẽ thành ô màu mẫu.</summary>
+    ''' <summary>Ghi chú dưới cửa sổ Preview: mỗi dòng (vbLf) là một ý, tự xuống dòng khi hết chỗ; mã {hat} {lv} {dr} {tri} {or} {dash} {bold} {b1} {b2} {b3} {ye} được vẽ thành ô màu mẫu.</summary>
     Friend Class PvNoteBox
         Inherits Control
 
@@ -158,6 +158,13 @@ Namespace Forms
                 Case "bold"
                     Using p As New Pen(Color.FromArgb(60, 60, 60), 3)
                         g.DrawLine(p, r.X + 4, r.Y, r.X + 4, r.Bottom)
+                    End Using
+                Case "ye"
+                    Using b As New SolidBrush(Color.FromArgb(70, &HC9, &H97, &H0))
+                        g.FillRectangle(b, r)
+                    End Using
+                    Using p As New Pen(Color.FromArgb(&HC9, &H97, &H0), 2)
+                        g.DrawRectangle(p, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2)
                     End Using
                 Case "b1", "b2", "b3"
                     Dim st As Integer = CInt(name.Substring(1))
