@@ -368,7 +368,8 @@ Namespace Core
         End Function
 
         Private Shared Function SubjectOf(e As DwgEntity) As String
-            If e.DeviceKey.Length > 0 Then Return String.Join(" ", e.DeviceKey.Split("|"c).Where(Function(s) s.Length > 0))
+            ' Tên chỉ để hiển thị: PARTS và DEVICE... trùng giá trị thì ghi một lần (ghép cặp vẫn dùng DeviceKey đầy đủ)
+            If e.DeviceKey.Length > 0 Then Return String.Join(" ", e.DeviceKey.Split("|"c).Where(Function(s) s.Length > 0).Distinct())
             If e.Block.Length > 0 AndAlso Not e.Block.StartsWith("*", StringComparison.Ordinal) Then Return e.Block
             Dim t As DwgField = e.Fields.FirstOrDefault(Function(f) f.Name = "Chữ")
             If t IsNot Nothing AndAlso t.Text.Length > 0 Then Return If(t.Text.Length > 30, t.Text.Substring(0, 30) & "…", t.Text)

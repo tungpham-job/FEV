@@ -360,3 +360,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.71.0 So sánh .dwg theo cùng luồng với Excel: nhấp đúp mở cửa sổ Compare, nút **Preview** mở hình ở đúng chỗ khác; Preview bỏ Mục trước/sau và Xuất HTML; chú thích màu bằng ô màu. Cửa sổ Compare và báo cáo HTML dùng đúng cặp đối tượng đã ghép (trước đây ghép lại theo chữ nên sai), đối tượng chỉ di chuyển đếm riêng.
 
 - v1.72.0 màu và nhãn loại file: .dvb đổi sang hồng mận (#A8336B, tone Tối #E57BAF; nút Import của CAD cùng màu), .dwg dùng xanh ngọc (#0E7C86) ở thẻ, vùng kéo thả và cửa sổ Compare. Menu Đổi ghi nhãn theo đuôi file ([XLSM] [DOCX] [DVB] [DWG] [TXT]...), cặp khác đuôi ghi cả hai ([XLS→XLSM]); menu tab Sync tô Word xanh dương (trước tô xanh lá như Excel); nhãn [Thư mục] được dịch sang tiếng Nhật.
+
+- v1.72.1 Compare DWG: tên đối tượng không còn lặp (ví dụ "計器窓 計器窓") khi PARTS và DEVICE... cùng giá trị; ghép cặp và kết quả so sánh không đổi.

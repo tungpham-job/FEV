@@ -956,3 +956,6 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Sync: chọn file .dvb, thẻ File VBA và nút Import màu hồng mận; thử cả tone Tối.
 - [ ] Compare: cặp .dwg thẻ xanh ngọc (thẻ chính và cửa sổ Compare), cặp .dvb thẻ hồng mận; kéo file vào cũng đúng màu.
 - [ ] Menu Đổi: nhãn theo đuôi file, tên các dòng thẳng cột; cặp .xls với .xlsm hiện [XLS→XLSM]; thư mục hiện [Thư mục] (tiếng Nhật: [フォルダー]).
+
+## v1.72.1 tên đối tượng DWG
+- [ ] Preview DWG: block có PARTS trùng DEVICE chỉ hiện tên một lần (tiêu đề, cột Vị trí, cột Đối tượng); PARTS khác DEVICE vẫn hiện cả hai.

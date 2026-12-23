@@ -415,3 +415,6 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.72.0
 - Build 0 cảnh báo 0 lỗi. Màu thẻ và nhãn menu Đổi: xem bằng ảnh chụp qua reflection, chưa bấm thật trên màn hình.
+
+## v1.72.1
+- Build và gọi SubjectOf qua reflection với DeviceKey trùng và khác giá trị.

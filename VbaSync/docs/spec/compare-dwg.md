@@ -12,7 +12,7 @@ Mã: `Core/DwgCompare.vb` (ghép cặp, dựng dòng kết quả), `Core/DxfRead
 ## Ghép cặp
 1. Handle trùng và cùng loại, cùng block: chỉ dùng khi ít nhất một nửa số đối tượng khớp (bản sửa trên bản cũ).
 2. Ngược lại coi là bản vẽ vẽ lại: không dùng handle, ước lượng độ dời chung từ các đối tượng có nội dung duy nhất (cần ít nhất 3 và đa số đồng ý).
-3. Giống hệt trong sai số 0.01 → ký hiệu thiết bị (PARTS, DEVICE, DEVICE1, DEVICE2) → cùng nội dung khác chỗ → cùng loại/block/lớp gần nhất (trong 2% đường chéo) → đổi lớp tại chỗ → còn lại là Thêm/Xóa.
+3. Giống hệt trong sai số 0.01 → ký hiệu thiết bị (PARTS, DEVICE, DEVICE1, DEVICE2) → cùng nội dung khác chỗ → cùng loại/block/lớp gần nhất (trong 2% đường chéo) → đổi lớp tại chỗ → còn lại là Thêm/Xóa. Tên đối tượng hiển thị ghép từ các giá trị này, giá trị trùng nhau chỉ ghi một lần (v1.72.1).
 - Tên block bỏ mốc thời gian 14 chữ số ở cuối; block ẩn danh gộp theo 2 ký tự đầu.
 
 ## Preview (`Forms/DwgPreviewForm.vb`, `Controls/DwgView.vb`)
