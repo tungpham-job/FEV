@@ -1,4 +1,4 @@
-﻿Namespace Core
+Namespace Core
 
     ''' <summary>Loại cặp file ở tab Compare, quyết định hộp thoại Tùy chọn so sánh hiện những mục nào.</summary>
     Public Enum CompareKind
@@ -25,6 +25,8 @@
         Public Property DocFormat As Boolean
         ''' <summary>Word: Hình nổi, ảnh, hộp văn bản và control.</summary>
         Public Property DocObjects As Boolean
+        ''' <summary>Tùy chọn riêng cho bản vẽ .dwg.</summary>
+        Public Property Dwg As DwgOptions = New DwgOptions()
         Public Property IgnoreSpace As Boolean
         Public Property IgnoreCase As Boolean
         Public Property IgnoreBlank As Boolean
@@ -46,7 +48,7 @@
             Return New CompareOptions With {
                 .Code = s.CmpCode, .Layout = s.CmpLayout, .Values = s.CmpValues, .Format = s.CmpFormat, .Objects = s.CmpObjects, .DocMain = s.CmpDocMain, .DocAux = s.CmpDocAux, .DocComment = s.CmpDocComment, .DocFormat = s.CmpDocFormat, .DocObjects = s.CmpDocObjects,
                 .IgnoreSpace = s.CmpIgnoreSpace, .IgnoreCase = s.CmpIgnoreCase, .IgnoreBlank = s.CmpIgnoreBlank, .IgnoreComment = s.CmpIgnoreComment,
-                .IgnoreRowPos = s.CmpIgnoreRowPos, .RowKey = If(String.IsNullOrWhiteSpace(s.CmpRowKey), "A", s.CmpRowKey.Trim().ToUpperInvariant())
+                .Dwg = If(s.CmpDwg Is Nothing, New DwgOptions(), s.CmpDwg.Copy()), .IgnoreRowPos = s.CmpIgnoreRowPos, .RowKey = If(String.IsNullOrWhiteSpace(s.CmpRowKey), "A", s.CmpRowKey.Trim().ToUpperInvariant())
             }
         End Function
 
@@ -54,7 +56,7 @@
             Dim s As AppSettings = AppSettings.Current
             s.CmpCode = Code : s.CmpLayout = Layout : s.CmpValues = Values : s.CmpFormat = Format : s.CmpObjects = Objects : s.CmpDocMain = DocMain : s.CmpDocAux = DocAux : s.CmpDocComment = DocComment : s.CmpDocFormat = DocFormat : s.CmpDocObjects = DocObjects
             s.CmpIgnoreSpace = IgnoreSpace : s.CmpIgnoreCase = IgnoreCase : s.CmpIgnoreBlank = IgnoreBlank : s.CmpIgnoreComment = IgnoreComment
-            s.CmpIgnoreRowPos = IgnoreRowPos : s.CmpRowKey = RowKey
+            s.CmpIgnoreRowPos = IgnoreRowPos : s.CmpRowKey = RowKey : s.CmpDwg = Dwg.Copy()
             s.Save()
         End Sub
 
@@ -99,6 +101,7 @@
                 Case CompareKind.Excel : Return Code OrElse Layout OrElse Workbook
                 Case CompareKind.Cad : Return Code OrElse Layout
                 Case CompareKind.Word : Return Code OrElse Layout OrElse AnyDoc
+                Case CompareKind.Drawing : Return Dwg.AnyTarget
                 Case Else : Return True
             End Select
         End Function
@@ -118,11 +121,11 @@
             Return Code = o.Code AndAlso Layout = o.Layout AndAlso Values = o.Values AndAlso Format = o.Format AndAlso Objects = o.Objects AndAlso
                    DocMain = o.DocMain AndAlso DocAux = o.DocAux AndAlso DocComment = o.DocComment AndAlso DocFormat = o.DocFormat AndAlso DocObjects = o.DocObjects AndAlso
                    IgnoreSpace = o.IgnoreSpace AndAlso IgnoreCase = o.IgnoreCase AndAlso IgnoreBlank = o.IgnoreBlank AndAlso IgnoreComment = o.IgnoreComment AndAlso
-                   IgnoreRowPos = o.IgnoreRowPos AndAlso String.Equals(RowKey, o.RowKey, StringComparison.OrdinalIgnoreCase)
+                   IgnoreRowPos = o.IgnoreRowPos AndAlso String.Equals(RowKey, o.RowKey, StringComparison.OrdinalIgnoreCase) AndAlso Dwg.SameAs(o.Dwg)
         End Function
 
         Public Function Summary(kind As CompareKind) As String
-            If kind = CompareKind.Drawing Then Return Loc.T("Đối tượng") & ": " & Loc.T("Block, thuộc tính, chữ, kích thước, hình trong model space") & "   |   " & Loc.T("Bỏ qua") & ": " & Loc.T("sai số dưới 0.01, khoảng trắng đầu/cuối chữ")
+            If kind = CompareKind.Drawing Then Return Dwg.Summary()
             Dim parts As New List(Of String)()
             Dim targets As New List(Of String)()
             If kind <> CompareKind.Text Then

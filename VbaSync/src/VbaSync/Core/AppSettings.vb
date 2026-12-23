@@ -70,6 +70,7 @@ Namespace Core
         Public Property CmpIgnoreComment As Boolean
         Public Property CmpIgnoreRowPos As Boolean
         Public Property CmpRowKey As String = "A"
+        Public Property CmpDwg As DwgOptions = New DwgOptions()
         ''' <summary>Các file đang chọn trên thẻ ở lần dùng trước (tab Sync: file VBA + thư mục code; tab Compare: File A và B).</summary>
         Public Property SyncSaved As Boolean
         Public Property SyncFile As String = ""

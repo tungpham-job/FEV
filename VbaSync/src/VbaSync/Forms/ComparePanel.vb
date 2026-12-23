@@ -257,16 +257,33 @@ Namespace Forms
             If _fileA.Length = 0 AndAlso _fileB.Length > 0 Then kind = CompareService.KindOf(_fileB)
             If _fileA.Length = 0 AndAlso _fileB.Length = 0 Then kind = CompareKind.Excel
             _lblOpts.Text = _opts.Summary(kind)
-            _btnOpts.Enabled = Not _busy AndAlso kind <> CompareKind.Drawing
+            If IsDwgFolderPair() Then kind = CompareKind.Drawing : _lblOpts.Text = _opts.Summary(kind)
+            _btnOpts.Enabled = Not _busy
         End Sub
 
         Private Sub ShowOptionsDialog()
-            If _busy OrElse DwgCompare.IsDrawing(_fileA) OrElse DwgCompare.IsDrawing(_fileB) Then Return
+            If _busy Then Return
+            If DwgCompare.IsDrawing(_fileA) OrElse DwgCompare.IsDrawing(_fileB) OrElse IsDwgFolderPair() Then
+                Dim dwg As DwgOptions = DwgOptionsDialog.Ask(FindForm(), _opts.Dwg)
+                If dwg Is Nothing Then Return
+                Dim o As CompareOptions = CompareOptions.FromSettings()
+                o.Dwg = dwg
+                ApplyOptionsResult(o)
+                Return
+            End If
             Dim kind As CompareKind = If(_fileA.Length > 0, CompareService.KindOf(_fileA), If(_fileB.Length > 0, CompareService.KindOf(_fileB), CompareKind.Excel))
             Dim res As CompareOptions = CompareOptionsDialog.Ask(FindForm(), kind, _opts)
             If res Is Nothing Then Return
             ApplyOptionsResult(res)
         End Sub
+
+        ''' <summary>Thư mục đang chọn chỉ có bản vẽ .dwg (không có file text): tùy chọn so sánh là của bản vẽ.</summary>
+        Private Function IsDwgFolderPair() As Boolean
+            Dim dirs As String() = {_fileA, _fileB}.Where(Function(p) p.Length > 0 AndAlso CompareService.IsDir(p)).ToArray()
+            If dirs.Length = 0 Then Return False
+            Dim files As List(Of String) = dirs.SelectMany(Function(p) CompareService.ScanFolder(p).Files).ToList()
+            Return files.Count > 0 AndAlso files.All(Function(f) DwgCompare.IsDrawing(f))
+        End Function
 
         Private Sub ApplyOptionsResult(res As CompareOptions)
             Dim changed As Boolean = Not res.SameAs(_opts)
@@ -574,7 +591,7 @@ Namespace Forms
             _btnRun.Enabled = Not _busy AndAlso canPair
             ' Chưa đủ hai file: nút So sánh về tông xám (chữ vẫn đậm) như nút Export của tab Sync khi chưa có file
             _btnRun.Kind = If(canPair, ButtonKind.Dark, ButtonKind.Normal)
-            If _btnOpts IsNot Nothing Then _btnOpts.Enabled = Not _busy AndAlso Not DwgCompare.IsDrawing(_fileA)
+            If _btnOpts IsNot Nothing Then _btnOpts.Enabled = Not _busy
             Dim hasRows As Boolean = Not _busy AndAlso _items.Any(Function(x) x.Status <> CmpStatus.Same)
             _btnSelDiff.Enabled = hasRows
             _btnSelAll.Enabled = hasRows
@@ -1221,6 +1238,14 @@ Namespace Forms
             Dim shown As List(Of CompareItem) = _grid.Rows.Cast(Of DataGridViewRow)().
                 Select(Function(r) TryCast(r.Tag, CompareItem)).Where(Function(x) x IsNot Nothing).ToList()
             If shown.Count = 0 OrElse Not shown.Contains(_current) Then shown = _items
+            ' Dòng bản vẽ mở Preview có hình; "Mục x / y" chỉ đếm các dòng bản vẽ
+            If _current.Drawing IsNot Nothing Then
+                Using pv As New DwgPreviewForm(shown.Where(Function(x) x.Drawing IsNot Nothing AndAlso x.Status <> CmpStatus.Same).ToList(), _current, _fileA, _fileB)
+                    pv.ShowDialog(FindForm())
+                End Using
+                Return
+            End If
+            shown = shown.Where(Function(x) x.Drawing Is Nothing).ToList()
             Using dlg As New CompareForm(shown, _current, _fileA, _fileB, Not (CompareService.IsCad(_fileA) OrElse DwgCompare.IsDrawing(_fileA)))
                 Dim main As MainForm = TryCast(FindForm(), MainForm)
                 If main IsNot Nothing Then main.ShowDiffDialog(dlg) Else dlg.ShowDialog(FindForm())

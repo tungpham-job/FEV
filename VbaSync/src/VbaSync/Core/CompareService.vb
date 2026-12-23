@@ -25,6 +25,8 @@ Namespace Core
         Public Property Checked As Boolean
         ''' <summary>Ghi chú thêm, ví dụ dòng giao diện có phần chưa đọc được khác nhau.</summary>
         Public Property Note As String = ""
+        ''' <summary>Dòng bản vẽ .dwg: đối tượng hai bên và danh sách khác biệt cho cửa sổ Preview.</summary>
+        Friend Property Drawing As DwgResult
 
         ''' <summary>Dòng giao diện khác nhau: ghi chú tên control có phần chưa đọc được cụ thể.</summary>
         Friend Sub FillLayoutNote()
@@ -223,7 +225,7 @@ Namespace Core
                 Dim na As String = IO.Path.GetFileName(fileA)
                 Dim nb As String = IO.Path.GetFileName(fileB)
                 Dim one As String = If(String.Equals(na, nb, StringComparison.OrdinalIgnoreCase), na, na & " ⇄ " & nb)
-                Return DwgCompare.Run(New List(Of Tuple(Of String, String, String)) From {Tuple.Create(one, fileA, fileB)}, progress)
+                Return DwgCompare.Run(New List(Of Tuple(Of String, String, String)) From {Tuple.Create(one, fileA, fileB)}, progress, opts?.Dwg)
             End If
             Dim plan As Boolean() = ProgressPlan(fileA, fileB, opts)
             If Not (plan(0) OrElse plan(1) OrElse plan(2)) Then
@@ -493,7 +495,7 @@ Namespace Core
                 fb.TryGetValue(n, pb)
                 jobs.Add(Tuple.Create(n, pa, pb))
             Next
-            For Each it As CompareItem In DwgCompare.Run(jobs, progress)
+            For Each it As CompareItem In DwgCompare.Run(jobs, progress, opts?.Dwg)
                 drawings(it.Name) = it
             Next
             For Each n As String In names

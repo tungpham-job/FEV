@@ -909,6 +909,14 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Đổi sang tiếng Việt/tone Tối, bấm Khôi phục mặc định: về tiếng Nhật + tone Sáng, giống lần mở máy mới
 - [ ] Người dùng đã lưu tiếng Việt: mở lại vẫn tiếng Việt
 
+## Checklist v1.69.0 (Preview bản vẽ, làm trên bản sao)
+- [ ] Nhấp đúp dòng .dwg khác nhau: Preview mở, hình giống bản vẽ trong CAD (đường, chữ Nhật, kích thước, block, khung tên)
+- [ ] A | B, Hợp nhất, Chỉ khác biệt; kéo chuột dời, lăn chuột phóng to quanh con trỏ; Toàn bản vẽ
+- [ ] Chọn khối ở danh sách trái, ở bảng, nút Trước/Sau; Mục trước/Mục sau giữa các bản vẽ; lọc Di chuyển và ô tìm
+- [ ] Dòng Chỉ A / Chỉ B: một bên trống
+- [ ] Tùy chọn: bỏ từng đối tượng, đổi sai số, lớp theo tên; kết quả đổi đúng và được nhớ
+- [ ] Tiếng Nhật, tone Tối, DPI 125% / 150%
+
 ## Checklist v1.68.0 (so sánh .dwg, làm trên bản sao)
 - [ ] Tab Compare: chọn / kéo thả hai file .dwg, So sánh; nhấp đôi dòng mở cửa sổ so sánh, nội dung khác đúng với bản vẽ
 - [ ] Hai thư mục .dwg: danh sách Khác nhau / Chỉ A / Chỉ B đúng, Xuất HTML mở được

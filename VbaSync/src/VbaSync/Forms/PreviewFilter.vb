@@ -1,4 +1,4 @@
-﻿Imports System.Drawing
+Imports System.Drawing
 Imports System.Runtime.InteropServices
 Imports System.Windows.Forms
 Imports VbaSync.Controls
@@ -21,7 +21,7 @@ Namespace Forms
         Private Shared Function SendMessage(hWnd As IntPtr, msg As Integer, wParam As IntPtr, lParam As String) As IntPtr
         End Function
 
-        Private ReadOnly _chips(3) As PvChip
+        Private ReadOnly _chips As PvChip()
         Private ReadOnly _count As Label
         Private ReadOnly _box As TextBox
         Private ReadOnly _clear As Label
@@ -29,12 +29,14 @@ Namespace Forms
         Private _chipsOn As Boolean = True
         Private _quiet As Boolean
 
-        Public Sub New()
+        ''' <summary>withMoved: thêm nút "Di chuyển" (bản vẽ .dwg).</summary>
+        Public Sub New(Optional withMoved As Boolean = False)
+            _chips = New PvChip(If(withMoved, 4, 3)) {}
             Dock = DockStyle.Bottom
             Height = 30
             BackColor = Color.Transparent
-            Dim names As String() = {"Tất cả", "Sửa", "Thêm", "Xóa"}
-            For i As Integer = 0 To 3
+            Dim names As String() = {"Tất cả", "Sửa", "Thêm", "Xóa", "Di chuyển"}
+            For i As Integer = 0 To _chips.Length - 1
                 Dim k As Integer = i
                 _chips(i) = New PvChip(k) With {.Text = Loc.T(names(i)), .Selected = (k = 0)}
                 AddHandler _chips(i).Click, Sub() PickChip(k)
@@ -87,9 +89,9 @@ Namespace Forms
         End Property
 
         ''' <summary>Cập nhật số dòng trên các nút (đếm trước khi lọc theo chữ tìm).</summary>
-        Public Sub SetCounts(all As Integer, edited As Integer, added As Integer, deleted As Integer)
-            Dim c As Integer() = {all, edited, added, deleted}
-            For i As Integer = 0 To 3
+        Public Sub SetCounts(all As Integer, edited As Integer, added As Integer, deleted As Integer, Optional moved As Integer = 0)
+            Dim c As Integer() = {all, edited, added, deleted, moved}
+            For i As Integer = 0 To _chips.Length - 1
                 _chips(i).Count = c(i)
                 _chips(i).Selected = _chipsOn AndAlso i = _sel
             Next
@@ -120,7 +122,7 @@ Namespace Forms
             Try
                 _sel = 0
                 _box.Text = ""
-                For i As Integer = 0 To 3
+                For i As Integer = 0 To _chips.Length - 1
                     _chips(i).Selected = (i = 0)
                 Next
             Finally
@@ -133,7 +135,7 @@ Namespace Forms
             Dim target As Integer = If(k = _sel, 0, k)
             If target = _sel Then Return
             _sel = target
-            For i As Integer = 0 To 3
+            For i As Integer = 0 To _chips.Length - 1
                 _chips(i).Selected = (i = _sel)
             Next
             RaiseEvent Changed(Me, EventArgs.Empty)
@@ -153,7 +155,7 @@ Namespace Forms
         Private Sub PlaceParts()
             If _chips Is Nothing OrElse _box Is Nothing Then Return
             Dim x As Integer = 0
-            For i As Integer = 0 To 3
+            For i As Integer = 0 To _chips.Length - 1
                 _chips(i).Visible = _chipsOn
                 If _chipsOn Then
                     Dim w As Integer = _chips(i).PreferredWidth
@@ -220,7 +222,7 @@ Namespace Forms
                 g.Clear(Palette.Bg)
                 g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
                 Dim off As Boolean = _kind <> 0 AndAlso _count = 0 AndAlso Not _selected
-                Dim accent As Color = If(_kind = 0, Palette.Muted, PvCellGrid.StateColor(_kind))
+                Dim accent As Color = If(_kind = 0, Palette.Muted, If(_kind = 4, Color.FromArgb(&HC9, &H97, &H0), PvCellGrid.StateColor(_kind)))
                 Dim back As Color = Palette.BtnBack
                 Dim border As Color = Palette.BtnBorder
                 Dim fore As Color = Palette.BtnText

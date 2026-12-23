@@ -1,5 +1,5 @@
 ﻿# Nhom Q: so sanh ban ve .dwg (can BricsCAD, chi lam tren ban sao trong test\work, chua co cap cu/moi that)
-param([Parameter(Mandatory = $true)][string]$Exe)
+param([Parameter(Mandatory = $true)][string]$Exe, [string]$Shot)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot)
 $work = Join-Path $root 'test\work\dwg'
@@ -62,4 +62,42 @@ foreach ($it in $items | Where-Object { $_.Name -like '013-*' }) {
 "---- file don"
 $one = $run.Invoke($null, @("$work\A\013-D001.dwg", "$work\B\013-D001.dwg", $null, $null, $null, $null))
 "{0} | {1}" -f $one[0].Name, $one[0].Status
+if ($Shot) {
+    # Preview co hinh: ve ra anh ngoai man hinh, ba kieu xem va hop thoai tuy chon
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    [Windows.Forms.Application]::EnableVisualStyles()
+    $any = [Reflection.BindingFlags]'Public,NonPublic,Static,Instance'
+    $itemType = $asm.GetType('VbaSync.Core.CompareItem')
+    $list = [Activator]::CreateInstance([Collections.Generic.List[object]].GetGenericTypeDefinition().MakeGenericType($itemType))
+    $start = $null
+    foreach ($it in $items) { if ($it.Status.ToString() -ne 'Same') { $list.Add($it); if ($it.Name -eq '013-D001.dwg') { $start = $it } } }
+    function Save-Shot($form, $file) {
+        for ($i = 0; $i -lt 10; $i++) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 60 }
+        $bmp = New-Object Drawing.Bitmap($form.Width, $form.Height)
+        $form.DrawToBitmap($bmp, (New-Object Drawing.Rectangle(0, 0, $form.Width, $form.Height)))
+        $bmp.Save((Join-Path $Shot $file)); $bmp.Dispose()
+    }
+    $type = $asm.GetType('VbaSync.Forms.DwgPreviewForm')
+    $f = ($type.GetConstructors($any) | Where-Object { -not $_.IsStatic }).Invoke(@($list, $start, "$work\A", "$work\B"))
+    $f.StartPosition = 'Manual'; $f.Location = New-Object Drawing.Point(-3000, -3000)
+    $f.Show()
+    Save-Shot $f 'pv_split.png'
+    $mode = $type.GetField('_mode', $any).GetValue($f)
+    foreach ($m in 1, 2) {
+        $mode.SelectedIndex = $m
+        $type.GetMethod('Render', $any).Invoke($f, $null)
+        Save-Shot $f "pv_mode$m.png"
+    }
+    $mode.SelectedIndex = 0
+    $type.GetMethod('SelectBlock', $any).Invoke($f, @(2))
+    Save-Shot $f 'pv_block3.png'
+    $type.GetMethod('GoItem', $any).Invoke($f, @(-2))
+    Save-Shot $f 'pv_onlyB.png'
+    $f.Close()
+    $opt = $asm.GetType('VbaSync.Core.DwgOptions')
+    $d = $asm.GetType('VbaSync.Forms.DwgOptionsDialog').GetConstructors($any)[0].Invoke(@([Activator]::CreateInstance($opt)))
+    $d.StartPosition = 'Manual'; $d.Location = New-Object Drawing.Point(-3000, -3000)
+    $d.Show(); Save-Shot $d 'opt.png'; $d.Close()
+    "shots ok"
+}
 "---- con BricsCAD: $(@(Get-Process bricscad -ErrorAction SilentlyContinue).Count)"

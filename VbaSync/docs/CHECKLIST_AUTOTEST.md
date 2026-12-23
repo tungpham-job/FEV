@@ -406,3 +406,5 @@ Nhóm P bổ sung (v1.66.2): T-P19 tên mục có < > không lỗi; T-P20 .txt +
 Nhóm O bổ sung (v1.67.0): T-O07 thiết lập mới == sau ResetAll (Light/ja và các giá trị số). Tổng 7 ca PASS.
 
 Nhóm Q (v1.68.0, so sánh .dwg, `GroupQ.ps1` cần BricsCAD, `GroupQ_ui.ps1` vẽ cửa sổ offscreen): thư mục A/B trên bản sao ra OnlyA, OnlyB, Giống, Khác nhau (Sửa 2, thêm 1, xóa 1, ghép 64 handle), bản vẽ lại giả lập ra Giống; không sót BricsCAD; cửa sổ so sánh và báo cáo HTML hiện được dòng bản vẽ. Chưa thử cặp cũ/mới thật.
+
+Nhóm Q bổ sung (v1.69.0, `GroupQ_pv.ps1`, DXF tự tạo, không cần CAD): Sửa/Thêm/Xóa/Di chuyển đúng, bản vẽ lại dời (100, 50) ra Giống, ảnh Preview ba kiểu xem và hộp thoại tùy chọn đã xem. **Chưa chạy lại GroupQ.ps1 với BricsCAD và chưa xem hình bản vẽ thật** (BricsCAD của người dùng đang mở).
