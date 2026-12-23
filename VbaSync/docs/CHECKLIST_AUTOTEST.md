@@ -418,3 +418,6 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.72.1
 - Build và gọi SubjectOf qua reflection với DeviceKey trùng và khác giá trị.
+
+## v1.73.0
+- Build; dựng SettingsForm và BuildDirectPreview (DXF thử) qua reflection, chưa bấm thật trên màn hình.

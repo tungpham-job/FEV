@@ -40,6 +40,7 @@ Namespace Forms
         Private _numRecent As NumericUpDown
         Private _numLog As NumericUpDown
         Private _numContext As NumericUpDown
+        Private _chkSkipCompare As CheckBox
         Private _btnOpenLog As RoundButton
         Private _btnExportTheme As RoundButton
         Private _btnImportTheme As RoundButton
@@ -162,23 +163,27 @@ Namespace Forms
             CancelButton = Nothing
         End Sub
 
-        Private Function AddRow(y As Integer, title As String, last As Boolean, Optional wrap As Boolean = False) As Integer
+        ''' <summary>Tiêu đề nhóm của tab Chung, có một đường kẻ dưới tên nhóm; trong nhóm không có đường chia.</summary>
+        Private Function AddGroup(y As Integer, title As String) As Integer
+            _pageGeneral.Controls.Add(NewLabel(title, 16, y + 2, Palette.BtnOutline, 9.75F, True))
+            _pageGeneral.Controls.Add(New Panel() With {.Location = New Point(16, y + 22), .Size = New Size(664, 2), .BackColor = Palette.SelGlow})
+            Return y + 26
+        End Function
+
+        ''' <summary>Một hàng của tab Chung: tiêu đề bên trái, trả về y của hàng kế tiếp (ô điều khiển cao 38 đặt giữa hàng).</summary>
+        Private Function AddRow(y As Integer, title As String, Optional height As Integer = 52, Optional wrap As Boolean = False) As Integer
             If wrap Then
                 ' Tiêu đề dài: tự xuống dòng trong khoảng trước cột điều khiển
-                Dim l As Label = NewLabel(title, 16, y + 12, Palette.Ink, 10.5F, True)
+                Dim l As Label = NewLabel(title, 16, y + (height - 54) \ 2, Palette.Ink, 10.5F, True)
                 l.AutoSize = False
                 l.Size = New Size(ControlX - 26, 54)
                 l.TextAlign = ContentAlignment.MiddleLeft
                 _pageGeneral.Controls.Add(l)
             Else
-                _pageGeneral.Controls.Add(NewLabel(title, 16, y + 30, Palette.Ink, 10.5F, True))
+                _pageGeneral.Controls.Add(NewLabel(title, 16, y + height \ 2 - 10, Palette.Ink, 10.5F, True))
             End If
-            If Not last Then
-                _pageGeneral.Controls.Add(New Panel() With {.Location = New Point(16, y + 77), .Size = New Size(664, 1), .BackColor = Palette.RowLine})
-            End If
-            Return y + 78
+            Return y + height
         End Function
-
         Private Function NewToggle(kind As ToggleKind, x As Integer, y As Integer, tip As String) As IconToggle
             Dim t As New IconToggle(kind) With {.Location = New Point(x, y), .Size = New Size(54, 38)}
             _tips.SetToolTip(t, Loc.T(tip))
@@ -214,16 +219,18 @@ Namespace Forms
             _pageGeneral = New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
             Dim y As Integer = 8
             Dim ty As Integer
-            ty = y + 20
-            y = AddRow(y, "Tone màu ứng dụng", False)
+            y = AddGroup(y, "Ứng dụng")
+            ty = y + 7
+            y = AddRow(y, "Tone màu")
             _toneLight = NewToggle(ToggleKind.Sun, ControlX, ty, "Sáng")
             _toneDark = NewToggle(ToggleKind.Moon, ControlX + 62, ty, "Tối")
-            ty = y + 20
-            y = AddRow(y, "Ngôn ngữ ứng dụng", False)
+            ty = y + 7
+            y = AddRow(y, "Ngôn ngữ")
             _langVn = NewToggle(ToggleKind.FlagVn, ControlX, ty, "Tiếng Việt")
             _langJa = NewToggle(ToggleKind.FlagJp, ControlX + 62, ty, "日本語")
-            ty = y + 20
-            y = AddRow(y, "Số bản backup giữ lại", False)
+            y = AddGroup(y + 8, "Dữ liệu và log")
+            ty = y + 7
+            y = AddRow(y, "Số bản backup giữ lại")
             ' Khung 116x38 (bằng hai nút cờ); ô số không viền nằm giữa khung
             Dim box As New Panel() With {.Location = New Point(ControlX, ty), .Size = New Size(116, 38), .BackColor = Color.Transparent}
             AddHandler box.Paint, Sub(s, e)
@@ -239,15 +246,15 @@ Namespace Forms
                                   End Sub
             _numKeep = NewNumberBox(box)
             _pageGeneral.Controls.Add(box)
-            ty = y + 20
-            y = AddRow(y, "Lịch sử file gần đây (tối đa)", False)
+            ty = y + 7
+            y = AddRow(y, "Lịch sử file gần đây (tối đa)")
             Dim box2 As New Panel() With {.Location = New Point(ControlX, ty), .Size = New Size(116, 38), .BackColor = Color.Transparent}
             AddHandler box2.Paint, AddressOf PaintNumberBox
             _numRecent = NewNumberBox(box2)
             _pageGeneral.Controls.Add(box2)
 
-            ty = y + 20
-            y = AddRow(y, "Giữ log (ngày)", False)
+            ty = y + 7
+            y = AddRow(y, "Giữ log (ngày)")
             Dim box3 As New Panel() With {.Location = New Point(ControlX, ty), .Size = New Size(116, 38), .BackColor = Color.Transparent}
             AddHandler box3.Paint, AddressOf PaintNumberBox
             _numLog = NewNumberBox(box3, 1, 365)
@@ -257,13 +264,20 @@ Namespace Forms
             _btnOpenLog.Location = New Point(ControlX + 116 + 14, ty)
             _pageGeneral.Controls.Add(_btnOpenLog)
 
-            ty = y + 20
-            y = AddRow(y, "Số dòng giống nhau quanh mỗi đoạn khác biệt khi ẩn", True, True)
+            y = AddGroup(y + 8, "Compare")
+            ty = y + 10
+            y = AddRow(y, "Số dòng giống nhau quanh mỗi đoạn khác biệt khi ẩn", 58, True)
             Dim box4 As New Panel() With {.Location = New Point(ControlX, ty), .Size = New Size(116, 38), .BackColor = Color.Transparent}
             AddHandler box4.Paint, AddressOf PaintNumberBox
             _numContext = NewNumberBox(box4, 0, 20)
             _pageGeneral.Controls.Add(box4)
+            ty = y + 7
+            y = AddRow(y, "Cửa sổ Compare")
+            _chkSkipCompare = New CheckBox() With {.Text = "Bỏ qua hiện Form Compare khi có Preview", .AutoSize = True,
+                                                   .Location = New Point(ControlX, ty + 9), .BackColor = Color.Transparent}
+            _pageGeneral.Controls.Add(_chkSkipCompare)
             _panel.Controls.Add(_pageGeneral)
+            AddHandler _chkSkipCompare.CheckedChanged, Sub() If Not _loading Then _work.SkipCompareWhenPreview = _chkSkipCompare.Checked
 
             AddHandler _btnOpenLog.Click, Sub()
                                               Dim err As String = ShellActions.RevealFile(AppData.LogPath)
@@ -398,6 +412,7 @@ Namespace Forms
             _numRecent.Value = _work.RecentKeep
             _numLog.Value = _work.LogKeepDays
             _numContext.Value = _work.ContextLines
+            _chkSkipCompare.Checked = _work.SkipCompareWhenPreview
             _toneLight.Selected = (_work.Theme <> "Dark")
             _toneDark.Selected = (_work.Theme = "Dark")
             _langVn.Selected = (_work.Language <> "ja")

@@ -404,7 +404,7 @@ Namespace Forms
             AddHandler _grid.CellMouseDown, AddressOf OnRowRightClick
             AddHandler _grid.SelectionChanged, AddressOf OnSelectionChanged
             AddHandler _grid.CellPainting, AddressOf OnCellPainting
-            AddHandler _grid.CellDoubleClick, Sub(s, e) If e.RowIndex >= 0 Then OpenDiff()
+            AddHandler _grid.CellDoubleClick, Sub(s, e) If e.RowIndex >= 0 Then OpenDiff(True)
             Return host
         End Function
 
@@ -469,7 +469,7 @@ Namespace Forms
             AddHandler _fDiff.Click, Sub() SetFilter(CmpStatus.Different)
             AddHandler _fA.Click, Sub() SetFilter(CmpStatus.OnlyA)
             AddHandler _fB.Click, Sub() SetFilter(CmpStatus.OnlyB)
-            AddHandler _btnDiff.Click, Sub() OpenDiff()
+            AddHandler _btnDiff.Click, Sub() OpenDiff(False)
             AddHandler _btnExport.Click, Sub() ExportReport()
             AddHandler _txtSearch.TextChanged, Sub() RefreshGrid()
             Return t
@@ -1231,13 +1231,22 @@ Namespace Forms
                 MessageDialog.Show(FindForm(), "Không lưu được báo cáo:" & vbCrLf & ex.Message, "Xuất báo cáo", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             End Try
         End Sub
-        Private Sub OpenDiff()
+        ''' <param name="fromDoubleClick">Nhấp đúp: nếu cài đặt bật và mục có Preview thì mở thẳng Preview.</param>
+        Private Sub OpenDiff(fromDoubleClick As Boolean)
             If _busy OrElse _current Is Nothing OrElse _current.Status = CmpStatus.Same Then Return
             ' Thứ tự "Mục x / y" theo đúng thứ tự dòng đang hiển thị (đã sắp xếp/lọc) trong bảng
             Dim shown As List(Of CompareItem) = _grid.Rows.Cast(Of DataGridViewRow)().
                 Select(Function(r) TryCast(r.Tag, CompareItem)).Where(Function(x) x IsNot Nothing).ToList()
             If shown.Count = 0 OrElse Not shown.Contains(_current) Then shown = _items
             Using dlg As New CompareForm(shown, _current, _fileA, _fileB, Not (CompareService.IsCad(_fileA) OrElse _current.Drawing IsNot Nothing))
+                If fromDoubleClick AndAlso AppSettings.Current.SkipCompareWhenPreview Then
+                    Using preview As Form = dlg.BuildDirectPreview()
+                        If preview IsNot Nothing Then
+                            preview.ShowDialog(FindForm())
+                            Return
+                        End If
+                    End Using
+                End If
                 Dim main As MainForm = TryCast(FindForm(), MainForm)
                 If main IsNot Nothing Then main.ShowDiffDialog(dlg) Else dlg.ShowDialog(FindForm())
             End Using

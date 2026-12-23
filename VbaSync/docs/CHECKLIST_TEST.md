@@ -959,3 +959,9 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 
 ## v1.72.1 tên đối tượng DWG
 - [ ] Preview DWG: block có PARTS trùng DEVICE chỉ hiện tên một lần (tiêu đề, cột Vị trí, cột Đối tượng); PARTS khác DEVICE vẫn hiện cả hai.
+
+## v1.73.0 mở thẳng Preview
+- [ ] Cài đặt > Chung: 3 nhóm, không chữ nào bị cắt (tiếng Việt và tiếng Nhật, tone Tối); checkbox mặc định chọn; Khôi phục mặc định thì chọn lại.
+- [ ] Compare: nhấp đúp DWG, mục ô Excel, mục Word, giao diện UserForm: mở thẳng Preview, đóng thì về danh sách.
+- [ ] Nhấp đúp module code: vẫn mở cửa sổ Compare.
+- [ ] Bỏ chọn checkbox: nhấp đúp mở cửa sổ Compare như cũ.

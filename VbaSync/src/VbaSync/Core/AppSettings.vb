@@ -47,6 +47,8 @@ Namespace Core
         Public Property LogKeepDays As Integer = 30
         ''' <summary>Số dòng giống nhau giữ quanh mỗi đoạn khác biệt khi bật Ẩn dòng giống nhau (0–20); áp cho cửa sổ so sánh và báo cáo HTML.</summary>
         Public Property ContextLines As Integer = 3
+        ''' <summary>Tab Compare: nhấp đúp mục có Preview thì mở thẳng Preview, không qua cửa sổ Compare (mặc định bật).</summary>
+        Public Property SkipCompareWhenPreview As Boolean = True
         Public Property FontName As String = "Consolas"
         Public Property FontSize As Double = 10.0
         ''' <summary>Cửa sổ Compare: các ô Bỏ qua (nhớ lần chọn gần nhất).</summary>
@@ -279,6 +281,7 @@ Namespace Core
             RecentKeep = 10
             LogKeepDays = 30
             ContextLines = 3
+            SkipCompareWhenPreview = True
             FontName = "Consolas"
             FontSize = 10.0
             Styles = New Dictionary(Of String, TokenStyle)

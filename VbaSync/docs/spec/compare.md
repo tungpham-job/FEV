@@ -92,3 +92,5 @@
 - Có ở: Excel Ô, Giao diện UserForm (từ v1.57.0), Định dạng, Tên vùng, Sheet, Đối tượng dạng thẻ; Word Nội dung và Bình luận. Chưa có Vùng phụ (Word) ở Hợp nhất theo ghi nhận hiện tại, chưa kiểm chứng riêng. Không có: Excel Đối tượng dạng hình có neo (chỉ Hợp nhất), Định dạng của ô trong mục Ô, Word Hình và Định dạng chữ (đã chốt không làm Hình).
 - Khung màu: Sửa xanh dương, Thêm xanh lục, Xóa đỏ (giống các Preview khác); khung cam vẫn là vùng đang xem.
 - Dòng dính tên Module/Sub (v1.66.0, `Controls/DiffViewSticky.vb`): xem CHANGELOG v1.66.0 và mockup `docs/mockup/Compare_TenSubSticky_A.html`. Chỉ cho file `.bas`/`.frm`/`.cls` (`CompareForm.ApplyScopeOwner`), mỗi khung tính riêng theo dòng thật gần nhất từ đầu khung trở lên; nút ⤒ đưa dòng khai báo lên đầu khung (hai khung chung thanh cuộn dọc). Chưa kiểm chứng bằng chuột thật.
+
+- v1.73.0: khi bật SkipCompareWhenPreview, nhấp đúp dòng ở tab Compare có Preview sẽ mở thẳng Preview (CompareForm.BuildDirectPreview, cửa sổ Compare được dựng nhưng không hiện). Nút xem khác biệt vẫn mở cửa sổ Compare.

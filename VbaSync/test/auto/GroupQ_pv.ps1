@@ -116,6 +116,12 @@ $html = $asm.GetType('VbaSync.Forms.ReportFactory').GetMethod('ForCompare', $any
 "bao cao HTML: $($html.Length) ky tu, so o di chuyen (mong doi 2): $([regex]::Matches($html, 'class="n mov"').Count)"
 $c.Close()
 
+# v1.73.0: mo thang Preview (khong hien cua so Compare)
+$c2 = $ctor.Invoke(@($list, $item, 'C:\x\A\mau.dwg', 'C:\x\B\mau.dwg', $false))
+$direct = $ct.GetMethod('BuildDirectPreview', $any).Invoke($c2, $null)
+"mo thang Preview: $($direct.GetType().Name), dang hien: $($direct.Visible), cua so Compare hien: $($c2.Visible)"
+$direct.Dispose(); $c2.Dispose()
+
 $type = $asm.GetType('VbaSync.Forms.DwgPreviewForm')
 $f = ($type.GetConstructors($any) | Where-Object { -not $_.IsStatic }).Invoke(@($item, 'C:\x\A\mau.dwg', 'C:\x\B\mau.dwg', 0))
 $f.StartPosition = 'Manual'; $f.Location = New-Object Drawing.Point(-3000, -3000)

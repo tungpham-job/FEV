@@ -1008,7 +1008,7 @@ Namespace Forms
             If _twoFile AndAlso _pair(en.Name).Drawing IsNot Nothing Then
                 Dim diffIndex As Integer = _view.Rows.Take(rowIndex).Count(Function(r) r.Kind <> RowKind.Same)
                 Dim dw As New DwgPreviewForm(_pair(en.Name), _filePath, _fileB, diffIndex)
-                dw.Show(Me)
+                Present(dw)
                 Return
             End If
             ' Preview đếm theo khối khác biệt, giống số 1 / N ở thanh điều hướng của Compare
@@ -1024,7 +1024,7 @@ Namespace Forms
             If IsDocPreviewItem(en.TypeName) Then
                 Dim dp As New DocPreviewForm(en.Name, _lastOld, _lastNew, rowIndex, nameA, nameB, en.TypeName = DocxReader.NoteType, en.TypeName = DocxReader.FormatType, en.TypeName = DocxReader.ObjectType,
                                       If(_pair.ContainsKey(en.Name), _pair(en.Name).DisplayA, Nothing), If(_pair.ContainsKey(en.Name), _pair(en.Name).DisplayB, Nothing))
-                dp.Show(Me)
+                Present(dp)
                 Return
             End If
             ' Định dạng: lấy giá trị ô của cùng sheet (mục Giá trị) để vẽ chữ thật trong ô
@@ -1090,8 +1090,27 @@ Namespace Forms
                 End If
             End If
             Dim pv As New PreviewForm(en.TypeName, en.Name, _lastOld, _lastNew, blocks, start, nameA, nameB, valA, valB, fmtA, fmtB, themeA, themeB, objA, objB, printA, printB)
-            pv.Show(Me)
+            Present(pv)
         End Sub
+        ' Mở thẳng Preview (không hiện cửa sổ Compare): giữ form Preview lại cho nơi gọi tự hiện
+        Private _direct As Boolean
+        Private _directForm As Form
+
+        Private Sub Present(preview As Form)
+            If _direct Then _directForm = preview Else preview.Show(Me)
+        End Sub
+
+        ''' <summary>Dựng Preview của mục đang chọn ở chỗ khác đầu tiên mà không hiện cửa sổ Compare.
+        ''' Nothing nếu mục không có Preview. Chỉ dùng cho so sánh hai file.</summary>
+        Friend Function BuildDirectPreview() As Form
+            If Not _twoFile OrElse _list.Count = 0 Then Return Nothing
+            _direct = True
+            ShowCurrentPair()
+            If _view.PreviewEnabled AndAlso _view.HunkCount > 0 Then ShowPreview(_view.Hunks(0).First)
+            _direct = False
+            Return _directForm
+        End Function
+
         ''' <summary>Tham chiếu vùng in của một sheet trong văn bản mục Tên vùng ("_xlnm.Print_Area (Sheet: X) = ...").</summary>
         Private Shared Function PrintAreaOf(text As String, sheetName As String) As String
             If String.IsNullOrEmpty(text) Then Return Nothing

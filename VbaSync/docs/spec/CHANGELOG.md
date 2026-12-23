@@ -362,3 +362,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.72.0 màu và nhãn loại file: .dvb đổi sang hồng mận (#A8336B, tone Tối #E57BAF; nút Import của CAD cùng màu), .dwg dùng xanh ngọc (#0E7C86) ở thẻ, vùng kéo thả và cửa sổ Compare. Menu Đổi ghi nhãn theo đuôi file ([XLSM] [DOCX] [DVB] [DWG] [TXT]...), cặp khác đuôi ghi cả hai ([XLS→XLSM]); menu tab Sync tô Word xanh dương (trước tô xanh lá như Excel); nhãn [Thư mục] được dịch sang tiếng Nhật.
 
 - v1.72.1 Compare DWG: tên đối tượng không còn lặp (ví dụ "計器窓 計器窓") khi PARTS và DEVICE... cùng giá trị; ghép cặp và kết quả so sánh không đổi.
+
+- v1.73.0 Cài đặt > Chung chia 3 nhóm (Ứng dụng, Dữ liệu và log, Compare), thêm checkbox "Bỏ qua hiện Form Compare khi có Preview" (mặc định bật, cả khi Khôi phục mặc định). Bật thì ở tab Compare, nhấp đúp mục có Preview sẽ mở thẳng Preview ở chỗ khác đầu tiên; mục không có Preview và nút xem khác biệt vẫn mở cửa sổ Compare. Tab Sync không đổi.
