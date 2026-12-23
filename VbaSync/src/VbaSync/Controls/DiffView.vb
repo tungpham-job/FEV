@@ -26,7 +26,7 @@ Namespace Controls
     End Module
 
     ''' <summary>Hai khung code cạnh nhau, vẽ tay: số dòng, icon, dòng đệm, cuộn chung.</summary>
-    Friend Class DiffView
+    Partial Friend Class DiffView
         Inherits Control
 
         Private Const HeaderH As Integer = 24
@@ -119,6 +119,7 @@ Namespace Controls
             Palette.SkinNative(_vbar)
             Palette.SkinNative(_hbar)
             Palette.SkinNative(_hbar2)
+            StickyInit()
         End Sub
 
         Private Sub OnScrolled()
@@ -235,6 +236,7 @@ Namespace Controls
             If _rows IsNot Nothing Then
                 _oldSt = CodeLexer.StatesOf(_rows, 0, Language)
                 _newSt = CodeLexer.StatesOf(_rows, 1, Language)
+                BuildScopes()
             End If
             Invalidate()
         End Sub
@@ -243,6 +245,7 @@ Namespace Controls
             _rows = res.Rows
             _oldSt = CodeLexer.StatesOf(_rows, 0, Language)
             _newSt = CodeLexer.StatesOf(_rows, 1, Language)
+            BuildScopes()
             _hunks = res.Hunks
             _maxW = MeasureWidest()
             RebuildVisible()
@@ -460,6 +463,10 @@ Namespace Controls
 
         Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
             Focus()
+            If StickyMouseDown(e) Then
+                MyBase.OnMouseDown(e)
+                Return
+            End If
             Dim side As Integer = If(e.Y > HeaderH, PaneAt(e.X), -1)
             If side >= 0 AndAlso _vis.Count > 0 Then
                 _lastSide = side
@@ -478,6 +485,10 @@ Namespace Controls
         End Sub
 
         Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
+            If StickyMouseMove(e) Then
+                MyBase.OnMouseMove(e)
+                Return
+            End If
             If _dragging AndAlso _vis.Count > 0 Then
                 If e.Y < 1 + HeaderH Then
                     _vbar.Value = Clamp(_vbar, _vbar.Value - 1)
@@ -494,6 +505,10 @@ Namespace Controls
         End Sub
 
         Protected Overrides Sub OnMouseUp(e As MouseEventArgs)
+            If StickyMouseUp() Then
+                MyBase.OnMouseUp(e)
+                Return
+            End If
             If _dragging Then
                 _dragging = False
                 Capture = False
@@ -505,6 +520,10 @@ Namespace Controls
 
         ' Nhấp đúp: chọn cả từ
         Protected Overrides Sub OnMouseDoubleClick(e As MouseEventArgs)
+            If StickyDoubleClick(e) Then
+                MyBase.OnMouseDoubleClick(e)
+                Return
+            End If
             Dim side As Integer = If(e.Y > HeaderH, PaneAt(e.X), -1)
             If e.Button = MouseButtons.Left AndAlso side >= 0 AndAlso _vis.Count > 0 Then
                 Dim row As Integer = RowAt(e.Y)
@@ -616,6 +635,7 @@ Namespace Controls
         End Sub
 
         Private Function SelectedText() As String
+            If _stkSide >= 0 Then Return StickySelectedText()
             If _selSide < 0 OrElse _rows.Count = 0 Then Return ""
             Dim r0, c0, r1, c1 As Integer
             Ordered(r0, c0, r1, c1)
@@ -643,6 +663,7 @@ Namespace Controls
 
         Public Sub SelectAll(side As Integer)
             If _rows.Count = 0 Then Return
+            _stkSide = -1
             _selSide = side
             _aRow = 0 : _aCol = 0
             _bRow = _rows.Count - 1
@@ -810,7 +831,8 @@ Namespace Controls
             Dim h As Hit = _hits(_hitCur)
             Dim idx As Integer = _vis.BinarySearch(h.Row)
             If idx < 0 Then Return
-            If idx < _vbar.Value OrElse idx > _vbar.Value + PageRows - 1 Then _vbar.Value = Clamp(_vbar, idx - PageRows \ 2)
+            ' idx = đầu khung cũng cuộn tiếp vì dòng đầu khung có thể bị dòng dính che
+            If idx <= _vbar.Value OrElse idx > _vbar.Value + PageRows - 1 Then _vbar.Value = Clamp(_vbar, idx - PageRows \ 2)
             Dim r As DiffRow = _rows(h.Row)
             Dim line As String = Disp(If(h.Side = 0, r.OldText, r.NewText))
             Dim x0 As Integer = TextW(line.Substring(0, h.Start))
@@ -858,6 +880,8 @@ Namespace Controls
                     End Using
                 End If
             Next
+            DrawSticky(g, 0)
+            DrawSticky(g, 1)
             g.ResetClip()
 
             Using p As New Pen(Palette.Line)
@@ -1010,6 +1034,7 @@ Namespace Controls
                 _icon.Dispose()
                 _info.Dispose()
                 _menu.Dispose()
+                StickyDispose()
             End If
             MyBase.Dispose(disposing)
         End Sub

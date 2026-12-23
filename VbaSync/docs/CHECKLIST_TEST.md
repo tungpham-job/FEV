@@ -877,3 +877,15 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Lưu: app hỏi khởi động lại, mở lại thì giao diện tiếng Nhật, tone Sáng
 - [ ] Hủy (không Lưu): ngôn ngữ và tone giữ nguyên
 - Máy: build 0 lỗi; ResetAll cho ja + Light (reflection); chưa thử bằng chuột thật
+
+## Checklist v1.66.0 (Compare: dòng dính tên Module / Sub)
+- [ ] Mở Compare một module/UserForm dài, cuộn xuống giữa một Sub: mỗi khung hiện dòng dính nền xanh nhạt với số dòng khai báo, nhãn loại, tên Module và chữ ký hàm
+- [ ] Hai bên khác tên hàm (đổi tên Sub): mỗi khung hiện tên của bên mình, số dòng riêng
+- [ ] Cuộn tới hàm chỉ có ở B: khung A (vùng đệm xám) chỉ hiện tên Module, không có nút; B có tên hàm và nút
+- [ ] Cuộn tới phần khai báo đầu module: chỉ hiện tên Module (cả hai bên); ở dòng 1 thì không hiện dòng dính
+- [ ] Bôi chọn: kéo chuột trên dòng dính chọn chữ, kéo ra ngoài mép phải thì chữ tự cuộn và chọn hết; kéo lại trái thì cuộn về; Ctrl+C dán ra đúng chữ; nhấp đúp chọn cả từ
+- [ ] Bấm nút ⤒ ở khung A: dòng khai báo của A lên đầu khung, khung B cuộn theo tới dòng tương ứng, dòng dính biến mất; bấm ⤒ ở khung B tương tự; rê chuột vào nút hiện tooltip
+- [ ] Cửa sổ nhỏ nhất: dòng dính một dòng, chữ cắt ở mép nút, nút vẫn hiện
+- [ ] Tìm kiếm (Ctrl+F) vẫn thấy kết quả ở dòng đầu khung (không bị dòng dính che)
+- [ ] File không phải .bas/.frm/.cls (ví dụ .txt, .xlsx): không có dòng dính; tone Tối và giao diện tiếng Nhật hiển thị đúng
+- Máy: build 0 lỗi; GroupP 14 PASS; chưa thử bằng chuột thật

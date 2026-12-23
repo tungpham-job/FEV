@@ -381,3 +381,22 @@ Chạy: `powershell -STA -NoProfile -ExecutionPolicy Bypass -File test\auto\Grou
 | T-O04 | Cũ: chỉ kết quả bên A (1) | PASS |
 | T-O05 | Cả hai: 3 kết quả (A 1, B 2) | PASS |
 | T-O06 | Quay lại Mới: 2 kết quả | PASS |
+
+## Nhóm P: dòng dính tên Module / Sub của khung code (v1.66.0)
+Chạy: `powershell -STA -NoProfile -ExecutionPolicy Bypass -File test\auto\GroupP.ps1 [-Shot <thư mục ảnh>]`. Dựng `CompareForm` thật qua reflection, hiện ngoài màn hình, gọi trực tiếp xử lý chuột của `DiffView`, sao lưu và khôi phục settings.json.
+| Mã | Kiểm | Kết quả |
+|---|---|---|
+| T-P01 | Giữa hàm: A `Alpha`, B `AlphaX` (khác tên) | PASS |
+| T-P02 | Số dòng khai báo thật | PASS |
+| T-P03 | Dòng khai báo là dòng đầu khung: ẩn | PASS |
+| T-P04 | Đầu file: ẩn | PASS |
+| T-P05 | Vùng khai báo: chỉ tên Module | PASS |
+| T-P06 | Hàm chỉ có ở B: A chỉ tên Module, B có tên hàm | PASS |
+| T-P07 | Nút ⤒ khung A: TopRow = dòng khai báo của A | PASS |
+| T-P08 | Sau khi về: dòng dính ẩn, bên kia theo cùng | PASS |
+| T-P09 | Nút ⤒ khung B | PASS |
+| T-P10 | Kéo chọn ra mép: chọn hết nội dung (124/124 ký tự), chữ cuộn ngang | PASS |
+| T-P11 | Cuối nội dung nằm trong phần chọn | PASS |
+| T-P12 | Giữ chuột kéo lại trái: cuộn về 0 | PASS |
+| T-P13 | Nhấp đúp chọn tên hàm | PASS |
+| T-P14 | File không phải VBA: tắt | PASS |

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>VbaSync - Compare: giữ tên Sub/Function khi cuộn (4 phương án mockup)</title>
+<style>
+  :root { --bg:#EEF1F0; --ink:#1F2A27; --green:#1B7A4A; --line:#D5DCD9; --sticky:#EAF3EE; --sel:#B9D7FF; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px 28px 60px; background:var(--bg); color:var(--ink); font:14px/1.5 "Segoe UI","Yu Gothic UI",sans-serif; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:#5A6862; margin:0 0 18px; }
+  .note { background:#FFF7E0; border:1px solid #E8D28A; border-radius:8px; padding:10px 14px; margin:0 0 22px; font-size:13px; }
+  .opt { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 18px 18px; margin:0 0 26px; }
+  .opt h2 { margin:0 0 2px; font-size:16px; }
+  .opt .tag { display:inline-block; font-size:11px; padding:1px 8px; border-radius:10px; background:#DDF3E6; color:#14653C; margin-left:8px; vertical-align:middle; }
+  .opt p { margin:4px 0 12px; color:#46544F; }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:12px; font-size:13px; }
+  .pro, .con { border-radius:8px; padding:8px 12px; }
+  .pro { background:#EAF6EE; } .con { background:#FBEDED; }
+  .pro b, .con b { display:block; margin-bottom:2px; }
+  ul { margin:0; padding-left:18px; }
+
+  /* cửa sổ giả lập */
+  .win { border:1px solid #B7C2BE; border-radius:8px; overflow:hidden; background:#F4F6F5; }
+  .cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:8px 10px 0; }
+  .card { background:#fff; border:1px solid var(--line); border-top:3px solid var(--green); border-radius:6px; padding:3px 10px; font-size:12px; }
+  .card small { color:#6B7A75; } .card b { display:block; font-size:13px; }
+  .ctx { margin:8px 10px 0; padding:4px 10px; background:var(--sticky); border:1px solid #C5DDCF; border-radius:6px; font:12.5px Consolas,"MS Gothic",monospace; display:flex; align-items:center; gap:10px; }
+  .panes { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:8px 10px 10px; }
+  .pane { position:relative; background:#fff; border:1px solid var(--line); height:250px; overflow:hidden; font:12.5px/19px Consolas,"MS Gothic",monospace; }
+  .row { display:flex; height:19px; white-space:pre; }
+  .row .n { width:40px; text-align:right; padding-right:8px; color:#8A9893; background:#F6F8F7; flex:none; }
+  .row .m { width:18px; flex:none; text-align:center; color:#1B7A4A; }
+  .row .t { flex:1; padding-left:4px; overflow:hidden; }
+  .row.add { background:#DDF7DF; } .row.del { background:#FBDADA; } .row.mod { background:#D6E8FB; } .row.pad { background:#DDDDDD; }
+  .kw { color:#0000CC; } .cm { color:#00A800; } .st { color:#A31515; }
+  .sticky { position:absolute; left:0; right:0; top:0; z-index:3; background:var(--sticky); border-bottom:2px solid #9CC9AE; box-shadow:0 2px 4px rgba(0,0,0,.12); }
+  .sticky .row { background:transparent; }
+  .sticky .row .n { background:#DCEBE2; }
+  .hl { background:var(--sel); }
+  .copy { border:1px solid #9CC9AE; background:#fff; border-radius:5px; font-size:11px; padding:0 7px; line-height:17px; color:#14653C; cursor:default; margin-left:auto; flex:none; }
+  .chip { position:absolute; top:6px; right:14px; z-index:3; background:rgba(234,243,238,.94); border:1px solid #9CC9AE; border-radius:12px; padding:1px 10px; font:12px/18px Consolas,"MS Gothic",monospace; box-shadow:0 1px 4px rgba(0,0,0,.18); display:flex; gap:8px; align-items:center; }
+  .chip i { font-style:normal; color:#14653C; font-weight:700; }
+  .lvl { color:#6B7A75; }
+  .cap { font-size:11px; color:#6B7A75; padding:0 10px 6px; }
+  .rec { border:2px solid var(--green); }
+  .legend { font-size:12px; color:#5A6862; margin-top:6px; }
+</style>
+</head>
+<body>
+<h1>Compare code: giữ tên Sub / Function khi cuộn</h1>
+<p class="sub">Mockup bốn phương án (bản nháp, chưa kiểm chứng trong app). Trạng thái minh họa: đang cuộn tới giữa <code>cmdImport_Click</code>, dòng <code>Private Sub cmdImport_Click()</code> (dòng 65) đã trôi khỏi khung nhìn.</p>
+<div class="note"><b>Yêu cầu chung:</b> luôn thấy tên Sub/Function chứa dòng đang xem, và <b>bôi chọn để copy được</b> (kéo chuột chọn chữ, Ctrl+C). Chữ nền xanh nhạt trong mockup là ví dụ một đoạn đang được bôi chọn.</div>
+
+<div id="root"></div>
+
+<script>
+// Đoạn code minh họa (lấy theo ảnh bạn gửi), cuộn tới dòng 74. [số dòng A, số dòng B, loại, html]
+const L = (n, kind, html) => ({n, kind, html});
+function code(side){
+  const off = side==='A' ? 0 : 5;           // B nhiều hơn A 5 dòng (khai báo thêm)
+  const rows = [
+    L(69+off,'', '<span class="kw">If</span> dict <span class="kw">Is Nothing Or</span> dict.Count = 0 <span class="kw">Then</span>'),
+    L(70+off,'', '    MsgBox <span class="st">"対象データがありません。"</span>, _'),
+    L(71+off,'', '           vbExclamation + vbOKOnly + vbSystemModal, <span class="st">"インボイス発行 エラー"</span>'),
+    L(72+off,'', '    <span class="kw">Exit Sub</span>'),
+    L(73+off,'', '<span class="kw">End If</span>'),
+    L(74+off,'', ''),
+    L(75+off,'', '<span class="cm">\' ユーザー名チェック</span>'),
+    L(76+off,'', '<span class="kw">If</span> Len(Trim(txtUser.value)) = 0 <span class="kw">Then</span>'),
+    L(77+off,'', '    MsgBox <span class="st">"ユーザー名を入力してください。"</span>, _'),
+    L(78+off,'', '           vbExclamation + vbOKOnly + vbSystemModal, <span class="st">"インボイス発行 エラー"</span>'),
+    L(79+off,'', '    txtUser.SetFocus'),
+    L(80+off,'', '    <span class="kw">Exit Sub</span>'),
+    L(81+off,'', '<span class="kw">End If</span>'),
+    L(82+off,'', ''),
+    L(83+off, side==='A'?'mod':'mod', '<span class="cm">\' <span class="hl">'+(side==='A'?'操作日時:':'処理日時:')+'</span> DTPicker の日付 + 現在時刻</span>'),
+    L(84+off,'', '    strTime = Format(txtEndDay.value, <span class="st">"yyyy/mm/dd"</span>)'),
+    L(85+off,'', '    strMsg = <span class="st">"処理を開始します"</span>'),
+    L(86+off,'', '    lngIcon = vbInformation'),
+    L(87+off,'', '    <span class="kw">If</span> MsgBox(strMsg, lngIcon) = vbCancel <span class="kw">Then</span> <span class="kw">Exit Sub</span>'),
+    L(88+off,'', '<span class="kw">End Sub</span>')
+  ];
+  return rows;
+}
+const SUB_A = '<span class="kw">Private Sub</span> cmdImport_Click()';
+const SUB_B = '<span class="kw">Private Sub</span> cmdImport_Click()';
+
+function rowHtml(r, extraCls){
+  return `<div class="row ${r.kind||''} ${extraCls||''}"><span class="n">${r.n}</span><span class="m">${r.kind==='mod'?'≠':''}</span><span class="t">${r.html}</span></div>`;
+}
+/* top: số px đã cuộn lên (cho thấy các dòng đầu bị che bởi vùng dính) */
+function pane(side, opts){
+  opts = opts||{};
+  const rows = code(side).map(r=>rowHtml(r)).join('');
+  let over = '';
+  if(opts.sticky) over += `<div class="sticky">${opts.sticky(side)}</div>`;
+  if(opts.chip) over += opts.chip(side);
+  const pad = opts.padTop||0;
+  return `<div class="pane">${over}<div style="padding-top:${pad}px">${rows}</div></div>`;
+}
+const cards = `<div class="cards">
+  <div class="card"><small>A · Cũ</small><b>FEV案件管理システム.xlsm</b></div>
+  <div class="card"><small>B · Mới</small><b>FEV案件管理システム_test.xlsm</b></div></div>`;
+function win(inner){ return `<div class="win">${cards}${inner}</div>`; }
+function opt(id, title, tag, desc, body, pro, con, rec){
+  return `<div class="opt ${rec?'rec':''}"><h2>${id}. ${title}${tag?`<span class="tag">${tag}</span>`:''}</h2><p>${desc}</p>${body}
+  <div class="cols"><div class="pro"><b>Ưu điểm</b><ul>${pro.map(x=>`<li>${x}</li>`).join('')}</ul></div><div class="con"><b>Hạn chế</b><ul>${con.map(x=>`<li>${x}</li>`).join('')}</ul></div></div></div>`;
+}
+
+let html = '';
+
+/* A: dòng dính ở đầu mỗi khung */
+const stickyA = (s)=> `<div class="row"><span class="n">65</span><span class="m"></span><span class="t"><span class="hl">${s==='A'?SUB_A:SUB_B}</span></span><span class="copy" title="Copy tên">⧉ tên</span></div>`;
+html += opt('A','Dòng dính ở đầu mỗi khung code','Đề xuất',
+  'Giống "sticky scroll" của VS Code: khi dòng khai báo Sub/Function trôi khỏi khung, một dòng dính (nền xanh nhạt, có số dòng thật) hiện ở đầu <b>từng khung</b>. Đoạn <span class="hl">tô xanh</span> là ví dụ đang bôi chọn tên Sub để copy.',
+  win(`<div class="panes">${pane('A',{sticky:stickyA,padTop:19})}${pane('B',{sticky:stickyA,padTop:19})}</div><div class="cap">Dòng dính nằm trong chính khung code: kéo chuột chọn như mọi dòng khác; nút "⧉ tên" copy riêng phần tên (<code>cmdImport_Click</code>) khi rê chuột vào.</div>`),
+  ['Đúng từng bên: khi hai file đổi tên Sub (rename), mỗi khung hiện tên của mình','Có đủ chữ ký (Private Sub ... ()) và số dòng thật, bấm vào dòng dính để nhảy về dòng khai báo','Quen thuộc với người dùng editor hiện đại'],
+  ['Mất 1 dòng chiều cao ở mỗi khung','Cần dò Sub/Function (Sub, Function, Property, Declare...) cho cả hai bên và xử lý dòng đệm (pad)'],
+  true);
+
+/* B: một thanh ngữ cảnh chung */
+html += opt('B','Một thanh ngữ cảnh chung dưới hàng tên file','',
+  'Thêm một thanh mảnh giữa thẻ tên file và khung code, hiển thị Sub/Function hiện tại cho cả hai bên. Nếu hai bên cùng tên thì chỉ hiện một lần, khác tên thì hiện cả hai.',
+  win(`<div class="ctx"><span class="lvl">Frm_8InvoiceImport.frm ›</span><span class="hl"><span class="kw">Private Sub</span> cmdImport_Click()</span><span class="lvl">  A: dòng 65 · B: dòng 65</span><span class="copy">⧉ copy tên</span></div><div class="panes">${pane('A')}${pane('B')}</div><div class="cap">Thanh cố định, không chạy đè lên code.</div>`),
+  ['Không che dòng code nào, luôn ở một chỗ cố định','Gọn, dễ thêm nút copy và danh sách chọn nhảy Sub khác','Dễ làm nhất'],
+  ['Không nằm cạnh code nên khó thấy khi nhìn xuống cuối khung','Khi hai bên khác tên phải hiện hai chỗ, rối hơn A','Không có số dòng của từng bên rõ ràng']);
+
+/* C: dính đa cấp */
+const stickyC = (s)=> `<div class="row"><span class="n">65</span><span class="m"></span><span class="t">${SUB_A}</span></div><div class="row"><span class="n">${s==='A'?76:81}</span><span class="m"></span><span class="t"><span class="lvl">  ↳ </span><span class="kw">If</span> Len(Trim(txtUser.value)) = 0 <span class="kw">Then</span></span></div>`;
+html += opt('C','Dòng dính nhiều cấp (Sub, rồi If/With/For lồng)','',
+  'Mở rộng A: ngoài Sub/Function còn giữ các khối lồng đang bao quanh vị trí xem (tối đa 3 dòng), ví dụ <code>Sub › If ... Then</code>.',
+  win(`<div class="panes">${pane('A',{sticky:stickyC,padTop:38})}${pane('B',{sticky:stickyC,padTop:38})}</div><div class="cap">Tên Sub vẫn chọn và copy được như A; thêm ngữ cảnh khối lồng.</div>`),
+  ['Biết đang ở trong khối If/With/For nào của hàm dài','Hợp với hàm hàng trăm dòng'],
+  ['Tốn 2 đến 3 dòng chiều cao, khung 250 px chỉ còn ít chỗ xem diff','Phải phân tích cấu trúc khối (End If, End With, Next...), nhiều trường hợp biên, rủi ro lệch cao hơn','Vượt phạm vi yêu cầu (chỉ cần tên Sub/Function)']);
+
+/* D: chip nổi */
+const chip = (s)=> `<div class="chip"><i>ƒ</i><span class="hl">cmdImport_Click</span><span class="copy">⧉</span></div>`;
+html += opt('D','Huy hiệu nổi ở góc trên bên phải mỗi khung','',
+  'Một "chip" nhỏ nổi trên khung, chỉ chứa <b>tên</b> Sub/Function (không dòng khai báo đầy đủ). Không đẩy code xuống.',
+  win(`<div class="panes">${pane('A',{chip})}${pane('B',{chip})}</div><div class="cap">Chip bán trong suốt; bôi đen tên rồi Ctrl+C, hoặc bấm ⧉.</div>`),
+  ['Không tốn chiều cao','Rất gọn, chỉ có tên đúng thứ cần copy'],
+  ['Che một phần chữ ở mép phải (dòng dài như MsgBox đã bị cắt sẵn)','Không có kiểu Private/Public, tham số, số dòng','Chip nổi trên nội dung nên dễ vướng khi kéo bôi chọn ở góc']);
+document.getElementById('root').innerHTML = html;
+</script>
+
+<div class="opt" style="background:#F6FAF8">
+  <h2>Quy tắc chung cho mọi phương án (dự kiến, chưa kiểm chứng trong app)</h2>
+  <ul>
+    <li><b>Nhận dạng Sub/Function:</b> dòng bắt đầu (sau khoảng trắng) bằng <code>[Public|Private|Friend|Static] [Sub|Function|Property Get/Let/Set]</code>; bỏ qua dòng chú thích và dòng nối <code>_</code> của câu lệnh khác; kết thúc ở <code>End Sub/Function/Property</code>. Phần khai báo trên cùng (trước Sub đầu tiên) không hiện gì.</li>
+    <li><b>Mỗi bên tính riêng</b> theo dòng đầu khung nhìn (dòng đệm màu xám tính theo dòng thật gần nhất).</li>
+    <li><b>Chỉ hiện khi dòng khai báo đã trôi khỏi khung</b>; còn thấy dòng khai báo thì ẩn để khỏi lặp.</li>
+    <li><b>Chọn và copy:</b> A, C nằm trong lưới code nên dùng chung cơ chế bôi chọn hiện có (<code>DiffView</code> tự vẽ, có <code>GetSelectedText</code>); B, D cần ô riêng, phải làm thêm xử lý chọn chữ.</li>
+    <li>Nhật ngữ: thêm vào <code>Loc.vb</code> chữ "copy tên" và gợi ý (tooltip) nếu dùng nút copy.</li>
+  </ul>
+</div>
+</body>
+</html>

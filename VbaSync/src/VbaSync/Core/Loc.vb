@@ -685,6 +685,7 @@ Namespace Core
             Add("Phân biệt hoa thường", "大文字小文字を区別")
             Add("Vòng lại", "折り返し")
             Add("Cả hai", "両方")
+            Add("Về đầu hàm", "関数の先頭へ")
             Add("Cũ", "旧")
             Add("Không tìm thấy", "見つかりません")
             Add("Đã đến kết quả cuối", "最後の結果です")

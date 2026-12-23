@@ -878,6 +878,7 @@ Namespace Forms
             _view.Language = EffectiveLang(en.Name)
             _view.PreviewEnabled = IsPreviewType(en.TypeName)
             UpdateLangLabel(en.Name)
+            ApplyScopeOwner(en.Name)
             _view.SetResult(res)
             UpdatePreviewButton()
             _legMod.Count = res.ModifiedCount
@@ -915,6 +916,7 @@ Namespace Forms
             _view.PreviewEnabled = IsPreviewType(en.TypeName)
             UpdateLangLabel(en.Name)
             _dropLang.Visible = Not IsDataType(en.TypeName)
+            ApplyScopeOwner(en.Name)
             _view.SetResult(res)
             UpdatePreviewButton()
             _legMod.Count = res.ModifiedCount
@@ -1091,6 +1093,17 @@ Namespace Forms
             Next
             Return Nothing
         End Function
+
+        ''' <summary>Dòng dính tên Module/Sub của khung code: chỉ cho file code VBA (.bas Module, .frm UserForm, .cls Class); loại khác tắt.</summary>
+        Private Sub ApplyScopeOwner(fileName As String)
+            Dim kind As String = ""
+            Select Case IO.Path.GetExtension(If(fileName, "")).ToLowerInvariant()
+                Case ".bas" : kind = "Module"
+                Case ".frm" : kind = "UserForm"
+                Case ".cls" : kind = "Class"
+            End Select
+            _view.SetScopeOwner(If(kind.Length > 0, IO.Path.GetFileNameWithoutExtension(fileName), ""), kind)
+        End Sub
 
         Private Function EffectiveLang(fileName As String) As CodeLang
             Return If(_langPick.HasValue, _langPick.Value, CodeLexer.LangOf(fileName))
