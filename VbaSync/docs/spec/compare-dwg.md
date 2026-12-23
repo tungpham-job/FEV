@@ -39,3 +39,5 @@ Mã: `Core/DwgCompare.vb` (ghép cặp, dựng dòng kết quả), `Core/DxfRead
 - Cặp cũ/mới thật; bản vẽ do tool vẽ lại thật (đối tượng tách/gộp, tên block khác kiểu).
 - Cửa sổ chính thao tác thật (chọn file, kéo thả, nhấp đôi), tiếng Nhật, bản vẽ rất lớn, AutoCAD (đang dùng BricsCAD).
 - Chưa có hộp thoại tiến độ/nút Hủy khi đọc bản vẽ; chỉ hiện ở thanh trạng thái.
+
+- v1.73.5: cột Khối và Loại vẽ nhãn (CellPainting, `PaintBadge`): Sửa #0B5CAD/#D6E8FB, Thêm #1B7A4A/#D5F0E0, Xóa #C0182B/#FBDCE0, Di chuyển #8A6700/#FCEDB5; tone Tối pha với nền bảng.

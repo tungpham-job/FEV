@@ -433,3 +433,6 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.73.4
 - Build; dựng SettingsForm qua reflection và chụp ảnh.
+
+## v1.73.5
+- Build; dựng DwgPreviewForm với khác biệt giả qua reflection và chụp ảnh.

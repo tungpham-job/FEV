@@ -980,3 +980,6 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 
 ## v1.73.4
 - [ ] Cài đặt > Chung: tên nhóm cùng cỡ với "Bộ màu có sẵn", không đè đường kẻ (Việt, Nhật).
+
+## v1.73.5
+- [ ] Preview DWG: nhãn cột Khối, Loại phân biệt rõ, cả khi dòng đang chọn; thu nhỏ cửa sổ không mất chữ; tone Tối.
