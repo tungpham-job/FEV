@@ -109,50 +109,13 @@ Namespace Forms
             AddHandler _blocks.SelectionChanged, Sub() OnPick(_blocks)
         End Sub
 
-        ' Màu chữ/viền và màu nền của nhãn; tone Tối pha với màu nền bảng
-        Private Shared Sub BadgeColors(k As DwgDiffKind, ByRef ink As Color, ByRef fill As Color)
-            Dim light As String() = If(k = DwgDiffKind.Added, {"#1B7A4A", "#D5F0E0"},
-                                    If(k = DwgDiffKind.Deleted, {"#C0182B", "#FBDCE0"},
-                                    If(k = DwgDiffKind.Moved, {"#8A6700", "#FCEDB5"}, {"#0B5CAD", "#D6E8FB"})))
-            ink = ColorTranslator.FromHtml(light(0))
-            fill = ColorTranslator.FromHtml(light(1))
-            If Palette.Surface.GetBrightness() >= 0.5F Then Return
-            Dim base As Color = KindColor(k)
-            ink = Mix(base, Color.White, 0.5)
-            fill = Mix(Palette.Surface, base, 0.3)
-        End Sub
-
-        Private Shared Function Mix(a As Color, b As Color, t As Double) As Color
-            Return Color.FromArgb(CInt(a.R + (CInt(b.R) - a.R) * t), CInt(a.G + (CInt(b.G) - a.G) * t), CInt(a.B + (CInt(b.B) - a.B) * t))
-        End Function
-
         Private Shared Sub PaintBadge(grid As DataGridView, e As DataGridViewCellPaintingEventArgs, column As Integer, width As Integer, kindOf As Func(Of DataGridViewRow, DwgDiffKind))
             If e.RowIndex < 0 OrElse e.ColumnIndex <> column Then Return
             Dim row As DataGridViewRow = grid.Rows(e.RowIndex)
             e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground Or DataGridViewPaintParts.Border)
-            Dim ink As Color, fill As Color
-            BadgeColors(kindOf(row), ink, fill)
             Dim w As Integer = Math.Min(width, e.CellBounds.Width - 6)
             Dim r As New Rectangle(e.CellBounds.X + 3, e.CellBounds.Y + 2, w, e.CellBounds.Height - 6)
-            Dim old As Drawing2D.SmoothingMode = e.Graphics.SmoothingMode
-            e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
-            Using path As New Drawing2D.GraphicsPath()
-                Dim d As Integer = r.Height
-                path.AddArc(r.X, r.Y, d, d, 90, 180)
-                path.AddArc(r.Right - d, r.Y, d, d, 270, 180)
-                path.CloseFigure()
-                Using br As New SolidBrush(fill)
-                    e.Graphics.FillPath(br, path)
-                End Using
-                Using pen As New Pen(ink)
-                    e.Graphics.DrawPath(pen, path)
-                End Using
-            End Using
-            e.Graphics.SmoothingMode = old
-            Using f As New Font(e.CellStyle.Font, FontStyle.Bold)
-                TextRenderer.DrawText(e.Graphics, CStr(e.FormattedValue), f, r, ink,
-                                      TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
-            End Using
+            PvBadge.Draw(e.Graphics, r, CStr(e.FormattedValue), e.CellStyle.Font, CInt(kindOf(row)))
             e.Handled = True
         End Sub
 

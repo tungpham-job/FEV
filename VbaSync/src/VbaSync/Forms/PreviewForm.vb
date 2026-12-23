@@ -89,6 +89,14 @@ Namespace Forms
         Private _bottom As Panel
         Private _loading As Boolean
 
+        ' Loại của một khối: cùng một loại thì theo loại đó, lẫn lộn thì là Sửa
+        Private Shared Function BlockKind(rows As List(Of DiffRow)) As Integer
+            If rows.All(Function(x) x.Kind = RowKind.Added) Then Return 2
+            If rows.All(Function(x) x.Kind = RowKind.Deleted) Then Return 3
+            If rows.All(Function(x) x.Kind = RowKind.Moved) Then Return 4
+            Return 1
+        End Function
+
         Public Sub New(typeName As String, entryName As String, textA As String, textB As String,
                        diffBlocks As List(Of List(Of DiffRow)), startIndex As Integer, nameA As String, nameB As String,
                        Optional valuesA As String = Nothing, Optional valuesB As String = Nothing,
@@ -437,6 +445,7 @@ Namespace Forms
             }
             Palette.SkinNative(_list)
             PvListCopy.Attach(_list)
+            PvBadge.Attach(_list)
 
             ' Hai khung Cũ | Mới
             Dim panes As New TableLayoutPanel() With {.Dock = DockStyle.Fill, .ColumnCount = 2, .RowCount = 1, .BackColor = Color.Transparent, .Padding = New Padding(0, 0, 0, 10)}
@@ -455,6 +464,7 @@ Namespace Forms
             _blocks.Columns.Add(Loc.T("Vị trí"), 130)
             Palette.SkinNative(_blocks)
             PvListCopy.Attach(_blocks)
+                PvBadge.Attach(_blocks, Function(it) BlockKind(_rows(CInt(it.Tag))))
             For bi As Integer = 0 To _rows.Count - 1
                 Dim li As New ListViewItem((bi + 1).ToString()) With {.Tag = bi}
                 li.SubItems.Add(BlockLabel(_rows(bi)))

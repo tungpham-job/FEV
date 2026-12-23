@@ -1370,7 +1370,7 @@ Namespace Forms
             _detail.ForeColor = Palette.Ink
             _detail.Font = New Font(Loc.FontName, 9.5F)
             _detail.HeaderStyle = ColumnHeaderStyle.Nonclickable
-            _detail.OwnerDraw = False
+            PvBadge.Attach(_detail)
             _detail.Columns.Add(Loc.T("Vị trí"), 120)
             _detail.Columns.Add(Loc.T("Thành phần"), 130)
             _detail.Columns.Add(Loc.T("Cũ"), 240)
