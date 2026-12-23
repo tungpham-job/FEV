@@ -15,3 +15,5 @@
 - Khôi phục mặc định (v1.65.1): ngôn ngữ về Tiếng Nhật, tone về Sáng. Lần chạy đầu khi chưa có settings.json vẫn dùng Tiếng Việt (AppSettings.Language mặc định i); muốn đổi cả giá trị này cần quyết định riêng.
 - Mặc định (v1.67.0): ngôn ngữ `ja`, tone Sáng; máy mới và Khôi phục mặc định cho cùng kết quả (`AppSettings.DefaultLanguage` / `DefaultTheme`). File settings.json đã có `vi` giữ nguyên.
 - v1.73.0: tab Chung chia 3 nhóm Ứng dụng / Dữ liệu và log / Compare. AppSettings.SkipCompareWhenPreview (mặc định True) = checkbox "Bỏ qua hiện Form Compare khi có Preview".
+
+- v1.73.1: `Loc.TWord` / `Loc.TWordSig` dịch phần mô tả của dòng DocxReader khi hiển thị (cửa sổ Compare, báo cáo, Preview), giữ nguyên chữ của tài liệu; thêm từ khóa mới vào DocxReader thì thêm vào đây.

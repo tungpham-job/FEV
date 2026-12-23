@@ -980,6 +980,11 @@ Namespace Forms
         Private Sub LocalizeData(res As DiffResult, typeName As String)
             _origRows = Nothing
             If Not Loc.IsJa Then Return
+            ' Word: DocPreviewForm đọc bản gốc (_lastOld, _lastNew) nên chỉ cần đổi chữ hiển thị
+            If IsDocPreviewItem(typeName) Then
+                DiffEngine.Retext(res, Function(s) Loc.TWord(s, typeName = DocxReader.FormatType))
+                Return
+            End If
             If typeName <> XlsxReader.FormatType AndAlso typeName <> XlsxReader.ObjectsType AndAlso typeName <> XlsxReader.SheetsType AndAlso
                typeName <> XlsxReader.NamesType AndAlso typeName <> XlsxReader.OtherType Then Return
             _origRows = res.Rows.Select(Function(r) New DiffRow With {.Kind = r.Kind, .OldNo = r.OldNo, .NewNo = r.NewNo, .OldText = r.OldText, .NewText = r.NewText, .OldSegs = r.OldSegs, .NewSegs = r.NewSegs}).ToList()

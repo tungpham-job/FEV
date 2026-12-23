@@ -617,7 +617,7 @@ Namespace Core
         End Function
 
         Private Shared Function ValueText(f As DwgField) As String
-            If f.Nums Is Nothing Then Return f.Text
+            If f.Nums Is Nothing Then Return If(f.Name = "Khép kín", Loc.T(f.Text), f.Text)
             If f.Axes.Length >= 2 AndAlso f.Axes(0) = 1 Then
                 Dim pts As New List(Of String)()
                 For i As Integer = 0 To f.Nums.Length - 2 Step 2

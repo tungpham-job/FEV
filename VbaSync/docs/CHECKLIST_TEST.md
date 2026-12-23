@@ -965,3 +965,12 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Compare: nhấp đúp DWG, mục ô Excel, mục Word, giao diện UserForm: mở thẳng Preview, đóng thì về danh sách.
 - [ ] Nhấp đúp module code: vẫn mở cửa sổ Compare.
 - [ ] Bỏ chọn checkbox: nhấp đúp mở cửa sổ Compare như cũ.
+
+## v1.73.1 rà tiếng Nhật
+- [ ] Đổi sang tiếng Nhật, mở lại: Cài đặt, thẻ kéo thả, nút So sánh, chú thích Preview không bị cắt chữ.
+- [ ] So sánh 2 file Word khác định dạng, thiết lập trang, hình: cửa sổ Compare, Preview, Xuất HTML hiện tiếng Nhật; chữ trong tài liệu giữ nguyên.
+- [ ] Gây lỗi (file VBA Read-only rồi Import): thông báo hiện tiếng Nhật.
+- [ ] Giao diện tiếng Việt không đổi.
+
+## v1.73.2
+- [ ] Preview Word tiếng Nhật: nhãn đoạn là 段1, 段2...; tiếng Việt vẫn là Đ1.

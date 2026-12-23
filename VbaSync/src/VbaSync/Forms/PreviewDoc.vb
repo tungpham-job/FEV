@@ -255,6 +255,16 @@ Namespace Forms
             Return If(s, "").Replace(vbTab, "    ")
         End Function
 
+        ' Giao diện tiếng Nhật: bản dịch để vẽ (thiết lập trang, đối tượng); việc phân tích dòng vẫn dùng bản gốc
+        Private Shared Function Shown(r As DiffRow) As DiffRow
+            If Not Loc.IsJa Then Return r
+            Dim copy As New DiffRow With {.Kind = r.Kind, .OldNo = r.OldNo, .NewNo = r.NewNo, .OldText = r.OldText, .NewText = r.NewText, .OldSegs = r.OldSegs, .NewSegs = r.NewSegs}
+            Dim one As New DiffResult()
+            one.Rows.Add(copy)
+            DiffEngine.Retext(one, Function(s) Loc.TWord(s))
+            Return copy
+        End Function
+
         ''' <summary>Ô đệm của ô gộp ngang (gridSpan) và ô tiếp nối gộp dọc (vMerge), do DocxReader ghi (v1.58.3).</summary>
         Private Shared ReadOnly SpanMark As String = ChrW(&H2060).ToString()
         Private Shared ReadOnly VMark As String = ChrW(&H2061).ToString()
@@ -532,7 +542,7 @@ Namespace Forms
             Dim lbl As String = ""
             Dim ind As Integer = NumIndent(g, If(r.NewNo > 0, it.ExtraNew, it.ExtraOld), lbl)
             If r.Kind = RowKind.Same Then Return Measure(g, Clean(r.NewText), Math.Max(40, MergeW() - ind))
-            Return CInt(Math.Ceiling(FlowMerge(g, MergeRuns(r), 0, 0, Math.Max(40, MergeW() - ind), False)))
+            Return CInt(Math.Ceiling(FlowMerge(g, MergeRuns(Shown(r)), 0, 0, Math.Max(40, MergeW() - ind), False)))
         End Function
 
         Private Sub DrawMergedRow(g As Graphics, it As PvDocItem, y As Integer)
@@ -600,10 +610,10 @@ Namespace Forms
                 DrawNumLabel(g, raw, tx, y)
                 If r.Kind = RowKind.Same Then
                     Using br As New SolidBrush(Palette.Ink)
-                        g.DrawString(Clean(r.NewText), _font, br, New RectangleF(tx + ind, y + PadY, Math.Max(40, MergeW() - ind), it.Height - PadY * 2), _sf)
+                        g.DrawString(Clean(Shown(r).NewText), _font, br, New RectangleF(tx + ind, y + PadY, Math.Max(40, MergeW() - ind), it.Height - PadY * 2), _sf)
                     End Using
                 Else
-                    FlowMerge(g, MergeRuns(r), tx + ind, y + PadY, Math.Max(40, MergeW() - ind), True)
+                    FlowMerge(g, MergeRuns(Shown(r)), tx + ind, y + PadY, Math.Max(40, MergeW() - ind), True)
                 End If
             End If
             If it.RowIndex >= _curFirst AndAlso it.RowIndex <= _curLast Then
@@ -752,8 +762,8 @@ Namespace Forms
             For Each r As FmtRun In runs
                 If r.Sig.Length > 0 AndAlso Not sigs.Contains(r.Sig) Then sigs.Add(r.Sig)
             Next
-            Dim s As String = String.Join("  |  ", sigs)
-            If head.Length > 0 Then s = head & "  " & s
+            Dim s As String = String.Join("  |  ", sigs.Select(Function(x) Loc.TWordSig(x)))
+            If head.Length > 0 Then s = Loc.TWord(head & " ▸ ").Replace(" ▸ ", "") & "  " & s
             Return s
         End Function
 
@@ -866,11 +876,13 @@ Namespace Forms
             If it.IsTable Then
                 DrawTableRow(g, it, isOld, tx, y)
             ElseIf ObjectMode AndAlso ObjRx.IsMatch(text) Then
-                DrawObjectRow(g, text, segs, r.Kind, tx, y, it.Height, If(isOld, it.ExtraOld, it.ExtraNew), If(isOld, Nothing, Clean(r.OldText)))
+                Dim sh As DiffRow = Shown(r)
+                DrawObjectRow(g, text, Clean(If(isOld, sh.OldText, sh.NewText)), If(isOld, sh.OldSegs, sh.NewSegs), r.Kind, tx, y, it.Height, If(isOld, it.ExtraOld, it.ExtraNew), If(isOld, Nothing, Clean(r.OldText)))
             ElseIf FormatMode Then
                 DrawFormatText(g, If(isOld, r.OldText, r.NewText), tx, y, it.Height)
             ElseIf it.IsPage Then
-                DrawPageSetup(g, text, segs, r.Kind, tx, y, it.Height)
+                Dim sh As DiffRow = Shown(r)
+                DrawPageSetup(g, text, Clean(If(isOld, sh.OldText, sh.NewText)), If(isOld, sh.OldSegs, sh.NewSegs), r.Kind, tx, y, it.Height)
             ElseIf CardMode Then
                 Dim raw As String = If(isOld, r.OldText, r.NewText)
                 Using br As New SolidBrush(Palette.Word)
@@ -915,7 +927,7 @@ Namespace Forms
         End Function
 
         ''' <summary>Vẽ khung trang đúng tỉ lệ giấy, lề nét đứt; bên phải là dòng mô tả (chữ khác được tô).</summary>
-        Private Sub DrawPageSetup(g As Graphics, text As String, segs As List(Of DiffSegment), kind As RowKind, tx As Integer, y As Integer, h As Integer)
+        Private Sub DrawPageSetup(g As Graphics, text As String, shownText As String, segs As List(Of DiffSegment), kind As RowKind, tx As Integer, y As Integer, h As Integer)
             Dim m As System.Text.RegularExpressions.Match = PageRx.Match(text)
             Dim frameW As Integer = 0
             If m.Success Then
@@ -948,9 +960,9 @@ Namespace Forms
             End If
             Dim lx As Integer = tx + frameW + 14
             Dim lr As New RectangleF(lx, y + PadY, Math.Max(40, TextWidth() - frameW - 14), h - PadY * 2)
-            If kind = RowKind.Modified AndAlso segs IsNot Nothing Then HighlightSegs(g, text, segs, lr)
+            If kind = RowKind.Modified AndAlso segs IsNot Nothing Then HighlightSegs(g, shownText, segs, lr)
             Using br As New SolidBrush(Palette.Ink)
-                g.DrawString(text, _font, br, lr, _sf)
+                g.DrawString(shownText, _font, br, lr, _sf)
             End Using
         End Sub
 
@@ -972,7 +984,7 @@ Namespace Forms
             End Select
         End Function
 
-        Private Sub DrawObjectRow(g As Graphics, text As String, segs As List(Of DiffSegment), kind As RowKind, tx As Integer, y As Integer, h As Integer, thumbRaw As String, otherText As String)
+        Private Sub DrawObjectRow(g As Graphics, text As String, shownText As String, segs As List(Of DiffSegment), kind As RowKind, tx As Integer, y As Integer, h As Integer, thumbRaw As String, otherText As String)
             Dim m As System.Text.RegularExpressions.Match = ObjRx.Match(text)
             Dim frameW As Integer = 0
             If m.Success Then
@@ -1044,9 +1056,9 @@ Namespace Forms
                 availW = Math.Max(40, availW - bw - 10)
             End If
             Dim lr As New RectangleF(textX, y + PadY, availW, h - PadY * 2)
-            If kind = RowKind.Modified AndAlso segs IsNot Nothing Then HighlightSegs(g, text, segs, lr)
+            If kind = RowKind.Modified AndAlso segs IsNot Nothing Then HighlightSegs(g, shownText, segs, lr)
             Using br As New SolidBrush(Palette.Ink)
-                g.DrawString(text, _font, br, lr, _sf)
+                g.DrawString(shownText, _font, br, lr, _sf)
             End Using
             If m.Success Then
                 Using br As New SolidBrush(Palette.Muted)
@@ -1250,11 +1262,11 @@ Namespace Forms
                     Else
                         If r.OldNo > 0 Then
                             paraOld += 1
-                            _labelOld(i) = If(cards, "BL", "Đ") & paraOld
+                            _labelOld(i) = If(cards, "BL", If(Loc.IsJa, "段", "Đ")) & paraOld
                         End If
                         If r.NewNo > 0 Then
                             paraNew += 1
-                            _labelNew(i) = If(cards, "BL", "Đ") & paraNew
+                            _labelNew(i) = If(cards, "BL", If(Loc.IsJa, "段", "Đ")) & paraNew
                         End If
                     End If
                 End If
@@ -1485,7 +1497,7 @@ Namespace Forms
         ' Rút gọn một dòng thành một đoạn ngắn: bỏ mã định dạng ⟨...⟩ và phần đầu "[...] ▸ " của nhóm Định dạng chữ, chỉ lấy dòng đầu
         Private Function Snippet(s As String) As String
             If String.IsNullOrEmpty(s) Then Return ""
-            Dim v As String = s.Replace(vbTab, " ")
+            Dim v As String = Loc.TWord(s).Replace(vbTab, " ")
             Dim k As Integer = v.IndexOf(" ▸ ", StringComparison.Ordinal)
             If v.StartsWith("[", StringComparison.Ordinal) AndAlso k > 0 Then v = v.Substring(k + 3)
             ' Nhóm Định dạng chữ: hai bên có thể cùng chữ, nên kèm các kiểu định dạng để thấy chỗ khác
@@ -1501,7 +1513,7 @@ Namespace Forms
             If nl >= 0 Then v = v.Substring(0, nl) & " …"
             If v.Length > 60 AndAlso sigs.Count > 0 Then v = v.Substring(0, 60) & "…"
             If v.Length > 120 Then v = v.Substring(0, 120) & "…"
-            If sigs.Count > 0 Then v &= "  [" & String.Join(" | ", sigs) & "]"
+            If sigs.Count > 0 Then v &= "  [" & String.Join(" | ", sigs.Select(Function(x) Loc.TWordSig(x))) & "]"
             Return v
         End Function
         Private Shared Function KindText(k As RowKind) As String

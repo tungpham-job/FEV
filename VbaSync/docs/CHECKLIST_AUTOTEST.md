@@ -421,3 +421,9 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.73.0
 - Build; dựng SettingsForm và BuildDirectPreview (DXF thử) qua reflection, chưa bấm thật trên màn hình.
+
+## v1.73.1
+- Build; thử Loc.T / Loc.TWord qua reflection; dựng DocPreviewForm tiếng Nhật bằng dữ liệu giả (thiết lập trang, hình, định dạng chữ) và xem ảnh chụp. Chưa bấm thật trên màn hình.
+
+## v1.73.2
+- Build, không chạy thêm kiểm thử tự động.
