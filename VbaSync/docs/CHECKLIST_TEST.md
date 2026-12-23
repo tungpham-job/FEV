@@ -988,3 +988,6 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Preview Excel, Word, DWG: nhãn Khối/Loại rõ; chọn dòng và rê chuột qua bảng không mất chữ; tone Tối; tiếng Nhật.
 - [ ] Preview giao diện UserForm: cột Loại (loại control) vẫn hiện như cũ.
 - [ ] Chuột phải sao chép ô/dòng trong bảng vẫn chạy.
+
+## v1.73.7
+- [ ] Cài đặt: tiêu đề tab cỡ 11.5, không bị cắt chữ (tiếng Việt, tiếng Nhật, tone Tối).

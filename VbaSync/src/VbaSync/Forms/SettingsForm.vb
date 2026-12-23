@@ -953,7 +953,7 @@ Namespace Forms
                     End Using
                 End Using
             End If
-            Using f As New Font(Loc.FontName, 9.75F, If(_selected, FontStyle.Bold, FontStyle.Regular))
+            Using f As New Font(Loc.FontName, 11.5F, If(_selected, FontStyle.Bold, FontStyle.Regular))
                 TextRenderer.DrawText(g, Loc.T(Text), f, New Rectangle(14, 0, Width - 20, Height), If(_selected, Palette.Ink, Palette.Muted),
                                       TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
             End Using

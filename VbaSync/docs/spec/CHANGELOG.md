@@ -376,3 +376,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.73.5 Preview DWG: cột Khối và cột Loại hiện nhãn nền nhạt, viền màu theo Sửa / Thêm / Xóa / Di chuyển.
 
 - v1.73.6 Preview Excel, Word: cột Khối (Excel) và cột Loại hiện nhãn nền nhạt viền màu như Preview DWG; gom cách vẽ vào `Forms/PvBadge.vb`.
+
+- v1.73.7 Cài đặt: tiêu đề tab "Chung", "Giao diện code" tăng cỡ chữ từ 9.75 lên 11.5.
