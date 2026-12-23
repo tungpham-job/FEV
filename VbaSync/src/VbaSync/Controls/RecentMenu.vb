@@ -7,7 +7,7 @@ Namespace Controls
     Friend Class RecentEntry
         Public Property Label As String
         Public Property Path As String
-        ''' <summary>Nhãn loại ([Excel], [CAD], [Text], [Thư mục]) vẽ bằng KindColor, rỗng thì không có nhãn.</summary>
+        ''' <summary>Nhãn loại theo đuôi file ([XLSM], [DVB], [DWG], [XLS→XLSM]) hoặc [Thư mục], vẽ bằng KindColor, rỗng thì không có nhãn.</summary>
         Public Property Kind As String = ""
         Public Property KindColor As Color
     End Class
@@ -97,16 +97,20 @@ Namespace Controls
             menu.Items.Add(New ToolStripSeparator())
 
             ' Chừa chỗ ở đầu dòng cho nhãn loại: số khoảng trắng cứng đủ rộng bằng nhãn dài nhất + khe hở
+            Dim entries As List(Of RecentEntry) = getEntries().ToList()
             Dim flags As TextFormatFlags = TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine
             Using bold As New Font(menu.Font, FontStyle.Bold)
-                _tagW = TextRenderer.MeasureText("[Thư mục]", bold, Size.Empty, flags).Width
+                _tagW = TextRenderer.MeasureText("[XLSM]", bold, Size.Empty, flags).Width
+                For Each entry As RecentEntry In entries
+                    _tagW = Math.Max(_tagW, TextRenderer.MeasureText(Core.Loc.T(entry.Kind), bold, Size.Empty, flags).Width)
+                Next
             End Using
             Dim nbspW As Double = TextRenderer.MeasureText(New String(ChrW(&HA0), 10), menu.Font, Size.Empty, flags).Width / 10.0
             Dim spacer As New String(ChrW(&HA0), CInt(Math.Ceiling((_tagW + 8) / Math.Max(nbspW, 1.0))))
 
-            For Each entry As RecentEntry In getEntries()
+            For Each entry As RecentEntry In entries
                 Dim p As String = entry.Path
-                Dim it As New RecentMenuItem(entry.Label, entry.Kind, entry.KindColor, If(entry.Kind.Length > 0, spacer, ""))
+                Dim it As New RecentMenuItem(entry.Label, Core.Loc.T(entry.Kind), entry.KindColor, If(entry.Kind.Length > 0, spacer, ""))
                 AddHandler it.Click, Sub() onPick(p)
                 AddHandler it.RemoveRequested,
                     Sub()
@@ -143,6 +147,13 @@ Namespace Controls
             RemoveHandler menu.Closing, AddressOf OnClosing
             AddHandler menu.Closing, AddressOf OnClosing
         End Sub
+
+        ''' <summary>Nhãn loại theo đuôi file, ví dụ [XLSM]; hai file khác đuôi ghi cả hai [XLS→XLSM].</summary>
+        Public Shared Function ExtTag(path As String, Optional other As String = "") As String
+            Dim a As String = IO.Path.GetExtension(path).TrimStart("."c).ToUpperInvariant()
+            Dim b As String = IO.Path.GetExtension(other).TrimStart("."c).ToUpperInvariant()
+            Return "[" & If(b.Length = 0 OrElse a = b, a, a & "→" & b) & "]"
+        End Function
 
         Private Shared Sub OnRenderText(sender As Object, e As ToolStripItemTextRenderEventArgs)
             Dim it As RecentMenuItem = TryCast(e.Item, RecentMenuItem)

@@ -552,12 +552,13 @@ Namespace Forms
             UpdateOptionsBar()
         End Sub
 
-        ''' <summary>Thư mục cam, Excel xanh lá, CAD xanh dương, file text tím nhạt, chưa chọn thì xám nhạt.</summary>
+        ''' <summary>Thư mục cam, Excel xanh lá, Word xanh dương, .dvb hồng mận, .dwg xanh ngọc, file text tím nhạt, chưa chọn thì xám nhạt.</summary>
         Private Shared Function KindColor(path As String) As Color
             If path.Length = 0 Then Return Palette.BtnBorder
             If CompareService.IsDir(path) Then Return Palette.Orange
             If CompareService.IsText(path) Then Return Palette.Violet
-            Return If(CompareService.IsCad(path) OrElse DwgCompare.IsDrawing(path), Palette.Cad, If(WordFiles.IsCompareWord(path), Palette.Word, Palette.Green))
+            If DwgCompare.IsDrawing(path) Then Return Palette.Dwg
+            Return If(CompareService.IsCad(path), Palette.Cad, If(WordFiles.IsCompareWord(path), Palette.Word, Palette.Green))
         End Function
 
         Private Shared Sub SetCard(card As CardPanel, path As String, side As String)
@@ -670,10 +671,9 @@ Namespace Forms
 
 #Region "Chọn file"
 
-        Private Shared Function KindLabel(path As String) As String
-            If CompareService.IsDir(path) Then Return "[Thư mục]"
-            If CompareService.IsText(path) Then Return "[Text]"
-            Return If(CompareService.IsCad(path) OrElse DwgCompare.IsDrawing(path), "[CAD]", If(WordFiles.IsCompareWord(path), "[Word]", "[Excel]"))
+        Private Shared Function KindLabel(a As String, b As String) As String
+            If CompareService.IsDir(a) Then Return "[Thư mục]"
+            Return RecentMenu.ExtTag(a, b)
         End Function
 
         ''' <summary>Gần đây của tab Compare lưu theo cặp (File = A, Dir = B); các mục lẻ do bản cũ ghi từng file bị bỏ.</summary>
@@ -687,7 +687,7 @@ Namespace Forms
             RecentMenu.Populate(menu,
                 Function() _recent.Pairs.Where(Function(r) PathUsable(r.File) AndAlso PathUsable(r.Dir)).
                     Select(Function(r) New RecentEntry With {
-                        .Path = r.File & PairSep & r.Dir, .Kind = KindLabel(r.File), .KindColor = KindColorOf(r.File),
+                        .Path = r.File & PairSep & r.Dir, .Kind = KindLabel(r.File, r.Dir), .KindColor = KindColorOf(r.File),
                         .Label = PairLabel(r.File, r.Dir)}).ToList(),
                 Sub(k) SetPair(k),
                 Sub(k) RemovePair(k),
@@ -707,11 +707,10 @@ Namespace Forms
             If ab.Length = 2 Then _recent.RemovePair(ab(0), ab(1))
         End Sub
 
-        ''' <summary>Màu chữ nhãn loại trong menu Gần đây: thư mục cam, Excel xanh lá, CAD xanh dương, text tím.</summary>
+        ''' <summary>Màu chữ nhãn loại trong menu Gần đây: cùng màu với thẻ, riêng file text dùng tím đậm hơn.</summary>
         Private Shared Function KindColorOf(path As String) As Color
-            If CompareService.IsDir(path) Then Return Palette.Orange
-            If CompareService.IsText(path) Then Return Palette.VioletText
-            Return If(CompareService.IsCad(path) OrElse DwgCompare.IsDrawing(path), Palette.Cad, If(WordFiles.IsCompareWord(path), Palette.Word, Palette.Green))
+            If Not CompareService.IsDir(path) AndAlso CompareService.IsText(path) Then Return Palette.VioletText
+            Return KindColor(path)
         End Function
 
         ''' <summary>Tên hai bên; trùng tên thì thêm tên thư mục chứa để phân biệt.</summary>

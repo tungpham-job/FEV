@@ -952,3 +952,7 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Bấm Update: cửa sổ cũ đóng hẳn rồi mới thấy cửa sổ mới; không có lúc hai cửa sổ cùng hiện; hộp thoại "đã cập nhật" chỉ hiện ở bản mới
 - [ ] Để bản cũ đang bận (đang Import/Compare) rồi bấm Update: sau khoảng 20 giây bản mới tự thoát, bản cũ còn nguyên, VbaSync.exe là bản cũ, log có "Update rollback"
 - [ ] Sau cập nhật thành công: VbaSync.exe.bak là bản cũ; lần cập nhật sau xóa .bak và .failed cũ
+## v1.72.0 màu thẻ và nhãn loại file
+- [ ] Sync: chọn file .dvb, thẻ File VBA và nút Import màu hồng mận; thử cả tone Tối.
+- [ ] Compare: cặp .dwg thẻ xanh ngọc (thẻ chính và cửa sổ Compare), cặp .dvb thẻ hồng mận; kéo file vào cũng đúng màu.
+- [ ] Menu Đổi: nhãn theo đuôi file, tên các dòng thẳng cột; cặp .xls với .xlsm hiện [XLS→XLSM]; thư mục hiện [Thư mục] (tiếng Nhật: [フォルダー]).

@@ -172,10 +172,11 @@ Namespace Core
         End Function
 
         Private Shared Function AccentFor(p As String) As Color
-            ' Cùng bảng màu loại file với thẻ File ở tab Compare: thư mục cam, text tím, CAD xanh ngọc, Word xanh dương, Excel xanh lục
+            ' Cùng bảng màu loại file với thẻ File ở tab Compare: thư mục cam, text tím, .dvb hồng mận, .dwg xanh ngọc, Word xanh dương, Excel xanh lục
             If CompareService.IsDir(p) Then Return Palette.Orange
             If CompareService.IsText(p) Then Return Palette.Violet
-            If CompareService.IsCad(p) OrElse DwgCompare.IsDrawing(p) Then Return Palette.Cad
+            If DwgCompare.IsDrawing(p) Then Return Palette.Dwg
+            If CompareService.IsCad(p) Then Return Palette.Cad
             Return If(WordFiles.IsCompareWord(p), Palette.Word, Palette.Green)
         End Function
 

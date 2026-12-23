@@ -412,3 +412,6 @@ Nhóm Q bổ sung (v1.69.0, `GroupQ_pv.ps1`, DXF tự tạo, không cần CAD): 
 Nhóm Q bổ sung (v1.70.0, `GroupQ_pv.ps1`): 7 ca tùy chọn mới (màu, polyline ngược chiều, polyline kín khác điểm đầu, trùng khít, thuộc tính DATE, khoảng trắng, TEXT/MTEXT) đúng. **Chưa chạy `GroupQ.ps1` với BricsCAD** (BricsCAD của người dùng đang mở).
 
 Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/thêm/xóa/di chuyển 1/1/1/1, Preview mở đúng khối theo từng hàng, báo cáo HTML tô hàng di chuyển cả hai bên. **Chưa chạy `GroupQ.ps1` với BricsCAD** (đã sửa theo hàm dựng mới nhưng chưa chạy).
+
+## v1.72.0
+- Build 0 cảnh báo 0 lỗi. Màu thẻ và nhãn menu Đổi: xem bằng ảnh chụp qua reflection, chưa bấm thật trên màn hình.

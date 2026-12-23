@@ -689,7 +689,7 @@ Namespace Forms
             Dim hasFile As Boolean = _filePath.Length > 0
             RecentMenu.Populate(menu,
                 Function() RecentPairs().Select(Function(p) New RecentEntry With {
-                    .Path = p.File, .Kind = KindTag(p.File), .KindColor = KindColorOf(p.File),
+                    .Path = p.File, .Kind = RecentMenu.ExtTag(p.File), .KindColor = KindColorOf(p.File),
                     .Label = p.File & If(p.Dir.Length > 0, "  →  " & ShortDir(p.Dir), "")}),
                 Sub(f) PickPair(f),
                 Sub(f) ForgetRecentFile(f),
@@ -720,7 +720,7 @@ Namespace Forms
         End Function
 
         Private Shared Function KindColorOf(path As String) As Color
-            Return If(IsCadFile(path), Palette.Cad, Palette.Green)
+            Return If(IsCadFile(path), Palette.Cad, If(WordFiles.HasWordMacroExt(path), Palette.Word, Palette.Green))
         End Function
 
         ''' <summary>Quên một file (cả cặp) ở cả hai danh sách của Sync (Excel và CAD). Tab Compare có danh sách riêng.</summary>
@@ -736,10 +736,6 @@ Namespace Forms
         End Sub
         Private Shared Function IsCadFile(path As String) As Boolean
             Return String.Equals(IO.Path.GetExtension(path), ".dvb", StringComparison.OrdinalIgnoreCase)
-        End Function
-
-        Private Shared Function KindTag(path As String) As String
-            Return If(IsCadFile(path), "[CAD]", If(WordFiles.HasWordMacroExt(path), "[Word]", "[Excel]"))
         End Function
 
         Private Function RecentFor(path As String) As RecentList
@@ -1016,7 +1012,7 @@ Namespace Forms
             _cardFile.Invalidate()
             _cardDir.Invalidate()
             _btnExport.Kind = If(hasFile, ButtonKind.Orange, ButtonKind.Normal)
-            _btnImport.Kind = If(Not hasFile, ButtonKind.Normal, If(_wordMode, ButtonKind.Blue, If(_excelMode, ButtonKind.Green, ButtonKind.Teal)))
+            _btnImport.Kind = If(Not hasFile, ButtonKind.Normal, If(_wordMode, ButtonKind.Blue, If(_excelMode, ButtonKind.Green, ButtonKind.Plum)))
             _btnExport.Enabled = hasFile AndAlso Not _busy
             _btnRestore.Enabled = hasFile AndAlso Not _busy
         End Sub

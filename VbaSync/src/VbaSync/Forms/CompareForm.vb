@@ -107,8 +107,9 @@ Namespace Forms
 
             BuildUi()
             Loc.Apply(Me)
-            ' Màu theo loại file đang so sánh: CAD xanh ngọc, Word xanh dương, Excel xanh lục (trước đây Word bị tô xanh lục như Excel)
-            Dim accent As Color = If(Not excel, Palette.Cad, If(WordFiles.IsCompareWord(_filePath), Palette.Word, Palette.Green))
+            ' Màu theo loại file đang so sánh: .dwg xanh ngọc, .dvb hồng mận, Word xanh dương, Excel xanh lục (trước đây Word bị tô xanh lục như Excel)
+            Dim drawing As Boolean = _twoFile AndAlso _list.Count > 0 AndAlso _pair(_list(_index).Name).Drawing IsNot Nothing
+            Dim accent As Color = If(drawing, Palette.Dwg, If(Not excel, Palette.Cad, If(WordFiles.IsCompareWord(_filePath), Palette.Word, Palette.Green)))
             _cardOld.AccentColor = accent
             If _twoFile Then
                 _cardNew.AccentColor = accent
