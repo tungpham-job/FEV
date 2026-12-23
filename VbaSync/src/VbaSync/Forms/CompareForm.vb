@@ -1098,15 +1098,33 @@ Namespace Forms
         ''' Dòng dính tên Module/Sub của khung code: bật theo ngôn ngữ đang chọn (DiffView chỉ dựng khi là VBA), không theo đuôi file.
         ''' .bas / .frm / .cls có nhãn Module / UserForm / Class; file khác (ví dụ .txt) dùng tên file bỏ đuôi, không nhãn. Mục dữ liệu (Sheet, ô, định dạng...) luôn tắt.
         ''' </summary>
-        Private Sub ApplyScopeOwner(fileName As String, typeName As String)
+        Private Sub ApplyScopeOwner(fileName As String, typeName As String, Optional fileNameB As String = "")
             If IsDataType(typeName) Then
                 _view.SetScopeOwner("", "")
                 Return
             End If
-            ' Tên mục có thể chứa ký tự không hợp lệ cho đường dẫn (ví dụ "[Sheet] ...<入力禁止> · Giá trị"): không dùng System.IO.Path
+            ' So hai file text khác tên: CompareService đặt tên mục là "tênA ⇄ tênB", tách ra để mỗi khung dùng đúng tên file của mình
+            Dim sep As Integer = If(fileName, "").IndexOf(" ⇄ ", StringComparison.Ordinal)
+            If sep > 0 AndAlso fileNameB.Length = 0 Then
+                fileNameB = fileName.Substring(sep + 3)
+                fileName = fileName.Substring(0, sep)
+            End If
+            Dim kindA As String = ""
+            Dim nameA As String = SplitScopeName(fileName, kindA)
+            Dim nameB As String = ""
+            If fileNameB.Length > 0 Then
+                Dim kindB As String = ""
+                nameB = SplitScopeName(fileNameB, kindB)
+                If kindB <> kindA Then kindA = ""
+            End If
+            _view.SetScopeOwner(nameA, kindA, nameB)
+        End Sub
+
+        ''' <summary>Tên bỏ đuôi và nhãn loại theo đuôi (.bas Module, .frm UserForm, .cls Class). Không dùng System.IO.Path vì tên mục có thể chứa ký tự không hợp lệ cho đường dẫn.</summary>
+        Private Shared Function SplitScopeName(fileName As String, ByRef kind As String) As String
             Dim nm As String = If(fileName, "")
             Dim dot As Integer = nm.LastIndexOf("."c)
-            Dim kind As String = ""
+            kind = ""
             If dot > 0 Then
                 Select Case nm.Substring(dot).ToLowerInvariant()
                     Case ".bas" : kind = "Module"
@@ -1115,8 +1133,8 @@ Namespace Forms
                 End Select
                 nm = nm.Substring(0, dot)
             End If
-            _view.SetScopeOwner(nm, kind)
-        End Sub
+            Return nm
+        End Function
         Private Function EffectiveLang(fileName As String) As CodeLang
             Return If(_langPick.HasValue, _langPick.Value, CodeLexer.LangOf(fileName))
         End Function

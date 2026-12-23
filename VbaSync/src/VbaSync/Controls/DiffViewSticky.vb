@@ -41,6 +41,7 @@ Namespace Controls
 
         Private ReadOnly _scopes As List(Of ProcScope)() = New List(Of ProcScope)() {New List(Of ProcScope)(), New List(Of ProcScope)()}
         Private _scopeModule As String = ""
+        Private _scopeModuleB As String = ""   ' tên Module riêng của khung B (chế độ so hai file); rỗng = dùng chung _scopeModule
         Private _scopeKind As String = ""
 
         ' Bôi chọn trên dòng dính: chỉ trong một khung, chỉ số ký tự trong StickyInfo.Text
@@ -68,12 +69,17 @@ Namespace Controls
 #Region "Dựng danh sách hàm"
 
         ''' <summary>Tên Module/UserForm/Class và nhãn loại ("Module", "UserForm", "Class") của file đang xem. Tên rỗng = tắt dòng dính.</summary>
-        Public Sub SetScopeOwner(moduleName As String, kind As String)
+        Public Sub SetScopeOwner(moduleName As String, kind As String, Optional moduleNameB As String = "")
             _scopeModule = If(moduleName, "")
+            _scopeModuleB = If(moduleNameB, "")
             _scopeKind = If(kind, "")
             BuildScopes()
             Invalidate()
         End Sub
+
+        Private Function ModOf(side As Integer) As String
+            Return If(side = 1 AndAlso _scopeModuleB.Length > 0, _scopeModuleB, _scopeModule)
+        End Function
 
         Private Sub BuildScopes()
             _scopes(0).Clear()
@@ -189,7 +195,7 @@ Namespace Controls
             info.Sig = s.Sig
             info.No = s.No
             info.StartRow = s.StartRow
-            info.Text = _scopeModule & StkSep & s.Sig
+            info.Text = ModOf(side) & StkSep & s.Sig
             Return info
         End Function
 
@@ -474,9 +480,9 @@ Namespace Controls
                     End Using
                 End If
             End If
-            Dim modW As Integer = TextW(_scopeModule)
-            TextRenderer.DrawText(g, _scopeModule, _code, New Rectangle(tx, y, modW + 40, RowH), Palette.Ink, TextFlags)
-            Dim sepW As Integer = TextW(_scopeModule & StkSep)
+            Dim modW As Integer = TextW(ModOf(side))
+            TextRenderer.DrawText(g, ModOf(side), _code, New Rectangle(tx, y, modW + 40, RowH), Palette.Ink, TextFlags)
+            Dim sepW As Integer = TextW(ModOf(side) & StkSep)
             TextRenderer.DrawText(g, StkSep, _code, New Rectangle(tx + modW, y, sepW - modW + 40, RowH), Palette.Muted, TextFlags)
             Dim st0 As LexState
             DrawColored(g, info.Sig, tx + sepW, y, st0)

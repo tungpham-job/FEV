@@ -181,23 +181,29 @@ try {
     Check 'T-P18' ($null -ne (Sticky 0)) 'top=dong dau than ham: hien'
 
     # T-P19 ten muc co ky tu khong hop le cho duong dan (vi du <>): khong nem loi, tat dong dinh
-    $okName = $true; try { $null = Priv $form 'ApplyScopeOwner' @('[Sheet] Test<NG> · Gia tri','Module') } catch { $okName = $false }
+    $okName = $true; try { $null = Priv $form 'ApplyScopeOwner' @('[Sheet] Test<NG> · Gia tri','Module','') } catch { $okName = $false }
     Check 'T-P19' ($okName) 'ApplyScopeOwner ten co < >: khong loi'
 
     # T-P20..22 theo ngon ngu dang chon: .txt chon VBA -> ten file bo duoi, khong nhan; ngon ngu khac -> tat; muc du lieu -> tat
     $lang = Get-T 'CodeLang'
     Scroll $x20
-    $null = Priv $form 'ApplyScopeOwner' @('Frm_Test.txt', 'Module')
+    $null = Priv $form 'ApplyScopeOwner' @('Frm_Test.txt', 'Module', '')
     $view.SetLanguage([Enum]::Parse($lang, 'Vba'))
     $st = Sticky 0
     Check 'T-P20' ($st -and (Gf $st 'Text') -like 'Frm_Test › Private Sub Alpha(*' -and (Fld $view '_scopeKind') -eq '') ("txt + VBA: '$((Gf $st 'Text').Substring(0,28))' kind='$(Fld $view '_scopeKind')'")
     $view.SetLanguage([Enum]::Parse($lang, 'Python'))
     Check 'T-P21' ($null -eq (Sticky 0)) 'txt + Python: tat'
     $view.SetLanguage([Enum]::Parse($lang, 'Vba'))
-    $null = Priv $form 'ApplyScopeOwner' @('[Sheet] X · Gia tri', (Get-T 'XlsxReader').GetField('CellsType').GetValue($null))
+    $null = Priv $form 'ApplyScopeOwner' @('[Sheet] X · Gia tri', (Get-T 'XlsxReader').GetField('CellsType').GetValue($null), '')
     $dataOff = $null -eq (Sticky 0)
-    $null = Priv $form 'ApplyScopeOwner' @('Frm_Test.frm', 'Module')
+    $null = Priv $form 'ApplyScopeOwner' @('Frm_Test.frm', 'Module', '')
     Check 'T-P22' ($dataOff) 'muc du lieu + VBA: tat'
+    # T-P23 so hai file text khac ten ("A.txt ⇄ B - copy.txt"): moi khung dung ten file cua minh (bo duoi), khong lay ten gop
+    $null = Priv $form 'ApplyScopeOwner' @(('Init.txt' + ' ' + [char]0x21C4 + ' ' + 'Init - Copy.txt'), 'Module', '')
+    Scroll $x20
+    $ta = Sticky 0; $tb = Sticky 1
+    Check 'T-P23' ($ta -and $tb -and (Gf $ta 'Text') -like 'Init › Private Sub Alpha(*' -and (Gf $tb 'Text') -like 'Init - Copy › Private Sub AlphaX(*') ("A='$((Gf $ta 'Text').Substring(0,12))' B='$((Gf $tb 'Text').Substring(0,19))'")
+    $null = Priv $form 'ApplyScopeOwner' @('Frm_Test.frm', 'Module', '')
     # T-P14 file khong phai code VBA: tat dong dinh
     $view.SetScopeOwner('', '')
     Scroll $x20
