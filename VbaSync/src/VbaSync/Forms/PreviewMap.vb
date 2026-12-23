@@ -24,6 +24,7 @@ Namespace Forms
             Cursor = Cursors.Hand
             AddHandler _view.ViewChanged, Sub() Invalidate()
             Dim tip As New ToolTip()
+            TipFont.Apply(tip)
             tip.SetToolTip(Me, Loc.T("Bản đồ khác biệt: bấm hoặc kéo để nhảy tới vị trí"))
         End Sub
 

@@ -41,6 +41,7 @@ Namespace Forms
                 .AutoSize = False, .Location = New Point(22, 50), .Size = New Size(416, 20), .ForeColor = Palette.Muted
             }
             Dim tip As New ToolTip()
+            TipFont.Apply(tip)
             tip.SetToolTip(fileLine, fileName)
             Dim info As New Label() With {
                 .Text = If(forFile, "Mật khẩu chỉ dùng một lần để mở file, không được lưu lại.", "Mật khẩu chỉ dùng một lần để mở khóa khi export hoặc import, không được lưu lại."),

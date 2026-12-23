@@ -21,3 +21,5 @@
 - v1.73.3 (tab Chung): tên nhóm đậm màu Ink, nhãn hàng không đậm.
 
 - v1.73.4 (tab Chung): tên nhóm 10.5pt đậm.
+
+- v1.73.9: font giao diện lấy từ `Loc.FontName`; tooltip vẽ qua `TipFont.Apply` (tooltip hiện bằng `Show()` phải gán chữ vào `Tag`).

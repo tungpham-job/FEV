@@ -59,6 +59,7 @@ Namespace Controls
 
         Private Sub StickyInit()
             AddHandler _stkTimer.Tick, Sub() StkAutoScroll()
+            TipFont.Apply(_tip)
         End Sub
 
         Private Sub StickyDispose()
@@ -328,7 +329,8 @@ Namespace Controls
             If onBtn Then
                 If _tipSide <> sd Then
                     _tipSide = sd
-                    _tip.Show(Loc.T("Về đầu hàm") & ": " & info.Sig, Me, e.X + 12, e.Y + 20, 4000)
+                    _tip.Tag = Loc.T("Về đầu hàm") & ": " & info.Sig
+                    _tip.Show(CStr(_tip.Tag), Me, e.X + 12, e.Y + 20, 4000)
                 End If
             ElseIf _tipSide >= 0 Then
                 _tip.Hide(Me)

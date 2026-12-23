@@ -56,6 +56,7 @@ Namespace Forms
             AddHandler ZoomLabel.VisibleChanged, Sub() LayoutTopBar()
             AddHandler ZoomLabel.SizeChanged, Sub() LayoutTopBar()
             Dim tip As New ToolTip()
+            TipFont.Apply(tip)
             tip.SetToolTip(ZoomLabel, Loc.T("Ctrl + lăn chuột để phóng to, thu nhỏ; Ctrl + 0 về 100%"))
 
             BtnClose =NewButton("Đóng", ButtonKind.Green, True)

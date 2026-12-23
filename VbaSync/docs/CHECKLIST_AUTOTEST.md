@@ -445,3 +445,6 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.73.8
 - Chỉ build; không chụp ảnh lại.
+
+## v1.73.9
+- Build; gọi thử tooltip qua reflection. Chưa rê chuột thật; chưa mở báo cáo HTML.

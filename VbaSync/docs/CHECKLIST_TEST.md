@@ -994,3 +994,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 
 ## v1.73.8
 - [ ] Cài đặt: tiêu đề tab cỡ 11.
+
+## v1.73.9
+- [ ] Tooltip (tiếng Việt, tiếng Nhật): đúng font, không cắt chữ; nhất là tooltip nhiều dòng và tooltip 'Về đầu hàm' trên dòng dính.
+- [ ] Hộp thoại file thừa: tên file đúng font, không bị cắt.
+- [ ] Báo cáo HTML: chữ ngoài code và nút dùng Arial (hoặc Yu Gothic UI), code vẫn Consolas.

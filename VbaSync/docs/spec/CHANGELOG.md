@@ -380,3 +380,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.73.7 Cài đặt: tiêu đề tab "Chung", "Giao diện code" tăng cỡ chữ từ 9.75 lên 11.5.
 
 - v1.73.8 Cài đặt: tiêu đề tab "Chung", "Giao diện code" giảm cỡ chữ từ 11.5 xuống 11.
+
+- v1.73.9 Thống nhất font giao diện (Arial / Yu Gothic UI theo ngôn ngữ): mọi tooltip (cả tiếng Nhật), danh sách file trong hộp thoại file thừa, phần chữ ngoài code của báo cáo HTML. Giữ font code cho cửa sổ code, lưới ô Excel; font tài liệu cho Preview Word/UserForm/DWG; font ký hiệu cho icon.

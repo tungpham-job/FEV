@@ -158,7 +158,7 @@ Namespace Core
             sb.Append("<!DOCTYPE html><html lang=""").Append(If(Loc.IsJa, "ja", "vi")).AppendLine("""><head><meta charset=""utf-8"">")
             sb.AppendLine("<meta name=""viewport"" content=""width=device-width, initial-scale=1"">")
             sb.AppendLine("<meta name=""color-scheme"" content=""light"">")
-            sb.Append("<title>VbaSync Diff report</title><style>").Append(Css).Append(CodeCss()).Append("</style></head><body>")
+            sb.Append("<title>VbaSync Diff report</title><style>").Append(Css.Replace("{UI}", "'" & Loc.FontName & "'")).Append(CodeCss()).Append("</style></head><body>")
             sb.Append("<div class=""tools"" hidden><button type=""button"" id=""zo"" title=""").Append(T("Thu nhỏ chữ")).Append(""">A−</button><span id=""pct"">100%</span>")
             sb.Append("<button type=""button"" id=""zi"" title=""").Append(T("Phóng to chữ")).Append(""">A+</button><button type=""button"" id=""zr"" title=""").Append(T("Về cỡ chữ mặc định (Ctrl+0)")).AppendLine(""">↺</button></div><div class=""wrap"">")
 
@@ -330,7 +330,7 @@ Namespace Core
             sb.Append("</td>")
         End Sub
         Private Const Css As String =
-            "*{box-sizing:border-box}html{color-scheme:light;--fs:13.3px}body{margin:0;background:#fff;color:#1f2328;font-family:'Segoe UI','Yu Gothic UI',system-ui,Arial,sans-serif;font-size:13px}" &
+            "*{box-sizing:border-box}html{color-scheme:light;--fs:13.3px}body{margin:0;background:#fff;color:#1f2328;font-family:{UI},sans-serif;font-size:13px}button,input,select{font-family:inherit}" &
             ".wrap{padding:22px 24px 60vh}h1{font-size:20px;margin:0}h1 span{font-weight:400}" &
             ".meta,.f small,.p,.toc em,h2 small,td.n,p.same{color:#6b7280}.meta{margin:4px 0 16px}" &
             ".files{display:flex;gap:16px;margin-bottom:14px}.f{flex:1;border-left:2px solid #1f2328;padding-left:12px;min-width:0}.f small{display:block}.f b{font-size:14px;word-break:break-all}.p{font-size:12px;word-break:break-all}" &
@@ -349,7 +349,7 @@ Namespace Core
             "td.i{padding:0;text-align:center;vertical-align:middle;line-height:0;width:calc(var(--fs)*2.2);min-width:calc(var(--fs)*2.2)}td.i svg{width:calc(var(--fs)*1.25);height:calc(var(--fs)*1.25)}td.t{width:100%}" &
             "td.mod{background:#EAF3FF}td.del{background:#FFEBEC}td.add{background:#E8F7EC}td.mov{background:#F1EBFC}td.pad{background:#F6F7F8}" &
             "td.i.mod{color:#1D6FD1}td.i.del{color:#CF222E}td.i.add{color:#1A7F37}td.i.mov{color:#7C4DCC}b.hl{font-weight:inherit;background:#B9D8FF}" &
-            "tr.skip td{background:#fafafa;color:#6b7280;font-family:'Segoe UI','Yu Gothic UI',sans-serif;font-size:12px}" &
+            "tr.skip td{background:#fafafa;color:#6b7280;font-family:{UI},sans-serif;font-size:12px}" &
             ".file:not(.js) tr.skip{display:none}.file.js:not(.showall) tr.far{display:none}.file.js.showall tr.skip{display:none}" &
             "@media print{.tools,.sp,.file.js .sp,.nb,.file.js .nb{display:none!important}tr.cur td:first-child{box-shadow:none}.chead{position:static}.wrap{padding:0}tr{page-break-inside:avoid}}"
 

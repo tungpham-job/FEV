@@ -33,6 +33,7 @@ Namespace Forms
             SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw Or ControlStyles.SupportsTransparentBackColor, True)
             BackColor = Color.Transparent
             Font = New Font(Loc.FontName, 9.0F)
+            TipFont.Apply(_tip)
             _bold = New Font(Font, FontStyle.Bold)
             _w = New Integer(2) {}
             Dim total As Integer = 0

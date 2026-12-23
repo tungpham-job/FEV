@@ -70,6 +70,7 @@ Namespace Forms
                 .Font = New Font(Loc.FontName, 9.75F, FontStyle.Bold)
             }
             Dim dirTip As New ToolTip()
+            TipFont.Apply(dirTip)
             dirTip.SetToolTip(dirLine, dirName)
             Controls.Add(dirLine)
             Dim intro As New Label() With {
@@ -148,7 +149,7 @@ Namespace Forms
                 Dim cb As New CheckBox() With {
                     .Text = label, .AutoSize = False, .Checked = ticked, .Location = New Point(8, rowY),
                     .Size = New Size(ClientW - 48 - 250, RowH), .BackColor = Palette.Surface,
-                    .Font = New Font("Consolas", 9.75F)
+                    .Font = New Font(Loc.FontName, 9.75F)
                 }
                 AddHandler cb.CheckedChanged, Sub() UpdateDeleteButton()
                 Dim info As New Label() With {
