@@ -903,3 +903,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 ## Checklist v1.66.3
 - [ ] So hai file `.txt` khác tên, chọn VBA: dòng dính khung A hiện tên file A (bỏ đuôi), khung B hiện tên file B; tiêu đề cửa sổ vẫn là "A ⇄ B"
 - [ ] Hai file cùng tên: hai khung cùng tên
+
+## Checklist v1.67.0
+- [ ] Đổi tên tạm %APPDATA%\VbaSync rồi mở VbaSync: giao diện tiếng Nhật, tone Sáng (xong thì khôi phục thư mục)
+- [ ] Đổi sang tiếng Việt/tone Tối, bấm Khôi phục mặc định: về tiếng Nhật + tone Sáng, giống lần mở máy mới
+- [ ] Người dùng đã lưu tiếng Việt: mở lại vẫn tiếng Việt

@@ -32,9 +32,12 @@ Namespace Core
         Public Shared ReadOnly Keys As String() = {"Normal", "Keyword", "Comment", "String", "Number", "Directive", BackgroundKey}
 
         ''' <summary>"Light" hoặc "Dark".</summary>
-        Public Property Theme As String = "Light"
+        Public Const DefaultTheme As String = "Light"
+        ''' <summary>Ngôn ngữ mặc định: dùng chung cho lần chạy đầu trên máy mới, Khôi phục mặc định và giá trị không hợp lệ trong settings.json.</summary>
+        Public Const DefaultLanguage As String = "ja"
+        Public Property Theme As String = DefaultTheme
         ''' <summary>"vi" hoặc "ja".</summary>
-        Public Property Language As String = "vi"
+        Public Property Language As String = DefaultLanguage
         Public Property BackupKeep As Integer = 10
         ''' <summary>Import mà compile báo lỗi: True = hỏi và mặc định hủy (chưa ghi vào file VBA); False = ghi file rồi mới báo như bản cũ (v1.59.0).</summary>
         Public Property ImportCancelOnCompileError As Boolean = True
@@ -269,8 +272,8 @@ Namespace Core
         End Sub
 
         Public Sub ResetAll()
-            Theme = "Light"
-            Language = "ja"
+            Theme = DefaultTheme
+            Language = DefaultLanguage
             BackupKeep = 10
             RecentKeep = 10
             LogKeepDays = 30
@@ -294,8 +297,8 @@ Namespace Core
                 If Not Styles.ContainsKey(k) OrElse Styles(k) Is Nothing Then Styles(k) = DefaultStyle(k, False)
                 If Not DarkStyles.ContainsKey(k) OrElse DarkStyles(k) Is Nothing Then DarkStyles(k) = DefaultStyle(k, True)
             Next
-            If Theme <> "Dark" Then Theme = "Light"
-            If Language <> "ja" Then Language = "vi"
+            If Theme <> "Dark" Then Theme = DefaultTheme
+            If Language <> "ja" AndAlso Language <> "vi" Then Language = DefaultLanguage
             BackupKeep = Math.Max(1, Math.Min(50, BackupKeep))
             RecentKeep = Math.Max(1, Math.Min(50, RecentKeep))
             LogKeepDays = Math.Max(1, Math.Min(365, LogKeepDays))

@@ -13,3 +13,4 @@
 - v1.29.0: `Loc.TData` dịch nội dung dòng XlsxReader khi hiển thị (bảng tiền tố/từ khóa trong Loc.vb); thêm từ khóa mới vào XlsxReader thì thêm vào bảng này.
 - Khôi phục mặc định (v1.64.0): ngoài cài đặt, còn xóa vị trí/kích thước đã nhớ của cửa sổ chính, Compare, Preview và bỏ phóng to; sau Lưu đặt lại luôn các cửa sổ đang mở (SettingsForm.ResetOpenWindows, cỡ trong DefaultClientSize). Chưa kiểm chứng trên cửa sổ đang mở bằng chuột thật.
 - Khôi phục mặc định (v1.65.1): ngôn ngữ về Tiếng Nhật, tone về Sáng. Lần chạy đầu khi chưa có settings.json vẫn dùng Tiếng Việt (AppSettings.Language mặc định i); muốn đổi cả giá trị này cần quyết định riêng.
+- Mặc định (v1.67.0): ngôn ngữ `ja`, tone Sáng; máy mới và Khôi phục mặc định cho cùng kết quả (`AppSettings.DefaultLanguage` / `DefaultTheme`). File settings.json đã có `vi` giữ nguyên.

@@ -57,6 +57,18 @@ try {
 
     $cmb.SelectedIndex = 0; [Windows.Forms.Application]::DoEvents()
     Check 'T-O06' ($view.HitCount -eq 2) "quay lai Moi: $($view.HitCount) ket qua"
+
+    # T-O07 trang thai mac dinh cua may moi (AppSettings moi) == sau Khoi phuc mac dinh (ResetAll): Light + ja, cac gia tri so bang nhau
+    $AS = $asm.GetTypes() | Where-Object { $_.Name -eq 'AppSettings' } | Select-Object -First 1
+    $fresh = [Activator]::CreateInstance($AS)
+    $dirty = [Activator]::CreateInstance($AS)
+    $dirty.Theme = 'Dark'; $dirty.Language = 'vi'; $dirty.BackupKeep = 33; $dirty.FontSize = 14.0; $dirty.MainBounds = '1,2,3,4'
+    $dirty.ResetAll()
+    $diff = @()
+    foreach ($pn in 'Theme', 'Language', 'BackupKeep', 'RecentKeep', 'LogKeepDays', 'ContextLines', 'FontName', 'FontSize', 'MainBounds', 'CompareBounds', 'PreviewBounds') {
+        if ("$($fresh.$pn)" -ne "$($dirty.$pn)") { $diff += "$pn(moi=$($fresh.$pn), reset=$($dirty.$pn))" }
+    }
+    Check 'T-O07' ($diff.Count -eq 0 -and $fresh.Language -eq 'ja' -and $fresh.Theme -eq 'Light') ("moi: $($fresh.Theme)/$($fresh.Language); khac nhau: $($diff -join ', ')")
 }
 finally {
     if ($form) { $form.Dispose() }

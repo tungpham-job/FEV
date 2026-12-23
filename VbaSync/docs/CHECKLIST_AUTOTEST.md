@@ -402,3 +402,5 @@ Chạy: `powershell -STA -NoProfile -ExecutionPolicy Bypass -File test\auto\Grou
 | T-P14 | File không phải VBA: tắt | PASS |
 
 Nhóm P bổ sung (v1.66.2): T-P19 tên mục có < > không lỗi; T-P20 .txt + VBA bật (tên file, không nhãn); T-P21 .txt + Python tắt; T-P22 mục dữ liệu tắt. Tổng 22 ca, PASS.
+
+Nhóm O bổ sung (v1.67.0): T-O07 thiết lập mới == sau ResetAll (Light/ja và các giá trị số). Tổng 7 ca PASS.
