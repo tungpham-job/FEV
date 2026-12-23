@@ -175,25 +175,23 @@ Namespace Controls
         Private Function StickyFor(side As Integer) As StickyInfo
             If _scopeModule.Length = 0 OrElse _vis.Count = 0 OrElse _vbar.Value <= 0 Then Return Nothing
             Dim top As Integer = TopRow
-            Dim a As Integer = Math.Min(top, _rows.Count - 1)
+            ' Dòng đầu khung bị chính dòng dính che, nên xét từ dòng thấy được đầu tiên (top + 1)
+            Dim vis1 As Integer = Math.Min(top + 1, _rows.Count - 1)
+            Dim a As Integer = vis1
             While a >= 0 AndAlso IsPad(side, _rows(a))
                 a -= 1
             End While
             Dim sc As Integer = If(a >= 0, ScopeIndexAt(side, a), -1)
-            ' Đầu khung là dòng đệm ngay sau dòng End của hàm (bên kia có thêm dòng): hàm đã kết thúc, chỉ hiện tên Module
-            If sc >= 0 AndAlso a < top AndAlso _scopes(side)(sc).EndRow = a Then sc = -1
+            ' Chỉ hiện khi dòng đầu khung còn nằm trong hàm (đầu khung <= dòng End của hàm); ngoài hàm thì không hiện gì
+            If sc < 0 OrElse (a < vis1 AndAlso _scopes(side)(sc).EndRow = a) Then Return Nothing
+            Dim s As ProcScope = _scopes(side)(sc)
+            If s.StartRow >= top Then Return Nothing
             Dim info As New StickyInfo()
-            If sc >= 0 Then
-                Dim s As ProcScope = _scopes(side)(sc)
-                If s.StartRow = top Then Return Nothing
-                info.HasFn = True
-                info.Sig = s.Sig
-                info.No = s.No
-                info.StartRow = s.StartRow
-                info.Text = _scopeModule & StkSep & s.Sig
-            Else
-                info.Text = _scopeModule
-            End If
+            info.HasFn = True
+            info.Sig = s.Sig
+            info.No = s.No
+            info.StartRow = s.StartRow
+            info.Text = _scopeModule & StkSep & s.Sig
             Return info
         End Function
 
@@ -464,38 +462,27 @@ Namespace Controls
 
             Dim left As Integer = StkTextLeft(side)
             Dim right As Integer = StkTextRight(side, info)
-            ' Chữ vẽ vào ảnh tạm đúng bằng vùng chữ rồi dán lên: TextRenderer không tuân theo clip của Graphics nên nếu vẽ thẳng, chữ dài sẽ tràn sang nút và khung kế bên
-            Dim regionW As Integer = Math.Max(1, right - left)
-            Using bmp As New Bitmap(regionW, RowH)
-                Using gb As Graphics = Graphics.FromImage(bmp)
-                    gb.Clear(StickyBack)
-                    Dim tx As Integer = -_stkScroll(side)
-                    If _stkSide = side Then
-                        Dim s0 As Integer = Math.Min(Math.Min(_stkA, _stkB), info.Text.Length)
-                        Dim s1 As Integer = Math.Min(Math.Max(_stkA, _stkB), info.Text.Length)
-                        If s1 > s0 Then
-                            Dim x1 As Integer = tx + TextW(info.Text.Substring(0, s0))
-                            Dim x2 As Integer = tx + TextW(info.Text.Substring(0, s1))
-                            Using b As New SolidBrush(Color.FromArgb(If(Palette.IsDark, 110, 90), 51, 144, 255))
-                                gb.FillRectangle(b, x1, 0, Math.Max(2, x2 - x1), RowH)
-                            End Using
-                        End If
-                    End If
-                    Dim modW As Integer = TextW(_scopeModule)
-                    TextRenderer.DrawText(gb, _scopeModule, _code, New Rectangle(tx, 0, modW + 40, RowH), Palette.Ink, TextFlags)
-                    If info.HasFn Then
-                        Dim sepW As Integer = TextW(_scopeModule & StkSep)
-                        TextRenderer.DrawText(gb, StkSep, _code, New Rectangle(tx + modW, 0, sepW - modW + 40, RowH), Palette.Muted, TextFlags)
-                        Dim st0 As LexState
-                        DrawColored(gb, info.Sig, tx + sepW, 0, st0)
-                    End If
-                End Using
-                g.DrawImageUnscaled(bmp, left, y)
-            End Using
-            ' Đường viền dưới của dòng dính vẽ lại phía trên ảnh chữ
-            Using p As New Pen(StickyEdge, 2.0F)
-                g.DrawLine(p, left, y + RowH - 1, right, y + RowH - 1)
-            End Using
+            Dim state As Drawing2D.GraphicsState = g.Save()
+            g.SetClip(New Rectangle(left, y, Math.Max(1, right - left), RowH - 2), Drawing2D.CombineMode.Intersect)
+            Dim tx As Integer = left - _stkScroll(side)
+            If _stkSide = side Then
+                Dim s0 As Integer = Math.Min(Math.Min(_stkA, _stkB), info.Text.Length)
+                Dim s1 As Integer = Math.Min(Math.Max(_stkA, _stkB), info.Text.Length)
+                If s1 > s0 Then
+                    Dim x1 As Integer = tx + TextW(info.Text.Substring(0, s0))
+                    Dim x2 As Integer = tx + TextW(info.Text.Substring(0, s1))
+                    Using b As New SolidBrush(Color.FromArgb(If(Palette.IsDark, 110, 90), 51, 144, 255))
+                        g.FillRectangle(b, x1, y, Math.Max(2, x2 - x1), RowH - 2)
+                    End Using
+                End If
+            End If
+            Dim modW As Integer = TextW(_scopeModule)
+            TextRenderer.DrawText(g, _scopeModule, _code, New Rectangle(tx, y, modW + 40, RowH), Palette.Ink, TextFlags)
+            Dim sepW As Integer = TextW(_scopeModule & StkSep)
+            TextRenderer.DrawText(g, StkSep, _code, New Rectangle(tx + modW, y, sepW - modW + 40, RowH), Palette.Muted, TextFlags)
+            Dim st0 As LexState
+            DrawColored(g, info.Sig, tx + sepW, y, st0)
+            g.Restore(state)
             If info.HasFn Then DrawJumpButton(g, New Rectangle(x + w - StkBtnW + 2, y + 2, StkBtnW - 6, RowH - 5), _stkHot = side)
         End Sub
 

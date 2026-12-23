@@ -101,13 +101,13 @@ try {
     $optRow = RowOf 'Private m_Count' 0
     Scroll $optRow
     $sa = Sticky 0
-    Check 'T-P05' ($sa -and -not (Gf $sa 'HasFn') -and (Gf $sa 'Text') -eq 'Frm_Test') ("vung khai bao: '$(Gf $sa 'Text')' HasFn=$(Gf $sa 'HasFn')")
+    Check 'T-P05' ($null -eq $sa) 'vung khai bao: khong hien'
 
     # T-P06 ham chi co o B: A la dong dem, chi ten Module; B co ten ham
     $g10 = RowOf '    g = 10' 1
     Scroll $g10
     $sa = Sticky 0; $sb = Sticky 1
-    Check 'T-P06' ($sa -and -not (Gf $sa 'HasFn') -and (Gf $sa 'Text') -eq 'Frm_Test' -and $sb -and (Gf $sb 'Text') -like '*Function Gamma*') ("A='$(Gf $sa 'Text')' B='$((Gf $sb 'Text'))'")
+    Check 'T-P06' ($null -eq $sa -and $sb -and (Gf $sb 'Text') -like '*Function Gamma*') ("A=an B='$((Gf $sb 'Text'))'")
 
     # T-P07 nut Ve dau ham: A cuon ve dong khai bao cua A, B cuon cung
     Scroll $x20
@@ -167,6 +167,13 @@ try {
         $view.DrawToBitmap($bm, (New-Object Drawing.Rectangle 0, 0, $view.Width, $view.Height))
         $bm.Save((Join-Path $Shot 'sticky_onlyB.png')); $bm.Dispose()
     }
+
+    # T-P15 dong dau khung (bi dong dinh che) la End Sub: phan thay duoc da het ham thi an
+    $endA = RowOf 'End Sub' 0
+    Scroll $endA
+    Check 'T-P15' ($null -eq (Sticky 0)) 'top=End Sub: dong thay duoc dau tien nam ngoai ham -> an'
+    Scroll ($endA - 1)
+    Check 'T-P16' ($null -ne (Sticky 0)) 'top=dong truoc End Sub: con thay End Sub -> hien'
 
     # T-P14 file khong phai code VBA: tat dong dinh
     $view.SetScopeOwner('', '')
