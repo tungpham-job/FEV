@@ -444,8 +444,8 @@ Namespace Forms
             _chkWrap = NewFindCheck("Vòng lại")
             _chkWhole.Margin = New Padding(0, 5, 0, 0)
             _cmbSide = New ComboBox() With {.Width = 64, .DropDownStyle = ComboBoxStyle.DropDownList, .Margin = New Padding(0, 1, 8, 0)}
-            _cmbSide.Items.AddRange(New Object() {Loc.T("Cũ"), Loc.T("Mới")})
-            _cmbSide.SelectedIndex = 1
+            _cmbSide.Items.AddRange(New Object() {Loc.T("Mới"), Loc.T("Cũ"), Loc.T("Cả hai")})
+            _cmbSide.SelectedIndex = 0 ' mặc định Mới
 
             flow.Controls.AddRange(New Control() {title, _cmbFind, _cmbSide, _lblHit, up, down})
             flow.Dock = DockStyle.Fill
@@ -510,7 +510,7 @@ Namespace Forms
 
         Private Sub RunFind()
             If _findBusy OrElse _findBar Is Nothing OrElse Not _findBar.Visible Then Return
-            _view.SetSearch(_cmbFind.Text, _chkMatchCase.Checked, _chkWhole.Checked, _cmbSide.SelectedIndex + 1)
+            _view.SetSearch(_cmbFind.Text, _chkMatchCase.Checked, _chkWhole.Checked, FindSideOf(_cmbSide.SelectedIndex))
             If _cmbFind.Text.Length > 0 AndAlso _view.HitCount = 0 Then
                 SetMessage("Không tìm thấy", True)
                 _notFoundShown = True
@@ -522,6 +522,15 @@ Namespace Forms
         End Sub
 
         Private _notFoundShown As Boolean
+
+        ''' <summary>Mục đang chọn ở ô vùng tìm (0 Mới, 1 Cũ, 2 Cả hai) đổi sang tham số side của DiffView.SetSearch (2 Mới, 1 Cũ, 0 cả hai).</summary>
+        Private Shared Function FindSideOf(index As Integer) As Integer
+            Select Case index
+                Case 1 : Return 1
+                Case 2 : Return 0
+                Case Else : Return 2
+            End Select
+        End Function
 
         Private Sub RememberFind()
             Dim t As String = _cmbFind.Text.Trim()

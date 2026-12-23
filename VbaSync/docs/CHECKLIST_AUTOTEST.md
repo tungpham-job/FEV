@@ -370,3 +370,14 @@ Kết quả nhóm N (.xls/.doc khóa VBA, không biết mật khẩu: chỉ các
 | T-N03 | Gõ sai: dừng có thông báo (chạy ẩn nên chỉ thử 1 lần, báo không điều khiển được hộp thoại) | PASS (chỉ kiểm không treo) |
 | T-N04 | Import không hộp nhập: báo rõ, không ghi | PASS |
 | T-N99 | Không sót Office, AppData không đổi | PASS |
+
+## Nhóm O: thanh Find, ô chọn vùng tìm Mới / Cũ / Cả hai (v1.65.0)
+Chạy: `powershell -STA -NoProfile -ExecutionPolicy Bypass -File test\auto\GroupO.ps1`. Dựng `CompareForm` thật qua reflection, hiện ngoài màn hình, sao lưu và khôi phục settings.json.
+| Mã | Kiểm | Kết quả |
+|---|---|---|
+| T-O01 | Ô có 3 mục: Mới, Cũ, Cả hai | PASS |
+| T-O02 | Mặc định Mới | PASS |
+| T-O03 | Mới: chỉ kết quả bên B (2) | PASS |
+| T-O04 | Cũ: chỉ kết quả bên A (1) | PASS |
+| T-O05 | Cả hai: 3 kết quả (A 1, B 2) | PASS |
+| T-O06 | Quay lại Mới: 2 kết quả | PASS |

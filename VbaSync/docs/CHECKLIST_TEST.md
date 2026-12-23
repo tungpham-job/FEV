@@ -863,3 +863,11 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Đóng và mở lại app sau Lưu: cửa sổ chính vẫn ở giữa, cỡ mặc định; mở cửa sổ Compare/Preview mới cũng cỡ mặc định
 - [ ] Giao diện tiếng Nhật: câu xác nhận có bản dịch
 - Máy: build 0 lỗi; ResetAll xóa vị trí (reflection); chưa thử cửa sổ đang mở bằng chuột
+
+## Checklist v1.65.0 (Find: Mới / Cũ / Cả hai)
+- [ ] Ctrl+F trong cửa sổ Compare: ô chọn vùng tìm mặc định **Mới**, danh sách đúng thứ tự Mới, Cũ, Cả hai
+- [ ] Tìm một từ có ở cả hai bên: Mới chỉ tô khung phải, Cũ chỉ tô khung trái, Cả hai tô cả hai khung; bộ đếm n / tổng đúng
+- [ ] Cả hai: ▲ ▼ / Enter đi lần lượt qua kết quả của hai khung, khung và NavBar cuộn tới đúng chỗ
+- [ ] Đổi mục khi đang có từ tìm: kết quả cập nhật ngay; từ không có thì báo Không tìm thấy
+- [ ] Giao diện tiếng Nhật: mục hiện 新規 / 旧 / 両方, chữ không bị cắt
+- Máy: build 0 lỗi; GroupO 6 PASS; chưa thử bằng chuột thật
