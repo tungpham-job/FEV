@@ -889,3 +889,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Tìm kiếm (Ctrl+F) vẫn thấy kết quả ở dòng đầu khung (không bị dòng dính che)
 - [ ] File không phải .bas/.frm/.cls (ví dụ .txt, .xlsx): không có dòng dính; tone Tối và giao diện tiếng Nhật hiển thị đúng
 - Máy: build 0 lỗi; GroupP 14 PASS; chưa thử bằng chuột thật
+
+## Checklist v1.66.1 (sửa dòng dính)
+- [ ] Chuyển tới mục tên có `< >` (Sheet ...<入力禁止>): không còn hộp thoại lỗi
+- [ ] Dòng dính chỉ hiện khi dòng đầu khung là thân hàm; ẩn ở dòng khai báo, End Sub, dòng trống ngoài hàm
+- [ ] Chữ trên dòng dính rõ nét, cùng font với khung code

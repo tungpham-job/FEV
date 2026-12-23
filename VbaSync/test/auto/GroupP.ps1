@@ -180,6 +180,10 @@ try {
     Scroll (RowOf '    x = 1' 0)
     Check 'T-P18' ($null -ne (Sticky 0)) 'top=dong dau than ham: hien'
 
+    # T-P19 ten muc co ky tu khong hop le cho duong dan (vi du <>): khong nem loi, tat dong dinh
+    $okName = $true; try { $null = Priv $form 'ApplyScopeOwner' @('[Sheet] Test<NG> · Gia tri') } catch { $okName = $false }
+    Check 'T-P19' ($okName) 'ApplyScopeOwner ten co < >: khong loi'
+
     # T-P14 file khong phai code VBA: tat dong dinh
     $view.SetScopeOwner('', '')
     Scroll $x20

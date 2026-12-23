@@ -1096,15 +1096,19 @@ Namespace Forms
 
         ''' <summary>Dòng dính tên Module/Sub của khung code: chỉ cho file code VBA (.bas Module, .frm UserForm, .cls Class); loại khác tắt.</summary>
         Private Sub ApplyScopeOwner(fileName As String)
+            ' Tên mục có thể chứa ký tự không hợp lệ cho đường dẫn (ví dụ "[Sheet] ...<入力禁止> · Giá trị"): không dùng System.IO.Path
+            Dim nm As String = If(fileName, "")
+            Dim dot As Integer = nm.LastIndexOf("."c)
             Dim kind As String = ""
-            Select Case IO.Path.GetExtension(If(fileName, "")).ToLowerInvariant()
-                Case ".bas" : kind = "Module"
-                Case ".frm" : kind = "UserForm"
-                Case ".cls" : kind = "Class"
-            End Select
-            _view.SetScopeOwner(If(kind.Length > 0, IO.Path.GetFileNameWithoutExtension(fileName), ""), kind)
+            If dot > 0 Then
+                Select Case nm.Substring(dot).ToLowerInvariant()
+                    Case ".bas" : kind = "Module"
+                    Case ".frm" : kind = "UserForm"
+                    Case ".cls" : kind = "Class"
+                End Select
+            End If
+            _view.SetScopeOwner(If(kind.Length > 0, nm.Substring(0, dot), ""), kind)
         End Sub
-
         Private Function EffectiveLang(fileName As String) As CodeLang
             Return If(_langPick.HasValue, _langPick.Value, CodeLexer.LangOf(fileName))
         End Function
