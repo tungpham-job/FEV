@@ -368,3 +368,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.73.1 rà tiếng Nhật: rút gọn label (比較画面, プレビューを直接開く, 全般, 差分前後の表示行数...), thống nhất 差分 / 箇所 / オブジェクト; thêm bản dịch thông báo lỗi Import, Word, Excel, BricsCAD, cập nhật phiên bản, xuất báo cáo; nội dung so sánh Word (thiết lập trang, đối tượng, định dạng chữ) và giá trị Khép kín của DWG hiện tiếng Nhật (chỉ đổi chữ hiển thị). Bản dịch do Claude soạn, chưa được người Nhật kiểm tra.
 
 - v1.73.2 Preview Word tiếng Nhật: nhãn vị trí đoạn Đn đổi thành 段n (cả chú thích bên dưới).
+
+- v1.73.3 Cài đặt tab Chung: tên nhóm in đậm chữ đen (Palette.Ink), nhãn trong nhóm không in đậm.

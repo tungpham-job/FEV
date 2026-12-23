@@ -17,3 +17,5 @@
 - v1.73.0: tab Chung chia 3 nhóm Ứng dụng / Dữ liệu và log / Compare. AppSettings.SkipCompareWhenPreview (mặc định True) = checkbox "Bỏ qua hiện Form Compare khi có Preview".
 
 - v1.73.1: `Loc.TWord` / `Loc.TWordSig` dịch phần mô tả của dòng DocxReader khi hiển thị (cửa sổ Compare, báo cáo, Preview), giữ nguyên chữ của tài liệu; thêm từ khóa mới vào DocxReader thì thêm vào đây.
+
+- v1.73.3 (tab Chung): tên nhóm đậm màu Ink, nhãn hàng không đậm.

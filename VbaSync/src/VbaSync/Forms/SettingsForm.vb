@@ -165,7 +165,7 @@ Namespace Forms
 
         ''' <summary>Tiêu đề nhóm của tab Chung, có một đường kẻ dưới tên nhóm; trong nhóm không có đường chia.</summary>
         Private Function AddGroup(y As Integer, title As String) As Integer
-            _pageGeneral.Controls.Add(NewLabel(title, 16, y + 2, Palette.BtnOutline, 9.75F, True))
+            _pageGeneral.Controls.Add(NewLabel(title, 16, y + 2, Palette.Ink, 9.75F, True))
             _pageGeneral.Controls.Add(New Panel() With {.Location = New Point(16, y + 22), .Size = New Size(664, 2), .BackColor = Palette.SelGlow})
             Return y + 26
         End Function
@@ -174,13 +174,13 @@ Namespace Forms
         Private Function AddRow(y As Integer, title As String, Optional height As Integer = 52, Optional wrap As Boolean = False) As Integer
             If wrap Then
                 ' Tiêu đề dài: tự xuống dòng trong khoảng trước cột điều khiển
-                Dim l As Label = NewLabel(title, 16, y + (height - 54) \ 2, Palette.Ink, 10.5F, True)
+                Dim l As Label = NewLabel(title, 16, y + (height - 54) \ 2, Palette.Ink, 10.5F, False)
                 l.AutoSize = False
                 l.Size = New Size(ControlX - 26, 54)
                 l.TextAlign = ContentAlignment.MiddleLeft
                 _pageGeneral.Controls.Add(l)
             Else
-                _pageGeneral.Controls.Add(NewLabel(title, 16, y + height \ 2 - 10, Palette.Ink, 10.5F, True))
+                _pageGeneral.Controls.Add(NewLabel(title, 16, y + height \ 2 - 10, Palette.Ink, 10.5F, False))
             End If
             Return y + height
         End Function

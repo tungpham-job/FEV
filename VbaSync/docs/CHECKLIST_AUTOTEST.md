@@ -427,3 +427,6 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.73.2
 - Build, không chạy thêm kiểm thử tự động.
+
+## v1.73.3
+- Build; dựng SettingsForm qua reflection và chụp ảnh.
