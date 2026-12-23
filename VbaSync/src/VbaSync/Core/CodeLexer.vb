@@ -104,7 +104,7 @@ Namespace Core
                 Case ".dcl" : Return CodeLang.Dcl
                 Case ".md", ".markdown" : Return CodeLang.Markdown
             End Select
-            If PlainExt.Contains(ext) Then Return CodeLang.None
+            If PlainExt.Contains(ext) OrElse ext = ".dwg" Then Return CodeLang.None
             Return CodeLang.Vba
         End Function
 

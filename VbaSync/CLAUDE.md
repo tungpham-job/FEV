@@ -35,6 +35,7 @@ VbaSync/
 - cad.md: đọc khi làm việc với `.dvb` và BricsCAD (`CadHost`, kết quả đã kiểm chứng).
 - compare.md: đọc khi sửa cửa sổ so sánh (`CompareForm`, `DiffView`), tab Compare, Find, Xuất HTML, thuật toán diff.
 - compare-options.md: đọc khi sửa Tùy chọn so sánh (đối tượng, mục Bỏ qua, dòng chú thích) của tab Compare.
+- compare-dwg.md: đọc khi sửa so sánh bản vẽ .dwg (`DwgCompare`, `DxfReader`, `CadHost.SaveAsDxf`).
 - syntax-highlight.md: đọc khi thêm/sửa tô màu cú pháp (`CodeLexer`, `VbaHighlighter`), file text mới (`.py .js ...`).
 - auto-update.md: đọc khi sửa `Check for Update` (`UpdateService`), quy ước tag/asset GitHub Releases, `build_release.bat`.
 - settings.md: đọc khi sửa Cài đặt, tone Sáng/Tối, ngôn ngữ Nhật (`Loc.vb`), Giao diện code.

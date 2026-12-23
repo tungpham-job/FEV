@@ -257,11 +257,11 @@ Namespace Forms
             If _fileA.Length = 0 AndAlso _fileB.Length > 0 Then kind = CompareService.KindOf(_fileB)
             If _fileA.Length = 0 AndAlso _fileB.Length = 0 Then kind = CompareKind.Excel
             _lblOpts.Text = _opts.Summary(kind)
-            _btnOpts.Enabled = Not _busy
+            _btnOpts.Enabled = Not _busy AndAlso kind <> CompareKind.Drawing
         End Sub
 
         Private Sub ShowOptionsDialog()
-            If _busy Then Return
+            If _busy OrElse DwgCompare.IsDrawing(_fileA) OrElse DwgCompare.IsDrawing(_fileB) Then Return
             Dim kind As CompareKind = If(_fileA.Length > 0, CompareService.KindOf(_fileA), If(_fileB.Length > 0, CompareService.KindOf(_fileB), CompareKind.Excel))
             Dim res As CompareOptions = CompareOptionsDialog.Ask(FindForm(), kind, _opts)
             If res Is Nothing Then Return
@@ -529,7 +529,7 @@ Namespace Forms
             SetCard(_cardA, _fileA, "A · Cũ")
             SetCard(_cardB, _fileB, "B · Mới")
             ' Thư mục hoặc file text: dòng là file; file Excel/CAD: dòng là component
-            Dim byFile As Boolean = CompareService.IsDir(_fileA) OrElse CompareService.IsText(_fileA)
+            Dim byFile As Boolean = CompareService.IsDir(_fileA) OrElse CompareService.IsText(_fileA) OrElse DwgCompare.IsDrawing(_fileA)
             _grid.Columns(1).HeaderText = Loc.T(If(byFile, "Tên file", "Tên component"))
             _grid.Invalidate()
             UpdateOptionsBar()
@@ -540,7 +540,7 @@ Namespace Forms
             If path.Length = 0 Then Return Palette.BtnBorder
             If CompareService.IsDir(path) Then Return Palette.Orange
             If CompareService.IsText(path) Then Return Palette.Violet
-            Return If(CompareService.IsCad(path), Palette.Cad, If(WordFiles.IsCompareWord(path), Palette.Word, Palette.Green))
+            Return If(CompareService.IsCad(path) OrElse DwgCompare.IsDrawing(path), Palette.Cad, If(WordFiles.IsCompareWord(path), Palette.Word, Palette.Green))
         End Function
 
         Private Shared Sub SetCard(card As CardPanel, path As String, side As String)
@@ -574,7 +574,7 @@ Namespace Forms
             _btnRun.Enabled = Not _busy AndAlso canPair
             ' Chưa đủ hai file: nút So sánh về tông xám (chữ vẫn đậm) như nút Export của tab Sync khi chưa có file
             _btnRun.Kind = If(canPair, ButtonKind.Dark, ButtonKind.Normal)
-            If _btnOpts IsNot Nothing Then _btnOpts.Enabled = Not _busy
+            If _btnOpts IsNot Nothing Then _btnOpts.Enabled = Not _busy AndAlso Not DwgCompare.IsDrawing(_fileA)
             Dim hasRows As Boolean = Not _busy AndAlso _items.Any(Function(x) x.Status <> CmpStatus.Same)
             _btnSelDiff.Enabled = hasRows
             _btnSelAll.Enabled = hasRows
@@ -656,7 +656,7 @@ Namespace Forms
         Private Shared Function KindLabel(path As String) As String
             If CompareService.IsDir(path) Then Return "[Thư mục]"
             If CompareService.IsText(path) Then Return "[Text]"
-            Return If(CompareService.IsCad(path), "[CAD]", If(WordFiles.IsCompareWord(path), "[Word]", "[Excel]"))
+            Return If(CompareService.IsCad(path) OrElse DwgCompare.IsDrawing(path), "[CAD]", If(WordFiles.IsCompareWord(path), "[Word]", "[Excel]"))
         End Function
 
         ''' <summary>Gần đây của tab Compare lưu theo cặp (File = A, Dir = B); các mục lẻ do bản cũ ghi từng file bị bỏ.</summary>
@@ -694,7 +694,7 @@ Namespace Forms
         Private Shared Function KindColorOf(path As String) As Color
             If CompareService.IsDir(path) Then Return Palette.Orange
             If CompareService.IsText(path) Then Return Palette.VioletText
-            Return If(CompareService.IsCad(path), Palette.Cad, If(WordFiles.IsCompareWord(path), Palette.Word, Palette.Green))
+            Return If(CompareService.IsCad(path) OrElse DwgCompare.IsDrawing(path), Palette.Cad, If(WordFiles.IsCompareWord(path), Palette.Word, Palette.Green))
         End Function
 
         ''' <summary>Tên hai bên; trùng tên thì thêm tên thư mục chứa để phân biệt.</summary>
@@ -734,7 +734,7 @@ Namespace Forms
         End Sub
         ''' <summary>Bộ lọc hộp thoại chọn file: tất cả loại hỗ trợ, file VBA, file text, mọi file.</summary>
         Private Shared Function FileFilter() As String
-            Const vba As String = "*.xlsm;*.xlam;*.xlsx;*.xls;*.docm;*.dotm;*.doc;*.docx;*.dotx;*.dvb"
+            Const vba As String = "*.xlsm;*.xlam;*.xlsx;*.xls;*.docm;*.dotm;*.doc;*.docx;*.dotx;*.dvb;*.dwg"
             Dim txt As String = CompareService.TextPattern()
             Return Loc.T("File hỗ trợ") & " (" & vba & ";" & txt & ")|" & vba & ";" & txt & "|" &
                    Loc.T("File VBA") & " (" & vba & ")|" & vba & "|" &
@@ -821,7 +821,7 @@ Namespace Forms
                     End If
                 Next
                 If Not CompareService.Compatible(items(0), items(1)) Then
-                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx/.xls), Word (.docm/.dotm/.doc/.docx/.dotx), .dvb, hoặc file text cùng đuôi", True)
+                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx/.xls), Word (.docm/.dotm/.doc/.docx/.dotx), .dvb, .dwg, hoặc file text cùng đuôi", True)
                     Return
                 End If
             End If
@@ -844,7 +844,7 @@ Namespace Forms
         Private Shared Function UnsupportedMessage(path As String) As String
             Dim wt As String = "", ws As String = ""
             If WordFiles.CompareReject(path, wt, ws) Then Return Loc.T(wt) & ". " & Loc.T(ws)
-            Return "Chỉ hỗ trợ file .xlsm, .xlam, .xlsx, .xls, .docm, .dotm, .doc, .docx, .dotx, .dvb và file text (txt, csv, bas, lsp, json...)"
+            Return "Chỉ hỗ trợ file .xlsm, .xlam, .xlsx, .xls, .docm, .dotm, .doc, .docx, .dotx, .dvb, .dwg và file text (txt, csv, bas, lsp, json...)"
         End Function
 
         Private Shared Function NormalizePath(p As String) As String
@@ -869,7 +869,7 @@ Namespace Forms
                     Return
                 End If
                 If other.Length > 0 AndAlso Not CompareService.Compatible(path, other) Then
-                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx/.xls), Word (.docm/.dotm/.doc/.docx/.dotx), .dvb, hoặc file text cùng đuôi", True)
+                    SetMessage("Hai file phải cùng loại: Excel (.xlsm/.xlam/.xlsx/.xls), Word (.docm/.dotm/.doc/.docx/.dotx), .dvb, .dwg, hoặc file text cùng đuôi", True)
                     Return
                 End If
             End If
@@ -1008,6 +1008,7 @@ Namespace Forms
 
         ' Cột Loại: nhóm lớn dùng chung Excel/Word, kèm loại con (bỏ phần lặp khi loại con đã mang tên nhóm)
         Private Shared Function TypeText(typeName As String) As String
+            If typeName = DwgCompare.TypeName Then Return Loc.T(typeName)
             Dim g As String = CompareGroups.GroupOf(typeName)
             If typeName.StartsWith(g, StringComparison.OrdinalIgnoreCase) OrElse typeName = XlsxReader.ObjectsType OrElse typeName = XlsxReader.OtherType Then Return Loc.T(typeName)
             Return Loc.T(g) & " · " & Loc.T(typeName)
@@ -1220,7 +1221,7 @@ Namespace Forms
             Dim shown As List(Of CompareItem) = _grid.Rows.Cast(Of DataGridViewRow)().
                 Select(Function(r) TryCast(r.Tag, CompareItem)).Where(Function(x) x IsNot Nothing).ToList()
             If shown.Count = 0 OrElse Not shown.Contains(_current) Then shown = _items
-            Using dlg As New CompareForm(shown, _current, _fileA, _fileB, Not CompareService.IsCad(_fileA))
+            Using dlg As New CompareForm(shown, _current, _fileA, _fileB, Not (CompareService.IsCad(_fileA) OrElse DwgCompare.IsDrawing(_fileA)))
                 Dim main As MainForm = TryCast(FindForm(), MainForm)
                 If main IsNot Nothing Then main.ShowDiffDialog(dlg) Else dlg.ShowDialog(FindForm())
             End Using

@@ -69,6 +69,28 @@ Namespace Hosts
             GC.Collect()
             GC.WaitForPendingFinalizers()
         End Sub
+        ''' <summary>Mở bản sao .dwg trong BricsCAD của phiên chung (BeginBatch), lưu ra DXF rồi đóng bản vẽ. dwgCopy phải là bản sao trong thư mục tạm.</summary>
+        Friend Shared Sub SaveAsDxf(dwgCopy As String, dxfPath As String, displayName As String)
+            Const Dxf2013 As Integer = 61
+            If _batchApp Is Nothing Then Throw New HostException("Chưa mở BricsCAD")
+            Dim doc As Object = Nothing
+            Try
+                doc = _batchApp.Documents.Open(dwgCopy, True)
+                doc.SaveAs(dxfPath, Dxf2013)
+            Catch ex As Exception
+                Throw New HostException("BricsCAD không đọc được bản vẽ " & displayName & ":" & vbCrLf & ex.Message)
+            Finally
+                If doc IsNot Nothing Then
+                    Try
+                        doc.Close(False)
+                    Catch ex As Exception
+                        Core.AppData.Log("CAD: could not close the temp drawing: " & ex.Message)
+                    End Try
+                    ExcelHost.ReleaseCom(doc)
+                End If
+            End Try
+        End Sub
+
         Public ReadOnly Property LastCompile As CompileResult Implements IVbaHost.LastCompile
 
         ''' <summary>Tiến trình BricsCAD để canh hộp thoại lỗi compile. 0 nếu không xác định được.</summary>

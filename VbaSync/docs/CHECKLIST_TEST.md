@@ -909,6 +909,14 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Đổi sang tiếng Việt/tone Tối, bấm Khôi phục mặc định: về tiếng Nhật + tone Sáng, giống lần mở máy mới
 - [ ] Người dùng đã lưu tiếng Việt: mở lại vẫn tiếng Việt
 
+## Checklist v1.68.0 (so sánh .dwg, làm trên bản sao)
+- [ ] Tab Compare: chọn / kéo thả hai file .dwg, So sánh; nhấp đôi dòng mở cửa sổ so sánh, nội dung khác đúng với bản vẽ
+- [ ] Hai thư mục .dwg: danh sách Khác nhau / Chỉ A / Chỉ B đúng, Xuất HTML mở được
+- [ ] Cặp cũ/mới thật sửa trên bản cũ: số Sửa/Thêm/Xóa đúng
+- [ ] Cặp do tool vẽ lại thật: kiểm tra ghép nhầm hoặc báo Thêm/Xóa sai, gửi lại mẫu
+- [ ] BricsCAD đang mở sẵn bản vẽ khác: không bị đóng hay sửa; chưa mở: không còn tiến trình bricscad sau khi so
+- [ ] Tiếng Nhật
+
 ## Checklist v1.67.3 (căn lề Sync / Compare)
 - [ ] Sync mode và Compare mode: chữ tiêu đề, cạnh trái thẻ trái, cạnh trái danh sách thẳng một đường dọc
 - [ ] Cạnh phải thẻ phải, cạnh phải danh sách, cạnh phải nút Cài đặt thẳng một đường dọc

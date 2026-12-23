@@ -371,7 +371,7 @@ Namespace Forms
         Private Function IgnoreOptions() As DiffOptions
             ' Cửa sổ mở từ tab Compare dùng Tùy chọn so sánh (kiểu chú thích theo file đang xem)
             If _twoFile Then
-                If _list.Count = 0 OrElse CompareService.IsWorkbookPart(Current.TypeName) Then Return New DiffOptions()
+                If _list.Count = 0 OrElse CompareService.IsWorkbookPart(Current.TypeName) OrElse Current.TypeName = DwgCompare.TypeName Then Return New DiffOptions()
                 Return CompareOptions.FromSettings().Diff().ForFile(Current.Name)
             End If
             Return New DiffOptions With {.IgnoreSpace = _chkSpace.Checked, .IgnoreCase = _chkCase.Checked, .IgnoreBlank = _chkBlank.Checked}
@@ -930,7 +930,7 @@ Namespace Forms
             UpdateNavState()
             UpdateHunkInfo()
             SetMessage(en.Name & If(it.Status = CmpStatus.OnlyA, " · Chỉ có ở A", If(it.Status = CmpStatus.OnlyB, " · Chỉ có ở B", "")) &
-                       If(IgnoreNote(res).Length > 0, " · " & IgnoreNote(res), "") & If(it.Note.Length > 0, " · " & it.Note, ""), it.Note.Length > 0)
+                       If(IgnoreNote(res).Length > 0, " · " & IgnoreNote(res), "") & If(it.Note.Length > 0, " · " & it.Note, ""), it.Note.Length > 0 AndAlso it.TypeName <> DwgCompare.TypeName)
         End Sub
 
         Private Sub UpdateNavState()

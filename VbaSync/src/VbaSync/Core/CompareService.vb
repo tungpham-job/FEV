@@ -53,6 +53,7 @@ Namespace Core
         Public Shared Function KindOf(path As String) As CompareKind
             If path.Length = 0 OrElse IsDir(path) OrElse IsText(path) Then Return CompareKind.Text
             If IsCad(path) Then Return CompareKind.Cad
+            If DwgCompare.IsDrawing(path) Then Return CompareKind.Drawing
             Return If(WordFiles.IsCompareWord(path), CompareKind.Word, CompareKind.Excel)
         End Function
 
@@ -154,7 +155,7 @@ Namespace Core
             Dim res As New FolderScan()
             Try
                 For Each f As String In Directory.EnumerateFiles(dir)
-                    If IsText(f) AndAlso Not IO.Path.GetFileName(f).StartsWith(".", StringComparison.Ordinal) Then res.Files.Add(f)
+                    If (IsText(f) OrElse DwgCompare.IsDrawing(f)) AndAlso Not IO.Path.GetFileName(f).StartsWith(".", StringComparison.Ordinal) Then res.Files.Add(f)
                 Next
                 res.Files.Sort(StringComparer.OrdinalIgnoreCase)
                 For Each d As String In Directory.EnumerateDirectories(dir)
@@ -182,7 +183,7 @@ Namespace Core
         End Function
 
         Public Shared Function IsSupported(path As String) As Boolean
-            Return IsVbaFile(path) OrElse IsText(path)
+            Return IsVbaFile(path) OrElse IsText(path) OrElse DwgCompare.IsDrawing(path)
         End Function
 
         ''' <summary>Hai file so sánh được với nhau: cùng Excel, cùng CAD, hoặc file text cùng đuôi.</summary>
@@ -216,8 +217,14 @@ Namespace Core
                                    Optional openPasswordProvider As Func(Of String, Integer, String) = Nothing,
                                    Optional opts As CompareOptions = Nothing) As List(Of CompareItem)
             If opts Is Nothing Then opts = CompareOptions.Defaults()
-            If IsDir(fileA) AndAlso IsDir(fileB) Then Return RunFolders(fileA, fileB, opts)
+            If IsDir(fileA) AndAlso IsDir(fileB) Then Return RunFolders(fileA, fileB, opts, progress)
             If IsText(fileA) AndAlso IsText(fileB) Then Return RunText(fileA, fileB, opts)
+            If DwgCompare.IsDrawing(fileA) AndAlso DwgCompare.IsDrawing(fileB) Then
+                Dim na As String = IO.Path.GetFileName(fileA)
+                Dim nb As String = IO.Path.GetFileName(fileB)
+                Dim one As String = If(String.Equals(na, nb, StringComparison.OrdinalIgnoreCase), na, na & " ⇄ " & nb)
+                Return DwgCompare.Run(New List(Of Tuple(Of String, String, String)) From {Tuple.Create(one, fileA, fileB)}, progress)
+            End If
             Dim plan As Boolean() = ProgressPlan(fileA, fileB, opts)
             If Not (plan(0) OrElse plan(1) OrElse plan(2)) Then
                 Throw New HostException("Không có đối tượng nào áp dụng cho loại file này (file không có VBA), hãy chọn Nội dung, Định dạng và bố cục hoặc Đối tượng trong Tùy chọn so sánh")
@@ -317,6 +324,7 @@ Namespace Core
         Public Shared Function ProgressPlan(fileA As String, fileB As String, Optional opts As CompareOptions = Nothing) As Boolean()
             If IsDir(fileA) AndAlso IsDir(fileB) Then Return Nothing
             If IsText(fileA) AndAlso IsText(fileB) Then Return Nothing
+            If DwgCompare.IsDrawing(fileA) OrElse DwgCompare.IsDrawing(fileB) Then Return Nothing
             If opts Is Nothing Then opts = CompareOptions.Defaults()
             Dim needVba As Boolean = opts.Code OrElse opts.Layout
             Return New Boolean() {HasVba(fileA) AndAlso needVba, HasVba(fileB) AndAlso needVba, IsExcelFile(fileA) AndAlso IsExcelFile(fileB) AndAlso opts.Workbook OrElse WordFiles.IsCompareWord(fileA) AndAlso WordFiles.IsCompareWord(fileB) AndAlso opts.AnyDoc}
@@ -460,7 +468,7 @@ Namespace Core
         End Sub
 
         ''' <summary>So sánh hai thư mục code theo tên file (cấp trên cùng, file text), không mở Excel/CAD.</summary>
-        Private Shared Function RunFolders(dirA As String, dirB As String, opts As CompareOptions) As List(Of CompareItem)
+        Private Shared Function RunFolders(dirA As String, dirB As String, opts As CompareOptions, progress As Action(Of String)) As List(Of CompareItem)
             Dim fa As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
             Dim fb As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
             Dim names As New List(Of String)()
@@ -475,11 +483,29 @@ Namespace Core
             Next
             names.Sort(StringComparer.OrdinalIgnoreCase)
             Dim result As New List(Of CompareItem)()
+            ' Bản vẽ: đọc gộp một lần (CAD chỉ mở một lần), rồi đặt lại đúng thứ tự tên
+            Dim drawings As New Dictionary(Of String, CompareItem)(StringComparer.OrdinalIgnoreCase)
+            Dim jobs As New List(Of Tuple(Of String, String, String))()
+            For Each n As String In names.Where(Function(x) DwgCompare.IsDrawing(x))
+                Dim pa As String = Nothing
+                Dim pb As String = Nothing
+                fa.TryGetValue(n, pa)
+                fb.TryGetValue(n, pb)
+                jobs.Add(Tuple.Create(n, pa, pb))
+            Next
+            For Each it As CompareItem In DwgCompare.Run(jobs, progress)
+                drawings(it.Name) = it
+            Next
             For Each n As String In names
                 Dim pa As String = Nothing
                 Dim pb As String = Nothing
                 Dim hasA As Boolean = fa.TryGetValue(n, pa)
                 Dim hasB As Boolean = fb.TryGetValue(n, pb)
+                Dim drawing As CompareItem = Nothing
+                If drawings.TryGetValue(n, drawing) Then
+                    result.Add(drawing)
+                    Continue For
+                End If
                 Dim ta As String = If(hasA, Normalizer.ReadNormalized(pa), "")
                 Dim tb As String = If(hasB, Normalizer.ReadNormalized(pb), "")
                 Dim item As New CompareItem With {

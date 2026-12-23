@@ -6,6 +6,8 @@
         Cad
         Text
         Word
+        ''' <summary>Bản vẽ .dwg: chưa có tùy chọn riêng (so mọi đối tượng model space, sai số 0.01).</summary>
+        Drawing
     End Enum
 
     ''' <summary>Tùy chọn so sánh của tab Compare: đối tượng so sánh (Code, Giao diện, Workbook) và các mục Bỏ qua. Lưu trong settings.json.</summary>
@@ -120,6 +122,7 @@
         End Function
 
         Public Function Summary(kind As CompareKind) As String
+            If kind = CompareKind.Drawing Then Return Loc.T("Đối tượng") & ": " & Loc.T("Block, thuộc tính, chữ, kích thước, hình trong model space") & "   |   " & Loc.T("Bỏ qua") & ": " & Loc.T("sai số dưới 0.01, khoảng trắng đầu/cuối chữ")
             Dim parts As New List(Of String)()
             Dim targets As New List(Of String)()
             If kind <> CompareKind.Text Then

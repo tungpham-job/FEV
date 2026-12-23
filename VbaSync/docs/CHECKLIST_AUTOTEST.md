@@ -404,3 +404,5 @@ Chạy: `powershell -STA -NoProfile -ExecutionPolicy Bypass -File test\auto\Grou
 Nhóm P bổ sung (v1.66.2): T-P19 tên mục có < > không lỗi; T-P20 .txt + VBA bật (tên file, không nhãn); T-P21 .txt + Python tắt; T-P22 mục dữ liệu tắt. Tổng 22 ca, PASS.
 
 Nhóm O bổ sung (v1.67.0): T-O07 thiết lập mới == sau ResetAll (Light/ja và các giá trị số). Tổng 7 ca PASS.
+
+Nhóm Q (v1.68.0, so sánh .dwg, `GroupQ.ps1` cần BricsCAD, `GroupQ_ui.ps1` vẽ cửa sổ offscreen): thư mục A/B trên bản sao ra OnlyA, OnlyB, Giống, Khác nhau (Sửa 2, thêm 1, xóa 1, ghép 64 handle), bản vẽ lại giả lập ra Giống; không sót BricsCAD; cửa sổ so sánh và báo cáo HTML hiện được dòng bản vẽ. Chưa thử cặp cũ/mới thật.

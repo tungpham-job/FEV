@@ -160,11 +160,11 @@ Namespace Core
                         subtitle = Loc.T(ws)
                         Return Loc.T(wt)
                     End If
-                    subtitle = Loc.T("Hỗ trợ .xlsm, .xlam, .xlsx, .xls, .docm, .dotm, .doc, .docx, .dotx, .dvb và file text")
+                    subtitle = Loc.T("Hỗ trợ .xlsm, .xlam, .xlsx, .xls, .docm, .dotm, .doc, .docx, .dotx, .dvb, .dwg và file text")
                     Return UnsupportedTitle(p)
                 End If
                 If other.Length > 0 AndAlso Not CompareService.Compatible(p, other) Then
-                    subtitle = Loc.T("Excel, Word, .dvb hoặc file text cùng đuôi")
+                    subtitle = Loc.T("Excel, Word, .dvb, .dwg hoặc file text cùng đuôi")
                     Return Loc.T("Hai file phải cùng loại")
                 End If
             End If
@@ -175,7 +175,7 @@ Namespace Core
             ' Cùng bảng màu loại file với thẻ File ở tab Compare: thư mục cam, text tím, CAD xanh ngọc, Word xanh dương, Excel xanh lục
             If CompareService.IsDir(p) Then Return Palette.Orange
             If CompareService.IsText(p) Then Return Palette.Violet
-            If CompareService.IsCad(p) Then Return Palette.Cad
+            If CompareService.IsCad(p) OrElse DwgCompare.IsDrawing(p) Then Return Palette.Cad
             Return If(WordFiles.IsCompareWord(p), Palette.Word, Palette.Green)
         End Function
 
@@ -213,14 +213,14 @@ Namespace Core
                                 sub2 = Loc.T(ws)
                             Else
                                 err = UnsupportedTitle(p)
-                                sub2 = Loc.T("Hỗ trợ .xlsm, .xlam, .xlsx, .xls, .docm, .dotm, .doc, .docx, .dotx, .dvb và file text")
+                                sub2 = Loc.T("Hỗ trợ .xlsm, .xlam, .xlsx, .xls, .docm, .dotm, .doc, .docx, .dotx, .dvb, .dwg và file text")
                             End If
                             Exit For
                         End If
                     Next
                     If err Is Nothing AndAlso Not CompareService.IsDir(paths(0)) AndAlso Not CompareService.Compatible(paths(0), paths(1)) Then
                         err = Loc.T("Hai file phải cùng loại")
-                        sub2 = Loc.T("Excel, Word, .dvb hoặc file text cùng đuôi")
+                        sub2 = Loc.T("Excel, Word, .dvb, .dwg hoặc file text cùng đuôi")
                     End If
                 End If
                 If err IsNot Nothing Then Return BadZones(plan, err, sub2)
