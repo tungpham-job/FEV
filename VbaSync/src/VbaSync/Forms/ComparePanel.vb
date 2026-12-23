@@ -193,6 +193,9 @@ Namespace Forms
             AddHandler mid.Resize, Sub() place()
             place()
 
+            ' Cạnh ngoài của hai thẻ sát lề (margin 0) để thẳng hàng với danh sách; cạnh trong giữ 3 như cũ
+            _cardA.Margin = New Padding(0, 3, 3, 3)
+            _cardB.Margin = New Padding(3, 3, 0, 3)
             t.Controls.Add(_cardA, 0, 0)
             t.Controls.Add(mid, 1, 0)
             t.Controls.Add(_cardB, 2, 0)

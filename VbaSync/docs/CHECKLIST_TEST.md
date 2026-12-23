@@ -909,6 +909,11 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Đổi sang tiếng Việt/tone Tối, bấm Khôi phục mặc định: về tiếng Nhật + tone Sáng, giống lần mở máy mới
 - [ ] Người dùng đã lưu tiếng Việt: mở lại vẫn tiếng Việt
 
+## Checklist v1.67.3 (căn lề Sync / Compare)
+- [ ] Sync mode và Compare mode: chữ tiêu đề, cạnh trái thẻ trái, cạnh trái danh sách thẳng một đường dọc
+- [ ] Cạnh phải thẻ phải, cạnh phải danh sách, cạnh phải nút Cài đặt thẳng một đường dọc
+- [ ] Thử tiếng Nhật, tone Tối, phóng to cửa sổ, DPI 125% / 150%
+
 ## Checklist v1.67.2 (Icon)
 - [ ] Icon VbaSync ở Start menu, thanh tác vụ, Explorer (icon trung bình/lớn): bốn góc bo mịn, không bậc thang (nếu còn cũ thì ghim lại shortcut hoặc xóa cache icon)
 - [ ] Tone Sáng và Tối của Windows đều nhìn ổn

@@ -186,7 +186,8 @@ Namespace Forms
             AddHandler _comparePanel.BusyChanged, Sub(b) SetHeaderEnabled(Not b)
             AddHandler _comparePanel.StateChanged, Sub() UpdateCleanButton()
 
-            Dim content As New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
+            ' Margin 0 (mặc định 3) để danh sách, thẻ... thẳng hàng với tiêu đề và nút Cài đặt (lề 22 của form)
+            Dim content As New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent, .Margin = New Padding(0)}
             content.Controls.Add(_syncPanel)
             content.Controls.Add(_comparePanel)
             top.Controls.Add(content, 0, 1)
@@ -255,7 +256,20 @@ Namespace Forms
             Next
 
             _lblTitle = NewLabel("Đồng bộ code VBA", Palette.Ink, 13.5F, True)
-            t.Controls.Add(_lblTitle, 0, 0)
+            ' Label chừa khoảng trống bên trái chữ (~4px ở cỡ 13.5, do TextRenderer). TableLayoutPanel không nhận margin âm
+            ' nên bọc label trong Panel và lùi label 4px sang trái để nét chữ thẳng với cạnh trái danh sách
+            Const titleLead As Integer = 4
+            Dim titleHost As New Panel() With {.BackColor = Color.Transparent, .Margin = New Padding(0), .Anchor = AnchorStyles.Left}
+            Dim fitTitle As Action =
+                Sub()
+                    titleHost.Size = New Size(Math.Max(1, _lblTitle.Width - titleLead), _lblTitle.Height)
+                    _lblTitle.Location = New Point(-titleLead, 0)
+                End Sub
+            titleHost.Controls.Add(_lblTitle)
+            _lblTitle.Anchor = AnchorStyles.None
+            AddHandler _lblTitle.SizeChanged, Sub() fitTitle()
+            fitTitle()
+            t.Controls.Add(titleHost, 0, 0)
 
             _modeTabs = New SegmentedTabs({"Sync  mode", "Compare  mode"}, 165) With {.Anchor = AnchorStyles.Right}
 
@@ -361,6 +375,9 @@ Namespace Forms
             AddHandler mid.Resize, Sub() centerButtons()
             centerButtons()
 
+            ' Cạnh ngoài của hai thẻ sát lề (margin 0) để thẳng hàng với danh sách; cạnh trong giữ 3 như cũ
+            _cardFile.Margin = New Padding(0, 3, 3, 3)
+            _cardDir.Margin = New Padding(3, 3, 0, 3)
             t.Controls.Add(_cardFile, 0, 0)
             t.Controls.Add(mid, 1, 0)
             t.Controls.Add(_cardDir, 2, 0)
