@@ -270,7 +270,7 @@ Namespace Core
 
         Public Sub ResetAll()
             Theme = "Light"
-            Language = "vi"
+            Language = "ja"
             BackupKeep = 10
             RecentKeep = 10
             LogKeepDays = 30

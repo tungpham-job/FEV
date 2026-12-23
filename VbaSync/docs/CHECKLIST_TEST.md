@@ -871,3 +871,9 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Đổi mục khi đang có từ tìm: kết quả cập nhật ngay; từ không có thì báo Không tìm thấy
 - [ ] Giao diện tiếng Nhật: mục hiện 新規 / 旧 / 両方, chữ không bị cắt
 - Máy: build 0 lỗi; GroupO 6 PASS; chưa thử bằng chuột thật
+
+## Checklist v1.65.1 (Khôi phục mặc định: Nhật + Sáng)
+- [ ] Đang Tiếng Việt, tone Tối: Cài đặt, Khôi phục mặc định, Có: nút Tiếng Nhật và tone Sáng được chọn
+- [ ] Lưu: app hỏi khởi động lại, mở lại thì giao diện tiếng Nhật, tone Sáng
+- [ ] Hủy (không Lưu): ngôn ngữ và tone giữ nguyên
+- Máy: build 0 lỗi; ResetAll cho ja + Light (reflection); chưa thử bằng chuột thật

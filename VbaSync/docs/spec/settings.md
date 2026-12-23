@@ -12,3 +12,4 @@
 - v1.28.0: `Loc.EntryNames` dịch nhãn cuối tên mục Excel ("· Giá trị/Định dạng/Đối tượng"); RoundButton không được `Loc.Apply` dịch, phải gọi `Loc.T` khi tạo nút. Nội dung dòng do XlsxReader sinh (Cột, Hàng, Ô gộp...) chưa dịch.
 - v1.29.0: `Loc.TData` dịch nội dung dòng XlsxReader khi hiển thị (bảng tiền tố/từ khóa trong Loc.vb); thêm từ khóa mới vào XlsxReader thì thêm vào bảng này.
 - Khôi phục mặc định (v1.64.0): ngoài cài đặt, còn xóa vị trí/kích thước đã nhớ của cửa sổ chính, Compare, Preview và bỏ phóng to; sau Lưu đặt lại luôn các cửa sổ đang mở (SettingsForm.ResetOpenWindows, cỡ trong DefaultClientSize). Chưa kiểm chứng trên cửa sổ đang mở bằng chuột thật.
+- Khôi phục mặc định (v1.65.1): ngôn ngữ về Tiếng Nhật, tone về Sáng. Lần chạy đầu khi chưa có settings.json vẫn dùng Tiếng Việt (AppSettings.Language mặc định i); muốn đổi cả giá trị này cần quyết định riêng.
