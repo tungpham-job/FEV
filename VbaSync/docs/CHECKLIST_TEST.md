@@ -894,3 +894,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Chuyển tới mục tên có `< >` (Sheet ...<入力禁止>): không còn hộp thoại lỗi
 - [ ] Dòng dính chỉ hiện khi dòng đầu khung là thân hàm; ẩn ở dòng khai báo, End Sub, dòng trống ngoài hàm
 - [ ] Chữ trên dòng dính rõ nét, cùng font với khung code
+
+## Checklist v1.66.2 (dòng dính theo ngôn ngữ chọn)
+- [ ] So sánh file `.txt` chứa code VBA, chọn VBA ở ô giao diện code: có dòng dính `tên file › Sub ...`, không có nhãn loại; chọn Tự động / Văn bản thường / Python: dòng dính tắt
+- [ ] File `.bas/.frm/.cls` ở Tự động: vẫn có nhãn Module/UserForm/Class
+- [ ] Mục dữ liệu ([Sheet] ... · Giá trị, Định dạng, Đối tượng): không có dòng dính, không lỗi

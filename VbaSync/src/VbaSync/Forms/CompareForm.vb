@@ -878,7 +878,7 @@ Namespace Forms
             _view.Language = EffectiveLang(en.Name)
             _view.PreviewEnabled = IsPreviewType(en.TypeName)
             UpdateLangLabel(en.Name)
-            ApplyScopeOwner(en.Name)
+            ApplyScopeOwner(en.Name, en.TypeName)
             _view.SetResult(res)
             UpdatePreviewButton()
             _legMod.Count = res.ModifiedCount
@@ -916,7 +916,7 @@ Namespace Forms
             _view.PreviewEnabled = IsPreviewType(en.TypeName)
             UpdateLangLabel(en.Name)
             _dropLang.Visible = Not IsDataType(en.TypeName)
-            ApplyScopeOwner(en.Name)
+            ApplyScopeOwner(en.Name, en.TypeName)
             _view.SetResult(res)
             UpdatePreviewButton()
             _legMod.Count = res.ModifiedCount
@@ -1094,8 +1094,15 @@ Namespace Forms
             Return Nothing
         End Function
 
-        ''' <summary>Dòng dính tên Module/Sub của khung code: chỉ cho file code VBA (.bas Module, .frm UserForm, .cls Class); loại khác tắt.</summary>
-        Private Sub ApplyScopeOwner(fileName As String)
+        ''' <summary>
+        ''' Dòng dính tên Module/Sub của khung code: bật theo ngôn ngữ đang chọn (DiffView chỉ dựng khi là VBA), không theo đuôi file.
+        ''' .bas / .frm / .cls có nhãn Module / UserForm / Class; file khác (ví dụ .txt) dùng tên file bỏ đuôi, không nhãn. Mục dữ liệu (Sheet, ô, định dạng...) luôn tắt.
+        ''' </summary>
+        Private Sub ApplyScopeOwner(fileName As String, typeName As String)
+            If IsDataType(typeName) Then
+                _view.SetScopeOwner("", "")
+                Return
+            End If
             ' Tên mục có thể chứa ký tự không hợp lệ cho đường dẫn (ví dụ "[Sheet] ...<入力禁止> · Giá trị"): không dùng System.IO.Path
             Dim nm As String = If(fileName, "")
             Dim dot As Integer = nm.LastIndexOf("."c)
@@ -1106,8 +1113,9 @@ Namespace Forms
                     Case ".frm" : kind = "UserForm"
                     Case ".cls" : kind = "Class"
                 End Select
+                nm = nm.Substring(0, dot)
             End If
-            _view.SetScopeOwner(If(kind.Length > 0, nm.Substring(0, dot), ""), kind)
+            _view.SetScopeOwner(nm, kind)
         End Sub
         Private Function EffectiveLang(fileName As String) As CodeLang
             Return If(_langPick.HasValue, _langPick.Value, CodeLexer.LangOf(fileName))
@@ -1163,6 +1171,7 @@ Namespace Forms
         Private Sub ApplyLanguage(lang As CodeLang?)
             _langPick = lang
             Dim en As FileEntry = Current
+            ApplyScopeOwner(en.Name, en.TypeName)
             _view.SetLanguage(EffectiveLang(en.Name))
             UpdateLangLabel(en.Name)
         End Sub

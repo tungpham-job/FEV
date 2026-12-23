@@ -400,3 +400,5 @@ Chạy: `powershell -STA -NoProfile -ExecutionPolicy Bypass -File test\auto\Grou
 | T-P12 | Giữ chuột kéo lại trái: cuộn về 0 | PASS |
 | T-P13 | Nhấp đúp chọn tên hàm | PASS |
 | T-P14 | File không phải VBA: tắt | PASS |
+
+Nhóm P bổ sung (v1.66.2): T-P19 tên mục có < > không lỗi; T-P20 .txt + VBA bật (tên file, không nhãn); T-P21 .txt + Python tắt; T-P22 mục dữ liệu tắt. Tổng 22 ca, PASS.
