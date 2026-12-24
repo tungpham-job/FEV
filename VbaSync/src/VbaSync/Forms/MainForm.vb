@@ -232,7 +232,7 @@ Namespace Forms
             _comparePanel.Visible = compare
             _modeTabs.SelectedIndex = If(compare, 1, 0)
             If compare Then
-                _lblTitle.Text = Loc.T("So sánh code VBA")
+                _lblTitle.Text = Loc.T("So sánh file")
             Else
                 ApplyKind()
             End If

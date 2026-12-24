@@ -451,3 +451,6 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.73.10
 - Build; chụp tab Giao diện code (tiếng Việt, tiếng Nhật) qua reflection. Chưa bấm thử các nút, chưa xem tone Tối.
+
+## v1.73.11
+- Chỉ build; không chụp ảnh.

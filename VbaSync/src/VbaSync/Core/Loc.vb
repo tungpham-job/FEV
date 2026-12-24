@@ -321,7 +321,7 @@ Namespace Core
             Add("Đồng bộ code VBA", "VBAコード同期")
             Add("File VBA (*.xlsm;*.xlam;*.dvb)|*.xlsm;*.xlam;*.dvb|File Excel có VBA (*.xlsm;*.xlam)|*.xlsm;*.xlam|File VBA của CAD (*.dvb)|*.dvb|Tất cả file|*.*", "VBAファイル (*.xlsm;*.xlam;*.dvb)|*.xlsm;*.xlam;*.dvb|VBA付きExcelファイル (*.xlsm;*.xlam)|*.xlsm;*.xlam|CADのVBAファイル (*.dvb)|*.dvb|すべてのファイル|*.*")
             Add("Chỉ hỗ trợ file .xlsm, .xlam và .dvb", ".xlsm、.xlam、.dvb のみ対応しています")
-            Add("So sánh code VBA", "VBAコード比較")
+            Add("So sánh file", "ファイル比較")
             Add("File A · Cũ", "ファイルA · 旧")
             Add("File B · Mới", "ファイルB · 新")
             Add("A · Cũ", "A · 旧")

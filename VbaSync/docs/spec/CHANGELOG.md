@@ -384,3 +384,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.73.9 Thống nhất font giao diện (Arial / Yu Gothic UI theo ngôn ngữ): mọi tooltip (cả tiếng Nhật), danh sách file trong hộp thoại file thừa, phần chữ ngoài code của báo cáo HTML. Giữ font code cho cửa sổ code, lưới ô Excel; font tài liệu cho Preview Word/UserForm/DWG; font ký hiệu cho icon.
 
 - v1.73.10 Cài đặt, tab Giao diện code: chia 2 nhóm "Bộ màu và font", "Thành phần của code" giống kiểu tab Chung (phương án A2, nhóm dưới dịch xuống 16 px).
+
+- v1.73.11 Màn hình chính, chế độ Compare: tiêu đề "So sánh code VBA" đổi thành "So sánh file" (ファイル比較).

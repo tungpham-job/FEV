@@ -1003,3 +1003,6 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 ## v1.73.10
 - [ ] Cài đặt, tab Giao diện code: 2 nhóm có tiêu đề và đường kẻ; không chồng chữ, không cắt nút (tiếng Việt, tiếng Nhật, tone Tối).
 - [ ] Chọn bộ màu, font, cỡ chữ, màu, đậm/nghiêng, Đặt lại, Xuất, Nhập vẫn chạy.
+
+## v1.73.11
+- [ ] Chế độ Compare: tiêu đề "So sánh file" / "ファイル比較"; về chế độ Sync tiêu đề như cũ.
