@@ -1025,3 +1025,11 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] DWG: đổi blockname (ví dụ QH_VT2_R-a → -b): một dòng Sửa, Thành phần "Tên block", đủ tên cũ và mới.
 - [ ] Đánh dấu "Khác biệt tên block": không còn tính là khác; đổi thuộc tính vẫn hiện. Đóng mở lại app, ô giữ trạng thái.
 - [ ] Hộp thoại tiếng Nhật; block động (dynamic block) không bị báo đổi tên nhầm.
+
+## v1.73.16
+- [ ] Preview DWG: danh sách bên trái ghi "Khối / Đối tượng" (tiếng Nhật: cùng từ với cột Đối tượng ở bảng dưới).
+
+## v1.73.17
+- [ ] So hai thư mục chỉ có .dwg: bốn cột nhóm và ghi chú ký hiệu hiện đúng; số khớp với Preview. Bản giống nhau hiện "–".
+- [ ] So thư mục lẫn file text, hoặc file Excel/Word: vẫn là cột Dòng A/B, không có ghi chú.
+- [ ] Bấm tiêu đề cột nhóm để sắp xếp; cửa sổ thu nhỏ; tone Tối; tiếng Nhật.

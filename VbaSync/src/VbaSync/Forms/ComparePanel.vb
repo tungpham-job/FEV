@@ -16,7 +16,13 @@ Namespace Forms
         Private Const EM_SETCUEBANNER As Integer = &H1501
         Private Shared ReadOnly MsgRed As Color = Palette.MsgRed
         Private Shared ReadOnly MsgGreen As Color = Palette.MsgGreen
-        Private ReadOnly _columnWeights As Single() = {7.0F, 26.0F, 22.0F, 16.0F, 14.0F, 14.0F}
+        Private ReadOnly _columnWeights As Single() = {7.0F, 26.0F, 22.0F, 16.0F, 14.0F, 14.0F, 1.0F, 1.0F, 1.0F, 1.0F}
+        ' Danh sách toàn bản vẽ .dwg: ẩn Dòng A/B, hiện số chỗ khác theo nhóm đối tượng
+        Private ReadOnly _dwgWeights As Single() = {7.0F, 24.0F, 14.0F, 15.0F, 1.0F, 1.0F, 15.0F, 15.0F, 15.0F, 15.0F}
+        Private Const FirstGroupColumn As Integer = 6
+        Private Shared ReadOnly DwgGroups As String() = {"Block", "Chữ", "Kích thước", "Hình học"}
+        Private ReadOnly _legend As New FlowLayoutPanel()
+        Private _dwgColumns As Boolean
 
         ''' <summary>Danh sách Gần đây riêng của tab Compare (recent_compare.json), không dính với tab Sync.</summary>
         Private ReadOnly _recent As RecentList = LoadRecent()
@@ -301,8 +307,14 @@ Namespace Forms
 
         ''' <summary>Hàng nút chọn dòng để Xuất HTML (cùng kiểu hàng nút của tab Sync).</summary>
         Private Function BuildToolbar() As Control
-            Dim t As TableLayoutPanel = NewTable(3)
+            Dim t As TableLayoutPanel = NewTable(4)
+            For i As Integer = 0 To 2
+                t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+            Next
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
             t.Margin = New Padding(0, 0, 0, 14)
+            BuildLegend()
+            t.Controls.Add(_legend, 3, 0)
             _btnSelDiff = NewButton("Chọn file khác nhau")
             _btnSelAll = NewButton("Chọn tất cả")
             _btnSelNone = NewButton("Bỏ chọn")
@@ -316,6 +328,99 @@ Namespace Forms
             AddHandler _btnSelNone.Click, Sub() ApplyCheck(Function(it) False)
             Return t
         End Function
+
+        ''' <summary>Ghi chú ký hiệu ở góc trên bên phải danh sách, chỉ hiện với bản vẽ .dwg.</summary>
+        Private Sub BuildLegend()
+            _legend.AutoSize = True
+            _legend.AutoSizeMode = AutoSizeMode.GrowAndShrink
+            _legend.WrapContents = False
+            _legend.BackColor = Color.Transparent
+            _legend.Margin = New Padding(0)
+            _legend.Anchor = AnchorStyles.Right
+            _legend.Visible = False
+            Dim items As LegendItem() = {
+                New LegendItem(DiffColors.IconMod, DiffColors.ModBack, DiffColors.ModIcon, "Đã sửa"),
+                New LegendItem(DiffColors.IconAdd, DiffColors.AddBack, DiffColors.AddIcon, "Thêm"),
+                New LegendItem(DiffColors.IconDel, DiffColors.DelBack, DiffColors.DelIcon, "Xóa"),
+                New LegendItem(DiffColors.IconMov, DiffColors.MovBack, DiffColors.MovIcon, "Di chuyển")}
+            For Each item As LegendItem In items
+                item.ShowLabelOnly()
+                _legend.Controls.Add(item)
+            Next
+            items(items.Length - 1).Margin = New Padding(0)
+        End Sub
+
+        ' Nhóm cột của một đối tượng: 0 Block, 1 Chữ, 2 Kích thước, 3 Hình học (gồm hatch và loại khác)
+        Private Shared Function GroupOf(kind As String) As Integer
+            Select Case kind
+                Case "Block" : Return 0
+                Case "Chữ", "Chữ nhiều dòng", "Đường dẫn chú thích" : Return 1
+                Case "Kích thước" : Return 2
+                Case Else : Return 3
+            End Select
+        End Function
+
+        ' Số chỗ khác của một nhóm theo thứ tự: sửa, thêm, xóa, di chuyển
+        Private Shared Function GroupCounts(it As CompareItem, group As Integer) As Integer()
+            Dim n(3) As Integer
+            If it.Drawing Is Nothing Then Return n
+            For Each d As DwgDiff In it.Drawing.Diffs
+                If GroupOf(If(d.B, d.A).Kind) <> group Then Continue For
+                Select Case d.Kind
+                    Case DwgDiffKind.Changed : n(0) += 1
+                    Case DwgDiffKind.Added : n(1) += 1
+                    Case DwgDiffKind.Deleted : n(2) += 1
+                    Case DwgDiffKind.Moved : n(3) += 1
+                End Select
+            Next
+            Return n
+        End Function
+
+        Private Sub ApplyColumnMode()
+            _dwgColumns = _items.Count > 0 AndAlso _items.All(Function(x) x.Drawing IsNot Nothing)
+            _grid.Columns(4).Visible = Not _dwgColumns
+            _grid.Columns(5).Visible = Not _dwgColumns
+            For i As Integer = 0 To DwgGroups.Length - 1
+                _grid.Columns(FirstGroupColumn + i).Visible = _dwgColumns
+            Next
+            _legend.Visible = _dwgColumns
+            ResetColumnWeights()
+        End Sub
+
+        Private Sub PaintGroupCell(g As Graphics, bounds As Rectangle, it As CompareItem, group As Integer)
+            Dim n As Integer() = GroupCounts(it, group)
+            Dim glyphs As String() = {DiffColors.IconMod, DiffColors.IconAdd, DiffColors.IconDel, DiffColors.IconMov}
+            Dim fills As Color() = {DiffColors.ModBack, DiffColors.AddBack, DiffColors.DelBack, DiffColors.MovBack}
+            Dim edges As Color() = {DiffColors.ModIcon, DiffColors.AddIcon, DiffColors.DelIcon, DiffColors.MovIcon}
+            Const flags As TextFormatFlags = TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine Or TextFormatFlags.VerticalCenter
+            Using f As New Font(Loc.FontName, 9.75F, FontStyle.Bold)
+                Dim widths As Integer() = New Integer(3) {}
+                Dim total As Integer = 0
+                For k As Integer = 0 To 3
+                    If n(k) = 0 Then Continue For
+                    widths(k) = 18 + 4 + TextRenderer.MeasureText(g, n(k).ToString(), f, Size.Empty, flags).Width
+                    total += widths(k) + If(total > 0, 8, 0)
+                Next
+                If total = 0 Then
+                    TextRenderer.DrawText(g, "–", f, bounds, Palette.Muted, flags Or TextFormatFlags.HorizontalCenter)
+                    Return
+                End If
+                Dim x As Integer = bounds.X + Math.Max(2, (bounds.Width - total) \ 2)
+                Dim y As Integer = bounds.Y + (bounds.Height - 18) \ 2
+                For k As Integer = 0 To 3
+                    If n(k) = 0 Then Continue For
+                    Using b As New SolidBrush(fills(k))
+                        g.FillRectangle(b, x, y, 18, 18)
+                    End Using
+                    Using p As New Pen(edges(k))
+                        g.DrawRectangle(p, x, y, 17, 17)
+                    End Using
+                    DiffGlyph.Draw(g, glyphs(k), New Rectangle(x, y, 18, 18), edges(k), 16, 2.0F)
+                    TextRenderer.DrawText(g, n(k).ToString(), f, New Rectangle(x + 22, bounds.Y, widths(k) - 22 + 4, bounds.Height), edges(k), flags)
+                    x += widths(k) + 8
+                Next
+            End Using
+        End Sub
 
         ''' <summary>Tick theo điều kiện cho các dòng đang hiện (theo bộ lọc và ô tìm); dòng Giống không bao giờ được tick.</summary>
         Private Sub ApplyCheck(predicate As Func(Of CompareItem, Boolean))
@@ -365,6 +470,11 @@ Namespace Forms
                                    New DataGridViewTextBoxColumn() With {.HeaderText = "Trạng thái", .ReadOnly = True},
                                    New DataGridViewTextBoxColumn() With {.HeaderText = "Dòng A", .ReadOnly = True},
                                    New DataGridViewTextBoxColumn() With {.HeaderText = "Dòng B", .ReadOnly = True})
+            For Each title As String In DwgGroups
+                Dim col As New DataGridViewTextBoxColumn() With {.HeaderText = Loc.T(title), .ReadOnly = True, .ValueType = GetType(Integer), .Visible = False}
+                col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter
+                _grid.Columns.Add(col)
+            Next
             ResetColumnWeights()
             AddHandler _grid.SizeChanged, Sub() ResetColumnWeights()
             host.Controls.Add(_grid)
@@ -1052,7 +1162,11 @@ Namespace Forms
                                                         If(it.Status = CmpStatus.OnlyB, "—", it.LinesA.ToString()),
                                                         If(it.Status = CmpStatus.OnlyA, "—", it.LinesB.ToString()))
                     _grid.Rows(idx).Tag = it
+                    For g As Integer = 0 To DwgGroups.Length - 1
+                        _grid.Rows(idx).Cells(FirstGroupColumn + g).Value = GroupCounts(it, g).Sum()
+                    Next
                 Next
+                ApplyColumnMode()
                 Dim target As DataGridViewRow = Nothing
                 For Each row As DataGridViewRow In _grid.Rows
                     If row.Tag Is _current Then target = row : Exit For
@@ -1093,8 +1207,9 @@ Namespace Forms
             If _resettingWeights OrElse _grid Is Nothing OrElse _grid.Columns.Count <> _columnWeights.Length Then Return
             _resettingWeights = True
             Try
-                For i As Integer = 0 To _columnWeights.Length - 1
-                    _grid.Columns(i).FillWeight = _columnWeights(i)
+                Dim weights As Single() = If(_dwgColumns, _dwgWeights, _columnWeights)
+                For i As Integer = 0 To weights.Length - 1
+                    _grid.Columns(i).FillWeight = weights(i)
                 Next
             Finally
                 _resettingWeights = False
@@ -1147,6 +1262,9 @@ Namespace Forms
                         TextRenderer.DrawText(e.Graphics, txt, f, r, fore, flags Or TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
                     End Using
                 End If
+            ElseIf e.ColumnIndex >= FirstGroupColumn Then
+                Dim row As CompareItem = TryCast(_grid.Rows(e.RowIndex).Tag, CompareItem)
+                If row IsNot Nothing Then PaintGroupCell(e.Graphics, e.CellBounds, row, e.ColumnIndex - FirstGroupColumn)
             Else
                 TextRenderer.DrawText(e.Graphics, Convert.ToString(e.FormattedValue), If(e.CellStyle.Font, _grid.Font),
                                       New Rectangle(e.CellBounds.X + 15, e.CellBounds.Y, e.CellBounds.Width - 27, e.CellBounds.Height),

@@ -57,7 +57,7 @@ Namespace Forms
             _panes.Controls.Add(_viewA, 0, 0)
             _panes.Controls.Add(_viewB, 1, 0)
 
-            _blocks = NewGrid({"Khối", "Vị trí"}, {26, 74})
+            _blocks = NewGrid({"Khối", "Đối tượng"}, {26, 74})
             _blocks.Dock = DockStyle.Left
             _blocks.Width = 210
             _table = NewGrid({"Vị trí", "Thành phần", "Đối tượng", "Cũ", "Mới", "Loại"}, {20, 14, 18, 19, 19, 10})

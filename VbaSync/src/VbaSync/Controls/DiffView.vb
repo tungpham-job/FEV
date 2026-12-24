@@ -1172,6 +1172,15 @@ Namespace Controls
             Count = 0
         End Sub
 
+        ''' <summary>Ghi chú ký hiệu không kèm số dòng.</summary>
+        Public Sub ShowLabelOnly()
+            Text = Loc.T(_label)
+            Using f As New Font(Loc.FontName, 9.75F)
+                Width = 30 + TextRenderer.MeasureText(Text, f, Size.Empty, TextFormatFlags.NoPadding).Width + 4
+            End Using
+            Invalidate()
+        End Sub
+
         Public Property Count As Integer
             Get
                 Return _count

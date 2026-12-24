@@ -394,3 +394,7 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.73.14 Báo cáo HTML: mỗi khung cuộn ngang riêng bằng thanh cuộn luôn nằm ở đáy màn hình (bỏ đồng bộ ngang), cố định cột số dòng và biểu tượng; thêm ô "Tự xuống dòng" (行を折り返す) trước ô "Ẩn dòng giống nhau".
 
 - v1.73.15 So sánh DWG: đổi tên block hiện thành một dòng Sửa "Tên block: cũ → mới" (trước đây để trống hoặc ra Xóa + Thêm); thêm ô "Khác biệt tên block" (ブロック名の違い) trong nhóm Bỏ qua, mặc định không đánh dấu.
+
+- v1.73.16 Preview DWG: tiêu đề cột danh sách khối bên trái "Vị trí" đổi thành "Đối tượng".
+
+- v1.73.17 Màn hình So sánh file, danh sách toàn bản vẽ .dwg: thay cột Dòng A/B bằng bốn cột Block, Chữ, Kích thước, Hình học (ký hiệu ≠ + − ⇄ kèm số chỗ khác), ghi chú ký hiệu ở góc trên bên phải danh sách.
