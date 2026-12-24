@@ -203,9 +203,14 @@ Namespace Core
                     If r.Type = "ATTRIB" AndAlso (CInt(r.Num(70)) And 1) <> 0 Then Return
                     Dim h As Integer = CInt(r.Num(72))
                     Dim v As Integer = CInt(r.Num(If(r.Type = "TEXT", 73, 74)))
-                    Dim aligned As Boolean = h <> 0 OrElse v <> 0
-                    AddText(into, m, PlainText(r.Str(1)), If(aligned, r.Num(11), r.Num(10)), If(aligned, r.Num(21), r.Num(20)),
-                            r.Num(40), r.Num(50), If(h = 1 OrElse h = 4, 1, If(h = 2, 2, 0)), If(v = 2 OrElse h = 4, 1, If(v = 3, 2, 0)))
+                    ' 3 = Aligned, 5 = Fit: chữ nằm giữa điểm đầu (10) và điểm cuối (11)
+                    If h = 3 OrElse h = 5 Then
+                        AddFitText(into, m, r, h = 3)
+                    Else
+                        Dim aligned As Boolean = h <> 0 OrElse v <> 0
+                        AddText(into, m, PlainText(r.Str(1)), If(aligned, r.Num(11), r.Num(10)), If(aligned, r.Num(21), r.Num(20)),
+                                r.Num(40), r.Num(50), If(h = 1 OrElse h = 4, 1, If(h = 2, 2, 0)), If(v = 2 OrElse h = 4, 1, If(v = 3, 2, 0)), r.Num(41, 1))
+                    End If
                 Case "MTEXT"
                     Dim sb As New StringBuilder()
                     For Each p In r.Codes
@@ -368,10 +373,25 @@ Namespace Core
         End Function
 
         Private Shared Sub AddText(into As List(Of DwgPrim), m As DwgXf, text As String, x As Double, y As Double, height As Double,
-                                   angle As Double, halign As Integer, valign As Integer)
+                                   angle As Double, halign As Integer, valign As Integer, Optional widthFactor As Double = 1)
             If text.Length = 0 Then Return
             into.Add(New DwgPrim With {.Text = text, .Points = {m.Apply(x, y)}, .Height = CSng(height * m.Scale),
-                                       .Angle = CSng(angle + m.Rotation), .HAlign = halign, .VAlign = valign})
+                                       .Angle = CSng(angle + m.Rotation), .HAlign = halign, .VAlign = valign,
+                                       .WidthFactor = CSng(If(widthFactor > 0, widthFactor, 1))})
+        End Sub
+
+        ' Góc và chiều dài lấy theo hai điểm sau khi đã biến đổi (đúng cả khi block bị xoay, co giãn)
+        Private Shared Sub AddFitText(into As List(Of DwgPrim), m As DwgXf, r As Raw, uniform As Boolean)
+            Dim text As String = PlainRaw(r.Str(1))
+            If text.Trim().Length = 0 Then Return
+            Dim p0 As PointF = m.Apply(r.Num(10), r.Num(20)), p1 As PointF = m.Apply(r.Num(11), r.Num(21))
+            ' Block bị lật: đổi hai đầu để chữ không lộn ngược
+            If m.A * m.D - m.B * m.C < 0 Then
+                Dim t As PointF = p0 : p0 = p1 : p1 = t
+            End If
+            Dim dx As Double = p1.X - p0.X, dy As Double = p1.Y - p0.Y
+            into.Add(New DwgPrim With {.Text = text, .Points = {p0}, .Height = CSng(r.Num(40) * m.Scale),
+                                       .Angle = CSng(Math.Atan2(dy, dx) * 180 / Math.PI), .FitWidth = CSng(Math.Sqrt(dx * dx + dy * dy)), .Uniform = uniform})
         End Sub
 
         ' Mã băm nội dung block (không gồm handle): block giữ tên và vị trí nhưng bên trong bị sửa vẫn nhận ra

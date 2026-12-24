@@ -41,3 +41,5 @@ Mã: `Core/DwgCompare.vb` (ghép cặp, dựng dòng kết quả), `Core/DxfRead
 - Chưa có hộp thoại tiến độ/nút Hủy khi đọc bản vẽ; chỉ hiện ở thanh trạng thái.
 
 - v1.73.5: cột Khối và Loại vẽ nhãn (CellPainting, `PaintBadge`): Sửa #0B5CAD/#D6E8FB, Thêm #1B7A4A/#D5F0E0, Xóa #C0182B/#FBDCE0, Di chuyển #8A6700/#FCEDB5; tone Tối pha với nền bảng.
+
+- v1.73.12: TEXT canh Fit (72=5)/Aligned (72=3) vẽ giữa hai điểm 10 và 11; hệ số bề ngang 41 được áp. Mã \W trong MTEXT chưa xử lý; tỉ lệ cỡ chữ MS Gothic so với font CAD chưa chỉnh.

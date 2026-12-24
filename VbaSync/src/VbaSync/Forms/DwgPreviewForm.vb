@@ -251,7 +251,7 @@ Namespace Forms
                 For Each q As PointF In p.Points
                     Dim lo As Single = q.X, hi As Single = q.X, bottom As Single = q.Y, top As Single = q.Y
                     If p.Text IsNot Nothing Then
-                        Dim w As Single = p.Height * 0.8F * p.Text.Length
+                        Dim w As Single = If(p.FitWidth > 0, p.FitWidth, p.Height * 0.8F * p.Text.Length * p.WidthFactor)
                         lo = q.X - w * p.HAlign / 2.0F
                         hi = lo + w
                         bottom = q.Y - p.Height * p.VAlign / 2.0F

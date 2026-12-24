@@ -14,6 +14,12 @@ Namespace Core
         Public HAlign As Integer
         ''' <summary>0 đường chân chữ, 1 giữa, 2 đỉnh.</summary>
         Public VAlign As Integer
+        ''' <summary>Hệ số bề ngang của chữ (mã 41 của TEXT).</summary>
+        Public WidthFactor As Single = 1
+        ''' <summary>Chữ canh Fit/Aligned: chiều dài phải vừa đúng (đơn vị bản vẽ); 0 = chữ thường.</summary>
+        Public FitWidth As Single
+        ''' <summary>Aligned: co giãn cả chiều cao theo chiều dài; Fit: chỉ bề ngang.</summary>
+        Public Uniform As Boolean
     End Class
 
     ''' <summary>Phép biến đổi phẳng: x' = A·x + C·y + E, y' = B·x + D·y + F.</summary>

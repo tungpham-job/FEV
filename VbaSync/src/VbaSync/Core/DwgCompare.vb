@@ -417,6 +417,7 @@ Namespace Core
             For Each ch As Char In p.Text
                 w += p.Height * If(AscW(ch) < 256 AndAlso AscW(ch) >= 0, 0.6, 1.0)
             Next
+            If p.FitWidth > 0 Then w = p.FitWidth
             Dim dx As Double = w * (1 - p.HAlign) / 2.0
             Dim dy As Double = p.Height * (1 - p.VAlign) / 2.0
             Dim r As Double = p.Angle * Math.PI / 180

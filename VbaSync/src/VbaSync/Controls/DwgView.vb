@@ -140,14 +140,15 @@ Namespace Controls
 
         Private Sub DrawText(g As Graphics, brush As Brush, pen As Pen, p As DwgPrim, at As PointF, screen As RectangleF)
             Dim h As Single = CSng(p.Height * _camera.Scale)
-            Dim reach As Single = h * (p.Text.Length + 2)
+            Dim fitPx As Single = CSng(p.FitWidth * _camera.Scale)
+            Dim reach As Single = Math.Max(h * (p.Text.Length + 2), fitPx + h)
             If at.X + reach < screen.Left OrElse at.X - reach > screen.Right OrElse at.Y + reach < screen.Top OrElse at.Y - reach > screen.Bottom Then Return
             Dim st As GraphicsState = g.Save()
             g.TranslateTransform(at.X, at.Y)
             g.RotateTransform(-p.Angle)
             If h < 3 Then
                 ' Quá nhỏ để đọc: vẽ một vạch thay chữ
-                Dim w As Single = h * p.Text.Length * 0.6F
+                Dim w As Single = If(fitPx > 0, fitPx, h * p.Text.Length * 0.6F * p.WidthFactor)
                 Dim x0 As Single = -w * p.HAlign / 2.0F
                 If w >= 1 Then g.DrawLine(pen, x0, -h / 2, x0 + w, -h / 2)
             Else
@@ -161,6 +162,14 @@ Namespace Controls
                     fmt.FormatFlags = fmt.FormatFlags Or StringFormatFlags.NoWrap
                     fmt.Alignment = If(p.HAlign = 1, StringAlignment.Center, If(p.HAlign = 2, StringAlignment.Far, StringAlignment.Near))
                     Dim top As Single = If(p.VAlign = 2, 0, If(p.VAlign = 1, -size / 2.0F, -size * 0.86F))
+                    Dim sx As Single = p.WidthFactor, sy As Single = 1
+                    If fitPx > 0 Then
+                        fmt.FormatFlags = fmt.FormatFlags Or StringFormatFlags.MeasureTrailingSpaces
+                        Dim natural As Single = g.MeasureString(p.Text, f, PointF.Empty, fmt).Width
+                        If natural > 0 Then sx = fitPx / natural
+                        If p.Uniform Then sy = sx
+                    End If
+                    g.ScaleTransform(sx, sy)
                     g.DrawString(p.Text, f, brush, New PointF(0, top), fmt)
                 End Using
             End If

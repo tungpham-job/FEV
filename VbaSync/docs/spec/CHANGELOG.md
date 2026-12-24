@@ -386,3 +386,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.73.10 Cài đặt, tab Giao diện code: chia 2 nhóm "Bộ màu và font", "Thành phần của code" giống kiểu tab Chung (phương án A2, nhóm dưới dịch xuống 16 px).
 
 - v1.73.11 Màn hình chính, chế độ Compare: tiêu đề "So sánh code VBA" đổi thành "So sánh file" (ファイル比較).
+
+- v1.73.12 Preview DWG: chữ canh Fit/Aligned đặt đúng từ điểm đầu tới điểm cuối (trước đây bắt đầu vẽ ở điểm cuối nên lệch sang phải); áp hệ số bề ngang (mã 41) cho TEXT/ATTRIB/ATTDEF. Tâm chữ Fit/Aligned dùng khi ghép cặp lấy theo chiều dài thật.

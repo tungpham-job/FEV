@@ -1006,3 +1006,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 
 ## v1.73.11
 - [ ] Chế độ Compare: tiêu đề "So sánh file" / "ファイル比較"; về chế độ Sync tiêu đề như cũ.
+
+## v1.73.12
+- [ ] Preview DWG 000-A001: 'Furukawa Electric Co.' nằm dưới tên công ty, không đè ô 製図/設計/検図.
+- [ ] Các chữ khác (canh trái, giữa, phải, trong block, xoay) không bị xê dịch; chữ có tỉ lệ ngang khác 1 hẹp/rộng gần như CAD.
+- [ ] Compare hai bản vẽ: số khác biệt có chữ Fit không tăng bất thường.
