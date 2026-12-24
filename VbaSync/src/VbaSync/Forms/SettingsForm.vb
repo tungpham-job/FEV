@@ -6,7 +6,7 @@ Imports VbaSync.Core
 
 Namespace Forms
 
-    ''' <summary>Cài đặt: tab Chung (số bản backup) và tab Giao diện code (màu cú pháp, font trong cửa sổ Compare).</summary>
+    ''' <summary>Cài đặt: tab Chung (số bản backup), tab Giao diện code (màu cú pháp, font trong cửa sổ Compare) và tab Giới thiệu (phiên bản, cập nhật, hướng dẫn).</summary>
     Public Class SettingsForm
         Inherits Form
 
@@ -30,6 +30,8 @@ Namespace Forms
         Private _panel As RoundPanel
         Private _btnTabGeneral As SideTab
         Private _btnTabColor As SideTab
+        Private _btnTabAbout As SideTab
+        Private _pageAbout As Panel
         Private _toneLight As IconToggle
         Private _toneDark As IconToggle
         Private _langVn As IconToggle
@@ -82,7 +84,7 @@ Namespace Forms
             BuildUi()
             Loc.Apply(Me)
             Palette.Skin(Me)
-            ShowTab(False)
+            ShowTab(_btnTabGeneral)
             _list.SelectedIndex = Array.IndexOf(AppSettings.Keys, _key)
             If _work.CurrentPresetName() IsNot Nothing Then RememberBase()
             RefreshAll()
@@ -128,26 +130,19 @@ Namespace Forms
             Controls.Add(_btnTabColor)
             _btnTabGeneral.BringToFront()
             _btnTabColor.BringToFront()
-            AddHandler _btnTabGeneral.Click, Sub() ShowTab(False)
-            AddHandler _btnTabColor.Click, Sub() ShowTab(True)
-
-            ' Phiên bản ở cuối cột tab, hiện ở mọi tab
-            Controls.Add(NewLabel("VbaSync", 26, 553, Palette.Muted, 9.0F, True))
-            Controls.Add(NewLabel("Version " & AppInfo.VersionText(), 26, 572, Palette.Muted, 9.0F))
-            Controls.Add(NewLabel("Build " & AppInfo.BuildDateText(), 26, 590, Palette.Muted, 9.0F))
+            _btnTabAbout = New SideTab("Giới thiệu") With {.Bounds = New Rectangle(22, 166, 150, 40)}
+            Controls.Add(_btnTabAbout)
+            _btnTabAbout.BringToFront()
+            AddHandler _btnTabGeneral.Click, Sub() ShowTab(_btnTabGeneral)
+            AddHandler _btnTabColor.Click, Sub() ShowTab(_btnTabColor)
+            AddHandler _btnTabAbout.Click, Sub() ShowTab(_btnTabAbout)
 
             BuildGeneralPage()
             BuildColorPage()
+            BuildAboutPage()
 
             Dim reset As RoundButton = NewButton("Khôi phục mặc định")
             reset.Location = New Point(_panel.Left, 608)
-            ' Liên kết cố định tiếng Anh, chiếm vị trí cũ của nút Khôi phục; hành động khi bấm sẽ gắn sau
-            Dim lnkUpdate As Label = NewLabel("Check for Update", 26, 608, Color.FromArgb(&H0, &H67, &HC0), 9.75F)
-            lnkUpdate.Font = New Font(Loc.FontName, 9.75F, FontStyle.Underline)
-            lnkUpdate.Cursor = Cursors.Hand
-            lnkUpdate.Top = reset.Top + (reset.Height - lnkUpdate.Height) \ 2
-            Controls.Add(lnkUpdate)
-            AddHandler lnkUpdate.Click, Sub() CheckForUpdate(lnkUpdate)
             Dim save As RoundButton = NewButton("Lưu", ButtonKind.Dark)
             Dim cancel As RoundButton = NewButton("Hủy")
             save.Width = Math.Max(save.Width, 80)
@@ -367,12 +362,66 @@ Namespace Forms
             AddHandler _btnImportTheme.Click, Sub() ImportTheme()
         End Sub
 
-        Private Sub ShowTab(color As Boolean)
-            _pageColor.Visible = color
-            _pageGeneral.Visible = Not color
-            _btnTabColor.Selected = color
-            _btnTabGeneral.Selected = Not color
-            _lblSub.Text = Loc.T(If(color, "Màu trình bày code trong cửa sổ Compare", "Tùy chọn chung"))
+        Private Sub ShowTab(tab As SideTab)
+            _pageGeneral.Visible = (tab Is _btnTabGeneral)
+            _pageColor.Visible = (tab Is _btnTabColor)
+            _pageAbout.Visible = (tab Is _btnTabAbout)
+            _btnTabGeneral.Selected = (tab Is _btnTabGeneral)
+            _btnTabColor.Selected = (tab Is _btnTabColor)
+            _btnTabAbout.Selected = (tab Is _btnTabAbout)
+            _lblSub.Text = Loc.T(If(tab Is _btnTabColor, "Màu trình bày code trong cửa sổ Compare",
+                                    If(tab Is _btnTabAbout, "Phiên bản và hướng dẫn sử dụng", "Tùy chọn chung")))
+        End Sub
+
+        ''' <summary>Tab Giới thiệu: căn giữa như hộp thoại About (icon, tên, phiên bản, hai nút).</summary>
+        Private Sub BuildAboutPage()
+            _pageAbout = New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent, .Visible = False}
+            _panel.Controls.Add(_pageAbout)
+            Dim w As Integer = _panel.Width
+
+            Dim logo As New PictureBox() With {.Bounds = New Rectangle((w - 96) \ 2, 100, 96, 96), .BackColor = Color.Transparent,
+                                               .SizeMode = PictureBoxSizeMode.Zoom, .Image = AppIcon.LargeBitmap()}
+            _pageAbout.Controls.Add(logo)
+            AddCentered("VbaSync", 214, Palette.Ink, 16.0F, True)
+            AddCentered("Version " & AppInfo.VersionText(), 252, Palette.Ink, 10.5F, False)
+            AddCentered("Build " & AppInfo.BuildDateText(), 276, Palette.Muted, 9.75F, False)
+
+            Dim guide As RoundButton = NewButton("Mở hướng dẫn sử dụng", ButtonKind.Outline)
+            Dim update As RoundButton = NewButton("Check for Update")
+            guide.Size = New Size(196, 38)
+            update.Size = New Size(196, 38)
+            guide.Location = New Point(w \ 2 - 6 - guide.Width, 322)
+            update.Location = New Point(w \ 2 + 6, 322)
+            AddHandler guide.Click, Sub() OpenGuide()
+            AddHandler update.Click, Sub() CheckForUpdate(update)
+            _pageAbout.Controls.Add(guide)
+            _pageAbout.Controls.Add(update)
+        End Sub
+
+        Private Sub AddCentered(text As String, y As Integer, color As Color, size As Single, bold As Boolean)
+            Dim l As Label = NewLabel(text, 0, y, color, size, bold)
+            l.AutoSize = False
+            l.Size = New Size(_panel.Width - 4, CInt(size * 2.2F))
+            l.Left = 2
+            l.TextAlign = ContentAlignment.MiddleCenter
+            _pageAbout.Controls.Add(l)
+        End Sub
+
+        ''' <summary>Ghi file hướng dẫn nhúng trong exe ra thư mục dữ liệu rồi mở bằng trình duyệt mặc định.</summary>
+        Private Sub OpenGuide()
+            Try
+                Dim path As String = IO.Path.Combine(AppData.Dir, "HuongDan.html")
+                IO.Directory.CreateDirectory(AppData.Dir)
+                Using s As IO.Stream = Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("HuongDan.html")
+                    Using f As New IO.FileStream(path, IO.FileMode.Create)
+                        s.CopyTo(f)
+                    End Using
+                End Using
+                Process.Start(path)
+            Catch ex As Exception
+                AppData.Log("Open guide failed: " & ex.Message)
+                MessageDialog.Show(Me, "Không mở được hướng dẫn sử dụng:" & vbCrLf & ex.Message, "Hướng dẫn sử dụng", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            End Try
         End Sub
 
 #End Region
@@ -680,7 +729,7 @@ Namespace Forms
         End Sub
 
         ''' <summary>Bấm "Check for Update": hỏi GitHub Releases ở luồng nền, báo kết quả, nếu có bản mới và được xác nhận thì tải, kiểm tra, thay exe và khởi động lại.</summary>
-        Private Sub CheckForUpdate(lnk As Label)
+        Private Sub CheckForUpdate(lnk As Control)
             If _updating Then Return
             _updating = True
             Dim oldText As String = lnk.Text
@@ -697,7 +746,7 @@ Namespace Forms
                                      End Sub)
         End Sub
 
-        Private Sub OnUpdateChecked(lnk As Label, oldText As String, info As UpdateInfo, err As String)
+        Private Sub OnUpdateChecked(lnk As Control, oldText As String, info As UpdateInfo, err As String)
             lnk.Text = oldText
             If err IsNot Nothing Then
                 AppData.Log("Update check failed: " & err)
@@ -732,7 +781,7 @@ Namespace Forms
             Threading.Tasks.Task.Run(Sub() DownloadAndInstall(lnk, oldText, info, exe))
         End Sub
 
-        Private Sub DownloadAndInstall(lnk As Label, oldText As String, info As UpdateInfo, exe As String)
+        Private Sub DownloadAndInstall(lnk As Control, oldText As String, info As UpdateInfo, exe As String)
             Dim tmp As String = exe & ".new"
             Dim err As String = Nothing
             Dim ok As Boolean = False

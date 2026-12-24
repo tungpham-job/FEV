@@ -406,3 +406,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.73.20 Báo cáo HTML: thanh công cụ dính trên cùng có nền trắng đặc, không còn thấy chữ code mờ phía sau khi cuộn.
 
 - v1.73.21 Cột số dòng hẹp lại ở cửa sổ Compare và báo cáo HTML: rộng theo số chữ số của dòng lớn nhất (tối thiểu 2), cạnh trái 3 px, giữa số và ký hiệu 2 px, cột ký hiệu 14 px; báo cáo HTML dùng nền xám chung cho số và ký hiệu.
+
+- v1.74.0 Cài đặt: thêm tab "Giới thiệu" (cuối cùng) kiểu hộp thoại About: icon, tên, Version, Build, nút "Mở hướng dẫn sử dụng" và "Check for Update". Bỏ khối phiên bản và liên kết Check for Update ở góc dưới bên trái. Hướng dẫn là file Resources\HuongDan.html nhúng trong exe (hiện chỉ là trang "đang soạn"), khi mở được ghi ra thư mục dữ liệu của ứng dụng.

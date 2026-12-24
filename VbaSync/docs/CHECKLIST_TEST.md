@@ -1046,3 +1046,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 ## v1.73.21
 - [ ] Compare code: cột số hẹp, không cắt số ở file ngắn và file trên 1000 dòng; bôi chọn chữ, dòng dính tên Sub/Function, đổi cỡ chữ vẫn đúng.
 - [ ] Xuất HTML: cột số hẹp, cuộn ngang, "Tự xuống dòng", A−/A+, in.
+
+## v1.74.0
+- [ ] Cài đặt > Giới thiệu: chuyển qua lại 3 tab, tone Tối, tiếng Nhật.
+- [ ] "Mở hướng dẫn sử dụng" mở trang "đang soạn" trong trình duyệt.
+- [ ] "Check for Update" trên nút: kiểm tra, báo kết quả, cập nhật được khi có bản mới.

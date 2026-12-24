@@ -25,3 +25,8 @@
 - v1.73.9: font giao diện lấy từ `Loc.FontName`; tooltip vẽ qua `TipFont.Apply` (tooltip hiện bằng `Show()` phải gán chữ vào `Tag`).
 
 - v1.73.10: tab Giao diện code chia 2 nhóm bằng `AddGroup` (dùng chung với tab Chung); khung Xem trước cao 188.
+
+## Tab Giới thiệu (v1.74.0)
+- Tab cuối, căn giữa: icon 96 px, "VbaSync", Version, Build, hai nút "Mở hướng dẫn sử dụng" (viền xanh) và "Check for Update". Ba nút dưới cùng của cửa sổ giữ nguyên.
+- "Check for Update" nay là nút trên tab này (trước là liên kết ở góc dưới bên trái); tiến độ (Checking..., Downloading %, Installing...) hiện trên chữ của nút. Hành vi cập nhật xem auto-update.md.
+- Hướng dẫn: `src\VbaSync\Resources\HuongDan.html` (nhúng trong exe), ghi ra `HuongDan.html` trong thư mục dữ liệu rồi mở bằng trình duyệt mặc định. Nội dung thật chưa soạn.
