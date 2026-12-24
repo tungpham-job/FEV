@@ -472,3 +472,6 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.73.17
 - Build; vẽ ComparePanel ngoài màn hình với kết quả từ DXF tự tạo (vi, ja). Chưa chạy bản vẽ thật, chưa bấm sắp xếp cột, chưa xem tone Tối.
+
+## v1.73.18
+- Chỉ build; không chụp ảnh.

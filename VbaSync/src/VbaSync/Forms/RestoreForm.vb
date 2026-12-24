@@ -46,7 +46,7 @@ Namespace Forms
             _list.Columns.Add("Lý do", 66)
             _list.Columns.Add("Ghi chú / Nội dung", 236)
             _list.Columns.Add("Kết quả", 178)
-            _list.Columns.Add("Kích thước", 80, HorizontalAlignment.Right)
+            _list.Columns.Add(If(Loc.IsJa, "サイズ", "Kích thước"), 80, HorizontalAlignment.Right)
             _list.OwnerDraw = False
             For Each b As BackupInfo In backups
                 Dim s As BackupSummaryInfo = b.Summary

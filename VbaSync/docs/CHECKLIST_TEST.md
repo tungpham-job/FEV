@@ -1033,3 +1033,6 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] So hai thư mục chỉ có .dwg: bốn cột nhóm và ghi chú ký hiệu hiện đúng; số khớp với Preview. Bản giống nhau hiện "–".
 - [ ] So thư mục lẫn file text, hoặc file Excel/Word: vẫn là cột Dòng A/B, không có ghi chú.
 - [ ] Bấm tiêu đề cột nhóm để sắp xếp; cửa sổ thu nhỏ; tone Tối; tiếng Nhật.
+
+## v1.73.18
+- [ ] Tiếng Nhật: cột, tùy chọn và Preview của .dwg ghi 寸法; cửa sổ Khôi phục cột dung lượng ghi サイズ.

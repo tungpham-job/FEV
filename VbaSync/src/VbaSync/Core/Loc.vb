@@ -1202,7 +1202,7 @@ Namespace Core
             Add("Chọn bản backup để khôi phục", "復元するバックアップを選択")
             Add("Thời điểm", "日時")
             Add("File", "ファイル")
-            Add("Kích thước", "サイズ")
+            Add("Kích thước", "寸法")
             Add("Khôi phục", "復元")
 
             ' ===== Lỗi từ Excel / BricsCAD / dịch vụ import =====
