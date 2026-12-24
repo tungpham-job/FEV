@@ -163,10 +163,11 @@ Namespace Forms
             CancelButton = Nothing
         End Sub
 
-        ''' <summary>Tiêu đề nhóm của tab Chung, có một đường kẻ dưới tên nhóm; trong nhóm không có đường chia.</summary>
-        Private Function AddGroup(y As Integer, title As String) As Integer
-            _pageGeneral.Controls.Add(NewLabel(title, 16, y + 2, Palette.Ink, 10.5F, True))
-            _pageGeneral.Controls.Add(New Panel() With {.Location = New Point(16, y + 24), .Size = New Size(664, 2), .BackColor = Palette.SelGlow})
+        ''' <summary>Tiêu đề nhóm (dùng cho cả hai tab), có một đường kẻ dưới tên nhóm; trong nhóm không có đường chia.</summary>
+        Private Function AddGroup(y As Integer, title As String, Optional page As Panel = Nothing) As Integer
+            If page Is Nothing Then page = _pageGeneral
+            page.Controls.Add(NewLabel(title, 16, y + 2, Palette.Ink, 10.5F, True))
+            page.Controls.Add(New Panel() With {.Location = New Point(16, y + 24), .Size = New Size(664, 2), .BackColor = Palette.SelGlow})
             Return y + 28
         End Function
 
@@ -306,21 +307,19 @@ Namespace Forms
             _pageColor = New Panel() With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
 
             ' Hàng trên cùng: cài đặt áp dụng cho toàn bộ code (bộ màu, font, cỡ chữ)
-            _pageColor.Controls.Add(NewLabel("Bộ màu có sẵn", 16, 12, Palette.Ink, 10.5F, True))
-            _dropPreset = New DropBox() With {.Location = New Point(16, 32), .Size = New Size(240, 34), .Font = Font}
+            AddGroup(8, "Bộ màu và font", _pageColor)
+            _pageColor.Controls.Add(NewLabel("Bộ màu có sẵn", 16, 42, Palette.Muted, 9.0F))
+            _dropPreset = New DropBox() With {.Location = New Point(16, 60), .Size = New Size(240, 34), .Font = Font}
             _pageColor.Controls.Add(_dropPreset)
-            _pageColor.Controls.Add(NewLabel("Font chữ code", 274, 12, Palette.Muted, 9.0F))
-            _pageColor.Controls.Add(NewLabel("Cỡ chữ", 474, 12, Palette.Muted, 9.0F))
-            _dropFont = New DropBox() With {.Location = New Point(274, 32), .Size = New Size(188, 34), .Font = Font}
-            _dropSize = New DropBox() With {.Location = New Point(474, 32), .Size = New Size(100, 34), .Font = Font}
+            _pageColor.Controls.Add(NewLabel("Font chữ code", 274, 42, Palette.Muted, 9.0F))
+            _pageColor.Controls.Add(NewLabel("Cỡ chữ", 474, 42, Palette.Muted, 9.0F))
+            _dropFont = New DropBox() With {.Location = New Point(274, 60), .Size = New Size(188, 34), .Font = Font}
+            _dropSize = New DropBox() With {.Location = New Point(474, 60), .Size = New Size(100, 34), .Font = Font}
             _pageColor.Controls.Add(_dropFont)
             _pageColor.Controls.Add(_dropSize)
-            ' Nét gạch mờ ngăn với phần tùy chỉnh theo từng thành phần
-            _pageColor.Controls.Add(New Panel() With {.Location = New Point(16, 80), .Size = New Size(664, 1), .BackColor = Palette.RowLine})
-
-            _pageColor.Controls.Add(NewLabel("Thành phần của code", 16, 94, Palette.Ink, 10.5F, True))
+            AddGroup(124, "Thành phần của code", _pageColor)
             _list = New ListBox() With {
-                .Location = New Point(16, 116), .Size = New Size(240, 7 * 32 + 2), .DrawMode = DrawMode.OwnerDrawFixed,
+                .Location = New Point(16, 158), .Size = New Size(240, 7 * 32 + 2), .DrawMode = DrawMode.OwnerDrawFixed,
                 .ItemHeight = 32, .BorderStyle = BorderStyle.FixedSingle, .IntegralHeight = False, .Font = Font,
                 .BackColor = Palette.Surface
             }
@@ -329,19 +328,19 @@ Namespace Forms
             Next
             _pageColor.Controls.Add(_list)
 
-            _pageColor.Controls.Add(NewLabel("Màu chữ", 274, 94, Palette.Muted, 9.0F))
-            _pageColor.Controls.Add(NewLabel("Màu nền", 474, 94, Palette.Muted, 9.0F))
-            _dropFore = New DropBox() With {.Location = New Point(274, 114), .Size = New Size(188, 34), .Font = Font}
-            _dropBack = New DropBox() With {.Location = New Point(474, 114), .Size = New Size(206, 34), .Font = Font}
-            _chkBold = New CheckBox() With {.Text = "In đậm", .AutoSize = True, .Location = New Point(274, 166), .BackColor = Color.Transparent}
-            _chkItalic = New CheckBox() With {.Text = "In nghiêng", .AutoSize = True, .Location = New Point(368, 166), .BackColor = Color.Transparent}
+            _pageColor.Controls.Add(NewLabel("Màu chữ", 274, 158, Palette.Muted, 9.0F))
+            _pageColor.Controls.Add(NewLabel("Màu nền", 474, 158, Palette.Muted, 9.0F))
+            _dropFore = New DropBox() With {.Location = New Point(274, 176), .Size = New Size(188, 34), .Font = Font}
+            _dropBack = New DropBox() With {.Location = New Point(474, 176), .Size = New Size(206, 34), .Font = Font}
+            _chkBold = New CheckBox() With {.Text = "In đậm", .AutoSize = True, .Location = New Point(274, 228), .BackColor = Color.Transparent}
+            _chkItalic = New CheckBox() With {.Text = "In nghiêng", .AutoSize = True, .Location = New Point(368, 228), .BackColor = Color.Transparent}
             _btnResetOne = NewButton("Đặt lại thành phần này")
             _btnResetOne.Height = 30
-            _btnResetOne.Location = New Point(680 - _btnResetOne.Width, 162)
+            _btnResetOne.Location = New Point(680 - _btnResetOne.Width, 224)
             _pageColor.Controls.AddRange(New Control() {_dropFore, _dropBack, _chkBold, _chkItalic, _btnResetOne})
 
-            _pageColor.Controls.Add(NewLabel("Xem trước", 274, 206, Palette.Muted, 9.0F))
-            _preview = New CodePreview() With {.Location = New Point(274, 226), .Size = New Size(406, 230), .Settings = _work}
+            _pageColor.Controls.Add(NewLabel("Xem trước", 274, 262, Palette.Muted, 9.0F))
+            _preview = New CodePreview() With {.Location = New Point(274, 282), .Size = New Size(406, 188), .Settings = _work}
             _pageColor.Controls.Add(_preview)
 
             ' Xuất / Nhập bộ màu: góc dưới bên trái, dưới danh sách thành phần
@@ -349,8 +348,8 @@ Namespace Forms
             _btnImportTheme = NewButton("Nhập...")
             _btnExportTheme.Size = New Size(116, 34)
             _btnImportTheme.Size = New Size(116, 34)
-            _btnExportTheme.Location = New Point(16, 422)
-            _btnImportTheme.Location = New Point(140, 422)
+            _btnExportTheme.Location = New Point(16, 436)
+            _btnImportTheme.Location = New Point(140, 436)
             _pageColor.Controls.AddRange(New Control() {_btnExportTheme, _btnImportTheme})
             _panel.Controls.Add(_pageColor)
 

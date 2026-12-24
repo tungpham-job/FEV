@@ -917,6 +917,7 @@ Namespace Core
             Add("Bỏ qua hiện Form Compare khi có Preview", "プレビューを直接開く")
             Add("Số bản backup giữ lại", "バックアップ保持数")
             Add("Bộ màu có sẵn", "配色セット")
+            Add("Bộ màu và font", "配色とフォント")
             Add("Thành phần của code", "コードの要素")
             Add("Màu chữ", "文字色")
             Add("Màu nền", "背景色")

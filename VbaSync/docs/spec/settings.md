@@ -23,3 +23,5 @@
 - v1.73.4 (tab Chung): tên nhóm 10.5pt đậm.
 
 - v1.73.9: font giao diện lấy từ `Loc.FontName`; tooltip vẽ qua `TipFont.Apply` (tooltip hiện bằng `Show()` phải gán chữ vào `Tag`).
+
+- v1.73.10: tab Giao diện code chia 2 nhóm bằng `AddGroup` (dùng chung với tab Chung); khung Xem trước cao 188.
