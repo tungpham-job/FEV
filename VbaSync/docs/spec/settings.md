@@ -27,6 +27,8 @@
 - v1.73.10: tab Giao diện code chia 2 nhóm bằng `AddGroup` (dùng chung với tab Chung); khung Xem trước cao 188.
 
 ## Tab Giới thiệu (v1.74.0)
-- Tab cuối, căn giữa: icon 96 px, "VbaSync", Version, Build, hai nút "Mở hướng dẫn sử dụng" (viền xanh) và "Check for Update". Ba nút dưới cùng của cửa sổ giữ nguyên.
+- Tab cuối, căn giữa: icon 96 px, "VbaSync", Version, Build, hai nút "Mở hướng dẫn sử dụng" và "Check for Update" (cùng một kiểu, v1.75.1). Ba nút dưới cùng của cửa sổ giữ nguyên.
 - "Check for Update" nay là nút trên tab này (trước là liên kết ở góc dưới bên trái); tiến độ (Checking..., Downloading %, Installing...) hiện trên chữ của nút. Hành vi cập nhật xem auto-update.md.
-- Hướng dẫn: `src\VbaSync\Resources\HuongDan.html` (nhúng trong exe), ghi ra `HuongDan.html` trong thư mục dữ liệu rồi mở bằng trình duyệt mặc định. Nội dung thật chưa soạn.
+- Hướng dẫn: `src\VbaSync\Resources\Manual.html` (nhúng trong exe), ghi ra `Manual.html` trong thư mục dữ liệu rồi mở bằng trình duyệt mặc định. ảnh nằm trong biến `IMG` cuối file, thẻ `<img data-img="tên">`. Sửa tính năng đổi giao diện hoặc thao tác thì sửa cả hướng dẫn.
+
+Hướng dẫn sử dụng: hai file nhúng Manual.html (vi) và Manual.ja.html (ja), chọn theo Loc.IsJa (ngôn ngữ lúc khởi động). Sửa nội dung thì sửa cả hai.

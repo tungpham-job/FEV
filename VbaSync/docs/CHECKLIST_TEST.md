@@ -1051,3 +1051,22 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Cài đặt > Giới thiệu: chuyển qua lại 3 tab, tone Tối, tiếng Nhật.
 - [ ] "Mở hướng dẫn sử dụng" mở trang "đang soạn" trong trình duyệt.
 - [ ] "Check for Update" trên nút: kiểm tra, báo kết quả, cập nhật được khi có bản mới.
+
+## v1.75.0
+- [ ] Cài đặt > Giới thiệu > Mở hướng dẫn sử dụng: trình duyệt hiện đủ 10 chương và ảnh, mục lục và phóng to ảnh chạy.
+- [ ] Đọc nội dung, đối chiếu từng bước với thao tác thật.
+
+## v1.75.1
+- [ ] Tab Giới thiệu: hai nút cùng kiểu.
+
+## v1.75.2
+- [ ] Đọc lại hướng dẫn rút gọn, đối chiếu với thao tác thật.
+
+## v1.75.3
+- [ ] Mở hướng dẫn: mục 6 và 8 đủ ảnh, bấm phóng to được.
+
+## v1.76.0
+- [ ] Giao diện Nhật: Mở hướng dẫn hiện bản tiếng Nhật. Đổi sang Việt, khởi động lại: hiện bản tiếng Việt.
+
+## v1.76.1
+- [ ] Mở hướng dẫn: trình duyệt mở Manual.html (vi) hoặc Manual.ja.html (ja).

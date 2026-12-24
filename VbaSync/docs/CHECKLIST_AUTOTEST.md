@@ -487,3 +487,21 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.74.0
 - Build; vẽ tab Giới thiệu ngoài màn hình (vi, ja). Chưa bấm hai nút, chưa xem tone Tối.
+
+## v1.75.0
+- Build; mở HuongDan.html trong trình duyệt của app (7 ảnh tải được, không tràn ngang, phóng to/đóng được). Chưa mở bằng nút trong tool, chưa thử in, chưa làm thử các bước trong hướng dẫn trên file thật.
+
+## v1.75.1
+- Chỉ build.
+
+## v1.75.2
+- Build; mở HuongDan.html trong trình duyệt của app.
+
+## v1.75.3
+- Build; mở HuongDan.html trong trình duyệt của app.
+
+## v1.76.0
+- Build; mở HuongDan.ja.html trong trình duyệt của app; kiểm tra exe chứa đủ hai tài nguyên.
+
+## v1.76.1
+- Build; kiểm tra exe chứa Manual.html và Manual.ja.html.

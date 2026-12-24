@@ -386,7 +386,7 @@ Namespace Forms
             AddCentered("Version " & AppInfo.VersionText(), 252, Palette.Ink, 10.5F, False)
             AddCentered("Build " & AppInfo.BuildDateText(), 276, Palette.Muted, 9.75F, False)
 
-            Dim guide As RoundButton = NewButton("Mở hướng dẫn sử dụng", ButtonKind.Outline)
+            Dim guide As RoundButton = NewButton("Mở hướng dẫn sử dụng")
             Dim update As RoundButton = NewButton("Check for Update")
             guide.Size = New Size(196, 38)
             update.Size = New Size(196, 38)
@@ -410,9 +410,10 @@ Namespace Forms
         ''' <summary>Ghi file hướng dẫn nhúng trong exe ra thư mục dữ liệu rồi mở bằng trình duyệt mặc định.</summary>
         Private Sub OpenGuide()
             Try
-                Dim path As String = IO.Path.Combine(AppData.Dir, "HuongDan.html")
+                Dim name As String = If(Loc.IsJa, "Manual.ja.html", "Manual.html")
+                Dim path As String = IO.Path.Combine(AppData.Dir, name)
                 IO.Directory.CreateDirectory(AppData.Dir)
-                Using s As IO.Stream = Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("HuongDan.html")
+                Using s As IO.Stream = Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(name)
                     Using f As New IO.FileStream(path, IO.FileMode.Create)
                         s.CopyTo(f)
                     End Using

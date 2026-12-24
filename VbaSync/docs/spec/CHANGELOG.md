@@ -408,3 +408,15 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.73.21 Cột số dòng hẹp lại ở cửa sổ Compare và báo cáo HTML: rộng theo số chữ số của dòng lớn nhất (tối thiểu 2), cạnh trái 3 px, giữa số và ký hiệu 2 px, cột ký hiệu 14 px; báo cáo HTML dùng nền xám chung cho số và ký hiệu.
 
 - v1.74.0 Cài đặt: thêm tab "Giới thiệu" (cuối cùng) kiểu hộp thoại About: icon, tên, Version, Build, nút "Mở hướng dẫn sử dụng" và "Check for Update". Bỏ khối phiên bản và liên kết Check for Update ở góc dưới bên trái. Hướng dẫn là file Resources\HuongDan.html nhúng trong exe (hiện chỉ là trang "đang soạn"), khi mở được ghi ra thư mục dữ liệu của ứng dụng.
+
+- v1.75.0 Hướng dẫn sử dụng tiếng Việt (bản demo): 10 chương, mục lục, 7 ảnh chụp từ tool với dữ liệu giả, bấm ảnh để phóng to. File Resources\HuongDan.html nhúng trong exe; ảnh là base64 trong biến IMG ở cuối file. Chưa có tiếng Nhật.
+
+- v1.75.1 Tab Giới thiệu: nút "Mở hướng dẫn sử dụng" cùng kiểu với "Check for Update".
+
+- v1.75.2 Hướng dẫn sử dụng rút gọn nội dung từng mục (giữ bố cục 10 mục, mục lục bên trái); ba ảnh Cài đặt xếp một hàng. Ảnh Preview DWG chưa thêm.
+
+- v1.75.3 Hướng dẫn sử dụng: thêm ảnh hộp Tùy chọn của Excel, Word, .dwg, .dvb, file text và ảnh Preview Excel, Word, .dwg (bản sao bản vẽ mẫu, có sửa vài chỗ).
+
+- v1.76.0 Thêm Hướng dẫn sử dụng tiếng Nhật (Resources\HuongDan.ja.html, ảnh chụp giao diện Nhật). Nút Mở hướng dẫn sử dụng mở bản theo ngôn ngữ đang dùng. Ảnh tab Giao diện code bản Việt chụp lại bằng bộ màu mặc định. Câu chữ tiếng Nhật chưa được người Nhật kiểm tra.
+
+- v1.76.1 Đổi tên file hướng dẫn: HuongDan.html, HuongDan.ja.html thành Manual.html, Manual.ja.html (cả file nhúng và file ghi ra thư mục dữ liệu).
