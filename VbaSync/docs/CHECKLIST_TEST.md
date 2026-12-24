@@ -1036,3 +1036,6 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 
 ## v1.73.18
 - [ ] Tiếng Nhật: cột, tùy chọn và Preview của .dwg ghi 寸法; cửa sổ Khôi phục cột dung lượng ghi サイズ.
+
+## v1.73.19
+- [ ] Danh sách .dwg: ký hiệu và màu ở cột nhóm, ghi chú giống Preview; ghi chú ngang mép dưới hàng nút. Kiểm tra cả tone Tối và tiếng Nhật.

@@ -400,3 +400,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.73.17 Màn hình So sánh file, danh sách toàn bản vẽ .dwg: thay cột Dòng A/B bằng bốn cột Block, Chữ, Kích thước, Hình học (ký hiệu ≠ + − ⇄ kèm số chỗ khác), ghi chú ký hiệu ở góc trên bên phải danh sách.
 
 - v1.73.18 Tiếng Nhật: "Kích thước" của bản vẽ dịch là 寸法 (trước là サイズ); cột dung lượng file ở cửa sổ Khôi phục vẫn là サイズ.
+
+- v1.73.19 So sánh file (.dwg): ký hiệu ở cột nhóm và ghi chú bỏ ô vuông, dùng màu của nhãn Preview (Sửa xanh dương, Thêm xanh lá, Xóa đỏ, Di chuyển vàng sậm); ghi chú ghi "Sửa", canh ngang mép dưới nút "Chọn file khác nhau".

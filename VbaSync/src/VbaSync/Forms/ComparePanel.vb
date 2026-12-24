@@ -320,6 +320,7 @@ Namespace Forms
             _btnSelNone = NewButton("Bỏ chọn")
             _btnSelDiff.Margin = New Padding(0, 0, 8, 0)
             _btnSelAll.Margin = New Padding(0, 0, 8, 0)
+            _btnSelNone.Margin = New Padding(0)
             t.Controls.Add(_btnSelDiff, 0, 0)
             t.Controls.Add(_btnSelAll, 1, 0)
             t.Controls.Add(_btnSelNone, 2, 0)
@@ -336,16 +337,17 @@ Namespace Forms
             _legend.WrapContents = False
             _legend.BackColor = Color.Transparent
             _legend.Margin = New Padding(0)
-            _legend.Anchor = AnchorStyles.Right
+            _legend.Anchor = AnchorStyles.Right Or AnchorStyles.Bottom
             _legend.Visible = False
             Dim items As LegendItem() = {
-                New LegendItem(DiffColors.IconMod, DiffColors.ModBack, DiffColors.ModIcon, "Đã sửa"),
+                New LegendItem(DiffColors.IconMod, DiffColors.ModBack, DiffColors.ModIcon, "Sửa"),
                 New LegendItem(DiffColors.IconAdd, DiffColors.AddBack, DiffColors.AddIcon, "Thêm"),
                 New LegendItem(DiffColors.IconDel, DiffColors.DelBack, DiffColors.DelIcon, "Xóa"),
                 New LegendItem(DiffColors.IconMov, DiffColors.MovBack, DiffColors.MovIcon, "Di chuyển")}
-            For Each item As LegendItem In items
-                item.ShowLabelOnly()
-                _legend.Controls.Add(item)
+            For i As Integer = 0 To items.Length - 1
+                items(i).ShowPlain(PvBadge.InkOf(i + 1))
+                items(i).Margin = New Padding(0, 0, 16, 0)
+                _legend.Controls.Add(items(i))
             Next
             items(items.Length - 1).Margin = New Padding(0)
         End Sub
@@ -390,34 +392,28 @@ Namespace Forms
         Private Sub PaintGroupCell(g As Graphics, bounds As Rectangle, it As CompareItem, group As Integer)
             Dim n As Integer() = GroupCounts(it, group)
             Dim glyphs As String() = {DiffColors.IconMod, DiffColors.IconAdd, DiffColors.IconDel, DiffColors.IconMov}
-            Dim fills As Color() = {DiffColors.ModBack, DiffColors.AddBack, DiffColors.DelBack, DiffColors.MovBack}
-            Dim edges As Color() = {DiffColors.ModIcon, DiffColors.AddIcon, DiffColors.DelIcon, DiffColors.MovIcon}
             Const flags As TextFormatFlags = TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine Or TextFormatFlags.VerticalCenter
+            ' Ký hiệu + số cùng màu, giống nhãn của Preview bản vẽ
+            Const glyphW As Integer = 14
             Using f As New Font(Loc.FontName, 9.75F, FontStyle.Bold)
                 Dim widths As Integer() = New Integer(3) {}
                 Dim total As Integer = 0
                 For k As Integer = 0 To 3
                     If n(k) = 0 Then Continue For
-                    widths(k) = 18 + 4 + TextRenderer.MeasureText(g, n(k).ToString(), f, Size.Empty, flags).Width
-                    total += widths(k) + If(total > 0, 8, 0)
+                    widths(k) = glyphW + 1 + TextRenderer.MeasureText(g, n(k).ToString(), f, Size.Empty, flags).Width
+                    total += widths(k) + If(total > 0, 9, 0)
                 Next
                 If total = 0 Then
                     TextRenderer.DrawText(g, "–", f, bounds, Palette.Muted, flags Or TextFormatFlags.HorizontalCenter)
                     Return
                 End If
                 Dim x As Integer = bounds.X + Math.Max(2, (bounds.Width - total) \ 2)
-                Dim y As Integer = bounds.Y + (bounds.Height - 18) \ 2
                 For k As Integer = 0 To 3
                     If n(k) = 0 Then Continue For
-                    Using b As New SolidBrush(fills(k))
-                        g.FillRectangle(b, x, y, 18, 18)
-                    End Using
-                    Using p As New Pen(edges(k))
-                        g.DrawRectangle(p, x, y, 17, 17)
-                    End Using
-                    DiffGlyph.Draw(g, glyphs(k), New Rectangle(x, y, 18, 18), edges(k), 16, 2.0F)
-                    TextRenderer.DrawText(g, n(k).ToString(), f, New Rectangle(x + 22, bounds.Y, widths(k) - 22 + 4, bounds.Height), edges(k), flags)
-                    x += widths(k) + 8
+                    Dim ink As Color = PvBadge.InkOf(k + 1)
+                    DiffGlyph.Draw(g, glyphs(k), New Rectangle(x, bounds.Y + (bounds.Height - glyphW) \ 2, glyphW, glyphW), ink, glyphW, 1.8F)
+                    TextRenderer.DrawText(g, n(k).ToString(), f, New Rectangle(x + glyphW + 1, bounds.Y, widths(k) - glyphW + 3, bounds.Height), ink, flags)
+                    x += widths(k) + 9
                 Next
             End Using
         End Sub

@@ -1172,11 +1172,15 @@ Namespace Controls
             Count = 0
         End Sub
 
-        ''' <summary>Ghi chú ký hiệu không kèm số dòng.</summary>
-        Public Sub ShowLabelOnly()
+        ' Màu chữ khi ghi chú chỉ gồm ký hiệu và tên (không ô vuông, không số dòng)
+        Private _plainInk As Color = Color.Empty
+
+        Public Sub ShowPlain(ink As Color)
+            _plainInk = ink
             Text = Loc.T(_label)
+            Height = 18
             Using f As New Font(Loc.FontName, 9.75F)
-                Width = 30 + TextRenderer.MeasureText(Text, f, Size.Empty, TextFormatFlags.NoPadding).Width + 4
+                Width = 18 + TextRenderer.MeasureText(Text, f, Size.Empty, TextFormatFlags.NoPadding).Width + 2
             End Using
             Invalidate()
         End Sub
@@ -1197,6 +1201,14 @@ Namespace Controls
 
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g As Graphics = e.Graphics
+            If Not _plainInk.IsEmpty Then
+                DiffGlyph.Draw(g, _glyph, New Rectangle(0, Height - 15, 14, 14), _plainInk, 14, 1.6F)
+                Using f As New Font(Loc.FontName, 9.75F)
+                    TextRenderer.DrawText(g, Text, f, New Rectangle(18, 0, Width - 18, Height), _plainInk,
+                                          TextFormatFlags.Left Or TextFormatFlags.Bottom Or TextFormatFlags.NoPadding)
+                End Using
+                Return
+            End If
             Using b As New SolidBrush(_fill)
                 g.FillRectangle(b, 0, 0, 20, 20)
             End Using

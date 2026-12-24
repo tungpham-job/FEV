@@ -13,13 +13,18 @@ Namespace Forms
         Private ReadOnly Inks As String() = {"#0B5CAD", "#1B7A4A", "#C0182B", "#8A6700"}
         Private ReadOnly Fills As String() = {"#D6E8FB", "#D5F0E0", "#FBDCE0", "#FCEDB5"}
 
+        ''' <summary>Màu chữ của một loại khác biệt (tone Tối đã pha sáng).</summary>
+        Public Function InkOf(kind As Integer) As Color
+            If Palette.Surface.GetBrightness() >= 0.5F Then Return ColorTranslator.FromHtml(Inks(kind - 1))
+            Return Mix(If(kind = 4, Color.FromArgb(&HC9, &H97, &H0), PvCellGrid.StateColor(kind)), Color.White, 0.5)
+        End Function
+
         Public Sub Draw(g As Graphics, r As Rectangle, text As String, baseFont As Font, kind As Integer)
-            Dim ink As Color = ColorTranslator.FromHtml(Inks(kind - 1))
+            Dim ink As Color = InkOf(kind)
             Dim fill As Color = ColorTranslator.FromHtml(Fills(kind - 1))
             ' Tone Tối: pha màu loại với màu nền bảng
             If Palette.Surface.GetBrightness() < 0.5F Then
                 Dim base As Color = If(kind = 4, Color.FromArgb(&HC9, &H97, &H0), PvCellGrid.StateColor(kind))
-                ink = Mix(base, Color.White, 0.5)
                 fill = Mix(Palette.Surface, base, 0.3)
             End If
             Dim old As SmoothingMode = g.SmoothingMode
