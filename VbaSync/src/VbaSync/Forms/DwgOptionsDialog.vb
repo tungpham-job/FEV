@@ -83,6 +83,7 @@ Namespace Forms
             Dim dup As CheckBox = AddCheck(ignore, "dup", "Đối tượng trùng khít chồng lên nhau", 14, y)
             ignore.Controls.Add(NewLabel(Loc.T("Vẽ đè 2 lần chỉ tính 1"), dup.Left + dup.PreferredSize.Width + 8, y + 2, 9.0F, FontStyle.Regular, Palette.Muted))
             y += 24
+            AddCheck(ignore, "bname", "Khác biệt tên block", 14, y) : y += 24
             Dim attr As CheckBox = AddCheck(ignore, "attr", "Thuộc tính block có tên:", 14, y)
             _attrs = NewBox(ignore, attr.Left + attr.PreferredSize.Width + 8, y - 1, 150)
             ignore.Controls.Add(NewLabel(Loc.T("Cách nhau bằng dấu phẩy"), _attrs.Right + 8, y + 2, 9.0F, FontStyle.Regular, Palette.Muted))
@@ -155,6 +156,7 @@ Namespace Forms
             _checks("ff").Checked = o.FmtFont
             _checks("trim").Checked = o.TrimText
             _checks("dup").Checked = o.SkipDuplicates
+            _checks("bname").Checked = o.IgnoreBlockName
             _checks("attr").Checked = o.SkipAttrs
             _checks("mtext").Checked = o.TextMText
             _attrs.Text = o.AttrNames
@@ -170,7 +172,7 @@ Namespace Forms
                 .AlignShift = _checks("shift").Checked, .FoldWidth = _checks("width").Checked, .IgnoreCase = _checks("case").Checked,
                 .SkipHidden = _checks("hid").Checked, .Format = _checks("fmt").Checked, .FmtColor = _checks("fc").Checked, .FmtLineType = _checks("fl").Checked,
                 .FmtWeight = _checks("fw").Checked, .FmtFont = _checks("ff").Checked, .TrimText = _checks("trim").Checked, .SkipDuplicates = _checks("dup").Checked,
-                .SkipAttrs = _checks("attr").Checked, .TextMText = _checks("mtext").Checked, .AttrNames = _attrs.Text.Trim(), .SkipNamed = _checks("named").Checked, .Tolerance = tol, .LayerNames = _layers.Text.Trim()}
+                .IgnoreBlockName = _checks("bname").Checked, .SkipAttrs = _checks("attr").Checked, .TextMText = _checks("mtext").Checked, .AttrNames = _attrs.Text.Trim(), .SkipNamed = _checks("named").Checked, .Tolerance = tol, .LayerNames = _layers.Text.Trim()}
         End Function
 
         Private Sub UpdateOk()

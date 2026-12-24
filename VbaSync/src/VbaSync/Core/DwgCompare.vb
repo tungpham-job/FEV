@@ -32,6 +32,8 @@ Namespace Core
         Public Property TrimText As Boolean = True
         ''' <summary>Đối tượng trùng khít chồng lên nhau chỉ tính một.</summary>
         Public Property SkipDuplicates As Boolean
+        ''' <summary>Không coi việc đổi tên block là khác biệt.</summary>
+        Public Property IgnoreBlockName As Boolean
         Public Property SkipAttrs As Boolean
         Public Property AttrNames As String = "DATE, PMT"
         ''' <summary>TEXT và MTEXT cùng nội dung coi là cùng một đối tượng.</summary>
@@ -54,7 +56,7 @@ Namespace Core
                    SkipNamed = o.SkipNamed AndAlso String.Equals(LayerNames, o.LayerNames, StringComparison.Ordinal) AndAlso
                    Format = o.Format AndAlso FmtColor = o.FmtColor AndAlso FmtLineType = o.FmtLineType AndAlso FmtWeight = o.FmtWeight AndAlso FmtFont = o.FmtFont AndAlso
                    TrimText = o.TrimText AndAlso SkipDuplicates = o.SkipDuplicates AndAlso SkipAttrs = o.SkipAttrs AndAlso
-                   String.Equals(AttrNames, o.AttrNames, StringComparison.Ordinal) AndAlso TextMText = o.TextMText
+                   String.Equals(AttrNames, o.AttrNames, StringComparison.Ordinal) AndAlso TextMText = o.TextMText AndAlso IgnoreBlockName = o.IgnoreBlockName
         End Function
 
         Public Function Summary() As String
@@ -75,6 +77,7 @@ Namespace Core
             If SkipHidden Then g.Add(Loc.T("Layer tắt, đóng băng"))
             If SkipNamed AndAlso LayerNames.Trim().Length > 0 Then g.Add(Loc.T("Layer") & " " & LayerNames.Trim())
             If SkipDuplicates Then g.Add(Loc.T("Đối tượng trùng khít"))
+            If IgnoreBlockName Then g.Add(Loc.T("Tên block"))
             If SkipAttrs AndAlso AttrNames.Trim().Length > 0 Then g.Add(Loc.T("Thuộc tính") & " " & AttrNames.Trim())
             If TextMText Then g.Add("TEXT = MTEXT")
             Return Loc.T("Đối tượng") & ": " & If(t.Count > 0, String.Join(" · ", t), Loc.T("(chưa chọn)")) & "   |   " & Loc.T("Bỏ qua") & ": " & String.Join(", ", g)
@@ -329,6 +332,10 @@ Namespace Core
 
             Dim parts As New List(Of String)(), olds As New List(Of String)(), news As New List(Of String)()
             Dim onlyPosition As Boolean = True
+            If Not _opt.IgnoreBlockName AndAlso Not SameBlockName(a, b) Then
+                parts.Add(Loc.T("Tên block")) : olds.Add(a.Block) : news.Add(b.Block)
+                onlyPosition = False
+            End If
             If _opt.Layers AndAlso Not String.Equals(a.Layer, b.Layer, StringComparison.OrdinalIgnoreCase) Then
                 parts.Add(Loc.T("Layer")) : olds.Add(a.Layer) : news.Add(b.Layer)
                 onlyPosition = False
@@ -449,12 +456,32 @@ Namespace Core
         Private Function SameEntity(a As DwgEntity, b As DwgEntity) As Boolean
             If a.Kind <> b.Kind AndAlso MatchKind(a) = MatchKind(b) Then Return SameTextPair(a, b)
             If a.Kind <> b.Kind OrElse a.Fields.Count <> b.Fields.Count Then Return False
-            If Not String.Equals(a.Block, b.Block, StringComparison.OrdinalIgnoreCase) Then Return False
+            If Not _opt.IgnoreBlockName AndAlso Not SameBlockName(a, b) Then Return False
             If Not String.Equals(LayerKey(a), LayerKey(b), StringComparison.OrdinalIgnoreCase) Then Return False
             For i As Integer = 0 To a.Fields.Count - 1
                 If a.Fields(i).Name <> b.Fields(i).Name OrElse Not SameField(a.Fields(i), b.Fields(i)) Then Return False
             Next
             Return FormatDiffs(a, b).Count = 0
+        End Function
+
+        Private Shared Function SameBlockName(a As DwgEntity, b As DwgEntity) As Boolean
+            Return String.Equals(a.Block, b.Block, StringComparison.OrdinalIgnoreCase)
+        End Function
+
+        ' Tên block trong khóa ghép cặp: bỏ qua tên thì mọi block chung một nhóm
+        Private Function BlockKey(e As DwgEntity) As String
+            Return If(_opt.IgnoreBlockName, "", e.Block)
+        End Function
+
+        ' Block đổi tên tại chỗ: cùng vị trí, nội dung định nghĩa giống nhau (không đọc được nội dung thì mọi thuộc tính khác phải giống)
+        Private Function RenamedInPlace(a As DwgEntity, b As DwgEntity) As Boolean
+            If a.Kind <> "Block" OrElse b.Kind <> "Block" OrElse SameBlockName(a, b) Then Return False
+            Dim pa As DwgField = FieldOf(a, "Vị trí"), pb As DwgField = FieldOf(b, "Vị trí")
+            If pa Is Nothing OrElse pb Is Nothing OrElse Not SameField(pa, pb) Then Return False
+            Dim ha As DwgField = FieldOf(a, "Nội dung block"), hb As DwgField = FieldOf(b, "Nội dung block")
+            If ha IsNot Nothing AndAlso hb IsNot Nothing Then Return String.Equals(ha.Text, hb.Text, StringComparison.Ordinal)
+            Return a.Fields.Count = b.Fields.Count AndAlso
+                   Enumerable.Range(0, a.Fields.Count).All(Function(i) a.Fields(i).Name = b.Fields(i).Name AndAlso SameField(a.Fields(i), b.Fields(i)))
         End Function
 
         ' ---- Ghép cặp: handle → giống hệt → ký hiệu thiết bị → cùng nội dung khác chỗ → cùng loại gần nhất ----
@@ -482,6 +509,16 @@ Namespace Core
             If handleMode Then
                 Dim usedA As New HashSet(Of DwgEntity)(candidates.Select(Function(x) x.A))
                 Dim usedB As New HashSet(Of DwgEntity)(candidates.Select(Function(x) x.B))
+                ' Block đổi tên vẫn giữ handle; chỉ thêm sau khi đã xác định chế độ handle
+                For Each e As DwgEntity In ea
+                    Dim o As DwgEntity = Nothing
+                    If e.Kind = "Block" AndAlso e.Handle.Length > 0 AndAlso byHandle.TryGetValue(e.Handle, o) AndAlso o.Kind = e.Kind AndAlso
+                       Not SameBlockName(e, o) Then
+                        candidates.Add(New Pair With {.A = e, .B = o, .How = "handle"})
+                        usedA.Add(e)
+                        usedB.Add(o)
+                    End If
+                Next
                 result.AddRange(candidates)
                 restA.RemoveAll(Function(x) usedA.Contains(x))
                 restB.RemoveAll(Function(x) usedB.Contains(x))
@@ -493,10 +530,12 @@ Namespace Core
             Dim dy As Double = If(_shift Is Nothing, 0, _shift.Item2)
             Dim dist As Func(Of DwgEntity, DwgEntity, Double) =
                 Function(a, b) Math.Sqrt((b.X - dx - a.X) ^ 2 + (b.Y - dy - a.Y) ^ 2)
-            Dim sameGroup As Func(Of DwgEntity, String) = Function(e) MatchKind(e) & "|" & e.Block & "|" & LayerKey(e)
+            Dim sameGroup As Func(Of DwgEntity, String) = Function(e) MatchKind(e) & "|" & BlockKey(e) & "|" & LayerKey(e)
 
             ' Giống hệt (so theo sai số): gom theo loại, block, lớp để không so mọi cặp
             Take(result, restA, restB, sameGroup, Function(a, b) SameEntity(a, b), dist, Double.MaxValue, "")
+            ' Đổi tên block tại chỗ
+            Take(result, restA, restB, Function(e) If(e.Kind = "Block", LayerKey(e), Nothing), Function(a, b) RenamedInPlace(a, b), dist, Double.MaxValue, "vị trí")
             ' Cùng ký hiệu thiết bị
             Take(result, restA, restB, Function(e) If(e.DeviceKey.Length = 0, Nothing, Norm(e.DeviceKey)), Function(a, b) True, dist, Double.MaxValue, "ký hiệu")
             ' Cùng nội dung (chữ, thuộc tính, kích cỡ) nhưng ở chỗ khác
@@ -504,7 +543,7 @@ Namespace Core
             ' Cùng loại, block, lớp ở gần nhất (trong 2% đường chéo bản vẽ)
             Take(result, restA, restB, sameGroup, Function(a, b) True, dist, Diagonal(ea) * 0.02, "vị trí")
             ' Đối tượng đổi lớp: cùng loại và block, đúng chỗ
-            Take(result, restA, restB, Function(e) MatchKind(e) & "|" & e.Block, Function(a, b) True, dist, _tol * 10, "vị trí")
+            Take(result, restA, restB, Function(e) MatchKind(e) & "|" & BlockKey(e), Function(a, b) True, dist, _tol * 10, "vị trí")
 
             result.AddRange(restA.Select(Function(x) New Pair With {.A = x}))
             result.AddRange(restB.Select(Function(x) New Pair With {.B = x}))
@@ -578,7 +617,7 @@ Namespace Core
         ' Mọi thứ trừ tọa độ: loại, block, lớp, chuỗi và các số không phải vị trí
         Private Function ContentKey(e As DwgEntity) As String
             If _opt.TextMText AndAlso MatchKind(e) = "Chữ" Then Return "Chữ|" & LayerKey(e) & "|" & Norm(FieldOf(e, "Chữ").Text) & "|" & F(FieldOf(e, "Cao chữ").Nums(0))
-            Dim sb As StringBuilder = New StringBuilder(e.Kind).Append("|"c).Append(e.Block).Append("|"c).Append(LayerKey(e))
+            Dim sb As StringBuilder = New StringBuilder(e.Kind).Append("|"c).Append(BlockKey(e)).Append("|"c).Append(LayerKey(e))
             For Each f As DwgField In e.Fields
                 sb.Append("|"c)
                 If f.Nums Is Nothing Then

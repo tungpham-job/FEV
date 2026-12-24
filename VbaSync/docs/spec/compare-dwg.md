@@ -43,3 +43,5 @@ Mã: `Core/DwgCompare.vb` (ghép cặp, dựng dòng kết quả), `Core/DxfRead
 - v1.73.5: cột Khối và Loại vẽ nhãn (CellPainting, `PaintBadge`): Sửa #0B5CAD/#D6E8FB, Thêm #1B7A4A/#D5F0E0, Xóa #C0182B/#FBDCE0, Di chuyển #8A6700/#FCEDB5; tone Tối pha với nền bảng.
 
 - v1.73.12: TEXT canh Fit (72=5)/Aligned (72=3) vẽ giữa hai điểm 10 và 11; hệ số bề ngang 41 được áp. Mã \W trong MTEXT chưa xử lý; tỉ lệ cỡ chữ MS Gothic so với font CAD chưa chỉnh.
+
+- v1.73.15: `DwgOptions.IgnoreBlockName`. Ghép block đổi tên: (1) cùng vị trí + cùng mã băm nội dung (`RenamedInPlace`), (2) cùng ký hiệu thiết bị, (3) cùng handle khi đã ở chế độ handle (block đổi tên không tính vào ngưỡng xác định chế độ). Block không ký hiệu vừa đổi tên vừa dời chỗ trên bản vẽ lại vẫn ra Xóa + Thêm. Mốc thời gian 14 chữ số và phần sau 2 ký tự đầu của block ẩn danh vẫn luôn bỏ qua.

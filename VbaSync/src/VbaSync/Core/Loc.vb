@@ -766,6 +766,8 @@ Namespace Core
             Add("Đối tượng trùng khít chồng lên nhau", "完全に重なった重複オブジェクト")
             Add("Đối tượng trùng khít", "重複オブジェクト")
             Add("Vẽ đè 2 lần chỉ tính 1", "二重描きは1つとして扱う")
+            Add("Khác biệt tên block", "ブロック名の違い")
+            Add("Tên block", "ブロック名")
             Add("Thuộc tính block có tên:", "属性名:")
             Add("TEXT và MTEXT cùng nội dung", "内容が同じ TEXT と MTEXT")
             Add("Coi là cùng một đối tượng", "同じオブジェクトとして扱う")

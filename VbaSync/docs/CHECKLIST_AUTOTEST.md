@@ -463,3 +463,6 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.73.14
 - Build; sinh báo cáo từ dữ liệu giả, mở trong trình duyệt tích hợp: cuộn một bên không kéo bên kia, xuống dòng không lệch hàng, không lỗi console. Chưa thử Edge/Chrome thật, chưa thử in, báo cáo gộp, bản tiếng Nhật.
+
+## v1.73.15
+- DXF tự tạo (block đổi tên: có/không ký hiệu, đổi cả nội dung, dời chỗ; có/không giữ handle), chạy DxfReader + DwgCompare với ô bật/tắt. Chưa chạy bản vẽ thật qua BricsCAD, chưa mở hộp thoại.

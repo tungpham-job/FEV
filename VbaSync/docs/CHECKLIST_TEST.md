@@ -1020,3 +1020,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Báo cáo HTML (Edge/Chrome): thanh cuộn ngang ở đáy màn hình, kéo bên nào chỉ bên đó chạy; số dòng và biểu tượng đứng yên.
 - [ ] Ô "Tự xuống dòng" đứng trước "Ẩn dòng giống nhau"; bật lên hai bên vẫn thẳng hàng, cả khi phóng to/thu nhỏ chữ.
 - [ ] Báo cáo gộp nhiều component, bản tiếng Nhật, in ra giấy/PDF.
+
+## v1.73.15
+- [ ] DWG: đổi blockname (ví dụ QH_VT2_R-a → -b): một dòng Sửa, Thành phần "Tên block", đủ tên cũ và mới.
+- [ ] Đánh dấu "Khác biệt tên block": không còn tính là khác; đổi thuộc tính vẫn hiện. Đóng mở lại app, ô giữ trạng thái.
+- [ ] Hộp thoại tiếng Nhật; block động (dynamic block) không bị báo đổi tên nhầm.
