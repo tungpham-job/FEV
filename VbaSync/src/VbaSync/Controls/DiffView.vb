@@ -38,7 +38,7 @@ Namespace Controls
         Private Shared ReadOnly NumBack As Color = Palette.CodeGutter
         Private Shared ReadOnly TextFlags As TextFormatFlags =
             TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or
-            TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine
+            TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine Or TextFormatFlags.PreserveGraphicsClipping
 
         Private ReadOnly _vbar As New VScrollBar()
         Private ReadOnly _hbar As New HScrollBar()

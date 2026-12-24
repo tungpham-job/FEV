@@ -1011,3 +1011,7 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 - [ ] Preview DWG 000-A001: 'Furukawa Electric Co.' nằm dưới tên công ty, không đè ô 製図/設計/検図.
 - [ ] Các chữ khác (canh trái, giữa, phải, trong block, xoay) không bị xê dịch; chữ có tỉ lệ ngang khác 1 hẹp/rộng gần như CAD.
 - [ ] Compare hai bản vẽ: số khác biệt có chữ Fit không tăng bất thường.
+
+## v1.73.13
+- [ ] Compare code: kéo thanh cuộn ngang từng khung, chữ không đè cột số dòng/biểu tượng và không tràn sang khung bên kia.
+- [ ] Dòng dính tên Sub/Function, tô chữ khác nhau, bôi chọn và Find vẫn đúng khi đã cuộn ngang.

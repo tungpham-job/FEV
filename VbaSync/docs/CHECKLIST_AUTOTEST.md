@@ -457,3 +457,6 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.73.12
 - Build; đọc DXF tự tạo theo số liệu trong ảnh thuộc tính (Fit, 6986→7820) rồi vẽ DwgView. Chưa chạy với bản vẽ thật.
+
+## v1.73.13
+- Build; vẽ DiffView ngoài màn hình với hai thanh cuộn ngang ở 170 px và chụp: cột số dòng sạch, chữ dừng ở mép khung. Chưa thử kéo chuột thật, chưa chụp dòng dính.

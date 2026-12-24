@@ -96,3 +96,5 @@
 - v1.73.0: khi bật SkipCompareWhenPreview, nhấp đúp dòng ở tab Compare có Preview sẽ mở thẳng Preview (CompareForm.BuildDirectPreview, cửa sổ Compare được dựng nhưng không hiện). Nút xem khác biệt vẫn mở cửa sổ Compare.
 
 - v1.73.6: nhãn loại khác biệt (`PvBadge`) dùng chung cho Preview DWG, Excel, Word. Khối lẫn nhiều loại hiện màu Sửa.
+
+- v1.73.13: chữ trong `DiffView` vẽ bằng `TextRenderer` nên `TextFlags` phải có `PreserveGraphicsClipping`, nếu thiếu thì `SetClip` không có tác dụng với chữ.
