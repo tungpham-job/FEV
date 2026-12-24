@@ -448,7 +448,7 @@ Namespace Controls
                 g.DrawLine(p, x, y + RowH - 1, x + w, y + RowH - 1)
             End Using
             If info.HasFn Then
-                TextRenderer.DrawText(g, info.No.ToString(), _code, New Rectangle(x, y, NumW - 6, RowH), Palette.Muted,
+                TextRenderer.DrawText(g, info.No.ToString(), _code, New Rectangle(x, y, NumW - NumPad, RowH), Palette.Muted,
                                       TextFormatFlags.Right Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine)
             End If
 

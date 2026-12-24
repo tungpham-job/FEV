@@ -1039,3 +1039,10 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 
 ## v1.73.19
 - [ ] Danh sách .dwg: ký hiệu và màu ở cột nhóm, ghi chú giống Preview; ghi chú ngang mép dưới hàng nút. Kiểm tra cả tone Tối và tiếng Nhật.
+
+## v1.73.20
+- [ ] Xuất HTML, cuộn xuống: thanh A− / A+ trên cùng trắng đặc, không lộ code.
+
+## v1.73.21
+- [ ] Compare code: cột số hẹp, không cắt số ở file ngắn và file trên 1000 dòng; bôi chọn chữ, dòng dính tên Sub/Function, đổi cỡ chữ vẫn đúng.
+- [ ] Xuất HTML: cột số hẹp, cuộn ngang, "Tự xuống dòng", A−/A+, in.

@@ -402,3 +402,7 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.73.18 Tiếng Nhật: "Kích thước" của bản vẽ dịch là 寸法 (trước là サイズ); cột dung lượng file ở cửa sổ Khôi phục vẫn là サイズ.
 
 - v1.73.19 So sánh file (.dwg): ký hiệu ở cột nhóm và ghi chú bỏ ô vuông, dùng màu của nhãn Preview (Sửa xanh dương, Thêm xanh lá, Xóa đỏ, Di chuyển vàng sậm); ghi chú ghi "Sửa", canh ngang mép dưới nút "Chọn file khác nhau".
+
+- v1.73.20 Báo cáo HTML: thanh công cụ dính trên cùng có nền trắng đặc, không còn thấy chữ code mờ phía sau khi cuộn.
+
+- v1.73.21 Cột số dòng hẹp lại ở cửa sổ Compare và báo cáo HTML: rộng theo số chữ số của dòng lớn nhất (tối thiểu 2), cạnh trái 3 px, giữa số và ký hiệu 2 px, cột ký hiệu 14 px; báo cáo HTML dùng nền xám chung cho số và ký hiệu.

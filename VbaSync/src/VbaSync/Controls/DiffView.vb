@@ -30,8 +30,11 @@ Namespace Controls
         Inherits Control
 
         Private Const HeaderH As Integer = 24
-        Private Const NumW As Integer = 46
-        Private Const IconW As Integer = 26
+        ' Cột số dòng: cạnh trái 3 px, số, 2 px, cột ký hiệu 14 px
+        Private Const NumLeft As Integer = 3
+        Private Const NumPad As Integer = 2
+        Private Const IconW As Integer = 14
+        Private _numW As Integer = -1
         Private Const Gap As Integer = 6
 
         Private Shared ReadOnly GutterBack As Color = Palette.PaneGutter
@@ -152,6 +155,7 @@ Namespace Controls
             _code = New Font(_fontName, size)
             _icon = New Font("Segoe UI Symbol", size * 1.0F, FontStyle.Bold)
             _barW = -1
+            _numW = -1
             _maxW = MeasureWidest()
             UpdateBars()
             ScrollToRow(keepRow, False)
@@ -173,6 +177,7 @@ Namespace Controls
                 _styles(k) = s.ActiveStyles(AppSettings.KeyOf(k)).Clone()
             Next
             _barW = -1
+            _numW = -1
             _maxW = MeasureWidest()
             UpdateBars()
             If _vis.Count > 0 Then ScrollToRow(keepRow, False)
@@ -241,8 +246,25 @@ Namespace Controls
             Invalidate()
         End Sub
 
+        ''' <summary>Bề rộng phần số dòng, theo số chữ số của dòng lớn nhất trong hai file (tối thiểu 2).</summary>
+        Private ReadOnly Property NumW As Integer
+            Get
+                If _numW < 0 Then
+                    Dim last As Integer = 0
+                    If _rows IsNot Nothing Then
+                        For Each r As DiffRow In _rows
+                            last = Math.Max(last, Math.Max(r.OldNo, r.NewNo))
+                        Next
+                    End If
+                    _numW = NumLeft + TextW(New String("0"c, Math.Max(2, last.ToString().Length))) + NumPad
+                End If
+                Return _numW
+            End Get
+        End Property
+
         Public Sub SetResult(res As DiffResult)
             _rows = res.Rows
+            _numW = -1
             _oldSt = CodeLexer.StatesOf(_rows, 0, Language)
             _newSt = CodeLexer.StatesOf(_rows, 1, Language)
             BuildScopes()
@@ -968,7 +990,7 @@ Namespace Controls
                 End If
 
                 Dim no As Integer = If(side = 0, row.OldNo, row.NewNo)
-                TextRenderer.DrawText(g, no.ToString(), _code, New Rectangle(x, y, NumW - 6, RowH), Palette.Muted,
+                TextRenderer.DrawText(g, no.ToString(), _code, New Rectangle(x, y, NumW - NumPad, RowH), Palette.Muted,
                                       TextFormatFlags.Right Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine)
 
                 Dim glyph As String = "", gc As Color = Palette.Muted

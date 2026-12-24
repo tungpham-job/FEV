@@ -100,3 +100,5 @@
 - v1.73.13: chữ trong `DiffView` vẽ bằng `TextRenderer` nên `TextFlags` phải có `PreserveGraphicsClipping`, nếu thiếu thì `SetClip` không có tác dụng với chữ.
 
 - v1.73.14 (Xuất HTML): cuộn ngang hai khung độc lập qua `.hbar`; `.file.wr` = tự xuống dòng, JS canh chiều cao hàng hai bên. Cột `td.n`/`td.i` là sticky nên bảng dùng `border-collapse:separate`.
+
+- Cột số dòng (v1.73.21): bề rộng = 3 px + số chữ số của dòng lớn nhất trong hai file (tối thiểu 2) + 2 px; cột ký hiệu 14 px. Báo cáo HTML dùng cùng cách tính (biến CSS `--dg` theo từng file).

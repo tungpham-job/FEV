@@ -478,3 +478,9 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.73.19
 - Build; vẽ ComparePanel ngoài màn hình (vi) với dữ liệu DXF tự tạo. Chưa chụp tiếng Nhật, tone Tối.
+
+## v1.73.20
+- Chỉ build; chưa mở báo cáo.
+
+## v1.73.21
+- Build; vẽ DiffView ngoài màn hình và xem báo cáo HTML trong trình duyệt của app (file giả 1179 dòng). Chưa thử chuột thật, tự xuống dòng, đổi cỡ chữ, in.

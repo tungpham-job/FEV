@@ -230,7 +230,12 @@ Namespace Core
             _lang = If(rf.Language.HasValue, rf.Language.Value, CodeLexer.LangOf(rf.Name))
             _oldSt = CodeLexer.StatesOf(rows, 0, _lang)
             _newSt = CodeLexer.StatesOf(rows, 1, _lang)
-            sb.Append("<section class=""file""><div class=""chead""><h2 id=""f").Append(index).Append(""">").Append(E(rf.Name)).Append(" <small>")
+            Dim lastNo As Integer = 0
+            For Each row As DiffRow In rows
+                lastNo = Math.Max(lastNo, Math.Max(row.OldNo, row.NewNo))
+            Next
+            ' --dg: bề rộng cột số theo số chữ số của file
+            sb.Append("<section class=""file"" style=""--dg:").Append(Math.Max(2, lastNo.ToString().Length)).Append("ch""><div class=""chead""><h2 id=""f").Append(index).Append(""">").Append(E(rf.Name)).Append(" <small>")
             Dim bits As New List(Of String)()
             If rf.TypeName.Length > 0 Then bits.Add(rf.TypeName)
             bits.Add(Loc.T("A " & rf.LinesA & " dòng"))
@@ -339,7 +344,7 @@ Namespace Core
             ".files{display:flex;gap:16px;margin-bottom:14px}.f{flex:1;border-left:2px solid #1f2328;padding-left:12px;min-width:0}.f small{display:block}.f b{font-size:14px;word-break:break-all}.p{font-size:12px;word-break:break-all}" &
             ".stats,.sum{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center}.stats{margin-bottom:14px}.sum{margin:2px 0 8px}" &
             ".s{display:inline-flex;align-items:center;gap:6px;font-weight:600}.s svg{width:18px;height:18px}.s.mod{color:#1D6FD1}.s.add{color:#1A7F37}.s.del{color:#CF222E}.s.mov{color:#7C4DCC}" &
-            ".tools{position:sticky;top:0;z-index:5;background:#fffffff2;border-bottom:1px solid #e5e7eb;padding:6px 24px;display:flex;gap:8px;align-items:center;justify-content:flex-end;font-size:12px}.tools[hidden]{display:none}" &
+            ".tools{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #e5e7eb;padding:6px 24px;display:flex;gap:8px;align-items:center;justify-content:flex-end;font-size:12px}.tools[hidden]{display:none}" &
             ".tools button{border:1px solid #d0d5d3;background:#fff;border-radius:6px;height:26px;min-width:28px;cursor:pointer;font-size:13px}.tools button:hover{background:#f3f4f6}#pct{min-width:44px;text-align:center;font-weight:600}" &
             ".toc{border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;padding:10px 0;margin-bottom:20px;display:flex;flex-direction:column;gap:3px}.toc b{font-weight:600;margin-bottom:4px}.toc a{color:#0B5CAD;text-decoration:none}.toc a:hover{text-decoration:underline}.toc em{font-style:normal;margin-left:8px}" &
             "section.file{margin-top:22px}.chead{position:sticky;top:var(--toolh,0px);z-index:4;background:#fff;padding:6px 0 4px;border-bottom:1px solid #eef0f2;margin-bottom:6px}h2{font-size:15px;margin:0 0 2px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}h2 small{font-weight:400;margin-left:0}.chead .sum{margin:2px 0 0}" &
@@ -348,11 +353,11 @@ Namespace Core
             "label.hs{font-size:12.5px;font-weight:400;display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}" &
             ".body{display:flex;gap:10px;align-items:flex-start}.col{flex:1;min-width:0}.panes{display:flex;border:1px solid #e5e7eb;border-radius:4px}.nb{display:none;position:sticky;width:60px;flex:none;border:1px solid #e5e7eb;border-radius:4px;background:#fff;overflow:hidden}.file.js .nb{display:block}.nb small{display:block;font-size:10.5px;color:#6b7280;line-height:1.2;padding:3px 4px;border-bottom:1px solid #eef0f2}.nb canvas{display:block;width:100%;cursor:pointer}tr.cur td:first-child{box-shadow:inset 4px 0 0 #1f2328}.pane{flex:1 1 50%;min-width:0;overflow-x:auto}.pane+.pane{border-left:2px solid #cfd4d8}" &
             "table{border-collapse:separate;border-spacing:0;table-layout:auto;width:max-content;min-width:100%;font-family:Consolas,'Cascadia Mono','MS Gothic',monospace;font-size:var(--fs)}" &
-            "td{padding:0 8px;height:calc(var(--fs)*1.65);white-space:pre;text-align:left;border-bottom:1px solid #f3f4f6}td.n{text-align:right;width:calc(var(--fs)*3.8);min-width:calc(var(--fs)*3.8)}" &
-            "td.i{padding:0;text-align:center;vertical-align:middle;line-height:0;width:calc(var(--fs)*2.2);min-width:calc(var(--fs)*2.2)}td.i svg{width:calc(var(--fs)*1.25);height:calc(var(--fs)*1.25)}td.t{width:100%}" &
-            "td.n,td.i{position:sticky;left:0;z-index:2;background:#fff}td.i{left:var(--nw,calc(var(--fs)*3.8 + 16px));border-right:1px solid #e5e7eb}tr.skip span{position:sticky;left:8px}" &
+            "td{padding:0 8px;height:calc(var(--fs)*1.65);white-space:pre;text-align:left;border-bottom:1px solid #f3f4f6}td.n{text-align:right;width:var(--dg,4ch);min-width:var(--dg,4ch);padding:0 2px 0 3px}" &
+            "td.i{padding:0;text-align:center;vertical-align:middle;line-height:0;width:calc(var(--fs)*1.05);min-width:calc(var(--fs)*1.05)}td.i svg{width:calc(var(--fs)*1.05);height:calc(var(--fs)*1.05)}td.t{width:100%}" &
+            "td.n,td.i{position:sticky;left:0;z-index:2;background:#f7f8f9}td.i{left:var(--nw,calc(var(--dg,4ch) + 5px));border-right:1px solid #e5e7eb}tr.skip span{position:sticky;left:8px}" &
             ".hbar{display:none;position:sticky;bottom:0;z-index:3;background:#fff;border:1px solid #e5e7eb;border-top:0}.file.js .hbar.ov{display:flex}.hbar div{flex:1 1 50%;min-width:0;overflow-x:scroll}.hbar div+div{border-left:2px solid #cfd4d8}.hbar i{display:block;height:1px}.file.js .pane{scrollbar-width:none}.file.js .pane::-webkit-scrollbar{display:none}" &
-            ".file.wr table{table-layout:fixed;width:100%}.file.wr col.cn{width:calc(var(--fs)*4.6)}.file.wr col.ci{width:calc(var(--fs)*2.2)}.file.wr td.t{white-space:pre-wrap;overflow-wrap:anywhere}" &
+            ".file.wr table{table-layout:fixed;width:100%}.file.wr col.cn{width:calc(var(--dg,4ch) + 5px)}.file.wr col.ci{width:calc(var(--fs)*1.05)}.file.wr td.t{white-space:pre-wrap;overflow-wrap:anywhere}" &
             "td.mod{background:#EAF3FF}td.del{background:#FFEBEC}td.add{background:#E8F7EC}td.mov{background:#F1EBFC}td.pad{background:#F6F7F8}" &
             "td.i.mod{color:#1D6FD1}td.i.del{color:#CF222E}td.i.add{color:#1A7F37}td.i.mov{color:#7C4DCC}b.hl{font-weight:inherit;background:#B9D8FF}" &
             "tr.skip td{background:#fafafa;color:#6b7280;font-family:{UI},sans-serif;font-size:12px}" &
