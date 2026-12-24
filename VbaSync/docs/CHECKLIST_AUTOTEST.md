@@ -460,3 +460,6 @@ Nhóm Q bổ sung (v1.71.0, `GroupQ_pv.ps1`): cửa sổ Compare đếm sửa/th
 
 ## v1.73.13
 - Build; vẽ DiffView ngoài màn hình với hai thanh cuộn ngang ở 170 px và chụp: cột số dòng sạch, chữ dừng ở mép khung. Chưa thử kéo chuột thật, chưa chụp dòng dính.
+
+## v1.73.14
+- Build; sinh báo cáo từ dữ liệu giả, mở trong trình duyệt tích hợp: cuộn một bên không kéo bên kia, xuống dòng không lệch hàng, không lỗi console. Chưa thử Edge/Chrome thật, chưa thử in, báo cáo gộp, bản tiếng Nhật.

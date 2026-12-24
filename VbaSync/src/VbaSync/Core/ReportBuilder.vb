@@ -243,7 +243,8 @@ Namespace Core
                 For i As Integer = 0 To rows.Count - 1
                     If rows(i).Kind <> RowKind.Same AndAlso (i = 0 OrElse rows(i - 1).Kind = RowKind.Same) Then hunkCount += 1
                 Next
-                sb.Append("<span class=""sp""><label class=""hs""><input type=""checkbox"" class=""hscb"" checked> ").Append(T("Ẩn dòng giống nhau")).Append("</label>")
+                sb.Append("<span class=""sp""><label class=""hs""><input type=""checkbox"" class=""wrcb""> ").Append(T("Tự xuống dòng")).Append("</label>")
+                sb.Append("<label class=""hs""><input type=""checkbox"" class=""hscb"" checked> ").Append(T("Ẩn dòng giống nhau")).Append("</label>")
                 sb.Append("<span class=""nav""><button type=""button"" class=""nv"" data-d=""f"" title=""").Append(T("Đoạn khác biệt đầu")).Append(""">⏮</button>")
                 sb.Append("<button type=""button"" class=""nv"" data-d=""-1"" title=""").Append(T("Đoạn khác biệt trước")).Append(""">▲</button>")
                 sb.Append("<button type=""button"" class=""nv"" data-d=""1"" title=""").Append(T("Đoạn khác biệt sau")).Append(""">▼</button>")
@@ -287,13 +288,15 @@ Namespace Core
                         n += 1
                         i2 += 1
                     Loop
-                    Dim skip As String = "<tr class=""skip""><td colspan=""3"">&lt; ... " & E(Loc.T(n & " dòng giống nhau")) & " ... &gt;</td></tr>"
+                    Dim skip As String = "<tr class=""skip""><td colspan=""3""><span>&lt; ... " & E(Loc.T(n & " dòng giống nhau")) & " ... &gt;</span></td></tr>"
                     left.AppendLine(skip).Append(farL.ToString())
                     right.AppendLine(skip).Append(farR.ToString())
                 End If
             Loop
-            sb.Append("<div class=""body""><div class=""panes""><div class=""pane""><table><tbody>").Append(left.ToString()).Append("</tbody></table></div>")
-            sb.Append("<div class=""pane""><table><tbody>").Append(right.ToString()).Append("</tbody></table></div></div>")
+            Const TableHead As String = "<table><colgroup><col class=""cn""><col class=""ci""><col></colgroup><tbody>"
+            sb.Append("<div class=""body""><div class=""col""><div class=""panes""><div class=""pane"">").Append(TableHead).Append(left.ToString()).Append("</tbody></table></div>")
+            sb.Append("<div class=""pane"">").Append(TableHead).Append(right.ToString()).Append("</tbody></table></div></div>")
+            sb.Append("<div class=""hbar""><div><i></i></div><div><i></i></div></div></div>")
             sb.AppendLine("<div class=""nb""><small>Compare<br>NavBar</small><canvas></canvas></div></div></section>")
         End Sub
 
@@ -343,17 +346,20 @@ Namespace Core
             ".sp{display:none;align-items:center;gap:16px;margin-left:auto;align-self:center}.file.js .sp{display:inline-flex}.nav{display:inline-flex;gap:4px;align-items:center}.nv{border:1px solid #d0d5d3;background:#fff;border-radius:6px;height:26px;width:32px;cursor:pointer;font-size:11px;color:#1f2328;padding:0}.nv:hover{background:#f3f4f6}.pos{margin-left:8px;min-width:48px;text-align:center;font-weight:600}" &
             "td.n,td.i{user-select:none;-webkit-user-select:none}" &
             "label.hs{font-size:12.5px;font-weight:400;display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}" &
-            ".body{display:flex;gap:10px;align-items:flex-start}.panes{display:flex;flex:1;min-width:0;border:1px solid #e5e7eb;border-radius:4px}.nb{display:none;position:sticky;width:60px;flex:none;border:1px solid #e5e7eb;border-radius:4px;background:#fff;overflow:hidden}.file.js .nb{display:block}.nb small{display:block;font-size:10.5px;color:#6b7280;line-height:1.2;padding:3px 4px;border-bottom:1px solid #eef0f2}.nb canvas{display:block;width:100%;cursor:pointer}tr.cur td:first-child{box-shadow:inset 4px 0 0 #1f2328}.pane{flex:1 1 50%;min-width:0;overflow-x:auto}.pane+.pane{border-left:2px solid #cfd4d8}" &
-            "table{border-collapse:collapse;table-layout:auto;width:max-content;min-width:100%;font-family:Consolas,'Cascadia Mono','MS Gothic',monospace;font-size:var(--fs)}" &
+            ".body{display:flex;gap:10px;align-items:flex-start}.col{flex:1;min-width:0}.panes{display:flex;border:1px solid #e5e7eb;border-radius:4px}.nb{display:none;position:sticky;width:60px;flex:none;border:1px solid #e5e7eb;border-radius:4px;background:#fff;overflow:hidden}.file.js .nb{display:block}.nb small{display:block;font-size:10.5px;color:#6b7280;line-height:1.2;padding:3px 4px;border-bottom:1px solid #eef0f2}.nb canvas{display:block;width:100%;cursor:pointer}tr.cur td:first-child{box-shadow:inset 4px 0 0 #1f2328}.pane{flex:1 1 50%;min-width:0;overflow-x:auto}.pane+.pane{border-left:2px solid #cfd4d8}" &
+            "table{border-collapse:separate;border-spacing:0;table-layout:auto;width:max-content;min-width:100%;font-family:Consolas,'Cascadia Mono','MS Gothic',monospace;font-size:var(--fs)}" &
             "td{padding:0 8px;height:calc(var(--fs)*1.65);white-space:pre;text-align:left;border-bottom:1px solid #f3f4f6}td.n{text-align:right;width:calc(var(--fs)*3.8);min-width:calc(var(--fs)*3.8)}" &
             "td.i{padding:0;text-align:center;vertical-align:middle;line-height:0;width:calc(var(--fs)*2.2);min-width:calc(var(--fs)*2.2)}td.i svg{width:calc(var(--fs)*1.25);height:calc(var(--fs)*1.25)}td.t{width:100%}" &
+            "td.n,td.i{position:sticky;left:0;z-index:2;background:#fff}td.i{left:var(--nw,calc(var(--fs)*3.8 + 16px));border-right:1px solid #e5e7eb}tr.skip span{position:sticky;left:8px}" &
+            ".hbar{display:none;position:sticky;bottom:0;z-index:3;background:#fff;border:1px solid #e5e7eb;border-top:0}.file.js .hbar.ov{display:flex}.hbar div{flex:1 1 50%;min-width:0;overflow-x:scroll}.hbar div+div{border-left:2px solid #cfd4d8}.hbar i{display:block;height:1px}.file.js .pane{scrollbar-width:none}.file.js .pane::-webkit-scrollbar{display:none}" &
+            ".file.wr table{table-layout:fixed;width:100%}.file.wr col.cn{width:calc(var(--fs)*4.6)}.file.wr col.ci{width:calc(var(--fs)*2.2)}.file.wr td.t{white-space:pre-wrap;overflow-wrap:anywhere}" &
             "td.mod{background:#EAF3FF}td.del{background:#FFEBEC}td.add{background:#E8F7EC}td.mov{background:#F1EBFC}td.pad{background:#F6F7F8}" &
             "td.i.mod{color:#1D6FD1}td.i.del{color:#CF222E}td.i.add{color:#1A7F37}td.i.mov{color:#7C4DCC}b.hl{font-weight:inherit;background:#B9D8FF}" &
             "tr.skip td{background:#fafafa;color:#6b7280;font-family:{UI},sans-serif;font-size:12px}" &
             ".file:not(.js) tr.skip{display:none}.file.js:not(.showall) tr.far{display:none}.file.js.showall tr.skip{display:none}" &
-            "@media print{.tools,.sp,.file.js .sp,.nb,.file.js .nb{display:none!important}tr.cur td:first-child{box-shadow:none}.chead{position:static}.wrap{padding:0}tr{page-break-inside:avoid}}"
+            "@media print{.tools,.sp,.file.js .sp,.nb,.file.js .nb,.hbar,.file.js .hbar.ov{display:none!important}td.n,td.i{position:static}tr.cur td:first-child{box-shadow:none}.chead{position:static}.wrap{padding:0}tr{page-break-inside:avoid}}"
 
-        ''' <summary>Zoom chữ bằng Ctrl + cuộn chuột / nút, ẩn-hiện dòng giống nhau theo từng component, điều hướng đoạn khác biệt, vạch đen đoạn đang xem, Compare NavBar, hai khung cuộn ngang đồng bộ. Không có script thì báo cáo vẫn hiện đủ mọi dòng.</summary>
+        ''' <summary>Zoom chữ bằng Ctrl + cuộn chuột / nút, ẩn-hiện dòng giống nhau theo từng component, điều hướng đoạn khác biệt, vạch đen đoạn đang xem, Compare NavBar, mỗi khung cuộn ngang riêng bằng thanh cuộn dính đáy màn hình, Tự xuống dòng. Không có script thì báo cáo vẫn hiện đủ mọi dòng.</summary>
         Private Const Js As String =
             "(function(){" &
             "var root=document.documentElement,BASE=13.3,fs=BASE,MIN=8,MAX=40,tools=document.querySelector('.tools');" &
@@ -374,10 +380,19 @@ Namespace Core
             " function vis(tb){return Array.prototype.filter.call(tb.rows,function(r){return r.offsetParent!==null;});}" &
             " function kind(r){var m=/\b(mod|add|del|mov|pad)\b/.exec(r.cells[0].className);return m?m[1]:(r.classList.contains('skip')?'pad':'same');}" &
             " function draw(){var a=vis(t1),b=vis(t2),N=Math.max(1,a.length),H=cv.height,g=cv.getContext('2d');g.clearRect(0,0,58,H);" &
-            "  for(var i=0;i<a.length;i++){var y=Math.floor(i*H/N),hh=Math.max(2,Math.ceil(H/N));g.fillStyle=COL[kind(a[i])];g.fillRect(2,y,25,hh);g.fillStyle=COL[kind(b[i])];g.fillRect(31,y,25,hh);}" &
+            "  var tot=t1.parentNode.offsetHeight||1;for(var i=0;i<a.length;i++){var y=Math.floor(a[i].offsetTop*H/tot),hh=Math.max(2,Math.ceil(a[i].offsetHeight*H/tot));g.fillStyle=COL[kind(a[i])];g.fillRect(2,y,25,hh);g.fillStyle=COL[kind(b[i])];g.fillRect(31,y,25,hh);}" &
             "  var pr=panes.getBoundingClientRect(),ph=pr.height||1,y0=Math.max(0,(hdr()-pr.top)/ph),y1=Math.min(1,(window.innerHeight-pr.top)/ph);" &
             "  if(y1>y0){g.fillStyle='rgba(31,35,40,.10)';g.fillRect(0,y0*H,58,(y1-y0)*H);g.strokeStyle='#1f2328';g.lineWidth=1;g.strokeRect(.5,y0*H+.5,57,Math.max(3,(y1-y0)*H-1));}}" &
-            " function layout(){var top=hdr()+6;nb.style.top=top+'px';var h=Math.max(120,window.innerHeight-top-14);nb.style.height=h+'px';cv.height=Math.max(60,h-24);cv.width=58;draw();}" &
+            " var pn=panes.children,hb=s.querySelector('.hbar'),bs=hb.children,wc=s.querySelector('.wrcb');" &
+            " function fit(){var wr=s.classList.contains('wr'),r1=t1.rows,r2=t2.rows,h=[],i;for(i=0;i<r1.length;i++)r1[i].style.height=r2[i].style.height='';" &
+            "  if(wr){for(i=0;i<r1.length;i++)h[i]=Math.max(r1[i].offsetHeight,r2[i].offsetHeight);for(i=0;i<r1.length;i++)if(h[i])r1[i].style.height=r2[i].style.height=h[i]+'px';}" &
+            "  for(i=0;i<2;i++){var c=pn[i].querySelector('tr:not(.skip):not(.far) td.n');if(c&&c.offsetWidth)pn[i].style.setProperty('--nw',Math.floor(c.getBoundingClientRect().width)+'px');}" &
+            "  var ov=!wr&&(pn[0].scrollWidth>pn[0].clientWidth+1||pn[1].scrollWidth>pn[1].clientWidth+1);hb.classList.toggle('ov',ov);" &
+            "  if(ov)for(i=0;i<2;i++){bs[i].firstChild.style.width=(pn[i].scrollWidth+bs[i].clientWidth-pn[i].clientWidth)+'px';bs[i].scrollLeft=pn[i].scrollLeft;}}" &
+            " function link(a,b){a.addEventListener('scroll',function(){if(Math.abs(b.scrollLeft-a.scrollLeft)>1)b.scrollLeft=a.scrollLeft;});}" &
+            " for(var k=0;k<2;k++){link(pn[k],bs[k]);link(bs[k],pn[k]);}" &
+            " if(wc)wc.addEventListener('change',function(){s.classList.toggle('wr',wc.checked);pn[0].scrollLeft=pn[1].scrollLeft=0;curIdx=-1;layout();upd();});" &
+            " function layout(){fit();var top=hdr()+6;nb.style.top=top+'px';var h=Math.max(120,window.innerHeight-top-14);nb.style.height=h+'px';cv.height=Math.max(60,h-24);cv.width=58;draw();}" &
             " function jump(e){var r=cv.getBoundingClientRect(),f=(e.clientY-r.top)/r.height,pr=panes.getBoundingClientRect();window.scrollBy(0,pr.top+f*pr.height-(hdr()+(window.innerHeight-hdr())/2));}" &
             " var drag=false;cv.addEventListener('mousedown',function(e){drag=true;jump(e);e.preventDefault();});window.addEventListener('mousemove',function(e){if(drag)jump(e);});window.addEventListener('mouseup',function(){drag=false;});" &
             " function mark(c){var r1=t1.rows,r2=t2.rows;s.querySelectorAll('tr.cur').forEach(function(x){x.classList.remove('cur');});" &
@@ -391,7 +406,6 @@ Namespace Core
             "  else{for(i=hk.length-1;i>=0;i--)if(hk[i].getBoundingClientRect().top<top+26){t=hk[i];break;}if(!t)t=hk[hk.length-1];}" &
             "  if(t){var y0=window.scrollY;goTo(t);if(d==='1'&&window.scrollY===y0&&t!==hk[0])goTo(hk[0]);}upd();});});" &
             " if(cb)cb.addEventListener('change',function(){s.classList.toggle('showall',!cb.checked);curIdx=-1;layout();upd();});" &
-            " var a2=panes.children,busy=false;for(var k=0;k<2;k++)(function(k){a2[k].addEventListener('scroll',function(){if(busy)return;busy=true;a2[1-k].scrollLeft=a2[k].scrollLeft;busy=false;});})(k);" &
             " s._upd=upd;s._layout=layout;" &
             "});" &
             "var tk=false;function tick(){if(tk)return;tk=true;requestAnimationFrame(function(){tk=false;all(function(x){if(x._upd)x._upd();});});}" &

@@ -390,3 +390,5 @@ Các ghi chú đã gom theo chủ đề: v1.1.0 đến v1.7.0 trong frx-layout.m
 - v1.73.12 Preview DWG: chữ canh Fit/Aligned đặt đúng từ điểm đầu tới điểm cuối (trước đây bắt đầu vẽ ở điểm cuối nên lệch sang phải); áp hệ số bề ngang (mã 41) cho TEXT/ATTRIB/ATTDEF. Tâm chữ Fit/Aligned dùng khi ghép cặp lấy theo chiều dài thật.
 
 - v1.73.13 Cửa sổ Compare: cuộn ngang không còn làm chữ code đè lên cột số dòng và tràn sang khung bên cạnh (`TextRenderer` bỏ qua vùng cắt của Graphics; thêm `PreserveGraphicsClipping`).
+
+- v1.73.14 Báo cáo HTML: mỗi khung cuộn ngang riêng bằng thanh cuộn luôn nằm ở đáy màn hình (bỏ đồng bộ ngang), cố định cột số dòng và biểu tượng; thêm ô "Tự xuống dòng" (行を折り返す) trước ô "Ẩn dòng giống nhau".

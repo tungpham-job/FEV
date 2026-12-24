@@ -1015,3 +1015,8 @@ Ký hiệu: [T] máy kiểm, [M] xem tay. Chỉ dùng bản sao file Word.
 ## v1.73.13
 - [ ] Compare code: kéo thanh cuộn ngang từng khung, chữ không đè cột số dòng/biểu tượng và không tràn sang khung bên kia.
 - [ ] Dòng dính tên Sub/Function, tô chữ khác nhau, bôi chọn và Find vẫn đúng khi đã cuộn ngang.
+
+## v1.73.14
+- [ ] Báo cáo HTML (Edge/Chrome): thanh cuộn ngang ở đáy màn hình, kéo bên nào chỉ bên đó chạy; số dòng và biểu tượng đứng yên.
+- [ ] Ô "Tự xuống dòng" đứng trước "Ẩn dòng giống nhau"; bật lên hai bên vẫn thẳng hàng, cả khi phóng to/thu nhỏ chữ.
+- [ ] Báo cáo gộp nhiều component, bản tiếng Nhật, in ra giấy/PDF.

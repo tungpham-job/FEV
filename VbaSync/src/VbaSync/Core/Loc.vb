@@ -678,6 +678,7 @@ Namespace Core
             Add("Sau", "次へ")
             Add("Cuối", "末尾")
             Add("Ẩn dòng giống nhau", "同じ行を隠す")
+            Add("Tự xuống dòng", "行を折り返す")
             Add("Di chuyển", "移動")
             Add("Xuất HTML", "HTML出力")
             Add("Làm mới (F5)", "更新 (F5)")
