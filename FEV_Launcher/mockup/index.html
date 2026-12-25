@@ -188,7 +188,6 @@ input[type=search]{border:1px solid #8d98a2;border-radius:4px;padding:6px 9px;wi
   <button data-a="simOther">Giả lập admin khác phát hành</button>
   <button data-a="simUpdate" id="updbtn">Giả lập launcher có bản mới</button>
   <button data-a="simOffline" id="offbtn" aria-pressed="false">Ngắt kết nối ổ E:</button>
-  <button data-a="next" id="nextbtn" aria-pressed="false" title="Dải báo bản mới và tự cập nhật launcher, chưa có ở bản đang chạy">Xem trước bước 5</button>
   <button data-a="reset">Làm lại từ đầu</button>
   <button data-a="guide" id="gbtn" aria-expanded="false" style="margin-left:auto">Kịch bản thử</button>
   <div id="guide" hidden>
@@ -204,7 +203,7 @@ input[type=search]{border:1px solid #8d98a2;border-radius:4px;padding:6px 9px;wi
       <li><b>Mất kết nối:</b> bấm "Ngắt kết nối ổ E:". Launcher vẫn chạy; Check for Update và Phát hành báo không kết nối được.</li>
       <li><b>Xung đột:</b> sửa ở máy admin, bấm "Giả lập admin khác phát hành", rồi bấm Phát hành.</li>
       <li><b>Quyền ghi:</b> đăng nhập admin trên Máy nhân viên rồi thử phát hành.</li>
-      <li><b>Bước 5 (chưa có ở bản đang chạy):</b> bấm "Xem trước bước 5" để xem dải báo bản mới khi mở launcher và launcher tự cập nhật.</li>
+      <li><b>Launcher bản mới:</b> bấm "Giả lập launcher có bản mới", mở lại launcher để xem dải báo bản mới, rồi bấm Chạy FDIS-Update. Launcher tự cài và mở lại.</li>
     </ol>
   </div>
 </div>
@@ -264,7 +263,7 @@ const GEAR='<i class="gl" aria-hidden="true">&#xE713;</i>';
 /* Tool chỉ có trong nhóm mặc định thì thuộc "tab" này, không hiện ở trang Tools */
 const DEF="$fav";
 const T=(id,name,tab,path,ic)=>({id,name,tab,path,icon:builtin(...ICONS[ic])});
-const SEED={revision:12,startup:true,pw:"demo",
+const SEED={revision:12,pw:"demo",
  look:{cols:3,rows:5,w:200,h:48,bg:"#1F2937",op:85,fs:14,ic:28,bop:100},
  tabs:[{id:"design",name:"設計"},{id:"dev",name:"開発"}],
  tools:[
@@ -279,8 +278,7 @@ const SEED={revision:12,startup:true,pw:"demo",
 const SAMPLE_FILES=[["C:\\Work\\Quote\\Quote.exe",12,"3.4"],["C:\\Work\\Shukei\\集計.bat",3,"0.1"],["C:\\Work\\Nyuryoku\\入力支援.hta",5,"0.2"],["C:\\Work\\CableCalc\\CableCalc.exe",28,"9.7"],["C:\\Work\\Manual\\使い方.html",16,"2.8"],["C:\\Users\\Public\\Desktop\\F-DIS UPDATE.lnk",1,"0.0"],["C:\\Work\\Script\\整理.ps1",2,"0.1"],["C:\\Work\\Setup\\CadPlugin.msi",1,"6.3"],["C:\\Work\\社内ポータル.url",1,"0.0","https://portal.example/"]].map(([p,n,mb,web])=>({p,n,mb,web}));
 /* File mẫu trên máy cá nhân; file ở ổ D để thử báo lỗi */
 const PC_FILES=["C:\\Program Files\\Notepad++\\notepad++.exe","C:\\Users\\Public\\Desktop\\F-DIS Bricscad UPDATE.lnk","C:\\Work\\backup.bat","C:\\Work\\huong-dan.html","C:\\Work\\clean.ps1","C:\\Work\\portal.url","D:\\Tools\\viewer.exe"];
-const VER="1.13.0";
-let next=false; /* xem trước phần bước 5 chưa có ở bản đang chạy */
+const VER="1.14.0";
 const mach=()=>({dir:DIR,src:SRC,upd:"",saved:false,del:[],local:clone(SEED),user:{tab:"design",hotkey:"Ctrl+Space",groups:[{id:"g1",name:"Chung",tools:[{id:"t2"},{id:"t5"}]},{id:"g2",name:"Của tôi",tools:[{id:"own1",name:"notepad++",path:"C:\\Program Files\\Notepad++\\notepad++.exe",icon:"exe:notepad++.exe"}]}]},on:true,open:false,view:"design",admin:false,draft:null,base:null,missing:[],offline:false,news:[],ver:VER,settings:false,page:"me"});
 let S,edit=null,seq=100,toastT,modalOk=null;
 const fresh=()=>{S={source:clone(SEED),cur:"staff",ver:VER,m:{staff:mach(),admin:mach()}}};
@@ -303,7 +301,7 @@ const diff=()=>{const m=M(),a=m.base,b=m.draft,o=[];if(!m.admin)return o;
  if(!same(a.fav,b.fav))o.push("Đổi nhóm mặc định của tab ★");
  if(!same(a.tabs,b.tabs))o.push("Đổi danh sách tab");
  if(!same(a.look,b.look))o.push("Đổi giao diện mặc định toàn công ty");
- if(a.startup!==b.startup)o.push(b.startup?"Bật chạy cùng Windows":"Tắt chạy cùng Windows");
+
  if(a.pw!==b.pw)o.push("Đổi mật khẩu admin");return o};
 
 /* ---------- Vẽ màn hình ---------- */
@@ -381,7 +379,6 @@ const PAGES={
  <label class="swt"><input type="checkbox" role="switch" data-c="acr" ${m.user.acr!==false?"checked":""}>Hiệu ứng mờ nền Acrylic${m.admin?" (chỉ cho tài khoản của bạn)":""}</label>
  <button class="b" id="lookdef" data-a="lookDef" ${lookChanged()?"":"disabled"}>Khôi phục mặc định</button>`},
  sys(){const c=cat();return `<h2>Hệ thống</h2>
- <div class="f"><label style="font-weight:400"><input type="checkbox" data-c="startup" ${c.startup?"checked":""}> Chạy cùng Windows trên mọi máy</label></div>
  <div class="f"><label for="dir">Thư mục ứng dụng (chỉ lưu trên máy này)</label><div class="fl"><input type="text" id="dir" readonly value="${esc(M().dir)}"><button class="b" data-a="pickDir">Chọn…</button></div><div class="h">Nơi launcher đọc danh mục và chạy tool. Đổi thư mục này sẽ đăng xuất admin.</div></div>
  <div class="f"><label for="src">Thư mục nguồn (chỉ lưu trên máy này)</label><div class="fl"><input type="text" id="src" readonly value="${esc(M().src)}"><button class="b" data-a="pickSrc">Chọn…</button></div><div class="h">Nơi nhận file và danh mục khi phát hành. Đổi thư mục này sẽ đăng xuất admin.</div></div>
  <form data-s="pw" style="margin-top:24px"><div class="lb">Đổi mật khẩu admin</div><label for="p1">Mật khẩu mới</label><br><input type="password" id="p1" autocomplete="off" style="width:260px;margin:4px 0 8px"><br><label for="p2">Nhập lại mật khẩu mới</label><br><input type="password" id="p2" autocomplete="off" style="width:260px;margin-top:4px"><div class="err" id="p-err"></div><button class="b" style="margin-top:10px">Áp dụng</button><div class="h" id="pwh">Mật khẩu mới có hiệu lực sau khi phát hành.</div></form>`}
@@ -389,7 +386,7 @@ const PAGES={
 function draw(){const m=M();
  document.querySelectorAll('[data-a=machine]').forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===S.cur));
  $("#machine").textContent=(S.cur==="admin"?"Máy admin":"Máy nhân viên")+", danh mục bản "+m.local.revision;
- $("#manybtn").setAttribute("aria-pressed",!!m.many);$("#offbtn").setAttribute("aria-pressed",m.offline);$("#nextbtn").setAttribute("aria-pressed",next);$("#updbtn").hidden=!next;$("#tray").hidden=!m.on;$("#gkey").textContent=m.user.hotkey;drawLauncher();drawSettings()}
+ $("#manybtn").setAttribute("aria-pressed",!!m.many);$("#offbtn").setAttribute("aria-pressed",m.offline);$("#tray").hidden=!m.on;$("#gkey").textContent=m.user.hotkey;drawLauncher();drawSettings()}
 
 /* ---------- Tiện ích ---------- */
 function toast(h){const t=$("#toast");t.innerHTML=h;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,5000)}
@@ -407,7 +404,7 @@ function menu(x,y,items){const el=$("#menu"),r=$("#stage").getBoundingClientRect
 function show(v){const m=M();if(!m.on)return;m.open=v;if(v){m.view=m.user.tab;$("#toast").hidden=true}drawLauncher(v);if(v)checkNew(m)}
 /* Kiểm tra ngầm sau khi cửa sổ đã hiện */
 function findNews(m){return m.offline?[]:[m.ver!==S.ver&&"launcher "+S.ver,m.local.revision!==S.source.revision&&"danh sách tool"].filter(Boolean)}
-function checkNew(m){setTimeout(()=>{const n=next?findNews(m):[];if(same(n,m.news))return;m.news=n;if(M()===m&&m.open)drawLauncher($("#grid").contains(document.activeElement))},500)}
+function checkNew(m){setTimeout(()=>{const n=findNews(m);if(same(n,m.news))return;m.news=n;if(M()===m&&m.open)drawLauncher($("#grid").contains(document.activeElement))},500)}
 function syncLocal(m){m.local=clone(S.source);m.missing=[];if(m.draft&&same(m.draft,m.base)){m.base=clone(S.source);m.draft=clone(S.source)}}
 function move(arr,i,j){[arr[i],arr[j]]=[arr[j],arr[i]]}
 const showTool=v=>{const m=M(),t=cat().tools.find(x=>x.id===v);m.settings=true;m.page=t.tab===DEF?"me":"tools";if(t.tab!==DEF)m.ttab=t.tab;drawSettings()};
@@ -492,7 +489,6 @@ const loadSrc=()=>{const m=M();m.del=[];m.base=clone(S.source);m.draft=clone(S.s
 
 /* ---------- Hành động ---------- */
 const A={
- next(){next=!next;if(!next){S.ver=VER;for(const m of Object.values(S.m)){m.ver=VER;m.news=[]}}draw();if(M().open)checkNew(M());toast(next?"Đang xem trước phần của bước 5: dải báo bản mới khi mở launcher và launcher tự cập nhật. Bản đang chạy chưa có.":"Đã về đúng như bản đang chạy.")},
  fpClose(){$("#veil3").hidden=true}, fpPick(v){$("#veil3").hidden=true;fpOk(+v)}, icFile(){$("#icf").click()},
  toolFile(){pickFile("Chọn file tool",SAMPLE_FILES,f=>{edit.picked=f;edit.whole=!isLn(f.p);$("#tf").value=f.p;$("#terr").textContent="";if(!$("#tn").value.trim())$("#tn").value=f.p.split("\\").pop().replace(/\.\w+$/,"");const ex=isExe(f.p);if(edit.auto)edit.mode=ex?"exe":"list";else if(!ex&&edit.mode==="exe")edit.mode="list";drawImport();drawIconSec()})},
  ownExe(){pickFile("Chọn file icon",PC_FILES.filter(isExe),f=>{edit.ex=exeIcon(f);edit.exPick=true;$("#terr").textContent="";drawOwnIcon()})},
@@ -502,10 +498,10 @@ const A={
  guide(){const g=$("#guide");g.hidden=!g.hidden;$("#gbtn").setAttribute("aria-expanded",!g.hidden)},
  reset(){fresh();closeModal();draw();show(true)},
  reboot(){const m=M(),b=$("#boot");closeModal();$("#toast").hidden=true;b.innerHTML="Đang khởi động lại máy…<br>Đồng bộ FURU_TOOLS từ thư mục nguồn";b.hidden=false;
-  setTimeout(()=>{const old=m.local.revision;if(!m.offline)syncLocal(m);m.news=[];m.admin=false;m.open=m.settings=false;m.on=m.local.startup;b.hidden=true;draw();
-   let t=m.on?"Launcher đang chạy nền ở khay hệ thống.":"Chạy cùng Windows đang tắt. Mở launcher bằng icon trên màn hình.";
+  setTimeout(()=>{const old=m.local.revision;if(!m.offline)syncLocal(m);m.news=[];m.admin=false;m.open=m.settings=false;m.on=true;b.hidden=true;draw();
+   let t="Launcher đang chạy nền ở khay hệ thống.";
    if(m.local.revision!==old)t+=`<br>Đã nhận danh mục bản ${m.local.revision}.`;
-   if(next&&m.on&&!m.offline&&m.ver!==S.ver){t+=`<br>Launcher đã tự cập nhật từ ${m.ver} lên ${S.ver}.`;m.ver=S.ver}
+   if(!m.offline&&m.ver!==S.ver){t+=`<br>Launcher đã tự cập nhật từ ${m.ver} lên ${S.ver}.`;m.ver=S.ver}
    toast(t)},1100)},
  simMissing(){const m=M(),t=cat().tools.find(x=>x.tab===cat().tabs[0].id);if(!t)return toast("Tab đầu tiên không có tool để giả lập.");m.missing=[t.id];if(m.on){m.open=true;m.view=t.tab}drawLauncher();toast(`Giả lập: file của "${esc(t.name)}" chưa có trên máy. Chạy FDIS-Update để đồng bộ lại.`)},
  simOffline(){const m=M();m.offline=!m.offline;m.news=[];draw();if(m.open)checkNew(m);toast(m.offline?"Giả lập: máy này không truy cập được ổ E:.":"Đã kết nối lại ổ E:.")},
@@ -518,7 +514,7 @@ const A={
    if(!up)return toast(`Đã đồng bộ xong. Danh mục hiện tại: bản ${m.local.revision}.`);
    toast(`Đang cài launcher ${m.ver}…`);
    setTimeout(()=>{if(s!==S||M()!==m)return;show(true);toast(`Launcher đã cập nhật từ ${old} lên ${m.ver}.`)},1000)},1500)},
- simOther(){S.source.revision++;S.source.tools.push(T("o"+ ++seq,"共通テンプレート "+S.source.revision,"dev","Template\\Template.exe","folder"));if(!S.source.tabs.some(t=>t.id==="dev"))S.source.tools.at(-1).tab=S.source.tabs[0].id;toast(`Giả lập: admin khác vừa phát hành bản ${S.source.revision}. ${next?"Mở lại launcher để xem thông báo":"Vào Thiết lập, trang Giới thiệu, bấm Check for Update để xem"}.`)},
+ simOther(){S.source.revision++;S.source.tools.push(T("o"+ ++seq,"共通テンプレート "+S.source.revision,"dev","Template\\Template.exe","folder"));if(!S.source.tabs.some(t=>t.id==="dev"))S.source.tools.at(-1).tab=S.source.tabs[0].id;toast(`Giả lập: admin khác vừa phát hành bản ${S.source.revision}. Mở lại launcher để xem thông báo.`)},
  simUpdate(){const p=S.ver.split(".");S.ver=`${p[0]}.${+p[1]+1}.0`;toast(`Đã có launcher ${S.ver}. Mở lại launcher để xem thông báo.`)},
  start(){const m=M();if(!m.on){m.on=true;draw()}show(true)},
  tray(){show(!M().open)}, view(v){const o=x=>[...document.querySelectorAll("#ltabs button")].findIndex(b=>b.dataset.v===x),d=Math.sign(o(v)-o(M().view));M().view=v;drawLauncher();if(d&&motion())for(const x of $("#grid").children)x.animate([{opacity:0,transform:`translateX(${24*d}px)`},{opacity:1,transform:"none"}],{duration:200,easing:EASE});$(`#ltabs [data-v="${CSS.escape(v)}"]`)?.focus()}, showIt(){show(true)},
@@ -531,7 +527,7 @@ const A={
  quit(){const m=M();m.on=m.open=m.settings=m.admin=false;draw();toast("Launcher đã thoát. Mở lại bằng icon trên màn hình.")},
  logout(){const m=M();m.admin=false;m.page="login";m.upd="";draw()},
  run(v){const m=M(),own=isOwn(v),t=own?favItem(v):cat().tools.find(x=>x.id===v),p=own?t.path:m.dir+"\\"+t.path;
-  if(m.missing.includes(v))return msgBox("Không tìm thấy file",`${esc(t.name)} chưa có trên máy này.\n\nHãy chạy FDIS-Update để đồng bộ. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n${esc(p)}`);
+  if(m.missing.includes(v))return confirmBox("Không tìm thấy file",`<p>${esc(t.name)} chưa có trên máy này.\n\nHãy chạy FDIS-Update để đồng bộ. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n${esc(p)}</p>`,"Chạy FDIS-Update",()=>setTimeout(()=>A.fdis()),"p");
   if(!m.settings){m.open=false;drawLauncher()}toast(`<b>Đã mở ${esc(t.name)}</b> (mô phỏng)<br>${esc(p)}`)},
  pin(v){const G=M().user.groups;if(favItem(v))G.forEach(g=>g.tools=g.tools.filter(t=>t.id!==v));else G[0].tools.push({id:v});changed()},
  selGrp(v){M().grp=v;drawSettings()}, addGrp(){grpForm("")}, editGrp(){grpForm(curGroup().id)},
@@ -565,7 +561,7 @@ const A={
    if(!n||!live())return;
    confirmBox("Có bản cập nhật mới",`<p>Thư mục nguồn có bản mới: ${esc(n)}.\n\nBạn có đồng ý chạy FDIS-Update để cập nhật không? Hãy đóng các tool đang mở trước khi tiếp tục.</p>`,"Đồng ý",()=>{m.busy=true;say("FDIS-Update đang chạy…");
     setTimeout(()=>{m.busy=false;if(m.offline)return say("FDIS-Update đã chạy xong, nhưng không kết nối được thư mục nguồn để kiểm tra lại.");
-     syncLocal(m);m.news=[];if(next)m.ver=S.ver;m.upd="Bạn đã cập nhật lên phiên bản mới nhất";if(!live()){if(M()===m)draw();return}
+     syncLocal(m);m.news=[];m.ver=S.ver;m.upd="Bạn đã cập nhật lên phiên bản mới nhất";if(!live()){if(M()===m)draw();return}
      m.settings=false;draw();setTimeout(()=>{if(s!==S)return;m.settings=true;m.page="login";if(M()===m)drawSettings()},350)},1500)},"p")},500)},
  selTab(v){M().ttab=v;drawSettings()}, addTab:needAdmin(()=>tabForm("")), editTab:needAdmin(tabForm),
  delTab:needAdmin(v=>{const c=cat();if(c.tabs.length>1&&!c.tools.some(t=>t.tab===v)){const i=c.tabs.findIndex(t=>t.id===v);c.tabs.splice(i,1);M().ttab=c.tabs[Math.min(i,c.tabs.length-1)].id}changed()}),
@@ -610,7 +606,7 @@ document.addEventListener("change",e=>{const k=e.target.dataset.c;if(k==="fx"||k
  if(k==="icf")loadIcon(e.target);
  if(k==="scope"){edit.whole=!!e.target.value;drawImport();$("[name=scope]:checked").focus()}
 
- if(k==="startup"&&M().admin){cat().startup=e.target.checked;drawFoot()}});
+});
 $("#stage").addEventListener("mousedown",e=>{const m=M();if(m.open&&!m.settings&&!e.target.closest("#launcher,#tray,#menu,#veil,#veil2,#veil3,#toast,#shortcut"))show(false)});
 $("#stage").addEventListener("contextmenu",e=>{e.preventDefault();const m=M(),t=e.target.closest(".tile"),k=t&&t.dataset.v;
  if(k&&isOwn(k))menu(e.clientX,e.clientY,[["Mở","run",k],null,["Sửa…","editOwn",k],["Xóa…","delOwn",k]]);

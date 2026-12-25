@@ -38,6 +38,12 @@ public sealed class LauncherView
     public string? Message { get; init; }
     public Visibility PreviewNote { get; private init; }
 
+    /// <summary>Dải báo bản mới; null thì không hiện.</summary>
+    public string? NewsText { get; private init; }
+    public Visibility NewsVisibility => NewsText is null ? Visibility.Collapsed : Visibility.Visible;
+    public bool CanUpdate { get; private init; }
+    public string UpdateLabel => CanUpdate ? "Chạy FDIS-Update" : "Đang chạy…";
+
     public int Columns { get; private init; }
     public int Rows { get; private init; }
     public double TileHeight { get; private init; }
@@ -98,6 +104,8 @@ public sealed class LauncherView
                 : isFavorites ? "Chưa có tool yêu thích. Bấm phải vào một tool để ghim,\nhoặc thêm tool của bạn ở Thiết lập, trang Cá nhân."
                 : "Tab này chưa có tool.",
             PreviewNote = state.IsAdmin ? Visibility.Visible : Visibility.Collapsed,
+            NewsText = state.News is { } news ? $"Có bản mới: {news.News}." : null,
+            CanUpdate = !state.IsUpdating,
             Columns = look.Columns,
             Rows = look.Rows,
             TileHeight = look.TileHeight,

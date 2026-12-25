@@ -49,7 +49,8 @@ public sealed class TrayIcon : IDisposable
         };
     }
 
-    public void Notify(string message) => _icon.ShowBalloonTip(8000, AppName, message, Forms.ToolTipIcon.Warning);
+    public void Notify(string message, bool warning = true) =>
+        _icon.ShowBalloonTip(8000, AppName, message, warning ? Forms.ToolTipIcon.Warning : Forms.ToolTipIcon.Info);
 
     public void Dispose()
     {

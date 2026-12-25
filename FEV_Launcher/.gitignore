@@ -3,3 +3,5 @@ obj/
 .vs/
 # Created by run_test.bat
 test/run/
+# Created by build_setup.bat
+dist/

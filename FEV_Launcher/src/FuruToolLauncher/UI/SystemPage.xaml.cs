@@ -6,7 +6,7 @@ using Microsoft.Win32;
 
 namespace FuruToolLauncher.UI;
 
-/// <summary>Trang Hệ thống: chạy cùng Windows, các thư mục trên máy này và mật khẩu admin.</summary>
+/// <summary>Trang Hệ thống: các thư mục trên máy này và mật khẩu admin.</summary>
 public partial class SystemPage : UserControl, IRefreshable
 {
     private readonly LauncherState _state;
@@ -20,15 +20,8 @@ public partial class SystemPage : UserControl, IRefreshable
 
     public void Refresh()
     {
-        StartupBox.IsChecked = _state.Session?.Draft.RunAtStartup ?? true;
         AppFolderBox.Text = _state.Store.AppFolder;
         SourceFolderBox.Text = _state.SourceFolder;
-    }
-
-    private void OnStartup(object sender, RoutedEventArgs e)
-    {
-        _state.FlushSave();
-        if (Dialogs.Run(this, () => _state.Session?.SetRunAtStartup(StartupBox.IsChecked == true))) _state.NotifyChanged();
     }
 
     private void OnPickAppFolder(object sender, RoutedEventArgs e)

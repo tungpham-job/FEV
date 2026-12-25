@@ -77,7 +77,6 @@ Thiết lập cá nhân nằm ngoài thư mục đồng bộ để không bị g
 | Thêm, đổi tên, sắp xếp tab **[Giả định]** | | ✓ |
 | Chỉnh giao diện của riêng mình | ✓ | ✓ |
 | Đặt giao diện mặc định toàn công ty | | ✓ |
-| Bật hoặc tắt chạy cùng Windows | | ✓ |
 | Đổi mật khẩu admin | | ✓ |
 
 Thiết lập lần đầu: khi thư mục nguồn đọc được mà chưa có mật khẩu ở nguồn, trên máy hay trong bản nháp, tab Giới thiệu cho tạo mật khẩu admin (ít nhất 8 ký tự). Danh mục đầu tiên có hai tab 設計 và 開発. Mật khẩu có hiệu lực từ lần phát hành đầu tiên.
@@ -87,7 +86,7 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 ## 5. Chức năng
 
 ### 5.1 Chạy nền
-- Chạy cùng Windows, mặc định bật, áp dụng toàn công ty.
+- Luôn chạy cùng Windows, không có mục tắt trong launcher. Bộ cài đăng ký trong danh sách khởi động của tài khoản Windows đó (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`); mỗi lần chạy, launcher ghi lại nếu mục này bị mất hoặc sai đường dẫn. Launcher không bật lại nếu người dùng tắt trong Task Manager.
 - Mỗi người dùng chỉ có một tiến trình; mở lần hai thì hiện cửa sổ đang có.
 - Bấm trái icon khay: hiện hoặc ẩn cửa sổ. Bấm phải: Mở, Thiết lập, Thoát; khi đang đăng nhập admin có thêm Đăng xuất.
 - Windows 11 có thể giấu icon mới trong menu `^`; người dùng cần kéo icon ra ngoài nếu muốn luôn thấy.
@@ -248,19 +247,27 @@ Lỗi trước khi ghi danh mục thì dừng, báo lỗi và giữ nháp để 
 - Đọc hai file trong `_launcher` của thư mục nguồn `E:\FDIS\__realsync_FDIS\FURU_TOOLS\_SysApps`:
   - `update\version.json`: so với phiên bản launcher đang chạy.
   - `catalog.json`: so `revision` với bản trong `C:\tool`.
-- Có bản mới: hiện dải thông báo trong cửa sổ, nêu phần nào có bản mới (launcher, danh sách tool), nhắc đóng các tool đang mở và có nút **Chạy FDIS-Update**.
+- Có bản mới: hiện dải thông báo trong cửa sổ (phần tool vẫn đủ số hàng đã chọn, cửa sổ cao thêm), nêu phần nào có bản mới (launcher, danh sách tool), nhắc đóng các tool đang mở và có nút **Chạy FDIS-Update**.
 - Không bắt buộc cập nhật: người dùng vẫn mở tool được. Dải thông báo hiện lại ở mỗi lần mở cho đến khi cập nhật xong **[Giả định]**.
 - Không đọc được `E:\` trong 3 giây **[Giả định]**: bỏ qua, không báo lỗi, launcher vẫn dùng bình thường.
 - FDIS-Update là `C:\tool\realsync_FDIS\RealSync.exe -r` (thư mục làm việc `C:\tool\realsync_FDIS`), có trên mọi máy và tự chạy mỗi khi khởi động máy. Nó đồng bộ dữ liệu từ `E:\` về `C:\`; launcher chỉ khởi chạy nó. Cửa sổ của nó tự đóng khi xong.
+- Bản launcher mới đã có trên máy này và sắp tự cài thì không báo nữa.
 - FDIS-Update lỗi hoặc bị đóng giữa chừng: dải thông báo vẫn còn vì phiên bản trên máy chưa đổi.
 
 ### 5.10 Tự cập nhật launcher
-- Khi khởi động và mỗi khi `update\version.json` trong `C:\tool` thay đổi, so phiên bản đang chạy với file này.
-- Có bản mới: kiểm tra SHA-256 của bộ cài, cài im lặng rồi tự mở lại. Nếu bộ cài chưa chép xong nên SHA-256 chưa khớp, chờ rồi kiểm tra lại.
+- Cứ 10 giây, so phiên bản đang chạy với `update\version.json` trong `C:\tool`. Chỉ áp dụng cho launcher đã cài bằng bộ cài, không áp dụng cho bản chạy từ thư mục build.
+- Có bản mới: chép bộ cài sang `%LocalAppData%\FuruToolLauncher\update`, kiểm tra SHA-256, cài im lặng rồi tự mở lại và báo ở khay hệ thống. Nếu bộ cài chưa chép xong nên SHA-256 chưa khớp, chờ rồi kiểm tra lại.
+- Chỉ cài khi launcher đang ẩn và cửa sổ Thiết lập đã đóng.
+- Bộ cài kiểm tra mọi file đều thay được rồi mới bắt đầu; có file đang bị khóa thì không thay đổi gì.
 - Nếu admin đang sửa dở, bản nháp vẫn được giữ, nhưng phải đăng nhập lại.
-- Cập nhật thất bại: tiếp tục dùng bản cũ và ghi log.
+- Cập nhật thất bại: bản cũ được mở lại, ghi log (`log.txt` và `update\setup.log`), thử lại sau 4 giờ hoặc khi có bộ cài khác.
 
-Khi phát hành launcher mới, chép bộ cài vào `update\` ở thư mục nguồn trước, ghi `version.json` sau cùng.
+Phát hành launcher mới:
+1. Tăng `Version` trong `FuruToolLauncher.csproj` (chỉ số lớn hơn mới được cài).
+2. Chạy `build_setup.bat`; kết quả là `FuruToolLauncher-Setup.exe` và `version.json` trong `dist\update`.
+3. Trên máy admin, chép `FuruToolLauncher-Setup.exe` vào `_launcher\update` ở thư mục nguồn trước, chép `version.json` sau cùng.
+
+`version.json`: `{ "version": "1.14.0", "file": "FuruToolLauncher-Setup.exe", "sha256": "..." }`
 
 ## 6. Dữ liệu
 
@@ -272,7 +279,6 @@ Khi phát hành launcher mới, chép bộ cài vào `update\` ở thư mục ng
   "revision": 12,
   "publishedAt": "2026-12-25T10:00:00+09:00",
   "publishedBy": "PC名\\ユーザー名",
-  "runAtStartup": true,
   "appearance": {
     "columns": 3,
     "rows": 5,
@@ -338,11 +344,12 @@ Icon của tool cá nhân nằm trong `%AppData%\FuruToolLauncher\icons`. Danh s
 
 ## 8. Cài đặt
 
-- Bộ cài: Inno Setup. Ứng dụng đóng gói kèm .NET, máy nhân viên không cần cài runtime.
+- Bộ cài: Inno Setup 7 (`installer\FuruToolLauncher.iss`), giao diện tiếng Nhật hoặc tiếng Anh theo Windows vì Inno Setup không có sẵn tiếng Việt. Ứng dụng đóng gói kèm .NET, máy nhân viên không cần cài runtime.
 - **Cài theo từng người dùng** (`%LocalAppData%\Programs`): IT chạy bộ cài trong tài khoản Windows của nhân viên, không chạy bằng tài khoản quản trị khác.
   - Lý do: nếu cài vào `Program Files`, mỗi lần tự cập nhật đều cần quyền quản trị, nên nhân viên không tự cập nhật được.
   - Không dùng tác vụ SYSTEM để cập nhật từ `C:\tool`: nếu người dùng ghi được vào đó, họ có thể chạy file tùy ý với quyền cao nhất.
-- Gỡ cài đặt: xóa ứng dụng và mục khởi động, không đụng đến `C:\tool\FURU_TOOLS`.
+- Gỡ cài đặt: xóa ứng dụng và mục khởi động, không đụng đến `C:\tool\FURU_TOOLS` và thiết lập cá nhân.
+- SHA-256 chỉ phát hiện file chép dở hoặc hỏng. Bộ cài chưa có chữ ký số, nên Windows SmartScreen có thể cảnh báo khi IT chạy nếu file được tải từ mạng.
 
 ## 9. Ngoài phạm vi bản đầu
 
@@ -373,6 +380,7 @@ Icon của tool cá nhân nằm trong `%AppData%\FuruToolLauncher\icons`. Danh s
 - [ ] Tên tool tiếng Việt và tiếng Nhật nhập, lưu và hiển thị đúng.
 - [ ] Hai admin phát hành cùng lúc không ghi đè lẫn nhau.
 - [ ] Phím tắt, tab mặc định và tool yêu thích còn nguyên sau khi đồng bộ và cập nhật.
+- [ ] Khởi động lại máy và đăng nhập, launcher tự chạy dù không mở tay.
 - [ ] Launcher tự cập nhật bằng tài khoản không có quyền quản trị.
 
 ## 12. Cần xác nhận trước khi triển khai
@@ -381,4 +389,5 @@ Icon của tool cá nhân nằm trong `%AppData%\FuruToolLauncher\icons`. Danh s
 |---|---|---|
 | 1 | `E:` là ổ mạng hay ổ gắn trực tiếp trên một máy? Mọi máy admin có thấy cùng đường dẫn này không? | Admin chỉ phát hành được từ máy truy cập được `E:` |
 | 2 | Mọi máy nhân viên có đọc được thư mục nguồn trên `E:\` không? | Báo bản mới (mục 5.9) |
-| 3 | Các mục **[Giả định]** còn lại có đúng ý không? | Cấu trúc và cách lưu trữ |
+| 3 | Phần mềm diệt virus trên máy nhân viên có chấp nhận bộ cài không? Ngày 2026-12-25, ウイルスバスター クラウド trên máy build ngắt bộ cài 1.14.0 khi ghi mục khởi động và xóa mục đó. Cần ký số bộ cài và launcher, hoặc IT đăng ký ngoại lệ | Cài đặt, chạy cùng Windows, tự cập nhật |
+| 4 | Các mục **[Giả định]** còn lại có đúng ý không? | Cấu trúc và cách lưu trữ |

@@ -157,10 +157,11 @@ public partial class AboutPage : UserControl
     public async Task UpdateAsync()
     {
         UpdateText.Text = "FDIS-Update đang chạy…";
-        await _state.RunUpdater();
+        await _state.UpdateDataAsync();
         UpdateCheck result = await _state.CheckUpdateAsync();
         if (!result.SourceReachable) UpdateText.Text = "FDIS-Update đã chạy xong, nhưng không kết nối được thư mục nguồn để kiểm tra lại.";
         else if (result.HasNews) UpdateText.Text = $"FDIS-Update đã chạy xong nhưng máy này vẫn chưa có bản mới: {result.News}. Hãy đóng các tool đang mở rồi thử lại.";
+        else if (result.PendingLauncher is not null) UpdateText.Text = Describe(result);
         else
         {
             UpdateText.Text = "Bạn đã cập nhật lên phiên bản mới nhất";
@@ -174,6 +175,7 @@ public partial class AboutPage : UserControl
     private static string Describe(UpdateCheck result) =>
         !result.SourceReachable ? "Không kết nối được thư mục nguồn nên chưa kiểm tra được."
         : result.HasNews ? $"Có bản mới: {result.News}."
+        : result.PendingLauncher is { } version ? $"Đã có launcher {version} trên máy này. Hãy đóng cửa sổ Thiết lập, launcher sẽ tự cập nhật và mở lại."
         : "Bạn đang dùng phiên bản mới nhất";
 
     private async void OnPickSource(object sender, RoutedEventArgs e)

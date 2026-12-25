@@ -15,7 +15,6 @@ public sealed class CatalogDoc
     public int Revision { get; set; }
     public DateTimeOffset? PublishedAt { get; set; }
     public string? PublishedBy { get; set; }
-    public bool? RunAtStartup { get; set; }
     public AppearanceDoc? Appearance { get; set; }
     public AdminDoc? Admin { get; set; }
     public List<TabDoc?>? Tabs { get; set; }
@@ -44,7 +43,6 @@ public sealed class CatalogDoc
     public static CatalogDoc CreateNew() => new()
     {
         SchemaVersion = Catalog.SupportedSchema,
-        RunAtStartup = true,
         Appearance = Core.Appearance.Default.ToDoc(),
         Tabs = [new TabDoc { Id = "design", Name = "設計", Order = 1 }, new TabDoc { Id = "dev", Name = "開発", Order = 2 }],
         Tools = [],

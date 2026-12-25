@@ -60,6 +60,7 @@ public partial class LauncherWindow : Window
         _state.Store.Refresh();
         UpdateView();
         _state.Changed += UpdateView;
+        _state.NewsChanged += UpdateView;
 
         // Đồng bộ có thể chạy xong sau khi launcher khởi động, hoặc chép file trong lúc launcher đang chạy
         _watch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
@@ -143,6 +144,7 @@ public partial class LauncherWindow : Window
         else if (_state.Settings.Acrylic) ShowBackdrop();
         Activate();
         NativeMethods.SetForegroundWindow(_handle);
+        _ = _state.CheckNewsAsync();
         // Giữ focus ở cửa sổ để nhận Esc, không đặt vào ô tool vì thả phím tắt có Space sẽ mở nhầm tool
         Keyboard.Focus(this);
     }
@@ -345,9 +347,8 @@ public partial class LauncherWindow : Window
         CatalogTool tool = item.Tool;
         if (!File.Exists(tool.FullPath))
         {
-            ShowError("Không tìm thấy file", item.IsOwn
-                ? $"{tool.Name} không còn ở đường dẫn này. Bấm phải vào tool, chọn Sửa để chọn lại file.\n\n{tool.FullPath}"
-                : $"{tool.Name} chưa có trên máy này.\n\nHãy chạy FDIS-Update để đồng bộ. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n{tool.FullPath}");
+            if (item.IsOwn) ShowError("Không tìm thấy file", $"{tool.Name} không còn ở đường dẫn này. Bấm phải vào tool, chọn Sửa để chọn lại file.\n\n{tool.FullPath}");
+            else if (AskToUpdate(tool)) await RunUpdaterAsync();
             return;
         }
 
@@ -360,6 +361,45 @@ public partial class LauncherWindow : Window
 
         ShowNearTray();
         ShowError($"Không mở được {tool.Name}", $"{error}\n\n{tool.FullPath}");
+    }
+
+    private bool AskToUpdate(CatalogTool tool)
+    {
+        _dialogOpen = true;
+        try
+        {
+            ConfirmDialog dialog = CreateMissingDialog(tool);
+            dialog.Owner = this;
+            dialog.Topmost = Topmost;
+            dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            return dialog.ShowDialog() == true;
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+    }
+
+    public static ConfirmDialog CreateMissingDialog(CatalogTool tool) => new("Không tìm thấy file",
+        $"{tool.Name} chưa có trên máy này.\n\nHãy chạy FDIS-Update để đồng bộ. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n{tool.FullPath}",
+        "Chạy FDIS-Update", danger: false);
+
+    private async void OnUpdateClick(object sender, RoutedEventArgs e) => await RunUpdaterAsync();
+
+    private async Task RunUpdaterAsync()
+    {
+        // Cửa sổ của FDIS-Update không bị launcher che
+        NativeMethods.AllowSetForegroundWindow(NativeMethods.ASFW_ANY);
+        if (!KeepOpen) Dismiss();
+        try
+        {
+            await _state.UpdateDataAsync();
+        }
+        catch (UserException ex)
+        {
+            ShowNearTray();
+            ShowError("Không chạy được FDIS-Update", ex.Message);
+        }
     }
 
     private void ShowError(string title, string message)

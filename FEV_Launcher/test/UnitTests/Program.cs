@@ -8,8 +8,8 @@ using System.Windows.Media.Imaging;
 using FuruToolLauncher.Core;
 using FuruToolLauncher.UI;
 
-// Chạy: dotnet run --project test\UnitTests -- <thư mục lưu ảnh> [main|admin]
-// Bỏ trống phần cuối để chạy hết. Hai phần chạy cùng lúc được nếu dùng hai thư mục ảnh khác nhau.
+// Chạy: dotnet run --project test\UnitTests -- <thư mục lưu ảnh> [main|admin|update]
+// Bỏ trống phần cuối để chạy hết. Các phần chạy cùng lúc được nếu dùng thư mục ảnh khác nhau.
 // Không mở launcher; cửa sổ chỉ được vẽ ra ảnh để xem bố cục.
 internal static partial class Program
 {
@@ -38,12 +38,13 @@ internal static partial class Program
         Log.Folder = Path.Combine(work, "log");
 
         string part = args.Length > 1 ? args[1] : "";
-        if (part != "admin")
+        if (part is "" or "main")
         {
             MainTests(output, work);
             MotionTests(work);
         }
-        if (part != "main")
+        if (part is "" or "update") UpdateTests(output, work);
+        if (part is "" or "admin")
         {
             DefaultGroupTests(output, work);
             AdminTests.Run(output, work, FindSample(), Check);

@@ -4,8 +4,6 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="20,18">
             <TextBlock Text="Hệ thống" Style="{DynamicResource Title}" />
-            <CheckBox x:Name="StartupBox" Content="Chạy cùng Windows trên mọi máy" Click="OnStartup" />
-
             <Label Content="Thư mục ứng dụng (chỉ lưu trên máy này)" Target="{Binding ElementName=AppFolderBox}" Style="{DynamicResource Field}" />
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Chọn…" Margin="8,0,0,0" Click="OnPickAppFolder" />

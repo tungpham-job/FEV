@@ -211,8 +211,6 @@ public sealed class AdminSession
         if (Json(from.Tabs) != Json(to.Tabs)) changes.Add("Đổi danh sách tab");
         if (Appearance.From(from.Appearance, Appearance.Default) != Appearance.From(to.Appearance, Appearance.Default))
             changes.Add("Đổi giao diện mặc định toàn công ty");
-        if ((from.RunAtStartup ?? true) != (to.RunAtStartup ?? true))
-            changes.Add(to.RunAtStartup == false ? "Tắt chạy cùng Windows" : "Bật chạy cùng Windows");
         if (Json(from.Admin) != Json(to.Admin)) changes.Add("Đổi mật khẩu admin");
         return changes;
     }
@@ -231,13 +229,6 @@ public sealed class AdminSession
         CheckOpen();
         if (password.Length < AdminPassword.MinLength) throw new UserException($"Mật khẩu cần ít nhất {AdminPassword.MinLength} ký tự.");
         Draft.Admin = AdminPassword.Create(password);
-        Save();
-    }
-
-    public void SetRunAtStartup(bool value)
-    {
-        CheckOpen();
-        Draft.RunAtStartup = value;
         Save();
     }
 

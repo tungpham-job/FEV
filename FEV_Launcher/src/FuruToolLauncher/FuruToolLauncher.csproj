@@ -16,7 +16,10 @@
 
     <Product>FURU Tool Launcher</Product>
     <AssemblyTitle>FURU Tool Launcher</AssemblyTitle>
-    <Version>1.13.0</Version>
+    <Version>1.14.0</Version>
+    <!-- Bộ cài chỉ kèm tiếng Nhật cho các hộp thoại của .NET, và chỉ tải các gói runtime thật sự dùng -->
+    <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
+    <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 

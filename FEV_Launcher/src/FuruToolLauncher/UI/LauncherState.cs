@@ -8,9 +8,13 @@ namespace FuruToolLauncher.UI;
 public sealed class LauncherState
 {
     private static readonly TimeSpan SourceTimeout = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan NewsTimeout = TimeSpan.FromSeconds(3);
 
     private readonly DispatcherTimer _saveTimer;
     private Catalog? _preview;
+    private bool _checkingNews;
+    // Ổ mạng có thể treo lâu hơn thời gian chờ; chưa xong thì không mở thêm lần đọc mới
+    private Task<UpdateCheck>? _sourceRead;
 
     public UserSettings Settings { get; }
     public string DataFolder { get; }
@@ -27,6 +31,18 @@ public sealed class LauncherState
 
     /// <summary>Chạy FDIS-Update và chờ xong; thay được khi kiểm thử.</summary>
     public Func<Task> RunUpdater { get; init; } = UpdateCheck.RunUpdaterAsync;
+
+    /// <summary>Launcher tự cài được bản mới; thay được khi kiểm thử.</summary>
+    public bool CanSelfUpdate { get; init; } = Installation.IsInstalled;
+
+    /// <summary>Bản mới ở thư mục nguồn, theo lần mở launcher gần nhất; null khi không có hoặc không kiểm tra được.</summary>
+    public UpdateCheck? News { get; private set; }
+
+    /// <summary>FDIS-Update do launcher mở đang chạy.</summary>
+    public bool IsUpdating { get; private set; }
+
+    /// <summary>News hoặc IsUpdating vừa đổi.</summary>
+    public event Action? NewsChanged;
 
     public event Action? Changed;
 
@@ -63,7 +79,10 @@ public sealed class LauncherState
 
     public void Refresh()
     {
-        if (Store.Refresh() && Session is null) Changed?.Invoke();
+        if (!Store.Refresh()) return;
+        if (Session is null) Changed?.Invoke();
+        // FDIS-Update chạy từ nơi khác vừa chép danh mục mới về
+        if (News is not null) _ = CheckNewsAsync();
     }
 
     /// <summary>Gọi sau khi sửa bản nháp hoặc thiết lập có ảnh hưởng đến launcher.</summary>
@@ -78,16 +97,69 @@ public sealed class LauncherState
     public async Task<UpdateCheck> CheckUpdateAsync()
     {
         Refresh();
-        string source = SourceFolder;
-        int revision = Store.Current?.Revision ?? 0;
         try
         {
-            return await Task.Run(() => UpdateCheck.Run(source, revision, AppInfo.Version)).WaitAsync(SourceTimeout);
+            return await ReadSourceAsync().WaitAsync(SourceTimeout);
         }
         catch (TimeoutException)
         {
             return new UpdateCheck(false, null, false);
         }
+    }
+
+    private Task<UpdateCheck> ReadSourceAsync()
+    {
+        string source = SourceFolder;
+        string? app = CanSelfUpdate ? Store.AppFolder : null;
+        int revision = Store.Current?.Revision ?? 0;
+        return _sourceRead = Task.Run(() => UpdateCheck.Run(source, revision, AppInfo.Version, app));
+    }
+
+    /// <summary>Kiểm tra ngầm cho dải thông báo trên launcher; không kiểm tra được thì chỉ bỏ qua.</summary>
+    public async Task CheckNewsAsync()
+    {
+        if (_checkingNews || _sourceRead is { IsCompleted: false }) return;
+        _checkingNews = true;
+        UpdateCheck? news = null;
+        try
+        {
+            Refresh();
+            UpdateCheck result = await ReadSourceAsync().WaitAsync(NewsTimeout);
+            if (result.HasNews) news = result;
+        }
+        catch (TimeoutException)
+        {
+        }
+        catch (Exception ex) when (ex is UserException or IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"Không kiểm tra được bản mới: {ex.Message}");
+        }
+        finally
+        {
+            _checkingNews = false;
+        }
+        if (news == News) return;
+        News = news;
+        NewsChanged?.Invoke();
+    }
+
+    /// <summary>Chạy FDIS-Update, chờ xong rồi kiểm tra lại dải thông báo.</summary>
+    /// <exception cref="UserException">Không chạy được, hoặc đang chạy rồi.</exception>
+    public async Task UpdateDataAsync()
+    {
+        if (IsUpdating) throw new UserException("FDIS-Update đang chạy. Hãy đợi nó chạy xong.");
+        IsUpdating = true;
+        NewsChanged?.Invoke();
+        try
+        {
+            await RunUpdater();
+        }
+        finally
+        {
+            IsUpdating = false;
+            NewsChanged?.Invoke();
+        }
+        await CheckNewsAsync();
     }
 
     #region Giao diện

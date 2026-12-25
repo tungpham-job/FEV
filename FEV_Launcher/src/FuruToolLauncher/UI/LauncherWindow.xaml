@@ -97,6 +97,16 @@
                     </ItemsControl>
                 </DockPanel>
 
+                <Border x:Name="NewsBar" DockPanel.Dock="Top" Visibility="{Binding NewsVisibility}" Background="#FFE9B8" CornerRadius="6"
+                        Padding="12,8,8,8" Margin="0,0,0,10" AutomationProperties.LiveSetting="Polite">
+                    <WrapPanel>
+                        <TextBlock Foreground="#3B2C05" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0">
+                            <Run Text="{Binding NewsText, Mode=OneWay}" FontWeight="SemiBold" /><LineBreak />Hãy đóng các tool đang mở rồi chạy FDIS-Update.</TextBlock>
+                        <Button x:Name="UpdateButton" Style="{StaticResource Primary}" Content="{Binding UpdateLabel}" IsEnabled="{Binding CanUpdate}"
+                                Click="OnUpdateClick" VerticalAlignment="Center" Margin="0,2" />
+                    </WrapPanel>
+                </Border>
+
                 <TextBlock DockPanel.Dock="Bottom" Text="Đang xem trước bản nháp của admin" Foreground="{Binding TextBrush}"
                            FontSize="12" Margin="2,10,0,0" Visibility="{Binding PreviewNote}" />
 
