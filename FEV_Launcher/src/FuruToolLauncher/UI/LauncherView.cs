@@ -10,11 +10,19 @@ public sealed record TabItemView(string Id, string Name, bool IsSelected)
     public string AccessibleName => Id == LauncherView.FavoritesTabId ? "Yêu thích" : Name;
 }
 
-public sealed record ToolItemView(CatalogTool Tool, FrameworkElement Icon, bool IsMissing, bool IsFavorite, bool IsAdmin)
+/// <param name="IsOwn">Tool cá nhân, chính người dùng sửa và xóa được.</param>
+public sealed record ToolItemView(CatalogTool Tool, FrameworkElement Icon, bool IsMissing, bool IsFavorite, bool IsAdmin, bool IsOwn)
 {
     public string Name => Tool.Name;
-    public Visibility AdminVisibility => IsAdmin ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility EditVisibility => IsAdmin || IsOwn ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility PinVisibility => IsOwn ? Visibility.Collapsed : Visibility.Visible;
     public string PinText => IsFavorite ? "Bỏ ghim khỏi yêu thích" : "Ghim vào yêu thích";
+}
+
+/// <summary>Các ô tool có chung tiêu đề; tiêu đề null thì không hiện.</summary>
+public sealed record ToolGroupView(string? Title, IReadOnlyList<ToolItemView> Tools)
+{
+    public Visibility TitleVisibility => Title is null ? Visibility.Collapsed : Visibility.Visible;
 }
 
 /// <summary>Dữ liệu hiển thị của cửa sổ, dựng lại mỗi khi danh mục hoặc tab đang chọn thay đổi.</summary>
@@ -26,7 +34,8 @@ public sealed class LauncherView
     private const double MinContentWidth = 240;
 
     public required IReadOnlyList<TabItemView> Tabs { get; init; }
-    public required IReadOnlyList<ToolItemView> Tools { get; init; }
+    public required IReadOnlyList<ToolGroupView> Groups { get; init; }
+    public IReadOnlyList<ToolItemView> Tools => [.. Groups.SelectMany(g => g.Tools)];
     public string? Message { get; init; }
     public Visibility PreviewNote { get; private init; }
 
@@ -49,13 +58,18 @@ public sealed class LauncherView
         string? tabId = isFavorites ? FavoritesTabId
             : catalog?.Tabs.FirstOrDefault(t => t.Id == selectedTabId)?.Id ?? catalog?.Tabs[0].Id;
 
-        // Tab ★ theo thứ tự ghim; tool không còn trong danh mục thì không hiện
-        IEnumerable<CatalogTool> shown = catalog is null ? []
-            : isFavorites ? settings.Favorites.Select(id => catalog.Tools.FirstOrDefault(t => t.Id == id)).OfType<CatalogTool>()
-            : catalog.Tools.Where(t => t.TabId == tabId);
-        ToolItemView[] tools = shown
-            .Select(t => new ToolItemView(t, ToolIcon.Create(t, iconFolders, look.IconSize), !File.Exists(t.FullPath), settings.IsFavorite(t.Id), state.IsAdmin))
-            .ToArray();
+        ToolItemView CreateItem(CatalogTool t)
+        {
+            FavoriteItem? favorite = settings.Favorites.Find(t.Id);
+            return new ToolItemView(t, ToolIcon.Create(t, iconFolders, look.IconSize), !File.Exists(t.FullPath), favorite is not null, state.IsAdmin, favorite is { IsOwn: true });
+        }
+
+        // Tool không còn trong danh mục và nhóm không có gì để hiện thì bỏ qua
+        ToolGroupView[] groups = catalog is null ? []
+            : isFavorites ? [.. settings.Favorites.Groups.Select(g => new ToolGroupView(g.Name, [.. g.Items.Select(state.FindFavorite).OfType<CatalogTool>().Select(CreateItem)]))]
+            : [new ToolGroupView(null, [.. catalog.Tools.Where(t => t.TabId == tabId).Select(CreateItem)])];
+        groups = [.. groups.Where(g => g.Tools.Count > 0)];
+        if (groups.Length == 1) groups[0] = groups[0] with { Title = null };
 
         Color background = ColorMath.Parse(look.BackgroundColor);
         Color text = ColorMath.TextOn(background);
@@ -64,11 +78,11 @@ public sealed class LauncherView
             Tabs = catalog is null ? [] : [
                 new TabItemView(FavoritesTabId, "★", isFavorites),
                 .. catalog.Tabs.Select(t => new TabItemView(t.Id, t.Name, t.Id == tabId))],
-            Tools = tools,
+            Groups = groups,
             Message = catalog is null
                 ? $"Chưa có danh mục tool trên máy này.\nHãy chạy FDIS-Update rồi mở lại launcher.\n\n{state.Store.CatalogPath}"
-                : tools.Length > 0 ? null
-                : isFavorites ? "Chưa có tool yêu thích. Bấm phải vào một tool để ghim."
+                : groups.Length > 0 ? null
+                : isFavorites ? "Chưa có tool yêu thích. Bấm phải vào một tool để ghim,\nhoặc thêm tool của bạn ở Thiết lập, trang Cá nhân."
                 : "Tab này chưa có tool.",
             PreviewNote = state.IsAdmin ? Visibility.Visible : Visibility.Collapsed,
             Columns = look.Columns,

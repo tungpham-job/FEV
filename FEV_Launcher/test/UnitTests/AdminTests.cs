@@ -243,6 +243,9 @@ internal static class AdminTests
         plan = s.PlanImport(lnk, true, null);
         Check("shortcut is copied alone", plan.ToolPath == @"F-DIS UPDATE\F-DIS UPDATE.lnk" && plan.Files.Count == 1);
 
+        plan = s.PlanImport(NewFile(Path.Combine(root, "in6", "Manual", "Web.url"), "[InternetShortcut]\r\nURL=https://example.com/\r\n"), true, null);
+        Check("web shortcut is copied alone", plan.ToolPath == @"Web\Web.url" && plan.Files.Count == 1);
+
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         Check("shared folders are never copied whole", new[]
         {
@@ -390,6 +393,10 @@ internal static class AdminTests
         dialog = new ToolDialog(state, null);
         Wait(() => dialog.SetFileAsync(Path.Combine(root, "in6", "Manual", "使い方.html")));
         Check("html defaults to a built-in icon", Find<RadioButton>(dialog, "BuiltinMode").IsChecked == true && !Find<RadioButton>(dialog, "ExeMode").IsEnabled);
+
+        dialog = new ToolDialog(state, null);
+        Wait(() => dialog.SetFileAsync(Path.Combine(root, "in6", "Manual", "Web.url")));
+        Check("web shortcut shows its address", Find<TextBlock>(dialog, "ImportText").Text.EndsWith("Shortcut mở: https://example.com/") && Find<RadioButton>(dialog, "BuiltinMode").IsChecked == true);
 
         dialog = new ToolDialog(state, added);
         string bad = NewFile(Path.Combine(root, "in5", "bad.png"), "not a png");

@@ -19,7 +19,7 @@
         </Border>
         <Border DockPanel.Dock="Left" Width="158" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" Padding="8,10">
             <DockPanel>
-                <Button x:Name="LogoutButton" DockPanel.Dock="Bottom" Content="Đăng xuất" Click="OnLogout" />
+                <Button x:Name="LogoutButton" DockPanel.Dock="Bottom" Content="Đăng xuất" Margin="0,0,0,12" Click="OnLogout" />
                 <ListBox x:Name="Nav" DisplayMemberPath="Name" SelectedValuePath="Page" SelectionChanged="OnNavigate" Style="{StaticResource NavList}" />
             </DockPanel>
         </Border>

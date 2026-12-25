@@ -48,14 +48,34 @@ public partial class SettingsWindow : Window
 
     public void EditTool(string id)
     {
+        if (OpenOwnTool(id) is { } personal)
+        {
+            personal.Edit(id);
+            return;
+        }
         ToolsPage? page = OpenTool(id);
         page?.Edit(id);
     }
 
     public void DeleteTool(string id)
     {
+        if (OpenOwnTool(id) is { } personal)
+        {
+            personal.Delete(id);
+            return;
+        }
         ToolsPage? page = OpenTool(id);
         page?.Delete(id);
+    }
+
+    /// <summary>Tool cá nhân được sửa ở trang Cá nhân. Trả về null nếu là tool công ty.</summary>
+    private PersonalPage? OpenOwnTool(string id)
+    {
+        if (_state.Settings.Favorites.Find(id) is not { IsOwn: true }) return null;
+        Navigate(SettingsPage.Personal);
+        var page = CurrentPage as PersonalPage;
+        page?.ShowTool(id);
+        return page;
     }
 
     private ToolsPage? OpenTool(string id)

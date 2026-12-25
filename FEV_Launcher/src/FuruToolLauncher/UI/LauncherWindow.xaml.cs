@@ -165,18 +165,21 @@ public partial class LauncherWindow : Window
 
     private void OnPinClick(object sender, RoutedEventArgs e)
     {
-        _state.Settings.ToggleFavorite(ToolOf(sender).Id);
+        _state.Settings.Favorites.Toggle(ToolOf(sender).Id);
         bool saved = _state.Settings.Save();
-        UpdateView();
+        _state.NotifyChanged();
         if (!saved) ShowError("Không lưu được", "Tool yêu thích chưa được lưu. Thay đổi chỉ có hiệu lực đến khi thoát launcher.");
     }
 
     private async void OnToolClick(object sender, RoutedEventArgs e)
     {
-        CatalogTool tool = ToolOf(sender);
+        var item = (ToolItemView)((FrameworkElement)sender).DataContext;
+        CatalogTool tool = item.Tool;
         if (!File.Exists(tool.FullPath))
         {
-            ShowError("Không tìm thấy file", $"{tool.Name} chưa có trên máy này.\n\nHãy chạy FDIS-Update để đồng bộ. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n{tool.FullPath}");
+            ShowError("Không tìm thấy file", item.IsOwn
+                ? $"{tool.Name} không còn ở đường dẫn này. Bấm phải vào tool, chọn Sửa để chọn lại file.\n\n{tool.FullPath}"
+                : $"{tool.Name} chưa có trên máy này.\n\nHãy chạy FDIS-Update để đồng bộ. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n{tool.FullPath}");
             return;
         }
 

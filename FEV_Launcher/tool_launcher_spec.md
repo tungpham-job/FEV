@@ -6,7 +6,7 @@
 
 ## 1. Mục đích
 
-Ứng dụng Windows chạy nền, tập hợp các tool nội bộ (exe, bat, hta, html, shortcut) vào một cửa sổ mở bằng phím tắt.
+Ứng dụng Windows chạy nền, tập hợp các tool nội bộ (exe, bat, cmd, com, ps1, msi, msc, scr, hta, html, lnk, url) vào một cửa sổ mở bằng phím tắt.
 Admin quản lý tool một lần, thay đổi được đưa đến máy của toàn bộ nhân viên.
 
 ## 2. Các quyết định đã chốt
@@ -71,7 +71,7 @@ Thiết lập cá nhân nằm ngoài thư mục đồng bộ để không bị g
 | Mở tool, xem mọi tab | ✓ | ✓ |
 | Chọn tab mặc định khi mở | ✓ | ✓ |
 | Đổi phím tắt | ✓ | ✓ |
-| Ghim tool yêu thích | ✓ | ✓ |
+| Ghim tool yêu thích, chia nhóm, thêm tool từ máy của mình | ✓ | ✓ |
 | Thêm, sửa, xóa, sắp xếp tool | | ✓ |
 | Thêm, đổi tên, sắp xếp tab **[Giả định]** | | ✓ |
 | Chỉnh giao diện của riêng mình | ✓ | ✓ |
@@ -148,15 +148,23 @@ Build 2026/12/25
 - `Version` và `Build` lấy từ thông tin nhúng trong file exe khi build, không ghi cố định trong giao diện. `Version` cũng là số dùng để so với `version.json`.
 
 ### 5.5 Mở tool
-- Hỗ trợ `.exe`, `.bat`, `.hta`, `.html` (`.htm`) và shortcut `.lnk`.
+- Hỗ trợ `.exe`, `.bat`, `.cmd`, `.com`, `.ps1`, `.msi`, `.msc`, `.scr`, `.hta`, `.html` (`.htm`) và shortcut `.lnk`, `.url`.
+- `.ps1` chạy bằng Windows PowerShell với `-ExecutionPolicy Bypass` cho riêng lần chạy đó, vì Windows mặc định mở `.ps1` bằng Notepad. Chính sách đặt bằng Group Policy vẫn được ưu tiên. Các loại khác mở như khi bấm đúp.
+- `.url` mở địa chỉ web bằng trình duyệt mặc định; nếu trỏ đến file thì xử lý như `.lnk`.
 - `.html` mở bằng trình duyệt mặc định của máy.
 - Shortcut chạy đúng file đích, tham số (ví dụ `RealSync.exe -r`) và thư mục làm việc ghi trong shortcut. Launcher chỉ phát hành file shortcut, không chép file đích; máy nhân viên phải có file đích ở cùng đường dẫn. Thiếu file đích thì báo lỗi kèm đường dẫn.
 - Thư mục làm việc là thư mục chứa tool, để tool dùng đường dẫn tương đối vẫn chạy đúng.
 - Không tìm thấy file (chưa đồng bộ xong): ô bị mờ, bấm vào thì hiện thông báo kèm nút **Chạy FDIS-Update**.
 
 ### 5.6 Tool yêu thích
-- Bấm phải vào ô để ghim hoặc bỏ ghim; tool đã ghim hiện ở tab ★.
-- Lưu theo ID của tool, nên đổi tên hoặc chuyển tab không làm mất ghim.
+- Bấm phải vào ô để ghim hoặc bỏ ghim; tool đã ghim vào nhóm đầu tiên của tab ★.
+- Trang **Cá nhân** trong Thiết lập có phần **Giao diện yêu thích**, bố cục như trang Tools: cột trái là nhóm (thêm, sửa tên, xóa, đổi thứ tự), cột phải là tool của nhóm. Mọi nhân viên dùng được, lưu ngay.
+- **+ Thêm tool** thêm file có sẵn trong ổ `C:\` của máy (cùng các loại file ở 5.5). Launcher mở file tại chỗ, không chép và không phát hành.
+- Icon của tool cá nhân chọn theo hai cách: file `.ico` hoặc `.png` (tối đa 1 MB), hoặc lấy từ file exe hay shortcut. Chưa chọn thì dùng icon mặc định.
+- Tool công ty đã ghim chỉ đổi được nhóm và thứ tự; tên và icon do admin quản lý.
+- Tab ★ hiện mọi nhóm, mỗi nhóm có tiêu đề. Nhóm trống không hiện; chỉ có một nhóm thì không hiện tiêu đề. Luôn còn ít nhất một nhóm.
+- Bấm phải vào tool cá nhân trên launcher để sửa hoặc xóa. Xóa chỉ gỡ khỏi yêu thích, không xóa file gốc.
+- Tool công ty được lưu theo ID, nên đổi tên hoặc chuyển tab không làm mất ghim.
 - Tool bị admin xóa thì tự biến mất khỏi tab ★.
 
 ### 5.7 Quản lý và phát hành
@@ -167,9 +175,9 @@ Build 2026/12/25
 - Icon chọn theo một trong ba cách:
   1. Chọn trong danh sách có sẵn của launcher, qua popup **Chọn icon** (xem 5.7.1).
   2. Dùng file `.ico` hoặc `.png`, tối đa 1 MB **[Giả định]**. File được chép vào `_launcher\icons`.
-  3. Lấy icon từ file exe hoặc shortcut. Chỉ dùng được khi tool là `.exe` hoặc `.lnk`; icon được trích ra và lưu vào `_launcher\icons`.
-- Khi thêm tool mới, mặc định là cách 3 với `.exe`, `.lnk` có icon và cách 1 với các loại còn lại **[Giả định]**.
-- Thay file của tool đang dùng cách 3 thì trích lại icon. Thay sang loại không phải `.exe`, `.lnk` thì chuyển về cách 1.
+  3. Lấy icon từ file exe hoặc shortcut. Chỉ dùng được khi tool là `.exe`, `.scr`, `.lnk` hoặc `.url`; icon được trích ra và lưu vào `_launcher\icons`.
+- Khi thêm tool mới, mặc định là cách 3 với `.exe`, `.scr`, `.lnk`, `.url` có icon và cách 1 với các loại còn lại **[Giả định]**.
+- Thay file của tool đang dùng cách 3 thì trích lại icon. Thay sang loại không phải `.exe`, `.scr`, `.lnk`, `.url` thì chuyển về cách 1.
 - Chọn file đã có sẵn trong `_SysApps`: chỉ đăng ký vào danh mục, không chép lại.
 - Không cho chép cả thư mục với ổ đĩa, Desktop, Downloads, Documents, thư mục Windows; chỉ chép được riêng file. Shortcut luôn chỉ chép riêng file.
 - Xóa: gỡ khỏi danh mục, có ô chọn xóa cả file ở nguồn (file trên máy nhân viên bị xóa ở lần đồng bộ tiếp theo). Ô này được chọn sẵn với tool do launcher chép vào, bỏ chọn với tool có sẵn từ trước. Thư mục còn tool khác dùng thì chỉ xóa file của tool; file mà tool khác đang dùng thì không xóa.
@@ -268,10 +276,16 @@ Các file JSON lưu bằng UTF-8 để giữ đúng tiếng Việt và tiếng N
 ### user.json
 
 ```json
-{ "defaultTabId": "design", "hotkey": "Ctrl+Space", "favorites": ["GUID"], "appearance": null }
+{ "defaultTabId": "design", "hotkey": "Ctrl+Space", "appearance": null,
+  "favoriteGroups": [
+    { "name": "Chung", "tools": [
+      { "id": "GUID của tool công ty" },
+      { "id": "GUID", "name": "Máy tính", "path": "C:\\Windows\\System32\\calc.exe", "iconSource": "exe", "icon": "xxx.png" } ] } ] }
 ```
 
 `appearance` là `null` khi dùng mặc định của công ty; khi tự chỉnh thì có cùng cấu trúc với `appearance` trong `catalog.json`.
+
+Icon của tool cá nhân nằm trong `%AppData%\FuruToolLauncher\icons`. Danh sách `favorites` của bản trước 1.8.0 được chuyển vào nhóm Chung.
 
 `managed` là `true` với tool do launcher chép vào nguồn.
 
@@ -308,7 +322,7 @@ Các file JSON lưu bằng UTF-8 để giữ đúng tiếng Việt và tiếng N
 ## 11. Tiêu chí nghiệm thu
 
 - [ ] Sau khi đăng nhập Windows, icon xuất hiện và phím tắt mở được cửa sổ.
-- [ ] Mở được các loại exe, bat, hta, html, shortcut từ `_SysApps`, kể cả khi mất mạng.
+- [ ] Mở được các loại exe, bat, cmd, com, ps1, msi, msc, scr, hta, html, lnk, url từ `_SysApps`, kể cả khi mất mạng.
 - [ ] Không đăng nhập thì không vào được phần quản lý tool, tab, hệ thống; chỉ chỉnh được giao diện của riêng mình.
 - [ ] Admin đổi giao diện mặc định: người chưa tự chỉnh nhận giao diện mới, người đã tự chỉnh không bị thay đổi.
 - [ ] Lấy đúng màu tại điểm bấm, kể cả trên màn hình phụ và khi Windows phóng to 125 % hoặc 150 %.

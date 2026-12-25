@@ -13,7 +13,7 @@ public sealed class UserSettings
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FuruToolLauncher", "user.json");
 
     private readonly string _path;
-    private readonly List<string> _favorites = [];
+    private HashSet<string> _savedIcons = [];
     // Giữ nguyên nội dung gốc để không làm mất các mục mà phiên bản này không dùng
     private JsonObject _raw = NewObject();
     private bool _canSave = true;
@@ -23,8 +23,11 @@ public sealed class UserSettings
     /// <summary>Tab hiện khi mở launcher; null là tab đầu tiên của danh mục.</summary>
     public string? DefaultTabId { get; set; }
 
-    /// <summary>ID các tool đã ghim, theo thứ tự ghim. Có thể chứa ID của tool không còn trong danh mục.</summary>
-    public IReadOnlyList<string> Favorites => _favorites;
+    /// <summary>Các nhóm của tab ★. Có thể chứa tool công ty không còn trong danh mục.</summary>
+    public Favorites Favorites { get; } = new();
+
+    /// <summary>Icon của tool cá nhân, nằm cạnh user.json.</summary>
+    public string IconFolder => Path.Combine(Path.GetDirectoryName(_path)!, "icons");
 
     /// <summary>Thư mục chứa tool và danh mục, chỉ có hiệu lực trên máy này.</summary>
     public string AppFolder { get; set; } = DefaultAppFolder;
@@ -41,7 +44,9 @@ public sealed class UserSettings
     {
         public string? Hotkey { get; set; }
         public string? DefaultTabId { get; set; }
+        /// <summary>Cách lưu trước bản 1.8.0: chỉ có ID tool công ty, chưa có nhóm.</summary>
         public List<string?>? Favorites { get; set; }
+        public List<FavoriteGroupDoc?>? FavoriteGroups { get; set; }
         public string? AppFolder { get; set; }
         public string? SourceFolder { get; set; }
         public AppearanceDoc? Appearance { get; set; }
@@ -81,14 +86,38 @@ public sealed class UserSettings
         if (Path.IsPathFullyQualified(dto.AppFolder ?? "")) AppFolder = dto.AppFolder!;
         if (Path.IsPathFullyQualified(dto.SourceFolder ?? "")) SourceFolder = dto.SourceFolder!;
         Appearance = dto.Appearance;
-        _favorites.AddRange((dto.Favorites ?? []).OfType<string>().Distinct());
+        if (dto.FavoriteGroups is not null) Favorites.Load(dto.FavoriteGroups);
+        else foreach (string id in (dto.Favorites ?? []).OfType<string>().Distinct()) Favorites.Toggle(id);
+        _savedIcons = UsedIcons();
     }
 
-    public bool IsFavorite(string toolId) => _favorites.Contains(toolId);
+    private HashSet<string> UsedIcons() => [.. Favorites.Items.Select(i => i.Icon).OfType<string>()];
 
-    public void ToggleFavorite(string toolId)
+    /// <summary>Chép icon vào thư mục cá nhân, trả về tên file. Luôn dùng tên mới để icon cũ còn nguyên nếu không lưu được thiết lập.</summary>
+    public string AddIcon(byte[] content, string extension)
     {
-        if (!_favorites.Remove(toolId)) _favorites.Add(toolId);
+        string name = Guid.NewGuid().ToString("N") + extension;
+        Directory.CreateDirectory(IconFolder);
+        File.WriteAllBytes(Path.Combine(IconFolder, name), content);
+        return name;
+    }
+
+    /// <summary>Chỉ xóa các icon vừa được bỏ khỏi thiết lập, sau khi thiết lập mới đã lưu xong.</summary>
+    private void DeleteUnusedIcons()
+    {
+        HashSet<string> used = UsedIcons();
+        foreach (string name in _savedIcons.Except(used))
+        {
+            try
+            {
+                File.Delete(Path.Combine(IconFolder, name));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Write($"Không xóa được icon cũ {name}", ex);
+            }
+        }
+        _savedIcons = used;
     }
 
     /// <summary>Trả về false nếu không ghi được; thiết lập vẫn có hiệu lực đến khi thoát launcher.</summary>
@@ -99,13 +128,15 @@ public sealed class UserSettings
         {
             _raw["defaultTabId"] = DefaultTabId;
             _raw["hotkey"] = Hotkey.ToString();
-            _raw["favorites"] = new JsonArray(_favorites.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
+            _raw["favoriteGroups"] = JsonSerializer.SerializeToNode(Favorites.ToDocs(), JsonFile.Options);
+            _raw.Remove("favorites");
 
             _raw["appearance"] = Appearance is null ? null : JsonSerializer.SerializeToNode(Appearance, JsonFile.Options);
             // Chỉ ghi khi khác mặc định, để đổi mặc định ở bản sau vẫn có hiệu lực
             SetOrRemove("appFolder", AppFolder, DefaultAppFolder);
             SetOrRemove("sourceFolder", SourceFolder, DefaultSourceFolder);
             JsonFile.WriteText(_path, _raw.ToJsonString(JsonFile.Options));
+            DeleteUnusedIcons();
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

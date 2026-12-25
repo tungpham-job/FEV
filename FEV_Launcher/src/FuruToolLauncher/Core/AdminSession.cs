@@ -298,7 +298,7 @@ public sealed class AdminSession
     public ToolImport PlanImport(string pickedFile, bool wholeFolder, ToolDoc? existing)
     {
         string file = Path.GetFullPath(pickedFile);
-        if (!Catalog.IsToolFile(file)) throw new UserException("Chỉ dùng được file .exe, .bat, .hta, .html hoặc shortcut.");
+        if (!Catalog.IsToolFile(file)) throw new UserException($"Chỉ dùng được các loại file: {Catalog.ToolTypes}.");
         if (!File.Exists(file)) throw new UserException("Không tìm thấy file đã chọn.");
 
         // File đã nằm trong thư mục ứng dụng hoặc thư mục nguồn thì giữ nguyên vị trí

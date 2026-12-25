@@ -4,7 +4,7 @@ using FuruToolLauncher.Core;
 
 namespace FuruToolLauncher.UI;
 
-/// <summary>Hộp thoại nhỏ: hỏi xác nhận, có thể kèm một ô chọn, hoặc nhập tên tab.</summary>
+/// <summary>Hộp thoại nhỏ: hỏi xác nhận, có thể kèm một ô chọn, hoặc nhập một tên.</summary>
 public partial class ConfirmDialog : Window
 {
     private Action<string>? _saveName;
@@ -58,11 +58,13 @@ public partial class ConfirmDialog : Window
     }
 
     /// <param name="save">Lưu tên; lỗi <see cref="UserException"/> được hiện ngay trong hộp thoại.</param>
-    public static bool EditTabName(Window owner, string title, string name, Action<string> save)
+    public static bool EditName(Window owner, string title, string label, int maxLength, string okLabel, string name, Action<string> save)
     {
-        var dialog = new ConfirmDialog(title, "", "Lưu vào nháp", danger: false) { Owner = owner, _saveName = save };
+        var dialog = new ConfirmDialog(title, "", okLabel, danger: false) { Owner = owner, _saveName = save };
         dialog.BodyScroll.Visibility = Visibility.Collapsed;
         dialog.NameForm.Visibility = Visibility.Visible;
+        dialog.NameLabel.Content = label;
+        dialog.NameBox.MaxLength = maxLength;
         dialog.NameBox.Text = name;
         dialog.NameBox.SelectAll();
         dialog.NameBox.Focus();

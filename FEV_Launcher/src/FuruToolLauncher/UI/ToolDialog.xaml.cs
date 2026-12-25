@@ -10,7 +10,6 @@ namespace FuruToolLauncher.UI;
 /// <summary>Thêm hoặc sửa một tool trong bản nháp.</summary>
 public partial class ToolDialog : Window
 {
-    private const long MaxIconBytes = 1024 * 1024;
     private const double PreviewSize = 52;
     private const int ManyFiles = 300;
     private const long ManyBytes = 200L * 1024 * 1024;
@@ -52,7 +51,7 @@ public partial class ToolDialog : Window
         CatalogTool? current = existing is null ? null : state.Catalog!.Tools.FirstOrDefault(t => t.Id == existing.Id);
         string? path = current?.FullPath;
         if (path is not null && !File.Exists(path)) path = Catalog.ResolveToolPath(_session.SourceFolder, existing!.Path);
-        _currentExe = path is not null && HasIcon(path) && File.Exists(path) ? path : null;
+        _currentExe = path is not null && ToolIcon.HasIcon(path) && File.Exists(path) ? path : null;
         if (current is { IconSource: not IconSource.Builtin })
             _currentImage = state.IconFolders.Select(f => Path.Combine(f, Path.GetFileName(current.Icon ?? "") is { Length: > 0 } n ? n : "?"))
                 .Where(File.Exists).Select(ToolIcon.LoadFile).FirstOrDefault(i => i is not null);
@@ -73,17 +72,15 @@ public partial class ToolDialog : Window
         (existing is null ? (UIElement)PickButton : NameBox).Focus();
     }
 
-    private static bool HasIcon(string path) => Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase) || Shortcut.IsShortcut(path);
-
     /// <summary>File exe hoặc shortcut để lấy icon: file vừa chọn, hoặc file hiện tại của tool.</summary>
-    private string? ExePath => _picked is not null ? (HasIcon(_picked) ? _picked : null) : _currentExe;
+    private string? ExePath => _picked is not null ? (ToolIcon.HasIcon(_picked) ? _picked : null) : _currentExe;
 
     private void OnPickFile(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
             Title = "Chọn file tool",
-            Filter = "Tool (exe, bat, hta, html, shortcut)|*.exe;*.bat;*.hta;*.html;*.htm;*.lnk",
+            Filter = Catalog.ToolFilter,
             // Lấy chính file shortcut; nếu để Windows đổi sang file đích thì mất tham số như -r
             DereferenceLinks = false,
         };
@@ -152,6 +149,7 @@ public partial class ToolDialog : Window
     {
         if (!Shortcut.IsShortcut(file)) return "";
         if (Shortcut.Read(file) is not { Target.Length: > 0 } link) return "\nKhông đọc được đường dẫn trong shortcut này.";
+        if (link.IsWeb) return $"\nShortcut mở: {link.Target}";
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         return $"\nShortcut chạy: {link.Target} {link.Arguments}".TrimEnd() + (ToolImport.IsSameOrInside(link.Target, profile)
             ? "\nĐường dẫn này nằm trong tài khoản Windows của bạn, máy khác sẽ không mở được."
@@ -212,11 +210,8 @@ public partial class ToolDialog : Window
 
     public void SetIconFile(string file)
     {
-        ErrorText.Text = "";
-        if (Path.GetExtension(file).ToLowerInvariant() is not (".ico" or ".png")) ErrorText.Text = "Chỉ dùng được file .ico hoặc .png.";
-        else if (new FileInfo(file).Length > MaxIconBytes) ErrorText.Text = "File icon lớn hơn 1 MB.";
-        else if (ToolIcon.LoadFile(file) is not { } image) ErrorText.Text = "Không đọc được file icon này.";
-        else (_iconFile, _iconImage) = (file, image);
+        if (ToolIcon.LoadUserFile(file, out string error) is { } image) (_iconFile, _iconImage) = (file, image);
+        ErrorText.Text = error;
     }
 
     private async void OnSave(object sender, RoutedEventArgs e) => await SaveAsync();

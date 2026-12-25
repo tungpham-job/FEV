@@ -56,7 +56,14 @@ public sealed partial class Catalog
     /// <summary>Thư mục riêng của launcher trong thư mục ứng dụng; tool không được nằm ở đây.</summary>
     public const string LauncherFolder = "_launcher";
 
-    private static readonly string[] ToolExtensions = [".exe", ".bat", ".hta", ".html", ".htm", ".lnk"];
+    private static readonly string[] ToolExtensions =
+        [".exe", ".bat", ".cmd", ".com", ".ps1", ".msi", ".msc", ".scr", ".hta", ".html", ".htm", ".lnk", ".url"];
+
+    /// <summary>Các loại file dùng được, để hiện cho người dùng.</summary>
+    public const string ToolTypes = "exe, bat, cmd, com, ps1, msi, msc, scr, hta, html, lnk, url";
+
+    /// <summary>Bộ lọc của hộp chọn file tool.</summary>
+    public static readonly string ToolFilter = $"Tool ({ToolTypes})|{string.Join(";", ToolExtensions.Select(e => "*" + e))}";
 
     public required CatalogDoc Doc { get; init; }
     public Appearance Appearance { get; private init; } = Appearance.Default;

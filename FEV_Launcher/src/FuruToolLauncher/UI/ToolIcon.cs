@@ -17,6 +17,7 @@ public static class ToolIcon
     private const double Size = 28;
     // Đủ nét cho cỡ icon lớn nhất (80) hoặc khi màn hình phóng to
     private const int SourcePixels = 128;
+    private const long MaxUserFileBytes = 1024 * 1024;
     private static readonly FontFamily SymbolFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
     // Kéo thanh trượt giao diện làm ô tool được dựng lại liên tục, nên không đọc lại file chưa đổi
@@ -120,6 +121,17 @@ public static class ToolIcon
         return stream.ToArray();
     }
 
+    /// <summary>Kiểm tra và đọc file icon do người dùng chọn. Trả về null kèm lỗi để hiện nếu không dùng được.</summary>
+    public static BitmapSource? LoadUserFile(string file, out string error)
+    {
+        error = "";
+        if (Path.GetExtension(file).ToLowerInvariant() is not (".ico" or ".png")) error = "Chỉ dùng được file .ico hoặc .png.";
+        else if (new FileInfo(file) is not { Exists: true, Length: <= MaxUserFileBytes }) error = "File icon không có hoặc lớn hơn 1 MB.";
+        else if (LoadFile(file) is { } image) return image;
+        else error = "Không đọc được file icon này.";
+        return null;
+    }
+
     /// <summary>Trả về null nếu không đọc được file .ico hoặc .png.</summary>
     public static BitmapSource? LoadFile(string path)
     {
@@ -141,7 +153,10 @@ public static class ToolIcon
         }
     }
 
-    /// <summary>Nhận file exe hoặc shortcut. Trả về null nếu không có icon.</summary>
+    /// <summary>Loại file có thể chứa icon riêng: exe, scr và shortcut.</summary>
+    public static bool HasIcon(string path) => Path.GetExtension(path).ToLowerInvariant() is ".exe" or ".scr" || Shortcut.IsShortcut(path);
+
+    /// <summary>Nhận file có <see cref="HasIcon"/>. Trả về null nếu không có icon.</summary>
     public static BitmapSource? ExtractFromExe(string path)
     {
         int index = 0;

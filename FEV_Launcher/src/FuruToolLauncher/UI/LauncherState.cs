@@ -49,8 +49,13 @@ public sealed class LauncherState
 
     /// <summary>Icon mới chỉ có trong bản nháp; icon vừa phát hành có thể chưa có trên máy này.</summary>
     public IReadOnlyList<string> IconFolders => Session is null
-        ? [Store.IconFolder]
-        : [Session.StagedIconFolder, Store.IconFolder, AdminSession.IconFolder(SourceFolder)];
+        ? [Store.IconFolder, Settings.IconFolder]
+        : [Session.StagedIconFolder, Store.IconFolder, AdminSession.IconFolder(SourceFolder), Settings.IconFolder];
+
+    /// <summary>Thông tin để hiện và mở tool yêu thích; null nếu tool công ty không còn trong danh mục.</summary>
+    public CatalogTool? FindFavorite(FavoriteItem item) => item.IsOwn
+        ? new CatalogTool(item.Id, item.Name!, "", item.Path!, IconSource.File, item.Icon, null)
+        : Catalog?.Tools.FirstOrDefault(t => t.Id == item.Id);
 
     public void Refresh()
     {

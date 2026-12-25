@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -15,12 +16,14 @@ public partial class PersonalPage : UserControl, IRefreshable
 
     private readonly LauncherState _state;
     private readonly Func<Hotkey, bool> _registerHotkey;
+    private string _groupId;
     private bool _loading;
 
     public PersonalPage(LauncherState state, Func<Hotkey, bool> registerHotkey)
     {
         _state = state;
         _registerHotkey = registerHotkey;
+        _groupId = state.Settings.Favorites.Groups[0].Id;
         InitializeComponent();
         HotkeyBox.Text = Settings.Hotkey.ToString();
         ShowHotkeyMessage(HotkeyHint, isError: false);
@@ -28,6 +31,7 @@ public partial class PersonalPage : UserControl, IRefreshable
     }
 
     private UserSettings Settings => _state.Settings;
+    private Favorites Favorites => _state.Settings.Favorites;
 
     public void Refresh()
     {
@@ -38,8 +42,34 @@ public partial class PersonalPage : UserControl, IRefreshable
         // Tab đã chọn có thể đã bị admin xóa; khi đó launcher mở tab đầu tiên của danh mục
         TabBox.SelectedValue = tabs.Any(t => t.Id == Settings.DefaultTabId) ? Settings.DefaultTabId : catalog?.Tabs[0].Id;
         TabBox.IsEnabled = catalog is not null;
+
+        IReadOnlyList<FavoriteGroup> groups = Favorites.Groups;
+        if (groups.All(g => g.Id != _groupId)) _groupId = groups[0].Id;
+        GroupList.ItemsSource = groups.Select(g => new TabRow(g.Id, g.Name, Visible(g).Length)).ToArray();
+        GroupList.SelectedValue = _groupId;
         _loading = false;
+        ShowGroup(groups);
     }
+
+    private void ShowGroup(IReadOnlyList<FavoriteGroup> groups)
+    {
+        int index = groups.ToList().FindIndex(g => g.Id == _groupId);
+        GroupUpButton.IsEnabled = index > 0;
+        GroupDownButton.IsEnabled = index < groups.Count - 1;
+        GroupDeleteButton.IsEnabled = groups.Count > 1;
+
+        CatalogTool[] tools = Visible(groups[index]);
+        IReadOnlyList<string> icons = _state.IconFolders;
+        ToolList.ItemsSource = tools.Select((t, i) => new AdminRow(t.Id, t.Name, Describe(t), ToolIcon.Create(t, icons), i > 0, i < tools.Length - 1)).ToArray();
+        EmptyText.Text = tools.Length == 0 ? "Nhóm này chưa có tool. Bấm ＋ Thêm tool, hoặc bấm phải vào một tool trên launcher để ghim." : "";
+    }
+
+    /// <summary>Tool công ty đã bị admin xóa thì không hiện, giống như trên launcher.</summary>
+    private CatalogTool[] Visible(FavoriteGroup group) => [.. group.Items.Select(_state.FindFavorite).OfType<CatalogTool>()];
+
+    private string Describe(CatalogTool tool) => Favorites.Find(tool.Id) is { IsOwn: false }
+        ? $"Tool công ty ({_state.Catalog?.Tabs.FirstOrDefault(t => t.Id == tool.TabId)?.Name})"
+        : File.Exists(tool.FullPath) ? tool.FullPath : "Không tìm thấy: " + tool.FullPath;
 
     public bool IsCapturing => HotkeyBox.IsKeyboardFocused;
 
@@ -104,4 +134,110 @@ public partial class PersonalPage : UserControl, IRefreshable
         HotkeyMessage.Text = text;
         HotkeyMessage.Foreground = isError ? Error : Normal;
     }
+
+    /// <summary>Lưu rồi cập nhật cả launcher và trang này.</summary>
+    private void SaveFavorites()
+    {
+        Save();
+        _state.NotifyChanged();
+    }
+
+    #region Nhóm
+
+    private void OnGroupSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading && GroupList.SelectedValue is string id) SelectGroup(id);
+    }
+
+    public void SelectGroup(string id)
+    {
+        _groupId = id;
+        Refresh();
+        Scroll.ScrollToTop();
+    }
+
+    private void OnAddGroup(object sender, RoutedEventArgs e) => EditGroup(null, "");
+    private void OnGroupEdit(object sender, RoutedEventArgs e) => EditGroup(_groupId, SelectedGroup.Name);
+    private void OnGroupUp(object sender, RoutedEventArgs e) => MoveGroup(-1);
+    private void OnGroupDown(object sender, RoutedEventArgs e) => MoveGroup(1);
+
+    private FavoriteGroup SelectedGroup => Favorites.Groups.First(g => g.Id == _groupId);
+
+    private void EditGroup(string? id, string name)
+    {
+        if (ConfirmDialog.EditName(Window.GetWindow(this)!, id is null ? "Thêm nhóm" : "Sửa nhóm", "Tên nhóm", Favorites.MaxGroupName, "Lưu", name,
+            n => _groupId = Favorites.SaveGroup(id, n).Id)) SaveFavorites();
+    }
+
+    private void MoveGroup(int delta)
+    {
+        Favorites.MoveGroup(_groupId, delta);
+        SaveFavorites();
+    }
+
+    private void OnGroupDelete(object sender, RoutedEventArgs e)
+    {
+        FavoriteGroup group = SelectedGroup;
+        int count = Visible(group).Length;
+        if (count > 0 && !ConfirmDialog.Ask(Window.GetWindow(this)!, "Xóa nhóm?",
+            $"Nhóm {group.Name} và {count} tool trong nhóm sẽ bị gỡ khỏi yêu thích. File gốc trên máy không bị xóa.", "Xóa nhóm", danger: true)) return;
+        // Chọn nhóm liền kề để không nhảy về đầu danh sách
+        int index = Favorites.Groups.ToList().IndexOf(group);
+        Favorites.DeleteGroup(group.Id);
+        _groupId = Favorites.Groups[Math.Min(index, Favorites.Groups.Count - 1)].Id;
+        SaveFavorites();
+    }
+
+    #endregion
+
+    #region Tool
+
+    private static string IdOf(object sender) => ((AdminRow)((FrameworkElement)sender).DataContext).Id;
+
+    private void OnAdd(object sender, RoutedEventArgs e) => ShowDialog(null);
+    private void OnEdit(object sender, RoutedEventArgs e) => Edit(IdOf(sender));
+    private void OnDelete(object sender, RoutedEventArgs e) => Delete(IdOf(sender));
+    private void OnUp(object sender, RoutedEventArgs e) => Move(IdOf(sender), -1);
+    private void OnDown(object sender, RoutedEventArgs e) => Move(IdOf(sender), 1);
+
+    /// <summary>Mở nhóm chứa tool, dùng khi bấm phải vào tool cá nhân trên launcher.</summary>
+    public void ShowTool(string id)
+    {
+        if (Favorites.GroupOf(id) is { } group) SelectGroup(group.Id);
+    }
+
+    public void Edit(string id)
+    {
+        if (Favorites.Find(id) is { } item) ShowDialog(item);
+    }
+
+    private void ShowDialog(FavoriteItem? item)
+    {
+        var dialog = new FavoriteDialog(_state, item, _groupId) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true) return;
+        // Tool có thể vừa được đặt vào nhóm khác, nên chuyển theo để thấy kết quả
+        _groupId = (string)dialog.GroupBox.SelectedValue;
+        SaveFavorites();
+    }
+
+    private void Move(string id, int delta)
+    {
+        // Đổi chỗ với tool đang thấy bên cạnh, bỏ qua tool đã bị admin xóa
+        CatalogTool[] tools = Visible(SelectedGroup);
+        int target = Array.FindIndex(tools, t => t.Id == id) + delta;
+        if (target < 0 || target >= tools.Length) return;
+        Favorites.Swap(id, tools[target].Id);
+        SaveFavorites();
+    }
+
+    public void Delete(string id)
+    {
+        if (Favorites.Find(id) is not { } item || _state.FindFavorite(item) is not { } tool) return;
+        string note = item.IsOwn ? "File gốc trên máy không bị xóa." : "Tool vẫn còn ở tab của công ty.";
+        if (!ConfirmDialog.Ask(Window.GetWindow(this)!, "Xóa tool?", $"{tool.Name} sẽ bị gỡ khỏi yêu thích. {note}", "Xóa", danger: true)) return;
+        Favorites.Remove(id);
+        SaveFavorites();
+    }
+
+    #endregion
 }

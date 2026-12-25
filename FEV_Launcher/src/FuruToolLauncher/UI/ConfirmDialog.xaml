@@ -16,8 +16,8 @@
         <TextBlock x:Name="Heading" DockPanel.Dock="Top" Style="{StaticResource Title}" />
         <CheckBox x:Name="Option" DockPanel.Dock="Bottom" Margin="0,14,0,0" />
         <StackPanel x:Name="NameForm" DockPanel.Dock="Bottom">
-            <Label Content="Tên tab" Target="{Binding ElementName=NameBox}" Padding="0,0,0,5" FontWeight="SemiBold" />
-            <TextBox x:Name="NameBox" MaxLength="20" />
+            <Label x:Name="NameLabel" Target="{Binding ElementName=NameBox}" Padding="0,0,0,5" FontWeight="SemiBold" />
+            <TextBox x:Name="NameBox" />
             <TextBlock x:Name="ErrorText" Style="{StaticResource Error}" />
         </StackPanel>
         <ScrollViewer x:Name="BodyScroll" VerticalScrollBarVisibility="Auto">

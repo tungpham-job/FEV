@@ -112,7 +112,7 @@ public partial class ToolsPage : UserControl, IRefreshable
     {
         if (_state.Session is not { } session) return false;
         _state.FlushSave();
-        if (!ConfirmDialog.EditTabName(Window.GetWindow(this)!, id is null ? "Thêm tab" : "Sửa tab", name, n => session.SaveTab(id, n))) return false;
+        if (!ConfirmDialog.EditName(Window.GetWindow(this)!, id is null ? "Thêm tab" : "Sửa tab", "Tên tab", 20, "Lưu vào nháp", name, n => session.SaveTab(id, n))) return false;
         _state.NotifyChanged();
         return true;
     }

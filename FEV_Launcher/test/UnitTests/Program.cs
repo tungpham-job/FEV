@@ -10,7 +10,7 @@ using FuruToolLauncher.UI;
 
 // Chạy: dotnet run --project test\UnitTests -- <thư mục lưu ảnh>
 // Không mở launcher; cửa sổ chỉ được vẽ ra ảnh để xem bố cục.
-internal static class Program
+internal static partial class Program
 {
     private static int _failed;
 
@@ -45,6 +45,7 @@ internal static class Program
         RenderTests(output, work);
         FavoriteTests(output, work);
         SettingsWindowTests(output, work);
+        PersonalFavoriteTests(output, work);
         AdminTests.Run(output, work, FindSample(), Check);
 
         Console.WriteLine(_failed == 0 ? "ALL PASS" : $"{_failed} FAILED");
@@ -73,9 +74,13 @@ internal static class Program
         Appearance l = Catalog.Parse(Json("", """{"columns":9,"tileWidth":1,"tileHeight":999,"fontSize":0,"backgroundColor":"red","backgroundOpacity":0,"buttonOpacity":5}"""), root).Appearance;
         Check("appearance is clamped", l == new Appearance(4, 120, 88, 11, 28, "#1F2937", 0.2, 1));
 
-        string?[] bad = [null, "", @"..\x.exe", @"a\..\..\x.exe", @"C:\Windows\notepad.exe", @"\x.exe", @"\\srv\x.exe", "x.txt", "x.exe.url", @"..\x.lnk", "x", @"..\_SysAppsEvil\x.exe"];
+        string?[] bad = [null, "", @"..\x.exe", @"a\..\..\x.exe", @"C:\Windows\notepad.exe", @"\x.exe", @"\\srv\x.exe", "x.txt", "x.exe.txt", @"..\x.lnk", "x", @"..\_SysAppsEvil\x.exe"];
         Check("unsafe tool paths are rejected", bad.All(p => Catalog.ResolveToolPath(root, p) is null));
         Check("path inside the folder is accepted", Catalog.ResolveToolPath(root + @"\", @"a\..\b.hta") == root + @"\b.hta");
+
+        string[] types = ["exe", "bat", "cmd", "com", "ps1", "msi", "msc", "scr", "hta", "html", "htm", "lnk", "url"];
+        Check("every double-click type is accepted", types.All(t => Catalog.ResolveToolPath(root, "a." + t) is not null && Catalog.ResolveToolPath(root, "a." + t.ToUpperInvariant()) is not null
+            && Catalog.ToolFilter.Contains("*." + t)));
 
         Check("broken JSON throws", Throws<JsonException>(() => Catalog.Parse("{\"tabs\":[", root)));
         Check("newer schema throws", Throws<InvalidDataException>(() => Catalog.Parse(Json("", schema: 2), root)));
@@ -137,6 +142,27 @@ internal static class Program
         Check("shortcut keeps a missing target", Shortcut.Read(lnk)!.Target.EndsWith("gone.exe"));
         var missing = Task.Run(() => ToolRunner.Start(lnk));
         Check("missing target is explained", missing.Wait(10000) && missing.Result is { } text && text.Contains("gone.exe"));
+        foreach ((string name, string script) in new[] { ("chạy 図面.cmd", "@echo off\r\necho done> cmd.txt\r\nexit\r\n"), ("it's chạy 図面.ps1", "Set-Content ps1.txt (Split-Path $PSCommandPath -Leaf).Length") })
+        {
+            string file = Path.Combine(folder, name), output = Path.Combine(folder, Path.GetExtension(name)[1..] + ".txt");
+            File.WriteAllText(file, script);
+            error = ToolRunner.Start(file);
+            for (int i = 0; i < 200 && !(File.Exists(output) && new FileInfo(output).Length > 0); i++) Thread.Sleep(100);
+            Check($"{Path.GetExtension(name)} runs in its own folder", error is null && File.Exists(output));
+        }
+        Check("missing ps1 returns an error", ToolRunner.Start(Path.Combine(folder, "none.ps1")) is not null);
+        Check("msi, msc, com, scr and url are opened by Windows", new[] { "msi", "msc", "com", "scr", "url" }.All(t =>
+            ToolRunner.CreateStartInfo(@"C:\a\b." + t) is { UseShellExecute: true, ArgumentList.Count: 0 } info && info.FileName == @"C:\a\b." + t));
+
+        string web = Path.Combine(folder, "社内 Web.url");
+        File.WriteAllText(web, "[InternetShortcut]\r\nURL=https://example.com/a?b=1\r\n");
+        Check("web shortcut is read", Shortcut.Read(web) is { IsWeb: true, Target: "https://example.com/a?b=1", IconFile: "" } && ToolIcon.ExtractFromExe(web) is null);
+        File.WriteAllText(web, "[InternetShortcut]\r\nURL=file:///C:/none/gone.pdf\r\nIconIndex=0\r\nIconFile=%SystemRoot%\\System32\\charmap.exe\r\n");
+        Check("url to a file is read", Shortcut.Read(web) is { IsWeb: false, Target: @"C:\none\gone.pdf" } && ToolIcon.ExtractFromExe(web) is not null);
+        Check("url to a missing file is explained", ToolRunner.Start(web)?.Contains("gone.pdf") == true);
+        File.WriteAllText(web, "x");
+        Check("broken url is not an exception", Shortcut.Read(web) is null);
+
         Check("working folder is set", ToolRunner.CreateStartInfo(@"C:\a\b.hta").WorkingDirectory == @"C:\a");
     }
 
@@ -205,17 +231,17 @@ internal static class Program
 
         string path = Path.Combine(work, "settings", "user.json");
         UserSettings s = UserSettings.Load(path);
-        Check("defaults without a file", s.Hotkey == Hotkey.Default && s.DefaultTabId is null && s.Favorites.Count == 0 && !File.Exists(path));
+        Check("defaults without a file", s.Hotkey == Hotkey.Default && s.DefaultTabId is null && s.Favorites.Items.Count() == 0 && !File.Exists(path));
         s.Hotkey = k!;
         s.DefaultTabId = "dev";
-        s.ToggleFavorite("b"); s.ToggleFavorite("a"); s.ToggleFavorite("c"); s.ToggleFavorite("a");
+        s.Favorites.Toggle("b"); s.Favorites.Toggle("a"); s.Favorites.Toggle("c"); s.Favorites.Toggle("a");
         Check("save creates the folder", s.Save());
         s = UserSettings.Load(path);
-        Check("settings survive restart", s.Hotkey == k && s.DefaultTabId == "dev" && string.Join(",", s.Favorites) == "b,c");
+        Check("settings survive restart", s.Hotkey == k && s.DefaultTabId == "dev" && string.Join(",", s.Favorites.Items.Select(i => i.Id)) == "b,c");
 
         File.WriteAllText(path, """{"Hotkey":"nope","appearance":{"columns":2},"appFolder":"D:\\x","favorites":["a","a",null]}""");
         s = UserSettings.Load(path);
-        Check("bad values fall back one by one", s.Hotkey == Hotkey.Default && s.AppFolder == @"D:\x" && s.Favorites.Count == 1);
+        Check("bad values fall back one by one", s.Hotkey == Hotkey.Default && s.AppFolder == @"D:\x" && s.Favorites.Items.Count() == 1);
         s.Save();
         using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path)))
             Check("unknown settings are kept, no duplicate names", doc.RootElement.GetProperty("appearance").GetProperty("columns").GetInt32() == 2
@@ -226,7 +252,7 @@ internal static class Program
         {
             File.WriteAllText(path, broken);
             s = UserSettings.Load(path);
-            Check($"broken file is kept as .bad: {broken}", s.Favorites.Count == 0 && File.ReadAllText(path + ".bad") == broken && s.Save());
+            Check($"broken file is kept as .bad: {broken}", s.Favorites.Items.Count() == 0 && File.ReadAllText(path + ".bad") == broken && s.Save());
         }
 
         File.WriteAllText(path, """{"favorites":["keep"]}""");
@@ -280,10 +306,10 @@ internal static class Program
         Check("context menu offers to pin", (string)pin.Header == "Ghim vào yêu thích");
         pin.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         menu.IsOpen = false;
-        Check("pin is saved and the menu text changes", settings.IsFavorite("t9") && View().Tools.Single(t => t.Tool.Id == "t9").PinText == "Bỏ ghim khỏi yêu thích");
+        Check("pin is saved and the menu text changes", settings.Favorites.Find("t9") is not null && View().Tools.Single(t => t.Tool.Id == "t9").PinText == "Bỏ ghim khỏi yêu thích");
 
-        settings.ToggleFavorite("gone");
-        settings.ToggleFavorite("t1");
+        settings.Favorites.Toggle("gone");
+        settings.Favorites.Toggle("t1");
         window.UpdateLayout();
         Click(root, b => b.DataContext is TabItemView { Id: LauncherView.FavoritesTabId });
         Check("star tab keeps pin order and hides deleted tools", string.Join(",", View().Tools.Select(t => t.Tool.Id)) == "t9,t1");
