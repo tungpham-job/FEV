@@ -16,7 +16,7 @@
 
     <Product>FURU Tool Launcher</Product>
     <AssemblyTitle>FURU Tool Launcher</AssemblyTitle>
-    <Version>1.1.1</Version>
+    <Version>1.2.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
@@ -24,6 +24,7 @@
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
     <Resource Include="Assets\app.ico" />
+    <EmbeddedResource Include="Assets\icons.json" LogicalName="icons.json" />
     <AssemblyMetadata Include="BuildDate" Value="$([System.DateTime]::Now.ToString('yyyy-MM-dd'))" />
   </ItemGroup>
 

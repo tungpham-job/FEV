@@ -6,20 +6,106 @@
         ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="True"
         SizeToContent="WidthAndHeight" WindowStartupLocation="Manual"
         FontFamily="Segoe UI, Yu Gothic UI" FontSize="14"
-        UseLayoutRounding="True">
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <Window.Resources>
+        <Style x:Key="FlatButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+            <Setter Property="Background" Value="{Binding DataContext.TileBrush, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+            <Setter Property="FontSize" Value="{Binding DataContext.FontSize, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="TabButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+            <Setter Property="Padding" Value="13,5" />
+            <Setter Property="Margin" Value="0,0,4,4" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="Background" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                    <Setter Property="Foreground" Value="{Binding DataContext.SolidBrush, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
     <!-- Lề 16 để chừa chỗ cho bóng đổ; phải khớp với ShadowMargin trong code -->
-    <Grid Margin="16">
-        <Border CornerRadius="8" Background="#1F2937">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.4" />
-            </Border.Effect>
+    <Grid x:Name="Root" Margin="16">
+        <!-- Bóng đổ nằm riêng và bị khoét phần giữa, nếu không sẽ làm tối nền khi nền trong suốt -->
+        <Grid x:Name="ShadowHost" IsHitTestVisible="False">
+            <Border x:Name="Shadow" CornerRadius="8" Background="Black">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.4" />
+                </Border.Effect>
+            </Border>
+        </Grid>
+        <Border CornerRadius="8" Background="{Binding PanelBrush}" Padding="10">
+            <DockPanel x:Name="Body" Width="{Binding ContentWidth}">
+                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Tabs}" Margin="0,0,0,6" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource TabButton}" Content="{Binding Name}" Click="OnTabClick" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock DockPanel.Dock="Top" x:Name="MessageText" Text="{Binding Message}" Foreground="{Binding TextBrush}"
+                           TextWrapping="Wrap" TextAlignment="Center" Margin="8,22" />
+
+                <!-- Lề âm bù cho khoảng cách 4 quanh mỗi ô -->
+                <ScrollViewer x:Name="ToolScroll" VerticalScrollBarVisibility="Auto" Margin="-4" Focusable="False">
+                    <ItemsControl ItemsSource="{Binding Tools}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="{Binding DataContext.Columns, RelativeSource={RelativeSource AncestorType=ItemsControl}}" VerticalAlignment="Top" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button x:Name="Tile" Style="{StaticResource FlatButton}" Click="OnToolClick" Margin="4" Padding="9,0"
+                                        HorizontalContentAlignment="Stretch" ToolTip="{Binding Name}"
+                                        AutomationProperties.Name="{Binding Name}"
+                                        Height="{Binding DataContext.TileHeight, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                    <DockPanel x:Name="TileContent">
+                                        <ContentPresenter Content="{Binding Icon}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                                        <Setter TargetName="TileContent" Property="Opacity" Value="0.45" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
         </Border>
-        <!-- Nền trong suốt 85 % và nội dung sẽ lấy từ danh mục ở bước 2 -->
-        <StackPanel Width="636" MinHeight="180" VerticalAlignment="Center" Margin="10">
-            <TextBlock Text="FURU Tool Launcher" Foreground="White" FontSize="18" FontWeight="SemiBold"
-                       HorizontalAlignment="Center" Margin="0,56,0,6" />
-            <TextBlock Text="Danh sách tool sẽ hiện ở đây trong bước 2." Foreground="#D5DAE0"
-                       HorizontalAlignment="Center" />
-        </StackPanel>
     </Grid>
 </Window>

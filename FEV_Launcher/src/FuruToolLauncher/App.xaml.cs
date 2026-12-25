@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using FuruToolLauncher.Core;
 using FuruToolLauncher.UI;
@@ -39,7 +40,8 @@ public partial class App : Application
 
         UserSettings settings = UserSettings.Load();
 
-        _window = new LauncherWindow();
+        string appFolder = GetFolderArgument(e.Args) ?? settings.AppFolder;
+        _window = new LauncherWindow(new CatalogStore(appFolder, Log.Folder));
         _tray = new TrayIcon(_window, Shutdown);
         _hotkey = new HotkeyService();
         _hotkey.Pressed += _window.Toggle;
@@ -54,6 +56,13 @@ public partial class App : Application
             _showSignal,
             (_, _) => Dispatcher.BeginInvoke(() => _window.ShowNearTray(useCursorScreen: true)),
             null, Timeout.Infinite, executeOnlyOnce: false);
+    }
+
+    /// <summary>--app-folder "đường dẫn": dùng thư mục ứng dụng khác để chạy thử, không lưu lại.</summary>
+    private static string? GetFolderArgument(string[] args)
+    {
+        int index = Array.IndexOf(args, "--app-folder");
+        return index >= 0 && index + 1 < args.Length ? Path.GetFullPath(args[index + 1]) : null;
     }
 
     protected override void OnExit(ExitEventArgs e)

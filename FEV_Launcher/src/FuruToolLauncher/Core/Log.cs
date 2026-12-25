@@ -7,8 +7,9 @@ public static class Log
 {
     private const long MaxBytes = 1024 * 1024;
     private static readonly object Gate = new();
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FuruToolLauncher", "log.txt");
+    public static readonly string Folder = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FuruToolLauncher");
+    private static readonly string FilePath = Path.Combine(Folder, "log.txt");
 
     public static void Write(string message, Exception? ex = null)
     {
@@ -16,7 +17,7 @@ public static class Log
         {
             lock (Gate)
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+                Directory.CreateDirectory(Folder);
                 if (File.Exists(FilePath) && new FileInfo(FilePath).Length > MaxBytes)
                     File.Move(FilePath, FilePath + ".old", overwrite: true);
                 File.AppendAllText(FilePath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}{(ex is null ? "" : Environment.NewLine + ex)}{Environment.NewLine}");

@@ -14,7 +14,7 @@ public sealed class TrayIcon : IDisposable
 
     public TrayIcon(LauncherWindow window, Action exit)
     {
-        using (var stream = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/app.ico")).Stream)
+        using (var stream = Application.GetResourceStream(new Uri("pack://application:,,,/FuruToolLauncher;component/Assets/app.ico")).Stream)
             _image = new System.Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize);
 
         var menu = new Forms.ContextMenuStrip();

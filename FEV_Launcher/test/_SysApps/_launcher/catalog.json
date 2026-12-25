@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "appearance": {
+    "columns": 3,
+    "tileWidth": 200,
+    "tileHeight": 48,
+    "fontSize": 14,
+    "backgroundColor": "#1F2937",
+    "backgroundOpacity": 0.85,
+    "buttonOpacity": 1.0
+  },
+  "tabs": [
+    { "id": "design", "name": "設計", "order": 1 },
+    { "id": "dev", "name": "開発", "order": 2 },
+    { "id": "empty", "name": "Tab trống", "order": 3 }
+  ],
+  "tools": [
+    { "id": "t1", "name": "Thử BAT (đường dẫn tương đối)", "tabId": "design", "path": "SampleBat\\sample.bat", "iconSource": "builtin", "icon": "dong-lenh", "iconColor": "#22282E", "order": 1 },
+    { "id": "t2", "name": "Thử HTA", "tabId": "design", "path": "SampleHta\\sample.hta", "iconSource": "builtin", "icon": "web", "iconColor": "#0B5C99", "order": 2 },
+    { "id": "t3", "name": "Thử EXE 文字コード表", "tabId": "design", "path": "SampleExe\\charmap.exe", "iconSource": "exe", "order": 3 },
+    { "id": "t4", "name": "Thiếu file, ô phải mờ", "tabId": "design", "path": "Missing\\missing.exe", "iconSource": "exe", "order": 4 },
+    { "id": "t5", "name": "筐体展開図の自動作成ツール（標準タイプ用）", "tabId": "design", "path": "SampleBat\\sample.bat", "iconSource": "builtin", "icon": "khai-trien", "iconColor": "#B0622B", "order": 5 },
+    { "id": "t6", "name": "Icon nền sáng", "tabId": "design", "path": "SampleBat\\sample.bat", "iconSource": "builtin", "icon": "tu-dien", "iconColor": "#FFD54A", "order": 6 },
+    { "id": "t7", "name": "Icon từ file PNG", "tabId": "design", "path": "SampleBat\\sample.bat", "iconSource": "file", "icon": "sample.png", "order": 7 },
+    { "id": "t8", "name": "ログ表示", "tabId": "dev", "path": "SampleBat\\sample.bat", "iconSource": "builtin", "icon": "danh-sach", "iconColor": "#3B7A57", "order": 1 },
+    { "id": "t9", "name": "Cơ sở dữ liệu", "tabId": "dev", "path": "SampleBat\\sample.bat", "iconSource": "builtin", "icon": "co-so-du-lieu", "iconColor": "#A03E4F", "order": 2 },
+    { "id": "bad1", "name": "Không được hiện: trỏ ra ngoài", "tabId": "dev", "path": "..\\..\\outside.bat", "order": 3 },
+    { "id": "bad2", "name": "Không được hiện: sai loại file", "tabId": "dev", "path": "SampleBat\\data.txt", "order": 4 }
+  ]
+}

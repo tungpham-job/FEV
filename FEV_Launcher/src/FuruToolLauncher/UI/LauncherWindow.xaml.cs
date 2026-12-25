@@ -1,24 +1,34 @@
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
 using FuruToolLauncher.Core;
 using Forms = System.Windows.Forms;
 
 namespace FuruToolLauncher.UI;
 
-/// <summary>Cửa sổ chính: hiện ở góc dưới bên phải, tự ẩn khi mất focus hoặc nhấn Esc.</summary>
+/// <summary>Cửa sổ chính: hiện ở góc dưới bên phải, tự ẩn khi mở tool, mất focus hoặc nhấn Esc.</summary>
 public partial class LauncherWindow : Window
 {
     private const double ScreenGap = 12;
     private const double ShadowMargin = 16;
+    private const double PanelPadding = 10;
+    private const double MaxToolAreaHeight = 440;
 
+    private readonly CatalogStore _store;
+    private readonly DispatcherTimer _watch;
     private readonly IntPtr _handle;
     private Forms.Screen _screen = Forms.Screen.PrimaryScreen!;
     private long _hiddenAt = long.MinValue / 2;
+    private string? _selectedTabId;
+    private bool _dialogOpen;
 
-    public LauncherWindow()
+    public LauncherWindow(CatalogStore store)
     {
+        _store = store;
         InitializeComponent();
         _handle = new WindowInteropHelper(this).EnsureHandle();
 
@@ -26,15 +36,25 @@ public partial class LauncherWindow : Window
         int style = NativeMethods.GetWindowLong(_handle, NativeMethods.GWL_EXSTYLE);
         NativeMethods.SetWindowLong(_handle, NativeMethods.GWL_EXSTYLE, style | NativeMethods.WS_EX_TOOLWINDOW);
 
-        Deactivated += (_, _) => Hide();
-        SizeChanged += (_, _) => { if (IsVisible) MoveToCorner(); };
+        Deactivated += (_, _) => { if (!_dialogOpen) Hide(); };
+        // Đợi Windows đổi xong kích thước cửa sổ rồi mới đặt lại vị trí
+        SizeChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (IsVisible) MoveToCorner(); });
         IsVisibleChanged += (_, _) => { if (!IsVisible) _hiddenAt = Environment.TickCount64; };
+        Shadow.SizeChanged += (_, _) => CutShadowCenter();
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
             e.Handled = true;
             Hide();
         };
+
+        _store.Refresh();
+        UpdateView();
+
+        // Đồng bộ có thể chạy xong sau khi launcher khởi động, hoặc chép file trong lúc launcher đang chạy
+        _watch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _watch.Tick += (_, _) => { if (_store.Refresh()) UpdateView(); };
+        _watch.Start();
     }
 
     /// <summary>Vừa tự ẩn trong tích tắc trước, do người dùng bấm sang chỗ khác.</summary>
@@ -55,40 +75,116 @@ public partial class LauncherWindow : Window
                 ? Forms.Screen.FromPoint(Forms.Cursor.Position)
                 : Forms.Screen.FromHandle(NativeMethods.GetForegroundWindow());
 
+            // Luôn dựng lại khi mở, vì file tool có thể vừa được đồng bộ dù danh mục không đổi
+            _selectedTabId = null;
+            _store.Refresh();
+            UpdateView();
+
             // Đặt vị trí khi còn vô hình để không thấy cửa sổ nhảy chỗ
             Opacity = 0;
             Show();
+            // Sang màn hình đích trước để Windows áp dụng đúng tỷ lệ phóng to, rồi mới đo kích thước
+            System.Drawing.Rectangle area = _screen.WorkingArea;
+            NativeMethods.SetWindowPos(_handle, IntPtr.Zero, area.Left, area.Top, 0, 0, MoveOnly);
+            LimitSize();
+            UpdateLayout();
             MoveToCorner();
             Opacity = 1;
         }
         Activate();
         NativeMethods.SetForegroundWindow(_handle);
-        // Cửa sổ phải giữ focus bàn phím thì mới nhận được Esc
+        // Giữ focus ở cửa sổ để nhận Esc, không đặt vào ô tool vì thả phím tắt có Space sẽ mở nhầm tool
         Keyboard.Focus(this);
     }
+
+    private const uint MoveOnly = NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE;
 
     /// <summary>Tính theo pixel thật để đúng cả khi các màn hình có tỷ lệ phóng to khác nhau.</summary>
     private void MoveToCorner()
     {
-        const uint flags = NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE;
-        System.Drawing.Rectangle area = _screen.WorkingArea;
-
-        // Chuyển sang màn hình đích trước để Windows áp dụng đúng DPI, rồi mới đo kích thước
-        NativeMethods.SetWindowPos(_handle, IntPtr.Zero, area.Left, area.Top, 0, 0, flags);
-        UpdateLayout();
-
         if (!NativeMethods.GetWindowRect(_handle, out NativeMethods.RECT rect)) return;
-        double scale = NativeMethods.GetDpiForWindow(_handle) / 96.0;
-        int gap = (int)Math.Round((ScreenGap - ShadowMargin) * scale);
+        System.Drawing.Rectangle area = _screen.WorkingArea;
+        int gap = (int)Math.Round((ScreenGap - ShadowMargin) * Scale);
         int x = Math.Max(area.Left, area.Right - (rect.Right - rect.Left) - gap);
         int y = Math.Max(area.Top, area.Bottom - (rect.Bottom - rect.Top) - gap);
-        NativeMethods.SetWindowPos(_handle, IntPtr.Zero, x, y, 0, 0, flags);
+        NativeMethods.SetWindowPos(_handle, IntPtr.Zero, x, y, 0, 0, MoveOnly);
+    }
+
+    private double Scale => NativeMethods.GetDpiForWindow(_handle) / 96.0;
+
+    /// <summary>Không để launcher rộng hoặc cao hơn màn hình; nhiều tool hơn thì cuộn dọc.</summary>
+    private void LimitSize()
+    {
+        System.Drawing.Rectangle area = _screen.WorkingArea;
+        const double chrome = 2 * (ScreenGap + PanelPadding);
+        const double tabArea = 60;
+        Body.MaxWidth = Math.Max(200, area.Width / Scale - chrome);
+        ToolScroll.MaxHeight = Math.Max(100, Math.Min(MaxToolAreaHeight, area.Height / Scale - chrome - tabArea));
+    }
+
+    private void UpdateView()
+    {
+        LauncherView view = LauncherView.Create(_store.Current, _selectedTabId, _store);
+        _selectedTabId = view.Tabs.FirstOrDefault(t => t.IsSelected)?.Id;
+        DataContext = view;
+        MessageText.Visibility = view.Message is null ? Visibility.Collapsed : Visibility.Visible;
+        ToolScroll.Visibility = view.Message is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void CutShadowCenter()
+    {
+        var size = new Rect(0, 0, Shadow.ActualWidth, Shadow.ActualHeight);
+        var outer = new RectangleGeometry(Rect.Inflate(size, ShadowMargin, ShadowMargin));
+        var geometry = new CombinedGeometry(GeometryCombineMode.Exclude, outer, new RectangleGeometry(size, 8, 8));
+        geometry.Freeze();
+        // Clip phải đặt ở phần tử cha, vì clip trên chính Border được áp dụng trước hiệu ứng bóng
+        ShadowHost.Clip = geometry;
+    }
+
+    private void OnTabClick(object sender, RoutedEventArgs e)
+    {
+        _selectedTabId = ((TabItemView)((FrameworkElement)sender).DataContext).Id;
+        UpdateView();
+        ToolScroll.ScrollToTop();
+        Keyboard.Focus(this);
+    }
+
+    private async void OnToolClick(object sender, RoutedEventArgs e)
+    {
+        CatalogTool tool = ((ToolItemView)((FrameworkElement)sender).DataContext).Tool;
+        if (!File.Exists(tool.FullPath))
+        {
+            ShowError($"{tool.Name} chưa có trên máy này.\n\nHãy chạy FDIS-Update để đồng bộ. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n{tool.FullPath}");
+            return;
+        }
+
+        // Cho phép tool vừa mở hiện lên trước các cửa sổ khác
+        NativeMethods.AllowSetForegroundWindow(NativeMethods.ASFW_ANY);
+        Hide();
+        string? error = await Task.Run(() => ToolRunner.Start(tool.FullPath));
+        if (error is null) return;
+
+        ShowNearTray(useCursorScreen: true);
+        ShowError($"Không mở được {tool.Name}.\n\n{error}\n\n{tool.FullPath}");
+    }
+
+    private void ShowError(string message)
+    {
+        _dialogOpen = true;
+        try
+        {
+            MessageBox.Show(this, message, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
     }
 
     /// <summary>Alt+F4 chỉ ẩn cửa sổ; thoát hẳn bằng menu ở khay hệ thống.</summary>
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (!Application.Current.Dispatcher.HasShutdownStarted)
+        if (!Dispatcher.HasShutdownStarted)
         {
             e.Cancel = true;
             Hide();
