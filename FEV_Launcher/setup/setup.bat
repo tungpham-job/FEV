@@ -3,6 +3,7 @@ rem Sets up FURU Tool Launcher on this PC, for every Windows account:
 rem   1. install the .NET 11 Desktop Runtime if it is missing
 rem   2. copy FuruToolLauncher.exe and catalog.json, the list of tools, to C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher
 rem   3. put a shortcut in the Start menu and in the Startup folder shared by all accounts
+rem   4. put a shortcut on the desktop of the account that is signed in now, and start the launcher
 rem A message box tells whether it worked.
 rem Double-click it or use "Run as administrator"; both work. Copy the folder to drive C: first.
 rem For testing: SETUP_TEST=folder writes everything below that folder, skips steps that need
@@ -17,6 +18,9 @@ set "TARGET=C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher"
 set "MENU=%ProgramData%\Microsoft\Windows\Start Menu\Programs"
 if defined SETUP_TEST set "TARGET=%SETUP_TEST%\FuruToolLauncher"
 if defined SETUP_TEST set "MENU=%SETUP_TEST%\Programs"
+rem Empty means the desktop of the account that is signed in
+set "DESKTOP="
+if defined SETUP_TEST set "DESKTOP=%SETUP_TEST%\Desktop"
 set "EXE=%TARGET%\FuruToolLauncher.exe"
 title FURU Tool Launcher setup
 
@@ -73,6 +77,9 @@ echo [3/4] Creating the shortcuts
 set "REASON=The shortcuts could not be created."
 call :shortcut "%MENU%" || goto :failed
 call :shortcut "%MENU%\StartUp" || goto :failed
+rem The launcher works without this one, so a problem here is only mentioned at the end
+set "NOTE="
+call :desktop_shortcut || set "NOTE= The shortcut on the desktop could not be created."
 
 echo [4/4] Checking that antivirus software does not remove the file
 set "REASON=FuruToolLauncher.exe was removed after copying, probably by antivirus software. Please contact the IT department."
@@ -82,10 +89,18 @@ for /l %%I in (20,-5,5) do (
   if not exist "%EXE%" goto :failed
 )
 
+set "OPEN=FURU Tool Launcher is running now, press its hotkey (Ctrl+Space unless you changed it) to open it."
+if defined SETUP_TEST (
+  echo       Test: would start the launcher
+) else (
+  echo       Starting the launcher...
+  call :start_launcher || set "OPEN=To use it now, open FURU Tool Launcher from the Start menu."
+)
+
 color 2F
 echo.
 echo SETUP SUCCEEDED
-set "TEXT=Setup succeeded. FURU Tool Launcher starts at every sign-in to Windows. To use it now, open FURU Tool Launcher from the Start menu."
+set "TEXT=Setup succeeded. %OPEN% It starts by itself at every sign-in to Windows.%NOTE%"
 call :message 64 || pause
 exit /b 0
 
@@ -115,6 +130,21 @@ exit /b %errorlevel%
 set "FOLDER=%~1"
 if not exist "%FOLDER%\" mkdir "%FOLDER%" || exit /b 1
 powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $l=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $env:FOLDER 'FURU Tool Launcher.lnk')); $l.TargetPath=$env:EXE; $l.WorkingDirectory=$env:TARGET; $l.Save()"
+exit /b %errorlevel%
+
+rem setup.bat may run with the admin account of the IT department, so the desktop folder is asked
+rem from the Explorer of the person who is signed in. This also works for a desktop kept in OneDrive.
+:desktop_shortcut
+if defined DESKTOP if not exist "%DESKTOP%\" mkdir "%DESKTOP%"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $f=$env:DESKTOP; if(-not $f){ $h=0; $f=(New-Object -ComObject Shell.Application).Windows().FindWindowSW(0,$null,8,[ref]$h,1).Document.Folder.Self.Path }; $l=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $f 'FURU Tool Launcher.lnk')); $l.TargetPath=$env:EXE; $l.WorkingDirectory=$env:TARGET; $l.Save()" 2>nul
+exit /b %errorlevel%
+
+rem Started by that same Explorer, so the launcher and the tools opened from it belong to the person
+rem who is signed in and do not get the admin rights of this window.
+:start_launcher
+powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $h=0; (New-Object -ComObject Shell.Application).Windows().FindWindowSW(0,$null,8,[ref]$h,1).Document.Application.ShellExecute($env:EXE,'',$env:TARGET,'open',1)" 2>nul || exit /b 1
+ping -n 4 127.0.0.1 >nul
+call :is_running
 exit /b %errorlevel%
 
 rem Same steps as in build.bat: the first taskkill lets the settings window save its changes,

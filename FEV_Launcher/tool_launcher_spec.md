@@ -283,7 +283,7 @@ Phát hành launcher mới:
 
 3. Trên máy admin, chép `FuruToolLauncher-Setup.exe` vào `FuruToolLauncher\update` ở thư mục nguồn trước, chép `version.json` sau cùng.
 
-`version.json`: `{ "version": "1.18.1", "file": "FuruToolLauncher-Setup.exe", "sha256": "..." }`
+`version.json`: `{ "version": "1.18.2", "file": "FuruToolLauncher-Setup.exe", "sha256": "..." }`
 
 ## 6. Dữ liệu
 
@@ -363,7 +363,7 @@ Icon của tool cá nhân nằm trong `%AppData%\FuruToolLauncher\icons`. Danh s
 ## 8. Cài đặt
 
 - Tên phát hành (cột 発行元 trong Control Panel): `FurukawaDenki(FEV)`, khai báo ở `AppPublisher` của bộ cài và `Company` của launcher.
-- **Đang thử thay cho bộ cài:** folder `setup` gồm `setup.bat`, `FuruToolLauncher.exe` gộp một file, `catalog.json` và bộ cài .NET 11 Desktop Runtime. `setup.bat` cài .NET 11 nếu thiếu, chép exe và `catalog.json` vào `C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher` (danh mục trên máy mới hơn thì giữ nguyên; phải có cùng file ở thư mục nguồn, nếu không FDIS-Update khi mở máy sẽ xóa), tạo shortcut trong Start Menu và Startup dùng chung của máy, rồi hiện hộp thông báo thành công hoặc thất bại kèm lý do. Chạy `build_release.bat` để tạo exe này trong folder `setup` cùng `catalog.json`, rồi chép cả hai lên `_SysApps\FuruToolLauncher` ở thư mục nguồn. `catalog.json` đã có ở nguồn thì không bị ghi đè; bản trong `setup` lấy lần lượt từ nguồn, từ máy này, từ bản dự phòng của launcher, không có thì tạo danh mục trống. Các bản sau được cập nhật bằng Check for Update (mục 5.10).
+- **Đang thử thay cho bộ cài:** folder `setup` gồm `setup.bat`, `FuruToolLauncher.exe` gộp một file, `catalog.json` và bộ cài .NET 11 Desktop Runtime. `setup.bat` cài .NET 11 nếu thiếu, chép exe và `catalog.json` vào `C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher` (danh mục trên máy mới hơn thì giữ nguyên; phải có cùng file ở thư mục nguồn, nếu không FDIS-Update khi mở máy sẽ xóa), tạo shortcut trong Start Menu và Startup dùng chung của máy và trên Desktop của tài khoản đang đăng nhập, mở launcher bằng quyền của tài khoản đó, rồi hiện hộp thông báo thành công hoặc thất bại kèm lý do. Chạy `build_release.bat` để tạo exe này trong folder `setup` cùng `catalog.json`, rồi chép cả hai lên `_SysApps\FuruToolLauncher` ở thư mục nguồn. `catalog.json` đã có ở nguồn thì không bị ghi đè; bản trong `setup` lấy lần lượt từ nguồn, từ máy này, từ bản dự phòng của launcher, không có thì tạo danh mục trống. Các bản sau được cập nhật bằng Check for Update (mục 5.10).
 - Bộ cài: Inno Setup 7 (`installer\FuruToolLauncher.iss`), giao diện tiếng Nhật hoặc tiếng Anh theo Windows vì Inno Setup không có sẵn tiếng Việt. Ứng dụng đóng gói kèm .NET, máy nhân viên không cần cài runtime.
 - Thư mục cài: `C:\tool\FuruToolLauncher`, giống nhau trên mọi máy để IT đăng ký ngoại lệ diệt virus bằng một đường dẫn. Nằm ngoài `C:\tool\FURU_TOOLS` nên FDIS-Update không xóa. Máy đã cài bản cũ vẫn giữ thư mục cũ khi cài đè hoặc tự cập nhật; muốn chuyển thì gỡ bản cũ trước.
 - Máy có nhiều tài khoản Windows dùng chung thư mục này: người khác đang mở launcher thì chưa cập nhật được, và gỡ ở một tài khoản là gỡ cho cả máy.
