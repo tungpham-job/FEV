@@ -18,12 +18,16 @@ public partial class IconPicker : Window
         "#B0622B", "#8F6B00", "#5C7A1F", "#3B7A57", "#17706B", "#8A5A44", "#5D6873", "#22282E",
     ];
     // Màu của icon chưa được chọn trong danh sách
-    private const string ListColor = "#5D6873";
+    private const string ListColor = "#3D4852";
 
-    private sealed record GroupItem(string Name, int Index);
+    private const double ListSize = 34;
+
+    private sealed record GroupItem(string Name, int Index, FrameworkElement Symbol);
     private sealed record Entry(BuiltinIcon Icon, string Search, ToggleButton Button);
 
     private readonly List<(StackPanel Panel, List<Entry> Entries)> _groups = [];
+
+    private readonly double _previewSize;
 
     public string IconId { get; private set; }
     public string IconColor => ColorEditor.Color;
@@ -31,8 +35,10 @@ public partial class IconPicker : Window
     public IconPicker(Appearance look, string toolName, string iconId, string color)
     {
         IconId = iconId;
+        _previewSize = look.IconSize;
         InitializeComponent();
-        ColorEditor.SetPresets(Colors.Select(c => (c, c)));
+        WindowLook.Apply(this);
+        ColorEditor.SetPresets(27, 6, Colors.Select(c => (c, c)));
         ColorEditor.Color = color;
 
         Color background = ColorMath.Parse(look.BackgroundColor), text = ColorMath.TextOn(background);
@@ -44,7 +50,7 @@ public partial class IconPicker : Window
         PreviewName.Text = string.IsNullOrWhiteSpace(toolName) ? "Tên tool" : toolName.Trim();
 
         foreach (IconGroup group in IconLibrary.Groups) AddGroup(group);
-        GroupList.ItemsSource = new[] { new GroupItem("Tất cả", -1) }.Concat(IconLibrary.Groups.Select((g, i) => new GroupItem(g.Name, i))).ToArray();
+        GroupList.ItemsSource = IconLibrary.Groups.Select((g, i) => NewGroupItem(g.Name, i, g.Icon)).Prepend(NewGroupItem("Tất cả", -1, "luoi")).ToArray();
         GroupList.SelectedIndex = 0;
         Paint(null);
         Loaded += (_, _) =>
@@ -53,6 +59,9 @@ public partial class IconPicker : Window
             Find(IconId)?.Button.BringIntoView();
         };
     }
+
+    private static GroupItem NewGroupItem(string name, int index, string iconId) =>
+        new(name, index, ToolIcon.CreateSymbol(IconLibrary.Get(iconId), null, 17));
 
     private void AddGroup(IconGroup group)
     {
@@ -64,14 +73,10 @@ public partial class IconPicker : Window
         {
             var button = new ToggleButton
             {
-                Content = ToolIcon.CreateBuiltin(icon, ListColor),
-                Width = 42,
-                Height = 42,
-                Margin = new Thickness(0, 0, 4, 4),
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
+                Content = ToolIcon.CreateBuiltin(icon, ListColor, ListSize),
                 ToolTip = icon.Name,
             };
+            button.SetResourceReference(StyleProperty, "Pick");
             AutomationProperties.SetName(button, icon.Name);
             button.Click += (_, _) => Select(icon.Id);
             wrap.Children.Add(button);
@@ -96,12 +101,12 @@ public partial class IconPicker : Window
         if (previousId is not null && previousId != IconId && Find(previousId) is { } old)
         {
             old.Button.IsChecked = false;
-            old.Button.Content = ToolIcon.CreateBuiltin(old.Icon, ListColor);
+            old.Button.Content = ToolIcon.CreateBuiltin(old.Icon, ListColor, ListSize);
         }
         if (Find(IconId) is not { } entry) return;
         entry.Button.IsChecked = true;
-        entry.Button.Content = ToolIcon.CreateBuiltin(entry.Icon, IconColor);
-        PreviewIcon.Content = ToolIcon.CreateBuiltin(entry.Icon, IconColor);
+        entry.Button.Content = ToolIcon.CreateBuiltin(entry.Icon, IconColor, ListSize);
+        PreviewIcon.Content = ToolIcon.CreateBuiltin(entry.Icon, IconColor, _previewSize);
     }
 
     /// <summary>Bỏ dấu tiếng Việt và chữ hoa để tìm.</summary>

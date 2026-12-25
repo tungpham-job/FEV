@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -10,16 +11,18 @@ using ShapePath = System.Windows.Shapes.Path;
 
 namespace FuruToolLauncher.UI;
 
-/// <summary>Tạo hình icon 28x28 của tool theo ba nguồn: có sẵn, file ảnh, hoặc lấy từ exe.</summary>
+/// <summary>Tạo hình icon của tool, mặc định 28x28, theo ba nguồn: có sẵn, file ảnh, hoặc lấy từ exe.</summary>
 public static class ToolIcon
 {
     private const double Size = 28;
+    // Đủ nét cho cỡ icon lớn nhất (80) hoặc khi màn hình phóng to
+    private const int SourcePixels = 128;
     private static readonly FontFamily SymbolFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
     // Kéo thanh trượt giao diện làm ô tool được dựng lại liên tục, nên không đọc lại file chưa đổi
     private static readonly Dictionary<string, (DateTime Time, BitmapSource? Image)> Cache = new(StringComparer.OrdinalIgnoreCase);
 
-    public static FrameworkElement Create(CatalogTool tool, IReadOnlyList<string> iconFolders)
+    public static FrameworkElement Create(CatalogTool tool, IReadOnlyList<string> iconFolders, double size = Size)
     {
         BitmapSource? image = tool.IconSource switch
         {
@@ -28,63 +31,65 @@ public static class ToolIcon
             IconSource.Exe => LoadFromFolders(iconFolders, tool.Icon) ?? Cached(tool.FullPath, ExtractFromExe),
             _ => null,
         };
-        if (image is not null) return CreateImage(image);
+        if (image is not null) return CreateImage(image, size);
         return tool.IconSource == IconSource.Builtin
-            ? CreateBuiltin(IconLibrary.Get(tool.Icon), tool.IconColor)
-            : CreateBuiltin(IconLibrary.Get(null), null);
+            ? CreateBuiltin(IconLibrary.Get(tool.Icon), tool.IconColor, size)
+            : CreateBuiltin(IconLibrary.Get(null), null, size);
     }
 
-    public static FrameworkElement CreateBuiltin(BuiltinIcon icon, string? color)
+    public static FrameworkElement CreateBuiltin(BuiltinIcon icon, string? color, double size = Size)
     {
         Color background = ColorMath.Parse(Catalog.IsColor(color) ? color! : IconLibrary.FallbackColor);
         Brush symbol = ColorMath.Frozen(ColorMath.SymbolOn(background));
 
-        FrameworkElement content = icon.Path is not null
-            ? new Viewbox
-            {
-                Width = 18,
-                Height = 18,
-                Child = new Canvas
-                {
-                    Width = 24,
-                    Height = 24,
-                    Children =
-                    {
-                        new ShapePath
-                        {
-                            Data = Geometry.Parse(icon.Path),
-                            Stroke = symbol,
-                            StrokeThickness = 1.9,
-                            StrokeStartLineCap = PenLineCap.Round,
-                            StrokeEndLineCap = PenLineCap.Round,
-                            StrokeLineJoin = PenLineJoin.Round,
-                        },
-                    },
-                },
-            }
-            : new TextBlock
-            {
-                Text = ((char)Convert.ToInt32(icon.Glyph, 16)).ToString(),
-                FontFamily = SymbolFont,
-                FontSize = 17,
-                Foreground = symbol,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-
         return new Border
         {
-            Width = Size,
-            Height = Size,
-            CornerRadius = new CornerRadius(6),
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(Math.Round(size * 0.2)),
             Background = ColorMath.Frozen(background),
-            Child = content,
+            Child = CreateSymbol(icon, symbol, size / Size * 18),
         };
     }
 
-    public static FrameworkElement CreateImage(BitmapSource image)
+    /// <summary>Chỉ phần nét vẽ, không có ô nền. Không truyền màu thì theo màu chữ xung quanh.</summary>
+    public static FrameworkElement CreateSymbol(BuiltinIcon icon, Brush? brush, double size)
     {
-        var element = new Image { Source = image, Width = Size, Height = Size, Stretch = Stretch.Uniform };
+        if (icon.Path is null)
+        {
+            var text = new TextBlock
+            {
+                Text = ((char)Convert.ToInt32(icon.Glyph, 16)).ToString(),
+                FontFamily = SymbolFont,
+                FontSize = size * 17 / 18,
+                FontWeight = FontWeights.Normal,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            if (brush is not null) text.Foreground = brush;
+            return text;
+        }
+
+        var shape = new ShapePath
+        {
+            Data = Geometry.Parse(icon.Path),
+            StrokeThickness = 1.9,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round,
+        };
+        if (brush is not null) shape.Stroke = brush;
+        else shape.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding
+        {
+            Path = new PropertyPath(TextElement.ForegroundProperty),
+            RelativeSource = System.Windows.Data.RelativeSource.Self,
+        });
+        return new Viewbox { Width = size, Height = size, Child = new Canvas { Width = 24, Height = 24, Children = { shape } } };
+    }
+
+    public static FrameworkElement CreateImage(BitmapSource image, double size = Size)
+    {
+        var element = new Image { Source = image, Width = size, Height = size, Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapScalingMode(element, BitmapScalingMode.HighQuality);
         return element;
     }
@@ -122,9 +127,9 @@ public static class ToolIcon
         {
             using var stream = new MemoryStream(File.ReadAllBytes(path));
             BitmapDecoder decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-            // File .ico có nhiều cỡ: lấy cỡ nhỏ nhất vẫn đủ nét khi màn hình phóng to 200 %, không có thì lấy cỡ lớn nhất
+            // File .ico có nhiều cỡ: lấy cỡ nhỏ nhất vẫn đủ nét, không có thì lấy cỡ lớn nhất
             BitmapFrame frame = decoder.Frames.OrderBy(f => f.PixelWidth).ThenByDescending(f => f.Format.BitsPerPixel)
-                .FirstOrDefault(f => f.PixelWidth >= Size * 2) ?? decoder.Frames.MaxBy(f => f.PixelWidth)!;
+                .FirstOrDefault(f => f.PixelWidth >= SourcePixels) ?? decoder.Frames.MaxBy(f => f.PixelWidth)!;
             frame.Freeze();
             return frame;
         }
@@ -141,7 +146,7 @@ public static class ToolIcon
     {
         try
         {
-            using System.Drawing.Icon? icon = System.Drawing.Icon.ExtractIcon(path, 0, 64) ?? System.Drawing.Icon.ExtractAssociatedIcon(path);
+            using System.Drawing.Icon? icon = System.Drawing.Icon.ExtractIcon(path, 0, SourcePixels) ?? System.Drawing.Icon.ExtractAssociatedIcon(path);
             if (icon is null) return null;
             BitmapSource source = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
             source.Freeze();

@@ -36,6 +36,10 @@ public sealed class TrayIcon : IDisposable
             quit.Enabled = !PublishDialog.IsPublishing;
         };
 
+        foreach (Forms.ToolStripItem item in menu.Items)
+            if (item is Forms.ToolStripMenuItem) item.Padding = new Forms.Padding(4, 5, 4, 5);
+        WindowLook.Apply(menu);
+
         _icon = new Forms.NotifyIcon { Icon = _image, Text = AppName, ContextMenuStrip = menu, Visible = true };
 
         // Bấm vào khay làm launcher mất focus và tự ẩn trước, nên phải nhớ trạng thái ngay lúc nhấn chuột

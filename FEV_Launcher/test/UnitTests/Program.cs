@@ -71,7 +71,7 @@ internal static class Program
         Check("defaults when appearance is missing", c.Appearance == Appearance.Default);
 
         Appearance l = Catalog.Parse(Json("", """{"columns":9,"tileWidth":1,"tileHeight":999,"fontSize":0,"backgroundColor":"red","backgroundOpacity":0,"buttonOpacity":5}"""), root).Appearance;
-        Check("appearance is clamped", l == new Appearance(4, 120, 88, 11, "#1F2937", 0.2, 1));
+        Check("appearance is clamped", l == new Appearance(4, 120, 88, 11, 28, "#1F2937", 0.2, 1));
 
         string?[] bad = [null, "", @"..\x.exe", @"a\..\..\x.exe", @"C:\Windows\notepad.exe", @"\x.exe", @"\\srv\x.exe", "x.txt", "x.exe.lnk", "x", @"..\_SysAppsEvil\x.exe"];
         Check("unsafe tool paths are rejected", bad.All(p => Catalog.ResolveToolPath(root, p) is null));
@@ -283,6 +283,8 @@ internal static class Program
         page.ApplyHotkey(ModifierKeys.Control, Key.K);
         Check("taken hotkey keeps the old one", settings.Hotkey.ToString() == "Ctrl+Alt+L" && box.Text == "Ctrl+Alt+L" && message.Text.Contains("Vẫn giữ Ctrl+Alt+L"));
         Save(window, Path.Combine(output, "settings.png"));
+        Check("drop-down shows the tab name", Texts(tabs).SequenceEqual(["開発"]));
+        Check("input and drop-down have the same height", box.ActualHeight == tabs.ActualHeight);
         Check("settings open without a catalog", new SettingsWindow(NewState(work, Path.Combine(work, "nothing")), _ => true).CurrentPage is PersonalPage);
     }
 
@@ -293,6 +295,10 @@ internal static class Program
         throw new DirectoryNotFoundException("_SysApps");
     }
 
+    private static IEnumerable<string> Texts(DependencyObject root) =>
+        Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(root)).Select(i => VisualTreeHelper.GetChild(root, i))
+            .SelectMany(c => c is TextBlock t ? [t.Text] : Texts(c));
+
     internal static void Save(Window window, string path)
     {
         var root = (FrameworkElement)window.Content;
@@ -302,13 +308,14 @@ internal static class Program
         window.Show();
         window.UpdateLayout();
         window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        bool transparent = window.AllowsTransparency;
         // Nền kẻ sọc để thấy độ trong suốt
         var visual = new DrawingVisual();
         using (DrawingContext dc = visual.RenderOpen())
         {
             var size = new Rect(0, 0, root.ActualWidth + 32, root.ActualHeight + 32);
             dc.DrawRectangle(Brushes.White, null, size);
-            for (double y = 0; y < size.Height; y += 24) dc.DrawRectangle(Brushes.SteelBlue, null, new Rect(0, y, size.Width, 6));
+            if (transparent) for (double y = 0; y < size.Height; y += 24) dc.DrawRectangle(Brushes.SteelBlue, null, new Rect(0, y, size.Width, 6));
         }
         var bitmap = new RenderTargetBitmap((int)root.ActualWidth + 32, (int)root.ActualHeight + 32, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);

@@ -1,12 +1,12 @@
 <UserControl x:Class="FuruToolLauncher.UI.ToolsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <DockPanel Margin="24,20,0,0">
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,24,0">
+    <DockPanel Margin="20,18,0,0">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,20,0">
             <Button DockPanel.Dock="Right" Content="Thêm tool…" Style="{DynamicResource Primary}" VerticalAlignment="Top" Click="OnAdd" />
             <TextBlock Text="Quản lý tool" Style="{DynamicResource Title}" />
         </DockPanel>
-        <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="0,0,24,16">
+        <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="0,0,8,16">
             <ItemsControl x:Name="Groups" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -21,7 +21,7 @@
                                                 <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="Sửa" Click="OnEdit" AutomationProperties.Name="{Binding EditLabel}" />
                                                 <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="↓" IsEnabled="{Binding CanDown}" Click="OnDown" AutomationProperties.Name="{Binding DownLabel}" />
                                                 <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="↑" IsEnabled="{Binding CanUp}" Click="OnUp" AutomationProperties.Name="{Binding UpLabel}" />
-                                                <ContentPresenter Content="{Binding Icon}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                <ContentPresenter Content="{Binding Icon}" VerticalAlignment="Center" Margin="0,0,9,0" />
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
                                                     <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" FontSize="12" Foreground="#5D6873" />

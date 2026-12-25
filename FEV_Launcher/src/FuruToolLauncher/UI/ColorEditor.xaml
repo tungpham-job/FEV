@@ -3,10 +3,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
         <WrapPanel x:Name="Swatches" />
-        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-            <TextBox x:Name="HexBox" Width="92" MaxLength="7" AutomationProperties.Name="Mã màu" LostKeyboardFocus="OnHexCommit" KeyDown="OnHexKeyDown" />
-            <Button Content="Chọn màu…" Margin="6,0,0,0" Click="OnPalette" />
-            <Button Margin="6,0,0,0" Padding="8,5" Click="OnEyedropper" ToolTip="Lấy màu trên màn hình" AutomationProperties.Name="Lấy màu trên màn hình">
+        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+            <TextBlock x:Name="LabelText" VerticalAlignment="Center" Margin="0,0,8,0" Visibility="Collapsed" />
+            <Button x:Name="ColorButton" Width="52" Padding="4" HorizontalContentAlignment="Stretch" Click="OnPalette"
+                    BorderBrush="{DynamicResource InputLine}" ToolTip="Mở bảng màu" AutomationProperties.Name="Mở bảng màu">
+                <Border x:Name="Sample" Height="24" CornerRadius="2" />
+            </Button>
+            <TextBox x:Name="HexBox" Width="92" MaxLength="7" Margin="8,0,0,0" AutomationProperties.Name="Mã màu" LostKeyboardFocus="OnHexCommit" KeyDown="OnHexKeyDown" />
+            <Button Width="34" Padding="0" Margin="8,0,0,0" Click="OnEyedropper" ToolTip="Lấy màu trên màn hình" AutomationProperties.Name="Lấy màu trên màn hình">
                 <TextBlock Text="&#xEF3C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" />
             </Button>
         </StackPanel>

@@ -118,7 +118,7 @@ public sealed class ScreenColorPicker : Form
         var swatch = new Rectangle(label.X + 7, label.Y + 7, 30, 30);
         using (var brush = new SolidBrush(color)) g.FillRectangle(brush, swatch);
         g.DrawRectangle(Pens.Gray, swatch);
-        using var font = new Font("Segoe UI", 18, GraphicsUnit.Pixel);
+        using var font = new Font("Arial", 18, GraphicsUnit.Pixel);
         g.DrawString(ToHex(color), font, Brushes.Black, label.X + 44, label.Y + 9);
     }
 

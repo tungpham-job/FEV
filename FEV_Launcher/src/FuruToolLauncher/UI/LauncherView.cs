@@ -54,7 +54,7 @@ public sealed class LauncherView
             : isFavorites ? settings.Favorites.Select(id => catalog.Tools.FirstOrDefault(t => t.Id == id)).OfType<CatalogTool>()
             : catalog.Tools.Where(t => t.TabId == tabId);
         ToolItemView[] tools = shown
-            .Select(t => new ToolItemView(t, ToolIcon.Create(t, iconFolders), !File.Exists(t.FullPath), settings.IsFavorite(t.Id), state.IsAdmin))
+            .Select(t => new ToolItemView(t, ToolIcon.Create(t, iconFolders, look.IconSize), !File.Exists(t.FullPath), settings.IsFavorite(t.Id), state.IsAdmin))
             .ToArray();
 
         Color background = ColorMath.Parse(look.BackgroundColor);

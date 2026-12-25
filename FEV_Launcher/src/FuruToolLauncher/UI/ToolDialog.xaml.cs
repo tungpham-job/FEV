@@ -11,6 +11,7 @@ namespace FuruToolLauncher.UI;
 public partial class ToolDialog : Window
 {
     private const long MaxIconBytes = 1024 * 1024;
+    private const double PreviewSize = 52;
     private const int ManyFiles = 300;
     private const long ManyBytes = 200L * 1024 * 1024;
 
@@ -37,6 +38,7 @@ public partial class ToolDialog : Window
         _session = state.Session!;
         _existing = existing;
         InitializeComponent();
+        WindowLook.Apply(this);
 
         Heading.Text = Title = existing is null ? "Thêm tool" : "Sửa tool";
         FileBox.Text = existing?.Path ?? "";
@@ -147,24 +149,25 @@ public partial class ToolDialog : Window
     private void UpdateIcon()
     {
         ExeMode.IsEnabled = ExePath is not null || ExeMode.IsChecked == true;
+        ExeMode.Content = "Lấy icon từ file exe của tool" + (ExeMode.IsEnabled ? "" : " (cần chọn tool là file .exe)");
         IconButton.Visibility = ExeMode.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
         IconButton.Content = BuiltinMode.IsChecked == true ? "Chọn icon…" : "Chọn file…";
         if (BuiltinMode.IsChecked == true)
         {
-            IconPreview.Content = ToolIcon.CreateBuiltin(IconLibrary.Get(_builtinId), _builtinColor);
+            IconPreview.Content = ToolIcon.CreateBuiltin(IconLibrary.Get(_builtinId), _builtinColor, PreviewSize);
             IconHint.Text = "";
         }
         else if (FileMode.IsChecked == true)
         {
             BitmapSource? image = _iconImage ?? (KeepsIcon("file") ? _currentImage : null);
-            IconPreview.Content = image is null ? null : ToolIcon.CreateImage(image);
+            IconPreview.Content = image is null ? null : ToolIcon.CreateImage(image, PreviewSize);
             IconHint.Text = "Tối đa 1 MB. Nên dùng ảnh vuông.";
         }
         else
         {
             BitmapSource? image = _picked is null && KeepsIcon("exe") && _currentImage is not null ? _currentImage
                 : ExePath is { } exe ? ToolIcon.ExtractFromExe(exe) : null;
-            IconPreview.Content = image is null ? null : ToolIcon.CreateImage(image);
+            IconPreview.Content = image is null ? null : ToolIcon.CreateImage(image, PreviewSize);
             IconHint.Text = image is null ? "File exe này không có icon." : "";
         }
     }

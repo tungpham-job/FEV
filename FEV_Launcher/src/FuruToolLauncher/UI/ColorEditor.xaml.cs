@@ -25,36 +25,43 @@ public partial class ColorEditor : UserControl
             _color = value.ToUpperInvariant();
             HexBox.Text = _color;
             ErrorText.Text = "";
-            foreach (Button swatch in Swatches.Children) MarkSelected(swatch);
+            Sample.Background = ColorMath.Frozen(ColorMath.Parse(_color));
+            foreach (Border ring in Swatches.Children) MarkSelected(ring);
         }
     }
 
-    public void SetPresets(IEnumerable<(string Hex, string Name)> presets)
+    /// <summary>Chữ đứng trước ô màu tùy ý; không đặt thì không hiện.</summary>
+    public string Label
+    {
+        get => LabelText.Text;
+        set
+        {
+            LabelText.Text = value;
+            LabelText.Visibility = Visibility.Visible;
+        }
+    }
+
+    public void SetPresets(double size, double gap, IEnumerable<(string Hex, string Name)> presets)
     {
         Swatches.Children.Clear();
+        // Viền chọn nằm ngoài ô màu 2 px, nên chừa sẵn chỗ và bù lại bằng lề âm
+        Swatches.Margin = new Thickness(-3, -3, 0, 5);
         foreach ((string hex, string name) in presets)
         {
-            var swatch = new Button
-            {
-                Tag = hex,
-                Width = 26,
-                Height = 26,
-                Margin = new Thickness(0, 0, 6, 6),
-                Background = ColorMath.Frozen(ColorMath.Parse(hex)),
-                ToolTip = name,
-            };
+            var swatch = new Button { Tag = hex, Width = size, Height = size, Background = ColorMath.Frozen(ColorMath.Parse(hex)), ToolTip = name };
+            swatch.SetResourceReference(StyleProperty, "Swatch");
             System.Windows.Automation.AutomationProperties.SetName(swatch, name);
             swatch.Click += (_, _) => Choose(hex);
-            MarkSelected(swatch);
-            Swatches.Children.Add(swatch);
+            var ring = new Border { Child = swatch, Padding = new Thickness(1), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, gap - 6, gap - 6) };
+            MarkSelected(ring);
+            Swatches.Children.Add(ring);
         }
     }
 
-    private void MarkSelected(Button swatch)
+    private void MarkSelected(Border ring)
     {
-        bool selected = (string)swatch.Tag == _color;
-        swatch.BorderBrush = ColorMath.Frozen(ColorMath.Parse(selected ? "#22282E" : "#AEB7BF"));
-        swatch.BorderThickness = new Thickness(selected ? 3 : 1);
+        if ((string)((Button)ring.Child).Tag == _color) ring.SetResourceReference(Border.BorderBrushProperty, "Accent");
+        else ring.BorderBrush = System.Windows.Media.Brushes.Transparent;
     }
 
     public void Choose(string hex)

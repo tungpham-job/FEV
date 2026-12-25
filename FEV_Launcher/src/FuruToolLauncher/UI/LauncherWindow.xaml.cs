@@ -171,7 +171,7 @@ public partial class LauncherWindow : Window
         _state.Settings.ToggleFavorite(ToolOf(sender).Id);
         bool saved = _state.Settings.Save();
         UpdateView();
-        if (!saved) ShowError("Không lưu được tool yêu thích. Thay đổi chỉ có hiệu lực đến khi thoát launcher.");
+        if (!saved) ShowError("Không lưu được", "Tool yêu thích chưa được lưu. Thay đổi chỉ có hiệu lực đến khi thoát launcher.");
     }
 
     private async void OnToolClick(object sender, RoutedEventArgs e)
@@ -179,7 +179,7 @@ public partial class LauncherWindow : Window
         CatalogTool tool = ToolOf(sender);
         if (!File.Exists(tool.FullPath))
         {
-            ShowError($"{tool.Name} chưa có trên máy này.\n\nHãy chạy FDIS-Update để đồng bộ. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n{tool.FullPath}");
+            ShowError("Không tìm thấy file", $"{tool.Name} chưa có trên máy này.\n\nHãy chạy FDIS-Update để đồng bộ. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n{tool.FullPath}");
             return;
         }
 
@@ -191,15 +191,15 @@ public partial class LauncherWindow : Window
         if (error is null) return;
 
         ShowNearTray(useCursorScreen: true);
-        ShowError($"Không mở được {tool.Name}.\n\n{error}\n\n{tool.FullPath}");
+        ShowError($"Không mở được {tool.Name}", $"{error}\n\n{tool.FullPath}");
     }
 
-    private void ShowError(string message)
+    private void ShowError(string title, string message)
     {
         _dialogOpen = true;
         try
         {
-            MessageBox.Show(this, message, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            ConfirmDialog.ShowMessage(this, title, message);
         }
         finally
         {

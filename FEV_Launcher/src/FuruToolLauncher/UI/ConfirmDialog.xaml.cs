@@ -12,6 +12,7 @@ public partial class ConfirmDialog : Window
     public ConfirmDialog(string title, string body, string okLabel, bool danger, string? option = null, bool optionChecked = false)
     {
         InitializeComponent();
+        WindowLook.Apply(this);
         Heading.Text = title;
         Body.Text = body;
         OkButton.Content = okLabel;
@@ -27,6 +28,27 @@ public partial class ConfirmDialog : Window
 
     public static bool Ask(Window owner, string title, string body, string okLabel, bool danger = false) =>
         new ConfirmDialog(title, body, okLabel, danger) { Owner = owner }.ShowDialog() == true;
+
+    /// <summary>Thông báo chỉ có nút Đóng.</summary>
+    public static ConfirmDialog CreateMessage(string title, string body)
+    {
+        var dialog = new ConfirmDialog(title, body, "", danger: false);
+        dialog.OkButton.Visibility = Visibility.Collapsed;
+        dialog.CancelButton.Content = "Đóng";
+        dialog.CancelButton.IsDefault = true;
+        dialog.CancelButton.Focus();
+        return dialog;
+    }
+
+    public static void ShowMessage(Window owner, string title, string body)
+    {
+        ConfirmDialog dialog = CreateMessage(title, body);
+        dialog.Owner = owner;
+        dialog.Topmost = owner.Topmost;
+        // Launcher nằm sát góc màn hình, căn theo nó thì hộp thoại có thể tràn ra ngoài
+        if (owner is LauncherWindow) dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        dialog.ShowDialog();
+    }
 
     public static (bool Ok, bool OptionChecked) AskWithOption(Window owner, string title, string body, string okLabel, string? option, bool optionChecked)
     {

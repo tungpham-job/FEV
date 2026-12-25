@@ -29,6 +29,9 @@ public partial class SettingsWindow : Window
         _state = state;
         _registerHotkey = registerHotkey;
         InitializeComponent();
+        WindowLook.Apply(this);
+        // Đủ cao để hiện hết trang Giao diện; màn hình thấp hơn thì vừa màn hình và cuộn
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         BuildNav(SettingsPage.Personal);
         UpdateFooter();
         _state.Changed += OnStateChanged;
@@ -67,6 +70,8 @@ public partial class SettingsWindow : Window
                 : [],
             new(SettingsPage.About, "Giới thiệu"),
         ];
+        // Bỏ chọn trước, để trang được dựng lại cả khi vẫn ở trang cũ
+        Nav.SelectedIndex = -1;
         Nav.ItemsSource = items;
         Nav.SelectedValue = selected;
         LogoutButton.Visibility = Footer.Visibility = _state.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
@@ -157,7 +162,7 @@ public static class Dialogs
 {
     public static void ShowError(DependencyObject owner, string message)
     {
-        if (Window.GetWindow(owner) is { } window) MessageBox.Show(window, message, "FURU Tool Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+        if (Window.GetWindow(owner) is { } window) ConfirmDialog.ShowMessage(window, "Có lỗi", message);
     }
 
     private static bool IsExpected(Exception ex) => ex is UserException or IOException or UnauthorizedAccessException;

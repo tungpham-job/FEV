@@ -11,9 +11,18 @@ public sealed record CatalogTool(
     string Id, string Name, string TabId, string FullPath, IconSource IconSource, string? Icon, string? IconColor);
 
 public sealed record Appearance(
-    int Columns, int TileWidth, int TileHeight, int FontSize, string BackgroundColor, double BackgroundOpacity, double ButtonOpacity)
+    int Columns, int TileWidth, int TileHeight, int FontSize, int IconSize, string BackgroundColor, double BackgroundOpacity, double ButtonOpacity)
 {
-    public static readonly Appearance Default = new(3, 200, 48, 14, "#1F2937", 0.85, 1.0);
+    public static readonly Appearance Default = new(3, 200, 48, 14, 28, "#1F2937", 0.85, 1.0);
+
+    /// <summary>Khoảng trống tối thiểu trên và dưới icon trong ô, tính gộp.</summary>
+    private const int IconMargin = 8;
+
+    /// <summary>Đổi chiều cao ô; icon không còn vừa thì thu nhỏ theo.</summary>
+    public Appearance WithTileHeight(int height) => this with { TileHeight = height, IconSize = Math.Min(IconSize, height - IconMargin) };
+
+    /// <summary>Đổi cỡ icon; ô thấp quá thì tăng chiều cao theo.</summary>
+    public Appearance WithIconSize(int size) => this with { IconSize = size, TileHeight = Math.Max(TileHeight, size + IconMargin) };
 
     /// <summary>Mục thiếu hoặc sai lấy theo <paramref name="fallback"/>; số ngoài giới hạn được kéo về giới hạn.</summary>
     public static Appearance From(AppearanceDoc? doc, Appearance fallback) => doc is null ? fallback : new Appearance(
@@ -21,6 +30,7 @@ public sealed record Appearance(
         Math.Clamp(doc.TileWidth ?? fallback.TileWidth, 120, 320),
         Math.Clamp(doc.TileHeight ?? fallback.TileHeight, 36, 88),
         Math.Clamp(doc.FontSize ?? fallback.FontSize, 11, 22),
+        Math.Clamp(doc.IconSize ?? fallback.IconSize, 16, Math.Clamp(doc.TileHeight ?? fallback.TileHeight, 36, 88) - IconMargin),
         Catalog.IsColor(doc.BackgroundColor) ? doc.BackgroundColor! : fallback.BackgroundColor,
         Math.Clamp(doc.BackgroundOpacity ?? fallback.BackgroundOpacity, 0.2, 1),
         Math.Clamp(doc.ButtonOpacity ?? fallback.ButtonOpacity, 0, 1));
@@ -31,6 +41,7 @@ public sealed record Appearance(
         TileWidth = TileWidth,
         TileHeight = TileHeight,
         FontSize = FontSize,
+        IconSize = IconSize,
         BackgroundColor = BackgroundColor,
         BackgroundOpacity = BackgroundOpacity,
         ButtonOpacity = ButtonOpacity,

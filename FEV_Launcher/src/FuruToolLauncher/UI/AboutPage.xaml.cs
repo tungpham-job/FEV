@@ -19,21 +19,25 @@ public partial class AboutPage : UserControl
         InitializeComponent();
         Logo.Source = BitmapFrame.Create(new Uri("pack://application:,,,/FuruToolLauncher;component/Assets/app.ico"))
             .Decoder.Frames.MaxBy(f => f.PixelWidth);
-        VersionText.Text = $"FURU Tool Launcher\nVersion {AppInfo.Version}\nBuild {AppInfo.BuildDate}";
+        VersionText.Text = $"Version {AppInfo.Version}\nBuild {AppInfo.BuildDate}";
+        // Đã đăng nhập thì chỉ còn thông tin ứng dụng; nút Đăng xuất nằm ở góc dưới bên trái cửa sổ
+        if (state.IsAdmin)
+        {
+            LoginArea.Visibility = Visibility.Collapsed;
+            return;
+        }
         ShowForm(null);
-        if (!state.IsAdmin) Loaded += async (_, _) => await CheckAsync();
+        Loaded += async (_, _) => await CheckAsync();
     }
 
     /// <param name="info">Null khi chưa đọc xong thư mục nguồn.</param>
     private void ShowForm(LoginInfo? info)
     {
-        bool admin = _state.IsAdmin;
         _setup = info?.NeedsSetup == true;
-        bool canLogin = !admin && (info is null || _setup || info.Password is not null);
+        bool canLogin = info is null || _setup || info.Password is not null;
         Heading.Text = _setup ? "Tạo mật khẩu admin" : "Đăng nhập Admin";
         StatusText.Text =
-            admin ? "Bạn đang đăng nhập với quyền Admin."
-            : info is null ? "Đang kết nối thư mục nguồn…"
+            info is null ? "Đang kết nối thư mục nguồn…"
             : _setup ? $"Thư mục nguồn chưa có danh mục. Hãy tạo mật khẩu admin dùng chung, ít nhất {AdminPassword.MinLength} ký tự. Mật khẩu có hiệu lực sau lần phát hành đầu tiên.\n\n{_state.SourceFolder}"
             : info.SourceReachable ? ""
             : $"Không kết nối được thư mục nguồn:\n{_state.SourceFolder}" +
@@ -45,7 +49,6 @@ public partial class AboutPage : UserControl
         RepeatForm.Visibility = _setup ? Visibility.Visible : Visibility.Collapsed;
         SubmitButton.Content = _setup ? "Tạo và đăng nhập" : "Đăng nhập";
         SourceButton.Visibility = info?.SourceReachable == false ? Visibility.Visible : Visibility.Collapsed;
-        LogoutButton.Visibility = admin ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task<LoginInfo?> CheckAsync()
@@ -122,6 +125,4 @@ public partial class AboutPage : UserControl
         ShowForm(null);
         await CheckAsync();
     }
-
-    private void OnLogout(object sender, RoutedEventArgs e) => _state.Logout();
 }

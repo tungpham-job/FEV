@@ -2,20 +2,20 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Width="540" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
-        Background="White" Foreground="#22282E" FontFamily="Segoe UI, Yu Gothic UI" FontSize="14"
+        Background="White" Foreground="#22282E" FontFamily="{DynamicResource AppFont}" FontSize="14"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Window.Resources>
         <ResourceDictionary Source="pack://application:,,,/FuruToolLauncher;component/UI/Styles.xaml" />
     </Window.Resources>
-    <StackPanel x:Name="Form" Margin="22,18">
+    <StackPanel x:Name="Form" Margin="20">
         <TextBlock x:Name="Heading" Style="{StaticResource Title}" Margin="0" />
         <Label x:Name="FileLabel" Content="File tool" Target="{Binding ElementName=PickButton}" Style="{StaticResource Field}" />
         <DockPanel>
-            <Button x:Name="PickButton" DockPanel.Dock="Right" Content="Chọn file…" Margin="6,0,0,0" Click="OnPickFile" />
+            <Button x:Name="PickButton" DockPanel.Dock="Right" Content="Chọn file…" Margin="8,0,0,0" Click="OnPickFile" />
             <TextBox x:Name="FileBox" IsReadOnly="True" AutomationProperties.Name="File tool" />
         </DockPanel>
-        <StackPanel x:Name="ScopeForm" Margin="0,6,0,0" Visibility="Collapsed">
-            <RadioButton x:Name="FolderScope" GroupName="Scope" Content="Chép cả thư mục chứa file" Checked="OnScopeChanged" />
+        <StackPanel x:Name="ScopeForm" Orientation="Horizontal" Margin="0,6,0,0" Visibility="Collapsed">
+            <RadioButton x:Name="FolderScope" GroupName="Scope" Content="Chép cả thư mục chứa file" Margin="0,3,18,3" Checked="OnScopeChanged" />
             <RadioButton x:Name="FileScope" GroupName="Scope" Content="Chỉ file này" Checked="OnScopeChanged" />
         </StackPanel>
         <TextBlock x:Name="ImportText" Style="{StaticResource Hint}" />
@@ -29,9 +29,9 @@
         <RadioButton x:Name="BuiltinMode" GroupName="Icon" Content="Chọn trong danh sách có sẵn" Checked="OnIconMode" />
         <RadioButton x:Name="FileMode" GroupName="Icon" Content="Dùng file .ico hoặc .png" Checked="OnIconMode" />
         <RadioButton x:Name="ExeMode" GroupName="Icon" Content="Lấy icon từ file exe của tool" Checked="OnIconMode" />
-        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" MinHeight="32">
-            <ContentControl x:Name="IconPreview" Focusable="False" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <Button x:Name="IconButton" Click="OnPickIcon" />
+        <StackPanel Orientation="Horizontal" Margin="24,6,0,0" MinHeight="52">
+            <ContentControl x:Name="IconPreview" Focusable="False" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <Button x:Name="IconButton" VerticalAlignment="Center" Click="OnPickIcon" />
             <TextBlock x:Name="IconHint" Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center" />
         </StackPanel>
 

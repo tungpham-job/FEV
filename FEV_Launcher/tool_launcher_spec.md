@@ -112,13 +112,14 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 - Tự ẩn khi mở tool, bấm ra ngoài hoặc nhấn `Esc`. Không tự ẩn khi đang mở màn hình thiết lập.
 - Ô tool nằm ngang: icon bên trái, tên bên phải. Tên dài thì cắt bằng `…`.
 - Nhiều tool hơn chiều cao cửa sổ thì cuộn dọc.
-- Giao diện tiếng Việt. Tên tool và tên tab nhập được tiếng Việt và tiếng Nhật, kể cả trộn lẫn; dùng font hiển thị đủ cả hai (Segoe UI, dự phòng Yu Gothic UI).
+- Giao diện tiếng Việt. Tên tool và tên tab nhập được tiếng Việt và tiếng Nhật, kể cả trộn lẫn; chữ Latin và tiếng Việt dùng Arial, tiếng Nhật dùng Meiryo UI (dự phòng Yu Gothic UI), thống nhất ở mọi cửa sổ và menu. Rê chuột vào tool không hiện chú thích.
 
 ### 5.4 Quản lý Giao diện
 Màn hình này mở được cho mọi người. Các mục chỉnh:
 - Số cột: 1, 2, 3 hoặc 4. Cửa sổ rộng tối thiểu 260 px để đủ chỗ cho tab và nút thiết lập **[Giả định]**.
 - Chiều rộng và chiều cao ô, tính bằng pixel; cửa sổ tự co giãn theo.
 - Kích thước chữ trên launcher (tên tool và tên tab): thanh trượt, 11 đến 22 px **[Giả định]**.
+- Kích thước icon: thanh trượt, 16 đến 80 px, mặc định 28. Icon luôn vừa trong ô: kéo icon lớn hơn thì ô tự cao thêm, kéo ô thấp xuống thì icon tự nhỏ lại.
 - Màu nền, chọn bằng một trong ba cách:
   - màu có sẵn trong danh sách;
   - màu tùy ý qua bảng chọn màu hoặc nhập mã `#RRGGBB`;
@@ -130,11 +131,11 @@ Màn hình này mở được cho mọi người. Các mục chỉnh:
 Phạm vi áp dụng:
 - Chưa đăng nhập admin: thay đổi chỉ áp dụng cho tài khoản Windows đang dùng, lưu ngay vào `user.json`.
 - Đã đăng nhập admin: đang sửa giao diện mặc định của công ty, xem trước ngay trên máy admin và có hiệu lực sau khi phát hành.
-- Người chưa tự chỉnh dùng giao diện mặc định. Người đã tự chỉnh giữ bản của mình khi admin đổi mặc định **[Giả định]**; nút **Dùng giao diện mặc định của công ty** xóa bản riêng.
+- Người chưa tự chỉnh dùng giao diện mặc định. Người đã tự chỉnh giữ bản của mình khi admin đổi mặc định **[Giả định]**; nút **Khôi phục mặc định** xóa bản riêng.
 
 ### 5.4.1 Tab Giới thiệu
 - Luôn hiện trong cửa sổ thiết lập, là tab cuối cùng.
-- Phần trên: đăng nhập admin. Khi đã đăng nhập thì hiện trạng thái và nút **Đăng xuất**. Mục **Đăng nhập Admin** ở icon khay mở thẳng tab này.
+- Phần trên: đăng nhập admin. Khi đã đăng nhập thì ẩn phần này; nút **Đăng xuất** nằm ở góc dưới bên trái cửa sổ Thiết lập. Mục **Đăng nhập Admin** ở icon khay mở thẳng tab này.
 - Sát cạnh dưới cửa sổ: tên ứng dụng, `Version` và `Build` (ngày build), ví dụ:
 
 ```
@@ -232,7 +233,8 @@ Khi phát hành launcher mới, chép bộ cài vào `update\` ở thư mục ng
     "backgroundColor": "#1F2937",
     "backgroundOpacity": 0.85,
     "buttonOpacity": 1.0,
-    "fontSize": 14
+    "fontSize": 14,
+    "iconSize": 28
   },
   "admin": { "algorithm": "PBKDF2-SHA256", "iterations": 600000, "salt": "...", "hash": "..." },
   "tabs": [

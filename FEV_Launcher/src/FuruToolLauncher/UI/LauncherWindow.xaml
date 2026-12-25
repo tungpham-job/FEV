@@ -5,9 +5,14 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="True"
         SizeToContent="WidthAndHeight" WindowStartupLocation="Manual"
-        FontFamily="Segoe UI, Yu Gothic UI" FontSize="14"
+        FontFamily="{DynamicResource AppFont}" FontSize="14"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Window.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="pack://application:,,,/FuruToolLauncher;component/UI/Styles.xaml" />
+        </ResourceDictionary.MergedDictionaries>
+
         <Style x:Key="FlatButton" TargetType="Button">
             <Setter Property="Foreground" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
             <Setter Property="Background" Value="{Binding DataContext.TileBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
@@ -15,10 +20,11 @@
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Border.CornerRadius" Value="6" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                        <Border CornerRadius="{TemplateBinding Border.CornerRadius}" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="Center" />
@@ -38,6 +44,7 @@
 
         <Style x:Key="TabButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
             <Setter Property="Padding" Value="13,5" />
+            <Setter Property="Border.CornerRadius" Value="5" />
             <Setter Property="Margin" Value="0,0,4,4" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
@@ -47,6 +54,7 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        </ResourceDictionary>
     </Window.Resources>
 
     <!-- Lề 16 để chừa chỗ cho bóng đổ; phải khớp với ShadowMargin trong code -->
@@ -63,8 +71,12 @@
             <DockPanel x:Name="Body" Width="{Binding ContentWidth}">
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                     <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Click="OnSettingsClick" VerticalAlignment="Top"
-                            Padding="8,5" Margin="0,0,0,4" ToolTip="Thiết lập" AutomationProperties.Name="Thiết lập">
-                        <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                            Padding="8,5" Margin="0,0,0,4" Border.CornerRadius="5" ToolTip="Thiết lập" AutomationProperties.Name="Thiết lập">
+                        <Grid>
+                            <!-- Chữ ẩn để nút cao bằng các tab ở mọi cỡ chữ -->
+                            <TextBlock Text="設計" Width="0" Visibility="Hidden" />
+                            <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" />
+                        </Grid>
                     </Button>
                     <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False">
                         <ItemsControl.ItemsPanel>
@@ -98,11 +110,11 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Button x:Name="Tile" Style="{StaticResource FlatButton}" Click="OnToolClick" Margin="4" Padding="9,0"
-                                        HorizontalContentAlignment="Stretch" ToolTip="{Binding Name}"
+                                        HorizontalContentAlignment="Stretch"
                                         AutomationProperties.Name="{Binding Name}"
                                         Height="{Binding DataContext.TileHeight, RelativeSource={RelativeSource AncestorType=Window}}">
                                     <Button.ContextMenu>
-                                        <ContextMenu>
+                                        <ContextMenu Style="{StaticResource Menu}">
                                             <MenuItem Header="Mở" Click="OnToolClick" />
                                             <MenuItem Header="{Binding PinText}" Click="OnPinClick" />
                                             <Separator Visibility="{Binding AdminVisibility}" />

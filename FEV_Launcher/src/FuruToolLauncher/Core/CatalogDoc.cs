@@ -54,6 +54,7 @@ public sealed class AppearanceDoc
     public int? TileWidth { get; set; }
     public int? TileHeight { get; set; }
     public int? FontSize { get; set; }
+    public int? IconSize { get; set; }
     public string? BackgroundColor { get; set; }
     public double? BackgroundOpacity { get; set; }
     public double? ButtonOpacity { get; set; }

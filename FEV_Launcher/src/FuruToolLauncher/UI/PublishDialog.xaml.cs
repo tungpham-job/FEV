@@ -18,6 +18,7 @@ public partial class PublishDialog : Window
     {
         _session = session;
         InitializeComponent();
+        WindowLook.Apply(this);
         foreach (string step in Publisher.Steps) StepList.Children.Add(new TextBlock { Margin = new Thickness(0, 3, 0, 3), Tag = step });
         ShowSteps(0, failed: false);
         Loaded += async (_, _) => await RunAsync();
@@ -31,7 +32,8 @@ public partial class PublishDialog : Window
             string mark = i < done ? "✓" : i == done && failed ? "✗" : i == done ? "…" : "   ";
             text.Text = $"{mark}  {text.Tag}";
             text.Foreground = ColorMath.Frozen(ColorMath.Parse(
-                i < done ? "#2E7D4F" : i == done ? failed ? "#B3261E" : "#22282E" : "#8A949D"));
+                i == done && failed ? "#B3261E" : i <= done ? "#22282E" : "#8B949C"));
+            text.FontWeight = i == done && failed ? FontWeights.SemiBold : FontWeights.Normal;
         }
     }
 

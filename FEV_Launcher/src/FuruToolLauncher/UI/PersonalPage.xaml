@@ -2,14 +2,14 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel Margin="24,20">
+        <StackPanel Margin="20,18">
             <TextBlock Text="Thiết lập cá nhân" Style="{DynamicResource Title}" />
-            <Label Content="_Tab mặc định khi mở" Target="{Binding ElementName=TabBox}" Style="{DynamicResource Field}" />
-            <ComboBox x:Name="TabBox" DisplayMemberPath="Name" SelectedValuePath="Id" Width="260" HorizontalAlignment="Left"
+            <Label Content="_Tab mặc định khi mở" Target="{Binding ElementName=TabBox}" Style="{DynamicResource Field}" Margin="0" />
+            <ComboBox x:Name="TabBox" DisplayMemberPath="Name" SelectedValuePath="Id" Width="360" HorizontalAlignment="Left"
                       SelectionChanged="OnTabChanged" />
 
             <Label Content="_Phím tắt mở launcher" Target="{Binding ElementName=HotkeyBox}" Style="{DynamicResource Field}" />
-            <TextBox x:Name="HotkeyBox" Width="260" HorizontalAlignment="Left" IsReadOnly="True"
+            <TextBox x:Name="HotkeyBox" Width="360" HorizontalAlignment="Left" IsReadOnly="True"
                      InputMethod.IsInputMethodEnabled="False" PreviewKeyDown="OnHotkeyKeyDown" />
             <TextBlock x:Name="HotkeyMessage" Style="{DynamicResource Hint}" MinHeight="34" AutomationProperties.LiveSetting="Polite" />
 

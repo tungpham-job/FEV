@@ -19,6 +19,8 @@ internal static class AdminTests
         CopyTree(sample, source);
 
         PasswordTests();
+        Check("catalog without icon size uses 28", Read(source).Appearance is { IconSize: null } old && Appearance.From(old, Appearance.Default).IconSize == 28
+            && Appearance.From(new AppearanceDoc { IconSize = 999, TileHeight = 50 }, Appearance.Default).IconSize == 42);
         LoginTests(root, app, data);
         string password = PublishTests(root, app, source, data);
         ImportTests(root, app, source, data, password);
@@ -274,6 +276,12 @@ internal static class AdminTests
         Find<Slider>(look, "WidthSlider").Value = 160;
         Find<ColorEditor>(look, "BackgroundEditor").Choose("#E9EDF0");
         Check("own look applies at once", ((LauncherView)launcher.DataContext).ContentWidth == 3 * 160 + 16 && state.Look.BackgroundColor == "#E9EDF0");
+        Find<Slider>(look, "IconSlider").Value = 60;
+        Check("bigger icon makes the tile taller", state.Look is { IconSize: 60, TileHeight: 68 } && Find<Slider>(look, "HeightSlider").Value == 68
+            && ((LauncherView)launcher.DataContext).Tools[0].Icon.Width == 60);
+        Program.Save(launcher, Path.Combine(output, "bigicon.png"));
+        Find<Slider>(look, "HeightSlider").Value = 40;
+        Check("lower tile makes the icon smaller", state.Look is { IconSize: 32, TileHeight: 40 } && Find<Slider>(look, "IconSlider").Value == 32);
         Find<TextBox>(Find<ColorEditor>(look, "BackgroundEditor"), "HexBox").Text = "zzz";
         Find<ColorEditor>(look, "BackgroundEditor").CommitHex();
         Check("bad colour code is refused", state.Look.BackgroundColor == "#E9EDF0" && Find<TextBlock>(Find<ColorEditor>(look, "BackgroundEditor"), "ErrorText").Text.Length > 0);
@@ -331,8 +339,42 @@ internal static class AdminTests
         window.Show();
         Program.Save(launcher, Path.Combine(output, "preview.png"));
 
+        // Danh sách thả xuống và menu chuột phải, dựng ngoài màn hình
+        var list = new ComboBox { ItemsSource = new[] { "★ Yêu thích", "設計", "開発" }, SelectedIndex = 1, Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
+        var menu = new ContextMenu();
+        foreach (string text in new[] { "Mở", "Ghim vào yêu thích", "Sửa…", "Xóa…" }) menu.Items.Add(new MenuItem { Header = text });
+        menu.Items.Insert(2, new Separator());
+        var host = new Window { Width = 400, Height = 400, Background = System.Windows.Media.Brushes.White, FontFamily = window.FontFamily, FontSize = 14, Resources = window.Resources };
+        var panel = new StackPanel { Children = { list } };
+        host.Content = panel;
+        menu.Style = (Style)window.FindResource("Menu");
+        host.ShowActivated = false;
+        host.Opacity = 0;
+        host.Show();
+        var popup = (System.Windows.Controls.Primitives.Popup)list.Template.FindName("PART_Popup", list);
+        var drop = (Border)popup.Child;
+        popup.Child = null;
+        panel.Children.Add(drop);
+        var frame = new Border { Child = new Grid(), Height = 200 };
+        panel.Children.Add(frame);
+        host.UpdateLayout();
+        menu.Measure(new Size(400, 400));
+        menu.Arrange(new Rect(menu.DesiredSize));
+        menu.UpdateLayout();
+        var image = new System.Windows.Media.Imaging.RenderTargetBitmap((int)menu.ActualWidth, (int)menu.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        image.Render(menu);
+        frame.Child = new Image { Source = image, Stretch = System.Windows.Media.Stretch.None, HorizontalAlignment = HorizontalAlignment.Left };
+        Program.Save(host, Path.Combine(output, "popups.png"));
+        Check("windows and menu share one font", new[] { window.FontFamily, launcher.FontFamily, menu.FontFamily }.All(x => x.Source == "Arial, Meiryo UI, Yu Gothic UI"));
+        host.Close();
+        Check("menu and dropdown use the shared style", menu.ActualHeight > 150 && drop.CornerRadius.TopLeft == 6);
+
         window.Navigate(SettingsPage.Tabs);
         Program.Save(window, Path.Combine(output, "tabs.png"));
+        window.Show();
+        window.Navigate(SettingsPage.About);
+        Check("about page hides the login part for admins", Find<ScrollViewer>((FrameworkElement)window.CurrentPage!, "LoginArea").Visibility == Visibility.Collapsed);
+        Program.Save(window, Path.Combine(output, "aboutadmin.png"));
         window.Show();
         window.Navigate(SettingsPage.System);
         Program.Save(window, Path.Combine(output, "system.png"));
@@ -340,6 +382,10 @@ internal static class AdminTests
 
         window.Navigate(SettingsPage.Appearance);
         Find<Slider>((AppearancePage)window.CurrentPage!, "FontSlider").Value = 18;
+        Program.Save(window, Path.Combine(output, "lookadmin.png"));
+        window.Show();
+        double hidden = ((ScrollViewer)((AppearancePage)window.CurrentPage!).Content).ScrollableHeight;
+        Check($"appearance page fits without scrolling (hidden {hidden:0}, window {window.ActualHeight:0})", hidden == 0 || window.ActualHeight < 820);
         Check("admin edits the company look, not the own one", settings.Appearance is null && state.Session.Changes().Contains("Đổi giao diện mặc định toàn công ty"));
 
         // Popup icon
@@ -362,7 +408,11 @@ internal static class AdminTests
         Program.Save(publish, Path.Combine(output, "publish.png"));
         Program.Save(new ConfirmDialog("Xóa tool?", "文字コード表 sẽ bị gỡ khỏi danh mục khi bạn phát hành.", "Xóa khỏi nháp", true, "Xóa cả thư mục CharMap (1 file)", true), Path.Combine(output, "confirm.png"));
 
-        state.Logout();
+        Program.Save(ConfirmDialog.CreateMessage("Không tìm thấy file", "Tool chưa có trên máy này. Hãy chạy FDIS-Update để đồng bộ."), Path.Combine(output, "message.png"));
+
+        window.Navigate(SettingsPage.About);
+        Click(Find<Button>(window, "LogoutButton"));
+        Check("login part is back after logout", window.CurrentPage is AboutPage about && Find<ScrollViewer>(about, "LoginArea").Visibility == Visibility.Visible);
         Check("logout hides the admin pages", nav.Items.Count == 3 && !state.IsAdmin && state.Look.FontSize == 18);
         Check("folder without a catalog is refused", ErrorOf(() => state.ChangeAppFolder(root)) is not null && state.Store.AppFolder == app);
 

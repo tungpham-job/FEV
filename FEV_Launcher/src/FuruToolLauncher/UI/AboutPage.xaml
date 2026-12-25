@@ -1,12 +1,17 @@
 <UserControl x:Class="FuruToolLauncher.UI.AboutPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <DockPanel Margin="24,20">
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
-            <Image x:Name="Logo" Width="40" Height="40" Margin="0,0,12,0" VerticalAlignment="Center" />
-            <TextBlock x:Name="VersionText" LineHeight="20" />
-        </StackPanel>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <DockPanel Margin="20,18">
+        <Border DockPanel.Dock="Bottom" Padding="0,18,0,0">
+            <StackPanel Orientation="Horizontal">
+                <Image x:Name="Logo" Width="48" Height="48" Margin="0,0,14,0" VerticalAlignment="Center" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="FURU Tool Launcher" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock x:Name="VersionText" LineHeight="21" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        <ScrollViewer x:Name="LoginArea" VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel>
                 <TextBlock x:Name="Heading" Text="Đăng nhập Admin" Style="{DynamicResource Title}" />
                 <TextBlock x:Name="StatusText" TextWrapping="Wrap" Margin="0,0,0,12" />
@@ -20,7 +25,6 @@
                     <Button x:Name="SubmitButton" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnSubmit" />
                 </StackPanel>
                 <Button x:Name="SourceButton" Content="Chọn thư mục nguồn…" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnPickSource" />
-                <Button x:Name="LogoutButton" Content="Đăng xuất" HorizontalAlignment="Left" Click="OnLogout" />
                 <TextBlock x:Name="ErrorText" Style="{DynamicResource Error}" AutomationProperties.LiveSetting="Assertive" />
             </StackPanel>
         </ScrollViewer>
