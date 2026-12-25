@@ -56,6 +56,9 @@ public sealed partial class Catalog
     /// <summary>Thư mục riêng của launcher trong thư mục ứng dụng; tool không được nằm ở đây.</summary>
     public const string LauncherFolder = "_launcher";
 
+    /// <summary>ID của tab ★; ký tự $ để không trùng với ID tab trong danh mục. Tool thuộc tab này chỉ có trong nhóm mặc định.</summary>
+    public const string FavoritesTabId = "$favorites";
+
     private static readonly string[] ToolExtensions =
         [".exe", ".bat", ".cmd", ".com", ".ps1", ".msi", ".msc", ".scr", ".hta", ".html", ".htm", ".lnk", ".url"];
 
@@ -69,6 +72,8 @@ public sealed partial class Catalog
     public Appearance Appearance { get; private init; } = Appearance.Default;
     public IReadOnlyList<CatalogTab> Tabs { get; private init; } = [];
     public IReadOnlyList<CatalogTool> Tools { get; init; } = [];
+    /// <summary>Nhóm mặc định: hiện đầu tab ★ của mọi nhân viên, chỉ admin sửa được.</summary>
+    public IReadOnlyList<CatalogTool> DefaultTools { get; private init; } = [];
     public IReadOnlyList<string> Warnings { get; private init; } = [];
     public int Revision => Doc.Revision;
 
@@ -98,7 +103,7 @@ public sealed partial class Catalog
             string label = $"{tool?.Id} {tool?.Name}";
             if (string.IsNullOrWhiteSpace(tool?.Id) || string.IsNullOrWhiteSpace(tool.Name))
                 warnings.Add($"Bỏ qua tool thiếu ID hoặc tên: {label}");
-            else if (tabs.All(t => t.Id != tool.TabId))
+            else if (tool.TabId != FavoritesTabId && tabs.All(t => t.Id != tool.TabId))
                 warnings.Add($"Bỏ qua tool thuộc tab không tồn tại: {label}");
             else if (ResolveToolPath(appFolder, tool.Path) is not { } fullPath)
                 warnings.Add($"Bỏ qua tool có đường dẫn không hợp lệ: {label} ({tool.Path})");
@@ -115,8 +120,17 @@ public sealed partial class Catalog
             Appearance = Appearance.From(doc.Appearance, Appearance.Default),
             Tabs = tabs,
             Tools = tools,
+            DefaultTools = [.. DefaultGroupIds(doc).Select(id => tools.FirstOrDefault(t => t.Id == id)).OfType<CatalogTool>()],
             Warnings = warnings,
         };
+    }
+
+    /// <summary>ID các tool của nhóm mặc định, bỏ ID trùng hoặc không còn tool. Tool chỉ thuộc nhóm này luôn có mặt.</summary>
+    public static IReadOnlyList<string> DefaultGroupIds(CatalogDoc doc)
+    {
+        ToolDoc[] tools = [.. (doc.Tools ?? []).OfType<ToolDoc>()];
+        return [.. (doc.DefaultGroup ?? []).Where(id => tools.Any(t => t.Id == id))
+            .Concat(tools.Where(t => t.TabId == FavoritesTabId).Select(t => t.Id)).OfType<string>().Distinct()];
     }
 
     public static bool IsToolFile(string path) => ToolExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);

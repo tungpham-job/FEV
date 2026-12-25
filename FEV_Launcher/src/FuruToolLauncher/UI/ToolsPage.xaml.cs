@@ -50,7 +50,7 @@ public partial class ToolsPage : UserControl, IRefreshable
     }
 
     private static ToolDoc[] ToolsOf(AdminSession session, string tabId) =>
-        [.. session.Tools.Where(t => tabId == OrphanId ? session.Tabs.All(tab => tab.Id != t.TabId) : t.TabId == tabId)];
+        [.. session.Tools.Where(t => tabId == OrphanId ? t.TabId != Catalog.FavoritesTabId && session.Tabs.All(tab => tab.Id != t.TabId) : t.TabId == tabId)];
 
     private void ShowTab(AdminSession session)
     {
@@ -60,13 +60,19 @@ public partial class ToolsPage : UserControl, IRefreshable
         TabEditButton.IsEnabled = index >= 0;
         TabDeleteButton.IsEnabled = index >= 0 && session.CanDeleteTab(_tabId);
 
-        Dictionary<string, CatalogTool> valid = _state.Catalog!.Tools.ToDictionary(t => t.Id);
-        IReadOnlyList<string> icons = _state.IconFolders;
         ToolDoc[] tools = ToolsOf(session, _tabId);
-        ToolList.ItemsSource = tools.Select((t, i) => new AdminRow(t.Id!, t.Name ?? "", t.Path ?? "",
-            valid.TryGetValue(t.Id!, out CatalogTool? tool) ? ToolIcon.Create(tool, icons) : ToolIcon.CreateBuiltin(IconLibrary.Get(null), null),
-            index >= 0 && i > 0, index >= 0 && i < tools.Length - 1)).ToArray();
+        ToolList.ItemsSource = CreateRows(_state, tools, t => t.Path ?? "", canMove: index >= 0);
         EmptyText.Text = index < 0 ? "Nhân viên không thấy các tool này. Bấm Sửa để chọn tab cho tool." : tools.Length == 0 ? "Tab này chưa có tool." : "";
+    }
+
+    /// <param name="describe">Dòng phụ bên dưới tên tool.</param>
+    internal static AdminRow[] CreateRows(LauncherState state, IReadOnlyList<ToolDoc> tools, Func<ToolDoc, string> describe, bool canMove = true)
+    {
+        Dictionary<string, CatalogTool> valid = state.Catalog!.Tools.ToDictionary(t => t.Id);
+        IReadOnlyList<string> icons = state.IconFolders;
+        return [.. tools.Select((t, i) => new AdminRow(t.Id!, t.Name ?? "", describe(t),
+            valid.TryGetValue(t.Id!, out CatalogTool? tool) ? ToolIcon.Create(tool, icons) : ToolIcon.CreateBuiltin(IconLibrary.Get(null), null),
+            canMove && i > 0, canMove && i < tools.Count - 1))];
     }
 
     #region Tab
@@ -156,22 +162,25 @@ public partial class ToolsPage : UserControl, IRefreshable
         if (Dialogs.Run(this, () => _state.Session?.MoveTool(id, delta))) _state.NotifyChanged();
     }
 
-    public async void Delete(string id)
+    public void Delete(string id) => Delete(this, _state, id);
+
+    /// <summary>Hỏi rồi xóa hẳn tool khỏi bản nháp.</summary>
+    internal static async void Delete(DependencyObject owner, LauncherState state, string id)
     {
-        if (_state.Session is not { } session || session.FindTool(id) is not { } tool) return;
-        _state.FlushSave();
+        if (state.Session is not { } session || session.FindTool(id) is not { } tool) return;
+        state.FlushSave();
         string body = $"{tool.Name} sẽ bị gỡ khỏi danh mục khi bạn phát hành.";
         string? option = null;
         if (session.DeleteTarget(tool) is { } target)
         {
             string size = target.IsFolder ? await Task.Run(() => Describe(Path.Combine(session.SourceFolder, target.Path))) : "";
-            if (_state.Session != session) return;
+            if (state.Session != session) return;
             option = target.IsFolder ? $"Xóa cả thư mục {target.Path}{size}" : $"Xóa cả file {target.Path}";
             body += "\n\nNếu xóa file ở thư mục nguồn, file trên máy nhân viên cũng bị xóa ở lần đồng bộ tiếp theo. Một bản sao được giữ trên máy này.";
         }
         // Tool có sẵn từ trước có thể còn được dùng ngoài launcher, nên mặc định giữ file
-        (bool ok, bool deleteFiles) = ConfirmDialog.AskWithOption(Window.GetWindow(this)!, "Xóa tool?", body, "Xóa khỏi nháp", option, tool.Managed == true);
-        if (ok && Dialogs.Run(this, () => session.DeleteTool(id, deleteFiles))) _state.NotifyChanged();
+        (bool ok, bool deleteFiles) = ConfirmDialog.AskWithOption(Window.GetWindow(owner)!, "Xóa tool?", body, "Xóa khỏi nháp", option, tool.Managed == true);
+        if (ok && Dialogs.Run(owner, () => session.DeleteTool(id, deleteFiles))) state.NotifyChanged();
     }
 
     private static string Describe(string folder)

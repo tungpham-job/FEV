@@ -172,6 +172,7 @@ public sealed class AdminSession
         foreach (ToolDoc tool in doc.Tools.OfType<ToolDoc>()) if (string.IsNullOrWhiteSpace(tool.Id)) tool.Id = NewId();
         for (int i = 0; i < doc.Tabs.Count; i++) doc.Tabs[i]!.Order = i + 1;
         for (int i = 0; i < doc.Tools.Count; i++) doc.Tools[i]!.Order = i + 1;
+        doc.DefaultGroup = [.. Catalog.DefaultGroupIds(doc)];
         return doc;
     }
 
@@ -180,6 +181,9 @@ public sealed class AdminSession
     public IReadOnlyList<TabDoc> Tabs => [.. Draft.Tabs!.OfType<TabDoc>()];
     public IReadOnlyList<ToolDoc> Tools => [.. Draft.Tools!.OfType<ToolDoc>()];
     public ToolDoc? FindTool(string id) => Tools.FirstOrDefault(t => t.Id == id);
+
+    /// <summary>Tool của nhóm mặc định trong tab ★, theo thứ tự hiện.</summary>
+    public IReadOnlyList<ToolDoc> DefaultTools => [.. Catalog.DefaultGroupIds(Draft).Select(id => FindTool(id)!)];
 
     /// <summary>Danh mục nháp để xem trước; file mới lấy từ bản nháp.</summary>
     public Catalog Preview() => Catalog.FromDoc(Draft, AppFolder, path =>
@@ -203,6 +207,7 @@ public sealed class AdminSession
 
         string[] Common(ToolDoc[] a, ToolDoc[] b) => [.. a.Where(t => b.Any(x => x.Id == t.Id)).Select(t => t.Id!)];
         if (!Common(oldTools, newTools).SequenceEqual(Common(newTools, oldTools))) changes.Add("Đổi thứ tự tool");
+        if (!Catalog.DefaultGroupIds(from).SequenceEqual(Catalog.DefaultGroupIds(to))) changes.Add("Đổi nhóm mặc định của tab ★");
         if (Json(from.Tabs) != Json(to.Tabs)) changes.Add("Đổi danh sách tab");
         if (Appearance.From(from.Appearance, Appearance.Default) != Appearance.From(to.Appearance, Appearance.Default))
             changes.Add("Đổi giao diện mặc định toàn công ty");
@@ -289,6 +294,33 @@ public sealed class AdminSession
         Save();
     }
 
+    /// <summary>Thêm tool đã có trong danh mục vào cuối nhóm mặc định; tool vẫn ở tab của nó.</summary>
+    public void AddToDefaultGroup(IEnumerable<string> ids)
+    {
+        CheckOpen();
+        Draft.DefaultGroup = [.. Catalog.DefaultGroupIds(Draft).Union(ids)];
+        Save();
+    }
+
+    /// <summary>Gỡ khỏi nhóm mặc định. Tool chỉ có trong nhóm này thì phải xóa hẳn bằng <see cref="DeleteTool"/>.</summary>
+    public void RemoveFromDefaultGroup(string id)
+    {
+        CheckOpen();
+        Draft.DefaultGroup = [.. Catalog.DefaultGroupIds(Draft).Where(i => i != id)];
+        Save();
+    }
+
+    public void MoveInDefaultGroup(string id, int delta)
+    {
+        CheckOpen();
+        List<string?> ids = [.. Catalog.DefaultGroupIds(Draft)];
+        int i = ids.IndexOf(id), j = i + delta;
+        if (i < 0 || j < 0 || j >= ids.Count) return;
+        (ids[i], ids[j]) = (ids[j], ids[i]);
+        Draft.DefaultGroup = ids;
+        Save();
+    }
+
     #endregion
 
     #region Tool và file
@@ -350,13 +382,14 @@ public sealed class AdminSession
     /// <summary>Thêm hoặc sửa tool, chép file mới vào bản nháp. Có thể lâu, không gọi trên luồng giao diện.</summary>
     /// <param name="import">Null khi giữ nguyên file.</param>
     /// <param name="newIcon">Nội dung file icon mới; null khi giữ nguyên.</param>
-    public void SaveTool(ToolDoc tool, ToolImport? import, byte[]? newIcon, string iconExtension = ".png")
+    /// <param name="toDefaultGroup">Thêm cả vào nhóm mặc định của tab ★.</param>
+    public void SaveTool(ToolDoc tool, ToolImport? import, byte[]? newIcon, string iconExtension = ".png", bool toDefaultGroup = false)
     {
         CheckOpen();
         tool = tool.Clone();
         tool.Name = tool.Name?.Trim();
         if (string.IsNullOrEmpty(tool.Name)) throw new UserException("Hãy nhập tên hiển thị.");
-        if (Tabs.All(t => t.Id != tool.TabId)) throw new UserException("Hãy chọn tab.");
+        if (tool.TabId != Catalog.FavoritesTabId && Tabs.All(t => t.Id != tool.TabId)) throw new UserException("Hãy chọn tab.");
 
         if (import is not null)
         {
@@ -387,6 +420,7 @@ public sealed class AdminSession
         int index = Draft.Tools!.FindIndex(t => t!.Id == tool.Id);
         if (index < 0) Draft.Tools.Add(tool);
         else Draft.Tools[index] = tool;
+        if (toDefaultGroup) (Draft.DefaultGroup ??= []).Add(tool.Id);
         Save();
         RemoveUnusedIcons();
     }

@@ -24,6 +24,8 @@
         <TextBox x:Name="NameBox" MaxLength="60" />
         <Label Content="Tab" Target="{Binding ElementName=TabBox}" Style="{StaticResource Field}" />
         <ComboBox x:Name="TabBox" DisplayMemberPath="Name" SelectedValuePath="Id" />
+        <TextBlock x:Name="TabHint" Style="{StaticResource Hint}" Visibility="Collapsed"
+                   Text="Tool này có ở cả tab và nhóm mặc định. Sửa một lần là đổi ở cả hai nơi." />
 
         <Label Content="Icon" Style="{StaticResource Field}" />
         <RadioButton x:Name="BuiltinMode" GroupName="Icon" Content="Chọn trong danh sách có sẵn" Checked="OnIconMode" />

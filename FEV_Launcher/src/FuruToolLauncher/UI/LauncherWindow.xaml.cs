@@ -165,10 +165,32 @@ public partial class LauncherWindow : Window
 
     private void OnPinClick(object sender, RoutedEventArgs e)
     {
+        if (_state.Session is { } session)
+        {
+            PinToDefaultGroup(session, ToolOf(sender).Id);
+            return;
+        }
         _state.Settings.Favorites.Toggle(ToolOf(sender).Id);
         bool saved = _state.Settings.Save();
         _state.NotifyChanged();
         if (!saved) ShowError("Không lưu được", "Tool yêu thích chưa được lưu. Thay đổi chỉ có hiệu lực đến khi thoát launcher.");
+    }
+
+    private void PinToDefaultGroup(AdminSession session, string id)
+    {
+        string? error = null;
+        try
+        {
+            if (session.DefaultTools.Any(t => t.Id == id)) session.RemoveFromDefaultGroup(id);
+            else session.AddToDefaultGroup([id]);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Write("Không lưu được bản nháp", ex);
+            error = ex.Message;
+        }
+        _state.NotifyChanged();
+        if (error is not null) ShowError("Không lưu được bản nháp", error);
     }
 
     private async void OnToolClick(object sender, RoutedEventArgs e)

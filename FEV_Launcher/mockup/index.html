@@ -193,6 +193,7 @@ input[type=search]{border:1px solid #8d98a2;border-radius:4px;padding:6px 9px;wi
       <li><b>Yêu thích:</b> bấm phải vào một tool, chọn Ghim, rồi xem tab ★. Ở Thiết lập, trang Cá nhân, chia tool yêu thích thành nhóm và thêm tool từ ổ C của máy.</li>
       <li><b>Phím tắt:</b> đổi ở trang Cá nhân. Trong demo, Ctrl+Shift+F12 được coi là đã bị ứng dụng khác chiếm.</li>
       <li><b>Admin:</b> chuyển sang Máy admin, vào trang Giới thiệu, đăng nhập bằng mật khẩu <b>demo</b>.</li>
+      <li><b>Nhóm mặc định:</b> sau khi đăng nhập admin, vào trang Cá nhân để chỉnh nhóm Mặc định, hiện ở đầu tab ★ của mọi nhân viên. Phát hành xong, xem lại ở Máy nhân viên.</li>
       <li><b>Giao diện:</b> đổi giao diện mặc định của công ty và xem launcher đổi ngay. Người đã tự chỉnh giao diện sẽ giữ bản của mình.</li>
       <li><b>Phát hành:</b> thêm, sửa hoặc xóa tool rồi bấm Phát hành.</li>
       <li><b>Nhận thay đổi:</b> chuyển sang Máy nhân viên, vào trang Giới thiệu, bấm Check for Update rồi chọn Đồng ý. Hoặc chạy F-DIS UPDATE trên màn hình, hoặc khởi động lại máy.</li>
@@ -256,6 +257,8 @@ const EYE='<i class="gl" aria-hidden="true">&#xEF3C;</i>';
 const LOGO=svg('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17h6M17 14v6"/>');
 const GEAR='<i class="gl" aria-hidden="true">&#xE713;</i>';
 
+/* Tool chỉ có trong nhóm mặc định thì thuộc "tab" này, không hiện ở trang Tools */
+const DEF="$fav";
 const T=(id,name,tab,path,ic)=>({id,name,tab,path,icon:builtin(...ICONS[ic])});
 const SEED={revision:12,startup:true,pw:"demo",
  look:{cols:3,w:200,h:48,bg:"#1F2937",op:85,fs:14,ic:28,bop:100},
@@ -266,20 +269,23 @@ const SEED={revision:12,startup:true,pw:"demo",
  T("t5","寸法チェック","design","DimCheck\\DimCheck.exe","ruler"),T("t6","筐体展開図の自動作成ツール（標準タイプ用）","design","BoxDev\\BoxDev.exe","box"),
  T("t7","図面フォルダ整理","design","Sort\\sort.bat","folder"),T("t8","ログ表示","dev","LogView\\LogView.exe","list"),
  T("t9","DBバックアップ","dev","Backup\\backup.bat","db"),T("t10","Đổi tên file hàng loạt","dev","Rename\\Rename.exe","swap"),
- T("t11","開発環境セットアップ","dev","Setup\\setup.bat","term")]};
+ T("t11","開発環境セットアップ","dev","Setup\\setup.bat","term"),{...T("f1","F-DIS UPDATE",DEF,"F-DIS UPDATE\\F-DIS UPDATE.lnk","swap"),icon:builtin("Đồng bộ","#0B5C99")}],
+ fav:["f1","t1","t4"]};
 /* File mẫu để admin thêm: đường dẫn, số file trong thư mục, dung lượng */
 const SAMPLE_FILES=[["C:\\Work\\Quote\\Quote.exe",12,"3.4"],["C:\\Work\\Shukei\\集計.bat",3,"0.1"],["C:\\Work\\Nyuryoku\\入力支援.hta",5,"0.2"],["C:\\Work\\CableCalc\\CableCalc.exe",28,"9.7"],["C:\\Work\\Manual\\使い方.html",16,"2.8"],["C:\\Users\\Public\\Desktop\\F-DIS UPDATE.lnk",1,"0.0"],["C:\\Work\\Script\\整理.ps1",2,"0.1"],["C:\\Work\\Setup\\CadPlugin.msi",1,"6.3"],["C:\\Work\\社内ポータル.url",1,"0.0","https://portal.example/"]].map(([p,n,mb,web])=>({p,n,mb,web}));
 /* File mẫu trên máy cá nhân; file ở ổ D để thử báo lỗi */
 const PC_FILES=["C:\\Program Files\\Notepad++\\notepad++.exe","C:\\Users\\Public\\Desktop\\F-DIS Bricscad UPDATE.lnk","C:\\Work\\backup.bat","C:\\Work\\huong-dan.html","C:\\Work\\clean.ps1","C:\\Work\\portal.url","D:\\Tools\\viewer.exe"];
-const VER="1.9.1";
+const VER="1.10.0";
 let next=false; /* xem trước phần bước 5 chưa có ở bản đang chạy */
-const mach=()=>({dir:DIR,src:SRC,upd:"",saved:false,del:[],local:clone(SEED),user:{tab:"design",hotkey:"Ctrl+Space",groups:[{id:"g1",name:"Chung",tools:[{id:"t1"}]}]},on:true,open:false,view:"design",admin:false,draft:null,base:null,missing:[],offline:false,news:[],ver:VER,settings:false,page:"me"});
+const mach=()=>({dir:DIR,src:SRC,upd:"",saved:false,del:[],local:clone(SEED),user:{tab:"design",hotkey:"Ctrl+Space",groups:[{id:"g1",name:"Chung",tools:[{id:"t2"},{id:"t5"}]},{id:"g2",name:"Của tôi",tools:[{id:"own1",name:"notepad++",path:"C:\\Program Files\\Notepad++\\notepad++.exe",icon:"exe:notepad++.exe"}]}]},on:true,open:false,view:"design",admin:false,draft:null,base:null,missing:[],offline:false,news:[],ver:VER,settings:false,page:"me"});
 let S,edit=null,seq=100,toastT,modalOk=null;
 const fresh=()=>{S={source:clone(SEED),cur:"staff",ver:VER,m:{staff:mach(),admin:mach()}}};
 const M=()=>S.m[S.cur], cat=()=>M().admin?M().draft:M().local;
 /* Tool yêu thích: tool công ty chỉ lưu id, tool cá nhân có path và icon riêng */
 const favItem=id=>M().user.groups.flatMap(g=>g.tools).find(t=>t.id===id), isOwn=id=>!!favItem(id)?.path;
-const favTools=g=>g.tools.map(x=>x.path?x:cat().tools.find(t=>t.id===x.id)).filter(Boolean);
+/* Tool đã có ở nhóm mặc định thì không hiện lặp lại ở nhóm cá nhân */
+const favTools=g=>g.tools.map(x=>x.path?x:cat().tools.find(t=>t.id===x.id&&!inDef(t.id))).filter(Boolean);
+const inDef=id=>cat().fav.includes(id), defTools=()=>cat().fav.map(id=>cat().tools.find(t=>t.id===id)).filter(Boolean);
 const curGroup=()=>{const m=M();return m.user.groups.find(g=>g.id===m.grp)||m.user.groups[0]};
 /* Admin sửa mặc định công ty (nháp); người dùng sửa bản riêng, lưu ngay */
 const look=()=>{const m=M();return m.admin?m.draft.look:m.user.look||m.local.look};
@@ -290,6 +296,7 @@ const diff=()=>{const m=M(),a=m.base,b=m.draft,o=[];if(!m.admin)return o;
  for(const t of a.tools)if(!b.tools.some(x=>x.id===t.id))o.push("Xóa tool: "+t.name);
  const ids=(x,y)=>x.tools.filter(t=>y.tools.some(z=>z.id===t.id)).map(t=>t.id);
  if(!same(ids(a,b),ids(b,a)))o.push("Đổi thứ tự tool");
+ if(!same(a.fav,b.fav))o.push("Đổi nhóm mặc định của tab ★");
  if(!same(a.tabs,b.tabs))o.push("Đổi danh sách tab");
  if(!same(a.look,b.look))o.push("Đổi giao diện mặc định toàn công ty");
  if(a.startup!==b.startup)o.push(b.startup?"Bật chạy cùng Windows":"Tắt chạy cùng Windows");
@@ -303,14 +310,14 @@ function drawLauncher(focus){
  el.hidden=!(m.on&&m.open);$("#tray").classList.toggle("on",m.open);
  if(el.hidden)return;
  if(m.view!=="fav"&&!c.tabs.some(t=>t.id===m.view))m.view=c.tabs[0].id;
- const parts=(m.view==="fav"?m.user.groups.map(g=>[g.name,favTools(g)]):[["",c.tools.filter(t=>t.tab===m.view)]]).filter(p=>p[1].length);
+ const parts=(m.view==="fav"?[["",defTools()],...(m.admin?[]:m.user.groups.map(g=>[g.name,favTools(g)]))]:[["",c.tools.filter(t=>t.tab===m.view)]]).filter(p=>p[1].length);
  const tile=t=>`<button class="tile ${m.missing.includes(t.id)?"miss":""}" style="height:${L.h}px" data-a="run" data-v="${t.id}">${icon(t.icon)}<span class="nm">${esc(t.name)}</span></button>`;
  const fg=fgFor(L.bg),top=$("#grid")?.scrollTop||0;
  el.style.cssText=`--fg:${fg};--solid:${L.bg};--fs:${L.fs}px;--is:${L.ic}px;--tile:color-mix(in srgb,color-mix(in srgb,${L.bg} 86%,${fg}) ${L.bop}%,transparent);--bg:color-mix(in srgb,${L.bg} ${L.op}%,transparent);width:${L.cols*L.w+(L.cols-1)*8+20}px`;
  el.innerHTML=`<div id="lhead"><div id="ltabs" role="tablist">${[{id:"fav",name:"★"},...c.tabs].map(t=>`<button role="tab" data-a="view" data-v="${t.id}" aria-selected="${t.id===m.view}" ${t.id==="fav"?'aria-label="Yêu thích"':""}>${esc(t.name)}</button>`).join("")}</div>
  <button id="lgear" data-a="openSettings" aria-label="Thiết lập" title="Thiết lập">${GEAR}</button></div>
  ${m.news.length?`<div id="lnew" role="status"><div><b>Có bản mới: ${esc(m.news.join(", "))}.</b><br>Hãy đóng các tool đang mở rồi chạy FDIS-Update.</div><button class="b p" data-a="fdis">Chạy FDIS-Update</button></div>`:""}
- <div id="grid" style="grid-template-columns:repeat(${L.cols},minmax(0,1fr))">${parts.map(([n,l])=>(parts.length>1?`<div class="gh">${esc(n)}</div>`:"")+l.map(tile).join("")).join("")||`<div class="empty">${m.view==="fav"?"Chưa có tool yêu thích. Bấm phải vào một tool để ghim,<br>hoặc thêm tool của bạn ở Thiết lập, trang Cá nhân.":"Tab này chưa có tool."}</div>`}</div>
+ <div id="grid" style="grid-template-columns:repeat(${L.cols},minmax(0,1fr))">${parts.map(([n,l])=>(parts.length>1&&n?`<div class="gh">${esc(n)}</div>`:"")+l.map(tile).join("")).join("")||`<div class="empty">${m.view==="fav"?"Chưa có tool yêu thích. Bấm phải vào một tool để ghim,<br>hoặc thêm tool của bạn ở Thiết lập, trang Cá nhân.":"Tab này chưa có tool."}</div>`}</div>
  ${m.admin?`<div id="lnote">Đang xem trước bản nháp của admin</div>`:""}`;
  $("#grid").scrollTop=top;
  if(focus)$("#grid .tile")?.focus({preventScroll:true});
@@ -330,13 +337,16 @@ function drawFoot(){const n=diff().length,f=$("#sfoot");f.hidden=!M().admin;
 const SAVED="Đã lưu. Thiết lập chỉ áp dụng cho tài khoản Windows của bạn.";
 const markSaved=()=>{M().saved=true;$("#savemsg").textContent=SAVED};
 const PAGES={
- me(){const m=M(),c=cat(),G=m.user.groups,g=curGroup(),gi=G.indexOf(g),l=favTools(g);return `<h2>Thiết lập cá nhân</h2>
+ me(){const m=M(),c=cat(),D=m.admin&&defTools(),G=m.user.groups,g=curGroup(),gi=G.indexOf(g),l=favTools(g);return `<h2>Thiết lập cá nhân</h2>
  <div class="two"><div class="f"><label for="deftab">Tab mặc định khi mở</label><select id="deftab" data-c="deftab">${[{id:"fav",name:"★ Yêu thích"},...c.tabs].map(t=>`<option value="${t.id}" ${t.id===m.user.tab?"selected":""}>${esc(t.name)}</option>`).join("")}</select><div class="h" id="savemsg">${m.saved?SAVED:"Thiết lập được lưu ngay, chỉ áp dụng cho tài khoản Windows của bạn."}</div></div>
  <div class="f"><label for="hk">Phím tắt mở launcher</label><input type="text" id="hk" readonly value="${esc(m.user.hotkey)}"><div id="hkmsg" class="h">Bấm vào ô rồi nhấn tổ hợp phím mới, ví dụ Ctrl+Alt+L.</div></div></div>
- <div class="fav hd"><h2>Giao diện yêu thích</h2><button class="b tx" data-a="addOwn">＋ Thêm tool</button></div>
+ ${D?`<div class="fav hd"><h2>Giao diện yêu thích</h2><button class="b tx" data-a="addDef">＋ Thêm tool</button></div>
+ <div class="cols"><div class="tl"><button class="tb" aria-pressed="true"><span>Mặc định</span><small>${D.length}</small></button><div class="h" style="padding:0 2px">Hiện ở đầu tab ★ của mọi nhân viên, không có tiêu đề. Có hiệu lực sau khi phát hành.</div></div>
+ <div class="tr">${D.map((t,i)=>{const s=t.tab===DEF?t.path:`Tool công ty (${c.tabs.find(x=>x.id===t.tab)?.name})`;return `<div class="li">${icon(t.icon)}<div class="t"><div>${esc(t.name)}</div><small>${esc(s)}</small></div>
+ <button class="b s" data-a="mvDef" data-v="${t.id}" data-d="-1" ${i?"":"disabled"} aria-label="Đưa lên: ${esc(t.name)}">↑</button><button class="b s" data-a="mvDef" data-v="${t.id}" data-d="1" ${i<D.length-1?"":"disabled"} aria-label="Đưa xuống: ${esc(t.name)}">↓</button><button class="b s" data-a="editDef" data-v="${t.id}">Sửa</button><button class="b s" data-a="delDef" data-v="${t.id}">Xóa</button></div>`}).join("")||`<div class="h">Nhóm mặc định chưa có tool nên không hiện trên launcher. Bấm ＋ Thêm tool.</div>`}</div></div>`:`<div class="fav hd"><h2>Giao diện yêu thích</h2><button class="b tx" data-a="addOwn">＋ Thêm tool</button></div>
  <div class="cols"><div class="tl">${G.map(x=>`<button class="tb" data-a="selGrp" data-v="${x.id}" aria-pressed="${x===g}" title="${esc(x.name)}"><span>${esc(x.name)}</span><small>${favTools(x).length}</small></button>`).join("")}<button class="b tx" data-a="addGrp">＋ Thêm nhóm</button><div class="row" style="gap:6px"><button class="b s" data-a="mvGrp" data-v="-1" ${gi?"":"disabled"} aria-label="Đưa nhóm lên">↑</button><button class="b s" data-a="mvGrp" data-v="1" ${gi<G.length-1?"":"disabled"} aria-label="Đưa nhóm xuống">↓</button><button class="b s" data-a="editGrp">Sửa</button><button class="b s" data-a="delGrp" title="Phải còn ít nhất một nhóm" ${G.length<2?"disabled":""}>Xóa</button></div></div>
  <div class="tr">${l.map((t,i)=>{const s=t.tab?`Tool công ty (${c.tabs.find(x=>x.id===t.tab)?.name})`:t.path;return `<div class="li">${icon(t.icon)}<div class="t"><div title="${esc(t.name)}">${esc(t.name)}</div><small title="${esc(s)}">${esc(s)}</small></div>
- <button class="b s" data-a="mvFav" data-v="${t.id}" data-d="-1" ${i?"":"disabled"} aria-label="Đưa lên: ${esc(t.name)}">↑</button><button class="b s" data-a="mvFav" data-v="${t.id}" data-d="1" ${i<l.length-1?"":"disabled"} aria-label="Đưa xuống: ${esc(t.name)}">↓</button><button class="b s" data-a="editOwn" data-v="${t.id}" aria-label="Sửa: ${esc(t.name)}">Sửa</button><button class="b s" data-a="delOwn" data-v="${t.id}" aria-label="Xóa: ${esc(t.name)}">Xóa</button></div>`}).join("")||'<div class="h">Nhóm này chưa có tool. Bấm ＋ Thêm tool, hoặc bấm phải vào một tool trên launcher để ghim.</div>'}</div></div>`},
+ <button class="b s" data-a="mvFav" data-v="${t.id}" data-d="-1" ${i?"":"disabled"} aria-label="Đưa lên: ${esc(t.name)}">↑</button><button class="b s" data-a="mvFav" data-v="${t.id}" data-d="1" ${i<l.length-1?"":"disabled"} aria-label="Đưa xuống: ${esc(t.name)}">↓</button><button class="b s" data-a="editOwn" data-v="${t.id}" aria-label="Sửa: ${esc(t.name)}">Sửa</button><button class="b s" data-a="delOwn" data-v="${t.id}" aria-label="Xóa: ${esc(t.name)}">Xóa</button></div>`}).join("")||'<div class="h">Nhóm này chưa có tool. Bấm ＋ Thêm tool, hoặc bấm phải vào một tool trên launcher để ghim.</div>'}</div></div>`}`},
  login(){const m=M();return `${m.admin?"":`<h2>Đăng nhập Admin</h2>${m.offline?`<p style="margin:0 0 12px;white-space:pre-line">Không kết nối được thư mục nguồn:\n${esc(m.src)}\n\nBạn vẫn đăng nhập và sửa bản nháp được, nhưng chưa phát hành được.</p>`:""}<form data-s="login"><label class="lb" for="pw">Mật khẩu</label><input type="password" id="pw" autocomplete="off" style="width:260px"><div style="margin-top:12px"><button class="b p">Đăng nhập</button></div>${m.offline?'<button type="button" class="b" data-a="pickSrc" style="margin-top:12px">Chọn thư mục nguồn…</button>':""}<div class="err" id="pwerr"></div></form>`}
  <div class="h" id="upd" role="status">${esc(m.upd)}</div><div id="about"><span class="ic" style="background:var(--ac)">${LOGO}</span><div><b>FURU Tool Launcher</b><br>Version ${m.ver}<br>Build 2026/12/25</div><button class="b" data-a="chkUpd" ${m.busy?"disabled":""}>Check for Update</button></div>`},
  tools(){const c=cat(),m=M(),sel=Math.max(0,c.tabs.findIndex(t=>t.id===m.ttab)),cur=c.tabs[sel],l=c.tools.filter(t=>t.tab===cur.id);return `<div class="hd"><h2>Tools</h2><button class="b tx" data-a="addTool">＋ Thêm tool</button></div><div class="cols"><div class="tl">${c.tabs.map((t,i)=>`<button class="tb" data-a="selTab" data-v="${t.id}" aria-pressed="${i===sel}"><span>${esc(t.name)}</span><small>${c.tools.filter(x=>x.tab===t.id).length}</small></button>`).join("")}<button class="b tx" data-a="addTab">＋ Thêm tab</button><div class="row" style="gap:6px"><button class="b s" data-a="mvTab" data-v="${cur.id}" data-d="-1" ${sel?"":"disabled"} aria-label="Đưa tab lên">↑</button><button class="b s" data-a="mvTab" data-v="${cur.id}" data-d="1" ${sel<c.tabs.length-1?"":"disabled"} aria-label="Đưa tab xuống">↓</button><button class="b s" data-a="editTab" data-v="${cur.id}">Sửa</button><button class="b s" data-a="delTab" data-v="${cur.id}" title="Chỉ xóa được tab không còn tool" ${l.length||c.tabs.length<2?"disabled":""}>Xóa</button></div></div><div class="tr">${l.map((t,i)=>`<div class="li">${icon(t.icon)}<div class="t"><div>${esc(t.name)}</div><small>${esc(t.path)}</small></div>
@@ -379,9 +389,9 @@ function findNews(m){return m.offline?[]:[m.ver!==S.ver&&"launcher "+S.ver,m.loc
 function checkNew(m){setTimeout(()=>{const n=next?findNews(m):[];if(same(n,m.news))return;m.news=n;if(M()===m&&m.open)drawLauncher($("#grid").contains(document.activeElement))},500)}
 function syncLocal(m){m.local=clone(S.source);m.missing=[];if(m.draft&&same(m.draft,m.base)){m.base=clone(S.source);m.draft=clone(S.source)}}
 function move(arr,i,j){[arr[i],arr[j]]=[arr[j],arr[i]]}
-const showTool=v=>{const m=M(),t=cat().tools.find(x=>x.id===v);m.settings=true;m.page="tools";m.ttab=t.tab;drawSettings()};
+const showTool=v=>{const m=M(),t=cat().tools.find(x=>x.id===v);m.settings=true;m.page=t.tab===DEF?"me":"tools";if(t.tab!==DEF)m.ttab=t.tab;drawSettings()};
 const needAdmin=f=>(...a)=>{if(M().admin)f(...a)};
-function changed(){if(M().page==="me")M().saved=true;drawLauncher();drawSettings()}
+function changed(){if(M().page==="me"&&!M().admin)M().saved=true;drawLauncher();drawSettings()}
 
 const curPath=()=>edit.picked?.p||edit.path||"", isExe=p=>/\.(exe|scr|lnk)$/i.test(p), exeIcon=p=>"exe:"+p.split("\\").pop();
 const bigIcon=k=>icon(k).replace('class="ic','class="ic big');
@@ -432,7 +442,7 @@ function toolForm(){const c=cat(),isNew=!c.tools.some(t=>t.id===edit.id);
  modal(`<form data-s="tool"><h2>${isNew?"Thêm tool":"Sửa tool"}</h2>
  <div class="f"><label for="tf">File tool</label><div class="fl"><input type="text" id="tf" readonly value="${esc(edit.path)}"><button type="button" class="b" data-a="toolFile">${isNew?"Chọn file…":"Thay file…"}</button></div><div id="imp"></div></div>
  <div class="f"><label for="tn">Tên hiển thị</label><input type="text" id="tn" value="${esc(edit.name)}" maxlength="60"></div>
- <div class="f"><label for="tt">Tab</label><select id="tt">${c.tabs.map(t=>`<option value="${t.id}" ${t.id===edit.tab?"selected":""}>${esc(t.name)}</option>`).join("")}</select></div>
+ <div class="f"><label for="tt">Tab</label><select id="tt">${(edit.def||edit.tab===DEF?[{id:DEF,name:"★ Chỉ ở nhóm mặc định"}]:[]).concat(c.tabs).map(t=>`<option value="${t.id}" ${t.id===edit.tab?"selected":""}>${esc(t.name)}</option>`).join("")}</select>${!isNew&&edit.tab!==DEF&&inDef(edit.id)?`<div class="h">Tool này có ở cả tab và nhóm mặc định. Sửa một lần là đổi ở cả hai nơi.</div>`:""}</div>
  <fieldset id="icsec"></fieldset>
  <div class="err" id="terr"></div><div class="act"><button type="button" class="b" data-a="closeModal">Hủy</button><button class="b p">Lưu vào nháp</button></div></form>`,null,540,isNew?"Thêm tool":"Sửa tool");$(isNew?"[data-a=toolFile]":"#tn").focus();drawIconSec()}
 /* Cho thấy sẽ chép gì; shortcut luôn chỉ chép riêng file */
@@ -519,7 +529,15 @@ const A={
  async pkEye(){if(!window.EyeDropper){$("#pkerr").textContent="Trình duyệt này không hỗ trợ lấy màu trên màn hình. Hãy dùng Edge hoặc Chrome.";return}
   const p=pk;try{const r=await new EyeDropper().open();if(pk===p){pk.c=r.sRGBHex.toUpperCase();pkPaint()}}catch(e){if(e.name!=="AbortError"&&pk===p)$("#pkerr").textContent="Không lấy được màu trên màn hình."}},
  delTool:needAdmin(v=>{showTool(v);const t=cat().tools.find(x=>x.id===v),dir=t.path.split("\\")[0];
-  confirmBox("Xóa tool?",`<p>${esc(t.name)} sẽ bị gỡ khỏi danh mục khi bạn phát hành.\n\nNếu xóa file ở thư mục nguồn, file trên máy nhân viên cũng bị xóa ở lần đồng bộ tiếp theo. Một bản sao được giữ trên máy này.</p><label><input type="checkbox" id="opt" ${t.managed?"checked":""}> Xóa cả thư mục ${esc(dir)} (${t.files||3} file)</label>`,"Xóa khỏi nháp",x=>{const c=cat();c.tools=c.tools.filter(y=>y.id!==v);if(x)M().del.push(dir);changed()})}),
+  confirmBox("Xóa tool?",`<p>${esc(t.name)} sẽ bị gỡ khỏi danh mục khi bạn phát hành.\n\nNếu xóa file ở thư mục nguồn, file trên máy nhân viên cũng bị xóa ở lần đồng bộ tiếp theo. Một bản sao được giữ trên máy này.</p><label><input type="checkbox" id="opt" ${t.managed?"checked":""}> Xóa cả thư mục ${esc(dir)} (${t.files||3} file)</label>`,"Xóa khỏi nháp",x=>{const c=cat();c.tools=c.tools.filter(y=>y.id!==v);c.fav=c.fav.filter(y=>y!==v);if(x)M().del.push(dir);changed()})}),
+ addDef:needAdmin(()=>{const c=cat();modal(`<form data-s="def"><h2>Thêm tool vào nhóm mặc định</h2><div class="lb">Chọn tool công ty đã có</div><div id="defl" style="border:1px solid #8d98a2;border-radius:4px;padding:8px 12px;max-height:270px;overflow:auto">${c.tabs.map(g=>`<div style="font-weight:600;margin:4px 0">${esc(g.name)}</div>${c.tools.filter(t=>t.tab===g.id).map(t=>`<label style="display:flex;align-items:center;gap:9px;padding:4px 0;${inDef(t.id)?"opacity:.5":""}"><input type="checkbox" value="${t.id}" ${inDef(t.id)?"checked disabled":""}>${icon(t.icon)}<span>${esc(t.name)}${inDef(t.id)?" (đã có)":""}</span></label>`).join("")}`).join("")}</div><div class="err" id="terr"></div>
+  <div class="act"><button type="button" class="b" data-a="newDef" style="margin-right:auto">Thêm file mới…</button><button type="button" class="b" data-a="closeModal">Hủy</button><button class="b p">Lưu vào nháp</button></div></form>`,null,540,"Thêm tool");$("#defl input:not(:disabled)")?.focus()}),
+ newDef:needAdmin(()=>{closeModal();edit={id:"n"+ ++seq,name:"",tab:DEF,def:true,path:"",icon:builtin(...ICONS.box)};toolForm()}),
+ mvDef:needAdmin((v,e)=>{const f=cat().fav=defTools().map(t=>t.id),i=f.indexOf(v),j=i+ +e.dataset.d;if(f[j])move(f,i,j);changed()}),
+ editDef:needAdmin(v=>{edit=clone(cat().tools.find(t=>t.id===v));toolForm()}),
+ delDef:needAdmin(v=>{const c=cat(),t=c.tools.find(x=>x.id===v);if(t.tab===DEF)return A.delTool(v);
+  confirmBox("Xóa tool?",`<p>${esc(t.name)} sẽ bị gỡ khỏi nhóm mặc định khi bạn phát hành. Tool vẫn còn ở tab ${esc(c.tabs.find(x=>x.id===t.tab)?.name)}.</p>`,"Xóa khỏi nháp",()=>{c.fav=c.fav.filter(x=>x!==v);changed()})}),
+ pinDef:needAdmin(v=>{const c=cat();c.fav=inDef(v)?c.fav.filter(x=>x!==v):[...c.fav,v];changed()}),
  mvTool:needAdmin((v,e)=>{const a=cat().tools,i=a.findIndex(t=>t.id===v),d=+e.dataset.d;let j=i+d;while(a[j]&&a[j].tab!==a[i].tab)j+=d;if(a[j])move(a,i,j);changed()}),
  chkUpd(){const m=M(),s=S,live=()=>s===S&&M()===m&&m.settings&&m.page==="login",say=x=>{m.upd=x;if(live())drawSettings()};m.busy=true;say("Đang kiểm tra…");
   setTimeout(()=>{m.busy=false;const n=findNews(m).join(", ");say(m.offline?"Không kết nối được thư mục nguồn nên chưa kiểm tra được.":n?`Có bản mới: ${n}.`:"Bạn đang dùng phiên bản mới nhất");
@@ -547,12 +565,13 @@ const F={
   else{const n=$("#on").value.trim();if(!edit.path)return err("Hãy chọn file tool.");if(!n)return err("Hãy nhập tên hiển thị.");it={id:edit.id||"own"+ ++seq,name:n,path:edit.path,icon:ownIcon()}}
   const i=to.tools.findIndex(t=>t.id===it.id);if(i>=0)to.tools[i]=it;else{G.forEach(g=>g.tools=g.tools.filter(t=>t.id!==it.id));to.tools.push(it)}
   M().grp=to.id;closeModal();changed()},
+ def(){const ids=[...document.querySelectorAll("#defl input:checked:not(:disabled)")].map(x=>x.value);if(!ids.length){$("#terr").textContent="Hãy chọn ít nhất một tool.";return}cat().fav.push(...ids);closeModal();changed()},
  login(){const m=M(),v=$("#pw").value;if(v!==m.local.pw){$("#pwerr").textContent=v?"Mật khẩu không đúng.":"Hãy nhập mật khẩu.";$("#pw").select();return}
   if(!m.draft||same(m.draft,m.base))loadSrc();m.admin=true;m.page="tools";draw()},
  pw(){const a=$("#p1").value,b=$("#p2").value;if(a.length<8||a!==b){$("#p-err").textContent=a!==b?"Hai mật khẩu không giống nhau.":"Mật khẩu cần ít nhất 8 ký tự.";return}cat().pw=a;drawSettings();$("#pwh").textContent="Đã đổi mật khẩu trong bản nháp. Mật khẩu mới có hiệu lực sau khi phát hành."},
  tool(){const c=cat(),f=edit.picked?target(edit.picked):"",n=$("#tn").value.trim();if(!f&&!edit.path){$("#terr").textContent="Hãy chọn file tool.";return}if(!n){$("#terr").textContent="Hãy nhập tên hiển thị.";return}
   if(edit.mode==="file"&&!edit.fi){$("#terr").textContent="Hãy chọn file icon .ico hoặc .png.";return}
-  const t={id:edit.id,name:n,tab:$("#tt").value,path:f||edit.path,icon:edit.mode==="file"?edit.fi:edit.mode==="exe"?exeIcon(f||edit.path):edit.li};if(f||edit.managed)t.managed=true;if(f)t.files=edit.whole?edit.picked.n:1;else if(edit.files)t.files=edit.files;const i=c.tools.findIndex(x=>x.id===t.id);i<0?c.tools.push(t):c.tools[i]=t;M().ttab=t.tab;closeModal();changed()},
+  const t={id:edit.id,name:n,tab:$("#tt").value,path:f||edit.path,icon:edit.mode==="file"?edit.fi:edit.mode==="exe"?exeIcon(f||edit.path):edit.li};if(f||edit.managed)t.managed=true;if(f)t.files=edit.whole?edit.picked.n:1;else if(edit.files)t.files=edit.files;const i=c.tools.findIndex(x=>x.id===t.id);i<0?c.tools.push(t):c.tools[i]=t;if(edit.def)c.fav.push(t.id);if(t.tab!==DEF)M().ttab=t.tab;closeModal();changed()},
  tab(){const c=cat(),n=$("#tabn").value.trim(),id=edit.tab;if(!n||c.tabs.some(t=>t.name===n&&t.id!==id)){$("#terr").textContent=n?"Đã có tab trùng tên.":"Hãy nhập tên tab.";return}
   if(id)c.tabs.find(t=>t.id===id).name=n;else {c.tabs.push({id:"tab"+ ++seq,name:n});M().ttab=c.tabs.at(-1).id}closeModal();changed()}
 };
@@ -571,7 +590,7 @@ document.addEventListener("change",e=>{const k=e.target.dataset.c;
 $("#stage").addEventListener("mousedown",e=>{const m=M();if(m.open&&!m.settings&&!e.target.closest("#launcher,#tray,#menu,#veil,#veil2,#veil3,#toast,#shortcut"))show(false)});
 $("#stage").addEventListener("contextmenu",e=>{e.preventDefault();const m=M(),t=e.target.closest(".tile"),k=t&&t.dataset.v;
  if(k&&isOwn(k))menu(e.clientX,e.clientY,[["Mở","run",k],null,["Sửa…","editOwn",k],["Xóa…","delOwn",k]]);
- else if(k)menu(e.clientX,e.clientY,[["Mở","run",k],[favItem(k)?"Bỏ ghim khỏi yêu thích":"Ghim vào yêu thích","pin",k],...(m.admin?[null,["Sửa…","editTool",k],["Xóa…","delTool",k]]:[])]);
+ else if(k)menu(e.clientX,e.clientY,[["Mở","run",k],...(m.admin?(cat().tools.find(x=>x.id===k).tab===DEF?[]:[[inDef(k)?"Bỏ khỏi nhóm mặc định":"Thêm vào nhóm mặc định","pinDef",k]]):inDef(k)?[]:[[favItem(k)?"Bỏ ghim khỏi yêu thích":"Ghim vào yêu thích","pin",k]]),...(m.admin?[null,["Sửa…","editTool",k],["Xóa…","delTool",k]]:[])]);
  else if(e.target.closest("#tray"))menu(e.clientX,e.clientY,[["Mở","showIt"],["Thiết lập","openSettings"],...(m.admin?[["Đăng xuất","logout"]]:[]),null,["Thoát","quit"]])});
 const keyName=e=>e.code==="Space"?"Space":/^Key/.test(e.code)?e.code.slice(3):/^Digit/.test(e.code)?e.code.slice(5):e.key==="Escape"?"Esc":e.key;
 const combo=e=>[e.ctrlKey&&"Ctrl",e.altKey&&"Alt",e.shiftKey&&"Shift",e.metaKey&&"Win",keyName(e)].filter(Boolean).join("+");

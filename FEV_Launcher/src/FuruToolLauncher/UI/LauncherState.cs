@@ -52,10 +52,11 @@ public sealed class LauncherState
         ? [Store.IconFolder, Settings.IconFolder]
         : [Session.StagedIconFolder, Store.IconFolder, AdminSession.IconFolder(SourceFolder), Settings.IconFolder];
 
-    /// <summary>Thông tin để hiện và mở tool yêu thích; null nếu tool công ty không còn trong danh mục.</summary>
+    /// <summary>Thông tin để hiện và mở tool yêu thích; null nếu tool công ty không còn trong danh mục
+    /// hoặc đã hiện trong nhóm mặc định.</summary>
     public CatalogTool? FindFavorite(FavoriteItem item) => item.IsOwn
         ? new CatalogTool(item.Id, item.Name!, "", item.Path!, IconSource.File, item.Icon, null)
-        : Catalog?.Tools.FirstOrDefault(t => t.Id == item.Id);
+        : Catalog?.Tools.FirstOrDefault(t => t.Id == item.Id && !Catalog.DefaultTools.Contains(t));
 
     public void Refresh()
     {

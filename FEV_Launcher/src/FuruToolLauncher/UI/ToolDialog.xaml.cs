@@ -17,6 +17,7 @@ public partial class ToolDialog : Window
     private readonly LauncherState _state;
     private readonly AdminSession _session;
     private readonly ToolDoc? _existing;
+    private readonly bool _toDefaultGroup;
     private readonly string? _currentExe;
     private readonly BitmapSource? _currentImage;
 
@@ -31,12 +32,13 @@ public partial class ToolDialog : Window
     private bool _loading = true;
     private bool _busy;
 
-    /// <param name="tabId">Tab chọn sẵn khi thêm tool mới.</param>
+    /// <param name="tabId">Tab chọn sẵn khi thêm tool mới. Tab ★ nghĩa là thêm vào nhóm mặc định, chọn thêm tab khác được.</param>
     public ToolDialog(LauncherState state, ToolDoc? existing, string? tabId = null)
     {
         _state = state;
         _session = state.Session!;
         _existing = existing;
+        _toDefaultGroup = existing is null && tabId == Catalog.FavoritesTabId;
         InitializeComponent();
         WindowLook.Apply(this);
 
@@ -44,7 +46,11 @@ public partial class ToolDialog : Window
         FileBox.Text = existing?.Path ?? "";
         if (existing is not null) PickButton.Content = "Thay file…";
         NameBox.Text = existing?.Name ?? "";
-        TabBox.ItemsSource = _session.Tabs;
+        TabBox.ItemsSource = _toDefaultGroup || existing?.TabId == Catalog.FavoritesTabId
+            ? [new TabDoc { Id = Catalog.FavoritesTabId, Name = "★ Chỉ ở nhóm mặc định" }, .. _session.Tabs]
+            : _session.Tabs;
+        if (existing is not null && existing.TabId != Catalog.FavoritesTabId && _session.DefaultTools.Any(t => t.Id == existing.Id))
+            TabHint.Visibility = Visibility.Visible;
         TabBox.SelectedValue = existing?.TabId ?? tabId;
         if (TabBox.SelectedValue is null) TabBox.SelectedIndex = 0;
 
@@ -274,7 +280,7 @@ public partial class ToolDialog : Window
         try
         {
             ToolImport? import = _import;
-            await Task.Run(() => _session.SaveTool(tool, import, newIcon, extension));
+            await Task.Run(() => _session.SaveTool(tool, import, newIcon, extension, _toDefaultGroup));
             _busy = false;
             if (IsLoaded) DialogResult = true;
             return true;

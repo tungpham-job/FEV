@@ -372,7 +372,7 @@
                 <ControlTemplate TargetType="CheckBox">
                     <DockPanel Background="Transparent">
                         <Border x:Name="Box" Width="16" Height="16" CornerRadius="3" Background="White" BorderBrush="{StaticResource InputLine}" BorderThickness="1"
-                                VerticalAlignment="Top" Margin="0,2,8,0">
+                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="0,2,8,0">
                             <Path x:Name="Mark" Data="M2.5,7 L5.7,10 L11.5,3.8" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   StrokeLineJoin="Round" Visibility="Hidden" />
                         </Border>

@@ -7,7 +7,10 @@ using FuruToolLauncher.Core;
 
 namespace FuruToolLauncher.UI;
 
-/// <summary>Trang Cá nhân. Mọi thay đổi có hiệu lực và được lưu ngay.</summary>
+/// <summary>
+/// Trang Cá nhân. Nhân viên chỉnh các nhóm yêu thích của mình, có hiệu lực và được lưu ngay.
+/// Admin chỉ thấy và chỉnh nhóm mặc định, nằm trong bản nháp cho đến khi phát hành.
+/// </summary>
 public partial class PersonalPage : UserControl, IRefreshable
 {
     private const string HotkeyHint = "Bấm vào ô rồi nhấn tổ hợp phím mới, ví dụ Ctrl+Alt+L.";
@@ -43,12 +46,31 @@ public partial class PersonalPage : UserControl, IRefreshable
         TabBox.SelectedValue = tabs.Any(t => t.Id == Settings.DefaultTabId) ? Settings.DefaultTabId : catalog?.Tabs[0].Id;
         TabBox.IsEnabled = catalog is not null;
 
+        GroupButtons.Visibility = _state.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
+        DefaultGroupHint.Visibility = _state.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
+        if (_state.Session is { } session)
+        {
+            ShowDefaultGroup(session);
+            _loading = false;
+            return;
+        }
+
         IReadOnlyList<FavoriteGroup> groups = Favorites.Groups;
         if (groups.All(g => g.Id != _groupId)) _groupId = groups[0].Id;
         GroupList.ItemsSource = groups.Select(g => new TabRow(g.Id, g.Name, Visible(g).Length)).ToArray();
         GroupList.SelectedValue = _groupId;
         _loading = false;
         ShowGroup(groups);
+    }
+
+    private void ShowDefaultGroup(AdminSession session)
+    {
+        IReadOnlyList<ToolDoc> tools = session.DefaultTools;
+        GroupList.ItemsSource = new[] { new TabRow(Catalog.FavoritesTabId, "Mặc định", tools.Count) };
+        GroupList.SelectedIndex = 0;
+        ToolList.ItemsSource = ToolsPage.CreateRows(_state, tools, t => t.TabId == Catalog.FavoritesTabId
+            ? t.Path ?? "" : $"Tool công ty ({session.Tabs.FirstOrDefault(tab => tab.Id == t.TabId)?.Name ?? "không thuộc tab nào"})");
+        EmptyText.Text = tools.Count == 0 ? "Nhóm mặc định chưa có tool nên không hiện trên launcher. Bấm ＋ Thêm tool." : "";
     }
 
     private void ShowGroup(IReadOnlyList<FavoriteGroup> groups)
@@ -194,7 +216,12 @@ public partial class PersonalPage : UserControl, IRefreshable
 
     private static string IdOf(object sender) => ((AdminRow)((FrameworkElement)sender).DataContext).Id;
 
-    private void OnAdd(object sender, RoutedEventArgs e) => ShowDialog(null);
+    private void OnAdd(object sender, RoutedEventArgs e)
+    {
+        if (_state.Session is { } session) AddToDefaultGroup(session);
+        else ShowDialog(null);
+    }
+
     private void OnEdit(object sender, RoutedEventArgs e) => Edit(IdOf(sender));
     private void OnDelete(object sender, RoutedEventArgs e) => Delete(IdOf(sender));
     private void OnUp(object sender, RoutedEventArgs e) => Move(IdOf(sender), -1);
@@ -208,6 +235,11 @@ public partial class PersonalPage : UserControl, IRefreshable
 
     public void Edit(string id)
     {
+        if (_state.Session is { } session)
+        {
+            if (session.FindTool(id) is { } tool) ShowToolDialog(tool);
+            return;
+        }
         if (Favorites.Find(id) is { } item) ShowDialog(item);
     }
 
@@ -222,6 +254,11 @@ public partial class PersonalPage : UserControl, IRefreshable
 
     private void Move(string id, int delta)
     {
+        if (_state.Session is { } session)
+        {
+            ApplyToDraft(() => session.MoveInDefaultGroup(id, delta));
+            return;
+        }
         // Đổi chỗ với tool đang thấy bên cạnh, bỏ qua tool đã bị admin xóa
         CatalogTool[] tools = Visible(SelectedGroup);
         int target = Array.FindIndex(tools, t => t.Id == id) + delta;
@@ -232,11 +269,54 @@ public partial class PersonalPage : UserControl, IRefreshable
 
     public void Delete(string id)
     {
+        if (_state.Session is { } session)
+        {
+            DeleteFromDefaultGroup(session, id);
+            return;
+        }
         if (Favorites.Find(id) is not { } item || _state.FindFavorite(item) is not { } tool) return;
         string note = item.IsOwn ? "File gốc trên máy không bị xóa." : "Tool vẫn còn ở tab của công ty.";
         if (!ConfirmDialog.Ask(Window.GetWindow(this)!, "Xóa tool?", $"{tool.Name} sẽ bị gỡ khỏi yêu thích. {note}", "Xóa", danger: true)) return;
         Favorites.Remove(id);
         SaveFavorites();
+    }
+
+    #endregion
+
+    #region Nhóm mặc định, chỉ khi đăng nhập admin
+
+    private void ApplyToDraft(Action action)
+    {
+        _state.FlushSave();
+        if (Dialogs.Run(this, action)) _state.NotifyChanged();
+    }
+
+    private void AddToDefaultGroup(AdminSession session)
+    {
+        var dialog = new DefaultGroupDialog(_state) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true) return;
+        if (dialog.WantsNewFile) ShowToolDialog(null);
+        else ApplyToDraft(() => session.AddToDefaultGroup(dialog.Selected));
+    }
+
+    private void ShowToolDialog(ToolDoc? tool)
+    {
+        _state.FlushSave();
+        if (new ToolDialog(_state, tool, Catalog.FavoritesTabId) { Owner = Window.GetWindow(this) }.ShowDialog() == true) _state.NotifyChanged();
+    }
+
+    /// <summary>Tool công ty chỉ bị gỡ khỏi nhóm; tool chỉ có trong nhóm này thì bị xóa hẳn khỏi danh mục.</summary>
+    private void DeleteFromDefaultGroup(AdminSession session, string id)
+    {
+        if (session.FindTool(id) is not { } tool) return;
+        if (tool.TabId == Catalog.FavoritesTabId)
+        {
+            ToolsPage.Delete(this, _state, id);
+            return;
+        }
+        string tab = session.Tabs.FirstOrDefault(t => t.Id == tool.TabId)?.Name is { } name ? $"Tool vẫn còn ở tab {name}." : "Tool vẫn còn trong danh mục.";
+        if (ConfirmDialog.Ask(Window.GetWindow(this)!, "Xóa tool?", $"{tool.Name} sẽ bị gỡ khỏi nhóm mặc định khi bạn phát hành. {tab}", "Xóa khỏi nháp", danger: true))
+            ApplyToDraft(() => session.RemoveFromDefaultGroup(id));
     }
 
     #endregion

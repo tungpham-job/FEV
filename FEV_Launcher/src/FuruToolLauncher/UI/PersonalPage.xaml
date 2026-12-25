@@ -34,7 +34,9 @@
 
         <Border DockPanel.Dock="Left" Width="168" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="0,0,12,16">
             <DockPanel VerticalAlignment="Top">
-                <StackPanel DockPanel.Dock="Bottom">
+                <TextBlock x:Name="DefaultGroupHint" DockPanel.Dock="Bottom" Style="{DynamicResource Hint}" Margin="2,4,0,0" Visibility="Collapsed"
+                           Text="Hiện ở đầu tab ★ của mọi nhân viên, không có tiêu đề. Có hiệu lực sau khi phát hành." />
+                <StackPanel x:Name="GroupButtons" DockPanel.Dock="Bottom">
                     <Button x:Name="AddGroupButton" Content="＋ Thêm nhóm" Style="{DynamicResource TextButton}" HorizontalAlignment="Left" Margin="2,2,0,8" Click="OnAddGroup" />
                     <StackPanel Orientation="Horizontal">
                         <Button x:Name="GroupUpButton" Style="{DynamicResource Small}" Margin="0" Content="↑" Click="OnGroupUp" AutomationProperties.Name="Đưa nhóm đang chọn lên" />

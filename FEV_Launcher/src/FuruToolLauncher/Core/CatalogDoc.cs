@@ -20,6 +20,9 @@ public sealed class CatalogDoc
     public AdminDoc? Admin { get; set; }
     public List<TabDoc?>? Tabs { get; set; }
     public List<ToolDoc?>? Tools { get; set; }
+
+    /// <summary>ID các tool trong nhóm mặc định của tab ★, theo thứ tự hiện.</summary>
+    public List<string?>? DefaultGroup { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
     /// <exception cref="JsonException">Không phải JSON đúng cấu trúc.</exception>

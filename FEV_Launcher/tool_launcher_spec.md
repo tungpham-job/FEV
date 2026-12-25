@@ -72,6 +72,7 @@ Thiết lập cá nhân nằm ngoài thư mục đồng bộ để không bị g
 | Chọn tab mặc định khi mở | ✓ | ✓ |
 | Đổi phím tắt | ✓ | ✓ |
 | Ghim tool yêu thích, chia nhóm, thêm tool từ máy của mình | ✓ | ✓ |
+| Chỉnh nhóm mặc định của tab ★ | | ✓ |
 | Thêm, sửa, xóa, sắp xếp tool | | ✓ |
 | Thêm, đổi tên, sắp xếp tab **[Giả định]** | | ✓ |
 | Chỉnh giao diện của riêng mình | ✓ | ✓ |
@@ -162,10 +163,20 @@ Build 2026/12/25
 - **+ Thêm tool** thêm file có sẵn trong ổ `C:\` của máy (cùng các loại file ở 5.5). Launcher mở file tại chỗ, không chép và không phát hành.
 - Icon của tool cá nhân chọn theo hai cách: file `.ico` hoặc `.png` (tối đa 1 MB), hoặc lấy từ file exe hay shortcut. Chưa chọn thì dùng icon mặc định.
 - Tool công ty đã ghim chỉ đổi được nhóm và thứ tự; tên và icon do admin quản lý.
-- Tab ★ hiện mọi nhóm, mỗi nhóm có tiêu đề. Nhóm trống không hiện; chỉ có một nhóm thì không hiện tiêu đề. Luôn còn ít nhất một nhóm.
+- Tab ★ hiện nhóm mặc định (5.6.1) trước, rồi đến mọi nhóm cá nhân, mỗi nhóm cá nhân có tiêu đề. Nhóm trống không hiện; nếu chỉ có một nhóm cá nhân mà nhóm mặc định trống thì không hiện tiêu đề. Luôn còn ít nhất một nhóm cá nhân.
 - Bấm phải vào tool cá nhân trên launcher để sửa hoặc xóa. Xóa chỉ gỡ khỏi yêu thích, không xóa file gốc.
 - Tool công ty được lưu theo ID, nên đổi tên hoặc chuyển tab không làm mất ghim.
 - Tool bị admin xóa thì tự biến mất khỏi tab ★.
+
+### 5.6.1 Nhóm mặc định của tab ★
+- Nhóm chung toàn công ty, nằm trong `catalog.json`. Hiện ở đầu tab ★, không có tiêu đề. Không ai xóa hay đổi tên được nhóm, kể cả admin. Nhóm chưa có tool thì không hiện.
+- Khi chưa đăng nhập admin: trang **Cá nhân** không hiện nhóm này, chỉ có các nhóm cá nhân. Bấm phải vào tool của nhóm trên launcher chỉ có **Mở**.
+- Khi đăng nhập admin: trang **Cá nhân** chỉ hiện nhóm **Mặc định**, tab ★ của launcher cũng vậy. Các nhóm cá nhân bị ẩn, không bị thay đổi và hiện lại khi đăng xuất.
+- **+ Thêm tool**: chọn trong danh sách tool công ty đã có, hoặc **Thêm file mới…**. File mới có thể chỉ thuộc nhóm mặc định (không hiện ở trang Tools và các tab), hoặc thuộc thêm một tab.
+- Admin bấm phải vào tool trên launcher để thêm vào hoặc bỏ khỏi nhóm mặc định, thay cho mục ghim.
+- Xóa tool công ty chỉ gỡ khỏi nhóm. Xóa tool chỉ thuộc nhóm mặc định là gỡ hẳn khỏi danh mục, hỏi xóa file như ở 5.7.
+- Mọi thay đổi nằm trong bản nháp và có hiệu lực sau khi phát hành.
+- Tool nhân viên đã ghim mà cũng có trong nhóm mặc định thì chỉ hiện ở nhóm mặc định. Admin gỡ ra thì tool hiện lại ở nhóm cá nhân.
 
 ### 5.7 Quản lý và phát hành
 - Trang **Tools** trong cửa sổ Thiết lập gồm hai cột: cột trái là danh sách tab kèm số tool, nút **+ Thêm tab** và các nút ↑ ↓ Sửa Xóa cho tab đang chọn; cột phải là các tool của tab đó. Nút **+ Thêm tool** ở góc trên chọn sẵn tab đang xem.
@@ -265,7 +276,8 @@ Khi phát hành launcher mới, chép bộ cài vào `update\` ở thư mục ng
       "icon": "GUID.png",
       "order": 1
     }
-  ]
+  ],
+  "defaultGroup": ["GUID của tool"]
 }
 ```
 
@@ -286,6 +298,8 @@ Các file JSON lưu bằng UTF-8 để giữ đúng tiếng Việt và tiếng N
 `appearance` là `null` khi dùng mặc định của công ty; khi tự chỉnh thì có cùng cấu trúc với `appearance` trong `catalog.json`.
 
 Icon của tool cá nhân nằm trong `%AppData%\FuruToolLauncher\icons`. Danh sách `favorites` của bản trước 1.8.0 được chuyển vào nhóm Chung.
+
+`defaultGroup` là ID các tool của nhóm mặc định, theo thứ tự hiện. Tool chỉ thuộc nhóm này có `tabId` là `$favorites`; launcher trước 1.10.0 bỏ qua các tool đó.
 
 `managed` là `true` với tool do launcher chép vào nguồn.
 

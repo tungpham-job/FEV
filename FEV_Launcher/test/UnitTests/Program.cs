@@ -8,7 +8,8 @@ using System.Windows.Media.Imaging;
 using FuruToolLauncher.Core;
 using FuruToolLauncher.UI;
 
-// Chạy: dotnet run --project test\UnitTests -- <thư mục lưu ảnh>
+// Chạy: dotnet run --project test\UnitTests -- <thư mục lưu ảnh> [main|admin]
+// Bỏ trống phần cuối để chạy hết. Hai phần chạy cùng lúc được nếu dùng hai thư mục ảnh khác nhau.
 // Không mở launcher; cửa sổ chỉ được vẽ ra ảnh để xem bố cục.
 internal static partial class Program
 {
@@ -36,6 +37,20 @@ internal static partial class Program
         Directory.CreateDirectory(work);
         Log.Folder = Path.Combine(work, "log");
 
+        string part = args.Length > 1 ? args[1] : "";
+        if (part != "admin") MainTests(output, work);
+        if (part != "main")
+        {
+            DefaultGroupTests(output, work);
+            AdminTests.Run(output, work, FindSample(), Check);
+        }
+
+        Console.WriteLine(_failed == 0 ? "ALL PASS" : $"{_failed} FAILED");
+        return _failed == 0 ? 0 : 1;
+    }
+
+    private static void MainTests(string output, string work)
+    {
         HotkeyTests();
         SettingsTests(work);
         CatalogTests();
@@ -46,10 +61,6 @@ internal static partial class Program
         FavoriteTests(output, work);
         SettingsWindowTests(output, work);
         PersonalFavoriteTests(output, work);
-        AdminTests.Run(output, work, FindSample(), Check);
-
-        Console.WriteLine(_failed == 0 ? "ALL PASS" : $"{_failed} FAILED");
-        return _failed == 0 ? 0 : 1;
     }
 
     private static void HotkeyTests()

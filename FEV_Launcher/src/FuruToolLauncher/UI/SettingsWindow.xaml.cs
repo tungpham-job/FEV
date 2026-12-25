@@ -48,7 +48,7 @@ public partial class SettingsWindow : Window
 
     public void EditTool(string id)
     {
-        if (OpenOwnTool(id) is { } personal)
+        if (OpenOnPersonalPage(id) is { } personal)
         {
             personal.Edit(id);
             return;
@@ -59,7 +59,7 @@ public partial class SettingsWindow : Window
 
     public void DeleteTool(string id)
     {
-        if (OpenOwnTool(id) is { } personal)
+        if (OpenOnPersonalPage(id) is { } personal)
         {
             personal.Delete(id);
             return;
@@ -68,10 +68,13 @@ public partial class SettingsWindow : Window
         page?.Delete(id);
     }
 
-    /// <summary>Tool cá nhân được sửa ở trang Cá nhân. Trả về null nếu là tool công ty.</summary>
-    private PersonalPage? OpenOwnTool(string id)
+    /// <summary>Tool cá nhân và tool chỉ có trong nhóm mặc định được sửa ở trang Cá nhân. Trả về null nếu là tool khác.</summary>
+    private PersonalPage? OpenOnPersonalPage(string id)
     {
-        if (_state.Settings.Favorites.Find(id) is not { IsOwn: true }) return null;
+        bool isHere = _state.Session is { } session
+            ? session.FindTool(id)?.TabId == Catalog.FavoritesTabId
+            : _state.Settings.Favorites.Find(id) is { IsOwn: true };
+        if (!isHere) return null;
         Navigate(SettingsPage.Personal);
         var page = CurrentPage as PersonalPage;
         page?.ShowTool(id);
