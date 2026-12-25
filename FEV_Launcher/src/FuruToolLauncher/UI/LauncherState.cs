@@ -97,10 +97,26 @@ public sealed class LauncherState
         SaveLater();
     }
 
-    /// <summary>Admin: về giá trị ban đầu. Người khác: xóa bản riêng để dùng mặc định của công ty.</summary>
+    /// <summary>Luôn là thiết lập của người đang dùng, kể cả khi đăng nhập admin, nên không nằm trong bản nháp.
+    /// Trả về false nếu không lưu được cho lần sau.</summary>
+    public bool SetAnimations(bool on)
+    {
+        Settings.Animations = on;
+        bool saved = Settings.Save();
+        NotifyChanged();
+        return saved;
+    }
+
+    /// <summary>Admin: về giá trị ban đầu. Người khác: xóa bản riêng để dùng mặc định của công ty. Hiệu ứng thì bật lại.</summary>
     public void ResetLook()
     {
-        if (Session is not null) Session.SetAppearance(Appearance.Default);
+        if (!Settings.Animations) SetAnimations(true);
+        if (Session is not null)
+        {
+            // Không tạo thay đổi trong bản nháp khi chỉ có hiệu ứng khác mặc định
+            if (Look == Appearance.Default) return;
+            Session.SetAppearance(Appearance.Default);
+        }
         else Settings.Appearance = null;
         SaveLater();
     }

@@ -6,15 +6,15 @@
         <Border DockPanel.Dock="Bottom" Padding="0,18,0,0">
             <StackPanel>
                 <TextBlock x:Name="UpdateText" Style="{DynamicResource Hint}" Margin="0,0,0,12" AutomationProperties.LiveSetting="Polite" />
-                <StackPanel x:Name="InfoRow" Orientation="Horizontal">
+                <DockPanel x:Name="InfoRow" LastChildFill="False">
                     <Image x:Name="Logo" Width="48" Height="48" Margin="0,0,14,0" VerticalAlignment="Bottom" />
                     <!-- Bù khoảng trống dưới chân chữ -->
                     <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,-4">
                         <TextBlock Text="FURU Tool Launcher" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock x:Name="VersionText" LineHeight="18" LineStackingStrategy="BlockLineHeight" />
                     </StackPanel>
-                    <Button x:Name="UpdateButton" Content="Check for Update" MinWidth="150" Margin="28,0,0,0" VerticalAlignment="Bottom" Click="OnCheckUpdate" />
-                </StackPanel>
+                    <Button x:Name="UpdateButton" Content="Check for Update" MinWidth="150" DockPanel.Dock="Right" VerticalAlignment="Bottom" Click="OnCheckUpdate" />
+                </DockPanel>
             </StackPanel>
         </Border>
         <ScrollViewer x:Name="LoginArea" VerticalScrollBarVisibility="Auto" Focusable="False">

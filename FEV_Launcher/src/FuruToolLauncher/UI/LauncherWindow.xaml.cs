@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -17,6 +18,9 @@ public partial class LauncherWindow : Window
     private const double ShadowMargin = 16;
     private const double PanelPadding = 10;
     private const double MaxToolAreaHeight = 440;
+    /// <summary>Quãng trượt khi mở và ẩn; không quá ShadowMargin, nếu không sẽ bị mép cửa sổ cắt.</summary>
+    private const double SlideDistance = 16;
+    private const double TabSlideDistance = 24;
 
     private readonly LauncherState _state;
     private readonly DispatcherTimer _watch;
@@ -24,28 +28,31 @@ public partial class LauncherWindow : Window
     private long _hiddenAt = long.MinValue / 2;
     private string? _selectedTabId;
     private bool _dialogOpen;
+    private bool _closing;
+    private readonly TranslateTransform _slide = new();
 
     public LauncherWindow(LauncherState state)
     {
         _state = state;
         _selectedTabId = state.Settings.DefaultTabId;
         InitializeComponent();
+        Root.RenderTransform = _slide;
         _handle = new WindowInteropHelper(this).EnsureHandle();
 
         // Không hiện trong Alt+Tab
         int style = NativeMethods.GetWindowLong(_handle, NativeMethods.GWL_EXSTYLE);
         NativeMethods.SetWindowLong(_handle, NativeMethods.GWL_EXSTYLE, style | NativeMethods.WS_EX_TOOLWINDOW);
 
-        Deactivated += (_, _) => { if (!_dialogOpen && !KeepOpen) Hide(); };
+        Deactivated += (_, _) => { if (!_dialogOpen && !KeepOpen) Dismiss(); };
         // Đợi Windows đổi xong kích thước cửa sổ rồi mới đặt lại vị trí
         SizeChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (IsVisible) MoveToCorner(); });
-        IsVisibleChanged += (_, _) => { if (!IsVisible) _hiddenAt = Environment.TickCount64; };
+        IsVisibleChanged += (_, _) => { if (!IsVisible) OnHidden(); };
         Shadow.SizeChanged += (_, _) => CutShadowCenter();
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
             e.Handled = true;
-            Hide();
+            Dismiss();
         };
 
         _state.Store.Refresh();
@@ -65,13 +72,48 @@ public partial class LauncherWindow : Window
     public event Action<string>? EditRequested;
     public event Action<string>? DeleteRequested;
 
+    /// <summary>Đang hiện và không phải đang chạy hiệu ứng ẩn.</summary>
+    public bool IsOpen => IsVisible && !_closing;
+
     /// <summary>Vừa tự ẩn trong tích tắc trước, do người dùng bấm sang chỗ khác.</summary>
     public bool WasJustHidden => Environment.TickCount64 - _hiddenAt < 300;
 
     public void Toggle()
     {
-        if (IsVisible) Hide();
+        if (IsOpen) Dismiss();
         else ShowNearTray();
+    }
+
+    /// <summary>Ẩn, có hiệu ứng nếu đang bật.</summary>
+    public void Dismiss()
+    {
+        if (!IsOpen) return;
+        if (!_state.Settings.Animations)
+        {
+            Hide();
+            return;
+        }
+        _closing = true;
+        _hiddenAt = Environment.TickCount64;
+        // Không để bấm nhầm mở tool lần nữa trong lúc đang mờ đi
+        Root.IsHitTestVisible = false;
+        Motion.Play(_slide, TranslateTransform.YProperty, null, SlideDistance, 167);
+        // Mở lại giữa chừng thì _closing đã tắt
+        Motion.Play(Root, OpacityProperty, null, 0, 167, done: () => { if (_closing) Hide(); });
+    }
+
+    private void OnHidden()
+    {
+        if (!_closing) _hiddenAt = Environment.TickCount64;
+        StopClosing();
+        _slide.BeginAnimation(TranslateTransform.YProperty, null);
+        Root.BeginAnimation(OpacityProperty, null);
+    }
+
+    private void StopClosing()
+    {
+        _closing = false;
+        Root.IsHitTestVisible = true;
     }
 
     /// <summary>Luôn dùng màn hình chính, dù con trỏ hay cửa sổ đang dùng nằm ở màn hình khác.</summary>
@@ -79,28 +121,46 @@ public partial class LauncherWindow : Window
 
     public void ShowNearTray()
     {
-        if (!IsVisible)
+        if (!IsOpen)
         {
             // Luôn dựng lại khi mở, vì file tool có thể vừa được đồng bộ dù danh mục không đổi
             _selectedTabId = _state.Settings.DefaultTabId;
             _state.Store.Refresh();
             UpdateView();
 
-            // Đặt vị trí khi còn vô hình để không thấy cửa sổ nhảy chỗ
-            Opacity = 0;
-            Show();
-            // Sang màn hình chính trước để Windows áp dụng đúng tỷ lệ phóng to, rồi mới đo kích thước
-            System.Drawing.Rectangle area = ScreenArea;
-            NativeMethods.SetWindowPos(_handle, IntPtr.Zero, area.Left, area.Top, 0, 0, MoveOnly);
-            LimitSize();
-            UpdateLayout();
-            MoveToCorner();
-            Opacity = 1;
+            if (IsVisible)
+            {
+                // Đang ẩn dở thì hiện lại từ chỗ đang dừng
+                StopClosing();
+                PlayOpen(null, null);
+            }
+            else ShowInCorner();
         }
         Activate();
         NativeMethods.SetForegroundWindow(_handle);
         // Giữ focus ở cửa sổ để nhận Esc, không đặt vào ô tool vì thả phím tắt có Space sẽ mở nhầm tool
         Keyboard.Focus(this);
+    }
+
+    private void ShowInCorner()
+    {
+        // Đặt vị trí khi còn vô hình để không thấy cửa sổ nhảy chỗ
+        Opacity = 0;
+        Show();
+        // Sang màn hình chính trước để Windows áp dụng đúng tỷ lệ phóng to, rồi mới đo kích thước
+        System.Drawing.Rectangle area = ScreenArea;
+        NativeMethods.SetWindowPos(_handle, IntPtr.Zero, area.Left, area.Top, 0, 0, MoveOnly);
+        LimitSize();
+        UpdateLayout();
+        MoveToCorner();
+        if (_state.Settings.Animations) PlayOpen(SlideDistance, 0);
+        Opacity = 1;
+    }
+
+    private void PlayOpen(double? fromY, double? fromOpacity)
+    {
+        Motion.Play(_slide, TranslateTransform.YProperty, fromY, 0, 250);
+        Motion.Play(Root, OpacityProperty, fromOpacity, 1, 167, linear: true);
     }
 
     private const uint MoveOnly = NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE;
@@ -149,10 +209,47 @@ public partial class LauncherWindow : Window
 
     private void OnTabClick(object sender, RoutedEventArgs e)
     {
+        int before = SelectedTabIndex;
         _selectedTabId = ((TabItemView)((FrameworkElement)sender).DataContext).Id;
         UpdateView();
         ToolScroll.ScrollToTop();
         Keyboard.Focus(this);
+        int direction = Math.Sign(SelectedTabIndex - before);
+        if (direction != 0 && _state.Settings.Animations) PlayTabChange(direction);
+    }
+
+    private int SelectedTabIndex => ((LauncherView)DataContext).Tabs.ToList().FindIndex(t => t.IsSelected);
+
+    /// <summary>Nội dung tab mới trượt vào từ phía tab vừa bấm.</summary>
+    private void PlayTabChange(int direction)
+    {
+        FrameworkElement content = MessageText.IsVisible ? MessageText : ToolList;
+        var slide = new TranslateTransform();
+        content.RenderTransform = slide;
+        Motion.Play(slide, TranslateTransform.XProperty, TabSlideDistance * direction, 0, 200);
+        Motion.Play(content, OpacityProperty, 0, 1, 200);
+    }
+
+    private void OnTileEnter(object sender, MouseEventArgs e)
+    {
+        if (!_state.Settings.Animations) return;
+        var tile = (Button)sender;
+        if (tile.RenderTransform is not ScaleTransform)
+        {
+            tile.RenderTransformOrigin = new Point(0.5, 0.5);
+            tile.RenderTransform = new ScaleTransform();
+        }
+        // Mỗi bên chỉ nở tối đa 4 px, bằng lề của ô, để ô rộng không bị cắt ở mép
+        Zoom(tile, Math.Min(1.04, 1 + 8 / tile.ActualWidth));
+    }
+
+    private void OnTileLeave(object sender, MouseEventArgs e) => Zoom((Button)sender, 1);
+
+    private static void Zoom(Button tile, double scale)
+    {
+        if (tile.RenderTransform is not ScaleTransform transform) return;
+        Motion.Play(transform, ScaleTransform.ScaleXProperty, null, scale, 120);
+        Motion.Play(transform, ScaleTransform.ScaleYProperty, null, scale, 120);
     }
 
     private void OnSettingsClick(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
@@ -208,7 +305,7 @@ public partial class LauncherWindow : Window
         // Cho phép tool vừa mở hiện lên trước các cửa sổ khác
         NativeMethods.AllowSetForegroundWindow(NativeMethods.ASFW_ANY);
         // Admin đang xem trước thì giữ launcher lại để thử tiếp
-        if (!KeepOpen) Hide();
+        if (!KeepOpen) Dismiss();
         string? error = await Task.Run(() => ToolRunner.Start(tool.FullPath));
         if (error is null) return;
 
@@ -235,7 +332,7 @@ public partial class LauncherWindow : Window
         if (!Dispatcher.HasShutdownStarted)
         {
             e.Cancel = true;
-            Hide();
+            Dismiss();
         }
         base.OnClosing(e);
     }

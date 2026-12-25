@@ -44,16 +44,15 @@ button{cursor:pointer}
 #clock{text-align:right;line-height:1.3}
 
 /* Launcher */
-#launcher{min-width:260px;position:absolute;right:12px;bottom:58px;max-width:calc(100% - 24px);border-radius:8px;box-shadow:0 10px 32px #0006;z-index:20;padding:10px;color:var(--fg);background:var(--bg);animation:up .14s ease-out}
-@keyframes up{from{transform:translateY(12px);opacity:0}}
-@media(prefers-reduced-motion:reduce){#launcher{animation:none}}
+#launcher{min-width:260px;position:absolute;right:12px;bottom:58px;max-width:calc(100% - 24px);border-radius:8px;box-shadow:0 10px 32px #0006;z-index:20;padding:10px;color:var(--fg);background:var(--bg)}
+#launcher.fx .tile{transition:transform .12s cubic-bezier(0,0,0,1)}#launcher.fx .tile:hover{transform:scale(var(--hs))}
 #lhead{display:flex;gap:4px;align-items:center;margin-bottom:10px}
 #ltabs{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0}
 #ltabs button,#lgear{border:0;background:var(--tile);color:inherit;padding:6px 14px;border-radius:5px;white-space:nowrap}
 #ltabs button[aria-selected=true]{background:var(--fg);color:var(--solid);font-weight:600}
 #lgear{padding:6px 9px;display:grid}
 #lgear svg{width:18px;height:18px}
-#grid{display:grid;gap:8px;max-height:min(440px,calc(100vh - 210px));overflow-y:auto;align-content:start}
+#grid{margin:-4px;padding:4px;display:grid;gap:8px;max-height:min(448px,calc(100vh - 202px));overflow-y:auto;align-content:start}
 #ltabs button,.tile{font-size:var(--fs)}
 .tile{display:flex;align-items:center;gap:10px;border:1px solid transparent;border-radius:6px;background:var(--tile);color:inherit;padding:0 10px;text-align:left;min-width:0}
 .tile:hover{border-color:var(--fg)}
@@ -74,14 +73,14 @@ button{cursor:pointer}
 #lnew div{flex:1 1 200px}
 #spage:has(#about){display:flex;flex-direction:column;padding-bottom:22px}
 #upd{margin:auto 0 12px;padding-top:18px}
-#about{display:flex;align-items:flex-end;line-height:18px}#about>div{margin:0 0 -3px 14px}#about .b{margin-left:28px;min-width:150px}
+#about{display:flex;align-items:flex-end;line-height:18px}#about>div{margin:0 0 -3px 14px}#about .b{margin-left:auto;min-width:150px}
 #about .ic{width:48px;height:48px;border-radius:10px}#about .ic svg{width:28px;height:28px}
 #about b{font-size:16px}
 #lnote{font-size:12px;margin-top:9px}
 
 /* Cửa sổ thiết lập */
-#settings{position:absolute;left:24px;top:20px;width:min(746px,calc(100% - 48px));height:min(713px,calc(100% - 66px));background:#fff;border-radius:8px;box-shadow:0 14px 44px #0006;z-index:30;display:flex;flex-direction:column;overflow:hidden}
-#settings.adm{height:min(766px,calc(100% - 66px))}
+#settings{position:absolute;left:24px;top:20px;width:min(746px,calc(100% - 48px));height:min(751px,calc(100% - 66px));background:#fff;border-radius:8px;box-shadow:0 14px 44px #0006;z-index:30;display:flex;flex-direction:column;overflow:hidden}
+#settings.adm{height:min(804px,calc(100% - 66px))}
 #stitle,.mt{display:flex;align-items:center;gap:8px;padding:0 0 0 10px;background:#f3f3f3;font-size:12.5px;user-select:none}#stitle{cursor:move}#stitle span,.mt span{flex:1}#stitle svg{width:17px;height:17px;color:var(--ac)}
 .x{border:0;background:none;width:44px;height:30px;font-size:17px}
 .x:hover{background:#d9dee3}
@@ -102,6 +101,9 @@ input[type=text]:disabled{opacity:.6}
 input[type=range]{width:min(260px,100%);accent-color:var(--ac);vertical-align:middle}
 input[type=checkbox],input[type=radio]{accent-color:var(--ac)}
 input[type=color]{width:52px;height:34px;padding:3px;border:1px solid #8d98a2;border-radius:4px;background:#fff}
+.swt{display:flex;align-items:center;gap:10px;font-weight:600;width:fit-content;cursor:pointer;margin:2px 0 18px}
+.swt input{appearance:none;width:40px;height:20px;margin:0;border:1px solid #8d98a2;border-radius:10px;background:#fff radial-gradient(circle,var(--mut) 6px,transparent 6.5px) -10px center/38px 18px no-repeat;cursor:pointer}
+.swt input:checked{border-color:var(--ac);background:var(--ac) radial-gradient(circle,#fff 6px,transparent 6.5px) 10px center/38px 18px no-repeat}.swt:hover input{border-color:var(--ac)}
 .b{border:1px solid #a7b0b8;background:#fff;border-radius:4px;padding:5px 13px;min-height:34px;white-space:nowrap}
 .b:hover:not(:disabled){background:var(--soft)}
 .b:disabled{opacity:.45;cursor:default}
@@ -275,7 +277,7 @@ const SEED={revision:12,startup:true,pw:"demo",
 const SAMPLE_FILES=[["C:\\Work\\Quote\\Quote.exe",12,"3.4"],["C:\\Work\\Shukei\\集計.bat",3,"0.1"],["C:\\Work\\Nyuryoku\\入力支援.hta",5,"0.2"],["C:\\Work\\CableCalc\\CableCalc.exe",28,"9.7"],["C:\\Work\\Manual\\使い方.html",16,"2.8"],["C:\\Users\\Public\\Desktop\\F-DIS UPDATE.lnk",1,"0.0"],["C:\\Work\\Script\\整理.ps1",2,"0.1"],["C:\\Work\\Setup\\CadPlugin.msi",1,"6.3"],["C:\\Work\\社内ポータル.url",1,"0.0","https://portal.example/"]].map(([p,n,mb,web])=>({p,n,mb,web}));
 /* File mẫu trên máy cá nhân; file ở ổ D để thử báo lỗi */
 const PC_FILES=["C:\\Program Files\\Notepad++\\notepad++.exe","C:\\Users\\Public\\Desktop\\F-DIS Bricscad UPDATE.lnk","C:\\Work\\backup.bat","C:\\Work\\huong-dan.html","C:\\Work\\clean.ps1","C:\\Work\\portal.url","D:\\Tools\\viewer.exe"];
-const VER="1.10.0";
+const VER="1.11.0";
 let next=false; /* xem trước phần bước 5 chưa có ở bản đang chạy */
 const mach=()=>({dir:DIR,src:SRC,upd:"",saved:false,del:[],local:clone(SEED),user:{tab:"design",hotkey:"Ctrl+Space",groups:[{id:"g1",name:"Chung",tools:[{id:"t2"},{id:"t5"}]},{id:"g2",name:"Của tôi",tools:[{id:"own1",name:"notepad++",path:"C:\\Program Files\\Notepad++\\notepad++.exe",icon:"exe:notepad++.exe"}]}]},on:true,open:false,view:"design",admin:false,draft:null,base:null,missing:[],offline:false,news:[],ver:VER,settings:false,page:"me"});
 let S,edit=null,seq=100,toastT,modalOk=null;
@@ -305,15 +307,23 @@ const diff=()=>{const m=M(),a=m.base,b=m.draft,o=[];if(!m.admin)return o;
 /* ---------- Vẽ màn hình ---------- */
 function fgFor(hex){const c=[1,3,5].map(i=>parseInt(hex.substr(i,2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);
  return .2126*c[0]+.7152*c[1]+.0722*c[2]>.18?"#14191d":"#ffffff"}
+/* Hiệu ứng của launcher, giống bản chạy thật */
+const motion=()=>M().user.fx!==false,EASE="cubic-bezier(0,0,0,1)";
+let closing=null;
+function showHide(el,on){if(on===(!el.hidden&&!closing))return;
+ if(on){const back=closing;closing=null;back?.cancel();el.hidden=el.inert=false;if(motion()&&!back){el.animate([{opacity:0},{opacity:1}],167);el.animate([{transform:"translateY(16px)"},{transform:"none"}],{duration:250,easing:EASE})}return}
+ if(!motion()){el.hidden=true;return}
+ el.inert=true;const a=closing=el.animate([{opacity:1,transform:"none"},{opacity:0,transform:"translateY(16px)"}],{duration:167,easing:EASE,fill:"forwards"});
+ a.onfinish=()=>{if(closing!==a)return;closing=null;el.hidden=true;a.cancel()}}
 function drawLauncher(focus){
  const m=M(),c=cat(),el=$("#launcher"),L=look();
- el.hidden=!(m.on&&m.open);$("#tray").classList.toggle("on",m.open);
- if(el.hidden)return;
+ const on=m.on&&m.open;showHide(el,on);el.classList.toggle("fx",motion());$("#tray").classList.toggle("on",m.open);
+ if(!on)return;
  if(m.view!=="fav"&&!c.tabs.some(t=>t.id===m.view))m.view=c.tabs[0].id;
  const parts=(m.view==="fav"?[["",defTools()],...(m.admin?[]:m.user.groups.map(g=>[g.name,favTools(g)]))]:[["",c.tools.filter(t=>t.tab===m.view)]]).filter(p=>p[1].length);
  const tile=t=>`<button class="tile ${m.missing.includes(t.id)?"miss":""}" style="height:${L.h}px" data-a="run" data-v="${t.id}">${icon(t.icon)}<span class="nm">${esc(t.name)}</span></button>`;
  const fg=fgFor(L.bg),top=$("#grid")?.scrollTop||0;
- el.style.cssText=`--fg:${fg};--solid:${L.bg};--fs:${L.fs}px;--is:${L.ic}px;--tile:color-mix(in srgb,color-mix(in srgb,${L.bg} 86%,${fg}) ${L.bop}%,transparent);--bg:color-mix(in srgb,${L.bg} ${L.op}%,transparent);width:${L.cols*L.w+(L.cols-1)*8+20}px`;
+ el.style.cssText=`--hs:${Math.min(1.04,1+8/L.w)};--fg:${fg};--solid:${L.bg};--fs:${L.fs}px;--is:${L.ic}px;--tile:color-mix(in srgb,color-mix(in srgb,${L.bg} 86%,${fg}) ${L.bop}%,transparent);--bg:color-mix(in srgb,${L.bg} ${L.op}%,transparent);width:${L.cols*L.w+(L.cols-1)*8+20}px`;
  el.innerHTML=`<div id="lhead"><div id="ltabs" role="tablist">${[{id:"fav",name:"★"},...c.tabs].map(t=>`<button role="tab" data-a="view" data-v="${t.id}" aria-selected="${t.id===m.view}" ${t.id==="fav"?'aria-label="Yêu thích"':""}>${esc(t.name)}</button>`).join("")}</div>
  <button id="lgear" data-a="openSettings" aria-label="Thiết lập" title="Thiết lập">${GEAR}</button></div>
  ${m.news.length?`<div id="lnew" role="status"><div><b>Có bản mới: ${esc(m.news.join(", "))}.</b><br>Hãy đóng các tool đang mở rồi chạy FDIS-Update.</div><button class="b p" data-a="fdis">Chạy FDIS-Update</button></div>`:""}
@@ -323,7 +333,7 @@ function drawLauncher(focus){
  if(focus)$("#grid .tile")?.focus({preventScroll:true});
 }
 const NAV_USER=[["me","Cá nhân"],["look","Giao diện"]],NAV_ADMIN=[["tools","Tools"],["sys","Hệ thống"]];
-const lookChanged=()=>M().admin?!same(look(),SEED.look):!!M().user.look;
+const lookChanged=()=>M().admin?!same(look(),SEED.look)||M().user.fx===false:!!M().user.look||M().user.fx===false;
 const slider=(k,n,min,max,step,u)=>`<div class="f"><label for="l-${k}">${n}</label><input type="range" id="l-${k}" data-i="${k}" min="${min}" max="${max}" step="${step}" value="${look()[k]}"> <output id="o-${k}">${look()[k]} ${u}</output></div>`;
 function drawSettings(){
  const m=M();$("#settings").hidden=!m.settings;$("#settings").classList.toggle("adm",m.admin);if(!m.settings)return;
@@ -358,6 +368,7 @@ const PAGES={
  <div class="f"><div class="lb">Màu nền</div><div class="row">${[["#1F2937","Xám đậm"],["#17413C","Xanh rêu"],["#4A2432","Đỏ rượu"],["#E9EDF0","Xám sáng"],["#F4E8D3","Kem"]].map(([h,n])=>`<button class="sw" style="background:${h}" data-a="bg" data-v="${h}" aria-pressed="${h===L.bg}" aria-label="${n}" title="${n}"></button>`).join("")}</div>
  <div class="row" style="margin-top:10px"><label for="lbg">Màu tùy ý</label><input type="color" id="lbg" data-i="bg" value="${L.bg.toLowerCase()}"><input type="text" id="lhex" data-c="hex" value="${L.bg}" maxlength="7" aria-label="Mã màu" style="width:92px"><button class="b i" data-a="pickColor" aria-label="Lấy màu trên màn hình" title="Lấy màu trên màn hình">${EYE}</button></div><div class="err" id="hexerr"></div></div>
  ${slider("op","Độ đậm của nền",20,100,5,"%")}${slider("bop","Độ đậm của nút",0,100,5,"%")}
+ <label class="swt"><input type="checkbox" role="switch" data-c="fx" ${m.user.fx!==false?"checked":""}>Hiệu ứng chuyển động${m.admin?" (chỉ cho tài khoản của bạn)":""}</label>
  <button class="b" id="lookdef" data-a="lookDef" ${lookChanged()?"":"disabled"}>Khôi phục mặc định</button>`},
  sys(){const c=cat();return `<h2>Hệ thống</h2>
  <div class="f"><label style="font-weight:400"><input type="checkbox" data-c="startup" ${c.startup?"checked":""}> Chạy cùng Windows trên mọi máy</label></div>
@@ -500,7 +511,7 @@ const A={
  simOther(){S.source.revision++;S.source.tools.push(T("o"+ ++seq,"共通テンプレート "+S.source.revision,"dev","Template\\Template.exe","folder"));if(!S.source.tabs.some(t=>t.id==="dev"))S.source.tools.at(-1).tab=S.source.tabs[0].id;toast(`Giả lập: admin khác vừa phát hành bản ${S.source.revision}. ${next?"Mở lại launcher để xem thông báo":"Vào Thiết lập, trang Giới thiệu, bấm Check for Update để xem"}.`)},
  simUpdate(){const p=S.ver.split(".");S.ver=`${p[0]}.${+p[1]+1}.0`;toast(`Đã có launcher ${S.ver}. Mở lại launcher để xem thông báo.`)},
  start(){const m=M();if(!m.on){m.on=true;draw()}show(true)},
- tray(){show(!M().open)}, view(v){M().view=v;drawLauncher();$(`#ltabs [data-v="${CSS.escape(v)}"]`)?.focus()}, showIt(){show(true)},
+ tray(){show(!M().open)}, view(v){const o=x=>[...document.querySelectorAll("#ltabs button")].findIndex(b=>b.dataset.v===x),d=Math.sign(o(v)-o(M().view));M().view=v;drawLauncher();if(d&&motion())for(const x of $("#grid").children)x.animate([{opacity:0,transform:`translateX(${24*d}px)`},{opacity:1,transform:"none"}],{duration:200,easing:EASE});$(`#ltabs [data-v="${CSS.escape(v)}"]`)?.focus()}, showIt(){show(true)},
  openSettings(){const m=M();if(!m.settings){m.settings=true;m.page="me";m.upd="";m.saved=false}drawSettings()},
  closeSettings(){M().settings=false;drawSettings()},
  page(v){const m=M();if(m.page!==v)m.upd="";m.saved=false;m.page=v;drawSettings();$("#pw")?.focus()},
@@ -550,7 +561,7 @@ const A={
  delTab:needAdmin(v=>{const c=cat();if(c.tabs.length>1&&!c.tools.some(t=>t.tab===v)){const i=c.tabs.findIndex(t=>t.id===v);c.tabs.splice(i,1);M().ttab=c.tabs[Math.min(i,c.tabs.length-1)].id}changed()}),
  mvTab:needAdmin((v,e)=>{const a=cat().tabs,i=a.findIndex(t=>t.id===v),j=i+ +e.dataset.d;if(a[j])move(a,i,j);changed()}),
  cols(v){setLook("cols",+v);changed()}, bg(v){setLook("bg",v);changed()},
- lookDef(){const m=M();if(m.admin)m.draft.look=clone(SEED.look);else m.user.look=null;changed()},
+ lookDef(){const m=M();m.user.fx=true;if(m.admin)m.draft.look=clone(SEED.look);else m.user.look=null;changed()},
  async pickColor(){if(!window.EyeDropper)return toast("Trình duyệt này không hỗ trợ lấy màu trên màn hình. Hãy mở mockup bằng Edge hoặc Chrome.");
   const m=M();try{const r=await new EyeDropper().open();if(M()===m)A.bg(r.sRGBHex.toUpperCase())}catch(e){if(e.name!=="AbortError")toast("Không lấy được màu trên màn hình.")}},
  discard:needAdmin(()=>confirmBox("Bỏ bản nháp?","<p>Mọi thay đổi chưa phát hành sẽ mất.</p>","Bỏ nháp",()=>{loadSrc();changed()})),
@@ -580,7 +591,7 @@ const F={
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!e.target.closest("#menu")||b)$("#menu").hidden=true;if(b&&!b.disabled)A[b.dataset.a](b.dataset.v,b)});
 document.addEventListener("submit",e=>{e.preventDefault();const k=e.target.dataset.s;if(k)F[k]()});
 document.addEventListener("input",e=>{if(e.target.id==="pkq")pkFilter();if(e.target.id==="pkc"){pk.c=e.target.value.toUpperCase();pkPaint()}const k=e.target.dataset.i;if(!k)return;setLook(k,k==="bg"?e.target.value.toUpperCase():+e.target.value);if(k==="bg"){$("#lhex").value=look().bg;$("#hexerr").textContent="";document.querySelectorAll("#spage .sw").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===look().bg))}for(const x of k==="h"||k==="ic"?["h","ic"]:k==="bg"?[]:[k]){$("#l-"+x).value=look()[x];$("#o-"+x).textContent=look()[x]+(x==="op"||x==="bop"?" %":" px")}$("#lookdef").disabled=!lookChanged();drawLauncher();drawFoot()});
-document.addEventListener("change",e=>{const k=e.target.dataset.c;
+document.addEventListener("change",e=>{const k=e.target.dataset.c;if(k==="fx"){M().user.fx=e.target.checked;$("#lookdef").disabled=!lookChanged();drawLauncher()}
  if(e.target.id==="pkh"){const v=e.target.value.trim().replace(/^#?/,"#").toUpperCase(),ok=/^#[0-9A-F]{6}$/.test(v);if(ok)pk.c=v;pkPaint();if(!ok)$("#pkerr").textContent="Mã màu cần có dạng #1F2937."}if(k==="deftab"){M().user.tab=e.target.value;markSaved()}if(k==="hex"){const v=e.target.value.trim().replace(/^#?/,"#").toUpperCase();if(/^#[0-9A-F]{6}$/.test(v))A.bg(v);else{$("#hexerr").textContent="Mã màu cần có dạng #1F2937.";e.target.value=look().bg}}
  if(k==="icm"){edit.mode=e.target.value;edit.auto=false;$("#terr").textContent="";drawIconSec();$("#icsec input:checked").focus()}
  if(k==="icf")loadIcon(e.target);

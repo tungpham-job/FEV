@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hiệu ứng launcher - Mockup chờ duyệt</title>
+<style>
+:root{--ac:#a94f1d;--ac-d:#8b3f15;--ink:#22282e;--mut:#5d6873;--line:#d8dde2;--soft:#f2f4f6;
+ font-family:Arial,"BIZ UDPGothic","Meiryo UI","Yu Gothic UI",sans-serif;font-size:14px;color:var(--ink)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#fff;line-height:1.45}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+h1{font-size:18px;margin:0}h2{font-size:18px;margin:0 0 10px}h3{font-size:14px;margin:18px 0 6px;color:var(--mut)}h3:first-child{margin-top:0}
+.b{border:1px solid #a7b0b8;background:#fff;border-radius:4px;padding:5px 13px;min-height:34px;white-space:nowrap}
+.b:hover{background:var(--soft)}.b.p{background:var(--ac);border-color:var(--ac);color:#fff}.b.p:hover{background:var(--ac-d)}
+.b[aria-pressed=true]{background:#f6e6dc;border-color:var(--ac);color:var(--ac-d);font-weight:600}
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+#bar .lb{color:var(--mut);margin-left:12px}
+#main{display:grid;grid-template-columns:minmax(0,1fr) 470px;height:calc(100vh - 56px);min-height:600px}
+#list{overflow:auto;padding:16px;border-left:1px solid var(--line)}
+
+#stage{position:relative;overflow:hidden;background:#7f98a8 linear-gradient(#ffffff26 1px,transparent 1px) 0 0/32px 32px}
+#sheet{position:absolute;right:4%;top:6%;width:88%;height:80%;background:#fff;box-shadow:0 6px 24px #0003;border-radius:6px 6px 0 0;overflow:hidden;font-size:12px;color:#445}
+#sheet header{background:#2f6b4a;color:#fff;padding:8px 12px}
+#sheet table{border-collapse:collapse;width:100%;table-layout:fixed}#sheet td{border:1px solid #dfe3e6;height:25px;padding:2px 6px;white-space:nowrap}
+#taskbar{position:absolute;inset:auto 0 0 0;height:46px;background:#e8edf1;border-top:1px solid #c5ced5;display:flex;justify-content:flex-end;align-items:center;padding:0 14px;gap:10px;font-size:12px;z-index:5}
+#taskbar span:first-child{margin-right:auto;color:var(--mut)}
+#tray{border:0;background:none;padding:7px;border-radius:5px;color:var(--ac);font-size:18px;line-height:1}#tray:hover{background:#fff}
+
+#launcher{position:absolute;right:12px;bottom:58px;width:min(636px,calc(100% - 24px));border-radius:8px;box-shadow:0 10px 32px #0006;padding:10px;color:#fff;background:rgb(31 41 55/.85);z-index:3}
+#launcher.glass{background:rgb(31 41 55/.55);backdrop-filter:blur(18px) saturate(1.5)}
+.tabs{display:flex;gap:4px;margin-bottom:10px}.tabs button{border:0;border-radius:5px;padding:6px 14px;background:#3f4854;color:#fff}.tabs button[aria-selected=true]{background:#fff;color:#1f2937;font-weight:600}
+.tabs i{margin-left:auto;padding:6px 9px;background:#3f4854;border-radius:5px;font-style:normal}
+.clip{overflow:hidden;margin:-4px;padding:4px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-height:104px;align-content:start}
+.tile{height:48px;display:flex;align-items:center;gap:10px;border:1px solid transparent;border-radius:6px;background:#3f4854;color:#fff;padding:0 9px;text-align:left;min-width:0}
+.tile:hover{border-color:#fff}.tile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gl{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;flex:none;font:normal 16px/1 "Segoe Fluent Icons","Segoe MDL2 Assets"}
+.fxh .tile{transition:transform .12s ease-out}.fxh .tile:hover,.fxh .tile.sim{transform:scale(1.04)}.tile.sim{border-color:#fff}
+.fxp .tile:active,.fxp .tile.simp{transform:scale(.96)}
+#say{position:absolute;left:14px;top:12px;background:#fff;border-radius:6px;padding:8px 12px;box-shadow:0 4px 14px #0003;max-width:calc(100% - 28px);z-index:6}
+
+.c{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.c:hover{background:#fafbfc}.c.on{border-color:var(--ac);background:#fdf6f1}
+.c input{margin:3px 0 0;accent-color:var(--ac)}.c b{font-weight:600}.c small{grid-column:2/-1;font-size:13px;color:var(--mut)}
+.c .m{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;margin-top:3px}
+.v{font-size:12.5px;font-weight:600;white-space:nowrap}.v.y{color:#1f6b3a}.v.o{color:#5d6873}.v.n{color:#b3261e}
+#info{padding:24px 16px 40px;max-width:1180px;margin:auto}
+.wrap{overflow-x:auto}table.t{border-collapse:collapse;width:100%;min-width:860px}.t th,.t td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}.t th{color:var(--mut);font-weight:600;font-size:13px}.t .n{white-space:nowrap}
+#info ul{padding-left:20px;margin:6px 0 22px;max-width:80ch}#info li{margin-bottom:5px}#info section{margin-bottom:28px}a{color:var(--ac-d)}
+@media(max-width:900px){#main{grid-template-columns:1fr;height:auto}#stage{height:560px}#list{border:0}}
+</style>
+</head>
+<body>
+<div id="bar">
+  <h1>Hiệu ứng launcher</h1>
+  <span class="lb">Bộ gợi ý</span><span id="sets" style="display:flex;flex-wrap:wrap;gap:8px"></span>
+  <span class="lb">Tốc độ</span><span id="speeds" style="display:flex;gap:4px"></span>
+  <button class="b p" id="toggle" style="margin-left:auto">Mở / ẩn launcher</button>
+</div>
+<div id="main">
+  <div id="stage">
+    <div id="sheet" aria-hidden="true"><header>見積一覧.xlsx</header><table id="cells"></table></div>
+    <div id="say" role="status"></div>
+    <div id="launcher"><div class="tabs" role="tablist"><button role="tab" data-t="0" aria-label="Yêu thích">★</button><button role="tab" data-t="1">設計</button><button role="tab" data-t="2">開発</button><i aria-hidden="true">⚙</i></div><div class="clip"><div class="grid" id="grid"></div></div></div>
+    <div id="taskbar"><span>Bấm icon bên phải, hoặc nút Mở / ẩn, để xem lại</span><button id="tray" aria-label="FURU Tool Launcher">▦</button><span>16:30</span></div>
+  </div>
+  <div id="list"></div>
+</div>
+<div id="info">
+  <section><h2>So sánh</h2><div class="wrap"><table class="t"><thead><tr><th>Hiệu ứng</th><th>RAM tăng thêm</th><th>CPU mỗi lần chạy</th><th>Ảnh hưởng khi dùng</th><th>Công sửa code</th><th>Đề xuất</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+  <section><h2>Cách đọc số đo</h2><ul>
+    <li><b>Đo thật, không phải ước lượng:</b> chạy trên cửa sổ launcher 1.10.0 (636 × 218, 7 tool) ở máy này: Ryzen 5 7430U, card đồ họa tích hợp, màn hình 60 Hz. Mỗi hiệu ứng chạy 14 lần trong một lượt, phần lớn đo 3 lượt; Kính mờ chỉ đo 1 lượt. Máy khác sẽ ra số khác.</li>
+    <li><b>RAM tăng thêm</b> là mức cao nhất khi chạy hiệu ứng, đã trừ mức của launcher không có hiệu ứng. Để so sánh: launcher bạn đang mở lúc đo dùng khoảng 148 MB.</li>
+    <li><b>RAM không cộng dồn.</b> Phần lớn là chi phí một lần để WPF nạp phần chuyển động. Bộ A gộp ba hiệu ứng chỉ tăng 11–12 MB, bằng một hiệu ứng riêng lẻ.</li>
+    <li><b>CPU</b> là thời gian xử lý mỗi lần chạy, gồm cả phần của chương trình đo. Khi không có hiệu ứng, chương trình đo đã dùng 25–89 ms, nên chênh lệch nhỏ giữa các dòng không có ý nghĩa.</li>
+    <li><b>Khi launcher ẩn, các hiệu ứng chạy một lần không còn gì để chạy</b> nên không tốn thêm CPU. Chỉ hiệu ứng lặp liên tục mới tốn suốt thời gian launcher mở.</li>
+    <li><b>Chưa đo được:</b> phần GPU mà Windows dùng để làm mờ nền (Acrylic), vì nó nằm ngoài launcher. Ô "nhấn lún" không đo riêng, lấy theo "rê chuột" vì cùng cách làm.</li>
+  </ul></section>
+  <section><h2>Nguyên tắc nếu áp dụng</h2><ul>
+    <li><b>Ngắn, không bắt người dùng chờ.</b> Microsoft khuyên phần lớn hiệu ứng dài 100–300 ms, tốt nhất 167 hoặc 250 ms. Launcher nhận chuột và phím ngay khi hiệu ứng còn đang chạy.</li>
+    <li><b>Người dùng tự bật tắt.</b> Launcher theo nút gạt trong trang Giao diện, không theo cài đặt "Animation effects" của Windows.</li>
+    <li><b>Bấm tool thì mở ngay,</b> không đợi hiệu ứng ẩn chạy xong.</li>
+  </ul></section>
+  <section><h2>Nguồn tham khảo</h2><ul>
+    <li>Microsoft: <a href="https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/motion">Motion in Windows</a> (cửa sổ hiện trong 167, 250 hoặc 333 ms; ẩn 167 ms kèm mờ dần), <a href="https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-animations">Animations and Transitions</a> (100–300 ms)</li>
+    <li>Microsoft: <a href="https://learn.microsoft.com/en-us/windows/apps/design/style/acrylic">Acrylic</a> (tốn GPU, tự tắt khi bật tiết kiệm pin hoặc máy yếu), <a href="https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type">DWM_SYSTEMBACKDROP_TYPE</a> (cần Windows 11 bản 22621 trở lên)</li>
+    <li>Microsoft: <a href="https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/graphics-rendering-tiers?view=netframeworkdesktop-4.8">Graphics Rendering Tiers</a> (cửa sổ trong suốt của WPF được card đồ họa hỗ trợ)</li>
+    <li>Apple: <a href="https://support.apple.com/guide/mac-help/change-desktop-dock-settings-mchlp1119/mac">Desktop &amp; Dock</a> và <a href="https://support.apple.com/en-gb/guide/deployment/depef1fdf19/web">cài đặt Dock</a> (Genie, Scale, icon nảy khi mở ứng dụng, phóng to icon), <a href="https://support.apple.com/guide/mac-help/customize-onscreen-motion-mchlc03f57a1/mac">giảm chuyển động</a></li>
+    <li>Thời lượng và độ phóng của kiểu macOS ở đây là tôi mô phỏng theo mắt nhìn; Apple không công bố số cụ thể trong các trang trên.</li>
+  </ul></section>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+/* ram: MB tăng thêm [thấp, cao]; cpu: ms mỗi lần chạy. Số đo ngày 2026-12-25 */
+const FX=[
+ {g:"Mở và ẩn cửa sổ (chọn một)",r:1,items:[
+  {id:"none",n:"Không hiệu ứng",o:"Bản đang chạy",d:"Hiện và ẩn ngay lập tức.",ms:"0 ms",ram:[0,0],cpu:"25–89 ms",im:"Không",w:"Không",v:["o","Đang dùng"]},
+  {id:"fade",n:"Mờ dần",o:"Windows, macOS",d:"Hiện rõ dần tại chỗ.",ms:"167 ms",ram:[1,3],cpu:"67–92 ms",im:"Rất thấp",w:"Ít",v:["y","Nhẹ nhất"]},
+  {id:"slide",n:"Trượt lên từ khay",o:"Windows 11",d:"Trượt 16 px từ phía thanh taskbar, kèm mờ dần. Giống các bảng nhanh ở góc phải của Windows 11.",ms:"mở 250, ẩn 167 ms",ram:[9,14],cpu:"53–100 ms",im:"Rất thấp",w:"Ít",v:["y","Nên dùng"]},
+  {id:"scale",n:"Phóng nhẹ",o:"macOS",d:"Lớn từ 92% lên 100% từ góc phải dưới.",ms:"200 ms",ram:[10,11],cpu:"80–114 ms",im:"Thấp. Chữ hơi nhòe khi đang phóng",w:"Ít",v:["o","Tùy chọn"]},
+  {id:"spring",n:"Nảy lò xo",o:"macOS, iOS",d:"Phóng quá 100% một chút rồi về đúng cỡ.",ms:"mở 400, ẩn 167 ms",ram:[10,17],cpu:"59–94 ms",im:"Trung bình. Mở nhiều lần trong ngày dễ thấy chậm",w:"Ít",v:["o","Tùy chọn"]},
+  {id:"genie",n:"Hút vào khay (Genie)",o:"macOS Dock",d:"Cửa sổ bị kéo thành phễu xuống icon ở khay.",ms:"400 ms",ram:[22,24],cpu:"158–191 ms",im:"Cao. Phải vẽ lại cả cửa sổ ở từng khung hình",w:"Nhiều",v:["n","Không nên"]}]},
+ {g:"Bên trong cửa sổ (bật tắt riêng)",items:[
+  {id:"tab",n:"Chuyển tab trượt ngang",o:"Windows 11",d:"Tool của tab mới trượt vào theo hướng tab vừa chọn.",ms:"200 ms",ram:[9,15],cpu:"47–98 ms",im:"Rất thấp",w:"Ít",v:["y","Nên dùng"]},
+  {id:"hover",n:"Ô nổi lên khi rê chuột",o:"macOS Dock (bản nhẹ)",d:"Ô dưới con trỏ phóng 104%.",ms:"120 ms",ram:[8,10],cpu:"69–97 ms",im:"Rất thấp",w:"Ít",v:["y","Nên dùng"]},
+  {id:"press",n:"Ô lún khi nhấn",o:"Windows 11, macOS",d:"Ô thu về 96% khi giữ chuột, cho biết đã bấm trúng.",ms:"120 ms",ram:[8,10],cpu:"như rê chuột",im:"Rất thấp",w:"Ít",v:["y","Nên dùng"]},
+  {id:"stag",n:"Tool hiện lần lượt",o:"Windows (danh sách)",d:"Mỗi ô hiện sau ô trước 25 ms khi mở launcher.",ms:"200 ms + 25 ms mỗi ô",ram:[9,12],cpu:"106–122 ms",im:"Trung bình. Nhiều tool thì ô cuối hiện muộn",w:"Vừa",v:["o","Tùy chọn"]},
+  {id:"launch",n:"Icon nảy khi mở tool",o:"macOS Dock",d:"Icon nảy hai nhịp để báo tool đang mở.",ms:"440 ms",ram:[14,15],cpu:"116–138 ms",im:"Trung bình. Launcher phải ẩn chậm lại thì mới thấy",w:"Vừa",v:["o","Tùy chọn"]},
+  {id:"pulse",n:"Icon nhấp nhô liên tục",o:"Để so sánh",d:"Lặp mãi khi launcher đang mở.",ms:"không dừng",ram:[12,16],cpu:"20–25% của một nhân, liên tục",im:"Cao. Tốn pin, gây mất tập trung",w:"Ít",v:["n","Không nên"]}]},
+ {g:"Nền cửa sổ",items:[
+  {id:"glass",n:"Kính mờ (Acrylic)",o:"Windows 11, macOS",d:"Nền phía sau bị làm mờ thay vì chỉ trong suốt, chữ dễ đọc hơn.",ms:"luôn bật",ram:[8,8],cpu:"81 ms khi mở (kèm trượt)",im:"Trung bình. Thêm khoảng 5 MB bộ nhớ đồ họa, chưa tính phần của Windows. Tự về màu đặc khi tiết kiệm pin",w:"Nhiều. Phải đổi cách tạo cửa sổ, chỉ có trên Windows 11 22H2 trở lên",v:["o","Để sau"]}]}];
+const ALL=FX.flatMap(g=>g.items), by=id=>ALL.find(x=>x.id===id);
+const SETS=[["Hiện tại","none",[]],["Nhẹ nhất","fade",[]],["A. Kiểu Windows (đề xuất)","slide",["tab","hover","press"],"+11–12 MB"],["B. Kiểu macOS","spring",["tab","hover","press","stag"],"+14–19 MB"]];
+const SPEED=[["Bình thường",1],["Chậm 4 lần",.25]];
+let S={open:"slide",on:new Set(["tab","hover","press"])},speed=1,shown=true,tab=0,run=0;
+
+const TOOLS=[[["更新","\uE895","#0B5C99","F-DIS UPDATE"],["印刷","\uE749","#2F6D8C","図面一括印刷"],["計算","\uE8EF","#4A5AA8","Tính trọng lượng tủ điện"],["DXF","\uE8AB","#7A4F9A","DXF変換ツール"],["寸法","\uE8D2","#B0622B","寸法チェック"]],
+ [["印刷","\uE749","#2F6D8C","図面一括印刷"],["DXF","\uE8AB","#7A4F9A","DXF変換ツール"],["部品","\uE8FD","#3B7A57","部品表作成"],["計算","\uE8EF","#4A5AA8","Tính trọng lượng tủ điện"],["寸法","\uE8D2","#B0622B","寸法チェック"],["箱","\uE7B8","#8A5A44","筐体展開図"]],
+ [["ログ","\uE8FD","#3B7A57","ログ表示"],["整理","\uE8B7","#8C6D1F","図面フォルダ整理"],["設定","\uE713","#4C5661","開発環境セットアップ"]]];
+$("#cells").innerHTML=Array.from({length:30},(_,i)=>`<tr><td>${i+1}</td><td>サンプル ${i+1}</td><td>${i%5+1}</td><td>${(i%7+1)*1000}</td><td>${(i%7+1)*(i%5+1)*1000}</td></tr>`).join("");
+
+const L=$("#launcher"),grid=$("#grid"),OUT="cubic-bezier(0,0,0,1)";
+const an=(el,k,ms,o={})=>el.animate(k,{duration:ms/speed,easing:OUT,...o,delay:(o.delay||0)/speed,fill:o.fill||"none"});
+const sayFx=t=>$("#say").textContent=t;
+function drawGrid(){grid.innerHTML=TOOLS[tab].map((t,i)=>`<button class="tile" data-i="${i}"><i class="gl" style="background:${t[2]}">${t[1]}</i><span>${t[3]}</span></button>`).join("");
+ document.querySelectorAll("[data-t]").forEach(b=>b.setAttribute("aria-selected",+b.dataset.t===tab));pulse()}
+function pulse(){const i=grid.querySelector(".gl");i.getAnimations().forEach(a=>a.cancel());if(S.on.has("pulse"))i.animate([{transform:"scale(1)"},{transform:"scale(1.18)"}],{duration:600/speed,direction:"alternate",iterations:Infinity,easing:"ease-in-out"})}
+
+async function show(){const id=++run;shown=true;L.getAnimations().forEach(a=>a.cancel());clearGenie();L.style.visibility="";L.hidden=false;L.style.transformOrigin="100% 100%";
+ const o=S.open;
+ if(o!=="none"&&o!=="genie")an(L,[{opacity:0},{opacity:1}],167,{easing:"linear"});
+ if(o==="slide")an(L,[{transform:"translateY(16px)"},{transform:"none"}],250);
+ if(o==="scale")an(L,[{transform:"scale(.92)"},{transform:"none"}],200);
+ if(o==="spring")an(L,[{transform:"scale(.85)"},{transform:"scale(1.03)",offset:.55},{transform:"scale(.995)",offset:.8},{transform:"none"}],400,{easing:"ease-out"});
+ if(S.on.has("stag"))[...grid.children].forEach((t,i)=>an(t,[{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],200,{delay:i*25,fill:"backwards"}));
+ if(o==="genie")await genie(true,id)}
+async function hide(){const id=++run;shown=false;L.getAnimations().forEach(a=>a.cancel());const o=S.open;
+ if(o==="genie")await genie(false,id);
+ else if(o!=="none"){const to={fade:"none",slide:"translateY(16px)",scale:"scale(.92)",spring:"scale(.92)"}[o];
+  await an(L,[{opacity:1,transform:"none"},{opacity:0,transform:to}],167,{fill:"forwards"}).finished.catch(()=>{})}
+ if(id===run)L.hidden=true}
+const toggle=()=>shown?hide():show();
+
+/* Genie: cắt cửa sổ thành dải ngang, dải dưới bị hút trước */
+let strips=[];function clearGenie(){strips.forEach(s=>s.remove());strips=[]}
+function genie(open,id){clearGenie();const n=36,h=L.offsetHeight,w=L.offsetWidth,r=$("#tray").getBoundingClientRect(),b=L.getBoundingClientRect(),x=r.left+r.width/2-b.left,dy=r.top+r.height/2-b.top;
+ for(let i=0;i<n;i++){const s=L.cloneNode(true);s.removeAttribute("id");s.inert=true;s.style.cssText=`position:absolute;right:12px;bottom:58px;width:${w}px;border-radius:8px;padding:10px;color:#fff;background:rgb(31 41 55/.92);z-index:4;pointer-events:none;clip-path:inset(${i*h/n}px 0 ${h-(i+1)*h/n-.6}px 0);transform-origin:${x}px ${i*h/n}px`;$("#stage").append(s);strips.push(s)}
+ L.style.visibility="hidden";
+ return new Promise(done=>{const t0=performance.now();(function f(t){if(id!==run){done();return}
+  const q=Math.min(1,Math.max(0,t-t0)/(400/speed)),p=open?1-q:q;
+  const at=i=>{const k=Math.min(1,Math.max(0,p*1.7-(1-i/n)*.7)),e=k*k*(3-2*k),y=i*h/n;return[y+(dy-y)*e,e]};
+  /* Mỗi dải kéo giãn đến đầu dải kế tiếp để không hở */
+  strips.forEach((s,i)=>{const[a,e]=at(i),[z]=at(i+1),d=z-a;s.style.transform=`translateY(${a-i*h/n}px) scale(${1-.96*e},${(d+.8)/(h/n)})`;s.style.opacity=d<.05?0:1});
+  if(q<1)requestAnimationFrame(f);else{clearGenie();L.style.visibility="";done()}})(t0)})}
+
+function setTab(n){if(n===tab)return;const dir=n>tab?1:-1;tab=n;drawGrid();
+ if(S.on.has("tab"))an(grid,[{opacity:0,transform:`translateX(${24*dir}px)`},{opacity:1,transform:"none"}],200)}
+async function open(t){if(S.on.has("launch"))await an(t.querySelector(".gl"),[{transform:"none"},{transform:"translateY(-9px)"},{transform:"none"},{transform:"translateY(-5px)"},{transform:"none"}],440,{easing:"ease-in-out"}).finished.catch(()=>{});hide()}
+
+const wait=ms=>new Promise(r=>setTimeout(r,ms/speed));
+/* Diễn thử đúng hiệu ứng vừa chọn */
+let demo=0;
+async function play(id){const my=++demo,x=by(id);sayFx(`${x.n}: ${x.ms}`);
+ const ok=()=>my===demo;grid.querySelectorAll(".sim,.simp").forEach(t=>t.classList.remove("sim","simp"));
+ if(!shown||L.hidden)show();
+ if(FX[0].items.includes(x)){await wait(150);if(!ok())return;await hide();await wait(350);if(ok()&&!shown)show();return}
+ if(!S.on.has(id))return;
+ if(id==="stag"){show();return}
+ if(id==="tab"){const from=tab;setTab((from+1)%3);await wait(700);if(ok())setTab(from);return}
+ const t=grid.children[1];
+ if(id==="hover"||id==="press"){t.classList.add("sim");await wait(350);if(id==="press"){t.classList.add("simp");await wait(250);t.classList.remove("simp");await wait(200)}else await wait(300);t.classList.remove("sim")}
+ if(id==="launch")an(t.querySelector(".gl"),[{transform:"none"},{transform:"translateY(-9px)"},{transform:"none"},{transform:"translateY(-5px)"},{transform:"none"}],440,{easing:"ease-in-out"})}
+
+const ramText=x=>x.ram[1]===0?"0":x.ram[0]===x.ram[1]?`+${x.ram[0]} MB`:`+${x.ram[0]}–${x.ram[1]} MB`;
+function drawList(){$("#list").innerHTML=FX.map(g=>`<h3>${g.g}</h3>`+g.items.map(x=>{const on=g.r?S.open===x.id:S.on.has(x.id);return `<label class="c ${on?"on":""}"><input type="${g.r?"radio":"checkbox"}" name="${g.r?"open":x.id}" value="${x.id}" ${on?"checked":""}><b>${x.n}</b><span class="v ${x.v[0]}">${x.v[1]}</span><small>${x.d}</small><span class="m"><span>${x.o}</span><span>${x.ms}</span><span>RAM ${ramText(x)}</span></span></label>`}).join("")).join("")}
+function sync(){L.classList.toggle("glass",S.on.has("glass"));L.classList.toggle("fxh",S.on.has("hover"));L.classList.toggle("fxp",S.on.has("press"));L.style.setProperty("--s",1/speed);
+ document.querySelectorAll(".c").forEach(c=>{const i=c.querySelector("input");i.checked=i.type==="radio"?S.open===i.value:S.on.has(i.value);c.classList.toggle("on",i.checked)});
+ $("#sets").innerHTML=SETS.map((s,i)=>`<button class="b" data-set="${i}" aria-pressed="${s[1]===S.open&&s[2].length===S.on.size&&s[2].every(x=>S.on.has(x))}">${s[0]}</button>`).join("");
+ $("#speeds").innerHTML=SPEED.map(s=>`<button class="b" data-sp="${s[1]}" aria-pressed="${s[1]===speed}">${s[0]}</button>`).join("");pulse()}
+$("#rows").innerHTML=ALL.map(x=>`<tr><td><b>${x.n}</b><br><small style="color:var(--mut)">${x.o}</small></td><td class="n">${ramText(x)}</td><td>${x.cpu}</td><td>${x.im}</td><td>${x.w}</td><td class="n"><span class="v ${x.v[0]}">${x.v[1]}</span></td></tr>`).join("")
+ +[["Bộ A. Kiểu Windows","Trượt lên, chuyển tab, rê chuột, nhấn","+11–12 MB","84–127 ms","Rất thấp","Ít","y","Nên dùng"],["Bộ B. Kiểu macOS","Nảy lò xo, chuyển tab, rê chuột, nhấn, hiện lần lượt","+14–19 MB","95–155 ms","Trung bình","Vừa","o","Tùy chọn"]].map(r=>`<tr style="background:#fdf6f1"><td><b>${r[0]}</b><br><small style="color:var(--mut)">${r[1]}</small></td><td class="n">${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td class="n"><span class="v ${r[6]}">${r[7]}</span></td></tr>`).join("");
+
+$("#list").addEventListener("change",e=>{const i=e.target,id=i.value;if(i.type==="radio")S.open=id;else if(i.checked)S.on.add(id);else S.on.delete(id);sync();play(id);if(i.type!=="radio"&&!i.checked)sayFx("Đã tắt: "+by(id).n)});
+/* Bấm lại hiệu ứng mở đang chọn thì diễn lại */
+$("#list").addEventListener("click",e=>{if(e.target.type==="radio"&&e.target.value===S.last)play(S.last);if(e.target.type==="radio")S.last=e.target.value});
+$("#sets").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const s=SETS[b.dataset.set];S.open=S.last=s[1];S.on=new Set(s[2]);sync();play(s[1]);sayFx(s[0]+(s[3]?`: RAM ${s[3]}`:`: RAM ${ramText(by(s[1]))}`))});
+$("#speeds").addEventListener("click",e=>{const b=e.target.closest("button");if(b){speed=+b.dataset.sp;sync()}});
+$("#toggle").onclick=$("#tray").onclick=()=>{demo++;toggle()};
+L.addEventListener("click",e=>{const t=e.target.closest("[data-t]"),i=e.target.closest(".tile");if(t){demo++;setTab(+t.dataset.t)}else if(i){demo++;open(i)}});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&shown){demo++;hide()}});
+S.last=S.open;drawGrid();drawList();sync();sayFx("Bấm vào từng hiệu ứng ở bên phải để xem thử");
+</script>
+</body>
+</html>

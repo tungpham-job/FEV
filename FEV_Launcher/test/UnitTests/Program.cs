@@ -38,7 +38,11 @@ internal static partial class Program
         Log.Folder = Path.Combine(work, "log");
 
         string part = args.Length > 1 ? args[1] : "";
-        if (part != "admin") MainTests(output, work);
+        if (part != "admin")
+        {
+            MainTests(output, work);
+            MotionTests(work);
+        }
         if (part != "main")
         {
             DefaultGroupTests(output, work);
@@ -228,7 +232,13 @@ internal static partial class Program
     private static LauncherState NewState(string work, string app, UserSettings? settings = null, string? source = null) =>
         new(settings ?? NewSettings(work), app, source ?? Path.Combine(work, "no-source"), Path.Combine(work, "cache"));
 
-    private static UserSettings NewSettings(string work) => UserSettings.Load(Path.Combine(work, Guid.NewGuid() + ".json"));
+    /// <summary>Tắt hiệu ứng để ảnh chụp không rơi vào lúc đang mờ dở.</summary>
+    private static UserSettings NewSettings(string work)
+    {
+        UserSettings settings = UserSettings.Load(Path.Combine(work, Guid.NewGuid() + ".json"));
+        settings.Animations = false;
+        return settings;
+    }
 
     private static void SettingsTests(string work)
     {

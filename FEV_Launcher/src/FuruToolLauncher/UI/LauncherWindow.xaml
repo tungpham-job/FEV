@@ -101,7 +101,7 @@
 
                 <!-- Lề âm bù cho khoảng cách 4 quanh mỗi ô -->
                 <ScrollViewer x:Name="ToolScroll" VerticalScrollBarVisibility="Auto" Margin="-4" Focusable="False">
-                    <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+                    <ItemsControl x:Name="ToolList" ItemsSource="{Binding Groups}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel>
@@ -116,7 +116,7 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Button x:Name="Tile" Style="{StaticResource FlatButton}" Click="OnToolClick" Margin="4" Padding="9,0"
+                                                <Button x:Name="Tile" Style="{StaticResource FlatButton}" Click="OnToolClick" MouseEnter="OnTileEnter" MouseLeave="OnTileLeave" Margin="4" Padding="9,0"
                                                         HorizontalContentAlignment="Stretch"
                                                         AutomationProperties.Name="{Binding Name}"
                                                         Height="{Binding DataContext.TileHeight, RelativeSource={RelativeSource AncestorType=Window}}">

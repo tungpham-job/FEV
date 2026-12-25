@@ -95,7 +95,7 @@ public partial class App : Application
             _settingsWindow = null;
             _window!.KeepOpen = false;
             // Trả focus về launcher để nó tự ẩn được khi người dùng bấm ra ngoài
-            if (_window.IsVisible) _window.ShowNearTray();
+            if (_window.IsOpen) _window.ShowNearTray();
         };
         _window!.KeepOpen = true;
         _settingsWindow.Show();

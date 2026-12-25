@@ -350,6 +350,22 @@ internal static class AdminTests
         Click(Find<Button>(look, "ResetButton"));
         Check("reset returns to the company look", settings.Appearance is null && state.Look.TileWidth == 200 && !Find<Button>(look, "ResetButton").IsEnabled);
 
+        // Nút gạt hiệu ứng
+        void Toggle(CheckBox box)
+        {
+            box.IsChecked = !box.IsChecked;
+            box.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        }
+        bool SavedAnimations() => UserSettings.Load(Path.Combine(root, "user.json")).Animations;
+        var animations = Find<CheckBox>(look, "AnimationBox");
+        Check("animations are on by default", animations.IsChecked == true && settings.Animations && SavedAnimations());
+        Toggle(animations);
+        Check("animations off is saved at once, company look is kept", !settings.Animations && !SavedAnimations() && settings.Appearance is null && Find<Button>(look, "ResetButton").IsEnabled);
+        Program.Save(window, Path.Combine(output, "lookoff.png"));
+        window.Show();
+        Click(Find<Button>(look, "ResetButton"));
+        Check("reset turns animations on", settings.Animations && SavedAnimations() && animations.IsChecked == true && !Find<Button>(look, "ResetButton").IsEnabled);
+
         // Đăng nhập
         window.Navigate(SettingsPage.About);
         Wait(async () => await Task.Delay(300));
@@ -491,6 +507,9 @@ internal static class AdminTests
         double Bottom(FrameworkElement e) => e.TranslatePoint(new Point(0, e.ActualHeight), window).Y;
         double logout = Bottom(Find<Button>(window, "LogoutButton"));
         Check("bottom edges line up", Math.Abs(logout - Bottom(Find<Button>(aboutPage, "UpdateButton"))) < 0.6 && Math.Abs(logout - Bottom(Find<Image>(aboutPage, "Logo"))) < 0.6);
+        var updateButton = Find<Button>(aboutPage, "UpdateButton");
+        double gap = aboutPage.ActualWidth - updateButton.TranslatePoint(new Point(updateButton.ActualWidth, 0), aboutPage).X;
+        Check("update button sits at the right margin", Math.Abs(gap - 20) < 0.6);
         Program.Save(window, Path.Combine(output, "aboutadmin.png"));
         window.Show();
         window.Navigate(SettingsPage.System);
@@ -498,7 +517,13 @@ internal static class AdminTests
         window.Show();
 
         window.Navigate(SettingsPage.Appearance);
-        Find<Slider>((AppearancePage)window.CurrentPage!, "FontSlider").Value = 18;
+        var adminLook = (AppearancePage)window.CurrentPage!;
+        int changes = state.Session!.Changes().Count;
+        Toggle(Find<CheckBox>(adminLook, "AnimationBox"));
+        Check("admin animations are personal, not in the draft", !SavedAnimations() && state.Session.Changes().Count == changes);
+        Click(Find<Button>(adminLook, "ResetButton"));
+        Check("admin reset turns animations on", SavedAnimations());
+        Find<Slider>(adminLook, "FontSlider").Value = 18;
         Program.Save(window, Path.Combine(output, "lookadmin.png"));
         window.Show();
         CheckFit("admin", window);

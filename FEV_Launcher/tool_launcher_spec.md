@@ -128,16 +128,29 @@ Màn hình này mở được cho mọi người. Các mục chỉnh:
 - Độ đậm của nền: thanh trượt, 20 đến 100 %.
 - Độ đậm của nút (ô tool và nút tab): thanh trượt, 0 đến 100 %. Chữ và icon luôn đậm.
 - Màu chữ tự chọn sáng hoặc tối theo màu nền **[Giả định]**.
+- **Hiệu ứng chuyển động**: nút gạt bật tắt, mặc định bật (xem 5.4.0).
 
 Phạm vi áp dụng:
 - Chưa đăng nhập admin: thay đổi chỉ áp dụng cho tài khoản Windows đang dùng, lưu ngay vào `user.json`.
 - Đã đăng nhập admin: đang sửa giao diện mặc định của công ty, xem trước ngay trên máy admin và có hiệu lực sau khi phát hành.
 - Người chưa tự chỉnh dùng giao diện mặc định. Người đã tự chỉnh giữ bản của mình khi admin đổi mặc định **[Giả định]**; nút **Khôi phục mặc định** xóa bản riêng.
+- Riêng nút gạt hiệu ứng luôn chỉ áp dụng cho tài khoản Windows đang dùng, kể cả khi đăng nhập admin; lưu ngay vào `user.json` và không nằm trong bản nháp. **Khôi phục mặc định** bật lại hiệu ứng.
+
+### 5.4.0 Hiệu ứng chuyển động
+| Khi | Hiệu ứng | Thời lượng |
+|---|---|---|
+| Mở launcher | trượt lên 16 px từ phía khay, kèm hiện dần | 250 ms |
+| Ẩn launcher | trượt xuống 16 px, kèm mờ dần | 167 ms |
+| Chuyển tab | tool của tab mới trượt vào từ phía tab vừa bấm | 200 ms |
+| Rê chuột vào ô tool | ô nở ra 104 %, mỗi bên không quá 4 px | 120 ms |
+
+- Bấm tool thì tool mở ngay, không đợi launcher ẩn xong. Mở lại trong lúc đang ẩn thì launcher hiện lại ngay.
+- Chỉ theo nút gạt trong trang Giao diện, không phụ thuộc cài đặt hiệu ứng của Windows (Settings > Accessibility > Visual effects).
 
 ### 5.4.1 Tab Giới thiệu
 - Luôn hiện trong cửa sổ thiết lập, là tab cuối cùng.
 - Phần trên: đăng nhập admin. Khi đã đăng nhập thì ẩn phần này; nút **Đăng xuất** nằm ở góc dưới bên trái cửa sổ Thiết lập. Đây là nơi duy nhất để đăng nhập; menu icon khay không có mục đăng nhập.
-- Bên cạnh thông tin ứng dụng có nút **Check for Update**: so phiên bản launcher và danh sách tool với thư mục nguồn, không có gì mới thì hiện "Bạn đang dùng phiên bản mới nhất". Có bản mới thì hiện popup hỏi chạy FDIS-Update: **Đồng ý** thì chạy, chờ xong rồi đóng và mở lại cửa sổ Thiết lập với thông báo "Bạn đã cập nhật lên phiên bản mới nhất"; **Hủy** thì đóng popup. Chạy xong mà máy vẫn chưa có bản mới thì báo rõ. Nút này, logo và nút Đăng xuất có cạnh dưới ngang nhau.
+- Cùng hàng với thông tin ứng dụng, sát lề phải, có nút **Check for Update**: so phiên bản launcher và danh sách tool với thư mục nguồn, không có gì mới thì hiện "Bạn đang dùng phiên bản mới nhất". Có bản mới thì hiện popup hỏi chạy FDIS-Update: **Đồng ý** thì chạy, chờ xong rồi đóng và mở lại cửa sổ Thiết lập với thông báo "Bạn đã cập nhật lên phiên bản mới nhất"; **Hủy** thì đóng popup. Chạy xong mà máy vẫn chưa có bản mới thì báo rõ. Nút này, logo và nút Đăng xuất có cạnh dưới ngang nhau.
 - Sát cạnh dưới cửa sổ: tên ứng dụng, `Version` và `Build` (ngày build), ví dụ:
 
 ```

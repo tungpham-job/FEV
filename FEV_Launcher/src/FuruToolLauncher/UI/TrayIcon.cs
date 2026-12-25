@@ -39,12 +39,12 @@ public sealed class TrayIcon : IDisposable
         // Bấm vào khay làm launcher mất focus và tự ẩn trước, nên phải nhớ trạng thái ngay lúc nhấn chuột
         _icon.MouseDown += (_, e) =>
         {
-            if (e.Button == Forms.MouseButtons.Left) _wasOpen = window.IsVisible || window.WasJustHidden;
+            if (e.Button == Forms.MouseButtons.Left) _wasOpen = window.IsOpen || window.WasJustHidden;
         };
         _icon.MouseUp += (_, e) =>
         {
             if (e.Button != Forms.MouseButtons.Left) return;
-            if (_wasOpen) window.Hide();
+            if (_wasOpen) window.Dismiss();
             else window.ShowNearTray();
         };
     }

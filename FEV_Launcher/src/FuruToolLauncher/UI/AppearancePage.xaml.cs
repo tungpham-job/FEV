@@ -29,6 +29,8 @@ public partial class AppearancePage : UserControl, IRefreshable
         ScopeText.Text = state.IsAdmin
             ? "Bạn đang sửa giao diện mặc định của toàn công ty. Thay đổi có hiệu lực sau khi phát hành."
             : "Chỉ áp dụng cho tài khoản của bạn và được lưu ngay.";
+        // Hiệu ứng không thuộc giao diện của công ty nên admin cũng chỉ bật tắt cho mình
+        AnimationBox.Content = state.IsAdmin ? "Hiệu ứng chuyển động (chỉ cho tài khoản của bạn)" : "Hiệu ứng chuyển động";
         // Admin: về giá trị gốc của ứng dụng; nhân viên: về giao diện mặc định của công ty
         ResetButton.Content = "Khôi phục mặc định";
         Refresh();
@@ -48,7 +50,9 @@ public partial class AppearancePage : UserControl, IRefreshable
         if (BackgroundEditor.Color != look.BackgroundColor.ToUpperInvariant()) BackgroundEditor.Color = look.BackgroundColor;
         _loading = false;
         UpdateTexts();
-        ResetButton.IsEnabled = _state.IsAdmin ? look != Appearance.Default : _state.Settings.Appearance is not null;
+        AnimationBox.IsChecked = _state.Settings.Animations;
+        ResetButton.IsEnabled = !_state.Settings.Animations
+            || (_state.IsAdmin ? look != Appearance.Default : _state.Settings.Appearance is not null);
     }
 
     private void UpdateTexts()
@@ -79,6 +83,12 @@ public partial class AppearancePage : UserControl, IRefreshable
 
     private void OnBackgroundChanged(object? sender, EventArgs e) =>
         _state.SetLook(_state.Look with { BackgroundColor = BackgroundEditor.Color });
+
+    private void OnAnimations(object sender, RoutedEventArgs e)
+    {
+        if (_state.SetAnimations(AnimationBox.IsChecked == true)) return;
+        ConfirmDialog.ShowMessage(Window.GetWindow(this), "Không lưu được", "Thay đổi chỉ có hiệu lực đến khi thoát launcher.");
+    }
 
     private void OnReset(object sender, RoutedEventArgs e) => _state.ResetLook();
 }
