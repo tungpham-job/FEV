@@ -87,7 +87,7 @@ internal static partial class Program
         Check("defaults when appearance is missing", c.Appearance == Appearance.Default);
 
         Appearance l = Catalog.Parse(Json("", """{"columns":9,"tileWidth":1,"tileHeight":999,"fontSize":0,"backgroundColor":"red","backgroundOpacity":0,"buttonOpacity":5}"""), root).Appearance;
-        Check("appearance is clamped", l == new Appearance(4, 120, 88, 11, 28, "#1F2937", 0.2, 1));
+        Check("appearance is clamped", l == new Appearance(4, 5, 120, 88, 11, 28, "#1F2937", 0.2, 1));
 
         string?[] bad = [null, "", @"..\x.exe", @"a\..\..\x.exe", @"C:\Windows\notepad.exe", @"\x.exe", @"\\srv\x.exe", "x.txt", "x.exe.txt", @"..\x.lnk", "x", @"..\_SysAppsEvil\x.exe"];
         Check("unsafe tool paths are rejected", bad.All(p => Catalog.ResolveToolPath(root, p) is null));

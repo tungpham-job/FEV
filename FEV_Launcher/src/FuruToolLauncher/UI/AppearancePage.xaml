@@ -7,8 +7,17 @@
             <TextBlock Text="Quản lý Giao diện" Style="{DynamicResource Title}" Margin="0,0,0,4" />
             <TextBlock x:Name="ScopeText" Style="{DynamicResource Hint}" Margin="0" />
 
-            <Label Content="Số cột" Style="{DynamicResource Field}" />
-            <StackPanel x:Name="ColumnButtons" Orientation="Horizontal" />
+            <StackPanel Orientation="Horizontal">
+                <StackPanel Margin="0,0,32,0">
+                    <Label Content="Số cột" Style="{DynamicResource Field}" />
+                    <StackPanel x:Name="ColumnButtons" Orientation="Horizontal" />
+                </StackPanel>
+                <StackPanel>
+                    <Label Content="Số hàng" Style="{DynamicResource Field}" />
+                    <StackPanel x:Name="RowButtons" Orientation="Horizontal" />
+                </StackPanel>
+            </StackPanel>
+            <TextBlock x:Name="RowHint" Style="{DynamicResource Hint}" AutomationProperties.LiveSetting="Polite" />
             <Label Content="Chiều rộng ô" Target="{Binding ElementName=WidthSlider}" Style="{DynamicResource Field}" />
             <StackPanel Orientation="Horizontal">
                 <Slider x:Name="WidthSlider" Width="260" Minimum="120" Maximum="320" TickFrequency="4" SmallChange="4" LargeChange="4"

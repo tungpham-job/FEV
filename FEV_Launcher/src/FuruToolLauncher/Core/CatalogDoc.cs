@@ -54,6 +54,7 @@ public sealed class CatalogDoc
 public sealed class AppearanceDoc
 {
     public int? Columns { get; set; }
+    public int? Rows { get; set; }
     public int? TileWidth { get; set; }
     public int? TileHeight { get; set; }
     public int? FontSize { get; set; }

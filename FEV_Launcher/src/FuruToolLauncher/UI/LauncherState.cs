@@ -19,6 +19,9 @@ public sealed class LauncherState
     public AdminSession? Session { get; private set; }
     public bool IsAdmin => Session is not null;
 
+    /// <summary>Số hàng launcher hiện được khi màn hình không đủ chỗ cho số hàng đã chọn; null nếu đủ chỗ.</summary>
+    public int? FittingRows { get; set; }
+
     /// <summary>Lần lưu gần nhất của giao diện không thành công.</summary>
     public bool SaveFailed { get; private set; }
 

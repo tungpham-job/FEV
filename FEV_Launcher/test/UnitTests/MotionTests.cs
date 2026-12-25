@@ -45,12 +45,22 @@ internal static partial class Program
         Check("open ends in place", slide.Y == 0 && root.Opacity == 1 && window.Opacity == 1);
 
         var list = (ItemsControl)window.FindName("ToolList");
+        double height = window.ActualHeight;
+        bool sameHeight = true;
         Click(root, b => b.DataContext is TabItemView { Id: "dev" });
         frames = Frames(400, () => ((TranslateTransform)list.RenderTransform).X);
+        sameHeight &= window.ActualHeight == height;
         Check("tab to the right slides in from the right", frames[0] > 0 && frames[^1] == 0);
         Click(root, b => b.DataContext is TabItemView { Id: "design" });
         frames = Frames(400, () => ((TranslateTransform)list.RenderTransform).X);
         Check("tab to the left slides in from the left", frames[0] < 0 && frames[^1] == 0 && list.Opacity == 1);
+
+        Click(root, b => b.DataContext is TabItemView { Id: LauncherView.FavoritesTabId });
+        window.UpdateLayout();
+        sameHeight &= window.ActualHeight == height && ((LauncherView)window.DataContext).Message is not null;
+        Click(root, b => b.DataContext is TabItemView { Id: "design" });
+        Pump(300);
+        Check("every tab has the same height, empty ones too", sameHeight);
 
         Button tile = Descendants(root).OfType<Button>().First(b => b.DataContext is ToolItemView);
         void Mouse(RoutedEvent what) => tile.RaiseEvent(new MouseEventArgs(InputManager.Current.PrimaryMouseDevice, 0) { RoutedEvent = what });

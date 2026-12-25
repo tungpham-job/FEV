@@ -11,9 +11,12 @@ public sealed record CatalogTool(
     string Id, string Name, string TabId, string FullPath, IconSource IconSource, string? Icon, string? IconColor);
 
 public sealed record Appearance(
-    int Columns, int TileWidth, int TileHeight, int FontSize, int IconSize, string BackgroundColor, double BackgroundOpacity, double ButtonOpacity)
+    int Columns, int Rows, int TileWidth, int TileHeight, int FontSize, int IconSize, string BackgroundColor, double BackgroundOpacity, double ButtonOpacity)
 {
-    public static readonly Appearance Default = new(3, 200, 48, 14, 28, "#1F2937", 0.85, 1.0);
+    public static readonly Appearance Default = new(3, 5, 200, 48, 14, 28, "#1F2937", 0.85, 1.0);
+
+    /// <summary>Các số hàng chọn được; chiều cao launcher theo số hàng, không theo số tool.</summary>
+    public static readonly IReadOnlyList<int> RowChoices = [5, 10, 15, 20];
 
     /// <summary>Khoảng trống tối thiểu trên và dưới icon trong ô, tính gộp.</summary>
     private const int IconMargin = 8;
@@ -27,6 +30,7 @@ public sealed record Appearance(
     /// <summary>Mục thiếu hoặc sai lấy theo <paramref name="fallback"/>; số ngoài giới hạn được kéo về giới hạn.</summary>
     public static Appearance From(AppearanceDoc? doc, Appearance fallback) => doc is null ? fallback : new Appearance(
         Math.Clamp(doc.Columns ?? fallback.Columns, 1, 4),
+        RowChoices.MinBy(n => Math.Abs((long)n - (doc.Rows ?? fallback.Rows))),
         Math.Clamp(doc.TileWidth ?? fallback.TileWidth, 120, 320),
         Math.Clamp(doc.TileHeight ?? fallback.TileHeight, 36, 88),
         Math.Clamp(doc.FontSize ?? fallback.FontSize, 11, 22),
@@ -38,6 +42,7 @@ public sealed record Appearance(
     public AppearanceDoc ToDoc() => new()
     {
         Columns = Columns,
+        Rows = Rows,
         TileWidth = TileWidth,
         TileHeight = TileHeight,
         FontSize = FontSize,

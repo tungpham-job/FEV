@@ -18,7 +18,6 @@ public partial class LauncherWindow : Window
     private const double ScreenGap = 12;
     private const double ShadowMargin = 16;
     private const double PanelPadding = 10;
-    private const double MaxToolAreaHeight = 440;
     /// <summary>Quãng trượt khi mở và ẩn; không quá ShadowMargin, nếu không sẽ bị mép cửa sổ cắt.</summary>
     private const double SlideDistance = 16;
     private const double TabSlideDistance = 24;
@@ -29,6 +28,8 @@ public partial class LauncherWindow : Window
     private long _hiddenAt = long.MinValue / 2;
     private string? _selectedTabId;
     private bool _dialogOpen;
+    // Phần cao của khung ngoài vùng tool; số đầu là ước lượng, được đo lại mỗi khi hiện
+    private double _aroundTools = 30;
     private bool _closing;
     private readonly TranslateTransform _slide = new();
 
@@ -201,14 +202,32 @@ public partial class LauncherWindow : Window
 
     private double Scale => NativeMethods.GetDpiForWindow(_handle) / 96.0;
 
-    /// <summary>Không để launcher rộng hoặc cao hơn màn hình; nhiều tool hơn thì cuộn dọc.</summary>
+    /// <summary>Không để launcher rộng hoặc cao hơn màn hình.</summary>
     private void LimitSize()
     {
         System.Drawing.Rectangle area = ScreenArea;
         const double chrome = 2 * (ScreenGap + PanelPadding);
-        const double tabArea = 60;
         Body.MaxWidth = Math.Max(200, area.Width / Scale - chrome);
-        ToolScroll.MaxHeight = Math.Max(100, Math.Min(MaxToolAreaHeight, area.Height / Scale - chrome - tabArea));
+        FitRows();
+    }
+
+    /// <summary>Mọi tab cao bằng nhau, đúng số hàng đã chọn; nhiều tool hơn hoặc màn hình thấp hơn thì cuộn dọc.</summary>
+    private void FitRows()
+    {
+        var view = (LauncherView)DataContext;
+        double row = view.TileHeight + LauncherView.Gap;
+        double Room() => Math.Max(100, ScreenArea.Height / Scale - 2 * (ScreenGap + PanelPadding) - _aroundTools);
+        ToolArea.Height = Math.Min(view.Rows * row, Room());
+        if (IsVisible)
+        {
+            // Hàng tab có thể cao hơn khi đổi cỡ chữ hoặc xuống dòng
+            UpdateLayout();
+            _aroundTools = Body.ActualHeight - ToolArea.ActualHeight;
+            ToolArea.Height = Math.Min(view.Rows * row, Room());
+        }
+        // Lề dưới 4 px của ô cuối không cần thấy
+        int fitting = (int)((Room() + LauncherView.Gap / 2) / row);
+        _state.FittingRows = fitting < view.Rows ? fitting : null;
     }
 
     private void UpdateView()
@@ -218,6 +237,7 @@ public partial class LauncherWindow : Window
         DataContext = view;
         MessageText.Visibility = view.Message is null ? Visibility.Collapsed : Visibility.Visible;
         ToolScroll.Visibility = view.Message is null ? Visibility.Visible : Visibility.Collapsed;
+        FitRows();
         // Vừa bật hoặc tắt nút gạt trong lúc launcher đang hiện
         if (!_state.Settings.Acrylic) BackdropImage.Source = null;
         else if (IsOpen && BackdropImage.Source is null) ShowBackdrop();

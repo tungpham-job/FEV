@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using FuruToolLauncher.Core;
 
@@ -16,16 +17,8 @@ public partial class AppearancePage : UserControl, IRefreshable
         InitializeComponent();
         BackgroundEditor.SetPresets(30, 8,
             [("#1F2937", "Xám đậm"), ("#17413C", "Xanh rêu"), ("#4A2432", "Đỏ rượu"), ("#E9EDF0", "Xám sáng"), ("#F4E8D3", "Kem")]);
-        for (int n = 1; n <= 4; n++)
-        {
-            int columns = n;
-            var button = new RadioButton { Content = $"{n} cột", GroupName = "Columns", Margin = new Thickness(n == 1 ? 0 : -1, 0, 0, 0) };
-            button.SetResourceReference(StyleProperty, "Segment");
-            // Chỉ bo góc ở hai đầu dãy nút
-            button.SetValue(Border.CornerRadiusProperty, n == 1 ? new CornerRadius(4, 0, 0, 4) : n == 4 ? new CornerRadius(0, 4, 4, 0) : new CornerRadius(0));
-            button.Checked += (_, _) => { if (!_loading) _state.SetLook(_state.Look with { Columns = columns }); };
-            ColumnButtons.Children.Add(button);
-        }
+        AddChoices(ColumnButtons, [1, 2, 3, 4], "cột", n => _state.Look with { Columns = n });
+        AddChoices(RowButtons, Appearance.RowChoices, "hàng", n => _state.Look with { Rows = n });
         ScopeText.Text = state.IsAdmin
             ? "Bạn đang sửa giao diện mặc định của toàn công ty. Thay đổi có hiệu lực sau khi phát hành."
             : "Chỉ áp dụng cho tài khoản của bạn và được lưu ngay.";
@@ -38,11 +31,31 @@ public partial class AppearancePage : UserControl, IRefreshable
         Refresh();
     }
 
+    private void AddChoices(StackPanel panel, IReadOnlyList<int> values, string unit, Func<int, Appearance> change)
+    {
+        for (int i = 0; i < values.Count; i++)
+        {
+            int value = values[i];
+            var button = new RadioButton { Content = value, Tag = value, GroupName = unit, Margin = new Thickness(i == 0 ? 0 : -1, 0, 0, 0) };
+            AutomationProperties.SetName(button, $"{value} {unit}");
+            button.SetResourceReference(StyleProperty, "Segment");
+            // Chỉ bo góc ở hai đầu dãy nút
+            button.SetValue(Border.CornerRadiusProperty, i == 0 ? new CornerRadius(4, 0, 0, 4) : i == values.Count - 1 ? new CornerRadius(0, 4, 4, 0) : new CornerRadius(0));
+            button.Checked += (_, _) => { if (!_loading) _state.SetLook(change(value)); };
+            panel.Children.Add(button);
+        }
+    }
+
+    private static void Choose(StackPanel panel, int value) =>
+        panel.Children.OfType<RadioButton>().First(b => (int)b.Tag == value).IsChecked = true;
+
     public void Refresh()
     {
         Appearance look = _state.Look;
         _loading = true;
-        ((RadioButton)ColumnButtons.Children[look.Columns - 1]).IsChecked = true;
+        Choose(ColumnButtons, look.Columns);
+        Choose(RowButtons, look.Rows);
+        RowHint.Text = _state.FittingRows is { } rows ? $"Màn hình này chỉ đủ chỗ cho {rows} hàng (thay đổi chiều cao ô để tăng giảm số hàng)" : "";
         WidthSlider.Value = look.TileWidth;
         HeightSlider.Value = look.TileHeight;
         FontSlider.Value = look.FontSize;

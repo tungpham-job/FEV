@@ -39,6 +39,7 @@ public sealed class LauncherView
     public Visibility PreviewNote { get; private init; }
 
     public int Columns { get; private init; }
+    public int Rows { get; private init; }
     public double TileHeight { get; private init; }
     public double FontSize { get; private init; }
     public double ContentWidth { get; private init; }
@@ -98,6 +99,7 @@ public sealed class LauncherView
                 : "Tab này chưa có tool.",
             PreviewNote = state.IsAdmin ? Visibility.Visible : Visibility.Collapsed,
             Columns = look.Columns,
+            Rows = look.Rows,
             TileHeight = look.TileHeight,
             FontSize = look.FontSize,
             ContentWidth = Math.Max(MinContentWidth, look.Columns * look.TileWidth + (look.Columns - 1) * Gap),

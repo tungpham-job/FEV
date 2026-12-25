@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using FuruToolLauncher.Core;
 using FuruToolLauncher.UI;
@@ -349,6 +350,34 @@ internal static class AdminTests
         window.Show();
         Click(Find<Button>(look, "ResetButton"));
         Check("reset returns to the company look", settings.Appearance is null && state.Look.TileWidth == 200 && !Find<Button>(look, "ResetButton").IsEnabled);
+
+        // Số hàng
+        var area = Find<Grid>(launcher, "ToolArea");
+        RadioButton Row(int n) => Find<StackPanel>(look, "RowButtons").Children.OfType<RadioButton>().Single(b => (int)b.Tag == n);
+        Check("5 rows by default", Row(5).IsChecked == true && area.Height == 5 * 56 && Find<TextBlock>(look, "RowHint").Text == "");
+        Row(10).IsChecked = true;
+        Check("10 rows make the launcher taller", state.Look.Rows == 10 && area.Height == 10 * 56);
+        Row(20).IsChecked = true;
+        Find<Slider>(look, "HeightSlider").Value = 88;
+        launcher.ShowActivated = false;
+        launcher.KeepOpen = true;
+        launcher.ShowNearTray();
+        launcher.UpdateLayout();
+        int fit = state.FittingRows ?? 0;
+        double work = System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea.Height / VisualTreeHelper.GetDpi(launcher).DpiScaleY;
+        Check($"too many rows: launcher stops at the screen ({launcher.ActualHeight:0} of {work:0}, {fit} rows)", launcher.ActualHeight - 32 <= work - 23 && launcher.ActualHeight - 32 > work - 26);
+        Check("hint tells how many rows fit", fit is > 0 and < 20 && Find<TextBlock>(look, "RowHint").Text.Contains($" {fit} hàng ("));
+        CheckFit("staff with the hint", window);
+        Program.Save(window, Path.Combine(output, "rowhint.png"));
+        window.Show();
+        launcher.Hide();
+        launcher.KeepOpen = false;
+        state.FlushSave();
+        Check("rows are saved", UserSettings.Load(Path.Combine(root, "user.json")).Appearance!.Rows == 20);
+        Check("odd row counts go to the nearest choice", Appearance.From(new AppearanceDoc { Rows = 13 }, Appearance.Default).Rows == 15
+            && Appearance.From(new AppearanceDoc { Rows = -99 }, Appearance.Default).Rows == 5 && Appearance.From(new AppearanceDoc(), Appearance.Default).Rows == 5);
+        Click(Find<Button>(look, "ResetButton"));
+        Check("reset goes back to 5 rows", Row(5).IsChecked == true && area.Height == 5 * 56 && Find<TextBlock>(look, "RowHint").Text == "");
 
         // Nút gạt hiệu ứng
         void Toggle(CheckBox box)

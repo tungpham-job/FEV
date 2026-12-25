@@ -112,12 +112,13 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 - Luôn hiện ở góc dưới bên phải của màn hình chính, kể cả khi máy có nhiều màn hình và đang làm việc ở màn hình khác.
 - Tự ẩn khi mở tool, bấm ra ngoài hoặc nhấn `Esc`. Không tự ẩn khi đang mở màn hình thiết lập.
 - Ô tool nằm ngang: icon bên trái, tên bên phải. Tên dài thì cắt bằng `…`.
-- Nhiều tool hơn chiều cao cửa sổ thì cuộn dọc.
+- Cửa sổ cao cố định theo số hàng đã chọn (mục 5.4), giống nhau ở mọi tab, kể cả tab ít tool hoặc trống. Nhiều tool hơn thì cuộn dọc.
 - Giao diện tiếng Việt. Tên tool và tên tab nhập được tiếng Việt và tiếng Nhật, kể cả trộn lẫn; chữ Latin và tiếng Việt dùng Arial, tiếng Nhật dùng BIZ UDPGothic (dự phòng Meiryo UI, Yu Gothic UI), thống nhất ở mọi cửa sổ và menu. Rê chuột vào tool không hiện chú thích.
 
 ### 5.4 Quản lý Giao diện
 Màn hình này mở được cho mọi người. Các mục chỉnh:
 - Số cột: 1, 2, 3 hoặc 4. Cửa sổ rộng tối thiểu 260 px để đủ chỗ cho tab và nút thiết lập **[Giả định]**.
+- Số hàng: 5, 10, 15 hoặc 20; mặc định 5. Ở tab ★, tiêu đề nhóm cũng tính vào chiều cao này. Màn hình không đủ chỗ thì launcher cao hết mức có thể, phần còn lại cuộn dọc, và trang Giao diện ghi: "Màn hình này chỉ đủ chỗ cho N hàng (thay đổi chiều cao ô để tăng giảm số hàng)".
 - Chiều rộng và chiều cao ô, tính bằng pixel; cửa sổ tự co giãn theo.
 - Kích thước chữ trên launcher (tên tool và tên tab): thanh trượt, 11 đến 22 px **[Giả định]**.
 - Kích thước icon: thanh trượt, 16 đến 80 px, mặc định 28. Icon luôn vừa trong ô: kéo icon lớn hơn thì ô tự cao thêm, kéo ô thấp xuống thì icon tự nhỏ lại.
@@ -274,6 +275,7 @@ Khi phát hành launcher mới, chép bộ cài vào `update\` ở thư mục ng
   "runAtStartup": true,
   "appearance": {
     "columns": 3,
+    "rows": 5,
     "tileWidth": 200,
     "tileHeight": 48,
     "backgroundColor": "#1F2937",
