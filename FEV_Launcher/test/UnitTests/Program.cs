@@ -118,17 +118,19 @@ internal static partial class Program
 
         Directory.CreateDirectory(Path.GetDirectoryName(store.CatalogPath)!);
         File.WriteAllText(store.CatalogPath, Json(""));
-        Check("catalog appears after sync", store.Refresh() && store.Current!.Revision == 7);
+        Check("catalog appears after sync", store.Refresh() && store.Current!.Revision == 7 && store.InstalledRevision == 7);
         Check("unchanged file is not reloaded", !store.Refresh());
 
         File.WriteAllText(store.CatalogPath, "{ half written");
-        Check("broken file keeps last good catalog", !store.Refresh() && store.Current!.Revision == 7);
+        Check("broken file keeps last good catalog", !store.Refresh() && store.Current!.Revision == 7 && store.InstalledRevision == 0);
         Check("last good catalog survives restart", new CatalogStore(app, cache) is var s2 && s2.Refresh() && s2.Current!.Revision == 7);
 
         File.WriteAllText(store.CatalogPath, Json("").Replace("\"revision\":7", "\"revision\":18"));
         using (new FileStream(store.CatalogPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             Check("locked file is not loaded", !store.Refresh());
-        Check("and is retried afterwards", store.Refresh() && store.Current!.Revision == 18);
+        Check("and is retried afterwards", store.Refresh() && store.Current!.Revision == 18 && store.InstalledRevision == 18);
+        using (new FileStream(store.CatalogPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Check("locked file keeps the installed revision", !store.Refresh() && store.InstalledRevision == 18);
         Check("other app folder does not use this cache", !new CatalogStore(app + "2", cache).Refresh());
     }
 

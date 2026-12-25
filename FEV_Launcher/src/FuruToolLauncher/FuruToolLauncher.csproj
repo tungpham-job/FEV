@@ -17,8 +17,8 @@
     <Company>FurukawaDenki(FEV)</Company>
     <Product>FURU Tool Launcher</Product>
     <AssemblyTitle>FURU Tool Launcher</AssemblyTitle>
-    <Version>1.18.2</Version>
-    <!-- Bộ cài chỉ kèm tiếng Nhật cho các hộp thoại của .NET, và chỉ tải các gói runtime thật sự dùng -->
+    <Version>1.19.0</Version>
+    <!-- Chỉ kèm tiếng Nhật cho các hộp thoại của .NET, và chỉ tải các gói runtime thật sự dùng -->
     <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
     <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

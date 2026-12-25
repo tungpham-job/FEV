@@ -3,7 +3,7 @@ obj/
 .vs/
 # Created by run_test.bat
 test/run/
-# Created by build_setup.bat
+# Created by build_release.bat
 dist/
 # The .NET installer and the launcher build are too large or made by the build
 setup/*.exe

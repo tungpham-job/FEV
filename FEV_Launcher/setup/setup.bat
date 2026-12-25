@@ -44,7 +44,7 @@ powershell -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs" 2
 exit /b 0
 
 :admin
-echo [1/4] .NET 11 Desktop Runtime
+echo [1/5] .NET 11 Desktop Runtime
 call :has_runtime && (
   echo       Already installed.
   goto :copy
@@ -63,7 +63,7 @@ set "REASON=.NET 11 could not be installed."
 call :has_runtime || goto :failed
 
 :copy
-echo [2/4] Copying to %TARGET%
+echo [2/5] Copying to %TARGET%
 set "REASON=The running launcher could not be closed. Exit it from the tray icon and try again."
 if not defined SETUP_TEST call :stop_launcher || goto :failed
 set "REASON=FuruToolLauncher.exe could not be copied to %TARGET%"
@@ -73,7 +73,7 @@ rem /d keeps a newer list of tools that this PC already received from the source
 set "REASON=catalog.json could not be copied to %TARGET%"
 xcopy "%CATALOG%" "%TARGET%\" /d /y /r /q >nul || goto :failed
 
-echo [3/4] Creating the shortcuts
+echo [3/5] Creating the shortcuts
 set "REASON=The shortcuts could not be created."
 call :shortcut "%MENU%" || goto :failed
 call :shortcut "%MENU%\StartUp" || goto :failed
@@ -81,7 +81,7 @@ rem The launcher works without this one, so a problem here is only mentioned at 
 set "NOTE="
 call :desktop_shortcut || set "NOTE= The shortcut on the desktop could not be created."
 
-echo [4/4] Checking that antivirus software does not remove the file
+echo [4/5] Checking that antivirus software does not remove the file
 set "REASON=FuruToolLauncher.exe was removed after copying, probably by antivirus software. Please contact the IT department."
 for /l %%I in (20,-5,5) do (
   echo       Please wait %%I seconds...
@@ -90,10 +90,10 @@ for /l %%I in (20,-5,5) do (
 )
 
 set "OPEN=FURU Tool Launcher is running now, press its hotkey (Ctrl+Space unless you changed it) to open it."
+echo [5/5] Starting the launcher
 if defined SETUP_TEST (
   echo       Test: would start the launcher
 ) else (
-  echo       Starting the launcher...
   call :start_launcher || set "OPEN=To use it now, open FURU Tool Launcher from the Start menu."
 )
 

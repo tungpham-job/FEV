@@ -18,6 +18,10 @@ public sealed class CatalogStore
     public string IconFolder { get; }
     public Catalog? Current { get; private set; }
 
+    /// <summary>Số bản của catalog.json đang có trong thư mục ứng dụng; 0 khi file bị mất hoặc hỏng,
+    /// dù <see cref="Current"/> vẫn dùng được bản dự phòng.</summary>
+    public int InstalledRevision { get; private set; }
+
     public CatalogStore(string appFolder, string cacheFolder)
     {
         AppFolder = appFolder;
@@ -37,6 +41,7 @@ public sealed class CatalogStore
             if (!info.Exists)
             {
                 _lastStamp = null;
+                InstalledRevision = 0;
                 return Current is null && LoadCache();
             }
 
@@ -50,6 +55,7 @@ public sealed class CatalogStore
             Catalog catalog = Catalog.Parse(json, AppFolder);
             foreach (string warning in catalog.Warnings) Log.Write(warning);
             Current = catalog;
+            InstalledRevision = catalog.Revision;
             _lastError = null;
             SaveCache(json);
             return true;
@@ -59,6 +65,8 @@ public sealed class CatalogStore
             // Refresh chạy định kỳ, chỉ ghi log khi lỗi thay đổi
             if (_lastError != ex.Message) Log.Write($"Không đọc được danh mục {CatalogPath}: {ex.Message}");
             _lastError = ex.Message;
+            // File đang bị khóa thì chưa biết gì mới, giữ số cũ
+            if (ex is JsonException or InvalidDataException) InstalledRevision = 0;
             return Current is null && LoadCache();
         }
     }

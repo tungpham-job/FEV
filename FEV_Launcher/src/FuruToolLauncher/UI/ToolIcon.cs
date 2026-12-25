@@ -23,13 +23,34 @@ public static class ToolIcon
     // Kéo thanh trượt giao diện làm ô tool được dựng lại liên tục, nên không đọc lại file chưa đổi
     private static readonly Dictionary<string, (DateTime Time, BitmapSource? Image)> Cache = new(StringComparer.OrdinalIgnoreCase);
 
+    // Ổ mạng mất kết nối có thể chờ hàng chục giây, nên đọc ngầm và tạm dùng icon mặc định
+    private const long RecheckRemoteAfter = 30_000;
+    private static readonly Dictionary<string, RemoteIcon> RemoteCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, (DateTime Time, Shortcut? Link)> Links = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed class RemoteIcon
+    {
+        public DateTime Time;
+        public BitmapSource? Image;
+        public bool IsLoading;
+        public long NextCheck;
+    }
+
+    /// <summary>Vừa đọc xong một icon ở ổ mạng; nơi hiển thị cần dựng lại.</summary>
+    public static event Action? IconArrived;
+
+    /// <summary>File có nằm ở ổ mạng không. Chỉ thay khi kiểm thử.</summary>
+    public static Func<string, bool> IsRemote { get; set; } = path =>
+        Path.GetPathRoot(path) is { Length: > 0 } root
+        && (root.StartsWith(@"\\") || new DriveInfo(root).DriveType is DriveType.Network or DriveType.NoRootDirectory);
+
     public static FrameworkElement Create(CatalogTool tool, IReadOnlyList<string> iconFolders, double size = Size)
     {
         BitmapSource? image = tool.IconSource switch
         {
             IconSource.File => LoadFromFolders(iconFolders, tool.Icon),
             // Ưu tiên file icon admin đã trích sẵn; chưa có thì lấy thẳng từ exe trên máy
-            IconSource.Exe => LoadFromFolders(iconFolders, tool.Icon) ?? Cached(tool.FullPath, ExtractFromExe),
+            IconSource.Exe => LoadFromFolders(iconFolders, tool.Icon) ?? FromExe(tool.FullPath),
             _ => null,
         };
         if (image is not null) return CreateImage(image, size);
@@ -107,8 +128,47 @@ public static class ToolIcon
         return folders.Select(f => Cached(Path.Combine(f, name), LoadFile)).FirstOrDefault(i => i is not null);
     }
 
+    /// <summary>Shortcut nằm trên máy vẫn có thể lấy icon từ ổ mạng.</summary>
+    private static BitmapSource? FromExe(string path)
+    {
+        if (!Shortcut.IsShortcut(path) || IsRemote(path)) return Cached(path, ExtractFromExe);
+        if (!File.Exists(path)) return null;
+        DateTime time = File.GetLastWriteTimeUtc(path);
+        if (!Links.TryGetValue(path, out var known) || known.Time != time) Links[path] = known = (time, Shortcut.Read(path));
+        return known.Link is { IconFile.Length: > 0 } link && IsRemote(link.IconFile)
+            ? CachedRemote($"{link.IconFile},{link.IconIndex}", link.IconFile, file => Extract(file, link.IconIndex))
+            : Cached(path, ExtractFromExe);
+    }
+
+    /// <summary>Không chờ: trả về hình đã đọc lần trước, hoặc null nếu chưa có.</summary>
+    private static BitmapSource? CachedRemote(string key, string path, Func<string, BitmapSource?> load)
+    {
+        if (!RemoteCache.TryGetValue(key, out RemoteIcon? entry)) RemoteCache[key] = entry = new RemoteIcon();
+        if (!entry.IsLoading && Environment.TickCount64 >= entry.NextCheck) _ = LoadRemoteAsync(entry, path, load);
+        return entry.Image;
+    }
+
+    private static async Task LoadRemoteAsync(RemoteIcon entry, string path, Func<string, BitmapSource?> load)
+    {
+        entry.IsLoading = true;
+        DateTime known = entry.Time;
+        (DateTime time, BitmapSource? image) = await Task.Run(() =>
+        {
+            if (!File.Exists(path)) return (known, null);
+            DateTime found = File.GetLastWriteTimeUtc(path);
+            return (found, found == known ? null : load(path));
+        });
+        entry.IsLoading = false;
+        entry.NextCheck = Environment.TickCount64 + RecheckRemoteAfter;
+        // Mất kết nối hoặc file chưa đổi: giữ hình đang có
+        if (image is null) return;
+        (entry.Time, entry.Image) = (time, image);
+        IconArrived?.Invoke();
+    }
+
     private static BitmapSource? Cached(string path, Func<string, BitmapSource?> load)
     {
+        if (IsRemote(path)) return CachedRemote(path, path, load);
         if (!File.Exists(path)) return null;
         DateTime time = File.GetLastWriteTimeUtc(path);
         if (Cache.TryGetValue(path, out var entry) && entry.Time == time) return entry.Image;
@@ -164,12 +224,12 @@ public static class ToolIcon
     /// <summary>Nhận file có <see cref="HasIcon"/>. Trả về null nếu không có icon.</summary>
     public static BitmapSource? ExtractFromExe(string path)
     {
-        int index = 0;
-        if (Shortcut.IsShortcut(path))
-        {
-            if (Shortcut.Read(path) is not { IconFile.Length: > 0 } link) return null;
-            (path, index) = (link.IconFile, link.IconIndex);
-        }
+        if (!Shortcut.IsShortcut(path)) return Extract(path, 0);
+        return Shortcut.Read(path) is { IconFile.Length: > 0 } link ? Extract(link.IconFile, link.IconIndex) : null;
+    }
+
+    private static BitmapSource? Extract(string path, int index)
+    {
         try
         {
             using System.Drawing.Icon? icon = System.Drawing.Icon.ExtractIcon(path, index, SourcePixels) ?? System.Drawing.Icon.ExtractAssociatedIcon(path);

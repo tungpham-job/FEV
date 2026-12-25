@@ -214,12 +214,13 @@ internal static class AdminTests
         int revision = Read(source).Revision;
         Check("update: same revision, no news", UpdateCheck.Run(source, revision, "1.0.0") is { SourceReachable: true, HasNews: false });
         Check("update: other revision is news", UpdateCheck.Run(source, revision - 1, "1.0.0") is { NewCatalog: true, HasNews: true });
-        string version = NewFile(Path.Combine(source, Catalog.LauncherFolder, "update", "version.json"), """{"version":"1.10.0"}""");
-        Check("update: newer launcher is news", UpdateCheck.Run(source, revision, "1.9.0") is { LauncherVersion: "1.10.0", NewCatalog: false });
-        Check("update: same or older launcher is not", !UpdateCheck.Run(source, revision, "1.10.0").HasNews && !UpdateCheck.Run(source, revision, "2.0.0").HasNews);
-        NewFile(version, "{ half");
-        Check("update: broken version file is ignored", !UpdateCheck.Run(source, revision, "1.0.0").HasNews);
-        Directory.Delete(Path.GetDirectoryName(version)!, recursive: true);
+        string exe = Path.Combine(Catalog.LauncherFolder, "FuruToolLauncher.exe"), file = Path.Combine(source, exe);
+        File.Copy(typeof(AppInfo).Assembly.Location, file);
+        Check("update: newer launcher is news", UpdateCheck.Run(source, revision, "1.0.0", null, exe) is { NewCatalog: false } found && found.LauncherVersion == AppInfo.Version);
+        Check("update: same or older launcher is not", !UpdateCheck.Run(source, revision, AppInfo.Version, null, exe).HasNews && !UpdateCheck.Run(source, revision, "99.0.0", null, exe).HasNews);
+        File.WriteAllText(file, "half");
+        Check("update: broken launcher file is ignored", !UpdateCheck.Run(source, revision, "1.0.0", null, exe).HasNews);
+        File.Delete(file);
         Check("update: unreachable source", !UpdateCheck.Run(Path.Combine(root, "no-such"), revision, "1.0.0").SourceReachable);
     }
 

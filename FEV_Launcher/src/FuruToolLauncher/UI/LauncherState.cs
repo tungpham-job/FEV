@@ -135,7 +135,7 @@ public sealed class LauncherState
         string source = SourceFolder;
         string? app = InstallLauncher is not null ? Store.AppFolder : null;
         string? exe = LauncherExe;
-        int revision = Store.Current?.Revision ?? 0;
+        int revision = Store.InstalledRevision;
         return _sourceRead = Task.Run(() => UpdateCheck.Run(source, revision, AppInfo.Version, app, exe));
     }
 

@@ -3,10 +3,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
-using System.Windows.Threading;
 using FuruToolLauncher.Core;
 using FuruToolLauncher.UI;
 
@@ -14,24 +12,13 @@ namespace FuruToolLauncher;
 
 public partial class App : Application
 {
-    /// <summary>Các tham số chạy thử, để launcher do bộ cài mở lại vẫn dùng đúng thư mục thử.</summary>
-    private const string ArgumentsVariable = "FURU_TOOL_LAUNCHER_ARGS";
-    private static readonly string[] PathArguments = ["--app-folder", "--source-folder", "--user-file", "--data-folder", "--install-folder"];
     /// <summary>Launcher vừa được thay: chờ tiến trình cũ có số này thoát rồi mới chạy.</summary>
     private const string WaitForArgument = "--wait-for";
-    private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(10);
 
     private Mutex? _mutex;
     private EventWaitHandle? _showSignal;
     private RegisteredWaitHandle? _showWait;
-    private EventWaitHandle? _quitSignal;
-    private RegisteredWaitHandle? _quitWait;
-    private DispatcherTimer? _updateTimer;
-    private bool _updating;
-    private SelfUpdate? _update;
-    private string? _installFolder;
     private string[] _args = [];
-    private readonly Dictionary<string, string> _setupEnvironment = [];
     private HotkeyService? _hotkey;
     private TrayIcon? _tray;
     private LauncherWindow? _window;
@@ -42,23 +29,16 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        string[] args = [.. e.Args, .. InheritedArguments()];
+        string[] args = e.Args;
         bool isReplaced = WaitForPrevious(ref args);
         _args = args;
         // Đọc trước, vì file exe có thể được đổi tên khi cập nhật
         string exePath = Environment.ProcessPath!;
         string dataFolder = GetPathArgument(args, "--data-folder") ?? Log.Folder;
-        bool isTrial = PathArguments.Any(args.Contains);
         Log.Folder = dataFolder;
 
         // Mỗi người dùng chỉ chạy một tiến trình trong phiên Windows của mình; bản chạy thử với thư mục dữ liệu khác thì tính riêng
         string instanceName = @"Local\FuruToolLauncher." + Environment.UserName + (args.Contains("--data-folder") ? "." + ShortHash(dataFolder) : "");
-        if (e.Args.Contains("--quit"))
-        {
-            QuitRunning(instanceName);
-            Shutdown();
-            return;
-        }
 
         _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, instanceName + ".Show");
         _mutex = new Mutex(true, instanceName, out bool isFirst);
@@ -83,6 +63,7 @@ public partial class App : Application
             GetPathArgument(args, "--app-folder") ?? settings.AppFolder,
             GetPathArgument(args, "--source-folder") ?? settings.SourceFolder,
             dataFolder) { ExePath = exePath };
+        ToolIcon.IconArrived += _state.NotifyChanged;
         _window = new LauncherWindow(_state);
         _hotkey = new HotkeyService();
         _tray = new TrayIcon(_window, _state, () => ShowSettings(), Shutdown);
@@ -106,84 +87,11 @@ public partial class App : Application
             (_, _) => Dispatcher.BeginInvoke(() => _window.ShowNearTray()),
             null, Timeout.Infinite, executeOnlyOnce: false);
 
-        // Bộ cài yêu cầu thoát để thay file; đang phát hành thì không dừng giữa chừng
-        _quitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, instanceName + ".Quit");
-        _quitWait = ThreadPool.RegisterWaitForSingleObject(
-            _quitSignal,
-            (_, _) => Dispatcher.BeginInvoke(() => { if (!PublishDialog.IsPublishing) Shutdown(); }),
-            null, Timeout.Infinite, executeOnlyOnce: false);
-
-        if (_state.LauncherExe is not null)
-        {
-            // Launcher nằm trong thư mục ứng dụng: được sao chép cùng các tool, không dùng bộ cài
-            _state.InstallLauncher = () => RestartAsync(exePath);
-            FolderMirror.DeleteOldExe(exePath);
-            if (isReplaced) _tray.Notify($"Launcher đã cập nhật, đang dùng phiên bản {AppInfo.Version}.", warning: false);
-            return;
-        }
-
-        if (Installation.IsInstalled && !isTrial) Installation.EnsureRunsAtLogon(Environment.ProcessPath!);
-        // Bản chạy từ thư mục build thì cài vào chỗ mặc định; bản chạy thử không được đụng đến chỗ đó
-        _installFolder = Installation.IsInstalled ? Installation.Folder
-            : GetPathArgument(args, "--install-folder") ?? (isTrial ? null : Installation.DefaultFolder);
-        if (_installFolder is null) return;
-        if (isTrial) _setupEnvironment[ArgumentsVariable] = JsonSerializer.Serialize(args.Where(a => a != "--quit"));
-        StartSelfUpdate(dataFolder);
-    }
-
-    private void StartSelfUpdate(string dataFolder)
-    {
-        _update = new SelfUpdate(dataFolder, AppInfo.Version);
-        if (_update.TakeResult() is { } result)
-        {
-            if (result.Succeeded) _tray!.Notify($"Launcher đã cập nhật lên phiên bản {result.Version}.", warning: false);
-            else _tray!.Notify($"Không cài được launcher {result.Version}. Vẫn đang dùng phiên bản {AppInfo.Version}.");
-        }
-        _state!.InstallLauncher = InstallNowAsync;
-        // Bản chạy từ thư mục build chỉ cài khi người dùng yêu cầu
-        if (!Installation.IsInstalled) return;
-
-        // Định kỳ xem bản launcher mới đã được chép về chưa
-        _updateTimer = new DispatcherTimer { Interval = UpdateInterval };
-        _updateTimer.Tick += async (_, _) =>
-        {
-            if (_updating) return;
-            _updating = true;
-            try
-            {
-                string appFolder = _state!.Store.AppFolder;
-                UpdatePackage? package = await Task.Run(() => _update.Prepare(appFolder));
-                // Đợi đến khi người dùng không dùng launcher; Thiết lập đang mở có thể còn chữ đang nhập dở
-                if (package is null || _window!.IsVisible || _settingsWindow is not null || ComponentDispatcher.IsThreadModal || _state.IsUpdating) return;
-                if (_update.Start(package, _installFolder!, showProgress: false, _setupEnvironment)) Shutdown();
-            }
-            finally
-            {
-                _updating = false;
-            }
-        };
-        _updateTimer.Start();
-    }
-
-    /// <summary>Người dùng đã đồng ý cập nhật: cài ngay, dù launcher hay cửa sổ Thiết lập đang mở.</summary>
-    private async Task<bool> InstallNowAsync()
-    {
-        while (_updating) await Task.Delay(100);
-        _updating = true;
-        try
-        {
-            string appFolder = _state!.Store.AppFolder;
-            UpdatePackage? package = await Task.Run(() => _update!.Prepare(appFolder, retryNow: true));
-            // Đang mở hộp thoại, ví dụ đang phát hành hoặc sửa tool, thì không đóng ngang
-            if (package is null || ComponentDispatcher.IsThreadModal) return false;
-            if (!_update!.Start(package, _installFolder!, showProgress: true, _setupEnvironment)) return false;
-            Shutdown();
-            return true;
-        }
-        finally
-        {
-            _updating = false;
-        }
+        // Chạy ngoài thư mục ứng dụng, ví dụ từ thư mục build, thì không tự cập nhật
+        if (_state.LauncherExe is null) return;
+        _state.InstallLauncher = () => RestartAsync(exePath);
+        FolderMirror.DeleteOldExe(exePath);
+        if (isReplaced) _tray.Notify($"Launcher đã cập nhật, đang dùng phiên bản {AppInfo.Version}.", warning: false);
     }
 
     /// <summary>Mở bản launcher vừa được chép về rồi thoát bản này.</summary>
@@ -242,31 +150,6 @@ public partial class App : Application
         return true;
     }
 
-    private static void QuitRunning(string instanceName)
-    {
-        if (EventWaitHandle.TryOpenExisting(instanceName + ".Quit", out EventWaitHandle? signal))
-        {
-            using (signal) signal.Set();
-        }
-        Installation.WaitForOthers(TimeSpan.FromSeconds(15));
-    }
-
-    private static string[] InheritedArguments()
-    {
-        string? json = Environment.GetEnvironmentVariable(ArgumentsVariable);
-        if (json is null) return [];
-        // Không để các tool mở từ launcher nhận biến này
-        Environment.SetEnvironmentVariable(ArgumentsVariable, null);
-        try
-        {
-            return JsonSerializer.Deserialize<string[]>(json) ?? [];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-    }
-
     private static string ShortHash(string path) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToLowerInvariant())))[..8];
 
@@ -302,8 +185,7 @@ public partial class App : Application
 
     /// <summary>
     /// Tham số chạy thử, không lưu lại: --app-folder "thư mục ứng dụng", --source-folder "thư mục nguồn",
-    /// --user-file "file thiết lập cá nhân", --data-folder "nơi giữ bản nháp, bản sao lưu và log",
-    /// --install-folder "nơi cài bản mới khi bản đang chạy không phải bản đã cài".
+    /// --user-file "file thiết lập cá nhân", --data-folder "nơi giữ bản nháp, bản sao lưu và log".
     /// </summary>
     private static string? GetPathArgument(string[] args, string name)
     {
@@ -314,10 +196,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _state?.FlushSave();
-        _updateTimer?.Stop();
         _showWait?.Unregister(null);
-        _quitWait?.Unregister(null);
-        _quitSignal?.Dispose();
         _hotkey?.Dispose();
         _tray?.Dispose();
         _showSignal?.Dispose();

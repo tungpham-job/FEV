@@ -122,10 +122,9 @@ internal static partial class Program
         FolderMirror.DeleteOldExe(running);
         Check("mirror: old exe is removed after the restart", !File.Exists(running + FolderMirror.OldSuffix));
 
-        // Phiên bản launcher lấy từ chính file exe; bộ cài cũ trong update không được tính
+        // Phiên bản launcher lấy từ chính file exe
         string built = typeof(AppInfo).Assembly.Location;
         File.Copy(built, Path.Combine(source, exe), overwrite: true);
-        WriteVersion(source, "99.0.0", "s.exe", new string('0', 64));
         Check("launcher version comes from the exe in the source", UpdateCheck.Run(source, 2, "1.0.0", target, exe) is { PendingLauncher: null } found && found.LauncherVersion == AppInfo.Version);
         Check("same launcher version is not news", UpdateCheck.Run(source, 2, AppInfo.Version, target, exe) is { HasNews: false, PendingLauncher: null });
         File.Copy(built, running, overwrite: true);

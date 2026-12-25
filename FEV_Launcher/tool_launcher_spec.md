@@ -29,7 +29,7 @@ Admin quản lý tool một lần, thay đổi được đưa đến máy của 
 | Cửa sổ | Hiện ở góc phải, tự ẩn |
 | Phím tắt mặc định | `Ctrl+Space`, mỗi người tự đổi được |
 | Ngôn ngữ | Giao diện tiếng Việt; tên tool nhập được tiếng Việt và tiếng Nhật |
-| Cài đặt | IT cài trong tài khoản Windows của từng nhân viên |
+| Cài đặt | IT chạy `setup.bat` một lần trên mỗi máy |
 | Chức năng thêm ở bản đầu | Tool yêu thích, tự cập nhật launcher |
 
 ## 3. Kiến trúc
@@ -60,7 +60,6 @@ _SysApps\
    ├─ catalog.json      tab, tool, giao diện, mật khẩu dạng băm
    ├─ icons\            icon tùy chọn của tool
    ├─ FuruToolLauncher.exe   launcher, do build_release.bat chép lên
-   └─ update\           version.json và bộ cài launcher mới (nếu dùng bộ cài)
 ```
 
 Thiết lập cá nhân nằm ngoài thư mục đồng bộ để không bị ghi đè: `%AppData%\FuruToolLauncher\user.json`.
@@ -87,7 +86,7 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 ## 5. Chức năng
 
 ### 5.1 Chạy nền
-- Luôn chạy cùng Windows, không có mục tắt trong launcher. Bộ cài đăng ký trong danh sách khởi động của tài khoản Windows đó (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`); mỗi lần chạy, launcher ghi lại nếu mục này bị mất hoặc sai đường dẫn. Launcher không bật lại nếu người dùng tắt trong Task Manager.
+- Luôn chạy cùng Windows, không có mục tắt trong launcher. `setup.bat` đặt shortcut trong thư mục Startup dùng chung của máy. Người dùng vẫn tắt được trong Task Manager.
 - Mỗi người dùng chỉ có một tiến trình; mở lần hai thì hiện cửa sổ đang có.
 - Bấm trái icon khay: hiện hoặc ẩn cửa sổ. Bấm phải: Mở, Thiết lập, Thoát; khi đang đăng nhập admin có thêm Đăng xuất.
 - Windows 11 có thể giấu icon mới trong menu `^`; người dùng cần kéo icon ra ngoài nếu muốn luôn thấy.
@@ -170,7 +169,7 @@ Version 1.1.1
 Build 2026/12/25
 ```
 
-- `Version` và `Build` lấy từ thông tin nhúng trong file exe khi build, không ghi cố định trong giao diện. `Version` cũng là số dùng để so với `version.json`.
+- `Version` và `Build` lấy từ thông tin nhúng trong file exe khi build, không ghi cố định trong giao diện. `Version` cũng là số dùng để so với launcher ở thư mục nguồn.
 
 ### 5.5 Mở tool
 - Hỗ trợ `.exe`, `.bat`, `.cmd`, `.com`, `.ps1`, `.msi`, `.msc`, `.scr`, `.hta`, `.html` (`.htm`) và shortcut `.lnk`, `.url`.
@@ -249,11 +248,12 @@ Lỗi trước khi ghi danh mục thì dừng, báo lỗi và giữ nháp để 
 ### 5.9 Kiểm tra và báo bản mới
 - Chạy mỗi khi cửa sổ launcher được mở. Cửa sổ hiện ngay, việc kiểm tra chạy ngầm.
 - Đọc hai file trong `FuruToolLauncher` của thư mục nguồn `E:\FDIS\__realsync_FDIS\FURU_TOOLS\_SysApps`:
-  - `FuruToolLauncher.exe`: so phiên bản với launcher đang chạy. Launcher cài bằng bộ cài thì so `update\version.json`.
-  - `catalog.json`: so `revision` với bản trong `C:\tool`.
+  - `FuruToolLauncher.exe`: so phiên bản với launcher đang chạy. Launcher chạy ở nơi khác, ví dụ từ thư mục build, thì chỉ so danh mục.
+  - `catalog.json`: so `revision` với bản trong `C:\tool`. File trên máy bị mất hoặc hỏng thì cũng tính là có bản mới, dù launcher vẫn chạy được bằng bản dự phòng.
 - Có bản mới: hiện dải thông báo trong cửa sổ (phần tool vẫn đủ số hàng đã chọn, cửa sổ cao thêm), ghi "Có bản cập nhật mới.", nhắc đóng các tool đang mở và có nút **Cập nhật ngay**.
 - Không bắt buộc cập nhật: người dùng vẫn mở tool được. Dải thông báo hiện lại ở mỗi lần mở cho đến khi cập nhật xong **[Giả định]**.
 - Không đọc được `E:\` trong 3 giây **[Giả định]**: bỏ qua, không báo lỗi, launcher vẫn dùng bình thường.
+- Icon nằm ở ổ mạng được đọc ngầm: tạm hiện icon mặc định, đọc xong mới thay, nên mất kết nối không làm cửa sổ hiện chậm.
 - Cập nhật là **sao chép mirror** từ thư mục nguồn về thư mục ứng dụng, hai thư mục chọn ở trang Hệ thống. File và thư mục không có ở nguồn thì bị xóa trên máy này, kể cả file người dùng tự để vào đó.
 - Thứ tự: chép file, chép `catalog.json`, xóa, rồi thay launcher. Có file chưa chép được (tool đang mở) thì giữ danh mục cũ, không xóa gì và nêu tên file.
 - Nguồn bị mất `catalog.json`: admin đăng nhập trên máy còn giữ danh mục rồi phát hành lại, không cần sửa gì trước.
@@ -264,26 +264,14 @@ Lỗi trước khi ghi danh mục thì dừng, báo lỗi và giữ nháp để 
 - Cập nhật lỗi hoặc dừng giữa chừng: dải thông báo vẫn còn vì phiên bản trên máy chưa đổi.
 
 ### 5.10 Tự cập nhật launcher
-**Launcher chạy từ `_SysApps\FuruToolLauncher` (cài bằng `setup.bat`):** file exe được chép cùng các tool. Windows không cho ghi đè exe đang chạy nên launcher đổi tên file cũ thành `.old~`, đặt file mới vào, mở bản mới rồi thoát; bản mới xóa file cũ. Phần mềm diệt virus có thể chặn file vừa chép trong vài giây nên việc mở được thử lại trong khoảng 10 giây.
+Launcher nằm trong `_SysApps\FuruToolLauncher` nên file exe được chép cùng các tool. Windows không cho ghi đè exe đang chạy nên launcher đổi tên file cũ thành `.old~`, đặt file mới vào, mở bản mới rồi thoát; bản mới xóa file cũ. Phần mềm diệt virus có thể chặn file vừa chép trong vài giây nên việc mở được thử lại trong khoảng 10 giây.
 
-**Launcher cài bằng bộ cài** cập nhật gồm 2 bước liền nhau:
-1. Sao chép mirror từ thư mục nguồn về thư mục ứng dụng.
-2. Nếu `C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher\update` có phiên bản mới hơn bản đang chạy thì cài bộ cài ở đó.
-
-- **Người dùng yêu cầu** (chọn **Đồng ý** trong Check for Update, hoặc bấm **Cập nhật ngay**): xong bước 1 là làm ngay bước 2, dù launcher hay cửa sổ Thiết lập đang mở. Có cửa sổ tiến trình khi cài. Đang mở hộp thoại khác thì chưa cài và báo ở trang Giới thiệu. Bản chạy từ thư mục build cũng cài được theo cách này, vào `C:\tool\FuruToolLauncher`.
-- **File được chép về từ nơi khác** (FDIS-Update khi khởi động máy): launcher so phiên bản mỗi 10 giây và tự cài im lặng khi launcher đang ẩn và cửa sổ Thiết lập đã đóng. Chỉ áp dụng cho launcher đã cài bằng bộ cài.
-- Khi cài: chép bộ cài sang `%LocalAppData%\FuruToolLauncher\update`, kiểm tra SHA-256, thoát launcher, cài, rồi tự mở lại và báo ở khay hệ thống. Nếu bộ cài chưa chép xong nên SHA-256 chưa khớp, chờ rồi kiểm tra lại.
-- Bộ cài kiểm tra mọi file đều thay được rồi mới bắt đầu; có file đang bị khóa thì không thay đổi gì.
+- Đang mở hộp thoại khác thì chưa mở lại và báo ở trang Giới thiệu.
 - Nếu admin đang sửa dở, bản nháp vẫn được giữ, nhưng phải đăng nhập lại.
-- Cập nhật thất bại: bản cũ được mở lại, báo ở khay hệ thống và ghi log (`log.txt` và `update\setup.log`). Tự thử lại sau 4 giờ hoặc khi có bộ cài khác; bấm Check for Update thì thử lại ngay.
 
 Phát hành launcher mới:
-1. Tăng `Version` trong `FuruToolLauncher.csproj` (chỉ số lớn hơn mới được cài).
-2. Chạy `build_setup.bat` để tạo `FuruToolLauncher-Setup.exe` và `version.json` trong `dist\update`.
-
-3. Trên máy admin, chép `FuruToolLauncher-Setup.exe` vào `FuruToolLauncher\update` ở thư mục nguồn trước, chép `version.json` sau cùng.
-
-`version.json`: `{ "version": "1.18.2", "file": "FuruToolLauncher-Setup.exe", "sha256": "..." }`
+1. Tăng `Version` trong `FuruToolLauncher.csproj` (chỉ số lớn hơn mới được báo là bản mới).
+2. Chạy `build_release.bat` để tạo file exe và chép lên thư mục nguồn.
 
 ## 6. Dữ liệu
 
@@ -362,16 +350,11 @@ Icon của tool cá nhân nằm trong `%AppData%\FuruToolLauncher\icons`. Danh s
 
 ## 8. Cài đặt
 
-- Tên phát hành (cột 発行元 trong Control Panel): `FurukawaDenki(FEV)`, khai báo ở `AppPublisher` của bộ cài và `Company` của launcher.
-- **Đang thử thay cho bộ cài:** folder `setup` gồm `setup.bat`, `FuruToolLauncher.exe` gộp một file, `catalog.json` và bộ cài .NET 11 Desktop Runtime. `setup.bat` cài .NET 11 nếu thiếu, chép exe và `catalog.json` vào `C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher` (danh mục trên máy mới hơn thì giữ nguyên; phải có cùng file ở thư mục nguồn, nếu không FDIS-Update khi mở máy sẽ xóa), tạo shortcut trong Start Menu và Startup dùng chung của máy và trên Desktop của tài khoản đang đăng nhập, mở launcher bằng quyền của tài khoản đó, rồi hiện hộp thông báo thành công hoặc thất bại kèm lý do. Chạy `build_release.bat` để tạo exe này trong folder `setup` cùng `catalog.json`, rồi chép cả hai lên `_SysApps\FuruToolLauncher` ở thư mục nguồn. `catalog.json` đã có ở nguồn thì không bị ghi đè; bản trong `setup` lấy lần lượt từ nguồn, từ máy này, từ bản dự phòng của launcher, không có thì tạo danh mục trống. Các bản sau được cập nhật bằng Check for Update (mục 5.10).
-- Bộ cài: Inno Setup 7 (`installer\FuruToolLauncher.iss`), giao diện tiếng Nhật hoặc tiếng Anh theo Windows vì Inno Setup không có sẵn tiếng Việt. Ứng dụng đóng gói kèm .NET, máy nhân viên không cần cài runtime.
-- Thư mục cài: `C:\tool\FuruToolLauncher`, giống nhau trên mọi máy để IT đăng ký ngoại lệ diệt virus bằng một đường dẫn. Nằm ngoài `C:\tool\FURU_TOOLS` nên FDIS-Update không xóa. Máy đã cài bản cũ vẫn giữ thư mục cũ khi cài đè hoặc tự cập nhật; muốn chuyển thì gỡ bản cũ trước.
-- Máy có nhiều tài khoản Windows dùng chung thư mục này: người khác đang mở launcher thì chưa cập nhật được, và gỡ ở một tài khoản là gỡ cho cả máy.
-- **Đăng ký chạy cùng Windows theo từng người dùng**: IT chạy bộ cài trong tài khoản Windows của nhân viên, không chạy bằng tài khoản quản trị khác.
-  - Lý do: nếu cài vào `Program Files`, mỗi lần tự cập nhật đều cần quyền quản trị, nên nhân viên không tự cập nhật được.
-  - Không dùng tác vụ SYSTEM để cập nhật từ `C:\tool`: nếu người dùng ghi được vào đó, họ có thể chạy file tùy ý với quyền cao nhất.
-- Gỡ cài đặt: xóa ứng dụng và mục khởi động, không đụng đến `C:\tool\FURU_TOOLS` và thiết lập cá nhân.
-- SHA-256 chỉ phát hiện file chép dở hoặc hỏng. Bộ cài chưa có chữ ký số, nên Windows SmartScreen có thể cảnh báo khi IT chạy nếu file được tải từ mạng.
+- Tên phát hành trong thông tin file exe: `FurukawaDenki(FEV)`, khai báo ở `Company` trong `FuruToolLauncher.csproj`.
+- Folder `setup` gồm `setup.bat`, `uninstall.bat`, `FuruToolLauncher.exe` gộp một file, `catalog.json` và bộ cài .NET 11 Desktop Runtime. `setup.bat` cài .NET 11 nếu thiếu, chép exe và `catalog.json` vào `C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher` (danh mục trên máy mới hơn thì giữ nguyên; phải có cùng file ở thư mục nguồn, nếu không FDIS-Update khi mở máy sẽ xóa), tạo shortcut trong Start Menu và Startup dùng chung của máy và trên Desktop của tài khoản đang đăng nhập, mở launcher bằng quyền của tài khoản đó, rồi hiện hộp thông báo thành công hoặc thất bại kèm lý do. Chạy `build_release.bat` để tạo exe này trong folder `setup` cùng `catalog.json`, rồi chép cả hai lên `_SysApps\FuruToolLauncher` ở thư mục nguồn. `catalog.json` đã có ở nguồn thì không bị ghi đè; bản trong `setup` lấy lần lượt từ nguồn, từ máy này, từ bản dự phòng của launcher, không có thì tạo danh mục trống. Các bản sau được cập nhật bằng Check for Update (mục 5.10).
+- `uninstall.bat` hỏi lại, đóng launcher, xóa shortcut trong Start Menu, Startup và trên Desktop của mọi tài khoản, rồi xóa file exe, `catalog.json` và icon của launcher. Giữ lại: các tool khác trong `_SysApps`, .NET 11, thiết lập cá nhân, bản nháp và bản sao lưu của admin. FDIS-Update có thể chép lại các file của launcher khi mở máy, nhưng không có shortcut nên launcher không tự chạy.
+- Cài và gỡ cần quyền quản trị; cập nhật thì không, vì nhân viên ghi được vào `C:\tool`. Trên máy nhiều người dùng chung, ai cũng thay được file mà người khác sẽ chạy; cần IT đánh giá.
+- File exe chưa có chữ ký số nên phần mềm diệt virus có thể chặn. Ngày 2026-12-25, ウイルスバスター クラウド đã chặn bộ cài kiểu cũ (Inno Setup, bỏ từ 1.19.0).
 
 ## 9. Ngoài phạm vi bản đầu
 
@@ -383,7 +366,7 @@ Icon của tool cá nhân nằm trong `%AppData%\FuruToolLauncher\icons`. Danh s
 2. **Hiển thị và mở tool**: đọc `catalog.json` viết tay, tab, ô tool, mở exe/bat/hta.
 3. **Thiết lập cá nhân**: tab mặc định, phím tắt, tool yêu thích.
 4. **Quản trị**: đăng nhập, quản lý tool và tab, giao diện, phát hành.
-5. **Bộ cài và cập nhật**: báo bản mới, sao chép từ thư mục nguồn, tự cập nhật launcher.
+5. **Cài đặt và cập nhật**: báo bản mới, sao chép từ thư mục nguồn, tự cập nhật launcher.
 6. **Chạy thử** trên vài máy 設計 và 開発 trước khi cài toàn công ty.
 
 ## 11. Tiêu chí nghiệm thu
@@ -411,5 +394,5 @@ Icon của tool cá nhân nằm trong `%AppData%\FuruToolLauncher\icons`. Danh s
 |---|---|---|
 | 1 | `E:` là ổ mạng hay ổ gắn trực tiếp trên một máy? Mọi máy admin có thấy cùng đường dẫn này không? | Admin chỉ phát hành được từ máy truy cập được `E:` |
 | 2 | Mọi máy nhân viên có đọc được thư mục nguồn trên `E:\` không? | Báo bản mới (mục 5.9) |
-| 3 | Phần mềm diệt virus trên máy nhân viên có chấp nhận bộ cài không? Ngày 2026-12-25, ウイルスバスター クラウド trên máy build ngắt bộ cài 1.14.0 khi ghi mục khởi động và xóa mục đó. Cần ký số bộ cài và launcher, hoặc IT đăng ký ngoại lệ | Cài đặt, chạy cùng Windows, tự cập nhật |
+| 3 | Phần mềm diệt virus trên máy nhân viên có chấp nhận launcher không? Cần ký số file exe, hoặc IT đăng ký ngoại lệ | Cài đặt, tự cập nhật |
 | 4 | Các mục **[Giả định]** còn lại có đúng ý không? | Cấu trúc và cách lưu trữ |
