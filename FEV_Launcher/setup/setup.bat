@@ -89,7 +89,7 @@ for /l %%I in (20,-5,5) do (
   if not exist "%EXE%" goto :failed
 )
 
-set "OPEN=FURU Tool Launcher is running now, press its hotkey (Ctrl+Space unless you changed it) to open it."
+set "OPEN=FURU Tool Launcher is running now, press its hotkey (Windows+Shift+Z unless you changed it) to open it."
 echo [5/5] Starting the launcher
 if defined SETUP_TEST (
   echo       Test: would start the launcher

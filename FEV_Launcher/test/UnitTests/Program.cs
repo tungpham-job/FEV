@@ -70,7 +70,7 @@ internal static partial class Program
 
     private static void HotkeyTests()
     {
-        Check("hotkey Ctrl+Space", Hotkey.TryParse("Ctrl+Space", out Hotkey? a) && a == Hotkey.Default && a.ToString() == "Ctrl+Space");
+        Check("default hotkey", Hotkey.TryParse("Win+Shift+Z", out Hotkey? a) && a == Hotkey.Default && a.ToString() == "Win+Shift+Z" && Hotkey.TryCreate(a.Modifiers, a.Key, out _, out _));
         Check("hotkey Ctrl+Alt+1", Hotkey.TryParse("ctrl + alt + 1", out Hotkey? b) && b.Key == Key.D1 && b.ToString() == "Ctrl+Alt+1");
         Check("hotkey rejects bad input", new[] { null, "", "A", "Shift+A", "Ctrl", "Ctrl+A+B", "Ctrl+Nope", "Ctrl+12" }.All(t => !Hotkey.TryParse(t, out _)));
     }
@@ -279,12 +279,25 @@ internal static partial class Program
 
         File.WriteAllText(path, """{"Hotkey":"nope","appearance":{"columns":2},"appFolder":"D:\\x","favorites":["a","a",null]}""");
         s = UserSettings.Load(path);
+        string moved = Path.Combine(Path.GetDirectoryName(path)!, "moved.json");
+        File.WriteAllText(moved, """{"hotkey":"Ctrl+Space"}""");
+        UserSettings old = UserSettings.Load(moved);
+        Check("old default hotkey becomes the new one", old.Hotkey == Hotkey.Default && old.Save() && !File.ReadAllText(moved).Contains("hotkey"));
+        old.Hotkey = Hotkey.OldDefault;
+        Check("choosing the old key again is kept", old.Save() && UserSettings.Load(moved).Hotkey == Hotkey.OldDefault);
+        File.WriteAllText(moved, """{"hotkey":"Ctrl+Alt+L"}""");
+        Check("own hotkey of an old file is kept", UserSettings.Load(moved).Hotkey.ToString() == "Ctrl+Alt+L");
+
         Check("bad values fall back one by one", s.Hotkey == Hotkey.Default && s.AppFolder == @"D:\x" && s.Favorites.Items.Count() == 1);
         s.Save();
         using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path)))
             Check("unknown settings are kept, no duplicate names", doc.RootElement.GetProperty("appearance").GetProperty("columns").GetInt32() == 2
                 && doc.RootElement.GetProperty("appFolder").GetString() == @"D:\x"
-                && doc.RootElement.EnumerateObject().Count(e => e.Name.Equals("hotkey", StringComparison.OrdinalIgnoreCase)) == 1);
+                && !doc.RootElement.EnumerateObject().Any(e => e.Name.Equals("hotkey", StringComparison.OrdinalIgnoreCase)));
+        s.Hotkey = Hotkey.OldDefault;
+        s.Save();
+        using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path)))
+            Check("own hotkey is written once", doc.RootElement.EnumerateObject().Count(e => e.Name.Equals("hotkey", StringComparison.OrdinalIgnoreCase)) == 1);
 
         foreach (string broken in new[] { "{ half", "[1]", "null", """{"favorites":"x"}""" })
         {

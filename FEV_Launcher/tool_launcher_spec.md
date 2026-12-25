@@ -27,7 +27,7 @@ Admin quản lý tool một lần, thay đổi được đưa đến máy của 
 | Phạm vi giao diện | Admin đặt mặc định toàn công ty; mỗi người tự chỉnh được bản riêng |
 | Icon | Khay hệ thống, góc dưới bên phải |
 | Cửa sổ | Hiện ở góc phải, tự ẩn |
-| Phím tắt mặc định | `Ctrl+Space`, mỗi người tự đổi được |
+| Phím tắt mặc định | `Windows+Shift+Z`, mỗi người tự đổi được |
 | Ngôn ngữ | Giao diện tiếng Việt; tên tool nhập được tiếng Việt và tiếng Nhật |
 | Cài đặt | IT chạy `setup.bat` một lần trên mỗi máy |
 | Chức năng thêm ở bản đầu | Tool yêu thích, tự cập nhật launcher |
@@ -92,8 +92,9 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 - Windows 11 có thể giấu icon mới trong menu `^`; người dùng cần kéo icon ra ngoài nếu muốn luôn thấy.
 
 ### 5.2 Phím tắt
-- Mặc định `Ctrl+Space`.
-- Phím tắt có hiệu lực toàn Windows, nên khi Launcher chạy, `Ctrl+Space` không còn tác dụng trong ứng dụng khác: Excel (chọn cả cột), VBA Editor và Visual Studio (gợi ý code), bộ gõ có gán phím này. Ai cần các chức năng đó thì đổi phím tắt của Launcher.
+- Mặc định `Windows+Shift+Z`, hiện trong launcher là `Win+Shift+Z`. BricsCAD, Excel và các ứng dụng khác hầu như không dùng phím Windows. `Windows+Shift+A` đã bị chiếm trên máy build nên không chọn.
+- Trước bản 1.20.0 mặc định là `Ctrl+Space`, trùng với Excel (chọn cả cột), VBA Editor và Visual Studio (gợi ý code). Thiết lập cũ đang là `Ctrl+Space` được chuyển một lần sang phím mới; ai muốn dùng tiếp thì chọn lại được.
+- Phím tắt có hiệu lực toàn Windows, nên khi Launcher chạy, tổ hợp đã chọn không còn tác dụng trong ứng dụng khác.
 - Đổi bằng cách nhấn tổ hợp phím trong ô thiết lập.
 - Nếu trùng với phím tắt mà Windows hoặc ứng dụng khác đang chạy đã đăng ký, hoặc trùng với chức năng quen thuộc (ví dụ `Ctrl+C`, `Ctrl+F`, `Win+E`): dòng ghi chú dưới ô chuyển thành cảnh báo chữ đỏ và giữ phím cũ. Đổi được thì hiện "Đổi thành công" chữ xanh lá.
 - Windows không cho biết phím tắt riêng bên trong từng ứng dụng (ví dụ lệnh tự đặt trong CAD), nên launcher không phát hiện được trường hợp này.
@@ -322,7 +323,7 @@ Các file JSON lưu bằng UTF-8 để giữ đúng tiếng Việt và tiếng N
 ### user.json
 
 ```json
-{ "defaultTabId": "design", "hotkey": "Ctrl+Space", "appearance": null,
+{ "format": 2, "defaultTabId": "design", "hotkey": "Ctrl+Alt+L", "appearance": null,
   "favoriteGroups": [
     { "name": "Chung", "tools": [
       { "id": "GUID của tool công ty" },

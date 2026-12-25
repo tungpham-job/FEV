@@ -280,8 +280,8 @@ const SAMPLE_FILES=[["C:\\Work\\Quote\\Quote.exe",12,"3.4"],["C:\\Work\\Shukei\\
 /* File mẫu trên máy cá nhân; file ở ổ D để thử báo lỗi */
 const FOLDERS=["C:\\Work\\図面","E:\\共有\\テンプレート","E:\\FDIS","\\\\SERVER\\share\\資料"];
 const PC_FILES=["C:\\Program Files\\Notepad++\\notepad++.exe","C:\\Users\\Public\\Desktop\\F-DIS Bricscad UPDATE.lnk","C:\\Work\\backup.bat","C:\\Work\\huong-dan.html","C:\\Work\\clean.ps1","C:\\Work\\portal.url","D:\\Tools\\viewer.exe"];
-const VER="1.19.0";
-const mach=()=>({dir:DIR,src:SRC,upd:"",saved:false,del:[],local:clone(SEED),user:{tab:"design",hotkey:"Ctrl+Space",groups:[{id:"g1",name:"Chung",tools:[{id:"t2"},{id:"t5"}]},{id:"g2",name:"Của tôi",tools:[{id:"own1",name:"notepad++",path:"C:\\Program Files\\Notepad++\\notepad++.exe",icon:"exe:notepad++.exe"}]}]},on:true,open:false,view:"design",admin:false,draft:null,base:null,missing:[],offline:false,news:[],ver:VER,settings:false,page:"me"});
+const VER="1.20.0";
+const mach=()=>({dir:DIR,src:SRC,upd:"",saved:false,del:[],local:clone(SEED),user:{tab:"design",hotkey:"Win+Shift+Z",groups:[{id:"g1",name:"Chung",tools:[{id:"t2"},{id:"t5"}]},{id:"g2",name:"Của tôi",tools:[{id:"own1",name:"notepad++",path:"C:\\Program Files\\Notepad++\\notepad++.exe",icon:"exe:notepad++.exe"}]}]},on:true,open:false,view:"design",admin:false,draft:null,base:null,missing:[],offline:false,news:[],ver:VER,settings:false,page:"me"});
 let S,edit=null,seq=100,toastT,modalOk=null;
 const fresh=()=>{S={source:clone(SEED),cur:"staff",ver:VER,m:{staff:mach(),admin:mach()}}};
 const M=()=>S.m[S.cur], cat=()=>M().admin?M().draft:M().local;
@@ -622,8 +622,8 @@ $("#stage").addEventListener("contextmenu",e=>{e.preventDefault();const m=M(),t=
  else if(e.target.closest("#tray"))menu(e.clientX,e.clientY,[["Mở","showIt"],["Thiết lập","openSettings"],...(m.admin?[["Đăng xuất","logout"]]:[]),null,["Thoát","quit"]])});
 const keyName=e=>e.code==="Space"?"Space":/^Key/.test(e.code)?e.code.slice(3):/^Digit/.test(e.code)?e.code.slice(5):e.key==="Escape"?"Esc":e.key;
 /* Bản thật có danh sách dài hơn và hỏi thêm Windows */
-const HK_USED={"Alt+F4":"đóng cửa sổ","Alt+Space":"mở menu cửa sổ","Ctrl+A":"chọn tất cả","Ctrl+B":"chữ đậm","Ctrl+C":"sao chép","Ctrl+F":"tìm kiếm","Ctrl+H":"thay thế","Ctrl+I":"chữ nghiêng","Ctrl+K":"chèn liên kết","Ctrl+N":"tạo mới","Ctrl+O":"mở file","Ctrl+P":"in","Ctrl+S":"lưu","Ctrl+T":"mở tab mới","Ctrl+U":"gạch chân","Ctrl+V":"dán","Ctrl+W":"đóng tab","Ctrl+X":"cắt","Ctrl+Y":"làm lại","Ctrl+Z":"hoàn tác"};
-const combo=e=>[e.ctrlKey&&"Ctrl",e.altKey&&"Alt",e.shiftKey&&"Shift",e.metaKey&&"Win",keyName(e)].filter(Boolean).join("+");
+const HK_USED={"Alt+F4":"đóng cửa sổ","Alt+Space":"mở menu cửa sổ","Win+Shift+S":"chụp màn hình","Ctrl+A":"chọn tất cả","Ctrl+B":"chữ đậm","Ctrl+C":"sao chép","Ctrl+F":"tìm kiếm","Ctrl+H":"thay thế","Ctrl+I":"chữ nghiêng","Ctrl+K":"chèn liên kết","Ctrl+N":"tạo mới","Ctrl+O":"mở file","Ctrl+P":"in","Ctrl+S":"lưu","Ctrl+T":"mở tab mới","Ctrl+U":"gạch chân","Ctrl+V":"dán","Ctrl+W":"đóng tab","Ctrl+X":"cắt","Ctrl+Y":"làm lại","Ctrl+Z":"hoàn tác"};
+const combo=e=>[e.metaKey&&"Win",e.ctrlKey&&"Ctrl",e.altKey&&"Alt",e.shiftKey&&"Shift",keyName(e)].filter(Boolean).join("+");
 document.addEventListener("keydown",e=>{
  const m=M(),mod=["Control","Alt","Shift","Meta"].includes(e.key);
  if(e.target.id==="hk"&&e.key!=="Tab"){e.preventDefault();if(mod)return;const c=combo(e),msg=$("#hkmsg");

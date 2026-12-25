@@ -12,6 +12,9 @@ public sealed class UserSettings
     public static readonly string DefaultPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FuruToolLauncher", "user.json");
 
+    /// <summary>Từ 2: phím tắt chỉ được ghi khi khác mặc định.</summary>
+    private const int CurrentFormat = 2;
+
     private readonly string _path;
     private HashSet<string> _savedIcons = [];
     // Giữ nguyên nội dung gốc để không làm mất các mục mà phiên bản này không dùng
@@ -48,6 +51,7 @@ public sealed class UserSettings
 
     private sealed class Dto
     {
+        public int? Format { get; set; }
         public string? Hotkey { get; set; }
         public string? DefaultTabId { get; set; }
         /// <summary>Cách lưu trước bản 1.8.0: chỉ có ID tool công ty, chưa có nhóm.</summary>
@@ -88,7 +92,8 @@ public sealed class UserSettings
         Dto dto = raw.Deserialize<Dto>(JsonFile.Options)!;
         _raw = raw;
 
-        if (Hotkey.TryParse(dto.Hotkey, out Hotkey? hotkey)) Hotkey = hotkey;
+        // Bản cũ luôn ghi phím tắt kể cả khi người dùng chưa đổi, nên phím mặc định cũ được chuyển sang mặc định mới
+        if (Hotkey.TryParse(dto.Hotkey, out Hotkey? hotkey)) Hotkey = dto.Format is null && hotkey == Hotkey.OldDefault ? Hotkey.Default : hotkey;
         else if (dto.Hotkey is not null) Log.Write($"Phím tắt không hợp lệ trong user.json: {dto.Hotkey}");
         DefaultTabId = dto.DefaultTabId;
         if (Path.IsPathFullyQualified(dto.AppFolder ?? "")) AppFolder = dto.AppFolder!;
@@ -137,12 +142,13 @@ public sealed class UserSettings
         try
         {
             _raw["defaultTabId"] = DefaultTabId;
-            _raw["hotkey"] = Hotkey.ToString();
+            _raw["format"] = CurrentFormat;
             _raw["favoriteGroups"] = JsonSerializer.SerializeToNode(Favorites.ToDocs(), JsonFile.Options);
             _raw.Remove("favorites");
 
             _raw["appearance"] = Appearance is null ? null : JsonSerializer.SerializeToNode(Appearance, JsonFile.Options);
             // Chỉ ghi khi khác mặc định, để đổi mặc định ở bản sau vẫn có hiệu lực
+            SetOrRemove("hotkey", Hotkey.ToString(), Hotkey.Default.ToString());
             SetOrRemove("appFolder", AppFolder, DefaultAppFolder);
             SetOrRemove("sourceFolder", SourceFolder, DefaultSourceFolder);
             SetOrRemove("animations", Animations, true);

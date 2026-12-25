@@ -6,7 +6,11 @@ namespace FuruToolLauncher.Core;
 /// <summary>Tổ hợp phím dạng "Ctrl+Alt+L". Phải có ít nhất Ctrl, Alt hoặc Win.</summary>
 public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
 {
-    public static readonly Hotkey Default = new(ModifierKeys.Control, Key.Space);
+    /// <summary>Ứng dụng hầu như không dùng phím Windows, nên chỉ có thể trùng với chính Windows.</summary>
+    public static readonly Hotkey Default = new(ModifierKeys.Windows | ModifierKeys.Shift, Key.Z);
+
+    /// <summary>Mặc định trước bản 1.20.0; trùng với lệnh chọn cả cột của Excel và gợi ý code của VBA Editor.</summary>
+    public static readonly Hotkey OldDefault = new(ModifierKeys.Control, Key.Space);
 
     public static bool TryParse(string? text, [NotNullWhen(true)] out Hotkey? hotkey)
     {
@@ -37,7 +41,7 @@ public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
 
     /// <summary>
     /// Phím có chức năng quen thuộc trong Windows và phần lớn ứng dụng. Windows không báo trùng với phím riêng của từng ứng dụng,
-    /// nên phải liệt kê. Ctrl+Space không nằm ở đây vì là phím mặc định của launcher.
+    /// nên phải liệt kê. Ctrl+Space không nằm ở đây để người quen phím mặc định cũ vẫn chọn lại được.
     /// </summary>
     private static readonly Dictionary<string, string> KnownFunctions = new()
     {
@@ -55,7 +59,7 @@ public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
         ["Win+D"] = "hiện màn hình nền", ["Win+E"] = "mở File Explorer", ["Win+I"] = "mở Settings", ["Win+L"] = "khóa máy", ["Win+R"] = "mở hộp Run",
         ["Win+S"] = "tìm kiếm", ["Win+V"] = "mở lịch sử sao chép", ["Win+X"] = "mở menu quản trị", ["Win+Space"] = "đổi ngôn ngữ nhập",
         ["Win+Left"] = "xếp cửa sổ sang trái", ["Win+Right"] = "xếp cửa sổ sang phải", ["Win+Up"] = "phóng to cửa sổ", ["Win+Down"] = "thu nhỏ cửa sổ",
-        ["Shift+Win+S"] = "chụp màn hình",
+        ["Win+Shift+S"] = "chụp màn hình",
     };
 
     /// <summary>Tạo phím tắt từ phím người dùng vừa nhấn; trả về lý do nếu không dùng được.</summary>
@@ -99,10 +103,10 @@ public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
     public override string ToString()
     {
         var parts = new List<string>();
+        if (Modifiers.HasFlag(ModifierKeys.Windows)) parts.Add("Win");
         if (Modifiers.HasFlag(ModifierKeys.Control)) parts.Add("Ctrl");
         if (Modifiers.HasFlag(ModifierKeys.Alt)) parts.Add("Alt");
         if (Modifiers.HasFlag(ModifierKeys.Shift)) parts.Add("Shift");
-        if (Modifiers.HasFlag(ModifierKeys.Windows)) parts.Add("Win");
         parts.Add(Key is >= Key.D0 and <= Key.D9 ? ((char)('0' + (Key - Key.D0))).ToString() : Key.ToString());
         return string.Join("+", parts);
     }
