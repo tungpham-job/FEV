@@ -6,7 +6,7 @@
 
 ## 1. Mục đích
 
-Ứng dụng Windows chạy nền, tập hợp các tool nội bộ (exe, bat, hta) vào một cửa sổ mở bằng phím tắt.
+Ứng dụng Windows chạy nền, tập hợp các tool nội bộ (exe, bat, hta, html, shortcut) vào một cửa sổ mở bằng phím tắt.
 Admin quản lý tool một lần, thay đổi được đưa đến máy của toàn bộ nhân viên.
 
 ## 2. Các quyết định đã chốt
@@ -88,7 +88,7 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 ### 5.1 Chạy nền
 - Chạy cùng Windows, mặc định bật, áp dụng toàn công ty.
 - Mỗi người dùng chỉ có một tiến trình; mở lần hai thì hiện cửa sổ đang có.
-- Bấm trái icon khay: hiện hoặc ẩn cửa sổ. Bấm phải: Mở, Thiết lập, Đăng nhập Admin, Thoát.
+- Bấm trái icon khay: hiện hoặc ẩn cửa sổ. Bấm phải: Mở, Thiết lập, Thoát; khi đang đăng nhập admin có thêm Đăng xuất.
 - Windows 11 có thể giấu icon mới trong menu `^`; người dùng cần kéo icon ra ngoài nếu muốn luôn thấy.
 
 ### 5.2 Phím tắt
@@ -108,11 +108,11 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 └────────────────────────────────┘
 ```
 
-- Hiện sát khay hệ thống trên màn hình đang dùng.
+- Luôn hiện ở góc dưới bên phải của màn hình chính, kể cả khi máy có nhiều màn hình và đang làm việc ở màn hình khác.
 - Tự ẩn khi mở tool, bấm ra ngoài hoặc nhấn `Esc`. Không tự ẩn khi đang mở màn hình thiết lập.
 - Ô tool nằm ngang: icon bên trái, tên bên phải. Tên dài thì cắt bằng `…`.
 - Nhiều tool hơn chiều cao cửa sổ thì cuộn dọc.
-- Giao diện tiếng Việt. Tên tool và tên tab nhập được tiếng Việt và tiếng Nhật, kể cả trộn lẫn; chữ Latin và tiếng Việt dùng Arial, tiếng Nhật dùng Meiryo UI (dự phòng Yu Gothic UI), thống nhất ở mọi cửa sổ và menu. Rê chuột vào tool không hiện chú thích.
+- Giao diện tiếng Việt. Tên tool và tên tab nhập được tiếng Việt và tiếng Nhật, kể cả trộn lẫn; chữ Latin và tiếng Việt dùng Arial, tiếng Nhật dùng BIZ UDPGothic (dự phòng Meiryo UI, Yu Gothic UI), thống nhất ở mọi cửa sổ và menu. Rê chuột vào tool không hiện chú thích.
 
 ### 5.4 Quản lý Giao diện
 Màn hình này mở được cho mọi người. Các mục chỉnh:
@@ -135,7 +135,8 @@ Phạm vi áp dụng:
 
 ### 5.4.1 Tab Giới thiệu
 - Luôn hiện trong cửa sổ thiết lập, là tab cuối cùng.
-- Phần trên: đăng nhập admin. Khi đã đăng nhập thì ẩn phần này; nút **Đăng xuất** nằm ở góc dưới bên trái cửa sổ Thiết lập. Mục **Đăng nhập Admin** ở icon khay mở thẳng tab này.
+- Phần trên: đăng nhập admin. Khi đã đăng nhập thì ẩn phần này; nút **Đăng xuất** nằm ở góc dưới bên trái cửa sổ Thiết lập. Đây là nơi duy nhất để đăng nhập; menu icon khay không có mục đăng nhập.
+- Bên cạnh thông tin ứng dụng có nút **Check for Update**: so phiên bản launcher và danh sách tool với thư mục nguồn, không có gì mới thì hiện "Bạn đang dùng phiên bản mới nhất". Có bản mới thì hiện popup hỏi chạy FDIS-Update: **Đồng ý** thì chạy, chờ xong rồi đóng và mở lại cửa sổ Thiết lập với thông báo "Bạn đã cập nhật lên phiên bản mới nhất"; **Hủy** thì đóng popup. Chạy xong mà máy vẫn chưa có bản mới thì báo rõ. Nút này, logo và nút Đăng xuất có cạnh dưới ngang nhau.
 - Sát cạnh dưới cửa sổ: tên ứng dụng, `Version` và `Build` (ngày build), ví dụ:
 
 ```
@@ -147,7 +148,9 @@ Build 2026/12/25
 - `Version` và `Build` lấy từ thông tin nhúng trong file exe khi build, không ghi cố định trong giao diện. `Version` cũng là số dùng để so với `version.json`.
 
 ### 5.5 Mở tool
-- Hỗ trợ `.exe`, `.bat`, `.hta`.
+- Hỗ trợ `.exe`, `.bat`, `.hta`, `.html` (`.htm`) và shortcut `.lnk`.
+- `.html` mở bằng trình duyệt mặc định của máy.
+- Shortcut chạy đúng file đích, tham số (ví dụ `RealSync.exe -r`) và thư mục làm việc ghi trong shortcut. Launcher chỉ phát hành file shortcut, không chép file đích; máy nhân viên phải có file đích ở cùng đường dẫn. Thiếu file đích thì báo lỗi kèm đường dẫn.
 - Thư mục làm việc là thư mục chứa tool, để tool dùng đường dẫn tương đối vẫn chạy đúng.
 - Không tìm thấy file (chưa đồng bộ xong): ô bị mờ, bấm vào thì hiện thông báo kèm nút **Chạy FDIS-Update**.
 
@@ -157,16 +160,18 @@ Build 2026/12/25
 - Tool bị admin xóa thì tự biến mất khỏi tab ★.
 
 ### 5.7 Quản lý và phát hành
+- Trang **Tools** trong cửa sổ Thiết lập gồm hai cột: cột trái là danh sách tab kèm số tool, nút **+ Thêm tab** và các nút ↑ ↓ Sửa Xóa cho tab đang chọn; cột phải là các tool của tab đó. Nút **+ Thêm tool** ở góc trên chọn sẵn tab đang xem.
+- Chỉ xóa được tab không còn tool. Tab ★ luôn có và không chỉnh ở đây.
 - Thêm: chọn file hoặc cả thư mục tool, nhập tên, chọn tab và icon.
 - Sửa: tên, icon, tab, thứ tự, thay file mới.
 - Icon chọn theo một trong ba cách:
   1. Chọn trong danh sách có sẵn của launcher, qua popup **Chọn icon** (xem 5.7.1).
   2. Dùng file `.ico` hoặc `.png`, tối đa 1 MB **[Giả định]**. File được chép vào `_launcher\icons`.
-  3. Lấy icon từ file exe của tool. Chỉ dùng được khi tool là `.exe`; icon được trích ra và lưu vào `_launcher\icons`.
-- Khi thêm tool mới, mặc định là cách 3 với `.exe` và cách 1 với `.bat`, `.hta` **[Giả định]**.
-- Thay file exe của tool đang dùng cách 3 thì trích lại icon. Thay sang `.bat` hoặc `.hta` thì chuyển về cách 1.
+  3. Lấy icon từ file exe hoặc shortcut. Chỉ dùng được khi tool là `.exe` hoặc `.lnk`; icon được trích ra và lưu vào `_launcher\icons`.
+- Khi thêm tool mới, mặc định là cách 3 với `.exe`, `.lnk` có icon và cách 1 với các loại còn lại **[Giả định]**.
+- Thay file của tool đang dùng cách 3 thì trích lại icon. Thay sang loại không phải `.exe`, `.lnk` thì chuyển về cách 1.
 - Chọn file đã có sẵn trong `_SysApps`: chỉ đăng ký vào danh mục, không chép lại.
-- Không cho chép cả thư mục với ổ đĩa, Desktop, Downloads, Documents, thư mục Windows; chỉ chép được riêng file.
+- Không cho chép cả thư mục với ổ đĩa, Desktop, Downloads, Documents, thư mục Windows; chỉ chép được riêng file. Shortcut luôn chỉ chép riêng file.
 - Xóa: gỡ khỏi danh mục, có ô chọn xóa cả file ở nguồn (file trên máy nhân viên bị xóa ở lần đồng bộ tiếp theo). Ô này được chọn sẵn với tool do launcher chép vào, bỏ chọn với tool có sẵn từ trước. Thư mục còn tool khác dùng thì chỉ xóa file của tool; file mà tool khác đang dùng thì không xóa.
 - Trước khi xóa hoặc thay file, lưu bản sao vào `%LocalAppData%\FuruToolLauncher\archive` trên máy admin để khôi phục khi cần **[Giả định]**.
 - Khi vào chế độ quản lý, đọc danh mục từ thư mục nguồn, vì bản trên máy admin chỉ mới bằng lần mở máy gần nhất.
@@ -204,7 +209,7 @@ Lỗi trước khi ghi danh mục thì dừng, báo lỗi và giữ nháp để 
 - Có bản mới: hiện dải thông báo trong cửa sổ, nêu phần nào có bản mới (launcher, danh sách tool), nhắc đóng các tool đang mở và có nút **Chạy FDIS-Update**.
 - Không bắt buộc cập nhật: người dùng vẫn mở tool được. Dải thông báo hiện lại ở mỗi lần mở cho đến khi cập nhật xong **[Giả định]**.
 - Không đọc được `E:\` trong 3 giây **[Giả định]**: bỏ qua, không báo lỗi, launcher vẫn dùng bình thường.
-- FDIS-Update là app con riêng, phụ trách đồng bộ dữ liệu từ `E:\` về `C:\`. Launcher chỉ khởi chạy nó.
+- FDIS-Update là `C:\tool\realsync_FDIS\RealSync.exe -r` (thư mục làm việc `C:\tool\realsync_FDIS`), có trên mọi máy và tự chạy mỗi khi khởi động máy. Nó đồng bộ dữ liệu từ `E:\` về `C:\`; launcher chỉ khởi chạy nó. Cửa sổ của nó tự đóng khi xong.
 - FDIS-Update lỗi hoặc bị đóng giữa chừng: dải thông báo vẫn còn vì phiên bản trên máy chưa đổi.
 
 ### 5.10 Tự cập nhật launcher
@@ -274,7 +279,7 @@ Các file JSON lưu bằng UTF-8 để giữ đúng tiếng Việt và tiếng N
 
 ## 7. Bảo mật
 
-- Mật khẩu chung chỉ khóa màn hình quản lý. **Lớp bảo vệ thật là quyền ghi trên thư mục nguồn LAN**: chỉ tài khoản Windows của admin được ghi, nhân viên chỉ được đọc.
+- Mật khẩu chung chỉ khóa màn hình quản lý. **Lớp bảo vệ thật là quyền ghi trên thư mục nguồn LAN**: nhân viên đã bị chặn ghi, chỉ máy tính của admin sửa được.
 - Nếu nhân viên cũng ghi được vào thư mục nguồn, họ có thể sửa tool hoặc danh mục mà không cần mật khẩu.
 - Không lưu mật khẩu dạng chữ. Đổi mật khẩu khi có admin nghỉ việc.
 - Vì dùng chung mật khẩu, `publishedBy` ghi tài khoản Windows để biết ai đã phát hành.
@@ -303,7 +308,7 @@ Các file JSON lưu bằng UTF-8 để giữ đúng tiếng Việt và tiếng N
 ## 11. Tiêu chí nghiệm thu
 
 - [ ] Sau khi đăng nhập Windows, icon xuất hiện và phím tắt mở được cửa sổ.
-- [ ] Mở được cả ba loại exe, bat, hta từ `_SysApps`, kể cả khi mất mạng.
+- [ ] Mở được các loại exe, bat, hta, html, shortcut từ `_SysApps`, kể cả khi mất mạng.
 - [ ] Không đăng nhập thì không vào được phần quản lý tool, tab, hệ thống; chỉ chỉnh được giao diện của riêng mình.
 - [ ] Admin đổi giao diện mặc định: người chưa tự chỉnh nhận giao diện mới, người đã tự chỉnh không bị thay đổi.
 - [ ] Lấy đúng màu tại điểm bấm, kể cả trên màn hình phụ và khi Windows phóng to 125 % hoặc 150 %.
@@ -323,8 +328,5 @@ Các file JSON lưu bằng UTF-8 để giữ đúng tiếng Việt và tiếng N
 | # | Câu hỏi | Ảnh hưởng |
 |---|---|---|
 | 1 | `E:` là ổ mạng hay ổ gắn trực tiếp trên một máy? Mọi máy admin có thấy cùng đường dẫn này không? | Admin chỉ phát hành được từ máy truy cập được `E:` |
-| 2 | Quyền Windows của thư mục nguồn đã chặn nhân viên ghi chưa? | Bảo mật (mục 7) |
-| 3 | Mọi máy nhân viên có đọc được thư mục nguồn trên `E:\` không? | Báo bản mới (mục 5.9) |
-| 4 | FDIS-Update nằm ở đường dẫn nào, là exe, bat hay hta? | Nút Chạy FDIS-Update |
-| 5 | FDIS-Update có cần quyền quản trị hoặc thao tác thêm khi chạy không? | Nút Chạy FDIS-Update |
-| 6 | Các mục **[Giả định]** còn lại có đúng ý không? | Cấu trúc và cách lưu trữ |
+| 2 | Mọi máy nhân viên có đọc được thư mục nguồn trên `E:\` không? | Báo bản mới (mục 5.9) |
+| 3 | Các mục **[Giả định]** còn lại có đúng ý không? | Cấu trúc và cách lưu trữ |

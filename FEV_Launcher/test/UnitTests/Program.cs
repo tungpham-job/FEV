@@ -73,7 +73,7 @@ internal static class Program
         Appearance l = Catalog.Parse(Json("", """{"columns":9,"tileWidth":1,"tileHeight":999,"fontSize":0,"backgroundColor":"red","backgroundOpacity":0,"buttonOpacity":5}"""), root).Appearance;
         Check("appearance is clamped", l == new Appearance(4, 120, 88, 11, 28, "#1F2937", 0.2, 1));
 
-        string?[] bad = [null, "", @"..\x.exe", @"a\..\..\x.exe", @"C:\Windows\notepad.exe", @"\x.exe", @"\\srv\x.exe", "x.txt", "x.exe.lnk", "x", @"..\_SysAppsEvil\x.exe"];
+        string?[] bad = [null, "", @"..\x.exe", @"a\..\..\x.exe", @"C:\Windows\notepad.exe", @"\x.exe", @"\\srv\x.exe", "x.txt", "x.exe.url", @"..\x.lnk", "x", @"..\_SysAppsEvil\x.exe"];
         Check("unsafe tool paths are rejected", bad.All(p => Catalog.ResolveToolPath(root, p) is null));
         Check("path inside the folder is accepted", Catalog.ResolveToolPath(root + @"\", @"a\..\b.hta") == root + @"\b.hta");
 
@@ -115,7 +115,46 @@ internal static class Program
         for (int i = 0; i < 50 && !File.Exists(result); i++) Thread.Sleep(100);
         Check("bat runs in its own folder", error is null && File.Exists(result));
         Check("missing file returns an error", ToolRunner.Start(Path.Combine(folder, "none.exe")) is not null);
+
+        // Shortcut: tham số và thư mục làm việc lấy từ trong shortcut
+        string other = Path.Combine(folder, "đích");
+        Directory.CreateDirectory(other);
+        string target = Path.Combine(other, "args.bat"), args = Path.Combine(other, "args.txt"), lnk = Path.Combine(folder, "更新 Đo.lnk");
+        File.WriteAllText(target, "@echo off\r\necho %1> args.txt\r\nexit\r\n");
+        MakeShortcut(lnk, target, "-r", other);
+        Shortcut? link = Task.Run(() => Shortcut.Read(lnk)).Result;
+        Check("shortcut is read", link is { Arguments: "-r" } && link.Target.Equals(target, StringComparison.OrdinalIgnoreCase) && link.IconFile == link.Target);
+        error = Task.Run(() => ToolRunner.Start(lnk)).Result;
+        for (int i = 0; i < 50 && !(File.Exists(args) && new FileInfo(args).Length > 0); i++) Thread.Sleep(100);
+        Thread.Sleep(200);
+        Check("shortcut runs with its arguments and folder", error is null && File.Exists(args) && File.ReadAllText(args).Trim() == "-r");
+        File.WriteAllText(Path.Combine(folder, "broken.lnk"), "x");
+        Check("broken shortcut is not an exception", Shortcut.Read(Path.Combine(folder, "broken.lnk")) is null);
+        string gone = Path.Combine(folder, "gone.exe");
+        File.WriteAllText(gone, "");
+        MakeShortcut(lnk, gone, "", "");
+        File.Delete(gone);
+        Check("shortcut keeps a missing target", Shortcut.Read(lnk)!.Target.EndsWith("gone.exe"));
+        var missing = Task.Run(() => ToolRunner.Start(lnk));
+        Check("missing target is explained", missing.Wait(10000) && missing.Result is { } text && text.Contains("gone.exe"));
         Check("working folder is set", ToolRunner.CreateStartInfo(@"C:\a\b.hta").WorkingDirectory == @"C:\a");
+    }
+
+    /// <summary>WScript.Shell không nhận đường dẫn tiếng Việt, nên chỉ dùng để tạo file rồi điền nội dung bằng Shell.Application.</summary>
+    internal static void MakeShortcut(string path, string target, string arguments, string folder)
+    {
+        string temp = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid() + ".lnk");
+        dynamic script = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+        dynamic empty = script.CreateShortcut(temp);
+        empty.TargetPath = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+        empty.Save();
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
+        dynamic link = shell.NameSpace(Path.GetDirectoryName(temp)).ParseName(Path.GetFileName(temp)).GetLink;
+        link.Path = target;
+        link.Arguments = arguments;
+        link.WorkingDirectory = folder;
+        link.Save();
+        File.Move(temp, path, overwrite: true);
     }
 
     private static void IconTests()
@@ -249,6 +288,22 @@ internal static class Program
         Click(root, b => b.DataContext is TabItemView { Id: LauncherView.FavoritesTabId });
         Check("star tab keeps pin order and hides deleted tools", string.Join(",", View().Tools.Select(t => t.Tool.Id)) == "t9,t1");
         Save(window, Path.Combine(output, "favorites.png"));
+
+        // Kéo sang màn hình khác rồi mở lại: vẫn phải về góc phải màn hình chính
+        window.Hide();
+        foreach (System.Windows.Forms.Screen screen in System.Windows.Forms.Screen.AllScreens)
+        {
+            window.Left = screen.Bounds.Left + 50;
+            window.Top = screen.Bounds.Top + 50;
+            window.ShowNearTray();
+            window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Point corner = window.PointToScreen(new Point(window.ActualWidth, window.ActualHeight));
+            System.Drawing.Rectangle area = System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea;
+            Check($"opens on the main screen, coming from {screen.Bounds.Left}", Math.Abs(corner.X - area.Right) < 20 && Math.Abs(corner.Y - area.Bottom) < 20);
+            window.Hide();
+        }
+        window.Show();
+        window.UpdateLayout();
 
         bool requested = false;
         window.SettingsRequested += () => requested = true;

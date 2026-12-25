@@ -3,14 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Thiết lập - FURU Tool Launcher"
         Icon="pack://application:,,,/FuruToolLauncher;component/Assets/app.ico"
-        Width="760" Height="820" MinWidth="640" MinHeight="440" WindowStartupLocation="CenterScreen"
+        Width="760" Height="720" MinWidth="640" MinHeight="440" WindowStartupLocation="CenterScreen"
         Background="White" Foreground="#22282E" FontFamily="{DynamicResource AppFont}" FontSize="14"
-        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+        UseLayoutRounding="True">
     <Window.Resources>
         <ResourceDictionary Source="pack://application:,,,/FuruToolLauncher;component/UI/Styles.xaml" />
     </Window.Resources>
     <DockPanel>
-        <Border x:Name="Footer" DockPanel.Dock="Bottom" Background="{StaticResource Soft}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,9">
+        <Border x:Name="Footer" Height="53" DockPanel.Dock="Bottom" Background="{StaticResource Soft}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,9">
             <DockPanel>
                 <Button x:Name="PublishButton" DockPanel.Dock="Right" Content="Phát hành…" Style="{StaticResource Primary}" Margin="8,0,0,0" Click="OnPublish" />
                 <Button x:Name="DiscardButton" DockPanel.Dock="Right" Content="Bỏ nháp" Click="OnDiscard" />

@@ -141,12 +141,18 @@ public static class ToolIcon
         }
     }
 
-    /// <summary>Trả về null nếu exe không có icon.</summary>
+    /// <summary>Nhận file exe hoặc shortcut. Trả về null nếu không có icon.</summary>
     public static BitmapSource? ExtractFromExe(string path)
     {
+        int index = 0;
+        if (Shortcut.IsShortcut(path))
+        {
+            if (Shortcut.Read(path) is not { IconFile.Length: > 0 } link) return null;
+            (path, index) = (link.IconFile, link.IconIndex);
+        }
         try
         {
-            using System.Drawing.Icon? icon = System.Drawing.Icon.ExtractIcon(path, 0, SourcePixels) ?? System.Drawing.Icon.ExtractAssociatedIcon(path);
+            using System.Drawing.Icon? icon = System.Drawing.Icon.ExtractIcon(path, index, SourcePixels) ?? System.Drawing.Icon.ExtractAssociatedIcon(path);
             if (icon is null) return null;
             BitmapSource source = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
             source.Freeze();

@@ -298,7 +298,7 @@ public sealed class AdminSession
     public ToolImport PlanImport(string pickedFile, bool wholeFolder, ToolDoc? existing)
     {
         string file = Path.GetFullPath(pickedFile);
-        if (!Catalog.IsToolFile(file)) throw new UserException("Chỉ dùng được file .exe, .bat hoặc .hta.");
+        if (!Catalog.IsToolFile(file)) throw new UserException("Chỉ dùng được file .exe, .bat, .hta, .html hoặc shortcut.");
         if (!File.Exists(file)) throw new UserException("Không tìm thấy file đã chọn.");
 
         // File đã nằm trong thư mục ứng dụng hoặc thư mục nguồn thì giữ nguyên vị trí
@@ -315,7 +315,8 @@ public sealed class AdminSession
         }
 
         string folder = Path.GetDirectoryName(file)!;
-        wholeFolder &= ToolImport.CanCopyFolder(file, AppFolder, SourceFolder, DataFolder);
+        // Shortcut trỏ đến đường dẫn đầy đủ nên các file nằm cạnh nó không cần thiết
+        wholeFolder &= !Shortcut.IsShortcut(file) && ToolImport.CanCopyFolder(file, AppFolder, SourceFolder, DataFolder);
         string[] files = wholeFolder
             ? [.. Directory.EnumerateFiles(folder, "*", ToolImport.AllFiles).Select(f => Path.GetRelativePath(folder, f))]
             : [Path.GetFileName(file)];

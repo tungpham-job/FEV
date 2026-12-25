@@ -4,7 +4,7 @@
         xmlns:ui="clr-namespace:FuruToolLauncher.UI"
         Title="Chọn icon" Width="920" Height="560" MinWidth="720" MinHeight="420" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         Background="White" Foreground="#22282E" FontFamily="{DynamicResource AppFont}" FontSize="14"
-        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+        UseLayoutRounding="True">
     <Window.Resources>
         <ResourceDictionary Source="pack://application:,,,/FuruToolLauncher;component/UI/Styles.xaml" />
     </Window.Resources>

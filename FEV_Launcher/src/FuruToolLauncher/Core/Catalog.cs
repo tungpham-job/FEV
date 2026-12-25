@@ -56,7 +56,7 @@ public sealed partial class Catalog
     /// <summary>Thư mục riêng của launcher trong thư mục ứng dụng; tool không được nằm ở đây.</summary>
     public const string LauncherFolder = "_launcher";
 
-    private static readonly string[] ToolExtensions = [".exe", ".bat", ".hta"];
+    private static readonly string[] ToolExtensions = [".exe", ".bat", ".hta", ".html", ".htm", ".lnk"];
 
     public required CatalogDoc Doc { get; init; }
     public Appearance Appearance { get; private init; } = Appearance.Default;
@@ -114,7 +114,7 @@ public sealed partial class Catalog
 
     public static bool IsToolFile(string path) => ToolExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Trả về null nếu đường dẫn trỏ ra ngoài thư mục ứng dụng hoặc không phải exe, bat, hta.</summary>
+    /// <summary>Trả về null nếu đường dẫn trỏ ra ngoài thư mục ứng dụng hoặc không phải loại file dùng được.</summary>
     public static string? ResolveToolPath(string appFolder, string? relativePath) =>
         ResolveInside(appFolder, relativePath) is { } full && IsToolFile(full) ? full : null;
 

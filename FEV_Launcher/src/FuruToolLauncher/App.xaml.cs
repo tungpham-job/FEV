@@ -51,10 +51,10 @@ public partial class App : Application
             dataFolder);
         _window = new LauncherWindow(_state);
         _hotkey = new HotkeyService();
-        _tray = new TrayIcon(_window, _state, page => ShowSettings(page), Shutdown);
-        _window.SettingsRequested += () => ShowSettings(null);
-        _window.EditRequested += id => ShowSettings(null).EditTool(id);
-        _window.DeleteRequested += id => ShowSettings(null).DeleteTool(id);
+        _tray = new TrayIcon(_window, _state, () => ShowSettings(), Shutdown);
+        _window.SettingsRequested += () => ShowSettings();
+        _window.EditRequested += id => ShowSettings().EditTool(id);
+        _window.DeleteRequested += id => ShowSettings().DeleteTool(id);
         _hotkey.Pressed += () =>
         {
             if (_settingsWindow?.IsCapturingHotkey == true) _settingsWindow.OnCurrentHotkeyPressed();
@@ -69,23 +69,25 @@ public partial class App : Application
 
         _showWait = ThreadPool.RegisterWaitForSingleObject(
             _showSignal,
-            (_, _) => Dispatcher.BeginInvoke(() => _window.ShowNearTray(useCursorScreen: true)),
+            (_, _) => Dispatcher.BeginInvoke(() => _window.ShowNearTray()),
             null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
-    /// <param name="page">Trang cần mở; null thì giữ trang đang xem.</param>
-    private SettingsWindow ShowSettings(SettingsPage? page)
+    private SettingsWindow ShowSettings()
     {
         if (_settingsWindow is not null)
         {
-            if (page is not null) _settingsWindow.Navigate(page.Value);
             if (_settingsWindow.WindowState == WindowState.Minimized) _settingsWindow.WindowState = WindowState.Normal;
             _settingsWindow.Activate();
             return _settingsWindow;
         }
 
         _settingsWindow = new SettingsWindow(_state!, _hotkey!.Register);
-        if (page is not null) _settingsWindow.Navigate(page.Value);
+        _settingsWindow.ReopenRequested += text =>
+        {
+            _settingsWindow?.Close();
+            ShowSettings().ShowUpdateResult(text);
+        };
         // Launcher luôn nằm trên cùng, nên phải là cửa sổ chủ thì mới không che cửa sổ Thiết lập
         new WindowInteropHelper(_settingsWindow).Owner = new WindowInteropHelper(_window!).Handle;
         _settingsWindow.Closed += (_, _) =>
@@ -93,7 +95,7 @@ public partial class App : Application
             _settingsWindow = null;
             _window!.KeepOpen = false;
             // Trả focus về launcher để nó tự ẩn được khi người dùng bấm ra ngoài
-            if (_window.IsVisible) _window.ShowNearTray(useCursorScreen: false);
+            if (_window.IsVisible) _window.ShowNearTray();
         };
         _window!.KeepOpen = true;
         _settingsWindow.Show();

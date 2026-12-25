@@ -13,31 +13,25 @@ public sealed class TrayIcon : IDisposable
     private readonly System.Drawing.Icon _image;
     private bool _wasOpen;
 
-    public TrayIcon(LauncherWindow window, LauncherState state, Action<SettingsPage?> openSettings, Action exit)
+    public TrayIcon(LauncherWindow window, LauncherState state, Action openSettings, Action exit)
     {
         using (var stream = Application.GetResourceStream(new Uri("pack://application:,,,/FuruToolLauncher;component/Assets/app.ico")).Stream)
             _image = new System.Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize);
 
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Mở", null, (_, _) => window.ShowNearTray(useCursorScreen: true));
-        Forms.ToolStripItem settings = menu.Items.Add("Thiết lập", null, (_, _) => openSettings(null));
-        Forms.ToolStripItem admin = menu.Items.Add("Đăng nhập Admin", null, (_, _) =>
-        {
-            if (state.IsAdmin) state.Logout();
-            else openSettings(SettingsPage.About);
-        });
+        menu.Items.Add("Mở", null, (_, _) => window.ShowNearTray());
+        Forms.ToolStripItem settings = menu.Items.Add("Thiết lập", null, (_, _) => openSettings());
+        Forms.ToolStripItem logout = menu.Items.Add("Đăng xuất", null, (_, _) => state.Logout());
         menu.Items.Add(new Forms.ToolStripSeparator());
         Forms.ToolStripItem quit = menu.Items.Add("Thoát", null, (_, _) => exit());
         menu.Opening += (_, _) =>
         {
-            admin.Text = state.IsAdmin ? "Đăng xuất Admin" : "Đăng nhập Admin";
+            logout.Available = state.IsAdmin;
             // Đang mở hộp thoại thì không đổi trang hay đăng xuất; đang phát hành thì không thoát giữa chừng
-            settings.Enabled = admin.Enabled = !ComponentDispatcher.IsThreadModal;
+            settings.Enabled = logout.Enabled = !ComponentDispatcher.IsThreadModal;
             quit.Enabled = !PublishDialog.IsPublishing;
         };
 
-        foreach (Forms.ToolStripItem item in menu.Items)
-            if (item is Forms.ToolStripMenuItem) item.Padding = new Forms.Padding(4, 5, 4, 5);
         WindowLook.Apply(menu);
 
         _icon = new Forms.NotifyIcon { Icon = _image, Text = AppName, ContextMenuStrip = menu, Visible = true };
@@ -51,7 +45,7 @@ public sealed class TrayIcon : IDisposable
         {
             if (e.Button != Forms.MouseButtons.Left) return;
             if (_wasOpen) window.Hide();
-            else window.ShowNearTray(useCursorScreen: true);
+            else window.ShowNearTray();
         };
     }
 

@@ -32,7 +32,8 @@ public partial class ToolDialog : Window
     private bool _loading = true;
     private bool _busy;
 
-    public ToolDialog(LauncherState state, ToolDoc? existing)
+    /// <param name="tabId">Tab chọn sẵn khi thêm tool mới.</param>
+    public ToolDialog(LauncherState state, ToolDoc? existing, string? tabId = null)
     {
         _state = state;
         _session = state.Session!;
@@ -45,12 +46,13 @@ public partial class ToolDialog : Window
         if (existing is not null) PickButton.Content = "Thay file…";
         NameBox.Text = existing?.Name ?? "";
         TabBox.ItemsSource = _session.Tabs;
-        TabBox.SelectedValue = existing?.TabId ?? _session.Tabs[0].Id;
+        TabBox.SelectedValue = existing?.TabId ?? tabId;
+        if (TabBox.SelectedValue is null) TabBox.SelectedIndex = 0;
 
         CatalogTool? current = existing is null ? null : state.Catalog!.Tools.FirstOrDefault(t => t.Id == existing.Id);
         string? path = current?.FullPath;
         if (path is not null && !File.Exists(path)) path = Catalog.ResolveToolPath(_session.SourceFolder, existing!.Path);
-        _currentExe = path is not null && IsExe(path) && File.Exists(path) ? path : null;
+        _currentExe = path is not null && HasIcon(path) && File.Exists(path) ? path : null;
         if (current is { IconSource: not IconSource.Builtin })
             _currentImage = state.IconFolders.Select(f => Path.Combine(f, Path.GetFileName(current.Icon ?? "") is { Length: > 0 } n ? n : "?"))
                 .Where(File.Exists).Select(ToolIcon.LoadFile).FirstOrDefault(i => i is not null);
@@ -71,14 +73,20 @@ public partial class ToolDialog : Window
         (existing is null ? (UIElement)PickButton : NameBox).Focus();
     }
 
-    private static bool IsExe(string path) => Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase);
+    private static bool HasIcon(string path) => Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase) || Shortcut.IsShortcut(path);
 
-    /// <summary>File exe để lấy icon: file vừa chọn, hoặc file hiện tại của tool.</summary>
-    private string? ExePath => _picked is not null ? (IsExe(_picked) ? _picked : null) : _currentExe;
+    /// <summary>File exe hoặc shortcut để lấy icon: file vừa chọn, hoặc file hiện tại của tool.</summary>
+    private string? ExePath => _picked is not null ? (HasIcon(_picked) ? _picked : null) : _currentExe;
 
     private void OnPickFile(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Title = "Chọn file tool", Filter = "Tool (*.exe;*.bat;*.hta)|*.exe;*.bat;*.hta", DereferenceLinks = true };
+        var dialog = new OpenFileDialog
+        {
+            Title = "Chọn file tool",
+            Filter = "Tool (exe, bat, hta, html, shortcut)|*.exe;*.bat;*.hta;*.html;*.htm;*.lnk",
+            // Lấy chính file shortcut; nếu để Windows đổi sang file đích thì mất tham số như -r
+            DereferenceLinks = false,
+        };
         if (dialog.ShowDialog(this) == true) _ = SetFileAsync(dialog.FileName);
     }
 
@@ -88,13 +96,13 @@ public partial class ToolDialog : Window
         FileBox.Text = file;
         if (string.IsNullOrWhiteSpace(NameBox.Text)) NameBox.Text = Path.GetFileNameWithoutExtension(file);
 
-        bool canCopyFolder = Catalog.IsToolFile(file) && ToolImport.CanCopyFolder(file, _session.AppFolder, _session.SourceFolder, _session.DataFolder);
+        bool canCopyFolder = Catalog.IsToolFile(file) && !Shortcut.IsShortcut(file) && ToolImport.CanCopyFolder(file, _session.AppFolder, _session.SourceFolder, _session.DataFolder);
         _loading = true;
         FolderScope.IsEnabled = canCopyFolder;
         FolderScope.IsChecked = canCopyFolder;
         FileScope.IsChecked = !canCopyFolder;
-        // Tool mới: ưu tiên icon của exe; đang lấy icon từ exe mà đổi sang bat, hta thì về danh sách có sẵn
-        if (_existing is null && !_iconTouched) (ExePath is not null ? ExeMode : BuiltinMode).IsChecked = true;
+        // Tool mới: ưu tiên icon của exe, shortcut; đang dùng cách đó mà đổi sang loại file khác thì về danh sách có sẵn
+        if (_existing is null && !_iconTouched) (ExePath is not null && ToolIcon.ExtractFromExe(ExePath) is not null ? ExeMode : BuiltinMode).IsChecked = true;
         else if (ExePath is null && ExeMode.IsChecked == true) BuiltinMode.IsChecked = true;
         _loading = false;
         UpdateIcon();
@@ -117,13 +125,14 @@ public partial class ToolDialog : Window
         ImportText.Text = "Đang kiểm tra file…";
         try
         {
-            ToolImport import = await Task.Run(() => _session.PlanImport(file, wholeFolder, _existing));
+            (ToolImport import, string note) = await Task.Run(() => (_session.PlanImport(file, wholeFolder, _existing), ShortcutNote(file)));
             if (version != _planVersion) return;
             _import = import;
             ScopeForm.Visibility = import.CopyFrom is null ? Visibility.Collapsed : Visibility.Visible;
             ImportText.Text = import.CopyFrom is null
                 ? $"File đã có ở thư mục nguồn ({import.ToolPath}), không cần chép."
                 : $"Sẽ chép {import.Files.Count} file ({import.TotalBytes / 1048576.0:0.0} MB) vào {(import.TargetFolder.Length > 0 ? import.TargetFolder : "thư mục gốc")}.";
+            ImportText.Text += note;
         }
         catch (Exception ex) when (ex is UserException or IOException or UnauthorizedAccessException)
         {
@@ -138,6 +147,17 @@ public partial class ToolDialog : Window
         }
     }
 
+    /// <summary>Cho admin thấy shortcut chạy gì, vì file đích không được chép theo.</summary>
+    private static string ShortcutNote(string file)
+    {
+        if (!Shortcut.IsShortcut(file)) return "";
+        if (Shortcut.Read(file) is not { Target.Length: > 0 } link) return "\nKhông đọc được đường dẫn trong shortcut này.";
+        string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return $"\nShortcut chạy: {link.Target} {link.Arguments}".TrimEnd() + (ToolImport.IsSameOrInside(link.Target, profile)
+            ? "\nĐường dẫn này nằm trong tài khoản Windows của bạn, máy khác sẽ không mở được."
+            : "\nChỉ chép shortcut. Máy nhân viên phải có sẵn file này ở đúng đường dẫn trên.");
+    }
+
     private void OnIconMode(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
@@ -149,7 +169,7 @@ public partial class ToolDialog : Window
     private void UpdateIcon()
     {
         ExeMode.IsEnabled = ExePath is not null || ExeMode.IsChecked == true;
-        ExeMode.Content = "Lấy icon từ file exe của tool" + (ExeMode.IsEnabled ? "" : " (cần chọn tool là file .exe)");
+        ExeMode.Content = "Lấy icon từ file exe hoặc shortcut" + (ExeMode.IsEnabled ? "" : " (tool này không phải loại đó)");
         IconButton.Visibility = ExeMode.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
         IconButton.Content = BuiltinMode.IsChecked == true ? "Chọn icon…" : "Chọn file…";
         if (BuiltinMode.IsChecked == true)
@@ -168,7 +188,7 @@ public partial class ToolDialog : Window
             BitmapSource? image = _picked is null && KeepsIcon("exe") && _currentImage is not null ? _currentImage
                 : ExePath is { } exe ? ToolIcon.ExtractFromExe(exe) : null;
             IconPreview.Content = image is null ? null : ToolIcon.CreateImage(image, PreviewSize);
-            IconHint.Text = image is null ? "File exe này không có icon." : "";
+            IconHint.Text = image is null ? "File này không có icon." : "";
         }
     }
 
@@ -237,7 +257,7 @@ public partial class ToolDialog : Window
                 if (_picked is not null || !KeepsIcon("exe"))
                 {
                     if (ExePath is null || ToolIcon.ExtractFromExe(ExePath) is not { } image)
-                        return Fail("Không lấy được icon từ file exe. Hãy chọn cách khác.");
+                        return Fail("Không lấy được icon từ file tool. Hãy chọn cách khác.");
                     newIcon = ToolIcon.ToPng(image);
                 }
                 (tool.IconSource, tool.IconColor) = ("exe", null);

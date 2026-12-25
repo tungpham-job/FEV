@@ -19,10 +19,12 @@ internal static class AdminTests
         CopyTree(sample, source);
 
         PasswordTests();
+        TrayMenuTest(output);
         Check("catalog without icon size uses 28", Read(source).Appearance is { IconSize: null } old && Appearance.From(old, Appearance.Default).IconSize == 28
             && Appearance.From(new AppearanceDoc { IconSize = 999, TileHeight = 50 }, Appearance.Default).IconSize == 42);
         LoginTests(root, app, data);
         string password = PublishTests(root, app, source, data);
+        UpdateTests(root, source);
         ImportTests(root, app, source, data, password);
         UiTests(output, root, app, source, data, password);
     }
@@ -206,6 +208,20 @@ internal static class AdminTests
         catch (Exception ex) { return ex; }
     }
 
+    private static void UpdateTests(string root, string source)
+    {
+        int revision = Read(source).Revision;
+        Check("update: same revision, no news", UpdateCheck.Run(source, revision, "1.0.0") is { SourceReachable: true, HasNews: false });
+        Check("update: other revision is news", UpdateCheck.Run(source, revision - 1, "1.0.0") is { NewCatalog: true, News: "danh sách tool" });
+        string version = NewFile(Path.Combine(source, "_launcher", "update", "version.json"), """{"version":"1.10.0"}""");
+        Check("update: newer launcher is news", UpdateCheck.Run(source, revision, "1.9.0") is { LauncherVersion: "1.10.0", NewCatalog: false });
+        Check("update: same or older launcher is not", !UpdateCheck.Run(source, revision, "1.10.0").HasNews && !UpdateCheck.Run(source, revision, "2.0.0").HasNews);
+        NewFile(version, "{ half");
+        Check("update: broken version file is ignored", !UpdateCheck.Run(source, revision, "1.0.0").HasNews);
+        Directory.Delete(Path.GetDirectoryName(version)!, recursive: true);
+        Check("update: unreachable source", !UpdateCheck.Run(Path.Combine(root, "no-such"), revision, "1.0.0").SourceReachable);
+    }
+
     private static void ImportTests(string root, string app, string source, string data, string password)
     {
         AdminSession s = Login(app, source, data, password);
@@ -219,6 +235,13 @@ internal static class AdminTests
         Check("folder name clash gets a new name", plan.TargetFolder == "SampleBat_2");
         Check("wrong type is refused", ErrorOf(() => s.PlanImport(NewFile(Path.Combine(root, "in3", "x.txt")), true, null)) is not null);
         Check("launcher folder is refused", ErrorOf(() => s.PlanImport(NewFile(Path.Combine(app, "_launcher", "x.bat")), true, null)) is not null);
+
+        plan = s.PlanImport(NewFile(Path.Combine(root, "in6", "Manual", "使い方.html")), true, null);
+        Check("html file is accepted", plan.ToolPath == @"Manual\使い方.html");
+        string lnk = Path.Combine(root, "in6", "Manual", "F-DIS UPDATE.lnk");
+        Program.MakeShortcut(lnk, Path.Combine(Environment.SystemDirectory, "charmap.exe"), "-r", "");
+        plan = s.PlanImport(lnk, true, null);
+        Check("shortcut is copied alone", plan.ToolPath == @"F-DIS UPDATE\F-DIS UPDATE.lnk" && plan.Files.Count == 1);
 
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         Check("shared folders are never copied whole", new[]
@@ -256,6 +279,37 @@ internal static class AdminTests
         task.GetAwaiter().GetResult();
     }
 
+    /// <summary>Trang Giao diện phải hiện hết và không thừa nhiều chỗ trống ở dưới.</summary>
+    private static void CheckFit(string who, SettingsWindow window)
+    {
+        window.UpdateLayout();
+        var scroll = (ScrollViewer)((AppearancePage)window.CurrentPage!).Content;
+        double spare = scroll.ViewportHeight - ((FrameworkElement)scroll.Content).DesiredSize.Height;
+        Check($"appearance page fits for {who} (spare {spare:0}, window {window.ActualHeight:0})", spare is >= 0 and <= 24);
+    }
+
+    private static void TrayMenuTest(string output)
+    {
+        using var menu = new System.Windows.Forms.ContextMenuStrip();
+        foreach (string text in new[] { "Mở", "Thiết lập", "Đăng xuất" }) menu.Items.Add(text);
+        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        menu.Items.Add("Thoát");
+        WindowLook.Apply(menu);
+        menu.CreateControl();
+        menu.PerformLayout();
+        menu.Size = menu.PreferredSize;
+        menu.Items[2].Select();
+        using var image = new System.Drawing.Bitmap(menu.Width, menu.Height);
+        menu.DrawToBitmap(image, new System.Drawing.Rectangle(0, 0, menu.Width, menu.Height));
+        image.Save(Path.Combine(output, "tray.png"));
+        Check($"tray menu renders {menu.Width}x{menu.Height}", menu.Height > 120);
+
+        int full = menu.PreferredSize.Height;
+        menu.Items[2].Available = false;
+        menu.PerformLayout();
+        Check("tray menu shrinks when logout is hidden", menu.PreferredSize.Height == full - menu.Items[1].Height);
+    }
+
     private static T Find<T>(FrameworkElement root, string name) where T : class => (T)root.FindName(name);
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
@@ -282,6 +336,7 @@ internal static class AdminTests
         Program.Save(launcher, Path.Combine(output, "bigicon.png"));
         Find<Slider>(look, "HeightSlider").Value = 40;
         Check("lower tile makes the icon smaller", state.Look is { IconSize: 32, TileHeight: 40 } && Find<Slider>(look, "IconSlider").Value == 32);
+        CheckFit("staff", window);
         Find<TextBox>(Find<ColorEditor>(look, "BackgroundEditor"), "HexBox").Text = "zzz";
         Find<ColorEditor>(look, "BackgroundEditor").CommitHex();
         Check("bad colour code is refused", state.Look.BackgroundColor == "#E9EDF0" && Find<TextBlock>(Find<ColorEditor>(look, "BackgroundEditor"), "ErrorText").Text.Length > 0);
@@ -303,7 +358,7 @@ internal static class AdminTests
         Wait(async () => wrong = await state.LoginAsync(info, "wrong"));
         Check("wrong password", !wrong && !state.IsAdmin);
         Wait(async () => await state.LoginAsync(info, password));
-        Check("login opens the admin pages", state.IsAdmin && nav.Items.Count == 6 && window.CurrentPage is ToolsPage);
+        Check("login opens the admin pages", state.IsAdmin && nav.Items.Count == 5 && window.CurrentPage is ToolsPage);
         Check("launcher shows the draft", ((LauncherView)launcher.DataContext).PreviewNote == Visibility.Visible);
 
         // Thêm tool qua hộp thoại
@@ -323,6 +378,18 @@ internal static class AdminTests
         ToolDoc added = state.Session!.Tools.Single(t => t.Name == "文字コード表");
         Check("dialog saves tool and icon to the draft", saved && added.IconSource == "exe" && File.Exists(Path.Combine(state.Session.StagedIconFolder, added.Icon!)));
         Program.Save(new ToolDialog(state, added), Path.Combine(output, "tooldialog.png"));
+
+        // Shortcut: giữ nguyên file .lnk, lấy icon của file đích
+        dialog = new ToolDialog(state, null);
+        string shortcut = Path.Combine(root, "in6", "Manual", "F-DIS UPDATE.lnk");
+        Wait(() => dialog.SetFileAsync(shortcut));
+        Check("shortcut dialog shows the command and icon", Find<TextBlock>(dialog, "ImportText").Text.Contains("charmap.exe -r", StringComparison.OrdinalIgnoreCase)
+            && Find<RadioButton>(dialog, "ExeMode").IsChecked == true && Find<ContentControl>(dialog, "IconPreview").Content is Image
+            && !Find<RadioButton>(dialog, "FolderScope").IsEnabled);
+        Program.Save(dialog, Path.Combine(output, "shortcutdialog.png"));
+        dialog = new ToolDialog(state, null);
+        Wait(() => dialog.SetFileAsync(Path.Combine(root, "in6", "Manual", "使い方.html")));
+        Check("html defaults to a built-in icon", Find<RadioButton>(dialog, "BuiltinMode").IsChecked == true && !Find<RadioButton>(dialog, "ExeMode").IsEnabled);
 
         dialog = new ToolDialog(state, added);
         string bad = NewFile(Path.Combine(root, "in5", "bad.png"), "not a png");
@@ -365,15 +432,58 @@ internal static class AdminTests
         image.Render(menu);
         frame.Child = new Image { Source = image, Stretch = System.Windows.Media.Stretch.None, HorizontalAlignment = HorizontalAlignment.Left };
         Program.Save(host, Path.Combine(output, "popups.png"));
-        Check("windows and menu share one font", new[] { window.FontFamily, launcher.FontFamily, menu.FontFamily }.All(x => x.Source == "Arial, Meiryo UI, Yu Gothic UI"));
+        Check("windows and menu share one font", new[] { window.FontFamily, launcher.FontFamily, menu.FontFamily }.All(x => x.Source == "Arial, BIZ UDPGothic, Meiryo UI, Yu Gothic UI"));
         host.Close();
         Check("menu and dropdown use the shared style", menu.ActualHeight > 150 && drop.CornerRadius.TopLeft == 6);
 
-        window.Navigate(SettingsPage.Tabs);
+        // Trang Tools: tab bên trái, tool của tab đang chọn bên phải
+        var tools = (ToolsPage)window.CurrentPage!;
+        ListBox tabList = Find<ListBox>(tools, "TabList");
+        int Rows() => Find<ItemsControl>(tools, "ToolList").Items.Count;
+        AdminSession session = state.Session;
+        Check("tools page starts with the first tab", tabList.SelectedIndex == 0 && Rows() == session.Tools.Count(t => t.TabId == session.Tabs[0].Id));
+        Check("tab with tools cannot be deleted here", !Find<Button>(tools, "TabDeleteButton").IsEnabled && !Find<Button>(tools, "TabUpButton").IsEnabled);
+        tabList.SelectedIndex = 1;
+        string second = session.Tabs[1].Id!;
+        Check("choosing a tab shows its tools", Rows() == session.Tools.Count(t => t.TabId == second) && ((TabRow)tabList.SelectedItem).Count == Rows());
+        Click(Find<Button>(tools, "TabUpButton"));
+        Check("moved tab stays selected", session.Tabs[0].Id == second && tabList.SelectedIndex == 0 && (string)tabList.SelectedValue == second);
+        Click(Find<Button>(tools, "TabDownButton"));
+        Check("and moves back", session.Tabs[1].Id == second && tabList.SelectedIndex == 1);
+        session.SaveTab(null, "消すタブ");
+        state.NotifyChanged();
+        tools.SelectTab(session.Tabs[^1].Id!);
+        Check("new empty tab can be deleted", Rows() == 0 && Find<Button>(tools, "TabDeleteButton").IsEnabled && Find<TextBlock>(tools, "EmptyText").Text.Length > 0);
         Program.Save(window, Path.Combine(output, "tabs.png"));
         window.Show();
+        int tabCount = session.Tabs.Count;
+        Click(Find<Button>(tools, "TabDeleteButton"));
+        Check("delete selects the tab next to it", session.Tabs.Count == tabCount - 1 && tabList.SelectedIndex == tabCount - 2);
+        ToolDoc inSecond = session.Tools.First(t => t.TabId == second);
+        tools.SelectTab(session.Tabs[0].Id!);
+        tools.ShowTool(inSecond.Id!);
+        Check("editing from the launcher opens the right tab", (string)tabList.SelectedValue == second);
+        Check("add tool starts with the current tab", (string)Find<ComboBox>(new ToolDialog(state, null, second), "TabBox").SelectedValue == second
+            && Find<ComboBox>(new ToolDialog(state, null, "gone"), "TabBox").SelectedIndex == 0);
+        string? home = inSecond.TabId;
+        inSecond.TabId = "gone";
+        state.NotifyChanged();
+        Check("tools without a tab stay reachable", (string)((TabRow)tabList.Items[^1]).Name == "Không thuộc tab nào");
+        tools.ShowTool(inSecond.Id!);
+        Check("and can be selected", Rows() == 1 && !Find<Button>(tools, "TabEditButton").IsEnabled);
+        inSecond.TabId = home;
+        state.NotifyChanged();
+        Check("page returns to a real tab", tabList.SelectedIndex == 0 && Rows() > 0);
         window.Navigate(SettingsPage.About);
         Check("about page hides the login part for admins", Find<ScrollViewer>((FrameworkElement)window.CurrentPage!, "LoginArea").Visibility == Visibility.Collapsed);
+        var aboutPage = (AboutPage)window.CurrentPage!;
+        // Nguồn và máy thử có cùng danh mục nên không hỏi chạy FDIS-Update
+        Wait(aboutPage.CheckUpdateAsync);
+        Check("check for update: up to date", Find<TextBlock>(aboutPage, "UpdateText").Text == "Bạn đang dùng phiên bản mới nhất" && Find<Button>(aboutPage, "UpdateButton").IsEnabled);
+        window.UpdateLayout();
+        double Bottom(FrameworkElement e) => e.TranslatePoint(new Point(0, e.ActualHeight), window).Y;
+        double logout = Bottom(Find<Button>(window, "LogoutButton"));
+        Check("bottom edges line up", Math.Abs(logout - Bottom(Find<Button>(aboutPage, "UpdateButton"))) < 0.6 && Math.Abs(logout - Bottom(Find<Image>(aboutPage, "Logo"))) < 0.6);
         Program.Save(window, Path.Combine(output, "aboutadmin.png"));
         window.Show();
         window.Navigate(SettingsPage.System);
@@ -384,8 +494,7 @@ internal static class AdminTests
         Find<Slider>((AppearancePage)window.CurrentPage!, "FontSlider").Value = 18;
         Program.Save(window, Path.Combine(output, "lookadmin.png"));
         window.Show();
-        double hidden = ((ScrollViewer)((AppearancePage)window.CurrentPage!).Content).ScrollableHeight;
-        Check($"appearance page fits without scrolling (hidden {hidden:0}, window {window.ActualHeight:0})", hidden == 0 || window.ActualHeight < 820);
+        CheckFit("admin", window);
         Check("admin edits the company look, not the own one", settings.Appearance is null && state.Session.Changes().Contains("Đổi giao diện mặc định toàn công ty"));
 
         // Popup icon
@@ -415,6 +524,46 @@ internal static class AdminTests
         Check("login part is back after logout", window.CurrentPage is AboutPage about && Find<ScrollViewer>(about, "LoginArea").Visibility == Visibility.Visible);
         Check("logout hides the admin pages", nav.Items.Count == 3 && !state.IsAdmin && state.Look.FontSize == 18);
         Check("folder without a catalog is refused", ErrorOf(() => state.ChangeAppFolder(root)) is not null && state.Store.AppFolder == app);
+
+        // Cập nhật: giả lập FDIS-Update bằng cách chép danh mục, không chạy RealSync thật
+        string staff = Path.Combine(root, "staff");
+        CopyTree(app, staff);
+        CatalogDoc oldDoc = Read(staff);
+        oldDoc.Revision--;
+        File.WriteAllText(AdminSession.CatalogPath(staff), oldDoc.ToJson());
+        bool sync = false;
+        int runs = 0;
+        var staffState = new LauncherState(UserSettings.Load(Path.Combine(root, "u3.json")), staff, source, Path.Combine(root, "d3"))
+        {
+            RunUpdater = () =>
+            {
+                runs++;
+                if (sync) File.Copy(AdminSession.CatalogPath(source), AdminSession.CatalogPath(staff), overwrite: true);
+                return Task.CompletedTask;
+            },
+        };
+        var staffWindow = new SettingsWindow(staffState, _ => true) { ShowActivated = false, Opacity = 0 };
+        string? reopened = null;
+        staffWindow.ReopenRequested += text => reopened = text;
+        staffWindow.Navigate(SettingsPage.About);
+        staffWindow.Show();
+        Wait(async () => await Task.Delay(300));
+        var staffAbout = (AboutPage)staffWindow.CurrentPage!;
+        UpdateCheck news = null!;
+        Wait(async () => news = await staffState.CheckUpdateAsync());
+        Check("update is offered when the source is newer", news.HasNews && runs == 0);
+        Program.Save(AboutPage.CreateUpdateDialog(news), Path.Combine(output, "updatedialog.png"));
+        Wait(staffAbout.UpdateAsync);
+        Check("update that changes nothing is reported, no reopening", runs == 1 && reopened is null && Find<TextBlock>(staffAbout, "UpdateText").Text.Contains("vẫn chưa có bản mới"));
+        sync = true;
+        Wait(staffAbout.UpdateAsync);
+        Check("finished update reopens the window with the message", reopened == "Bạn đã cập nhật lên phiên bản mới nhất" && staffState.Store.Current!.Revision == Read(source).Revision);
+        staffWindow.Close();
+        var again = new SettingsWindow(staffState, _ => true);
+        again.ShowUpdateResult(reopened!);
+        Program.Save(again, Path.Combine(output, "updated.png"));
+        Check("reopened window shows the message on the about page", again.CurrentPage is AboutPage shown && Find<TextBlock>(shown, "UpdateText").Text == reopened);
+        again.Close();
 
         var fresh = new LauncherState(UserSettings.Load(Path.Combine(root, "u2.json")), Path.Combine(root, "none"), Path.Combine(root, "fresh"), Path.Combine(root, "d2"));
         Directory.CreateDirectory(fresh.SourceFolder);

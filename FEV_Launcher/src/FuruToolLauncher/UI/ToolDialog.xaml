@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Width="540" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         Background="White" Foreground="#22282E" FontFamily="{DynamicResource AppFont}" FontSize="14"
-        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+        UseLayoutRounding="True">
     <Window.Resources>
         <ResourceDictionary Source="pack://application:,,,/FuruToolLauncher;component/UI/Styles.xaml" />
     </Window.Resources>
@@ -28,7 +28,7 @@
         <Label Content="Icon" Style="{StaticResource Field}" />
         <RadioButton x:Name="BuiltinMode" GroupName="Icon" Content="Chọn trong danh sách có sẵn" Checked="OnIconMode" />
         <RadioButton x:Name="FileMode" GroupName="Icon" Content="Dùng file .ico hoặc .png" Checked="OnIconMode" />
-        <RadioButton x:Name="ExeMode" GroupName="Icon" Content="Lấy icon từ file exe của tool" Checked="OnIconMode" />
+        <RadioButton x:Name="ExeMode" GroupName="Icon" Content="Lấy icon từ file exe hoặc shortcut" Checked="OnIconMode" />
         <StackPanel Orientation="Horizontal" Margin="24,6,0,0" MinHeight="52">
             <ContentControl x:Name="IconPreview" Focusable="False" VerticalAlignment="Center" Margin="0,0,8,0" />
             <Button x:Name="IconButton" VerticalAlignment="Center" Click="OnPickIcon" />

@@ -16,7 +16,7 @@
 
     <Product>FURU Tool Launcher</Product>
     <AssemblyTitle>FURU Tool Launcher</AssemblyTitle>
-    <Version>1.4.5</Version>
+    <Version>1.7.1</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 

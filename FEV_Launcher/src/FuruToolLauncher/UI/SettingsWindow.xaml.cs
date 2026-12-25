@@ -7,7 +7,7 @@ using FuruToolLauncher.Core;
 
 namespace FuruToolLauncher.UI;
 
-public enum SettingsPage { Personal, Appearance, Tools, Tabs, System, About }
+public enum SettingsPage { Personal, Appearance, Tools, System, About }
 
 /// <summary>Trang có nội dung phụ thuộc vào danh mục, bản nháp hoặc thiết lập.</summary>
 public interface IRefreshable
@@ -30,13 +30,17 @@ public partial class SettingsWindow : Window
         _registerHotkey = registerHotkey;
         InitializeComponent();
         WindowLook.Apply(this);
-        // Đủ cao để hiện hết trang Giao diện; màn hình thấp hơn thì vừa màn hình và cuộn
-        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         BuildNav(SettingsPage.Personal);
+        // Chiều cao trong XAML vừa đủ hiện hết trang Giao diện khi chưa có thanh bản nháp;
+        // màn hình thấp hơn thì cửa sổ vừa màn hình và trang sẽ cuộn
+        Height = Math.Min(_state.IsAdmin ? Height + Footer.Height : Height, SystemParameters.WorkArea.Height);
         UpdateFooter();
         _state.Changed += OnStateChanged;
         _state.SessionChanged += OnSessionChanged;
     }
+
+    /// <summary>Vừa cập nhật xong; nơi quản lý cửa sổ đóng và mở lại, rồi hiện thông báo này.</summary>
+    public event Action<string>? ReopenRequested;
 
     public UserControl? CurrentPage => PageHost.Content as UserControl;
 
@@ -44,14 +48,22 @@ public partial class SettingsWindow : Window
 
     public void EditTool(string id)
     {
-        Navigate(SettingsPage.Tools);
-        (CurrentPage as ToolsPage)?.Edit(id);
+        ToolsPage? page = OpenTool(id);
+        page?.Edit(id);
     }
 
     public void DeleteTool(string id)
     {
+        ToolsPage? page = OpenTool(id);
+        page?.Delete(id);
+    }
+
+    private ToolsPage? OpenTool(string id)
+    {
         Navigate(SettingsPage.Tools);
-        (CurrentPage as ToolsPage)?.Delete(id);
+        var page = CurrentPage as ToolsPage;
+        page?.ShowTool(id);
+        return page;
     }
 
     /// <summary>Đang chờ người dùng nhấn phím tắt mới.</summary>
@@ -66,7 +78,7 @@ public partial class SettingsWindow : Window
             new(SettingsPage.Personal, "Cá nhân"),
             new(SettingsPage.Appearance, "Giao diện"),
             .. _state.IsAdmin
-                ? new NavItem[] { new(SettingsPage.Tools, "Tool"), new(SettingsPage.Tabs, "Tab"), new(SettingsPage.System, "Hệ thống") }
+                ? new NavItem[] { new(SettingsPage.Tools, "Tools"), new(SettingsPage.System, "Hệ thống") }
                 : [],
             new(SettingsPage.About, "Giới thiệu"),
         ];
@@ -84,15 +96,30 @@ public partial class SettingsWindow : Window
         {
             SettingsPage.Appearance => new AppearancePage(_state),
             SettingsPage.Tools => new ToolsPage(_state),
-            SettingsPage.Tabs => new TabsPage(_state),
             SettingsPage.System => new SystemPage(_state),
-            SettingsPage.About => new AboutPage(_state),
+            SettingsPage.About => CreateAboutPage(),
             _ => new PersonalPage(_state, _registerHotkey),
         };
     }
 
+    private AboutPage CreateAboutPage()
+    {
+        var page = new AboutPage(_state);
+        page.Updated += text => ReopenRequested?.Invoke(text);
+        return page;
+    }
+
+    public void ShowUpdateResult(string text)
+    {
+        Navigate(SettingsPage.About);
+        (CurrentPage as AboutPage)?.ShowUpdateResult(text);
+    }
+
     private void OnSessionChanged()
     {
+        // Thanh bản nháp vừa hiện hoặc ẩn: đổi chiều cao cửa sổ theo để phần nội dung giữ nguyên
+        if (WindowState == WindowState.Normal)
+            Height = Math.Min(Height + (_state.IsAdmin ? Footer.Height : -Footer.Height), Math.Max(Height, SystemParameters.WorkArea.Height));
         BuildNav(_state.IsAdmin ? SettingsPage.Tools : SettingsPage.About);
         UpdateFooter();
     }

@@ -1,8 +1,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Phong cách chung của mọi cửa sổ, lấy theo mockup/index.html -->
-    <!-- Chữ Latin và tiếng Việt: Arial. Tiếng Nhật: Meiryo UI; máy không cài gói tiếng Nhật thì dùng Yu Gothic UI có sẵn trong Windows 10 và 11 -->
-    <FontFamily x:Key="AppFont">Arial, Meiryo UI, Yu Gothic UI</FontFamily>
+    <!-- Chữ Latin và tiếng Việt: Arial. Tiếng Nhật: BIZ UDPGothic, có trong Windows tiếng Nhật;
+         máy không có thì lần lượt dùng Meiryo UI, Yu Gothic UI. Không đặt TextFormattingMode="Display" vì chế độ đó làm nét kanji bị gãy -->
+    <FontFamily x:Key="AppFont">Arial, BIZ UDPGothic, Meiryo UI, Yu Gothic UI</FontFamily>
     <SolidColorBrush x:Key="Accent" Color="#A94F1D" />
     <SolidColorBrush x:Key="AccentDark" Color="#8B3F15" />
     <SolidColorBrush x:Key="AccentSoft" Color="#F6E6DC" />
@@ -78,6 +79,13 @@
         <Setter Property="Margin" Value="8,0,0,0" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- Nút dạng chữ, ví dụ ＋ Thêm tab -->
+    <Style x:Key="TextButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource AccentDark}" />
+        <Setter Property="Padding" Value="7,5" />
     </Style>
     <!-- Ô màu: giữ nguyên màu khi rê chuột -->
     <Style x:Key="Swatch" TargetType="Button">

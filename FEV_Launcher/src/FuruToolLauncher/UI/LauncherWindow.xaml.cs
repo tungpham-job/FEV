@@ -10,7 +10,7 @@ using Forms = System.Windows.Forms;
 
 namespace FuruToolLauncher.UI;
 
-/// <summary>Cửa sổ chính: hiện ở góc dưới bên phải, tự ẩn khi mở tool, mất focus hoặc nhấn Esc.</summary>
+/// <summary>Cửa sổ chính: hiện ở góc dưới bên phải của màn hình chính, tự ẩn khi mở tool, mất focus hoặc nhấn Esc.</summary>
 public partial class LauncherWindow : Window
 {
     private const double ScreenGap = 12;
@@ -21,7 +21,6 @@ public partial class LauncherWindow : Window
     private readonly LauncherState _state;
     private readonly DispatcherTimer _watch;
     private readonly IntPtr _handle;
-    private Forms.Screen _screen = Forms.Screen.PrimaryScreen!;
     private long _hiddenAt = long.MinValue / 2;
     private string? _selectedTabId;
     private bool _dialogOpen;
@@ -72,18 +71,16 @@ public partial class LauncherWindow : Window
     public void Toggle()
     {
         if (IsVisible) Hide();
-        else ShowNearTray(useCursorScreen: false);
+        else ShowNearTray();
     }
 
-    /// <param name="useCursorScreen">true: màn hình có con trỏ chuột; false: màn hình có cửa sổ đang dùng.</param>
-    public void ShowNearTray(bool useCursorScreen)
+    /// <summary>Luôn dùng màn hình chính, dù con trỏ hay cửa sổ đang dùng nằm ở màn hình khác.</summary>
+    private static System.Drawing.Rectangle ScreenArea => Forms.Screen.PrimaryScreen!.WorkingArea;
+
+    public void ShowNearTray()
     {
         if (!IsVisible)
         {
-            _screen = useCursorScreen
-                ? Forms.Screen.FromPoint(Forms.Cursor.Position)
-                : Forms.Screen.FromHandle(NativeMethods.GetForegroundWindow());
-
             // Luôn dựng lại khi mở, vì file tool có thể vừa được đồng bộ dù danh mục không đổi
             _selectedTabId = _state.Settings.DefaultTabId;
             _state.Store.Refresh();
@@ -92,8 +89,8 @@ public partial class LauncherWindow : Window
             // Đặt vị trí khi còn vô hình để không thấy cửa sổ nhảy chỗ
             Opacity = 0;
             Show();
-            // Sang màn hình đích trước để Windows áp dụng đúng tỷ lệ phóng to, rồi mới đo kích thước
-            System.Drawing.Rectangle area = _screen.WorkingArea;
+            // Sang màn hình chính trước để Windows áp dụng đúng tỷ lệ phóng to, rồi mới đo kích thước
+            System.Drawing.Rectangle area = ScreenArea;
             NativeMethods.SetWindowPos(_handle, IntPtr.Zero, area.Left, area.Top, 0, 0, MoveOnly);
             LimitSize();
             UpdateLayout();
@@ -112,7 +109,7 @@ public partial class LauncherWindow : Window
     private void MoveToCorner()
     {
         if (!NativeMethods.GetWindowRect(_handle, out NativeMethods.RECT rect)) return;
-        System.Drawing.Rectangle area = _screen.WorkingArea;
+        System.Drawing.Rectangle area = ScreenArea;
         int gap = (int)Math.Round((ScreenGap - ShadowMargin) * Scale);
         int x = Math.Max(area.Left, area.Right - (rect.Right - rect.Left) - gap);
         int y = Math.Max(area.Top, area.Bottom - (rect.Bottom - rect.Top) - gap);
@@ -124,7 +121,7 @@ public partial class LauncherWindow : Window
     /// <summary>Không để launcher rộng hoặc cao hơn màn hình; nhiều tool hơn thì cuộn dọc.</summary>
     private void LimitSize()
     {
-        System.Drawing.Rectangle area = _screen.WorkingArea;
+        System.Drawing.Rectangle area = ScreenArea;
         const double chrome = 2 * (ScreenGap + PanelPadding);
         const double tabArea = 60;
         Body.MaxWidth = Math.Max(200, area.Width / Scale - chrome);
@@ -190,7 +187,7 @@ public partial class LauncherWindow : Window
         string? error = await Task.Run(() => ToolRunner.Start(tool.FullPath));
         if (error is null) return;
 
-        ShowNearTray(useCursorScreen: true);
+        ShowNearTray();
         ShowError($"Không mở được {tool.Name}", $"{error}\n\n{tool.FullPath}");
     }
 

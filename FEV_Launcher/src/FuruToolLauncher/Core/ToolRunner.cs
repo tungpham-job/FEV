@@ -8,7 +8,10 @@ public static class ToolRunner
 {
     private const int ErrorCancelled = 1223;
 
-    /// <summary>Thư mục làm việc là thư mục chứa tool, để tool dùng đường dẫn tương đối vẫn chạy đúng.</summary>
+    /// <summary>
+    /// Thư mục làm việc là thư mục chứa tool, để tool dùng đường dẫn tương đối vẫn chạy đúng.
+    /// Với shortcut, Windows dùng thư mục làm việc và tham số ghi trong shortcut.
+    /// </summary>
     public static ProcessStartInfo CreateStartInfo(string fullPath) => new(fullPath)
     {
         UseShellExecute = true,
@@ -18,6 +21,13 @@ public static class ToolRunner
     /// <summary>Trả về null nếu mở được, hoặc nội dung lỗi để báo cho người dùng.</summary>
     public static string? Start(string fullPath)
     {
+        // Shortcut mất file đích thì Windows không trả lỗi về, nên phải kiểm tra trước
+        if (Shortcut.IsShortcut(fullPath) && Shortcut.Read(fullPath) is { Target.Length: > 0 } link && !Path.Exists(link.Target))
+        {
+            Log.Write($"Không mở được {fullPath}: không có {link.Target}");
+            return $"Shortcut trỏ đến file không có trên máy này:\n{link.Target}";
+        }
+
         try
         {
             using Process? process = Process.Start(CreateStartInfo(fullPath));

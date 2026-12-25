@@ -22,6 +22,9 @@ public sealed class LauncherState
     /// <summary>Lần lưu gần nhất của giao diện không thành công.</summary>
     public bool SaveFailed { get; private set; }
 
+    /// <summary>Chạy FDIS-Update và chờ xong; thay được khi kiểm thử.</summary>
+    public Func<Task> RunUpdater { get; init; } = UpdateCheck.RunUpdaterAsync;
+
     public event Action? Changed;
 
     /// <summary>Đăng nhập hoặc đăng xuất.</summary>
@@ -59,6 +62,23 @@ public sealed class LauncherState
     {
         _preview = null;
         Changed?.Invoke();
+    }
+
+    /// <summary>So với thư mục nguồn; ổ mạng không phản hồi thì coi như không kết nối được.</summary>
+    /// <exception cref="UserException">Danh mục ở nguồn không dùng được.</exception>
+    public async Task<UpdateCheck> CheckUpdateAsync()
+    {
+        Refresh();
+        string source = SourceFolder;
+        int revision = Store.Current?.Revision ?? 0;
+        try
+        {
+            return await Task.Run(() => UpdateCheck.Run(source, revision, AppInfo.Version)).WaitAsync(SourceTimeout);
+        }
+        catch (TimeoutException)
+        {
+            return new UpdateCheck(false, null, false);
+        }
     }
 
     #region Giao diện
