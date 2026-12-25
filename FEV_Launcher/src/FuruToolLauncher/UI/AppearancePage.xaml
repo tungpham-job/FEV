@@ -47,7 +47,8 @@
                         IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="OnSlider" />
                 <TextBlock x:Name="ButtonSliderText" Margin="8,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
-            <CheckBox x:Name="AnimationBox" Style="{DynamicResource Switch}" HorizontalAlignment="Left" Margin="0,18,0,0" Click="OnAnimations" />
+            <CheckBox x:Name="AnimationBox" Style="{DynamicResource Switch}" HorizontalAlignment="Left" Margin="0,18,0,0" Click="OnEffects" />
+            <CheckBox x:Name="AcrylicBox" Style="{DynamicResource Switch}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnEffects" />
             <Button x:Name="ResetButton" HorizontalAlignment="Left" Margin="0,18,0,0" Click="OnReset" />
         </StackPanel>
     </ScrollViewer>

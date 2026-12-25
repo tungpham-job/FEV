@@ -366,6 +366,14 @@ internal static class AdminTests
         Click(Find<Button>(look, "ResetButton"));
         Check("reset turns animations on", settings.Animations && SavedAnimations() && animations.IsChecked == true && !Find<Button>(look, "ResetButton").IsEnabled);
 
+        var acrylic = Find<CheckBox>(look, "AcrylicBox");
+        Check("acrylic is on by default", acrylic.IsChecked == true && settings.Acrylic);
+        Toggle(acrylic);
+        UserSettings afterToggle = UserSettings.Load(Path.Combine(root, "user.json"));
+        Check("acrylic is switched on its own", !afterToggle.Acrylic && afterToggle.Animations && Find<Button>(look, "ResetButton").IsEnabled);
+        Click(Find<Button>(look, "ResetButton"));
+        Check("reset turns acrylic on", UserSettings.Load(Path.Combine(root, "user.json")).Acrylic && acrylic.IsChecked == true);
+
         // Đăng nhập
         window.Navigate(SettingsPage.About);
         Wait(async () => await Task.Delay(300));

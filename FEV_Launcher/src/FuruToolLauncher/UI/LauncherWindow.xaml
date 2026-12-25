@@ -67,6 +67,10 @@
                 </Border.Effect>
             </Border>
         </Grid>
+        <!-- Ảnh mờ của cả vùng làm việc, neo vào góc phải dưới; số -12 phải khớp với ScreenGap trong code -->
+        <Canvas x:Name="BackdropHost" IsHitTestVisible="False">
+            <Image x:Name="BackdropImage" Canvas.Right="-12" Canvas.Bottom="-12" Stretch="Fill" />
+        </Canvas>
         <Border CornerRadius="8" Background="{Binding PanelBrush}" Padding="10">
             <DockPanel x:Name="Body" Width="{Binding ContentWidth}">
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">

@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using FuruToolLauncher.Core;
 using Forms = System.Windows.Forms;
@@ -108,6 +109,7 @@ public partial class LauncherWindow : Window
         StopClosing();
         _slide.BeginAnimation(TranslateTransform.YProperty, null);
         Root.BeginAnimation(OpacityProperty, null);
+        BackdropImage.Source = null;
     }
 
     private void StopClosing()
@@ -136,6 +138,8 @@ public partial class LauncherWindow : Window
             }
             else ShowInCorner();
         }
+        // Vừa đóng cửa sổ Thiết lập: phía sau có thể đã khác
+        else if (_state.Settings.Acrylic) ShowBackdrop();
         Activate();
         NativeMethods.SetForegroundWindow(_handle);
         // Giữ focus ở cửa sổ để nhận Esc, không đặt vào ô tool vì thả phím tắt có Space sẽ mở nhầm tool
@@ -144,6 +148,9 @@ public partial class LauncherWindow : Window
 
     private void ShowInCorner()
     {
+        // Chụp song song trong lúc cửa sổ còn vô hình, để mở không chậm đi và không chụp phải chính launcher
+        System.Drawing.Rectangle behind = ScreenArea;
+        Task<BitmapSource?>? capture = _state.Settings.Acrylic ? Task.Run(() => Backdrop.Capture(behind, IntPtr.Zero)) : null;
         // Đặt vị trí khi còn vô hình để không thấy cửa sổ nhảy chỗ
         Opacity = 0;
         Show();
@@ -151,10 +158,26 @@ public partial class LauncherWindow : Window
         System.Drawing.Rectangle area = ScreenArea;
         NativeMethods.SetWindowPos(_handle, IntPtr.Zero, area.Left, area.Top, 0, 0, MoveOnly);
         LimitSize();
+        FitBackdrop();
         UpdateLayout();
         MoveToCorner();
+        BackdropImage.Source = capture?.Result;
         if (_state.Settings.Animations) PlayOpen(SlideDistance, 0);
         Opacity = 1;
+    }
+
+    /// <summary>Chụp lại khi launcher đang hiện.</summary>
+    private void ShowBackdrop()
+    {
+        BackdropImage.Source = Backdrop.Capture(ScreenArea, _handle);
+        FitBackdrop();
+    }
+
+    private void FitBackdrop()
+    {
+        System.Drawing.Rectangle area = ScreenArea;
+        BackdropImage.Width = area.Width / Scale;
+        BackdropImage.Height = area.Height / Scale;
     }
 
     private void PlayOpen(double? fromY, double? fromOpacity)
@@ -195,14 +218,20 @@ public partial class LauncherWindow : Window
         DataContext = view;
         MessageText.Visibility = view.Message is null ? Visibility.Collapsed : Visibility.Visible;
         ToolScroll.Visibility = view.Message is null ? Visibility.Visible : Visibility.Collapsed;
+        // Vừa bật hoặc tắt nút gạt trong lúc launcher đang hiện
+        if (!_state.Settings.Acrylic) BackdropImage.Source = null;
+        else if (IsOpen && BackdropImage.Source is null) ShowBackdrop();
     }
 
     private void CutShadowCenter()
     {
         var size = new Rect(0, 0, Shadow.ActualWidth, Shadow.ActualHeight);
         var outer = new RectangleGeometry(Rect.Inflate(size, ShadowMargin, ShadowMargin));
-        var geometry = new CombinedGeometry(GeometryCombineMode.Exclude, outer, new RectangleGeometry(size, 8, 8));
+        var panel = new RectangleGeometry(size, 8, 8);
+        panel.Freeze();
+        var geometry = new CombinedGeometry(GeometryCombineMode.Exclude, outer, panel);
         geometry.Freeze();
+        BackdropHost.Clip = panel;
         // Clip phải đặt ở phần tử cha, vì clip trên chính Border được áp dụng trước hiệu ứng bóng
         ShadowHost.Clip = geometry;
     }

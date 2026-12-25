@@ -72,6 +72,25 @@ internal static partial class Program
         Pump(500);
         Check("closed for real, ready for the next open", !window.IsVisible && slide.Y == 0 && root.Opacity == 1 && root.IsHitTestVisible);
 
+        var backdrop = (Image)window.FindName("BackdropImage");
+        window.ShowNearTray();
+        Check("no backdrop when acrylic is off", backdrop.Source is null);
+        state.SetEffects(true, true);
+        Check("backdrop appears when switched on while open", backdrop.Source is { Height: <= 130 });
+        Pump(500);
+        System.Drawing.Rectangle area = System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea;
+        Point corner = backdrop.PointToScreen(new Point(backdrop.ActualWidth, backdrop.ActualHeight));
+        Check("backdrop lines up with the screen", Math.Abs(corner.X - area.Right) < 2 && Math.Abs(corner.Y - area.Bottom) < 2);
+        state.SetEffects(true, false);
+        Check("backdrop goes away when switched off", backdrop.Source is null);
+        settings.Acrylic = true;
+        window.Hide();
+        window.ShowNearTray();
+        Check("backdrop is there from the start", backdrop.Source is not null);
+        window.Hide();
+        Check("backdrop is released when hidden", backdrop.Source is null);
+        settings.Acrylic = false;
+
         settings.Animations = false;
         window.ShowNearTray();
         frames = Frames(200, () => root.Opacity);

@@ -129,14 +129,17 @@ Màn hình này mở được cho mọi người. Các mục chỉnh:
 - Độ đậm của nút (ô tool và nút tab): thanh trượt, 0 đến 100 %. Chữ và icon luôn đậm.
 - Màu chữ tự chọn sáng hoặc tối theo màu nền **[Giả định]**.
 - **Hiệu ứng chuyển động**: nút gạt bật tắt, mặc định bật (xem 5.4.0).
+- **Hiệu ứng mờ nền Acrylic**: nút gạt bật tắt, mặc định bật (xem 5.4.0).
 
 Phạm vi áp dụng:
 - Chưa đăng nhập admin: thay đổi chỉ áp dụng cho tài khoản Windows đang dùng, lưu ngay vào `user.json`.
 - Đã đăng nhập admin: đang sửa giao diện mặc định của công ty, xem trước ngay trên máy admin và có hiệu lực sau khi phát hành.
 - Người chưa tự chỉnh dùng giao diện mặc định. Người đã tự chỉnh giữ bản của mình khi admin đổi mặc định **[Giả định]**; nút **Khôi phục mặc định** xóa bản riêng.
-- Riêng nút gạt hiệu ứng luôn chỉ áp dụng cho tài khoản Windows đang dùng, kể cả khi đăng nhập admin; lưu ngay vào `user.json` và không nằm trong bản nháp. **Khôi phục mặc định** bật lại hiệu ứng.
+- Riêng hai nút gạt hiệu ứng luôn chỉ áp dụng cho tài khoản Windows đang dùng, kể cả khi đăng nhập admin; lưu ngay vào `user.json` và không nằm trong bản nháp. **Khôi phục mặc định** bật lại cả hai.
 
-### 5.4.0 Hiệu ứng chuyển động
+### 5.4.0 Hiệu ứng
+**Chuyển động**
+
 | Khi | Hiệu ứng | Thời lượng |
 |---|---|---|
 | Mở launcher | trượt lên 16 px từ phía khay, kèm hiện dần | 250 ms |
@@ -146,6 +149,12 @@ Phạm vi áp dụng:
 
 - Bấm tool thì tool mở ngay, không đợi launcher ẩn xong. Mở lại trong lúc đang ẩn thì launcher hiện lại ngay.
 - Chỉ theo nút gạt trong trang Giao diện, không phụ thuộc cài đặt hiệu ứng của Windows (Settings > Accessibility > Visual effects).
+
+**Mờ nền Acrylic**
+- Phần màn hình phía sau launcher được làm mờ, màu nền phủ lên trên. **Độ đậm của nền** càng thấp thì càng thấy rõ.
+- Launcher tự chụp và làm mờ phần màn hình phía sau, không dùng Acrylic có sẵn của Windows, vì loại đó thành màu đặc khi máy tắt Transparency effects hoặc bật tiết kiệm pin.
+- Ảnh chỉ được chụp khi mở launcher, khi bật nút gạt và khi đóng Thiết lập, nên nền không đổi theo nếu phía sau có video hay cửa sổ đang chạy. Ảnh thu nhỏ còn 130 dòng, chỉ giữ trong bộ nhớ và bỏ khi launcher ẩn.
+- Không chụp được thì nền chỉ trong suốt như khi tắt nút gạt.
 
 ### 5.4.1 Tab Giới thiệu
 - Luôn hiện trong cửa sổ thiết lập, là tab cuối cùng.

@@ -40,7 +40,7 @@ internal static partial class Program
         string own = Path.Combine(Environment.SystemDirectory, "charmap.exe");
         fav.Put(new FavoriteItem("own", "Bảng ký tự", own), fav.SaveGroup(null, "Của tôi").Id);
         // Tắt hiệu ứng để ảnh chụp không rơi vào lúc đang mờ dở
-        settings.Animations = false;
+        settings.Animations = settings.Acrylic = false;
         var state = new LauncherState(settings, app, source, data);
         var launcher = new LauncherWindow(state);
         LauncherView View() => (LauncherView)launcher.DataContext;

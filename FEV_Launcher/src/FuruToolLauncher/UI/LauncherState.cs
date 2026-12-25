@@ -99,9 +99,10 @@ public sealed class LauncherState
 
     /// <summary>Luôn là thiết lập của người đang dùng, kể cả khi đăng nhập admin, nên không nằm trong bản nháp.
     /// Trả về false nếu không lưu được cho lần sau.</summary>
-    public bool SetAnimations(bool on)
+    public bool SetEffects(bool animations, bool acrylic)
     {
-        Settings.Animations = on;
+        Settings.Animations = animations;
+        Settings.Acrylic = acrylic;
         bool saved = Settings.Save();
         NotifyChanged();
         return saved;
@@ -110,7 +111,7 @@ public sealed class LauncherState
     /// <summary>Admin: về giá trị ban đầu. Người khác: xóa bản riêng để dùng mặc định của công ty. Hiệu ứng thì bật lại.</summary>
     public void ResetLook()
     {
-        if (!Settings.Animations) SetAnimations(true);
+        if (!Settings.Animations || !Settings.Acrylic) SetEffects(true, true);
         if (Session is not null)
         {
             // Không tạo thay đổi trong bản nháp khi chỉ có hiệu ứng khác mặc định

@@ -232,11 +232,11 @@ internal static partial class Program
     private static LauncherState NewState(string work, string app, UserSettings? settings = null, string? source = null) =>
         new(settings ?? NewSettings(work), app, source ?? Path.Combine(work, "no-source"), Path.Combine(work, "cache"));
 
-    /// <summary>Tắt hiệu ứng để ảnh chụp không rơi vào lúc đang mờ dở.</summary>
+    /// <summary>Tắt hiệu ứng để ảnh chụp không rơi vào lúc đang mờ dở và không có màn hình của người đang chạy thử.</summary>
     private static UserSettings NewSettings(string work)
     {
         UserSettings settings = UserSettings.Load(Path.Combine(work, Guid.NewGuid() + ".json"));
-        settings.Animations = false;
+        settings.Animations = settings.Acrylic = false;
         return settings;
     }
 

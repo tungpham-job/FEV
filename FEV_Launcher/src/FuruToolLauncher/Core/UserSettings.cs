@@ -41,6 +41,9 @@ public sealed class UserSettings
     /// <summary>Hiệu ứng khi mở, ẩn, chuyển tab và rê chuột trên launcher. Cố ý không phụ thuộc cài đặt hiệu ứng của Windows.</summary>
     public bool Animations { get; set; } = true;
 
+    /// <summary>Làm mờ phần màn hình phía sau launcher. Cũng không phụ thuộc cài đặt của Windows.</summary>
+    public bool Acrylic { get; set; } = true;
+
     private UserSettings(string path) => _path = path;
 
     private sealed class Dto
@@ -54,6 +57,7 @@ public sealed class UserSettings
         public string? SourceFolder { get; set; }
         public AppearanceDoc? Appearance { get; set; }
         public bool? Animations { get; set; }
+        public bool? Acrylic { get; set; }
     }
 
     public static UserSettings Load(string path)
@@ -91,6 +95,7 @@ public sealed class UserSettings
         if (Path.IsPathFullyQualified(dto.SourceFolder ?? "")) SourceFolder = dto.SourceFolder!;
         Appearance = dto.Appearance;
         Animations = dto.Animations ?? true;
+        Acrylic = dto.Acrylic ?? true;
         if (dto.FavoriteGroups is not null) Favorites.Load(dto.FavoriteGroups);
         else foreach (string id in (dto.Favorites ?? []).OfType<string>().Distinct()) Favorites.Toggle(id);
         _savedIcons = UsedIcons();
@@ -140,8 +145,8 @@ public sealed class UserSettings
             // Chỉ ghi khi khác mặc định, để đổi mặc định ở bản sau vẫn có hiệu lực
             SetOrRemove("appFolder", AppFolder, DefaultAppFolder);
             SetOrRemove("sourceFolder", SourceFolder, DefaultSourceFolder);
-            if (Animations) _raw.Remove("animations");
-            else _raw["animations"] = false;
+            SetOrRemove("animations", Animations, true);
+            SetOrRemove("acrylic", Acrylic, true);
             JsonFile.WriteText(_path, _raw.ToJsonString(JsonFile.Options));
             DeleteUnusedIcons();
             return true;
@@ -153,10 +158,10 @@ public sealed class UserSettings
         }
     }
 
-    private void SetOrRemove(string name, string value, string defaultValue)
+    private void SetOrRemove<T>(string name, T value, T defaultValue)
     {
-        if (value == defaultValue) _raw.Remove(name);
-        else _raw[name] = value;
+        if (EqualityComparer<T>.Default.Equals(value, defaultValue)) _raw.Remove(name);
+        else _raw[name] = JsonValue.Create(value);
     }
 
     private void KeepBrokenFile()
