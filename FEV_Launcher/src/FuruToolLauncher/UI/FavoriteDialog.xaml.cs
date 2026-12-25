@@ -26,6 +26,8 @@ public partial class FavoriteDialog : Window
     /// <summary>Icon lấy từ exe do người dùng tự chỉ định, nên đổi file tool vẫn giữ.</summary>
     private bool _exePicked;
 
+    private bool _isFolder;
+
     /// <param name="existing">null khi thêm tool mới.</param>
     /// <param name="groupId">Nhóm chọn sẵn.</param>
     public FavoriteDialog(LauncherState state, FavoriteItem? existing, string groupId)
@@ -37,34 +39,39 @@ public partial class FavoriteDialog : Window
         Heading.Text = Title = existing is null ? "Thêm tool" : "Sửa tool";
         GroupBox.ItemsSource = state.Settings.Favorites.Groups;
         GroupBox.SelectedValue = groupId;
-        FileHint.Text = $"Chọn file trong ổ C:\\ ({Catalog.ToolTypes}). Launcher mở file tại chỗ, không chép đi.";
+        FileHint.Text = $"File trong ổ C:\\ ({Catalog.ToolTypes}), hoặc thư mục ở ổ C:\\ hay ổ mạng. Launcher mở tại chỗ, không chép đi.";
 
         if (existing is { IsOwn: false })
         {
             CatalogTool? tool = state.FindFavorite(existing);
             FileBox.Text = tool?.FullPath ?? "";
             NameBox.Text = tool?.Name ?? "";
-            NameBox.IsEnabled = false;
-            PickButton.Visibility = IconForm.Visibility = Visibility.Collapsed;
+            // Ô khóa không cuộn được, nên đường dẫn dài xem qua chú thích khi rê chuột
+            FileBox.ToolTip = tool?.FullPath;
+            FileBox.IsEnabled = NameBox.IsEnabled = false;
+            PickButton.Visibility = FolderButton.Visibility = IconForm.Visibility = Visibility.Collapsed;
             FileHint.Text = "Tên và icon của tool công ty do Admin quản lý.";
             GroupBox.Focus();
             return;
         }
 
         _path = existing?.Path;
+        _isFolder = existing is { IsFolder: true };
         FileBox.Text = _path ?? "";
+        FileBox.ToolTip = _path;
         NameBox.Text = existing?.Name ?? "";
         if (_path is not null)
         {
-            PickButton.Content = "Thay file…";
-            _exePicked = !ToolIcon.HasIcon(_path);
+            if (!_isFolder) PickButton.Content = "Thay file…";
+            // Icon đang có không phải của chính tool thì do người dùng tự chọn
+            _exePicked = existing is { IconSource: "exe", Icon: not null } && (_isFolder || !ToolIcon.HasIcon(_path));
         }
         BitmapSource? current = existing?.Icon is { } icon ? ToolIcon.LoadFile(Path.Combine(state.Settings.IconFolder, icon)) : null;
         bool usesFile = existing?.IconSource == "file";
         if (usesFile) _fileImage = current;
         else _exeImage = current;
         // Đang dùng ảnh riêng mà đổi sang lấy từ exe thì có sẵn icon của chính tool
-        if (usesFile && ToolIcon.HasIcon(_path!)) SetExeImage(_path!);
+        if (usesFile && !_isFolder && ToolIcon.HasIcon(_path!)) SetExeImage(_path!);
         (usesFile ? FileMode : ExeMode).IsChecked = true;
         UpdateIcon();
         (existing is null ? (UIElement)PickButton : NameBox).Focus();
@@ -76,7 +83,7 @@ public partial class FavoriteDialog : Window
         {
             Title = "Chọn file tool",
             Filter = Catalog.ToolFilter,
-            InitialDirectory = _path is null ? "C:\\" : Path.GetDirectoryName(_path),
+            InitialDirectory = _path is null || _isFolder ? "C:\\" : Path.GetDirectoryName(_path),
             // Lấy chính file shortcut; nếu để Windows đổi sang file đích thì mất tham số như -r
             DereferenceLinks = false,
         };
@@ -91,12 +98,33 @@ public partial class FavoriteDialog : Window
             ErrorText.Text = Catalog.IsToolFile(file) ? "Chỉ thêm được file nằm trong ổ C:\\." : $"Chỉ dùng được các loại file: {Catalog.ToolTypes}.";
             return;
         }
-        _path = path;
+        SetPath(path, isFolder: false, Path.GetFileNameWithoutExtension(path));
+    }
+
+    private void OnPickFolder(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Chọn thư mục" };
+        if (_isFolder) dialog.InitialDirectory = _path;
+        if (dialog.ShowDialog(this) == true) SetFolder(dialog.FolderName);
+    }
+
+    /// <summary>Nhận thư mục ở ổ bất kỳ, kể cả ổ mạng.</summary>
+    public void SetFolder(string folder)
+    {
+        ErrorText.Text = "";
+        if (Catalog.CheckFolder(folder) is { } path) SetPath(path, isFolder: true, Catalog.FolderName(path));
+        else ErrorText.Text = "Không dùng được thư mục này.";
+    }
+
+    private void SetPath(string path, bool isFolder, string name)
+    {
+        (_path, _isFolder) = (path, isFolder);
         FileBox.Text = path;
-        if (string.IsNullOrWhiteSpace(NameBox.Text)) NameBox.Text = Path.GetFileNameWithoutExtension(path);
+        FileBox.ToolTip = path;
+        if (string.IsNullOrWhiteSpace(NameBox.Text)) NameBox.Text = name;
         if (!_exePicked)
         {
-            if (ToolIcon.HasIcon(path)) SetExeImage(path);
+            if (!isFolder && ToolIcon.HasIcon(path)) SetExeImage(path);
             else (_exeImage, _exeChanged) = (null, true);
         }
         UpdateIcon();
@@ -114,9 +142,9 @@ public partial class FavoriteDialog : Window
     {
         bool usesFile = FileMode.IsChecked == true;
         BitmapSource? image = usesFile ? _fileImage : _exeImage;
-        IconPreview.Content = image is null ? ToolIcon.CreateBuiltin(IconLibrary.Get(null), null, PreviewSize) : ToolIcon.CreateImage(image, PreviewSize);
+        IconPreview.Content = image is null ? ToolIcon.CreateDefault(_isFolder, PreviewSize) : ToolIcon.CreateImage(image, PreviewSize);
         IconButton.Content = usesFile ? "Chọn ảnh…" : "Chọn exe hoặc shortcut…";
-        IconHint.Text = image is null ? "Chưa có icon, sẽ dùng icon mặc định." : "";
+        IconHint.Text = image is null ? "Đang dùng icon mặc định." : "";
     }
 
     private void OnPickIcon(object sender, RoutedEventArgs e)
@@ -160,7 +188,7 @@ public partial class FavoriteDialog : Window
             favorites.Put(_existing, group);
             return true;
         }
-        if (_path is null) return Fail("Hãy chọn file tool.");
+        if (_path is null) return Fail("Hãy chọn file hoặc thư mục.");
         if (string.IsNullOrWhiteSpace(NameBox.Text)) return Fail("Hãy nhập tên hiển thị.");
 
         string source = FileMode.IsChecked == true ? "file" : "exe";
@@ -176,7 +204,7 @@ public partial class FavoriteDialog : Window
         {
             return Fail(ex.Message);
         }
-        favorites.Put(new FavoriteItem(_existing?.Id ?? AdminSession.NewId(), NameBox.Text.Trim(), _path, source, icon), group);
+        favorites.Put(new FavoriteItem(_existing?.Id ?? AdminSession.NewId(), NameBox.Text.Trim(), _path, source, icon, _isFolder), group);
         return true;
     }
 

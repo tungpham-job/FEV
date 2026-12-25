@@ -26,6 +26,9 @@ public partial class ConfirmDialog : Window
         NameForm.Visibility = Visibility.Collapsed;
     }
 
+    /// <summary>Tiêu đề khi hỏi xóa một ô trên launcher.</summary>
+    public static string DeleteTitle(bool isFolder) => isFolder ? "Xóa folder?" : "Xóa tool?";
+
     public static bool Ask(Window owner, string title, string body, string okLabel, bool danger = false) =>
         new ConfirmDialog(title, body, okLabel, danger) { Owner = owner }.ShowDialog() == true;
 

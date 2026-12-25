@@ -68,7 +68,7 @@ public partial class PublishDialog : Window
         {
             Heading.Text = "Đã phát hành";
             ShowSteps(Publisher.Steps.Length, failed: false);
-            ResultText.Text = $"Đã phát hành bản {result.Revision}. Nhân viên nhận thay đổi sau khi chạy FDIS-Update hoặc khởi động lại máy."
+            ResultText.Text = $"Đã phát hành bản {result.Revision}. Nhân viên nhận thay đổi sau khi bấm Check for Update hoặc khởi động lại máy."
                 + (result.Warnings.Count == 0 ? "" : "\n\nCần chú ý:\n" + string.Join("\n", result.Warnings.Select(w => "•  " + w)));
         }
         else

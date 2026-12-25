@@ -25,6 +25,18 @@ public static class ToolRunner
         return info;
     }
 
+    /// <summary>Dấu \ ở cuối để Windows chỉ hiểu là thư mục, không chạy nhầm file exe trùng tên nằm bên cạnh.</summary>
+    public static ProcessStartInfo CreateFolderStartInfo(string folder) =>
+        new(Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar) { UseShellExecute = true };
+
+    /// <summary>Mở thư mục bằng Explorer. Có thể lâu khi ổ mạng mất kết nối, không gọi trên luồng giao diện.</summary>
+    private static string? OpenFolder(string folder) => Directory.Exists(folder)
+        ? Run(CreateFolderStartInfo(folder), folder)
+        : "Không tìm thấy thư mục, hoặc máy này chưa kết nối được ổ đĩa đó.";
+
+    /// <summary>Trả về null nếu mở được, hoặc nội dung lỗi để báo cho người dùng.</summary>
+    public static string? Start(CatalogTool tool) => tool.IsFolder ? OpenFolder(tool.FullPath) : Start(tool.FullPath);
+
     /// <summary>Trả về null nếu mở được, hoặc nội dung lỗi để báo cho người dùng.</summary>
     public static string? Start(string fullPath)
     {
@@ -37,10 +49,14 @@ public static class ToolRunner
 
         // Với .ps1, chương trình được chạy là PowerShell nên Windows không báo thiếu file
         if (!File.Exists(fullPath)) return "Không tìm thấy file.";
+        return Run(CreateStartInfo(fullPath), fullPath);
+    }
 
+    private static string? Run(ProcessStartInfo info, string fullPath)
+    {
         try
         {
-            using Process? process = Process.Start(CreateStartInfo(fullPath));
+            using Process? process = Process.Start(info);
             return null;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)

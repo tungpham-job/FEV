@@ -1,14 +1,17 @@
 @echo off
 rem Sets up FURU Tool Launcher on this PC, for every Windows account:
 rem   1. install the .NET 11 Desktop Runtime if it is missing
-rem   2. copy FuruToolLauncher.exe to C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher
+rem   2. copy FuruToolLauncher.exe and catalog.json, the list of tools, to C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher
 rem   3. put a shortcut in the Start menu and in the Startup folder shared by all accounts
+rem A message box tells whether it worked.
 rem Double-click it or use "Run as administrator"; both work. Copy the folder to drive C: first.
-rem For testing: SETUP_TEST=folder writes everything below that folder and skips steps that need admin rights.
+rem For testing: SETUP_TEST=folder writes everything below that folder, skips steps that need
+rem admin rights and closes the message box after 2 seconds.
 setlocal
 set "SELF=%~f0"
 set "SOURCE=%~dp0FuruToolLauncher.exe"
-rem FDIS-Update deletes files that are not in the source folder, so the same exe must also be in
+set "CATALOG=%~dp0catalog.json"
+rem Updating deletes files that are not in the source folder, so both files must also be in
 rem E:\FDIS\__realsync_FDIS\FURU_TOOLS\_SysApps\FuruToolLauncher
 set "TARGET=C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher"
 set "MENU=%ProgramData%\Microsoft\Windows\Start Menu\Programs"
@@ -17,25 +20,23 @@ if defined SETUP_TEST set "MENU=%SETUP_TEST%\Programs"
 set "EXE=%TARGET%\FuruToolLauncher.exe"
 title FURU Tool Launcher setup
 
-if not exist "%SOURCE%" (
-  echo FuruToolLauncher.exe was not found next to setup.bat.
-  goto :failed
-)
+rem REASON is what the message box shows when the next step fails
+set "REASON=FuruToolLauncher.exe was not found next to setup.bat."
+if not exist "%SOURCE%" goto :failed
 rem The exe made by build.bat is only a small starter that needs other files next to it
-for %%F in ("%SOURCE%") do if %%~zF LSS 200000 (
-  echo This FuruToolLauncher.exe cannot run on its own. Use the single-file build.
-  goto :failed
-)
+set "REASON=This FuruToolLauncher.exe cannot run on its own. Use the one made by build_release.bat."
+for %%F in ("%SOURCE%") do if %%~zF LSS 200000 goto :failed
+set "REASON=catalog.json was not found next to setup.bat. Run build_release.bat to create it."
+if not exist "%CATALOG%" goto :failed
 
 if defined SETUP_TEST goto :admin
 fltmc >nul 2>nul && goto :admin
 rem A mapped network drive is not visible any more after switching to admin rights
-net use %~d0 >nul 2>nul && (
-  echo Copy this folder to drive C: first, then run setup.bat there.
-  goto :failed
-)
+set "REASON=Copy this folder to drive C: first, then run setup.bat there."
+net use %~d0 >nul 2>nul && goto :failed
 echo Asking for administrator rights...
-powershell -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs" || goto :failed
+set "REASON=Administrator rights were not given."
+powershell -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs" 2>nul || goto :failed
 exit /b 0
 
 :admin
@@ -46,52 +47,65 @@ call :has_runtime && (
 )
 set "RUNTIME="
 for %%F in ("%~dp0windowsdesktop-runtime-11.*-win-x64.exe") do set "RUNTIME=%%~fF"
-if not defined RUNTIME (
-  echo The .NET 11 installer was not found next to setup.bat.
-  goto :failed
-)
+set "REASON=The .NET 11 installer was not found next to setup.bat."
+if not defined RUNTIME goto :failed
 if defined SETUP_TEST (
   echo       Test: would install "%RUNTIME%"
   goto :copy
 )
 echo       Installing, please wait...
 start "" /wait "%RUNTIME%" /install /passive /norestart
-call :has_runtime || (
-  echo .NET 11 could not be installed.
-  goto :failed
-)
+set "REASON=.NET 11 could not be installed."
+call :has_runtime || goto :failed
 
 :copy
 echo [2/4] Copying to %TARGET%
+set "REASON=The running launcher could not be closed. Exit it from the tray icon and try again."
 if not defined SETUP_TEST call :stop_launcher || goto :failed
+set "REASON=FuruToolLauncher.exe could not be copied to %TARGET%"
 if not exist "%TARGET%\" mkdir "%TARGET%" || goto :failed
 copy /b /y "%SOURCE%" "%EXE%" >nul || goto :failed
+rem /d keeps a newer list of tools that this PC already received from the source folder
+set "REASON=catalog.json could not be copied to %TARGET%"
+xcopy "%CATALOG%" "%TARGET%\" /d /y /r /q >nul || goto :failed
 
 echo [3/4] Creating the shortcuts
+set "REASON=The shortcuts could not be created."
 call :shortcut "%MENU%" || goto :failed
 call :shortcut "%MENU%\StartUp" || goto :failed
 
-echo [4/4] Checking that the file is not removed by antivirus software...
-ping -n 21 127.0.0.1 >nul
-if not exist "%EXE%" (
-  echo FuruToolLauncher.exe was removed after copying, probably by antivirus software.
-  echo Please contact the IT department.
-  goto :failed
+echo [4/4] Checking that antivirus software does not remove the file
+set "REASON=FuruToolLauncher.exe was removed after copying, probably by antivirus software. Please contact the IT department."
+for /l %%I in (20,-5,5) do (
+  echo       Please wait %%I seconds...
+  ping -n 6 127.0.0.1 >nul
+  if not exist "%EXE%" goto :failed
 )
 
+color 2F
 echo.
-echo DONE. The launcher starts at every sign-in to Windows.
-echo To use it now, open "FURU Tool Launcher" from the Start menu.
-echo To pin it, right-click it there and choose Pin to Start.
-echo.
-pause
+echo SETUP SUCCEEDED
+set "TEXT=Setup succeeded. FURU Tool Launcher starts at every sign-in to Windows. To use it now, open FURU Tool Launcher from the Start menu."
+call :message 64 || pause
 exit /b 0
 
 :failed
+color 4F
 echo.
-echo SETUP FAILED. See the messages above.
+echo SETUP FAILED
+echo %REASON%
+set "TEXT=Setup failed. %REASON%"
+call :message 16
 pause
 exit /b 1
+
+rem %1: icon of the message box, 64 = information, 16 = error; 4096 keeps it in front
+:message
+set "ICON=%~1"
+set "SECONDS=0"
+if defined SETUP_TEST set "SECONDS=2"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $null=(New-Object -ComObject WScript.Shell).Popup($env:TEXT.Replace('. ',\".`n`n\"), [int]$env:SECONDS, 'FURU Tool Launcher setup', 4096 + [int]$env:ICON)"
+exit /b %errorlevel%
 
 :has_runtime
 dir /b /ad "%ProgramFiles%\dotnet\shared\Microsoft.WindowsDesktop.App\11.*" >nul 2>nul
@@ -115,7 +129,6 @@ for /l %%I in (1,1,5) do (
   call :is_running || exit /b 0
   ping -n 2 127.0.0.1 >nul
 )
-echo Could not close the launcher. Exit it from the tray icon.
 exit /b 1
 
 :is_running

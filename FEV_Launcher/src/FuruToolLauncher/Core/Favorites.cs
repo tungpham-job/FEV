@@ -9,13 +9,15 @@ namespace FuruToolLauncher.Core;
 /// </summary>
 /// <param name="IconSource">Cách người dùng đã chọn icon: "file" hoặc "exe".</param>
 /// <param name="Icon">Tên file trong thư mục icon cá nhân; null thì dùng icon mặc định.</param>
+/// <param name="IsFolder">Mục này là một thư mục.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]
 public sealed record FavoriteItem(
     string Id,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Name = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Path = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IconSource = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Icon = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Icon = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsFolder = false)
 {
     /// <summary>Tool do người dùng tự thêm từ máy của mình.</summary>
     [JsonIgnore]
@@ -79,7 +81,7 @@ public sealed class Favorites
             var group = new FavoriteGroup(string.IsNullOrWhiteSpace(doc.Name) ? DefaultGroup : doc.Name.Trim());
             foreach (FavoriteItem item in (doc.Tools ?? []).OfType<FavoriteItem>())
             {
-                if (string.IsNullOrWhiteSpace(item.Id) || (item.IsOwn && (CheckPath(item.Path) is null || string.IsNullOrWhiteSpace(item.Name))))
+                if (string.IsNullOrWhiteSpace(item.Id) || (item.IsOwn && ((item.IsFolder ? Catalog.CheckFolder(item.Path) : CheckPath(item.Path)) is null || string.IsNullOrWhiteSpace(item.Name))))
                     Log.Write($"Bỏ qua tool yêu thích không hợp lệ: {item.Id} {item.Name} ({item.Path})");
                 else if (ids.Add(item.Id))
                     // Icon chỉ được là tên file, để không đọc hay xóa nhầm file ở nơi khác

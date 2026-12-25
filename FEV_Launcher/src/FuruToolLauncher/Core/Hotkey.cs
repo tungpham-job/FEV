@@ -35,9 +35,28 @@ public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
         return true;
     }
 
-    // Chiếm các phím này sẽ làm hỏng thao tác cơ bản trong mọi ứng dụng khác
-    private static readonly string[] Reserved =
-        ["Alt+F4", "Alt+Space", "Ctrl+A", "Ctrl+C", "Ctrl+S", "Ctrl+V", "Ctrl+X", "Ctrl+Y", "Ctrl+Z"];
+    /// <summary>
+    /// Phím có chức năng quen thuộc trong Windows và phần lớn ứng dụng. Windows không báo trùng với phím riêng của từng ứng dụng,
+    /// nên phải liệt kê. Ctrl+Space không nằm ở đây vì là phím mặc định của launcher.
+    /// </summary>
+    private static readonly Dictionary<string, string> KnownFunctions = new()
+    {
+        ["Alt+F4"] = "đóng cửa sổ", ["Alt+Space"] = "mở menu cửa sổ", ["Alt+Left"] = "quay lại trang trước", ["Alt+Right"] = "sang trang sau",
+        ["Ctrl+A"] = "chọn tất cả", ["Ctrl+B"] = "chữ đậm", ["Ctrl+C"] = "sao chép", ["Ctrl+F"] = "tìm kiếm", ["Ctrl+H"] = "thay thế",
+        ["Ctrl+I"] = "chữ nghiêng", ["Ctrl+K"] = "chèn liên kết", ["Ctrl+N"] = "tạo mới", ["Ctrl+O"] = "mở file", ["Ctrl+P"] = "in",
+        ["Ctrl+S"] = "lưu", ["Ctrl+T"] = "mở tab mới", ["Ctrl+U"] = "gạch chân", ["Ctrl+V"] = "dán", ["Ctrl+W"] = "đóng tab",
+        ["Ctrl+X"] = "cắt", ["Ctrl+Y"] = "làm lại", ["Ctrl+Z"] = "hoàn tác", ["Ctrl+F4"] = "đóng file đang mở",
+        ["Ctrl+Home"] = "về đầu tài liệu", ["Ctrl+End"] = "về cuối tài liệu", ["Ctrl+Insert"] = "sao chép",
+        ["Ctrl+Left"] = "nhảy sang trái", ["Ctrl+Right"] = "nhảy sang phải", ["Ctrl+Up"] = "nhảy lên", ["Ctrl+Down"] = "nhảy xuống",
+        ["Ctrl+Shift+Left"] = "chọn sang trái", ["Ctrl+Shift+Right"] = "chọn sang phải", ["Ctrl+Shift+Up"] = "chọn lên trên", ["Ctrl+Shift+Down"] = "chọn xuống dưới",
+        ["Ctrl+Shift+Home"] = "chọn đến đầu tài liệu", ["Ctrl+Shift+End"] = "chọn đến cuối tài liệu",
+        ["Ctrl+Shift+N"] = "tạo thư mục mới", ["Ctrl+Shift+S"] = "lưu thành file khác", ["Ctrl+Shift+T"] = "mở lại tab vừa đóng", ["Ctrl+Shift+V"] = "dán không kèm định dạng",
+        ["Ctrl+Alt+Delete"] = "mở màn hình bảo mật của Windows",
+        ["Win+D"] = "hiện màn hình nền", ["Win+E"] = "mở File Explorer", ["Win+I"] = "mở Settings", ["Win+L"] = "khóa máy", ["Win+R"] = "mở hộp Run",
+        ["Win+S"] = "tìm kiếm", ["Win+V"] = "mở lịch sử sao chép", ["Win+X"] = "mở menu quản trị", ["Win+Space"] = "đổi ngôn ngữ nhập",
+        ["Win+Left"] = "xếp cửa sổ sang trái", ["Win+Right"] = "xếp cửa sổ sang phải", ["Win+Up"] = "phóng to cửa sổ", ["Win+Down"] = "thu nhỏ cửa sổ",
+        ["Shift+Win+S"] = "chụp màn hình",
+    };
 
     /// <summary>Tạo phím tắt từ phím người dùng vừa nhấn; trả về lý do nếu không dùng được.</summary>
     public static bool TryCreate(
@@ -55,8 +74,8 @@ public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
         else
         {
             var created = new Hotkey(modifiers, key);
-            if (Reserved.Contains(created.ToString()))
-                error = $"{created} là phím thông dụng của Windows, không nên dùng cho launcher.";
+            if (KnownFunctions.TryGetValue(created.ToString(), out string? function))
+                error = $"{created} bị trùng với chức năng {function}.";
             else
                 hotkey = created;
         }

@@ -9,6 +9,7 @@ public sealed class LauncherState
 {
     private static readonly TimeSpan SourceTimeout = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan NewsTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan CompareTimeout = TimeSpan.FromSeconds(60);
 
     private readonly DispatcherTimer _saveTimer;
     private Catalog? _preview;
@@ -29,17 +30,24 @@ public sealed class LauncherState
     /// <summary>Lần lưu gần nhất của giao diện không thành công.</summary>
     public bool SaveFailed { get; private set; }
 
-    /// <summary>Chạy FDIS-Update và chờ xong; thay được khi kiểm thử.</summary>
-    public Func<Task> RunUpdater { get; init; } = UpdateCheck.RunUpdaterAsync;
+    /// <summary>Thay cho việc sao chép thật khi kiểm thử.</summary>
+    public Func<Task<MirrorResult>>? RunUpdater { get; init; }
 
-    /// <summary>Cài bản launcher mới đã có trong thư mục ứng dụng; null nếu bản đang chạy không cài được.
-    /// Trả về true khi bộ cài đã chạy và launcher sắp thoát.</summary>
+    /// <summary>File exe đang chạy; null khi kiểm thử.</summary>
+    public string? ExePath { get; init; }
+
+    /// <summary>Đường dẫn tương đối của launcher khi nó chạy ngay trong thư mục ứng dụng, nên được cập nhật cùng các tool.</summary>
+    public string? LauncherExe => ExePath is not null && ToolImport.IsSameOrInside(ExePath, Store.AppFolder)
+        ? Path.GetRelativePath(Store.AppFolder, ExePath) : null;
+
+    /// <summary>Dùng bản launcher mới đã có trong thư mục ứng dụng; null nếu bản đang chạy không làm được.
+    /// Trả về true khi launcher sắp thoát để được thay.</summary>
     public Func<Task<bool>>? InstallLauncher { get; set; }
 
     /// <summary>Bản mới ở thư mục nguồn, theo lần mở launcher gần nhất; null khi không có hoặc không kiểm tra được.</summary>
     public UpdateCheck? News { get; private set; }
 
-    /// <summary>FDIS-Update do launcher mở đang chạy.</summary>
+    /// <summary>Đang sao chép từ thư mục nguồn về máy này.</summary>
     public bool IsUpdating { get; private set; }
 
     /// <summary>News hoặc IsUpdating vừa đổi.</summary>
@@ -75,14 +83,14 @@ public sealed class LauncherState
     /// <summary>Thông tin để hiện và mở tool yêu thích; null nếu tool công ty không còn trong danh mục
     /// hoặc đã hiện trong nhóm mặc định.</summary>
     public CatalogTool? FindFavorite(FavoriteItem item) => item.IsOwn
-        ? new CatalogTool(item.Id, item.Name!, "", item.Path!, IconSource.File, item.Icon, null)
+        ? new CatalogTool(item.Id, item.Name!, "", item.Path!, IconSource.File, item.Icon, null, item.IsFolder)
         : Catalog?.Tools.FirstOrDefault(t => t.Id == item.Id && !Catalog.DefaultTools.Contains(t));
 
     public void Refresh()
     {
         if (!Store.Refresh()) return;
         if (Session is null) Changed?.Invoke();
-        // FDIS-Update chạy từ nơi khác vừa chép danh mục mới về
+        // Danh mục mới vừa được chép về, từ launcher hoặc từ nơi khác
         if (News is not null) _ = CheckNewsAsync();
     }
 
@@ -93,14 +101,15 @@ public sealed class LauncherState
         Changed?.Invoke();
     }
 
-    /// <summary>So với thư mục nguồn; ổ mạng không phản hồi thì coi như không kết nối được.</summary>
-    /// <exception cref="UserException">Danh mục ở nguồn không dùng được.</exception>
+    /// <summary>So từng file với thư mục nguồn; ổ mạng không phản hồi thì coi như không kết nối được.</summary>
+    /// <exception cref="UserException">Danh mục ở nguồn không dùng được, hoặc không đủ an toàn để đồng bộ.</exception>
     public async Task<UpdateCheck> CheckUpdateAsync()
     {
         Refresh();
         try
         {
-            return await ReadSourceAsync().WaitAsync(SourceTimeout);
+            UpdateCheck result = await ReadSourceAsync().WaitAsync(SourceTimeout);
+            return result.SourceReachable ? result with { Plan = await CompareAsync() } : result;
         }
         catch (TimeoutException)
         {
@@ -108,12 +117,26 @@ public sealed class LauncherState
         }
     }
 
+    private async Task<MirrorPlan> CompareAsync()
+    {
+        string source = SourceFolder, app = Store.AppFolder;
+        try
+        {
+            return await Task.Run(() => FolderMirror.Compare(source, app, ExePath)).WaitAsync(CompareTimeout);
+        }
+        catch (TimeoutException)
+        {
+            throw new UserException("Đọc thư mục nguồn quá lâu nên chưa kiểm tra được. Hãy thử lại sau.");
+        }
+    }
+
     private Task<UpdateCheck> ReadSourceAsync()
     {
         string source = SourceFolder;
         string? app = InstallLauncher is not null ? Store.AppFolder : null;
+        string? exe = LauncherExe;
         int revision = Store.Current?.Revision ?? 0;
-        return _sourceRead = Task.Run(() => UpdateCheck.Run(source, revision, AppInfo.Version, app));
+        return _sourceRead = Task.Run(() => UpdateCheck.Run(source, revision, AppInfo.Version, app, exe));
     }
 
     /// <summary>Kiểm tra ngầm cho dải thông báo trên launcher; không kiểm tra được thì chỉ bỏ qua.</summary>
@@ -144,27 +167,37 @@ public sealed class LauncherState
         NewsChanged?.Invoke();
     }
 
-    /// <summary>Chạy FDIS-Update, chờ xong rồi kiểm tra lại dải thông báo.</summary>
-    /// <exception cref="UserException">Không chạy được, hoặc đang chạy rồi.</exception>
-    public async Task UpdateDataAsync()
+    /// <summary>Sao chép mirror từ thư mục nguồn về thư mục ứng dụng, rồi kiểm tra lại dải thông báo.</summary>
+    /// <param name="progress">Nhận số file đã xử lý.</param>
+    /// <exception cref="UserException">Không đồng bộ được, hoặc đang cập nhật rồi.</exception>
+    public async Task<MirrorResult> UpdateDataAsync(IProgress<int>? progress = null)
     {
-        if (IsUpdating) throw new UserException("FDIS-Update đang chạy. Hãy đợi nó chạy xong.");
+        if (IsUpdating) throw new UserException("Launcher đang cập nhật. Hãy đợi xong.");
+        MirrorResult result;
         IsUpdating = true;
         NewsChanged?.Invoke();
         try
         {
-            await RunUpdater();
+            if (RunUpdater is not null) result = await RunUpdater();
+            else
+            {
+                MirrorPlan plan = await CompareAsync();
+                result = await Task.Run(() => FolderMirror.Run(plan, progress));
+            }
         }
         finally
         {
             IsUpdating = false;
             NewsChanged?.Invoke();
         }
+        // Đọc danh mục mới cả khi thư mục nguồn vừa mất kết nối
+        Refresh();
         await CheckNewsAsync();
+        return result;
     }
 
-    /// <summary>Bước hai của việc cập nhật: thư mục ứng dụng có launcher mới hơn thì cài luôn.</summary>
-    /// <returns>True khi bộ cài đã chạy và launcher sắp thoát.</returns>
+    /// <summary>Bước hai của việc cập nhật: thư mục ứng dụng có launcher mới hơn thì dùng luôn.</summary>
+    /// <returns>True khi launcher sắp thoát để được thay.</returns>
     public async Task<bool> InstallNewLauncherAsync() => InstallLauncher is not null && await InstallLauncher();
 
     #region Giao diện

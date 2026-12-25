@@ -32,14 +32,11 @@ public partial class SystemPage : UserControl, IRefreshable
         if (Dialogs.Run(this, () => saved = _state.ChangeAppFolder(folder)) && !saved) ShowNotSaved(owner);
     }
 
-    private void OnPickSourceFolder(object sender, RoutedEventArgs e) => PickSourceFolder(Window.GetWindow(this)!, _state);
-
-    /// <summary>Trả về true nếu đã đổi thư mục nguồn.</summary>
-    public static bool PickSourceFolder(Window owner, LauncherState state)
+    private void OnPickSourceFolder(object sender, RoutedEventArgs e)
     {
-        if (PickFolder(owner, "Chọn thư mục nguồn", state.SourceFolder) is not { } folder || folder == state.SourceFolder) return false;
-        if (!state.ChangeSourceFolder(folder)) ShowNotSaved(owner);
-        return true;
+        Window owner = Window.GetWindow(this)!;
+        if (PickFolder(owner, "Chọn thư mục nguồn", _state.SourceFolder) is not { } folder || folder == _state.SourceFolder) return;
+        if (!_state.ChangeSourceFolder(folder)) ShowNotSaved(owner);
     }
 
     private static void ShowNotSaved(Window owner) =>

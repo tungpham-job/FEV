@@ -16,6 +16,7 @@ public partial class PersonalPage : UserControl, IRefreshable
     private const string HotkeyHint = "Bấm vào ô rồi nhấn tổ hợp phím mới, ví dụ Ctrl+Alt+L.";
     private static readonly Brush Normal = ColorMath.Frozen(ColorMath.Parse("#5D6873"));
     private static readonly Brush Error = ColorMath.Frozen(ColorMath.Parse("#B3261E"));
+    private static readonly Brush Success = ColorMath.Frozen(ColorMath.Parse("#1E7B34"));
 
     private readonly LauncherState _state;
     private readonly Func<Hotkey, bool> _registerHotkey;
@@ -29,7 +30,7 @@ public partial class PersonalPage : UserControl, IRefreshable
         _groupId = state.Settings.Favorites.Groups[0].Id;
         InitializeComponent();
         HotkeyBox.Text = Settings.Hotkey.ToString();
-        ShowHotkeyMessage(HotkeyHint, isError: false);
+        ShowHotkeyMessage(HotkeyHint, Normal);
         Refresh();
     }
 
@@ -91,28 +92,28 @@ public partial class PersonalPage : UserControl, IRefreshable
 
     private string Describe(CatalogTool tool) => Favorites.Find(tool.Id) is { IsOwn: false }
         ? $"Tool công ty ({_state.Catalog?.Tabs.FirstOrDefault(t => t.Id == tool.TabId)?.Name})"
-        : File.Exists(tool.FullPath) ? tool.FullPath : "Không tìm thấy: " + tool.FullPath;
+        : tool.IsFolder || File.Exists(tool.FullPath) ? tool.FullPath : "Không tìm thấy: " + tool.FullPath;
 
     public bool IsCapturing => HotkeyBox.IsKeyboardFocused;
 
     /// <summary>Windows chuyển phím tắt đang dùng thẳng cho launcher, nên ô nhập không tự nhận được phím này.</summary>
-    public void OnCurrentHotkeyPressed() => ShowHotkeyMessage($"Bạn đang dùng phím tắt {Settings.Hotkey}.", isError: false);
+    public void OnCurrentHotkeyPressed() => ShowHotkeyMessage($"Bạn đang dùng phím tắt {Settings.Hotkey}.", Normal);
 
     public void ApplyHotkey(ModifierKeys modifiers, Key key)
     {
         if (!Hotkey.TryCreate(modifiers, key, out Hotkey? hotkey, out string? error))
         {
-            ShowHotkeyMessage(error, isError: true);
+            ShowHotkeyMessage($"{error} Vẫn giữ {Settings.Hotkey}.", Error);
             return;
         }
         if (!_registerHotkey(hotkey))
         {
-            ShowHotkeyMessage($"{hotkey} đã được Windows hoặc ứng dụng khác dùng. Vẫn giữ {Settings.Hotkey}.", isError: true);
+            ShowHotkeyMessage($"{hotkey} bị trùng với phím tắt của Windows hoặc ứng dụng khác đang chạy. Vẫn giữ {Settings.Hotkey}.", Error);
             return;
         }
         Settings.Hotkey = hotkey;
         HotkeyBox.Text = hotkey.ToString();
-        ShowHotkeyMessage($"Đã đổi phím tắt thành {hotkey}.", isError: false);
+        ShowHotkeyMessage($"Đổi thành công. Phím tắt mới là {hotkey}.", Success);
         Save();
     }
 
@@ -151,10 +152,10 @@ public partial class PersonalPage : UserControl, IRefreshable
         SaveMessage.Foreground = saved ? Normal : Error;
     }
 
-    private void ShowHotkeyMessage(string text, bool isError)
+    private void ShowHotkeyMessage(string text, Brush color)
     {
         HotkeyMessage.Text = text;
-        HotkeyMessage.Foreground = isError ? Error : Normal;
+        HotkeyMessage.Foreground = color;
     }
 
     /// <summary>Lưu rồi cập nhật cả launcher và trang này.</summary>
@@ -275,8 +276,8 @@ public partial class PersonalPage : UserControl, IRefreshable
             return;
         }
         if (Favorites.Find(id) is not { } item || _state.FindFavorite(item) is not { } tool) return;
-        string note = item.IsOwn ? "File gốc trên máy không bị xóa." : "Tool vẫn còn ở tab của công ty.";
-        if (!ConfirmDialog.Ask(Window.GetWindow(this)!, "Xóa tool?", $"{tool.Name} sẽ bị gỡ khỏi yêu thích. {note}", "Xóa", danger: true)) return;
+        string note = item.IsFolder ? "Thư mục gốc không bị xóa." : item.IsOwn ? "File gốc trên máy không bị xóa." : "Tool vẫn còn ở tab của công ty.";
+        if (!ConfirmDialog.Ask(Window.GetWindow(this)!, ConfirmDialog.DeleteTitle(tool.IsFolder), $"{tool.Name} sẽ bị gỡ khỏi yêu thích. {note}", "Xóa", danger: true)) return;
         Favorites.Remove(id);
         SaveFavorites();
     }
@@ -315,7 +316,7 @@ public partial class PersonalPage : UserControl, IRefreshable
             return;
         }
         string tab = session.Tabs.FirstOrDefault(t => t.Id == tool.TabId)?.Name is { } name ? $"Tool vẫn còn ở tab {name}." : "Tool vẫn còn trong danh mục.";
-        if (ConfirmDialog.Ask(Window.GetWindow(this)!, "Xóa tool?", $"{tool.Name} sẽ bị gỡ khỏi nhóm mặc định khi bạn phát hành. {tab}", "Xóa khỏi nháp", danger: true))
+        if (ConfirmDialog.Ask(Window.GetWindow(this)!, ConfirmDialog.DeleteTitle(tool.IsFolder == true), $"{tool.Name} sẽ bị gỡ khỏi nhóm mặc định khi bạn phát hành. {tab}", "Xóa khỏi nháp", danger: true))
             ApplyToDraft(() => session.RemoveFromDefaultGroup(id));
     }
 

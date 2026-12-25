@@ -113,6 +113,8 @@ public sealed class AdminSession
         }
         _data = NewDraft(info.SourceDoc ?? info.LocalDoc,
             info.SourceReachable ? info.SourceDoc?.Revision ?? 0 : info.LocalDoc?.Revision ?? 0);
+        // Danh mục ở nguồn bị mất: coi mọi thứ máy này còn giữ là thay đổi, để phát hành lại được
+        if (info is { SourceReachable: true, SourceDoc: null, LocalDoc: not null }) _data.Base = Normalize(CatalogDoc.CreateNew());
         DeleteDraftFolder();
     }
 
@@ -371,7 +373,7 @@ public sealed class AdminSession
     }
 
     /// <summary>Thêm hoặc sửa tool, chép file mới vào bản nháp. Có thể lâu, không gọi trên luồng giao diện.</summary>
-    /// <param name="import">Null khi giữ nguyên file.</param>
+    /// <param name="import">Null khi giữ nguyên file, hoặc khi tool là thư mục.</param>
     /// <param name="newIcon">Nội dung file icon mới; null khi giữ nguyên.</param>
     /// <param name="toDefaultGroup">Thêm cả vào nhóm mặc định của tab ★.</param>
     public void SaveTool(ToolDoc tool, ToolImport? import, byte[]? newIcon, string iconExtension = ".png", bool toDefaultGroup = false)
@@ -396,8 +398,16 @@ public sealed class AdminSession
                 tool.Managed = null;
             }
             tool.Path = import.ToolPath;
+            tool.IsFolder = null;
         }
-        if (Catalog.ResolveToolPath(AppFolder, tool.Path) is null) throw new UserException("Hãy chọn file tool.");
+        else if (tool.IsFolder == true)
+        {
+            // Thư mục được mở tại chỗ, nên bỏ file đã chép vào bản nháp nếu trước đó là file
+            Unstage(tool.Id!);
+            tool.Managed = null;
+        }
+        if ((tool.IsFolder == true ? Catalog.CheckFolder(tool.Path) : Catalog.ResolveToolPath(AppFolder, tool.Path)) is null)
+            throw new UserException("Hãy chọn file hoặc thư mục.");
 
         if (newIcon is not null)
         {

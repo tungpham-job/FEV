@@ -2,14 +2,17 @@
 rem Double-click to build the folder "setup" that is given to staff:
 rem   1. close the running launcher
 rem   2. build FuruToolLauncher.exe as one file; the PC needs .NET 11, which setup.bat installs
-rem   3. put it in the folder "setup"
-rem   4. copy it to the source folder on drive E:, from where FDIS-Update brings it to every PC
+rem   3. put it in the folder "setup" together with catalog.json, the list of tools
+rem   4. copy both to the source folder on drive E:, from where Check for Update brings them to every PC
+rem A catalog.json that is already in the source folder is never replaced: it holds what the admin published.
 rem Raise Version in src\FuruToolLauncher\FuruToolLauncher.csproj first.
-rem Set RELEASE_DIR to copy to another folder when testing this file.
+rem Set RELEASE_DIR and APP_DIR to other folders when testing this file.
 setlocal
 set "ROOT=%~dp0"
 set "OUT=%ROOT%dist\single"
 if not defined RELEASE_DIR set "RELEASE_DIR=E:\FDIS\__realsync_FDIS\FURU_TOOLS\_SysApps\FuruToolLauncher"
+if not defined APP_DIR set "APP_DIR=C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher"
+set "CATALOG=%ROOT%setup\catalog.json"
 
 rem Check the destination first; only the last folder is created when it is missing
 for %%F in ("%RELEASE_DIR%") do if not exist "%%~dpF" (
@@ -28,11 +31,13 @@ if not exist "%ROOT%setup\windowsdesktop-runtime-11.*-win-x64.exe" (
   echo Download "Desktop Runtime x64" from https://dotnet.microsoft.com/download/dotnet/11.0
   goto :failed
 )
+call :get_catalog || goto :failed
 
 echo.
 echo Copying to %RELEASE_DIR%
 if not exist "%RELEASE_DIR%\" mkdir "%RELEASE_DIR%" || goto :failed
 copy /b /y "%ROOT%setup\FuruToolLauncher.exe" "%RELEASE_DIR%\" || goto :failed
+if not exist "%RELEASE_DIR%\catalog.json" copy /b /y "%CATALOG%" "%RELEASE_DIR%\" || goto :failed
 start "" explorer "%RELEASE_DIR%"
 exit /b 0
 
@@ -41,6 +46,27 @@ echo.
 echo BUILD FAILED. See the messages above.
 pause
 exit /b 1
+
+rem Newest first: the source folder, this PC, the backup kept by the launcher on this PC
+rem (D2CD77A2 stands for C:\tool\FURU_TOOLS\_SysApps), the last build, or an empty list of tools.
+:get_catalog
+echo.
+for %%F in (
+  "%RELEASE_DIR%\catalog.json"
+  "%APP_DIR%\catalog.json"
+  "%LOCALAPPDATA%\FuruToolLauncher\catalog.D2CD77A2.json"
+) do if exist "%%~F" (
+  echo catalog.json: copied from %%~F
+  copy /b /y "%%~F" "%CATALOG%"
+  exit /b
+)
+if exist "%CATALOG%" (
+  echo catalog.json: kept the one in the folder "setup"
+  exit /b 0
+)
+echo catalog.json: new, without tools
+>"%CATALOG%" echo {"schemaVersion":1,"revision":1,"tabs":[{"id":"design","name":"\u8a2d\u8a08","order":1},{"id":"dev","name":"\u958b\u767a","order":2}],"tools":[]}
+exit /b
 
 rem Same steps as in build.bat: the first taskkill lets the settings window save its changes,
 rem the launcher itself only hides, so /f is needed to end it.

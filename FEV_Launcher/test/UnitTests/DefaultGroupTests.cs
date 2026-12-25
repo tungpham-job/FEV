@@ -18,7 +18,7 @@ internal static partial class Program
         string root = Path.Combine(work, "defaultgroup"), app = Path.Combine(root, "app"), source = Path.Combine(root, "source"), data = Path.Combine(root, "data");
         foreach (string folder in new[] { app, source })
         {
-            Directory.CreateDirectory(Path.Combine(folder, "_launcher"));
+            Directory.CreateDirectory(Path.Combine(folder, Catalog.LauncherFolder));
             foreach (string name in new[] { "a", "b", "c" })
             {
                 Directory.CreateDirectory(Path.Combine(folder, name));
@@ -136,9 +136,16 @@ internal static partial class Program
         Check("group change is listed", session.Changes().Contains("Đổi nhóm mặc định của tab ★"));
         Check("staff catalog is untouched before publishing", !File.ReadAllText(AdminSession.CatalogPath(source)).Contains("defaultGroup"));
 
+        session.SaveTool(new ToolDoc { Id = "dir", Name = "共有", TabId = "dev", Path = @"Q:\no\such", IsFolder = true, IconSource = "builtin" }, null, null);
         PublishResult result = Publisher.Publish(session);
         Check($"publish succeeds {result.Error}", result.Succeeded && session.Changes().Count == 0
             && File.ReadAllText(AdminSession.CatalogPath(source)).Contains("\"defaultGroup\"") && File.Exists(Path.Combine(source, only.Path!)));
+        Check("folder is published by path only", AdminSession.ReadSource(source)!.Tools!.Single(t => t!.Id == "dir") is { IsFolder: true, Path: @"Q:\no\such" }
+            && File.ReadAllText(AdminSession.CatalogPath(source)).Split("isFolder").Length == 2);
+        session.DeleteTool("dir", deleteFiles: true);
+        Check("deleting a folder tool deletes no files", session.Deletes.Count == 0);
+        result = Publisher.Publish(session);
+        Check($"publish again {result.Error}", result.Succeeded);
         state.NotifyChanged();
         state.Logout();
         window.Navigate(SettingsPage.Personal);

@@ -101,7 +101,7 @@
                         Padding="12,8,8,8" Margin="0,0,0,10" AutomationProperties.LiveSetting="Polite">
                     <WrapPanel>
                         <TextBlock Foreground="#3B2C05" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <Run Text="{Binding NewsText, Mode=OneWay}" FontWeight="SemiBold" /><LineBreak />Hãy đóng các tool đang mở rồi chạy FDIS-Update.</TextBlock>
+                            <Run Text="{Binding NewsText, Mode=OneWay}" FontWeight="SemiBold" /><LineBreak />Hãy đóng các tool đang mở trước khi cập nhật.</TextBlock>
                         <Button x:Name="UpdateButton" Style="{StaticResource Primary}" Content="{Binding UpdateLabel}" IsEnabled="{Binding CanUpdate}"
                                 Click="OnUpdateClick" VerticalAlignment="Center" Margin="0,2" />
                     </WrapPanel>

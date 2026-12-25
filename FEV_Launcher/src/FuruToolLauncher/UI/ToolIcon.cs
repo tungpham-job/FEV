@@ -35,8 +35,13 @@ public static class ToolIcon
         if (image is not null) return CreateImage(image, size);
         return tool.IconSource == IconSource.Builtin
             ? CreateBuiltin(IconLibrary.Get(tool.Icon), tool.IconColor, size)
-            : CreateBuiltin(IconLibrary.Get(null), null, size);
+            : CreateDefault(tool.IsFolder, size);
     }
+
+    /// <summary>Icon khi người dùng chưa chọn icon nào.</summary>
+    public static FrameworkElement CreateDefault(bool isFolder, double size = Size) => isFolder
+        ? CreateBuiltin(IconLibrary.Get(IconLibrary.FolderId), IconLibrary.FolderColor, size)
+        : CreateBuiltin(IconLibrary.Get(null), null, size);
 
     public static FrameworkElement CreateBuiltin(BuiltinIcon icon, string? color, double size = Size)
     {

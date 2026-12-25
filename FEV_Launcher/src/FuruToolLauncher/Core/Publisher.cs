@@ -63,8 +63,8 @@ public static class Publisher
                 CopyFile(Path.Combine(session.StagedIconFolder, icon), Path.Combine(AdminSession.IconFolder(source), icon));
 
             // Danh mục không được trỏ đến file không có ở nguồn
-            ToolDoc? missing = session.Tools.FirstOrDefault(t =>
-                Catalog.ResolveToolPath(source, t.Path) is not { } path || !File.Exists(path));
+            ToolDoc? missing = session.Tools.FirstOrDefault(t => t.IsFolder != true &&
+                (Catalog.ResolveToolPath(source, t.Path) is not { } path || !File.Exists(path)));
             if (missing is not null)
                 return Fail($"File của tool \"{missing.Name}\" không có ở thư mục nguồn ({missing.Path}). Hãy thay file hoặc xóa tool này rồi phát hành lại.");
             progress?.Report(4);
@@ -133,11 +133,11 @@ public static class Publisher
     {
         string app = session.AppFolder;
         if (ToolImport.IsSameOrInside(Path.GetFullPath(app), Path.GetFullPath(session.SourceFolder))) return;
-        TryRun(warnings, "Chưa cập nhật được danh mục trên máy này, hãy chạy FDIS-Update", () =>
+        TryRun(warnings, "Chưa cập nhật được danh mục trên máy này, hãy bấm Check for Update", () =>
         {
             if (!Directory.Exists(app)) throw new DirectoryNotFoundException($"Không có thư mục {app}");
             foreach (string file in files)
-                TryRun(warnings, $"Chưa cập nhật được {file} trên máy này, hãy đóng tool rồi chạy FDIS-Update",
+                TryRun(warnings, $"Chưa cập nhật được {file} trên máy này, hãy đóng tool rồi bấm Check for Update",
                     () => CopyFile(Path.Combine(staged, file), Path.Combine(app, file)));
             foreach (string icon in icons)
                 CopyFile(Path.Combine(session.StagedIconFolder, icon), Path.Combine(AdminSession.IconFolder(app), icon));
@@ -184,7 +184,7 @@ public static class Publisher
         Directory.Delete(path, recursive: true);
     }
 
-    private static void CopyFile(string from, string to)
+    internal static void CopyFile(string from, string to)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
         string temp = to + ".tmp~";

@@ -56,6 +56,27 @@ internal static partial class Program
         Part<TextBox>(dialog, "NameBox").Text = "Bảng ký tự";
         Check("old icon stays until the settings are saved", dialog.Save() && File.Exists(oldIcon) && settings.Save() && !File.Exists(oldIcon));
 
+        // Thư mục ở ổ mạng: mở tại chỗ, không cần có sẵn khi thêm
+        dialog = new FavoriteDialog(state, null, second.Id);
+        dialog.SetFolder("x");
+        Check("bad folder is refused", Part<TextBlock>(dialog, "ErrorText").Text.Length > 0 && Part<TextBox>(dialog, "FileBox").Text == "");
+        dialog.SetFolder(@"Q:\図面\共有");
+        Save(dialog, Path.Combine(output, "favoritefolder.png"));
+        Check("folder is added with its name", dialog.Save() && second.Items[^1] is { IsOwn: true, IsFolder: true, Name: "共有", Path: @"Q:\図面\共有", Icon: null });
+        FavoriteItem dir = second.Items[^1];
+        settings.Save();
+        Check("folder survives restart, files have no flag", UserSettings.Load(path).Favorites.Find(dir.Id) is { IsFolder: true } && File.ReadAllText(path).Split("isFolder").Length == 2
+            && state.FindFavorite(dir) is { IsFolder: true });
+        dialog = new FavoriteDialog(state, dir, second.Id);
+        dialog.SetFile(exe);
+        Check("folder can become a file with the icon of the file", dialog.Save() && fav.Find(dir.Id) is { IsFolder: false, Icon: not null });
+        settings.Save();
+        dialog = new FavoriteDialog(state, fav.Find(dir.Id), second.Id);
+        dialog.SetFolder(@"C:\");
+        Check("file can become a folder", dialog.Save() && fav.Find(dir.Id) is { IsFolder: true, Path: @"C:\", Icon: null });
+        fav.Remove(dir.Id);
+        settings.Save();
+
         // Sửa tên của tool đã có icon: không tạo lại icon
         string? kept = fav.Find(own.Id)!.Icon;
         dialog = new FavoriteDialog(state, fav.Find(own.Id), second.Id);
@@ -69,6 +90,10 @@ internal static partial class Program
         dialog = new FavoriteDialog(state, fav.Find("t9"), first.Id);
         Check("company tool: only the group can change", !Part<TextBox>(dialog, "NameBox").IsEnabled && Part<Panel>(dialog, "IconForm").Visibility == Visibility.Collapsed
             && Part<TextBox>(dialog, "NameBox").Text.Length > 0);
+        var locked = (System.Windows.Media.Brush)dialog.FindResource("LockedBack");
+        Check("company tool: file and name are gray", Part<TextBox>(dialog, "FileBox") is { IsEnabled: false, Text.Length: > 0 } file && file.Background == locked
+            && Part<TextBox>(dialog, "NameBox").Background == locked && Part<ComboBox>(dialog, "GroupBox").IsEnabled);
+        Save(dialog, Path.Combine(output, "lockeddialog.png"));
         Part<ComboBox>(dialog, "GroupBox").SelectedValue = second.Id;
         Check("tool moves to another group once", dialog.Save() && second.Items.Count == 3 && first.Items.Count == 2 && !fav.Find("t9")!.IsOwn);
         fav.Put(fav.Find("t9")!, first.Id);

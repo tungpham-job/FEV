@@ -17,7 +17,7 @@
         </Border>
         <TextBlock x:Name="ErrorText" Style="{StaticResource Error}" AutomationProperties.LiveSetting="Assertive" />
         <DockPanel Margin="0,14,0,0" LastChildFill="False">
-            <Button x:Name="NewFileButton" Content="Thêm file mới…" Click="OnNewFile" />
+            <Button x:Name="NewFileButton" Content="Thêm file hoặc thư mục…" Click="OnNewFile" />
             <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Lưu vào nháp" IsDefault="True" Style="{StaticResource Primary}" Margin="8,0,0,0" Click="OnSave" />
             <Button DockPanel.Dock="Right" Content="Hủy" IsCancel="True" MinWidth="80" />
         </DockPanel>

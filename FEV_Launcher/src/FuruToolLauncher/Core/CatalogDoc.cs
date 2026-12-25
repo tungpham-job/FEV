@@ -85,6 +85,9 @@ public sealed class ToolDoc
     public string? Name { get; set; }
     public string? TabId { get; set; }
     public string? Path { get; set; }
+
+    /// <summary>true khi <see cref="Path"/> là đường dẫn đầy đủ của một thư mục; launcher chỉ mở, không chép.</summary>
+    public bool? IsFolder { get; set; }
     public string? IconSource { get; set; }
     public string? Icon { get; set; }
     public string? IconColor { get; set; }

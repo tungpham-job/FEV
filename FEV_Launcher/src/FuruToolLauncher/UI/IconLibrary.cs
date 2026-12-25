@@ -12,6 +12,8 @@ public static class IconLibrary
 {
     public const string FallbackId = "hop-3d";
     public const string FallbackColor = "#8A5A44";
+    public const string FolderId = "thu-muc";
+    public const string FolderColor = "#8F6B00";
 
     private sealed record Root(IReadOnlyList<IconGroup> Groups);
 

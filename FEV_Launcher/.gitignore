@@ -7,3 +7,5 @@ test/run/
 dist/
 # The .NET installer and the launcher build are too large or made by the build
 setup/*.exe
+# Copy of the published list of tools, holds the hashed admin password
+setup/catalog.json

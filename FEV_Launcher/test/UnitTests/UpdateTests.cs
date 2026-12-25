@@ -18,6 +18,7 @@ internal static partial class Program
         StartupTests();
         SelfUpdateTests(Path.Combine(root, "self"));
         NewsTests(output, Path.Combine(root, "news"));
+        MirrorTests(output, Path.Combine(root, "mirror"));
     }
 
     private static void StartupTests()
@@ -108,7 +109,7 @@ internal static partial class Program
         var state = new LauncherState(UserSettings.Load(Path.Combine(root, "user.json")), app, source, Path.Combine(root, "data"))
         {
             InstallLauncher = () => { installs++; order += "install "; return Task.FromResult(canInstall); },
-            RunUpdater = async () => { runs++; await gate.Task; Write(app, 2); order += "sync "; },
+            RunUpdater = async () => { runs++; await gate.Task; Write(app, 2); order += "sync "; return new MirrorResult(1, 0, []); },
         };
         var window = new LauncherWindow(state) { ShowActivated = false, KeepOpen = true };
         LauncherView View() => (LauncherView)window.DataContext;
@@ -126,7 +127,7 @@ internal static partial class Program
         WriteVersion(source, "99.0.0", "s.exe", new string('0', 64));
         window.ShowNearTray();
         Pump(700);
-        Check("news: bar lists the launcher and the tools", bar.IsVisible && View().NewsText == "Có bản mới: launcher 99.0.0, danh sách tool.");
+        Check("news: bar is shown", bar.IsVisible && View().NewsText == "Có bản cập nhật mới." && state.News is { LauncherVersion: "99.0.0", NewCatalog: true });
         Check("news: bar does not take room from the tools", area.ActualHeight == tools && window.ActualHeight > height);
         Save(window, Path.Combine(output, "news.png"));
         window.KeepOpen = true;
@@ -135,7 +136,7 @@ internal static partial class Program
 
         button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Pump(100);
-        Check("news: FDIS-Update starts once and the button waits", runs == 1 && state.IsUpdating && !button.IsEnabled);
+        Check("news: update starts once and the button waits", runs == 1 && state.IsUpdating && !button.IsEnabled);
         Check("news: second run is refused", Refused());
         // Đồng bộ xong cả danh mục và bộ cài
         WriteVersion(app, "99.0.0", "s.exe", new string('0', 64));
@@ -157,11 +158,11 @@ internal static partial class Program
         string Text() => ((TextBlock)about.FindName("UpdateText")).Text;
         Task first = about.UpdateAsync();
         Pump(700);
-        Check("about: sync, then install", first.IsCompletedSuccessfully && order == "sync install " && Text().StartsWith("Đang chuẩn bị cài launcher 99.0.0"));
+        Check("about: sync, then install", first.IsCompletedSuccessfully && order == "sync install " && Text().StartsWith("Đang chuẩn bị mở launcher 99.0.0"));
         canInstall = false;
         Task blocked = about.UpdateAsync();
         Pump(700);
-        Check("about: an install that did not start is explained", blocked.IsCompletedSuccessfully && Text().Contains("chưa cài được") && settings.IsVisible);
+        Check("about: an install that did not start is explained", blocked.IsCompletedSuccessfully && Text().Contains("chưa dùng được") && settings.IsVisible);
         File.Delete(Path.Combine(VersionDoc.FolderIn(app), "version.json"));
         int before = installs;
         Task missing = about.UpdateAsync();

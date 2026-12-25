@@ -179,7 +179,7 @@ public partial class ToolsPage : UserControl, IRefreshable
             body += "\n\nNếu xóa file ở thư mục nguồn, file trên máy nhân viên cũng bị xóa ở lần đồng bộ tiếp theo. Một bản sao được giữ trên máy này.";
         }
         // Tool có sẵn từ trước có thể còn được dùng ngoài launcher, nên mặc định giữ file
-        (bool ok, bool deleteFiles) = ConfirmDialog.AskWithOption(Window.GetWindow(owner)!, "Xóa tool?", body, "Xóa khỏi nháp", option, tool.Managed == true);
+        (bool ok, bool deleteFiles) = ConfirmDialog.AskWithOption(Window.GetWindow(owner)!, ConfirmDialog.DeleteTitle(tool.IsFolder == true), body, "Xóa khỏi nháp", option, tool.Managed == true);
         if (ok && Dialogs.Run(owner, () => session.DeleteTool(id, deleteFiles))) state.NotifyChanged();
     }
 

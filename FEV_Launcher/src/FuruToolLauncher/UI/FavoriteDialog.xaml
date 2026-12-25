@@ -9,10 +9,11 @@
     </Window.Resources>
     <StackPanel Margin="20">
         <TextBlock x:Name="Heading" Style="{StaticResource Title}" Margin="0" />
-        <Label Content="File tool" Target="{Binding ElementName=PickButton}" Style="{StaticResource Field}" />
+        <Label Content="File hoặc thư mục" Target="{Binding ElementName=PickButton}" Style="{StaticResource Field}" />
         <DockPanel>
+            <Button x:Name="FolderButton" DockPanel.Dock="Right" Content="Chọn thư mục…" Margin="8,0,0,0" Click="OnPickFolder" />
             <Button x:Name="PickButton" DockPanel.Dock="Right" Content="Chọn file…" Margin="8,0,0,0" Click="OnPickFile" />
-            <TextBox x:Name="FileBox" IsReadOnly="True" AutomationProperties.Name="File tool" />
+            <TextBox x:Name="FileBox" IsReadOnly="True" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="File hoặc thư mục" />
         </DockPanel>
         <TextBlock x:Name="FileHint" Style="{StaticResource Hint}" />
 

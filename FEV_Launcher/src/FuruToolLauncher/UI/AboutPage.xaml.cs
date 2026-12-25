@@ -45,14 +45,13 @@ public partial class AboutPage : UserControl
             : _setup ? $"Thư mục nguồn chưa có danh mục. Hãy tạo mật khẩu admin dùng chung, ít nhất {AdminPassword.MinLength} ký tự. Mật khẩu có hiệu lực sau lần phát hành đầu tiên.\n\n{_state.SourceFolder}"
             : info.SourceReachable ? ""
             : $"Không kết nối được thư mục nguồn:\n{_state.SourceFolder}" +
-              (info.Password is null ? "\n\nMáy này cũng chưa có danh mục nên chưa đăng nhập được." : "\n\nBạn vẫn đăng nhập và sửa bản nháp được, nhưng chưa phát hành được.");
+              (info.Password is null ? "\n\nMáy này cũng chưa có danh mục nên chưa đăng nhập được." : "");
         StatusText.Visibility = StatusText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         PasswordForm.Visibility = canLogin ? Visibility.Visible : Visibility.Collapsed;
         PasswordForm.IsEnabled = info is not null;
         PasswordLabel.Content = _setup ? "Mật khẩu mới" : "Mật khẩu";
         RepeatForm.Visibility = _setup ? Visibility.Visible : Visibility.Collapsed;
         SubmitButton.Content = _setup ? "Tạo và đăng nhập" : "Đăng nhập";
-        SourceButton.Visibility = info?.SourceReachable == false ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task<LoginInfo?> CheckAsync()
@@ -124,7 +123,7 @@ public partial class AboutPage : UserControl
 
     private async void OnCheckUpdate(object sender, RoutedEventArgs e) => await CheckUpdateAsync();
 
-    /// <summary>So máy này với thư mục nguồn; có bản mới thì hỏi để chạy FDIS-Update rồi cài.</summary>
+    /// <summary>So máy này với thư mục nguồn; có bản mới thì hỏi để sao chép về rồi dùng launcher mới.</summary>
     public async Task CheckUpdateAsync()
     {
         UpdateButton.IsEnabled = false;
@@ -152,29 +151,42 @@ public partial class AboutPage : UserControl
 
     public static ConfirmDialog CreateUpdateDialog(UpdateCheck result) => new("Có bản cập nhật mới",
         !result.HasNews
-            ? $"Launcher {result.PendingLauncher} đã được chép về máy này.\n\nBạn có đồng ý cài ngay không? Launcher sẽ đóng rồi tự mở lại."
-            : $"Thư mục nguồn có bản mới: {result.News}.\n\nBạn có đồng ý chạy FDIS-Update để cập nhật không? Hãy đóng các tool đang mở trước khi tiếp tục."
-                + (result.LauncherVersion is null ? "" : " Đồng bộ xong, launcher sẽ đóng để cài bản mới rồi tự mở lại."),
+            ? $"Launcher {result.PendingLauncher} đã được chép về máy này.\n\nBạn có đồng ý dùng bản này ngay không? Launcher sẽ đóng rồi tự mở lại."
+            : "Bạn có đồng ý cập nhật không? Hãy đóng các tool đang mở trước khi tiếp tục."
+                + (result.LauncherVersion is null ? "" : " Cập nhật xong, launcher sẽ đóng rồi tự mở lại bằng bản mới."),
         "Đồng ý", danger: false);
 
+    private static string ListFiles(IReadOnlyList<string> files) =>
+        string.Join("\n", files.Take(5).Select(f => "  " + f)) + (files.Count > 5 ? $"\n  và {files.Count - 5} file khác" : "");
+
+    /// <summary>Null khi mọi file đã được đồng bộ.</summary>
+    public static string? DescribeFailure(MirrorResult result) => result.Failed.Count == 0 ? null
+        : $"Chưa cập nhật được {result.Failed.Count} file, có thể vì tool đang mở. Hãy đóng các tool rồi thử lại.\n{ListFiles(result.Failed)}";
+
     private static string NotInstalled(string version) =>
-        $"Launcher {version} đã được chép về nhưng chưa cài được. Hãy đóng các hộp thoại đang mở rồi bấm Check for Update để thử lại.";
+        $"Launcher {version} đã được chép về nhưng chưa dùng được. Hãy đóng các hộp thoại đang mở rồi bấm Check for Update để thử lại.";
 
     private async Task<bool> InstallAsync(string version)
     {
-        UpdateText.Text = $"Đang chuẩn bị cài launcher {version}…";
+        UpdateText.Text = $"Đang chuẩn bị mở launcher {version}…";
         return await _state.InstallNewLauncherAsync();
     }
 
-    /// <summary>Chạy FDIS-Update, chờ xong rồi cài launcher mới nếu có.</summary>
-    /// <exception cref="UserException">Không chạy được FDIS-Update.</exception>
+    /// <summary>Sao chép từ thư mục nguồn về, rồi dùng launcher mới nếu có.</summary>
+    /// <exception cref="UserException">Không đồng bộ được.</exception>
     public async Task UpdateAsync()
     {
-        UpdateText.Text = "FDIS-Update đang chạy…";
-        await _state.UpdateDataAsync();
+        UpdateText.Text = "Đang cập nhật…";
+        // Báo cáo cuối có thể đến sau khi đã xong, không để nó che kết quả
+        var progress = new Progress<int>(n => { if (_state.IsUpdating) UpdateText.Text = $"Đang cập nhật… đã xong {n} file"; });
+        if (DescribeFailure(await _state.UpdateDataAsync(progress)) is { } failure)
+        {
+            UpdateText.Text = failure;
+            return;
+        }
         UpdateCheck result = await _state.CheckUpdateAsync();
-        if (!result.SourceReachable) UpdateText.Text = "FDIS-Update đã chạy xong, nhưng không kết nối được thư mục nguồn để kiểm tra lại.";
-        else if (result.HasNews) UpdateText.Text = $"FDIS-Update đã chạy xong nhưng máy này vẫn chưa có bản mới: {result.News}. Hãy đóng các tool đang mở rồi thử lại.";
+        if (!result.SourceReachable) UpdateText.Text = "Đã chép xong, nhưng không kết nối được thư mục nguồn để kiểm tra lại.";
+        else if (result.HasNews) UpdateText.Text = "Đã chép xong nhưng máy này vẫn chưa có bản mới. Hãy thử lại.";
         else if (result.PendingLauncher is { } version)
         {
             if (!await InstallAsync(version)) UpdateText.Text = NotInstalled(version);
@@ -191,15 +203,7 @@ public partial class AboutPage : UserControl
 
     private static string Describe(UpdateCheck result) =>
         !result.SourceReachable ? "Không kết nối được thư mục nguồn nên chưa kiểm tra được."
-        : result.HasNews ? $"Có bản mới: {result.News}."
-        : result.PendingLauncher is { } version ? $"Launcher {version} đã được chép về, chưa cài."
+        : result.HasNews ? "Có bản cập nhật mới."
+        : result.PendingLauncher is { } version ? $"Launcher {version} đã được chép về, chưa dùng."
         : "Bạn đang dùng phiên bản mới nhất";
-
-    private async void OnPickSource(object sender, RoutedEventArgs e)
-    {
-        if (!SystemPage.PickSourceFolder(Window.GetWindow(this)!, _state)) return;
-        ErrorText.Text = "";
-        ShowForm(null);
-        await CheckAsync();
-    }
 }

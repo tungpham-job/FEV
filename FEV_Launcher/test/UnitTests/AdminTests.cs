@@ -146,12 +146,12 @@ internal static class AdminTests
         b.Discard();
         Check("discard loads the new catalog", b.Tabs.Any(t => t.Name == "開発A") && b.Changes().Count == 0);
 
-        using (new FileStream(Path.Combine(source, "_launcher", "publish.lock"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+        using (new FileStream(Path.Combine(source, Catalog.LauncherFolder, "publish.lock"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
         {
             b.SaveTab("dev", "開発");
             Check("publishing at the same time is refused", Publisher.Publish(b).Error!.Contains("Admin khác đang phát hành"));
         }
-        File.Delete(Path.Combine(source, "_launcher", "publish.lock"));
+        File.Delete(Path.Combine(source, Catalog.LauncherFolder, "publish.lock"));
         Check("and works afterwards", Publisher.Publish(b).Succeeded);
 
         // Thay file: bản cũ được sao lưu
@@ -213,8 +213,8 @@ internal static class AdminTests
     {
         int revision = Read(source).Revision;
         Check("update: same revision, no news", UpdateCheck.Run(source, revision, "1.0.0") is { SourceReachable: true, HasNews: false });
-        Check("update: other revision is news", UpdateCheck.Run(source, revision - 1, "1.0.0") is { NewCatalog: true, News: "danh sách tool" });
-        string version = NewFile(Path.Combine(source, "_launcher", "update", "version.json"), """{"version":"1.10.0"}""");
+        Check("update: other revision is news", UpdateCheck.Run(source, revision - 1, "1.0.0") is { NewCatalog: true, HasNews: true });
+        string version = NewFile(Path.Combine(source, Catalog.LauncherFolder, "update", "version.json"), """{"version":"1.10.0"}""");
         Check("update: newer launcher is news", UpdateCheck.Run(source, revision, "1.9.0") is { LauncherVersion: "1.10.0", NewCatalog: false });
         Check("update: same or older launcher is not", !UpdateCheck.Run(source, revision, "1.10.0").HasNews && !UpdateCheck.Run(source, revision, "2.0.0").HasNews);
         NewFile(version, "{ half");
@@ -235,7 +235,7 @@ internal static class AdminTests
         plan = s.PlanImport(NewFile(Path.Combine(root, "in3", "SampleBat", "other.bat")), true, null);
         Check("folder name clash gets a new name", plan.TargetFolder == "SampleBat_2");
         Check("wrong type is refused", ErrorOf(() => s.PlanImport(NewFile(Path.Combine(root, "in3", "x.txt")), true, null)) is not null);
-        Check("launcher folder is refused", ErrorOf(() => s.PlanImport(NewFile(Path.Combine(app, "_launcher", "x.bat")), true, null)) is not null);
+        Check("launcher folder is refused", ErrorOf(() => s.PlanImport(NewFile(Path.Combine(app, Catalog.LauncherFolder, "x.bat")), true, null)) is not null);
 
         plan = s.PlanImport(NewFile(Path.Combine(root, "in6", "Manual", "使い方.html")), true, null);
         Check("html file is accepted", plan.ToolPath == @"Manual\使い方.html");
@@ -265,7 +265,7 @@ internal static class AdminTests
         Check("removing a new tool cleans the draft", s.StagedFiles().Count == 0 && !Directory.Exists(Path.Combine(s.StagedFolder, "Swap")) && s.Changes().Count == 0);
         s.Discard();
         Directory.Delete(Path.Combine(app, "LocalOnly"), recursive: true);
-        File.Delete(Path.Combine(app, "_launcher", "x.bat"));
+        File.Delete(Path.Combine(app, Catalog.LauncherFolder, "x.bat"));
     }
 
     /// <summary>Chạy hàm bất đồng bộ trên luồng giao diện cho đến khi xong.</summary>
@@ -423,7 +423,7 @@ internal static class AdminTests
         File.Copy(Path.Combine(Environment.SystemDirectory, "charmap.exe"), exe);
         var dialog = new ToolDialog(state, null);
         Wait(async () => await dialog.SaveAsync());
-        Check("dialog needs a file", Find<TextBlock>(dialog, "ErrorText").Text.Contains("chọn file tool"));
+        Check("dialog needs a file", Find<TextBlock>(dialog, "ErrorText").Text.Contains("chọn file hoặc thư mục"));
         Wait(() => dialog.SetFileAsync(exe));
         Check("exe defaults: name from file, icon from exe", Find<TextBox>(dialog, "NameBox").Text == "charmap" && Find<RadioButton>(dialog, "ExeMode").IsChecked == true
             && Find<ContentControl>(dialog, "IconPreview").Content is Image);
@@ -465,6 +465,35 @@ internal static class AdminTests
         Program.Save(window, Path.Combine(output, "tools.png"));
         window.Show();
         Program.Save(launcher, Path.Combine(output, "preview.png"));
+
+        // Thư mục: chỉ lưu đường dẫn, không chép gì
+        dialog = new ToolDialog(state, null);
+        Task planning = dialog.SetFileAsync(exe);
+        dialog.SetFolder(@"E:\図面\共有\");
+        Wait(() => planning);
+        Check("folder replaces a file that is still being checked", Find<TextBox>(dialog, "FileBox").Text == @"E:\図面\共有" && Find<StackPanel>(dialog, "ScopeForm").Visibility == Visibility.Collapsed
+            && Find<TextBlock>(dialog, "ImportText").Text.Contains("không chép file") && Find<RadioButton>(dialog, "BuiltinMode").IsChecked == true && !Find<RadioButton>(dialog, "ExeMode").IsEnabled);
+        Find<TextBox>(dialog, "NameBox").Text = "共有フォルダ";
+        Wait(async () => saved = await dialog.SaveAsync());
+        state.NotifyChanged();
+        ToolDoc shared = state.Session.Tools.Single(t => t.Name == "共有フォルダ");
+        Check("folder is saved without copying", saved && shared is { Path: @"E:\図面\共有", IsFolder: true, Managed: null, Icon: IconLibrary.FolderId }
+            && state.Session.StagedFiles().Count == 1 && state.Session.DeleteTarget(shared) is null);
+        Check("folder is in the preview and is not dimmed", state.Catalog!.Tools.Single(t => t.Id == shared.Id) is { IsFolder: true, FullPath: @"E:\図面\共有" });
+        Program.Save(new ToolDialog(state, shared), Path.Combine(output, "folderdialog.png"));
+        dialog = new ToolDialog(state, shared);
+        Wait(async () => saved = await dialog.SaveAsync());
+        Check("folder stays a folder when nothing changes", saved && state.Session.FindTool(shared.Id!) is { IsFolder: true, Path: @"E:\図面\共有" });
+        dialog = new ToolDialog(state, state.Session.FindTool(shared.Id!));
+        Wait(() => dialog.SetFileAsync(exe));
+        Wait(async () => saved = await dialog.SaveAsync());
+        Check("folder can become a file", saved && state.Session.FindTool(shared.Id!) is { IsFolder: null, Managed: true } && state.Session.StagedFiles().Count == 2);
+        dialog = new ToolDialog(state, state.Session.FindTool(shared.Id!));
+        dialog.SetFolder(@"C:\");
+        Wait(async () => saved = await dialog.SaveAsync());
+        Check("file can become a folder and its copy is dropped", saved && state.Session.FindTool(shared.Id!) is { IsFolder: true, Path: @"C:\", Managed: null } && state.Session.StagedFiles().Count == 1);
+        state.Session.DeleteTool(shared.Id!, deleteFiles: false);
+        state.NotifyChanged();
 
         // Danh sách thả xuống và menu chuột phải, dựng ngoài màn hình
         var list = new ComboBox { ItemsSource = new[] { "★ Yêu thích", "設計", "開発" }, SelectedIndex = 1, Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
@@ -537,7 +566,8 @@ internal static class AdminTests
         window.Navigate(SettingsPage.About);
         Check("about page hides the login part for admins", Find<ScrollViewer>((FrameworkElement)window.CurrentPage!, "LoginArea").Visibility == Visibility.Collapsed);
         var aboutPage = (AboutPage)window.CurrentPage!;
-        // Nguồn và máy thử có cùng danh mục nên không hỏi chạy FDIS-Update
+        // Bỏ các file thử còn lại trên máy này, để không có gì khác nguồn và không hiện hộp hỏi cập nhật
+        FolderMirror.Run(FolderMirror.Compare(source, app));
         Wait(aboutPage.CheckUpdateAsync);
         Check("check for update: up to date", Find<TextBlock>(aboutPage, "UpdateText").Text == "Bạn đang dùng phiên bản mới nhất" && Find<Button>(aboutPage, "UpdateButton").IsEnabled);
         window.UpdateLayout();
@@ -586,7 +616,7 @@ internal static class AdminTests
         Program.Save(publish, Path.Combine(output, "publish.png"));
         Program.Save(new ConfirmDialog("Xóa tool?", "文字コード表 sẽ bị gỡ khỏi danh mục khi bạn phát hành.", "Xóa khỏi nháp", true, "Xóa cả thư mục CharMap (1 file)", true), Path.Combine(output, "confirm.png"));
 
-        Program.Save(ConfirmDialog.CreateMessage("Không tìm thấy file", "Tool chưa có trên máy này. Hãy chạy FDIS-Update để đồng bộ."), Path.Combine(output, "message.png"));
+        Program.Save(ConfirmDialog.CreateMessage("Không tìm thấy file", "Tool chưa có trên máy này. Hãy cập nhật để lấy file từ thư mục nguồn."), Path.Combine(output, "message.png"));
 
         window.Navigate(SettingsPage.About);
         Click(Find<Button>(window, "LogoutButton"));
@@ -594,7 +624,7 @@ internal static class AdminTests
         Check("logout hides the admin pages", nav.Items.Count == 3 && !state.IsAdmin && state.Look.FontSize == 18);
         Check("folder without a catalog is refused", ErrorOf(() => state.ChangeAppFolder(root)) is not null && state.Store.AppFolder == app);
 
-        // Cập nhật: giả lập FDIS-Update bằng cách chép danh mục, không chạy RealSync thật
+        // Cập nhật: lần đầu giả lập việc sao chép không đem về được gì
         string staff = Path.Combine(root, "staff");
         CopyTree(app, staff);
         CatalogDoc oldDoc = Read(staff);
@@ -607,8 +637,7 @@ internal static class AdminTests
             RunUpdater = () =>
             {
                 runs++;
-                if (sync) File.Copy(AdminSession.CatalogPath(source), AdminSession.CatalogPath(staff), overwrite: true);
-                return Task.CompletedTask;
+                return Task.FromResult(sync ? FolderMirror.Run(FolderMirror.Compare(source, staff)) : new MirrorResult(0, 0, []));
             },
         };
         var staffWindow = new SettingsWindow(staffState, _ => true) { ShowActivated = false, Opacity = 0 };
@@ -644,5 +673,18 @@ internal static class AdminTests
         Check("first use shows the setup form", Find<TextBlock>((FrameworkElement)setup.CurrentPage!, "Heading").Text == "Tạo mật khẩu admin");
         window.Close();
         setup.Close();
+
+        string gone = Path.Combine(root, "gone");
+        var offline = new LauncherState(UserSettings.Load(Path.Combine(root, "u4.json")), staff, gone, Path.Combine(root, "d4"));
+        offline.Refresh();
+        var offlineWindow = new SettingsWindow(offline, _ => true) { ShowActivated = false, Opacity = 0 };
+        offlineWindow.Navigate(SettingsPage.About);
+        offlineWindow.Show();
+        Wait(async () => await Task.Delay(400));
+        var offlineAbout = (AboutPage)offlineWindow.CurrentPage!;
+        Check("offline: only the folder is shown, login still works", Find<TextBlock>(offlineAbout, "StatusText").Text == "Không kết nối được thư mục nguồn:\n" + gone
+            && Find<StackPanel>(offlineAbout, "PasswordForm") is { IsVisible: true, IsEnabled: true });
+        Program.Save(offlineWindow, Path.Combine(output, "offline.png"));
+        offlineWindow.Close();
     }
 }

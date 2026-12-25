@@ -30,7 +30,6 @@
                     </StackPanel>
                     <Button x:Name="SubmitButton" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnSubmit" />
                 </StackPanel>
-                <Button x:Name="SourceButton" Content="Chọn thư mục nguồn…" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnPickSource" />
                 <TextBlock x:Name="ErrorText" Style="{DynamicResource Error}" AutomationProperties.LiveSetting="Assertive" />
             </StackPanel>
         </ScrollViewer>

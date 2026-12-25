@@ -7,8 +7,9 @@ public enum IconSource { Builtin, File, Exe }
 
 public sealed record CatalogTab(string Id, string Name);
 
+/// <param name="IsFolder">Mục này là một thư mục, bấm vào thì mở bằng Explorer.</param>
 public sealed record CatalogTool(
-    string Id, string Name, string TabId, string FullPath, IconSource IconSource, string? Icon, string? IconColor);
+    string Id, string Name, string TabId, string FullPath, IconSource IconSource, string? Icon, string? IconColor, bool IsFolder = false);
 
 public sealed record Appearance(
     int Columns, int Rows, int TileWidth, int TileHeight, int FontSize, int IconSize, string BackgroundColor, double BackgroundOpacity, double ButtonOpacity)
@@ -59,7 +60,7 @@ public sealed partial class Catalog
     public const int SupportedSchema = 1;
 
     /// <summary>Thư mục riêng của launcher trong thư mục ứng dụng; tool không được nằm ở đây.</summary>
-    public const string LauncherFolder = "_launcher";
+    public const string LauncherFolder = "FuruToolLauncher";
 
     /// <summary>ID của tab ★; ký tự $ để không trùng với ID tab trong danh mục. Tool thuộc tab này chỉ có trong nhóm mặc định.</summary>
     public const string FavoritesTabId = "$favorites";
@@ -110,13 +111,13 @@ public sealed partial class Catalog
                 warnings.Add($"Bỏ qua tool thiếu ID hoặc tên: {label}");
             else if (tool.TabId != FavoritesTabId && tabs.All(t => t.Id != tool.TabId))
                 warnings.Add($"Bỏ qua tool thuộc tab không tồn tại: {label}");
-            else if (ResolveToolPath(appFolder, tool.Path) is not { } fullPath)
+            else if ((tool.IsFolder == true ? CheckFolder(tool.Path) : ResolveToolPath(appFolder, tool.Path)) is not { } fullPath)
                 warnings.Add($"Bỏ qua tool có đường dẫn không hợp lệ: {label} ({tool.Path})");
             else if (!toolIds.Add(tool.Id))
                 warnings.Add($"Bỏ qua tool trùng ID: {label}");
             else
-                tools.Add(new CatalogTool(tool.Id, tool.Name.Trim(), tool.TabId!, locate?.Invoke(tool.Path!) ?? fullPath,
-                    ParseSource(tool.IconSource), tool.Icon, tool.IconColor));
+                tools.Add(new CatalogTool(tool.Id, tool.Name.Trim(), tool.TabId!, tool.IsFolder == true ? fullPath : locate?.Invoke(tool.Path!) ?? fullPath,
+                    ParseSource(tool.IconSource), tool.Icon, tool.IconColor, tool.IsFolder == true));
         }
 
         return new Catalog
@@ -139,6 +140,29 @@ public sealed partial class Catalog
     }
 
     public static bool IsToolFile(string path) => ToolExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Đường dẫn đầy đủ của thư mục ở ổ C, ổ mạng hoặc \\máy chủ; null nếu không dùng được.
+    /// Không kiểm tra thư mục có tồn tại, vì ổ mạng mất kết nối làm launcher bị treo lâu.
+    /// </summary>
+    public static string? CheckFolder(string? path)
+    {
+        if (!Path.IsPathFullyQualified(path ?? "")) return null;
+        try
+        {
+            string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path!));
+            // Đường dẫn thiết bị như \\?\ và \\.\ không phải thư mục người dùng chọn được
+            return full.StartsWith(@"\\?\") || full.StartsWith(@"\\.\") ? null : full;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Tên gợi ý cho thư mục vừa chọn; gốc của ổ đĩa không có tên thì dùng chữ ổ đĩa.</summary>
+    public static string FolderName(string folder) =>
+        Path.GetFileName(folder) is { Length: > 0 } name ? name : Path.TrimEndingDirectorySeparator(folder).TrimEnd(Path.DirectorySeparatorChar);
 
     /// <summary>Trả về null nếu đường dẫn trỏ ra ngoài thư mục ứng dụng hoặc không phải loại file dùng được.</summary>
     public static string? ResolveToolPath(string appFolder, string? relativePath) =>

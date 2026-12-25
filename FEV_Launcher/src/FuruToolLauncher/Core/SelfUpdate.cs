@@ -41,7 +41,7 @@ public sealed record UpdatePackage(string Version, string Sha256, string SetupPa
 public sealed record UpdateResult(bool Succeeded, string Version);
 
 /// <summary>
-/// Cài bản launcher mới mà FDIS-Update đã chép vào thư mục ứng dụng.
+/// Cài bản launcher mới đã được chép vào thư mục ứng dụng. Chỉ dùng cho launcher cài bằng bộ cài.
 /// Bộ cài được chép sang thư mục dữ liệu rồi mới kiểm tra và chạy, để đồng bộ không sửa file giữa chừng.
 /// </summary>
 public sealed class SelfUpdate(string dataFolder, string currentVersion)

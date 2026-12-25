@@ -42,7 +42,7 @@ public sealed class LauncherView
     public string? NewsText { get; private init; }
     public Visibility NewsVisibility => NewsText is null ? Visibility.Collapsed : Visibility.Visible;
     public bool CanUpdate { get; private init; }
-    public string UpdateLabel => CanUpdate ? "Chạy FDIS-Update" : "Đang chạy…";
+    public string UpdateLabel => CanUpdate ? "Cập nhật ngay" : "Đang cập nhật…";
 
     public int Columns { get; private init; }
     public int Rows { get; private init; }
@@ -73,7 +73,8 @@ public sealed class LauncherView
                 : state.IsAdmin ? (isDefault ? "Bỏ khỏi nhóm mặc định" : "Thêm vào nhóm mặc định")
                 : isDefault ? null
                 : favorite is not null ? "Bỏ ghim khỏi yêu thích" : "Ghim vào yêu thích";
-            return new ToolItemView(t, ToolIcon.Create(t, iconFolders, look.IconSize), !File.Exists(t.FullPath), pinText, state.IsAdmin, isOwn);
+            // Không kiểm tra thư mục ở đây: ổ mạng mất kết nối sẽ làm cửa sổ hiện chậm. Khi bấm mới kiểm tra
+            return new ToolItemView(t, ToolIcon.Create(t, iconFolders, look.IconSize), !t.IsFolder && !File.Exists(t.FullPath), pinText, state.IsAdmin, isOwn);
         }
 
         // Nhóm mặc định đứng đầu và không có tiêu đề; admin chỉ thấy nhóm này
@@ -98,13 +99,13 @@ public sealed class LauncherView
                 .. catalog.Tabs.Select(t => new TabItemView(t.Id, t.Name, t.Id == tabId))],
             Groups = groups,
             Message = catalog is null
-                ? $"Chưa có danh mục tool trên máy này.\nHãy chạy FDIS-Update rồi mở lại launcher.\n\n{state.Store.CatalogPath}"
+                ? $"Chưa có danh mục tool trên máy này.\nHãy vào Thiết lập, trang Giới thiệu, bấm Check for Update.\n\n{state.Store.CatalogPath}"
                 : groups.Length > 0 ? null
                 : isFavorites && state.IsAdmin ? "Nhóm mặc định chưa có tool. Bấm phải vào một tool để thêm,\nhoặc thêm ở Thiết lập, trang Cá nhân."
                 : isFavorites ? "Chưa có tool yêu thích. Bấm phải vào một tool để ghim,\nhoặc thêm tool của bạn ở Thiết lập, trang Cá nhân."
                 : "Tab này chưa có tool.",
             PreviewNote = state.IsAdmin ? Visibility.Visible : Visibility.Collapsed,
-            NewsText = state.News is { } news ? $"Có bản mới: {news.News}." : null,
+            NewsText = state.News is null ? null : "Có bản cập nhật mới.",
             CanUpdate = !state.IsUpdating,
             Columns = look.Columns,
             Rows = look.Rows,

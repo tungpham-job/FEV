@@ -345,7 +345,7 @@ public partial class LauncherWindow : Window
     {
         var item = (ToolItemView)((FrameworkElement)sender).DataContext;
         CatalogTool tool = item.Tool;
-        if (!File.Exists(tool.FullPath))
+        if (!tool.IsFolder && !File.Exists(tool.FullPath))
         {
             if (item.IsOwn) ShowError("Không tìm thấy file", $"{tool.Name} không còn ở đường dẫn này. Bấm phải vào tool, chọn Sửa để chọn lại file.\n\n{tool.FullPath}");
             else if (AskToUpdate(tool)) await RunUpdaterAsync();
@@ -356,7 +356,7 @@ public partial class LauncherWindow : Window
         NativeMethods.AllowSetForegroundWindow(NativeMethods.ASFW_ANY);
         // Admin đang xem trước thì giữ launcher lại để thử tiếp
         if (!KeepOpen) Dismiss();
-        string? error = await Task.Run(() => ToolRunner.Start(tool.FullPath));
+        string? error = await Task.Run(() => ToolRunner.Start(tool));
         if (error is null) return;
 
         ShowNearTray();
@@ -381,26 +381,27 @@ public partial class LauncherWindow : Window
     }
 
     public static ConfirmDialog CreateMissingDialog(CatalogTool tool) => new("Không tìm thấy file",
-        $"{tool.Name} chưa có trên máy này.\n\nHãy chạy FDIS-Update để đồng bộ. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n{tool.FullPath}",
-        "Chạy FDIS-Update", danger: false);
+        $"{tool.Name} chưa có trên máy này.\n\nHãy cập nhật để lấy file từ thư mục nguồn. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n{tool.FullPath}",
+        "Cập nhật ngay", danger: false);
 
     private async void OnUpdateClick(object sender, RoutedEventArgs e) => await RunUpdaterAsync();
 
     private async Task RunUpdaterAsync()
     {
-        // Cửa sổ của FDIS-Update không bị launcher che
-        NativeMethods.AllowSetForegroundWindow(NativeMethods.ASFW_ANY);
-        if (!KeepOpen) Dismiss();
+        string? error;
         try
         {
-            await _state.UpdateDataAsync();
-            await _state.InstallNewLauncherAsync();
+            MirrorResult result = await _state.UpdateDataAsync();
+            error = AboutPage.DescribeFailure(result);
+            if (error is null) await _state.InstallNewLauncherAsync();
         }
         catch (UserException ex)
         {
-            ShowNearTray();
-            ShowError("Không chạy được FDIS-Update", ex.Message);
+            error = ex.Message;
         }
+        if (error is null) return;
+        ShowNearTray();
+        ShowError("Chưa cập nhật được", error);
     }
 
     private void ShowError(string title, string message)

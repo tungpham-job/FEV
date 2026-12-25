@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -15,6 +17,8 @@ public partial class App : Application
     /// <summary>Các tham số chạy thử, để launcher do bộ cài mở lại vẫn dùng đúng thư mục thử.</summary>
     private const string ArgumentsVariable = "FURU_TOOL_LAUNCHER_ARGS";
     private static readonly string[] PathArguments = ["--app-folder", "--source-folder", "--user-file", "--data-folder", "--install-folder"];
+    /// <summary>Launcher vừa được thay: chờ tiến trình cũ có số này thoát rồi mới chạy.</summary>
+    private const string WaitForArgument = "--wait-for";
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(10);
 
     private Mutex? _mutex;
@@ -26,6 +30,7 @@ public partial class App : Application
     private bool _updating;
     private SelfUpdate? _update;
     private string? _installFolder;
+    private string[] _args = [];
     private readonly Dictionary<string, string> _setupEnvironment = [];
     private HotkeyService? _hotkey;
     private TrayIcon? _tray;
@@ -38,6 +43,10 @@ public partial class App : Application
         base.OnStartup(e);
 
         string[] args = [.. e.Args, .. InheritedArguments()];
+        bool isReplaced = WaitForPrevious(ref args);
+        _args = args;
+        // Đọc trước, vì file exe có thể được đổi tên khi cập nhật
+        string exePath = Environment.ProcessPath!;
         string dataFolder = GetPathArgument(args, "--data-folder") ?? Log.Folder;
         bool isTrial = PathArguments.Any(args.Contains);
         Log.Folder = dataFolder;
@@ -73,7 +82,7 @@ public partial class App : Application
         _state = new LauncherState(settings,
             GetPathArgument(args, "--app-folder") ?? settings.AppFolder,
             GetPathArgument(args, "--source-folder") ?? settings.SourceFolder,
-            dataFolder);
+            dataFolder) { ExePath = exePath };
         _window = new LauncherWindow(_state);
         _hotkey = new HotkeyService();
         _tray = new TrayIcon(_window, _state, () => ShowSettings(), Shutdown);
@@ -104,6 +113,15 @@ public partial class App : Application
             (_, _) => Dispatcher.BeginInvoke(() => { if (!PublishDialog.IsPublishing) Shutdown(); }),
             null, Timeout.Infinite, executeOnlyOnce: false);
 
+        if (_state.LauncherExe is not null)
+        {
+            // Launcher nằm trong thư mục ứng dụng: được sao chép cùng các tool, không dùng bộ cài
+            _state.InstallLauncher = () => RestartAsync(exePath);
+            FolderMirror.DeleteOldExe(exePath);
+            if (isReplaced) _tray.Notify($"Launcher đã cập nhật, đang dùng phiên bản {AppInfo.Version}.", warning: false);
+            return;
+        }
+
         if (Installation.IsInstalled && !isTrial) Installation.EnsureRunsAtLogon(Environment.ProcessPath!);
         // Bản chạy từ thư mục build thì cài vào chỗ mặc định; bản chạy thử không được đụng đến chỗ đó
         _installFolder = Installation.IsInstalled ? Installation.Folder
@@ -125,7 +143,7 @@ public partial class App : Application
         // Bản chạy từ thư mục build chỉ cài khi người dùng yêu cầu
         if (!Installation.IsInstalled) return;
 
-        // Định kỳ xem FDIS-Update đã chép bản launcher mới về chưa
+        // Định kỳ xem bản launcher mới đã được chép về chưa
         _updateTimer = new DispatcherTimer { Interval = UpdateInterval };
         _updateTimer.Tick += async (_, _) =>
         {
@@ -166,6 +184,62 @@ public partial class App : Application
         {
             _updating = false;
         }
+    }
+
+    /// <summary>Mở bản launcher vừa được chép về rồi thoát bản này.</summary>
+    /// <returns>False nếu đang mở hộp thoại hoặc không mở được; launcher vẫn chạy tiếp.</returns>
+    private async Task<bool> RestartAsync(string exePath)
+    {
+        // Phần mềm diệt virus có thể chặn file vừa chép trong vài giây để quét
+        for (int left = 10; ; left--)
+        {
+            if (ComponentDispatcher.IsThreadModal || PublishDialog.IsPublishing) return false;
+            if (TryStart(exePath)) break;
+            if (left == 0) return false;
+            await Task.Delay(1000);
+        }
+        Log.Write("Đang mở lại bằng bản launcher mới");
+        Shutdown();
+        return true;
+    }
+
+    private bool TryStart(string exePath)
+    {
+        try
+        {
+            var start = new ProcessStartInfo(exePath, [.. _args, WaitForArgument, Environment.ProcessId.ToString()])
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetDirectoryName(exePath)!,
+            };
+            using Process? process = Process.Start(start);
+            return process is not null;
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException)
+        {
+            Log.Write($"Chưa mở được bản launcher mới: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>Bỏ tham số chờ khỏi danh sách và chờ tiến trình cũ thoát. Trả về true nếu có tham số này.</summary>
+    private static bool WaitForPrevious(ref string[] args)
+    {
+        int index = Array.IndexOf(args, WaitForArgument);
+        if (index < 0) return false;
+        string? id = args.ElementAtOrDefault(index + 1);
+        args = [.. args.Take(index), .. args.Skip(index + 2)];
+        try
+        {
+            if (!int.TryParse(id, out int processId)) return false;
+            using Process previous = Process.GetProcessById(processId);
+            previous.WaitForExit(TimeSpan.FromSeconds(15));
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            // Tiến trình cũ đã thoát
+        }
+        return true;
     }
 
     private static void QuitRunning(string instanceName)

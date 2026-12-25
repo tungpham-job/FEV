@@ -98,6 +98,13 @@ internal static partial class Program
         Check("every double-click type is accepted", types.All(t => Catalog.ResolveToolPath(root, "a." + t) is not null && Catalog.ResolveToolPath(root, "a." + t.ToUpperInvariant()) is not null
             && Catalog.ToolFilter.Contains("*." + t)));
 
+        string?[] badFolders = [null, "", "x", @"\x", "C:x", @"\\?\C:\x", @"\\.\C:\x"];
+        Check("folder paths: any drive or server, full path only", badFolders.All(p => Catalog.CheckFolder(p) is null)
+            && Catalog.CheckFolder(@"E:\") == @"E:\" && Catalog.CheckFolder(@"c:\a\..\図面\") == @"c:\図面" && Catalog.CheckFolder(@"\\srv\share\x") == @"\\srv\share\x"
+            && Catalog.FolderName(@"E:\") == "E:" && Catalog.FolderName(@"C:\図面") == "図面");
+        c = Catalog.Parse(Json("""{"id":"1","name":"f","tabId":"a","path":"E:\\図面","isFolder":true},{"id":"2","name":"no flag","tabId":"a","path":"E:\\図面"},{"id":"3","name":"flag on a file","tabId":"a","path":"x\\y.exe","isFolder":true}"""), root);
+        Check("catalog folder needs the flag and a full path", c.Tools.Single() is { Id: "1", IsFolder: true, FullPath: @"E:\図面" } && c.Warnings.Count == 2);
+
         Check("broken JSON throws", Throws<JsonException>(() => Catalog.Parse("{\"tabs\":[", root)));
         Check("newer schema throws", Throws<InvalidDataException>(() => Catalog.Parse(Json("", schema: 2), root)));
         Check("no tabs throws", Throws<InvalidDataException>(() => Catalog.Parse("""{"schemaVersion":1}""", root)));
@@ -135,6 +142,10 @@ internal static partial class Program
         string? error = ToolRunner.Start(bat);
         for (int i = 0; i < 50 && !File.Exists(result); i++) Thread.Sleep(100);
         Check("bat runs in its own folder", error is null && File.Exists(result));
+        Check("folder is opened as a folder, never as a program next to it", ToolRunner.CreateFolderStartInfo(@"C:\a\b") is { UseShellExecute: true, FileName: @"C:\a\b\" }
+            && ToolRunner.CreateFolderStartInfo(@"E:\").FileName == @"E:\");
+        CatalogTool Folder(string p) => new("f", "f", "", p, IconSource.Builtin, null, null, IsFolder: true);
+        Check("missing folder, or a file in its place, returns an error", ToolRunner.Start(Folder(Path.Combine(folder, "none"))) is not null && ToolRunner.Start(Folder(bat)) is not null);
         Check("missing file returns an error", ToolRunner.Start(Path.Combine(folder, "none.exe")) is not null);
 
         // Shortcut: tham số và thư mục làm việc lấy từ trong shortcut
@@ -222,8 +233,8 @@ internal static partial class Program
         Save(new LauncherWindow(NewState(work, sample)), Path.Combine(output, "sample.png"));
 
         string app = Path.Combine(work, "light");
-        Directory.CreateDirectory(Path.Combine(app, "_launcher"));
-        File.WriteAllText(Path.Combine(app, "_launcher", "catalog.json"), File.ReadAllText(store.CatalogPath)
+        Directory.CreateDirectory(Path.Combine(app, Catalog.LauncherFolder));
+        File.WriteAllText(Path.Combine(app, Catalog.LauncherFolder, "catalog.json"), File.ReadAllText(store.CatalogPath)
             .Replace("\"columns\": 3", "\"columns\": 1").Replace("#1F2937", "#F4E8D3").Replace("\"fontSize\": 14", "\"fontSize\": 18").Replace("\"buttonOpacity\": 1.0", "\"buttonOpacity\": 0.3"));
         Save(new LauncherWindow(NewState(work, app)), Path.Combine(output, "light.png"));
 
@@ -244,12 +255,15 @@ internal static partial class Program
     private static void SettingsTests(string work)
     {
         Check("captured hotkey is created", Hotkey.TryCreate(ModifierKeys.Control | ModifierKeys.Alt, Key.L, out Hotkey? k, out _) && k.ToString() == "Ctrl+Alt+L");
+        Check("known hotkeys name the function they clash with", !Hotkey.TryCreate(ModifierKeys.Control, Key.F, out _, out string? clash) && clash.Contains("Ctrl+F bị trùng với chức năng tìm kiếm")
+            && !Hotkey.TryCreate(ModifierKeys.Windows | ModifierKeys.Shift, Key.S, out _, out clash) && clash.Contains("chụp màn hình")
+            && !Hotkey.TryCreate(ModifierKeys.Control | ModifierKeys.Shift, Key.Left, out _, out _) && Hotkey.TryCreate(ModifierKeys.Control, Key.Space, out _, out _));
         Check("hotkey without Ctrl, Alt or Win is refused", !Hotkey.TryCreate(ModifierKeys.Shift, Key.L, out _, out _));
         Check("unsupported and common keys are refused", !Hotkey.TryCreate(ModifierKeys.Control, Key.Oem3, out _, out _)
             && !Hotkey.TryCreate(ModifierKeys.Control, Key.C, out _, out _) && !Hotkey.TryCreate(ModifierKeys.Alt, Key.F4, out _, out _));
         Key[] all = Enum.GetValues<Key>();
         Check("every accepted hotkey can be read back", all.All(key =>
-            !Hotkey.TryCreate(ModifierKeys.Control | ModifierKeys.Shift, key, out Hotkey? h, out _) || (Hotkey.TryParse(h.ToString(), out Hotkey? back) && back == h)));
+            !Hotkey.TryCreate(ModifierKeys.Control | ModifierKeys.Alt, key, out Hotkey? h, out _) || (Hotkey.TryParse(h.ToString(), out Hotkey? back) && back == h)));
 
         string path = Path.Combine(work, "settings", "user.json");
         UserSettings s = UserSettings.Load(path);
@@ -382,9 +396,18 @@ internal static partial class Program
         tabs.SelectedValue = "dev";
         page.ApplyHotkey(ModifierKeys.Control | ModifierKeys.Alt, Key.L);
         Check("changes apply at once", settings.DefaultTabId == "dev" && settings.Hotkey.ToString() == "Ctrl+Alt+L" && box.Text == "Ctrl+Alt+L");
+        string Color() => ((SolidColorBrush)message.Foreground).Color.ToString();
+        Check("success is green", message.Text == "Đổi thành công. Phím tắt mới là Ctrl+Alt+L." && Color() == "#FF1E7B34");
+        Save(window, Path.Combine(output, "hotkeyok.png"));
+        page.ApplyHotkey(ModifierKeys.Control, Key.F);
+        Check("clash with a known function is red and keeps the old one", Color() == "#FFB3261E" && message.Text.Contains("tìm kiếm") && settings.Hotkey.ToString() == "Ctrl+Alt+L" && box.Text == "Ctrl+Alt+L");
+        Save(window, Path.Combine(output, "hotkeybad.png"));
+        page.OnCurrentHotkeyPressed();
+        Check("pressing the current hotkey is neither", Color() == "#FF5D6873");
+        Check("delete title follows the kind", ConfirmDialog.DeleteTitle(true) == "Xóa folder?" && ConfirmDialog.DeleteTitle(false) == "Xóa tool?");
         free = false;
-        page.ApplyHotkey(ModifierKeys.Control, Key.K);
-        Check("taken hotkey keeps the old one", settings.Hotkey.ToString() == "Ctrl+Alt+L" && box.Text == "Ctrl+Alt+L" && message.Text.Contains("Vẫn giữ Ctrl+Alt+L"));
+        page.ApplyHotkey(ModifierKeys.Control | ModifierKeys.Alt, Key.K);
+        Check("taken hotkey keeps the old one", settings.Hotkey.ToString() == "Ctrl+Alt+L" && box.Text == "Ctrl+Alt+L" && message.Text.Contains("Vẫn giữ Ctrl+Alt+L") && Color() == "#FFB3261E");
         Save(window, Path.Combine(output, "settings.png"));
         Check("drop-down shows the tab name", Texts(tabs).SequenceEqual(["開発"]));
         Check("input and drop-down have the same height", box.ActualHeight == tabs.ActualHeight);
