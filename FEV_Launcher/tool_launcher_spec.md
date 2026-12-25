@@ -259,7 +259,7 @@ Cập nhật gồm 2 bước liền nhau:
 1. Chạy FDIS-Update để đồng bộ file từ thư mục nguồn về `C:\tool`, chờ đến khi xong.
 2. Nếu `C:\tool\FURU_TOOLS\_SysApps\_launcher\update` có phiên bản mới hơn bản đang chạy thì cài bộ cài ở đó.
 
-- **Người dùng yêu cầu** (chọn **Đồng ý** trong Check for Update, hoặc bấm **Chạy FDIS-Update**): xong bước 1 là làm ngay bước 2, dù launcher hay cửa sổ Thiết lập đang mở. Có cửa sổ tiến trình khi cài. Đang mở hộp thoại khác thì chưa cài và báo ở trang Giới thiệu. Bản chạy từ thư mục build cũng cài được theo cách này, vào `%LocalAppData%\Programs\FuruToolLauncher`.
+- **Người dùng yêu cầu** (chọn **Đồng ý** trong Check for Update, hoặc bấm **Chạy FDIS-Update**): xong bước 1 là làm ngay bước 2, dù launcher hay cửa sổ Thiết lập đang mở. Có cửa sổ tiến trình khi cài. Đang mở hộp thoại khác thì chưa cài và báo ở trang Giới thiệu. Bản chạy từ thư mục build cũng cài được theo cách này, vào `C:\tool\FuruToolLauncher`.
 - **FDIS-Update chạy từ nơi khác** (khởi động máy, icon trên màn hình): launcher so phiên bản mỗi 10 giây và tự cài im lặng khi launcher đang ẩn và cửa sổ Thiết lập đã đóng. Chỉ áp dụng cho launcher đã cài bằng bộ cài.
 - Khi cài: chép bộ cài sang `%LocalAppData%\FuruToolLauncher\update`, kiểm tra SHA-256, thoát launcher, cài, rồi tự mở lại và báo ở khay hệ thống. Nếu bộ cài chưa chép xong nên SHA-256 chưa khớp, chờ rồi kiểm tra lại.
 - Bộ cài kiểm tra mọi file đều thay được rồi mới bắt đầu; có file đang bị khóa thì không thay đổi gì.
@@ -268,11 +268,11 @@ Cập nhật gồm 2 bước liền nhau:
 
 Phát hành launcher mới:
 1. Tăng `Version` trong `FuruToolLauncher.csproj` (chỉ số lớn hơn mới được cài).
-2. Trên máy admin, bấm đúp `build_release.bat`. File này thoát launcher đang chạy, gọi `build_setup.bat` để tạo `FuruToolLauncher-Setup.exe` và `version.json` trong `dist\update`, rồi chép vào `_launcher\update` ở thư mục nguồn, `version.json` sau cùng. Không mở được thư mục nguồn thì dừng trước khi build.
+2. Chạy `build_setup.bat` để tạo `FuruToolLauncher-Setup.exe` và `version.json` trong `dist\update`.
 
-Chỉ muốn tạo bộ cài mà chưa phát hành thì chạy `build_setup.bat`.
+3. Trên máy admin, chép `FuruToolLauncher-Setup.exe` vào `_launcher\update` ở thư mục nguồn trước, chép `version.json` sau cùng.
 
-`version.json`: `{ "version": "1.15.2", "file": "FuruToolLauncher-Setup.exe", "sha256": "..." }`
+`version.json`: `{ "version": "1.16.4", "file": "FuruToolLauncher-Setup.exe", "sha256": "..." }`
 
 ## 6. Dữ liệu
 
@@ -350,8 +350,11 @@ Icon của tool cá nhân nằm trong `%AppData%\FuruToolLauncher\icons`. Danh s
 ## 8. Cài đặt
 
 - Tên phát hành (cột 発行元 trong Control Panel): `FurukawaDenki(FEV)`, khai báo ở `AppPublisher` của bộ cài và `Company` của launcher.
+- **Đang thử thay cho bộ cài:** folder `setup` gồm `setup.bat`, `FuruToolLauncher.exe` gộp một file và bộ cài .NET 11 Desktop Runtime. `setup.bat` cài .NET 11 nếu thiếu, chép exe vào `C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher` (phải có cùng file ở thư mục nguồn, nếu không FDIS-Update sẽ xóa), tạo shortcut trong Start Menu và Startup dùng chung của máy. Chạy `build_release.bat` để tạo exe này trong folder `setup` rồi chép lên `_SysApps\FuruToolLauncher` ở thư mục nguồn. Tự cập nhật chưa hỗ trợ cách này.
 - Bộ cài: Inno Setup 7 (`installer\FuruToolLauncher.iss`), giao diện tiếng Nhật hoặc tiếng Anh theo Windows vì Inno Setup không có sẵn tiếng Việt. Ứng dụng đóng gói kèm .NET, máy nhân viên không cần cài runtime.
-- **Cài theo từng người dùng** (`%LocalAppData%\Programs`): IT chạy bộ cài trong tài khoản Windows của nhân viên, không chạy bằng tài khoản quản trị khác.
+- Thư mục cài: `C:\tool\FuruToolLauncher`, giống nhau trên mọi máy để IT đăng ký ngoại lệ diệt virus bằng một đường dẫn. Nằm ngoài `C:\tool\FURU_TOOLS` nên FDIS-Update không xóa. Máy đã cài bản cũ vẫn giữ thư mục cũ khi cài đè hoặc tự cập nhật; muốn chuyển thì gỡ bản cũ trước.
+- Máy có nhiều tài khoản Windows dùng chung thư mục này: người khác đang mở launcher thì chưa cập nhật được, và gỡ ở một tài khoản là gỡ cho cả máy.
+- **Đăng ký chạy cùng Windows theo từng người dùng**: IT chạy bộ cài trong tài khoản Windows của nhân viên, không chạy bằng tài khoản quản trị khác.
   - Lý do: nếu cài vào `Program Files`, mỗi lần tự cập nhật đều cần quyền quản trị, nên nhân viên không tự cập nhật được.
   - Không dùng tác vụ SYSTEM để cập nhật từ `C:\tool`: nếu người dùng ghi được vào đó, họ có thể chạy file tùy ý với quyền cao nhất.
 - Gỡ cài đặt: xóa ứng dụng và mục khởi động, không đụng đến `C:\tool\FURU_TOOLS` và thiết lập cá nhân.

@@ -5,3 +5,5 @@ obj/
 test/run/
 # Created by build_setup.bat
 dist/
+# The .NET installer and the launcher build are too large or made by the build
+setup/*.exe

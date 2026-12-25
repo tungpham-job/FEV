@@ -27,7 +27,9 @@ AppVerName={#AppTitle} {#AppVer}
 AppPublisher=FurukawaDenki(FEV)
 VersionInfoVersion={#AppVer}
 PrivilegesRequired=lowest
-DefaultDirName={localappdata}\Programs\FuruToolLauncher
+; Cùng một đường dẫn trên mọi máy. Không đặt trong C:\tool\FURU_TOOLS vì FDIS-Update xóa file không có ở nguồn.
+; Phải khớp với Installation.DefaultFolder
+DefaultDirName=C:\tool\FuruToolLauncher
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 DisableReadyPage=no
