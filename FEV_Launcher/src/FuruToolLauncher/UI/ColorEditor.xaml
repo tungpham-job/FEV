@@ -1,0 +1,15 @@
+<UserControl x:Class="FuruToolLauncher.UI.ColorEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <WrapPanel x:Name="Swatches" />
+        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+            <TextBox x:Name="HexBox" Width="92" MaxLength="7" AutomationProperties.Name="Mã màu" LostKeyboardFocus="OnHexCommit" KeyDown="OnHexKeyDown" />
+            <Button Content="Chọn màu…" Margin="6,0,0,0" Click="OnPalette" />
+            <Button Margin="6,0,0,0" Padding="8,5" Click="OnEyedropper" ToolTip="Lấy màu trên màn hình" AutomationProperties.Name="Lấy màu trên màn hình">
+                <TextBlock Text="&#xEF3C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" />
+            </Button>
+        </StackPanel>
+        <TextBlock x:Name="ErrorText" Style="{DynamicResource Error}" />
+    </StackPanel>
+</UserControl>

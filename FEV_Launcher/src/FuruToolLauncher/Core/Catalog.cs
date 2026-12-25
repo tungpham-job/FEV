@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace FuruToolLauncher.Core;
@@ -15,6 +14,27 @@ public sealed record Appearance(
     int Columns, int TileWidth, int TileHeight, int FontSize, string BackgroundColor, double BackgroundOpacity, double ButtonOpacity)
 {
     public static readonly Appearance Default = new(3, 200, 48, 14, "#1F2937", 0.85, 1.0);
+
+    /// <summary>Mục thiếu hoặc sai lấy theo <paramref name="fallback"/>; số ngoài giới hạn được kéo về giới hạn.</summary>
+    public static Appearance From(AppearanceDoc? doc, Appearance fallback) => doc is null ? fallback : new Appearance(
+        Math.Clamp(doc.Columns ?? fallback.Columns, 1, 4),
+        Math.Clamp(doc.TileWidth ?? fallback.TileWidth, 120, 320),
+        Math.Clamp(doc.TileHeight ?? fallback.TileHeight, 36, 88),
+        Math.Clamp(doc.FontSize ?? fallback.FontSize, 11, 22),
+        Catalog.IsColor(doc.BackgroundColor) ? doc.BackgroundColor! : fallback.BackgroundColor,
+        Math.Clamp(doc.BackgroundOpacity ?? fallback.BackgroundOpacity, 0.2, 1),
+        Math.Clamp(doc.ButtonOpacity ?? fallback.ButtonOpacity, 0, 1));
+
+    public AppearanceDoc ToDoc() => new()
+    {
+        Columns = Columns,
+        TileWidth = TileWidth,
+        TileHeight = TileHeight,
+        FontSize = FontSize,
+        BackgroundColor = BackgroundColor,
+        BackgroundOpacity = BackgroundOpacity,
+        ButtonOpacity = ButtonOpacity,
+    };
 }
 
 /// <summary>Danh mục tool đã kiểm tra hợp lệ. Mục sai lẻ bị bỏ qua và ghi vào <see cref="Warnings"/>.</summary>
@@ -22,27 +42,29 @@ public sealed partial class Catalog
 {
     public const int SupportedSchema = 1;
 
+    /// <summary>Thư mục riêng của launcher trong thư mục ứng dụng; tool không được nằm ở đây.</summary>
+    public const string LauncherFolder = "_launcher";
+
     private static readonly string[] ToolExtensions = [".exe", ".bat", ".hta"];
 
-    public int Revision { get; private init; }
+    public required CatalogDoc Doc { get; init; }
     public Appearance Appearance { get; private init; } = Appearance.Default;
     public IReadOnlyList<CatalogTab> Tabs { get; private init; } = [];
-    public IReadOnlyList<CatalogTool> Tools { get; private init; } = [];
+    public IReadOnlyList<CatalogTool> Tools { get; init; } = [];
     public IReadOnlyList<string> Warnings { get; private init; } = [];
+    public int Revision => Doc.Revision;
 
-    /// <exception cref="JsonException">Không phải JSON đúng cấu trúc.</exception>
+    /// <exception cref="System.Text.Json.JsonException">Không phải JSON đúng cấu trúc.</exception>
     /// <exception cref="InvalidDataException">JSON đúng nhưng nội dung không dùng được.</exception>
-    public static Catalog Parse(string json, string appFolder)
-    {
-        Dto dto = JsonSerializer.Deserialize<Dto>(json, JsonSerializerOptions.Web)
-            ?? throw new InvalidDataException("Danh mục rỗng.");
-        if (dto.SchemaVersion != SupportedSchema)
-            throw new InvalidDataException($"Phiên bản cấu trúc danh mục {dto.SchemaVersion} không được hỗ trợ.");
+    public static Catalog Parse(string json, string appFolder) => FromDoc(CatalogDoc.Parse(json), appFolder);
 
+    /// <param name="locate">Đổi đường dẫn tương đối thành nơi chứa file; mặc định là thư mục ứng dụng.</param>
+    public static Catalog FromDoc(CatalogDoc doc, string appFolder, Func<string, string?>? locate = null)
+    {
         var warnings = new List<string>();
 
         var tabs = new List<CatalogTab>();
-        foreach (TabDto? tab in (dto.Tabs ?? []).OrderBy(t => t?.Order ?? 0))
+        foreach (TabDoc? tab in (doc.Tabs ?? []).OrderBy(t => t?.Order ?? 0))
         {
             if (string.IsNullOrWhiteSpace(tab?.Id) || string.IsNullOrWhiteSpace(tab.Name) || tabs.Any(t => t.Id == tab.Id))
                 warnings.Add($"Bỏ qua tab thiếu thông tin hoặc trùng ID: {tab?.Id} {tab?.Name}");
@@ -53,7 +75,7 @@ public sealed partial class Catalog
 
         var tools = new List<CatalogTool>();
         var toolIds = new HashSet<string>();
-        foreach (ToolDto? tool in (dto.Tools ?? []).OrderBy(t => t?.Order ?? 0))
+        foreach (ToolDoc? tool in (doc.Tools ?? []).OrderBy(t => t?.Order ?? 0))
         {
             string label = $"{tool?.Id} {tool?.Name}";
             if (string.IsNullOrWhiteSpace(tool?.Id) || string.IsNullOrWhiteSpace(tool.Name))
@@ -65,30 +87,35 @@ public sealed partial class Catalog
             else if (!toolIds.Add(tool.Id))
                 warnings.Add($"Bỏ qua tool trùng ID: {label}");
             else
-                tools.Add(new CatalogTool(tool.Id, tool.Name.Trim(), tool.TabId!, fullPath, ParseSource(tool.IconSource), tool.Icon, tool.IconColor));
+                tools.Add(new CatalogTool(tool.Id, tool.Name.Trim(), tool.TabId!, locate?.Invoke(tool.Path!) ?? fullPath,
+                    ParseSource(tool.IconSource), tool.Icon, tool.IconColor));
         }
 
         return new Catalog
         {
-            Revision = dto.Revision,
-            Appearance = ParseAppearance(dto.Appearance),
+            Doc = doc,
+            Appearance = Appearance.From(doc.Appearance, Appearance.Default),
             Tabs = tabs,
             Tools = tools,
             Warnings = warnings,
         };
     }
 
+    public static bool IsToolFile(string path) => ToolExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Trả về null nếu đường dẫn trỏ ra ngoài thư mục ứng dụng hoặc không phải exe, bat, hta.</summary>
-    public static string? ResolveToolPath(string appFolder, string? relativePath)
+    public static string? ResolveToolPath(string appFolder, string? relativePath) =>
+        ResolveInside(appFolder, relativePath) is { } full && IsToolFile(full) ? full : null;
+
+    /// <summary>Trả về null nếu đường dẫn là chính thư mục gốc hoặc trỏ ra ngoài.</summary>
+    public static string? ResolveInside(string folder, string? relativePath)
     {
         if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath)) return null;
         try
         {
-            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(appFolder)) + Path.DirectorySeparatorChar;
+            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
             string full = Path.GetFullPath(Path.Combine(root, relativePath));
-            return full.StartsWith(root, StringComparison.OrdinalIgnoreCase)
-                && ToolExtensions.Contains(Path.GetExtension(full), StringComparer.OrdinalIgnoreCase)
-                ? full : null;
+            return full.Length > root.Length && full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full : null;
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -107,57 +134,4 @@ public sealed partial class Catalog
         "exe" => IconSource.Exe,
         _ => IconSource.Builtin,
     };
-
-    private static Appearance ParseAppearance(AppearanceDto? dto)
-    {
-        Appearance d = Appearance.Default;
-        if (dto is null) return d;
-        return new Appearance(
-            Math.Clamp(dto.Columns ?? d.Columns, 1, 4),
-            Math.Clamp(dto.TileWidth ?? d.TileWidth, 120, 320),
-            Math.Clamp(dto.TileHeight ?? d.TileHeight, 36, 88),
-            Math.Clamp(dto.FontSize ?? d.FontSize, 11, 22),
-            IsColor(dto.BackgroundColor) ? dto.BackgroundColor! : d.BackgroundColor,
-            Math.Clamp(dto.BackgroundOpacity ?? d.BackgroundOpacity, 0.2, 1),
-            Math.Clamp(dto.ButtonOpacity ?? d.ButtonOpacity, 0, 1));
-    }
-
-    private sealed class Dto
-    {
-        public int SchemaVersion { get; set; }
-        public int Revision { get; set; }
-        public AppearanceDto? Appearance { get; set; }
-        public List<TabDto?>? Tabs { get; set; }
-        public List<ToolDto?>? Tools { get; set; }
-    }
-
-    private sealed class AppearanceDto
-    {
-        public int? Columns { get; set; }
-        public int? TileWidth { get; set; }
-        public int? TileHeight { get; set; }
-        public int? FontSize { get; set; }
-        public string? BackgroundColor { get; set; }
-        public double? BackgroundOpacity { get; set; }
-        public double? ButtonOpacity { get; set; }
-    }
-
-    private sealed class TabDto
-    {
-        public string? Id { get; set; }
-        public string? Name { get; set; }
-        public int Order { get; set; }
-    }
-
-    private sealed class ToolDto
-    {
-        public string? Id { get; set; }
-        public string? Name { get; set; }
-        public string? TabId { get; set; }
-        public string? Path { get; set; }
-        public string? IconSource { get; set; }
-        public string? Icon { get; set; }
-        public string? IconColor { get; set; }
-        public int Order { get; set; }
-    }
 }

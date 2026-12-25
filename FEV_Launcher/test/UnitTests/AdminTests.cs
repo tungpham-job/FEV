@@ -1,0 +1,380 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using FuruToolLauncher.Core;
+using FuruToolLauncher.UI;
+
+/// <summary>Kiểm tra phần quản trị. Mọi thư mục, kể cả thư mục nguồn, đều nằm trong thư mục tạm của lần chạy.</summary>
+internal static class AdminTests
+{
+    private static Action<string, bool> Check = null!;
+
+    public static void Run(string output, string work, string sample, Action<string, bool> check)
+    {
+        Check = check;
+        string root = Path.Combine(work, "admin");
+        string app = Path.Combine(root, "app"), source = Path.Combine(root, "source"), data = Path.Combine(root, "data");
+        CopyTree(sample, app);
+        CopyTree(sample, source);
+
+        PasswordTests();
+        LoginTests(root, app, data);
+        string password = PublishTests(root, app, source, data);
+        ImportTests(root, app, source, data, password);
+        UiTests(output, root, app, source, data, password);
+    }
+
+    private static void CopyTree(string from, string to)
+    {
+        foreach (string file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+        {
+            string target = Path.Combine(to, Path.GetRelativePath(from, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+    }
+
+    private static string NewFile(string path, string content = "x")
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
+        return path;
+    }
+
+    private static string? ErrorOf(Action action)
+    {
+        try { action(); return null; }
+        catch (UserException ex) { return ex.Message; }
+    }
+
+    private static CatalogDoc Read(string folder) => CatalogDoc.Parse(File.ReadAllText(AdminSession.CatalogPath(folder)));
+
+    private static AdminSession Login(string app, string source, string data, string password) =>
+        AdminSession.Login(AdminSession.ReadLoginInfo(source, null, data), password, app, source, data)!;
+
+    private static void PasswordTests()
+    {
+        string password = Guid.NewGuid().ToString();
+        AdminDoc hash = AdminPassword.Create(password);
+        Check("password verifies", AdminPassword.Verify(password, hash) && !AdminPassword.Verify(password + "x", hash));
+        Check("password is not stored", !System.Text.Json.JsonSerializer.Serialize(hash).Contains(password) && hash.Salt != AdminPassword.Create(password).Salt);
+        Check("broken hashes are refused", !AdminPassword.Verify("", new AdminDoc()) && !AdminPassword.Verify("", new AdminDoc { Algorithm = "PBKDF2-SHA256", Iterations = 1, Salt = "", Hash = "" }));
+    }
+
+    private static void LoginTests(string root, string app, string data)
+    {
+        string source = Path.Combine(root, "empty-source");
+        LoginInfo info = AdminSession.ReadLoginInfo(source, null, data);
+        Check("unreachable source without a password: no setup", !info.SourceReachable && !info.NeedsSetup && AdminSession.Login(info, "", app, source, data) is null);
+        Directory.CreateDirectory(source);
+        info = AdminSession.ReadLoginInfo(source, null, data);
+        Check("first use needs setup", info.NeedsSetup);
+        Check("short password is refused", ErrorOf(() => AdminSession.Setup(info, "short", app, source, data)) is not null);
+
+        AdminDoc known = AdminPassword.Create(Guid.NewGuid().ToString());
+        Check("no setup when this PC knows a password", !AdminSession.ReadLoginInfo(source, new CatalogDoc { Admin = known }, data).NeedsSetup);
+
+        NewFile(AdminSession.CatalogPath(source), "{ broken");
+        Check("broken source catalog is not treated as missing", ErrorOf(() => AdminSession.ReadLoginInfo(source, null, data)) is not null);
+    }
+
+    private static string PublishTests(string root, string app, string source, string data)
+    {
+        string password = Guid.NewGuid().ToString();
+        AdminSession s = AdminSession.Setup(AdminSession.ReadLoginInfo(source, null, data), password, app, source, data);
+        int start = Read(source).Revision;
+        Check("setup only changes the password", s.Changes().SequenceEqual(["Đổi mật khẩu admin"]));
+        Check("nothing is published before publishing", Read(source).Admin is null);
+
+        // Thêm tool từ thư mục ngoài
+        string outside = Path.Combine(root, "in", "見積 Tool");
+        string exe = NewFile(Path.Combine(outside, "見積.bat"), "v1");
+        NewFile(Path.Combine(outside, "sub", "data.txt"));
+        ToolImport plan = s.PlanImport(exe, true, null);
+        Check("folder import plan", plan.ToolPath == @"見積 Tool\見積.bat" && plan.Files.Count == 2);
+        var tool = new ToolDoc { Id = "new1", Name = " 見積 ", TabId = "dev", IconSource = "file" };
+        s.SaveTool(tool, plan, [1, 2, 3], ".png");
+        Check("draft does not touch app or source", !Directory.Exists(Path.Combine(source, "見積 Tool")) && !Directory.Exists(Path.Combine(app, "見積 Tool")));
+        Check("preview runs the staged file", s.Preview().Tools.Single(t => t.Id == "new1") is { Name: "見積" } p && File.ReadAllText(p.FullPath) == "v1");
+
+        s.SaveTab(null, "Mới");
+        Check("duplicate tab is refused", ErrorOf(() => s.SaveTab(null, " mới ")) is not null);
+        Check("tab with tools cannot be deleted", !s.CanDeleteTab("dev") && s.CanDeleteTab("empty") && ErrorOf(() => s.DeleteTab("dev")) is not null);
+        s.MoveTool("t2", -1);
+        Check("tool moves inside its tab only", s.Tools.Where(t => t.TabId == "design").Select(t => t.Id).Take(2).SequenceEqual(["t2", "t1"]));
+        Check("changes are listed", s.Changes().Count == 4);
+
+        s.Close();
+        Check("closed session refuses changes", Record(() => s.MoveTab("dev", -1)) is InvalidOperationException);
+        s = AdminSession.Setup(AdminSession.ReadLoginInfo(source, null, data) with { Password = null }, password, app, source, data);
+        Check("draft survives restart", s.Resumed && s.FindTool("new1") is not null && s.StagedFiles().Count == 2);
+
+        // Danh mục mẫu cố ý có tool thiếu file, nên phải bị chặn trước khi ghi danh mục
+        PublishResult result = Publisher.Publish(s);
+        Check("publish stops when a tool has no file", !result.Succeeded && Read(source).Revision == start);
+        foreach (string id in new[] { "t3", "t4", "bad1", "bad2" }) s.DeleteTool(id, deleteFiles: true);
+
+        var steps = new List<int>();
+        result = Publisher.Publish(s, new SyncProgress(steps.Add));
+        Check($"publish succeeds {result.Error}{string.Join(";", result.Warnings)}", result.Succeeded && result.Warnings.Count == 0 && steps.SequenceEqual([1, 2, 3, 4, 5, 6, 7]));
+        CatalogDoc doc = Read(source);
+        string icon = doc.Tools!.Single(t => t!.Id == "new1")!.Icon!;
+        Check("source has the new catalog and files", doc.Revision == start + 1 && doc.PublishedBy!.Contains('\\')
+            && File.ReadAllText(Path.Combine(source, "見積 Tool", "見積.bat")) == "v1" && File.Exists(Path.Combine(source, "見積 Tool", "sub", "data.txt"))
+            && File.Exists(Path.Combine(AdminSession.IconFolder(source), icon)));
+        Check("this PC is updated too", Read(app).Revision == doc.Revision && File.Exists(Path.Combine(app, "見積 Tool", "見積.bat")) && File.Exists(Path.Combine(AdminSession.IconFolder(app), icon)));
+        Check("no lock or temp file remains", !Directory.GetFiles(source, "*", SearchOption.AllDirectories).Any(f => f.Contains("tmp") || f.EndsWith(".lock")));
+        Check("draft is empty after publishing", s.Changes().Count == 0 && s.StagedFiles().Count == 0);
+        Check("catalog keeps readable text", File.ReadAllText(AdminSession.CatalogPath(source)).Contains("見積"));
+
+        LoginInfo info = AdminSession.ReadLoginInfo(source, null, data);
+        Check("login needs the right password", !info.NeedsSetup && AdminSession.Login(info, "wrong", app, source, data) is null);
+
+        // Hai admin cùng sửa
+        AdminSession a = Login(app, source, data, password), b = Login(app, source, Path.Combine(root, "data-b"), password);
+        a.SaveTab("dev", "開発A");
+        b.SaveTab("dev", "開発B");
+        Check("first admin publishes", Publisher.Publish(a).Succeeded);
+        result = Publisher.Publish(b);
+        Check("second admin gets a conflict", result.Conflict && Read(source).Tabs!.Any(t => t!.Name == "開発A") && b.Changes().Count == 1);
+        b.Discard();
+        Check("discard loads the new catalog", b.Tabs.Any(t => t.Name == "開発A") && b.Changes().Count == 0);
+
+        using (new FileStream(Path.Combine(source, "_launcher", "publish.lock"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+        {
+            b.SaveTab("dev", "開発");
+            Check("publishing at the same time is refused", Publisher.Publish(b).Error!.Contains("Admin khác đang phát hành"));
+        }
+        File.Delete(Path.Combine(source, "_launcher", "publish.lock"));
+        Check("and works afterwards", Publisher.Publish(b).Succeeded);
+
+        // Thay file: bản cũ được sao lưu
+        a = Login(app, source, data, password);
+        ToolDoc current = a.FindTool("new1")!;
+        exe = NewFile(Path.Combine(root, "in2", "見積.bat"), "v2");
+        plan = a.PlanImport(exe, false, current);
+        Check("replacement keeps the tool folder", plan.ToolPath == @"見積 Tool\見積.bat" && plan.Files.Count == 1);
+        a.SaveTool(current, plan, null);
+        Check("same name replacement is a change", a.Changes().SequenceEqual(["Thay file của tool: 見積"]));
+        using (new FileStream(Path.Combine(app, "見積 Tool", "見積.bat"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            result = Publisher.Publish(a);
+            Check("running tool on this PC is only a warning", result.Succeeded && result.Warnings.Count == 1 && File.ReadAllText(Path.Combine(source, "見積 Tool", "見積.bat")) == "v2");
+        }
+        Check("old file is archived", Directory.GetFiles(Path.Combine(data, "archive"), "見積.bat", SearchOption.AllDirectories).Any(f => File.ReadAllText(f) == "v1"));
+
+        // Xóa: file đi kèm và icon bị xóa ở nguồn, tool khác không bị ảnh hưởng
+        Check("own folder is the delete target", a.DeleteTarget(a.FindTool("new1")!) == new PendingDelete("見積 Tool", true));
+        Check("shared file is never a delete target", a.DeleteTarget(a.FindTool("t1")!) is null);
+        a.DeleteTool("t2", deleteFiles: false);
+        a.DeleteTool("new1", deleteFiles: true);
+        Check("delete waits for publishing", Directory.Exists(Path.Combine(source, "見積 Tool")));
+        result = Publisher.Publish(a);
+        Check("files are deleted when asked, kept otherwise", result.Succeeded && !Directory.Exists(Path.Combine(source, "見積 Tool"))
+            && !File.Exists(Path.Combine(AdminSession.IconFolder(source), icon)) && File.Exists(Path.Combine(source, "SampleHta", "sample.hta"))
+            && File.Exists(Path.Combine(source, "SampleBat", "data.txt")));
+        Check("deleted files are archived", Directory.GetFiles(Path.Combine(data, "archive"), "data.txt", SearchOption.AllDirectories).Length > 0);
+
+        // Gỡ kèm file rồi đăng ký lại chính file đó: không được xóa
+        a.SaveTool(new ToolDoc { Id = "again", Name = "HTA", TabId = "dev" }, a.PlanImport(Path.Combine(app, "SampleHta", "sample.hta"), true, null), null);
+        Publisher.Publish(a);
+        a.DeleteTool("again", deleteFiles: true);
+        a.SaveTool(new ToolDoc { Id = "again2", Name = "HTA", TabId = "dev" }, a.PlanImport(Path.Combine(app, "SampleHta", "sample.hta"), true, null), null);
+        Check("re-registered file is not deleted", Publisher.Publish(a).Succeeded && File.Exists(Path.Combine(source, "SampleHta", "sample.hta")));
+
+        string moved = source + "-off";
+        Directory.Move(source, moved);
+        a.SaveTab("dev", "offline");
+        result = Publisher.Publish(a);
+        Check("unreachable source keeps the draft", !result.Succeeded && !Directory.Exists(source) && a.Changes().Count == 1);
+        Directory.Move(moved, source);
+        a.Discard();
+        return password;
+    }
+
+    private sealed class SyncProgress(Action<int> report) : IProgress<int>
+    {
+        public void Report(int value) => report(value);
+    }
+
+    private static Exception? Record(Action action)
+    {
+        try { action(); return null; }
+        catch (Exception ex) { return ex; }
+    }
+
+    private static void ImportTests(string root, string app, string source, string data, string password)
+    {
+        AdminSession s = Login(app, source, data, password);
+        ToolImport plan = s.PlanImport(Path.Combine(app, "SampleBat", "sample.bat"), true, null);
+        Check("existing tool is registered in place", plan.CopyFrom is null && plan.ToolPath == @"SampleBat\sample.bat");
+        string local = NewFile(Path.Combine(app, "LocalOnly", "a.bat"));
+        NewFile(Path.Combine(app, "LocalOnly", "b.txt"));
+        plan = s.PlanImport(local, true, null);
+        Check("tool only on this PC is copied to the same place", plan.CopyFrom is not null && plan.ToolPath == @"LocalOnly\a.bat" && plan.Files.Count == 2);
+        plan = s.PlanImport(NewFile(Path.Combine(root, "in3", "SampleBat", "other.bat")), true, null);
+        Check("folder name clash gets a new name", plan.TargetFolder == "SampleBat_2");
+        Check("wrong type is refused", ErrorOf(() => s.PlanImport(NewFile(Path.Combine(root, "in3", "x.txt")), true, null)) is not null);
+        Check("launcher folder is refused", ErrorOf(() => s.PlanImport(NewFile(Path.Combine(app, "_launcher", "x.bat")), true, null)) is not null);
+
+        string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Check("shared folders are never copied whole", new[]
+        {
+            @"C:\x.bat", @"C:\Users\x.bat", Path.Combine(profile, "x.bat"), Path.Combine(profile, "Downloads", "x.bat"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "x.bat"), @"C:\Windows\System32\x.exe",
+        }.All(f => !ToolImport.CanCopyFolder(f)) && ToolImport.CanCopyFolder(Path.Combine(profile, "Downloads", "Tool", "x.bat")));
+        Check("app folder itself is never copied whole", !ToolImport.CanCopyFolder(Path.Combine(app, "x.bat"), app, source));
+
+        // Lỗi khi chép không được làm mất bản nháp trước đó
+        string file = NewFile(Path.Combine(root, "in4", "Swap", "t.bat"), "ok");
+        s.SaveTool(new ToolDoc { Id = "swap", Name = "swap", TabId = "dev" }, s.PlanImport(file, true, null), null);
+        ToolImport broken = s.PlanImport(file, true, s.FindTool("swap")) with { Files = ["t.bat", "missing.txt"] };
+        Check("failed copy keeps the earlier draft", Record(() => s.SaveTool(s.FindTool("swap")!, broken, null)) is IOException
+            && File.ReadAllText(Path.Combine(s.StagedFolder, "Swap", "t.bat")) == "ok");
+        s.DeleteTool("swap", deleteFiles: true);
+        Check("removing a new tool cleans the draft", s.StagedFiles().Count == 0 && !Directory.Exists(Path.Combine(s.StagedFolder, "Swap")) && s.Changes().Count == 0);
+        s.Discard();
+        Directory.Delete(Path.Combine(app, "LocalOnly"), recursive: true);
+        File.Delete(Path.Combine(app, "_launcher", "x.bat"));
+    }
+
+    /// <summary>Chạy hàm bất đồng bộ trên luồng giao diện cho đến khi xong.</summary>
+    private static void Wait(Func<Task> action)
+    {
+        var frame = new DispatcherFrame();
+        Task task = null!;
+        Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
+        {
+            try { await (task = action()); }
+            catch { /* xem lại ở dưới */ }
+            finally { frame.Continue = false; }
+        });
+        Dispatcher.PushFrame(frame);
+        task.GetAwaiter().GetResult();
+    }
+
+    private static T Find<T>(FrameworkElement root, string name) where T : class => (T)root.FindName(name);
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+    private static void UiTests(string output, string root, string app, string source, string data, string password)
+    {
+        UserSettings settings = UserSettings.Load(Path.Combine(root, "user.json"));
+        var state = new LauncherState(settings, app, source, data);
+        var launcher = new LauncherWindow(state);
+        var window = new SettingsWindow(state, _ => true) { ShowActivated = false, Opacity = 0 };
+        window.Show();
+        ListBox nav = Find<ListBox>(window, "Nav");
+        Check("staff sees no admin pages", nav.Items.Count == 3 && Find<Border>(window, "Footer").Visibility == Visibility.Collapsed);
+
+        // Giao diện riêng
+        window.Navigate(SettingsPage.Appearance);
+        var look = (AppearancePage)window.CurrentPage!;
+        Find<Slider>(look, "WidthSlider").Value = 160;
+        Find<ColorEditor>(look, "BackgroundEditor").Choose("#E9EDF0");
+        Check("own look applies at once", ((LauncherView)launcher.DataContext).ContentWidth == 3 * 160 + 16 && state.Look.BackgroundColor == "#E9EDF0");
+        Find<TextBox>(Find<ColorEditor>(look, "BackgroundEditor"), "HexBox").Text = "zzz";
+        Find<ColorEditor>(look, "BackgroundEditor").CommitHex();
+        Check("bad colour code is refused", state.Look.BackgroundColor == "#E9EDF0" && Find<TextBlock>(Find<ColorEditor>(look, "BackgroundEditor"), "ErrorText").Text.Length > 0);
+        state.FlushSave();
+        Check("own look survives restart", UserSettings.Load(Path.Combine(root, "user.json")).Appearance!.TileWidth == 160);
+        Program.Save(window, Path.Combine(output, "look.png"));
+        window.Show();
+        Click(Find<Button>(look, "ResetButton"));
+        Check("reset returns to the company look", settings.Appearance is null && state.Look.TileWidth == 200 && !Find<Button>(look, "ResetButton").IsEnabled);
+
+        // Đăng nhập
+        window.Navigate(SettingsPage.About);
+        Wait(async () => await Task.Delay(300));
+        Program.Save(window, Path.Combine(output, "about.png"));
+        window.Show();
+        LoginInfo info = null!;
+        Wait(async () => info = await state.ReadLoginInfoAsync());
+        bool wrong = true;
+        Wait(async () => wrong = await state.LoginAsync(info, "wrong"));
+        Check("wrong password", !wrong && !state.IsAdmin);
+        Wait(async () => await state.LoginAsync(info, password));
+        Check("login opens the admin pages", state.IsAdmin && nav.Items.Count == 6 && window.CurrentPage is ToolsPage);
+        Check("launcher shows the draft", ((LauncherView)launcher.DataContext).PreviewNote == Visibility.Visible);
+
+        // Thêm tool qua hộp thoại
+        string exe = Path.Combine(root, "in5", "CharMap", "charmap.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+        File.Copy(Path.Combine(Environment.SystemDirectory, "charmap.exe"), exe);
+        var dialog = new ToolDialog(state, null);
+        Wait(async () => await dialog.SaveAsync());
+        Check("dialog needs a file", Find<TextBlock>(dialog, "ErrorText").Text.Contains("chọn file tool"));
+        Wait(() => dialog.SetFileAsync(exe));
+        Check("exe defaults: name from file, icon from exe", Find<TextBox>(dialog, "NameBox").Text == "charmap" && Find<RadioButton>(dialog, "ExeMode").IsChecked == true
+            && Find<ContentControl>(dialog, "IconPreview").Content is Image);
+        Find<TextBox>(dialog, "NameBox").Text = "文字コード表";
+        bool saved = false;
+        Wait(async () => saved = await dialog.SaveAsync());
+        state.NotifyChanged();
+        ToolDoc added = state.Session!.Tools.Single(t => t.Name == "文字コード表");
+        Check("dialog saves tool and icon to the draft", saved && added.IconSource == "exe" && File.Exists(Path.Combine(state.Session.StagedIconFolder, added.Icon!)));
+        Program.Save(new ToolDialog(state, added), Path.Combine(output, "tooldialog.png"));
+
+        dialog = new ToolDialog(state, added);
+        string bad = NewFile(Path.Combine(root, "in5", "bad.png"), "not a png");
+        dialog.SetIconFile(bad);
+        Check("broken icon file is refused", Find<TextBlock>(dialog, "ErrorText").Text.Length > 0);
+        Find<RadioButton>(dialog, "BuiltinMode").IsChecked = true;
+        Wait(async () => saved = await dialog.SaveAsync());
+        state.NotifyChanged();
+        added = state.Session.FindTool(added.Id!)!;
+        Check("edit switches to a built-in icon and cleans up", saved && added.IconSource == "builtin" && added.Icon == IconLibrary.FallbackId
+            && Directory.GetFiles(state.Session.StagedIconFolder).Length == 0 && state.Session.StagedFiles().Count == 1);
+
+        Program.Save(window, Path.Combine(output, "tools.png"));
+        window.Show();
+        Program.Save(launcher, Path.Combine(output, "preview.png"));
+
+        window.Navigate(SettingsPage.Tabs);
+        Program.Save(window, Path.Combine(output, "tabs.png"));
+        window.Show();
+        window.Navigate(SettingsPage.System);
+        Program.Save(window, Path.Combine(output, "system.png"));
+        window.Show();
+
+        window.Navigate(SettingsPage.Appearance);
+        Find<Slider>((AppearancePage)window.CurrentPage!, "FontSlider").Value = 18;
+        Check("admin edits the company look, not the own one", settings.Appearance is null && state.Session.Changes().Contains("Đổi giao diện mặc định toàn công ty"));
+
+        // Popup icon
+        var picker = new IconPicker(state.Look, "Tên tool", "hop-3d", "#8A5A44");
+        Find<TextBox>(picker, "SearchBox").Text = "DIEN";
+        picker.Select("tu-dien");
+        Find<ColorEditor>(picker, "ColorEditor").Choose("#B0622B");
+        Check("icon picker returns icon and colour", picker.IconId == "tu-dien" && picker.IconColor == "#B0622B" && IconPicker.Plain("Tủ Điện") == "tu dien");
+        Program.Save(picker, Path.Combine(output, "iconsearch.png"));
+        Find<TextBox>(picker, "SearchBox").Text = "";
+        Program.Save(picker, Path.Combine(output, "icons.png"));
+
+        // Phát hành qua hộp thoại
+        state.FlushSave();
+        int before = Read(source).Revision;
+        var publish = new PublishDialog(state.Session) { ShowActivated = false, Opacity = 0 };
+        publish.Show();
+        Wait(async () => { for (int i = 0; i < 100 && !Find<Button>(publish, "CloseButton").IsEnabled; i++) await Task.Delay(50); });
+        Check("publish dialog succeeds: " + Find<TextBlock>(publish, "ResultText").Text, Read(source).Revision == before + 1 && Find<TextBlock>(publish, "Heading").Text == "Đã phát hành");
+        Program.Save(publish, Path.Combine(output, "publish.png"));
+        Program.Save(new ConfirmDialog("Xóa tool?", "文字コード表 sẽ bị gỡ khỏi danh mục khi bạn phát hành.", "Xóa khỏi nháp", true, "Xóa cả thư mục CharMap (1 file)", true), Path.Combine(output, "confirm.png"));
+
+        state.Logout();
+        Check("logout hides the admin pages", nav.Items.Count == 3 && !state.IsAdmin && state.Look.FontSize == 18);
+        Check("folder without a catalog is refused", ErrorOf(() => state.ChangeAppFolder(root)) is not null && state.Store.AppFolder == app);
+
+        var fresh = new LauncherState(UserSettings.Load(Path.Combine(root, "u2.json")), Path.Combine(root, "none"), Path.Combine(root, "fresh"), Path.Combine(root, "d2"));
+        Directory.CreateDirectory(fresh.SourceFolder);
+        var setup = new SettingsWindow(fresh, _ => true) { ShowActivated = false, Opacity = 0 };
+        setup.Navigate(SettingsPage.About);
+        setup.Show();
+        Wait(async () => await Task.Delay(400));
+        Program.Save(setup, Path.Combine(output, "setup.png"));
+        Check("first use shows the setup form", Find<TextBlock>((FrameworkElement)setup.CurrentPage!, "Heading").Text == "Tạo mật khẩu admin");
+        window.Close();
+        setup.Close();
+    }
+}

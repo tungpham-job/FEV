@@ -7,9 +7,10 @@ public static class Log
 {
     private const long MaxBytes = 1024 * 1024;
     private static readonly object Gate = new();
-    public static readonly string Folder = Path.Combine(
+    /// <summary>Kiểm tra tự động đổi sang thư mục khác để không ghi lẫn vào log thật.</summary>
+    public static string Folder { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FuruToolLauncher");
-    private static readonly string FilePath = Path.Combine(Folder, "log.txt");
+    private static string FilePath => Path.Combine(Folder, "log.txt");
 
     public static void Write(string message, Exception? ex = null)
     {

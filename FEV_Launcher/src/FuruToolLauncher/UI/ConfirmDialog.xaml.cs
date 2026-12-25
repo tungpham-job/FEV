@@ -1,0 +1,62 @@
+using System.IO;
+using System.Windows;
+using FuruToolLauncher.Core;
+
+namespace FuruToolLauncher.UI;
+
+/// <summary>Hộp thoại nhỏ: hỏi xác nhận, có thể kèm một ô chọn, hoặc nhập tên tab.</summary>
+public partial class ConfirmDialog : Window
+{
+    private Action<string>? _saveName;
+
+    public ConfirmDialog(string title, string body, string okLabel, bool danger, string? option = null, bool optionChecked = false)
+    {
+        InitializeComponent();
+        Heading.Text = title;
+        Body.Text = body;
+        OkButton.Content = okLabel;
+        OkButton.Style = (Style)FindResource(danger ? "Danger" : "Primary");
+        // Việc không hoàn lại được thì Enter không kích hoạt ngay
+        if (danger) CancelButton.Focus();
+        else OkButton.IsDefault = true;
+        Option.Content = option;
+        Option.IsChecked = option is not null && optionChecked;
+        Option.Visibility = option is null ? Visibility.Collapsed : Visibility.Visible;
+        NameForm.Visibility = Visibility.Collapsed;
+    }
+
+    public static bool Ask(Window owner, string title, string body, string okLabel, bool danger = false) =>
+        new ConfirmDialog(title, body, okLabel, danger) { Owner = owner }.ShowDialog() == true;
+
+    public static (bool Ok, bool OptionChecked) AskWithOption(Window owner, string title, string body, string okLabel, string? option, bool optionChecked)
+    {
+        var dialog = new ConfirmDialog(title, body, okLabel, danger: true, option, optionChecked) { Owner = owner };
+        bool ok = dialog.ShowDialog() == true;
+        return (ok, ok && dialog.Option.IsChecked == true);
+    }
+
+    /// <param name="save">Lưu tên; lỗi <see cref="UserException"/> được hiện ngay trong hộp thoại.</param>
+    public static bool EditTabName(Window owner, string title, string name, Action<string> save)
+    {
+        var dialog = new ConfirmDialog(title, "", "Lưu vào nháp", danger: false) { Owner = owner, _saveName = save };
+        dialog.BodyScroll.Visibility = Visibility.Collapsed;
+        dialog.NameForm.Visibility = Visibility.Visible;
+        dialog.NameBox.Text = name;
+        dialog.NameBox.SelectAll();
+        dialog.NameBox.Focus();
+        return dialog.ShowDialog() == true;
+    }
+
+    private void OnOk(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _saveName?.Invoke(NameBox.Text);
+            DialogResult = true;
+        }
+        catch (Exception ex) when (ex is UserException or IOException or UnauthorizedAccessException)
+        {
+            ErrorText.Text = ex.Message;
+        }
+    }
+}

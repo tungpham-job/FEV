@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -33,13 +34,18 @@ internal static class Program
         string work = Path.Combine(output, "work");
         if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
         Directory.CreateDirectory(work);
+        Log.Folder = Path.Combine(work, "log");
 
         HotkeyTests();
+        SettingsTests(work);
         CatalogTests();
         StoreTests(work);
         RunnerTests(work);
         IconTests();
         RenderTests(output, work);
+        FavoriteTests(output, work);
+        SettingsWindowTests(output, work);
+        AdminTests.Run(output, work, FindSample(), Check);
 
         Console.WriteLine(_failed == 0 ? "ALL PASS" : $"{_failed} FAILED");
         return _failed == 0 ? 0 : 1;
@@ -132,15 +138,152 @@ internal static class Program
         Check("sample catalog skips the two bad tools", store.Current!.Tools.Count == 9);
         Check("sample icon ids exist", store.Current.Tools.Where(t => t.IconSource == IconSource.Builtin).All(t => IconLibrary.Get(t.Icon).Id == t.Icon));
 
-        Save(new LauncherWindow(store), Path.Combine(output, "sample.png"));
+        Save(new LauncherWindow(NewState(work, sample)), Path.Combine(output, "sample.png"));
 
         string app = Path.Combine(work, "light");
         Directory.CreateDirectory(Path.Combine(app, "_launcher"));
         File.WriteAllText(Path.Combine(app, "_launcher", "catalog.json"), File.ReadAllText(store.CatalogPath)
             .Replace("\"columns\": 3", "\"columns\": 1").Replace("#1F2937", "#F4E8D3").Replace("\"fontSize\": 14", "\"fontSize\": 18").Replace("\"buttonOpacity\": 1.0", "\"buttonOpacity\": 0.3"));
-        Save(new LauncherWindow(new CatalogStore(app, Path.Combine(work, "cache"))), Path.Combine(output, "light.png"));
+        Save(new LauncherWindow(NewState(work, app)), Path.Combine(output, "light.png"));
 
-        Save(new LauncherWindow(new CatalogStore(Path.Combine(work, "nothing"), Path.Combine(work, "cache"))), Path.Combine(output, "nocatalog.png"));
+        Save(new LauncherWindow(NewState(work, Path.Combine(work, "nothing"))), Path.Combine(output, "nocatalog.png"));
+    }
+
+    private static LauncherState NewState(string work, string app, UserSettings? settings = null, string? source = null) =>
+        new(settings ?? NewSettings(work), app, source ?? Path.Combine(work, "no-source"), Path.Combine(work, "cache"));
+
+    private static UserSettings NewSettings(string work) => UserSettings.Load(Path.Combine(work, Guid.NewGuid() + ".json"));
+
+    private static void SettingsTests(string work)
+    {
+        Check("captured hotkey is created", Hotkey.TryCreate(ModifierKeys.Control | ModifierKeys.Alt, Key.L, out Hotkey? k, out _) && k.ToString() == "Ctrl+Alt+L");
+        Check("hotkey without Ctrl, Alt or Win is refused", !Hotkey.TryCreate(ModifierKeys.Shift, Key.L, out _, out _));
+        Check("unsupported and common keys are refused", !Hotkey.TryCreate(ModifierKeys.Control, Key.Oem3, out _, out _)
+            && !Hotkey.TryCreate(ModifierKeys.Control, Key.C, out _, out _) && !Hotkey.TryCreate(ModifierKeys.Alt, Key.F4, out _, out _));
+        Key[] all = Enum.GetValues<Key>();
+        Check("every accepted hotkey can be read back", all.All(key =>
+            !Hotkey.TryCreate(ModifierKeys.Control | ModifierKeys.Shift, key, out Hotkey? h, out _) || (Hotkey.TryParse(h.ToString(), out Hotkey? back) && back == h)));
+
+        string path = Path.Combine(work, "settings", "user.json");
+        UserSettings s = UserSettings.Load(path);
+        Check("defaults without a file", s.Hotkey == Hotkey.Default && s.DefaultTabId is null && s.Favorites.Count == 0 && !File.Exists(path));
+        s.Hotkey = k!;
+        s.DefaultTabId = "dev";
+        s.ToggleFavorite("b"); s.ToggleFavorite("a"); s.ToggleFavorite("c"); s.ToggleFavorite("a");
+        Check("save creates the folder", s.Save());
+        s = UserSettings.Load(path);
+        Check("settings survive restart", s.Hotkey == k && s.DefaultTabId == "dev" && string.Join(",", s.Favorites) == "b,c");
+
+        File.WriteAllText(path, """{"Hotkey":"nope","appearance":{"columns":2},"appFolder":"D:\\x","favorites":["a","a",null]}""");
+        s = UserSettings.Load(path);
+        Check("bad values fall back one by one", s.Hotkey == Hotkey.Default && s.AppFolder == @"D:\x" && s.Favorites.Count == 1);
+        s.Save();
+        using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path)))
+            Check("unknown settings are kept, no duplicate names", doc.RootElement.GetProperty("appearance").GetProperty("columns").GetInt32() == 2
+                && doc.RootElement.GetProperty("appFolder").GetString() == @"D:\x"
+                && doc.RootElement.EnumerateObject().Count(e => e.Name.Equals("hotkey", StringComparison.OrdinalIgnoreCase)) == 1);
+
+        foreach (string broken in new[] { "{ half", "[1]", "null", """{"favorites":"x"}""" })
+        {
+            File.WriteAllText(path, broken);
+            s = UserSettings.Load(path);
+            Check($"broken file is kept as .bad: {broken}", s.Favorites.Count == 0 && File.ReadAllText(path + ".bad") == broken && s.Save());
+        }
+
+        File.WriteAllText(path, """{"favorites":["keep"]}""");
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) s = UserSettings.Load(path);
+        Check("a file that could not be read is not overwritten", !s.Save() && File.ReadAllText(path).Contains("keep"));
+
+        using var one = new HotkeyService();
+        using var two = new HotkeyService();
+        const ModifierKeys mods = ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift;
+        Hotkey f9 = new(mods, Key.F9), f10 = new(mods, Key.F10), f11 = new(mods, Key.F11);
+        Check("hotkeys register", one.Register(f9) && two.Register(f10));
+        Check("taken hotkey is refused", !one.Register(f10));
+        Check("and the old one is still held", !two.Register(f9));
+        Check("change releases the old hotkey", one.Register(f11) && one.Register(f11) && two.Register(f9) && one.Register(f10));
+    }
+
+    private static void Click(FrameworkElement root, Func<Button, bool> match) =>
+        Descendants(root).OfType<Button>().First(match).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject node)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(node, i);
+            yield return child;
+            foreach (DependencyObject d in Descendants(child)) yield return d;
+        }
+    }
+
+    private static void FavoriteTests(string output, string work)
+    {
+        string sample = FindSample();
+        UserSettings settings = NewSettings(work);
+        settings.DefaultTabId = "dev";
+        var window = new LauncherWindow(NewState(work, sample, settings));
+        LauncherView View() => (LauncherView)window.DataContext;
+        Check("default tab is opened, star tab comes first", View().Tabs.Single(t => t.IsSelected).Id == "dev" && View().Tabs[0].Name == "★");
+
+        Save(window, Path.Combine(output, "dev.png"));
+        window.Show();
+        window.UpdateLayout();
+        var root = (FrameworkElement)window.Content;
+        Button tile = Descendants(root).OfType<Button>().First(b => b.DataContext is ToolItemView { Tool.Id: "t9" });
+        ContextMenu menu = tile.ContextMenu!;
+        menu.PlacementTarget = tile;
+        menu.IsOpen = true;
+        menu.UpdateLayout();
+        window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        MenuItem pin = menu.Items.OfType<MenuItem>().Single(m => ((string)m.Header).Contains("yêu thích"));
+        Check("staff menu has no admin items", menu.Items.OfType<FrameworkElement>().Count(i => i.Visibility == Visibility.Visible) == 2);
+        Check("context menu offers to pin", (string)pin.Header == "Ghim vào yêu thích");
+        pin.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.IsOpen = false;
+        Check("pin is saved and the menu text changes", settings.IsFavorite("t9") && View().Tools.Single(t => t.Tool.Id == "t9").PinText == "Bỏ ghim khỏi yêu thích");
+
+        settings.ToggleFavorite("gone");
+        settings.ToggleFavorite("t1");
+        window.UpdateLayout();
+        Click(root, b => b.DataContext is TabItemView { Id: LauncherView.FavoritesTabId });
+        Check("star tab keeps pin order and hides deleted tools", string.Join(",", View().Tools.Select(t => t.Tool.Id)) == "t9,t1");
+        Save(window, Path.Combine(output, "favorites.png"));
+
+        bool requested = false;
+        window.SettingsRequested += () => requested = true;
+        Click(root, b => (string?)b.ToolTip == "Thiết lập");
+        Check("gear asks for settings", requested);
+
+        settings.DefaultTabId = "deleted-tab";
+        Check("deleted default tab falls back to the first tab", ((LauncherView)new LauncherWindow(NewState(work, sample, settings)).DataContext).Tabs.Single(t => t.IsSelected).Id == "design");
+        settings.DefaultTabId = LauncherView.FavoritesTabId;
+        Check("star tab can be the default", ((LauncherView)new LauncherWindow(NewState(work, sample, settings)).DataContext).Tabs[0].IsSelected);
+        UserSettings empty = NewSettings(work);
+        empty.DefaultTabId = LauncherView.FavoritesTabId;
+        Check("empty star tab explains how to pin", ((LauncherView)new LauncherWindow(NewState(work, sample, empty)).DataContext).Message!.Contains("Bấm phải"));
+    }
+
+    private static void SettingsWindowTests(string output, string work)
+    {
+        UserSettings settings = NewSettings(work);
+        LauncherState state = NewState(work, FindSample(), settings);
+        state.Store.Refresh();
+        bool free = true;
+        var window = new SettingsWindow(state, _ => free);
+        var page = (PersonalPage)window.CurrentPage!;
+        var tabs = (ComboBox)page.FindName("TabBox");
+        var box = (TextBox)page.FindName("HotkeyBox");
+        var message = (TextBlock)page.FindName("HotkeyMessage");
+        Check("settings list the star tab and all tabs", tabs.Items.Count == 4 && (string)tabs.SelectedValue == "design" && settings.DefaultTabId is null);
+        tabs.SelectedValue = "dev";
+        page.ApplyHotkey(ModifierKeys.Control | ModifierKeys.Alt, Key.L);
+        Check("changes apply at once", settings.DefaultTabId == "dev" && settings.Hotkey.ToString() == "Ctrl+Alt+L" && box.Text == "Ctrl+Alt+L");
+        free = false;
+        page.ApplyHotkey(ModifierKeys.Control, Key.K);
+        Check("taken hotkey keeps the old one", settings.Hotkey.ToString() == "Ctrl+Alt+L" && box.Text == "Ctrl+Alt+L" && message.Text.Contains("Vẫn giữ Ctrl+Alt+L"));
+        Save(window, Path.Combine(output, "settings.png"));
+        Check("settings open without a catalog", new SettingsWindow(NewState(work, Path.Combine(work, "nothing")), _ => true).CurrentPage is PersonalPage);
     }
 
     private static string FindSample()
@@ -150,7 +293,7 @@ internal static class Program
         throw new DirectoryNotFoundException("_SysApps");
     }
 
-    private static void Save(LauncherWindow window, string path)
+    internal static void Save(Window window, string path)
     {
         var root = (FrameworkElement)window.Content;
         // Hiện thật nhưng vô hình và không lấy focus, để WPF dàn trang giống khi chạy

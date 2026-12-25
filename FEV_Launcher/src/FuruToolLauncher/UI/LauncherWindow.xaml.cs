@@ -18,7 +18,7 @@ public partial class LauncherWindow : Window
     private const double PanelPadding = 10;
     private const double MaxToolAreaHeight = 440;
 
-    private readonly CatalogStore _store;
+    private readonly LauncherState _state;
     private readonly DispatcherTimer _watch;
     private readonly IntPtr _handle;
     private Forms.Screen _screen = Forms.Screen.PrimaryScreen!;
@@ -26,9 +26,10 @@ public partial class LauncherWindow : Window
     private string? _selectedTabId;
     private bool _dialogOpen;
 
-    public LauncherWindow(CatalogStore store)
+    public LauncherWindow(LauncherState state)
     {
-        _store = store;
+        _state = state;
+        _selectedTabId = state.Settings.DefaultTabId;
         InitializeComponent();
         _handle = new WindowInteropHelper(this).EnsureHandle();
 
@@ -36,7 +37,7 @@ public partial class LauncherWindow : Window
         int style = NativeMethods.GetWindowLong(_handle, NativeMethods.GWL_EXSTYLE);
         NativeMethods.SetWindowLong(_handle, NativeMethods.GWL_EXSTYLE, style | NativeMethods.WS_EX_TOOLWINDOW);
 
-        Deactivated += (_, _) => { if (!_dialogOpen) Hide(); };
+        Deactivated += (_, _) => { if (!_dialogOpen && !KeepOpen) Hide(); };
         // Đợi Windows đổi xong kích thước cửa sổ rồi mới đặt lại vị trí
         SizeChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (IsVisible) MoveToCorner(); });
         IsVisibleChanged += (_, _) => { if (!IsVisible) _hiddenAt = Environment.TickCount64; };
@@ -48,14 +49,22 @@ public partial class LauncherWindow : Window
             Hide();
         };
 
-        _store.Refresh();
+        _state.Store.Refresh();
         UpdateView();
+        _state.Changed += UpdateView;
 
         // Đồng bộ có thể chạy xong sau khi launcher khởi động, hoặc chép file trong lúc launcher đang chạy
         _watch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        _watch.Tick += (_, _) => { if (_store.Refresh()) UpdateView(); };
+        _watch.Tick += (_, _) => _state.Refresh();
         _watch.Start();
     }
+
+    /// <summary>Không tự ẩn khi mất focus, dùng trong lúc cửa sổ Thiết lập đang mở.</summary>
+    public bool KeepOpen { get; set; }
+
+    public event Action? SettingsRequested;
+    public event Action<string>? EditRequested;
+    public event Action<string>? DeleteRequested;
 
     /// <summary>Vừa tự ẩn trong tích tắc trước, do người dùng bấm sang chỗ khác.</summary>
     public bool WasJustHidden => Environment.TickCount64 - _hiddenAt < 300;
@@ -76,8 +85,8 @@ public partial class LauncherWindow : Window
                 : Forms.Screen.FromHandle(NativeMethods.GetForegroundWindow());
 
             // Luôn dựng lại khi mở, vì file tool có thể vừa được đồng bộ dù danh mục không đổi
-            _selectedTabId = null;
-            _store.Refresh();
+            _selectedTabId = _state.Settings.DefaultTabId;
+            _state.Store.Refresh();
             UpdateView();
 
             // Đặt vị trí khi còn vô hình để không thấy cửa sổ nhảy chỗ
@@ -124,7 +133,7 @@ public partial class LauncherWindow : Window
 
     private void UpdateView()
     {
-        LauncherView view = LauncherView.Create(_store.Current, _selectedTabId, _store);
+        LauncherView view = LauncherView.Create(_state, _selectedTabId);
         _selectedTabId = view.Tabs.FirstOrDefault(t => t.IsSelected)?.Id;
         DataContext = view;
         MessageText.Visibility = view.Message is null ? Visibility.Collapsed : Visibility.Visible;
@@ -149,9 +158,25 @@ public partial class LauncherWindow : Window
         Keyboard.Focus(this);
     }
 
+    private void OnSettingsClick(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
+
+    private static CatalogTool ToolOf(object sender) => ((ToolItemView)((FrameworkElement)sender).DataContext).Tool;
+
+    private void OnEditClick(object sender, RoutedEventArgs e) => EditRequested?.Invoke(ToolOf(sender).Id);
+
+    private void OnDeleteClick(object sender, RoutedEventArgs e) => DeleteRequested?.Invoke(ToolOf(sender).Id);
+
+    private void OnPinClick(object sender, RoutedEventArgs e)
+    {
+        _state.Settings.ToggleFavorite(ToolOf(sender).Id);
+        bool saved = _state.Settings.Save();
+        UpdateView();
+        if (!saved) ShowError("Không lưu được tool yêu thích. Thay đổi chỉ có hiệu lực đến khi thoát launcher.");
+    }
+
     private async void OnToolClick(object sender, RoutedEventArgs e)
     {
-        CatalogTool tool = ((ToolItemView)((FrameworkElement)sender).DataContext).Tool;
+        CatalogTool tool = ToolOf(sender);
         if (!File.Exists(tool.FullPath))
         {
             ShowError($"{tool.Name} chưa có trên máy này.\n\nHãy chạy FDIS-Update để đồng bộ. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n{tool.FullPath}");
@@ -160,7 +185,8 @@ public partial class LauncherWindow : Window
 
         // Cho phép tool vừa mở hiện lên trước các cửa sổ khác
         NativeMethods.AllowSetForegroundWindow(NativeMethods.ASFW_ANY);
-        Hide();
+        // Admin đang xem trước thì giữ launcher lại để thử tiếp
+        if (!KeepOpen) Hide();
         string? error = await Task.Run(() => ToolRunner.Start(tool.FullPath));
         if (error is null) return;
 

@@ -1,0 +1,33 @@
+<UserControl x:Class="FuruToolLauncher.UI.SystemPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="24,20">
+            <TextBlock Text="Hệ thống" Style="{DynamicResource Title}" />
+            <CheckBox x:Name="StartupBox" Content="Chạy cùng Windows trên mọi máy" Click="OnStartup" />
+
+            <Label Content="Thư mục ứng dụng (chỉ lưu trên máy này)" Target="{Binding ElementName=AppFolderBox}" Style="{DynamicResource Field}" />
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Chọn…" Margin="6,0,0,0" Click="OnPickAppFolder" />
+                <TextBox x:Name="AppFolderBox" IsReadOnly="True" />
+            </DockPanel>
+            <TextBlock Style="{DynamicResource Hint}" Text="Nơi launcher đọc danh mục và chạy tool. Đổi thư mục này sẽ đăng xuất admin." />
+
+            <Label Content="Thư mục nguồn (chỉ lưu trên máy này)" Target="{Binding ElementName=SourceFolderBox}" Style="{DynamicResource Field}" />
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Chọn…" Margin="6,0,0,0" Click="OnPickSourceFolder" />
+                <TextBox x:Name="SourceFolderBox" IsReadOnly="True" />
+            </DockPanel>
+            <TextBlock Style="{DynamicResource Hint}" Text="Nơi nhận file và danh mục khi phát hành. Đổi thư mục này sẽ đăng xuất admin." />
+
+            <Label Content="Đổi mật khẩu admin" Style="{DynamicResource Field}" Margin="0,24,0,0" />
+            <Label Content="Mật khẩu mới" Target="{Binding ElementName=NewPassword}" Padding="0,0,0,4" />
+            <PasswordBox x:Name="NewPassword" Width="260" HorizontalAlignment="Left" />
+            <Label Content="Nhập lại mật khẩu mới" Target="{Binding ElementName=RepeatPassword}" Padding="0,8,0,4" />
+            <PasswordBox x:Name="RepeatPassword" Width="260" HorizontalAlignment="Left" />
+            <TextBlock x:Name="PasswordError" Style="{DynamicResource Error}" />
+            <Button x:Name="PasswordButton" Content="Áp dụng" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OnChangePassword" />
+            <TextBlock x:Name="PasswordHint" Style="{DynamicResource Hint}" Text="Mật khẩu mới có hiệu lực sau khi phát hành." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

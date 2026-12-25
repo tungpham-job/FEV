@@ -16,21 +16,19 @@ public static class ToolIcon
     private const double Size = 28;
     private static readonly FontFamily SymbolFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
-    public static FrameworkElement Create(CatalogTool tool, string iconFolder)
+    // Kéo thanh trượt giao diện làm ô tool được dựng lại liên tục, nên không đọc lại file chưa đổi
+    private static readonly Dictionary<string, (DateTime Time, BitmapSource? Image)> Cache = new(StringComparer.OrdinalIgnoreCase);
+
+    public static FrameworkElement Create(CatalogTool tool, IReadOnlyList<string> iconFolders)
     {
-        ImageSource? image = tool.IconSource switch
+        BitmapSource? image = tool.IconSource switch
         {
-            IconSource.File => LoadFile(iconFolder, tool.Icon),
+            IconSource.File => LoadFromFolders(iconFolders, tool.Icon),
             // Ưu tiên file icon admin đã trích sẵn; chưa có thì lấy thẳng từ exe trên máy
-            IconSource.Exe => LoadFile(iconFolder, tool.Icon) ?? ExtractFromExe(tool.FullPath),
+            IconSource.Exe => LoadFromFolders(iconFolders, tool.Icon) ?? Cached(tool.FullPath, ExtractFromExe),
             _ => null,
         };
-        if (image is not null)
-        {
-            var element = new Image { Source = image, Width = Size, Height = Size, Stretch = Stretch.Uniform };
-            RenderOptions.SetBitmapScalingMode(element, BitmapScalingMode.HighQuality);
-            return element;
-        }
+        if (image is not null) return CreateImage(image);
         return tool.IconSource == IconSource.Builtin
             ? CreateBuiltin(IconLibrary.Get(tool.Icon), tool.IconColor)
             : CreateBuiltin(IconLibrary.Get(null), null);
@@ -84,15 +82,44 @@ public static class ToolIcon
         };
     }
 
-    private static ImageSource? LoadFile(string folder, string? name)
+    public static FrameworkElement CreateImage(BitmapSource image)
+    {
+        var element = new Image { Source = image, Width = Size, Height = Size, Stretch = Stretch.Uniform };
+        RenderOptions.SetBitmapScalingMode(element, BitmapScalingMode.HighQuality);
+        return element;
+    }
+
+    private static BitmapSource? LoadFromFolders(IReadOnlyList<string> folders, string? name)
     {
         // Chỉ nhận tên file, không nhận đường dẫn
         if (string.IsNullOrWhiteSpace(name) || Path.GetFileName(name) != name) return null;
+        return folders.Select(f => Cached(Path.Combine(f, name), LoadFile)).FirstOrDefault(i => i is not null);
+    }
+
+    private static BitmapSource? Cached(string path, Func<string, BitmapSource?> load)
+    {
+        if (!File.Exists(path)) return null;
+        DateTime time = File.GetLastWriteTimeUtc(path);
+        if (Cache.TryGetValue(path, out var entry) && entry.Time == time) return entry.Image;
+        BitmapSource? image = load(path);
+        Cache[path] = (time, image);
+        return image;
+    }
+
+    public static byte[] ToPng(BitmapSource image)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        return stream.ToArray();
+    }
+
+    /// <summary>Trả về null nếu không đọc được file .ico hoặc .png.</summary>
+    public static BitmapSource? LoadFile(string path)
+    {
         try
         {
-            string path = Path.Combine(folder, name);
-            if (!File.Exists(path)) return null;
-
             using var stream = new MemoryStream(File.ReadAllBytes(path));
             BitmapDecoder decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             // File .ico có nhiều cỡ: lấy cỡ nhỏ nhất vẫn đủ nét khi màn hình phóng to 200 %, không có thì lấy cỡ lớn nhất
@@ -104,14 +131,14 @@ public static class ToolIcon
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
             or FileFormatException or ArgumentException or COMException or OverflowException)
         {
-            Log.Write($"Không đọc được icon {name}: {ex.Message}");
+            Log.Write($"Không đọc được icon {path}: {ex.Message}");
             return null;
         }
     }
 
-    private static ImageSource? ExtractFromExe(string path)
+    /// <summary>Trả về null nếu exe không có icon.</summary>
+    public static BitmapSource? ExtractFromExe(string path)
     {
-        if (!File.Exists(path)) return null;
         try
         {
             using System.Drawing.Icon? icon = System.Drawing.Icon.ExtractIcon(path, 0, 64) ?? System.Drawing.Icon.ExtractAssociatedIcon(path);

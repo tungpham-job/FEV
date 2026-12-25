@@ -1,5 +1,5 @@
 bin/
 obj/
 .vs/
-# run_test.bat copies this from Windows
-test/_SysApps/SampleExe/
+# Created by run_test.bat
+test/run/

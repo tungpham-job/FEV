@@ -1,6 +1,6 @@
 # FURU Tool Launcher: mô tả ứng dụng
 
-> Bản nháp v0.6, 2026-12-25.
+> Bản nháp v0.7, 2026-12-25.
 > Ứng dụng riêng, không thuộc FEV システム. Khi bắt đầu code, chuyển file này sang repository riêng.
 > Mục đánh dấu **[Giả định]** là do Claude đề xuất, chưa được xác nhận.
 
@@ -78,6 +78,8 @@ Thiết lập cá nhân nằm ngoài thư mục đồng bộ để không bị g
 | Đặt giao diện mặc định toàn công ty | | ✓ |
 | Bật hoặc tắt chạy cùng Windows | | ✓ |
 | Đổi mật khẩu admin | | ✓ |
+
+Thiết lập lần đầu: khi thư mục nguồn đọc được mà chưa có mật khẩu ở nguồn, trên máy hay trong bản nháp, tab Giới thiệu cho tạo mật khẩu admin (ít nhất 8 ký tự). Danh mục đầu tiên có hai tab 設計 và 開発. Mật khẩu có hiệu lực từ lần phát hành đầu tiên.
 
 Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa, xóa, sắp xếp. Phần xử lý lưu và phát hành cũng kiểm tra lại trạng thái đăng nhập, không chỉ ẩn nút.
 
@@ -162,7 +164,9 @@ Build 2026/12/25
   3. Lấy icon từ file exe của tool. Chỉ dùng được khi tool là `.exe`; icon được trích ra và lưu vào `_launcher\icons`.
 - Khi thêm tool mới, mặc định là cách 3 với `.exe` và cách 1 với `.bat`, `.hta` **[Giả định]**.
 - Thay file exe của tool đang dùng cách 3 thì trích lại icon. Thay sang `.bat` hoặc `.hta` thì chuyển về cách 1.
-- Xóa: gỡ khỏi danh mục và xóa file ở nguồn; file trên máy nhân viên bị xóa ở lần đồng bộ tiếp theo. Hộp xác nhận nêu rõ điều này.
+- Chọn file đã có sẵn trong `_SysApps`: chỉ đăng ký vào danh mục, không chép lại.
+- Không cho chép cả thư mục với ổ đĩa, Desktop, Downloads, Documents, thư mục Windows; chỉ chép được riêng file.
+- Xóa: gỡ khỏi danh mục, có ô chọn xóa cả file ở nguồn (file trên máy nhân viên bị xóa ở lần đồng bộ tiếp theo). Ô này được chọn sẵn với tool do launcher chép vào, bỏ chọn với tool có sẵn từ trước. Thư mục còn tool khác dùng thì chỉ xóa file của tool; file mà tool khác đang dùng thì không xóa.
 - Trước khi xóa hoặc thay file, lưu bản sao vào `%LocalAppData%\FuruToolLauncher\archive` trên máy admin để khôi phục khi cần **[Giả định]**.
 - Khi vào chế độ quản lý, đọc danh mục từ thư mục nguồn, vì bản trên máy admin chỉ mới bằng lần mở máy gần nhất.
 - Thay đổi và file mới được giữ ở dạng nháp trong `%LocalAppData%\FuruToolLauncher\draft` cho đến khi bấm **Phát hành**. Không để nháp trong `C:\tool`, vì đồng bộ xóa mọi file không có ở nguồn.
@@ -171,10 +175,12 @@ Trình tự phát hành:
 1. Kiểm tra kết nối và quyền ghi vào thư mục nguồn.
 2. So sánh `revision`; nếu admin khác vừa phát hành thì dừng và yêu cầu tải lại.
 3. Sao lưu `catalog.json` hiện tại.
-4. Đưa file từ nháp vào `C:\tool\FURU_TOOLS\_SysApps`, rồi chép từ đó sang thư mục nguồn. **Chỉ chép file đã thay đổi, không chép đè cả thư mục**, để không ghi bản cũ lên thay đổi của admin khác.
-5. Ghi `catalog.json` mới vào nguồn, qua file tạm rồi đổi tên, để danh mục không trỏ đến file chưa có.
+4. Chép file từ nháp sang thư mục nguồn, bản cũ được lưu vào `archive`. **Chỉ chép file đã thay đổi, không chép đè cả thư mục**, để không ghi bản cũ lên thay đổi của admin khác.
+5. Kiểm tra mọi tool đều có file ở nguồn, rồi ghi `catalog.json` mới vào nguồn, qua file tạm rồi đổi tên, để danh mục không trỏ đến file chưa có.
 6. Sau khi danh mục mới đã ghi thành công, xóa ở nguồn các file của tool bị gỡ.
-7. Cập nhật danh mục trên máy admin. Nếu một bước thất bại thì dừng, báo lỗi và giữ nháp để phát hành lại.
+7. Chép file mới và danh mục vào `C:\tool\FURU_TOOLS\_SysApps` của máy admin.
+
+Lỗi trước khi ghi danh mục thì dừng, báo lỗi và giữ nháp để phát hành lại. Lỗi ở bước 6 và 7 chỉ là cảnh báo vì danh mục đã phát hành. Trong lúc phát hành, file `_launcher\publish.lock` ngăn admin khác phát hành cùng lúc.
 
 ### 5.7.1 Popup Chọn icon
 - Bố cục ba phần: nhóm icon bên trái; danh sách icon và ô tìm theo tên ở giữa; xem trước và màu nền bên phải.
@@ -239,6 +245,7 @@ Khi phát hành launcher mới, chép bộ cài vào `update\` ở thư mục ng
       "name": "サンプルツール",
       "tabId": "design",
       "path": "SampleTool\\Sample.exe",
+      "managed": true,
       "iconSource": "exe",
       "icon": "GUID.png",
       "order": 1
@@ -258,6 +265,8 @@ Các file JSON lưu bằng UTF-8 để giữ đúng tiếng Việt và tiếng N
 ```
 
 `appearance` là `null` khi dùng mặc định của công ty; khi tự chỉnh thì có cùng cấu trúc với `appearance` trong `catalog.json`.
+
+`managed` là `true` với tool do launcher chép vào nguồn.
 
 `iconSource` là `builtin`, `file` hoặc `exe`. Với `builtin`, `icon` là mã icon có sẵn và có thêm `iconColor` (màu nền, ví dụ `#2F6D8C`); với hai loại còn lại, `icon` là tên file trong `_launcher\icons`.
 

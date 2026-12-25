@@ -35,6 +35,34 @@ public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
         return true;
     }
 
+    // Chiếm các phím này sẽ làm hỏng thao tác cơ bản trong mọi ứng dụng khác
+    private static readonly string[] Reserved =
+        ["Alt+F4", "Alt+Space", "Ctrl+A", "Ctrl+C", "Ctrl+S", "Ctrl+V", "Ctrl+X", "Ctrl+Y", "Ctrl+Z"];
+
+    /// <summary>Tạo phím tắt từ phím người dùng vừa nhấn; trả về lý do nếu không dùng được.</summary>
+    public static bool TryCreate(
+        ModifierKeys modifiers, Key key, [NotNullWhen(true)] out Hotkey? hotkey, [NotNullWhen(false)] out string? error)
+    {
+        hotkey = null;
+        error = null;
+        bool supported = key is (>= Key.A and <= Key.Z) or (>= Key.D0 and <= Key.D9) or (>= Key.F1 and <= Key.F12)
+            or (>= Key.NumPad0 and <= Key.NumPad9) or Key.Space or Key.Left or Key.Right or Key.Up or Key.Down
+            or Key.Home or Key.End or Key.Insert or Key.Delete;
+        if (!supported)
+            error = "Phím này không dùng được. Hãy dùng chữ cái, số, F1 đến F12, Space hoặc phím mũi tên.";
+        else if ((modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Windows)) == 0)
+            error = "Tổ hợp phím cần có Ctrl, Alt hoặc Win.";
+        else
+        {
+            var created = new Hotkey(modifiers, key);
+            if (Reserved.Contains(created.ToString()))
+                error = $"{created} là phím thông dụng của Windows, không nên dùng cho launcher.";
+            else
+                hotkey = created;
+        }
+        return hotkey is not null;
+    }
+
     private static bool TryParseKey(string text, out Key key)
     {
         // Phím số có tên D0..D9 trong WPF; không để Enum.TryParse hiểu "1" là giá trị số

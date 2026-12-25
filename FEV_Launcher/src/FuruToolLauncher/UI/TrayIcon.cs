@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Interop;
 using Forms = System.Windows.Forms;
 
 namespace FuruToolLauncher.UI;
@@ -12,18 +13,28 @@ public sealed class TrayIcon : IDisposable
     private readonly System.Drawing.Icon _image;
     private bool _wasOpen;
 
-    public TrayIcon(LauncherWindow window, Action exit)
+    public TrayIcon(LauncherWindow window, LauncherState state, Action<SettingsPage?> openSettings, Action exit)
     {
         using (var stream = Application.GetResourceStream(new Uri("pack://application:,,,/FuruToolLauncher;component/Assets/app.ico")).Stream)
             _image = new System.Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize);
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Mở", null, (_, _) => window.ShowNearTray(useCursorScreen: true));
-        // Hai mục này sẽ bật khi có cửa sổ Thiết lập (bước 3 và 4)
-        menu.Items.Add(new Forms.ToolStripMenuItem("Thiết lập") { Enabled = false });
-        menu.Items.Add(new Forms.ToolStripMenuItem("Đăng nhập Admin") { Enabled = false });
+        Forms.ToolStripItem settings = menu.Items.Add("Thiết lập", null, (_, _) => openSettings(null));
+        Forms.ToolStripItem admin = menu.Items.Add("Đăng nhập Admin", null, (_, _) =>
+        {
+            if (state.IsAdmin) state.Logout();
+            else openSettings(SettingsPage.About);
+        });
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Thoát", null, (_, _) => exit());
+        Forms.ToolStripItem quit = menu.Items.Add("Thoát", null, (_, _) => exit());
+        menu.Opening += (_, _) =>
+        {
+            admin.Text = state.IsAdmin ? "Đăng xuất Admin" : "Đăng nhập Admin";
+            // Đang mở hộp thoại thì không đổi trang hay đăng xuất; đang phát hành thì không thoát giữa chừng
+            settings.Enabled = admin.Enabled = !ComponentDispatcher.IsThreadModal;
+            quit.Enabled = !PublishDialog.IsPublishing;
+        };
 
         _icon = new Forms.NotifyIcon { Icon = _image, Text = AppName, ContextMenuStrip = menu, Visible = true };
 

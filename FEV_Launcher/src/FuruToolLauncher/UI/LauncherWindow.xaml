@@ -9,9 +9,9 @@
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Window.Resources>
         <Style x:Key="FlatButton" TargetType="Button">
-            <Setter Property="Foreground" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
-            <Setter Property="Background" Value="{Binding DataContext.TileBrush, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
-            <Setter Property="FontSize" Value="{Binding DataContext.FontSize, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+            <Setter Property="Foreground" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+            <Setter Property="Background" Value="{Binding DataContext.TileBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+            <Setter Property="FontSize" Value="{Binding DataContext.FontSize, RelativeSource={RelativeSource AncestorType=Window}}" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -28,10 +28,10 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="BorderBrush" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
                 </Trigger>
                 <Trigger Property="IsKeyboardFocused" Value="True">
-                    <Setter Property="BorderBrush" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -41,8 +41,8 @@
             <Setter Property="Margin" Value="0,0,4,4" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                    <Setter Property="Background" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
-                    <Setter Property="Foreground" Value="{Binding DataContext.SolidBrush, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                    <Setter Property="Background" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    <Setter Property="Foreground" Value="{Binding DataContext.SolidBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
                     <Setter Property="FontWeight" Value="SemiBold" />
                 </DataTrigger>
             </Style.Triggers>
@@ -61,28 +61,38 @@
         </Grid>
         <Border CornerRadius="8" Background="{Binding PanelBrush}" Padding="10">
             <DockPanel x:Name="Body" Width="{Binding ContentWidth}">
-                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Tabs}" Margin="0,0,0,6" Focusable="False">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Style="{StaticResource TabButton}" Content="{Binding Name}" Click="OnTabClick" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Click="OnSettingsClick" VerticalAlignment="Top"
+                            Padding="8,5" Margin="0,0,0,4" ToolTip="Thiết lập" AutomationProperties.Name="Thiết lập">
+                        <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                    </Button>
+                    <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource TabButton}" Content="{Binding Name}" Click="OnTabClick"
+                                        AutomationProperties.Name="{Binding AccessibleName}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
 
                 <TextBlock DockPanel.Dock="Top" x:Name="MessageText" Text="{Binding Message}" Foreground="{Binding TextBrush}"
                            TextWrapping="Wrap" TextAlignment="Center" Margin="8,22" />
+
+                <TextBlock DockPanel.Dock="Bottom" Text="Đang xem trước bản nháp của admin" Foreground="{Binding TextBrush}"
+                           FontSize="12" Margin="2,10,0,0" Visibility="{Binding PreviewNote}" />
 
                 <!-- Lề âm bù cho khoảng cách 4 quanh mỗi ô -->
                 <ScrollViewer x:Name="ToolScroll" VerticalScrollBarVisibility="Auto" Margin="-4" Focusable="False">
                     <ItemsControl ItemsSource="{Binding Tools}" Focusable="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <UniformGrid Columns="{Binding DataContext.Columns, RelativeSource={RelativeSource AncestorType=ItemsControl}}" VerticalAlignment="Top" />
+                                <UniformGrid Columns="{Binding DataContext.Columns, RelativeSource={RelativeSource AncestorType=Window}}" VerticalAlignment="Top" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
@@ -90,7 +100,16 @@
                                 <Button x:Name="Tile" Style="{StaticResource FlatButton}" Click="OnToolClick" Margin="4" Padding="9,0"
                                         HorizontalContentAlignment="Stretch" ToolTip="{Binding Name}"
                                         AutomationProperties.Name="{Binding Name}"
-                                        Height="{Binding DataContext.TileHeight, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                        Height="{Binding DataContext.TileHeight, RelativeSource={RelativeSource AncestorType=Window}}">
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Mở" Click="OnToolClick" />
+                                            <MenuItem Header="{Binding PinText}" Click="OnPinClick" />
+                                            <Separator Visibility="{Binding AdminVisibility}" />
+                                            <MenuItem Header="Sửa…" Click="OnEditClick" Visibility="{Binding AdminVisibility}" />
+                                            <MenuItem Header="Xóa…" Click="OnDeleteClick" Visibility="{Binding AdminVisibility}" />
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
                                     <DockPanel x:Name="TileContent">
                                         <ContentPresenter Content="{Binding Icon}" VerticalAlignment="Center" Margin="0,0,10,0" />
                                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />

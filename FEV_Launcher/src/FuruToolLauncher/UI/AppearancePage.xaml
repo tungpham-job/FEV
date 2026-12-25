@@ -1,0 +1,47 @@
+<UserControl x:Class="FuruToolLauncher.UI.AppearancePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:FuruToolLauncher.UI">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="24,20">
+            <TextBlock Text="Quản lý Giao diện" Style="{DynamicResource Title}" Margin="0,0,0,4" />
+            <TextBlock x:Name="ScopeText" Style="{DynamicResource Hint}" Margin="0" />
+
+            <Label Content="Số cột" Style="{DynamicResource Field}" />
+            <StackPanel x:Name="ColumnButtons" Orientation="Horizontal" />
+            <Label Content="Chiều rộng ô" Target="{Binding ElementName=WidthSlider}" Style="{DynamicResource Field}" />
+            <DockPanel MaxWidth="420" HorizontalAlignment="Left">
+                <TextBlock x:Name="WidthSliderText" DockPanel.Dock="Right" Width="60" Margin="10,0,0,0" VerticalAlignment="Center" />
+                <Slider x:Name="WidthSlider" Width="300" Minimum="120" Maximum="320" TickFrequency="4" SmallChange="4" LargeChange="4"
+                        IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="OnSlider" />
+            </DockPanel>
+            <Label Content="Chiều cao ô" Target="{Binding ElementName=HeightSlider}" Style="{DynamicResource Field}" />
+            <DockPanel MaxWidth="420" HorizontalAlignment="Left">
+                <TextBlock x:Name="HeightSliderText" DockPanel.Dock="Right" Width="60" Margin="10,0,0,0" VerticalAlignment="Center" />
+                <Slider x:Name="HeightSlider" Width="300" Minimum="36" Maximum="88" TickFrequency="2" SmallChange="2" LargeChange="2"
+                        IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="OnSlider" />
+            </DockPanel>
+            <Label Content="Kích thước chữ" Target="{Binding ElementName=FontSlider}" Style="{DynamicResource Field}" />
+            <DockPanel MaxWidth="420" HorizontalAlignment="Left">
+                <TextBlock x:Name="FontSliderText" DockPanel.Dock="Right" Width="60" Margin="10,0,0,0" VerticalAlignment="Center" />
+                <Slider x:Name="FontSlider" Width="300" Minimum="11" Maximum="22" TickFrequency="1" SmallChange="1" LargeChange="1"
+                        IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="OnSlider" />
+            </DockPanel>
+            <Label Content="Màu nền" Style="{DynamicResource Field}" />
+            <ui:ColorEditor x:Name="BackgroundEditor" ColorChanged="OnBackgroundChanged" />
+            <Label Content="Độ đậm của nền" Target="{Binding ElementName=BackgroundSlider}" Style="{DynamicResource Field}" />
+            <DockPanel MaxWidth="420" HorizontalAlignment="Left">
+                <TextBlock x:Name="BackgroundSliderText" DockPanel.Dock="Right" Width="60" Margin="10,0,0,0" VerticalAlignment="Center" />
+                <Slider x:Name="BackgroundSlider" Width="300" Minimum="20" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="5"
+                        IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="OnSlider" />
+            </DockPanel>
+            <Label Content="Độ đậm của nút" Target="{Binding ElementName=ButtonSlider}" Style="{DynamicResource Field}" />
+            <DockPanel MaxWidth="420" HorizontalAlignment="Left">
+                <TextBlock x:Name="ButtonSliderText" DockPanel.Dock="Right" Width="60" Margin="10,0,0,0" VerticalAlignment="Center" />
+                <Slider x:Name="ButtonSlider" Width="300" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="5"
+                        IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="OnSlider" />
+            </DockPanel>
+            <Button x:Name="ResetButton" HorizontalAlignment="Left" Margin="0,20,0,0" Click="OnReset" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

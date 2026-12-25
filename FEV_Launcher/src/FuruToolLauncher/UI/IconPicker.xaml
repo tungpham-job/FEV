@@ -1,0 +1,53 @@
+<Window x:Class="FuruToolLauncher.UI.IconPicker"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:FuruToolLauncher.UI"
+        Title="Chọn icon" Width="900" Height="560" MinWidth="720" MinHeight="420" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Background="White" Foreground="#22282E" FontFamily="Segoe UI, Yu Gothic UI" FontSize="14"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <Window.Resources>
+        <ResourceDictionary Source="pack://application:,,,/FuruToolLauncher;component/UI/Styles.xaml" />
+    </Window.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="#D8DDE2" BorderThickness="0,1,0,0" Padding="16,10">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Hủy" IsCancel="True" MinWidth="80" />
+                <Button Content="Chọn" IsDefault="True" Style="{StaticResource Primary}" MinWidth="80" Margin="8,0,0,0" Click="OnOk" />
+            </StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Left" Width="170" Background="#F2F4F6" BorderBrush="#D8DDE2" BorderThickness="0,0,1,0">
+            <ListBox x:Name="GroupList" DisplayMemberPath="Name" Background="Transparent" BorderThickness="0" Margin="6,12" SelectionChanged="OnGroupChanged">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Padding" Value="8,7" />
+                    </Style>
+                </ListBox.ItemContainerStyle>
+            </ListBox>
+        </Border>
+        <Border DockPanel.Dock="Right" Width="290" BorderBrush="#D8DDE2" BorderThickness="1,0,0,0" Padding="16,14">
+            <StackPanel>
+                <TextBlock Text="Xem trước" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <Border x:Name="PreviewPanel" CornerRadius="8" Padding="8">
+                    <Border x:Name="PreviewTile" CornerRadius="6" Padding="9,0">
+                        <DockPanel>
+                            <ContentControl x:Name="PreviewIcon" Focusable="False" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock x:Name="PreviewName" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                </Border>
+                <TextBlock Text="Màu nền" FontWeight="SemiBold" Margin="0,18,0,6" />
+                <ui:ColorEditor x:Name="ColorEditor" ColorChanged="OnColorChanged" />
+            </StackPanel>
+        </Border>
+        <DockPanel Margin="16,14,0,0">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,16,10">
+                <Label Content="_Tìm icon" Target="{Binding ElementName=SearchBox}" VerticalAlignment="Center" Padding="0,0,10,0" />
+                <TextBox x:Name="SearchBox" TextChanged="OnSearch" />
+            </DockPanel>
+            <TextBlock x:Name="EmptyText" DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Không có icon phù hợp trong nhóm này." Visibility="Collapsed" />
+            <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel x:Name="IconList" />
+            </ScrollViewer>
+        </DockPanel>
+    </DockPanel>
+</Window>

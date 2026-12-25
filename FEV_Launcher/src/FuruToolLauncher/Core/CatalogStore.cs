@@ -1,6 +1,4 @@
 using System.IO;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 
 namespace FuruToolLauncher.Core;
@@ -23,12 +21,11 @@ public sealed class CatalogStore
     public CatalogStore(string appFolder, string cacheFolder)
     {
         AppFolder = appFolder;
-        CatalogPath = Path.Combine(appFolder, "_launcher", "catalog.json");
-        IconFolder = Path.Combine(appFolder, "_launcher", "icons");
+        CatalogPath = AdminSession.CatalogPath(appFolder);
+        IconFolder = AdminSession.IconFolder(appFolder);
 
         // Mỗi thư mục ứng dụng có bản dự phòng riêng để dữ liệu thử không lẫn với dữ liệu thật
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(Path.TrimEndingDirectorySeparator(appFolder).ToUpperInvariant()));
-        _cachePath = Path.Combine(cacheFolder, $"catalog.{Convert.ToHexString(hash, 0, 4)}.json");
+        _cachePath = Path.Combine(cacheFolder, $"catalog.{AdminSession.PathKey(appFolder)}.json");
     }
 
     /// <summary>Đọc lại nếu file đã đổi. Trả về true khi <see cref="Current"/> thay đổi.</summary>
@@ -46,7 +43,7 @@ public sealed class CatalogStore
             var stamp = (info.LastWriteTimeUtc, info.Length);
             if (stamp == _lastStamp) return false;
 
-            string json = ReadShared(CatalogPath);
+            string json = JsonFile.ReadShared(CatalogPath);
             // Chỉ ghi nhớ sau khi đọc được, để file đang bị khóa sẽ được thử lại ở lần sau
             _lastStamp = stamp;
 
@@ -64,14 +61,6 @@ public sealed class CatalogStore
             _lastError = ex.Message;
             return Current is null && LoadCache();
         }
-    }
-
-    /// <summary>Không khóa file, để đồng bộ vẫn ghi đè được trong lúc đọc.</summary>
-    private static string ReadShared(string path)
-    {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        return reader.ReadToEnd();
     }
 
     private bool LoadCache()
