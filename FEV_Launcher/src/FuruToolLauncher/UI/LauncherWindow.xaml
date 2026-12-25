@@ -1,0 +1,25 @@
+<Window x:Class="FuruToolLauncher.UI.LauncherWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="FURU Tool Launcher"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="True"
+        SizeToContent="WidthAndHeight" WindowStartupLocation="Manual"
+        FontFamily="Segoe UI, Yu Gothic UI" FontSize="14"
+        UseLayoutRounding="True">
+    <!-- Lề 16 để chừa chỗ cho bóng đổ; phải khớp với ShadowMargin trong code -->
+    <Grid Margin="16">
+        <Border CornerRadius="8" Background="#1F2937">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.4" />
+            </Border.Effect>
+        </Border>
+        <!-- Nền trong suốt 85 % và nội dung sẽ lấy từ danh mục ở bước 2 -->
+        <StackPanel Width="636" MinHeight="180" VerticalAlignment="Center" Margin="10">
+            <TextBlock Text="FURU Tool Launcher" Foreground="White" FontSize="18" FontWeight="SemiBold"
+                       HorizontalAlignment="Center" Margin="0,56,0,6" />
+            <TextBlock Text="Danh sách tool sẽ hiện ở đây trong bước 2." Foreground="#D5DAE0"
+                       HorizontalAlignment="Center" />
+        </StackPanel>
+    </Grid>
+</Window>

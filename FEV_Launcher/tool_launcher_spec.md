@@ -1,6 +1,6 @@
 # FURU Tool Launcher: mô tả ứng dụng
 
-> Bản nháp v0.2, 2026-12-25. Tên ứng dụng là tên tạm.
+> Bản nháp v0.6, 2026-12-25.
 > Ứng dụng riêng, không thuộc FEV システム. Khi bắt đầu code, chuyển file này sang repository riêng.
 > Mục đánh dấu **[Giả định]** là do Claude đề xuất, chưa được xác nhận.
 
@@ -13,16 +13,18 @@ Admin quản lý tool một lần, thay đổi được đưa đến máy của 
 
 | Hạng mục | Quyết định |
 |---|---|
+| Tên ứng dụng | FURU Tool Launcher |
 | Công nghệ | C# WPF (.NET) |
 | Vị trí tool trên máy cá nhân | `C:\tool\FURU_TOOLS\_SysApps`, chạy thẳng từ đây |
 | Thư mục nguồn | `E:\FDIS\__realsync_FDIS\FURU_TOOLS\_SysApps`, chỉ admin của ứng dụng được ghi |
 | Đưa file về máy | Cơ chế đồng bộ sẵn có, tự chạy khi mở máy. Chép cả thư mục con mới; file đã xóa ở nguồn cũng bị xóa trên máy nhân viên |
 | Phát hành danh mục | File JSON nằm trong thư mục đồng bộ |
-| Thời điểm nhân viên nhận thay đổi | Lần mở máy sau |
+| Báo có bản mới | Mỗi khi mở cửa sổ, launcher so với thư mục nguồn và nhắc chạy FDIS-Update |
+| Thời điểm nhân viên nhận thay đổi | Khi chạy FDIS-Update, hoặc lần mở máy sau |
 | Phạm vi quản lý của admin | Cả file tool và danh mục |
 | Đăng nhập admin | Một mật khẩu chung |
 | Quyền xem tab | Mọi người thấy tất cả các tab |
-| Phạm vi giao diện | Thống nhất toàn công ty |
+| Phạm vi giao diện | Admin đặt mặc định toàn công ty; mỗi người tự chỉnh được bản riêng |
 | Icon | Khay hệ thống, góc dưới bên phải |
 | Cửa sổ | Hiện ở góc phải, tự ẩn |
 | Phím tắt mặc định | `Ctrl+Space`, mỗi người tự đổi được |
@@ -37,16 +39,17 @@ Máy admin:      C:\tool\FURU_TOOLS\_SysApps
                    │  Launcher chép khi admin bấm Phát hành
                    ▼
 Thư mục nguồn:  E:\FDIS\__realsync_FDIS\FURU_TOOLS\_SysApps
-                   │  Đồng bộ sẵn có, chạy khi mở máy
+                   │  Đồng bộ khi mở máy, hoặc người dùng chạy FDIS-Update
                    ▼
 Máy nhân viên:  C:\tool\FURU_TOOLS\_SysApps  →  Launcher đọc và hiển thị
 ```
 
 - Đường dẫn nguồn là mục thiết lập trên máy admin, giá trị mặc định như trên.
+- Thư mục ứng dụng chọn được trong tab Hệ thống (cần đăng nhập admin), mặc định `C:\tool\FURU_TOOLS\_SysApps`. Thiết lập này chỉ lưu trên từng máy và không phát hành, vì chính danh mục nằm trong thư mục đó. Thư mục không có `_launcher\catalog.json` thì báo lỗi và giữ thư mục cũ.
 
-- Launcher của nhân viên chỉ đọc thư mục cục bộ, nên vẫn dùng được khi mất mạng.
+- Launcher hiển thị và chạy tool từ thư mục cục bộ, nên vẫn dùng được khi mất mạng. Thư mục nguồn chỉ được đọc để kiểm tra có bản mới (mục 5.9).
 - Launcher chỉ ghi vào thư mục nguồn khi admin phát hành.
-- Launcher không thay thế cơ chế đồng bộ hiện có.
+- Launcher không tự chép dữ liệu từ `E:\` về `C:\`. Việc đó do FDIS-Update và cơ chế đồng bộ khi mở máy đảm nhiệm.
 
 ### Cấu trúc thư mục [Giả định]
 
@@ -71,7 +74,8 @@ Thiết lập cá nhân nằm ngoài thư mục đồng bộ để không bị g
 | Ghim tool yêu thích | ✓ | ✓ |
 | Thêm, sửa, xóa, sắp xếp tool | | ✓ |
 | Thêm, đổi tên, sắp xếp tab **[Giả định]** | | ✓ |
-| Số cột, kích thước ô, màu nền, độ trong suốt | | ✓ |
+| Chỉnh giao diện của riêng mình | ✓ | ✓ |
+| Đặt giao diện mặc định toàn công ty | | ✓ |
 | Bật hoặc tắt chạy cùng Windows | | ✓ |
 | Đổi mật khẩu admin | | ✓ |
 
@@ -108,17 +112,41 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 - Nhiều tool hơn chiều cao cửa sổ thì cuộn dọc.
 - Giao diện tiếng Việt. Tên tool và tên tab nhập được tiếng Việt và tiếng Nhật, kể cả trộn lẫn; dùng font hiển thị đủ cả hai (Segoe UI, dự phòng Yu Gothic UI).
 
-### 5.4 Giao diện do admin chỉnh
-- Số cột: 2, 3 hoặc 4.
+### 5.4 Quản lý Giao diện
+Màn hình này mở được cho mọi người. Các mục chỉnh:
+- Số cột: 1, 2, 3 hoặc 4. Cửa sổ rộng tối thiểu 260 px để đủ chỗ cho tab và nút thiết lập **[Giả định]**.
 - Chiều rộng và chiều cao ô, tính bằng pixel; cửa sổ tự co giãn theo.
-- Màu nền và độ trong suốt. Độ trong suốt chỉ áp dụng cho nền, chữ và icon luôn rõ.
+- Kích thước chữ trên launcher (tên tool và tên tab): thanh trượt, 11 đến 22 px **[Giả định]**.
+- Màu nền, chọn bằng một trong ba cách:
+  - màu có sẵn trong danh sách;
+  - màu tùy ý qua bảng chọn màu hoặc nhập mã `#RRGGBB`;
+  - **Lấy màu trên màn hình**: nút chỉ có icon, tên nút hiện khi rê chuột. Bấm nút rồi bấm vào điểm bất kỳ trên màn hình, kể cả ngoài launcher và trên màn hình phụ; `Esc` để hủy.
+- Độ đậm của nền: thanh trượt, 20 đến 100 %.
+- Độ đậm của nút (ô tool và nút tab): thanh trượt, 0 đến 100 %. Chữ và icon luôn đậm.
 - Màu chữ tự chọn sáng hoặc tối theo màu nền **[Giả định]**.
-- Xem trước ngay trên máy admin, chỉ áp dụng cho mọi người khi bấm phát hành.
+
+Phạm vi áp dụng:
+- Chưa đăng nhập admin: thay đổi chỉ áp dụng cho tài khoản Windows đang dùng, lưu ngay vào `user.json`.
+- Đã đăng nhập admin: đang sửa giao diện mặc định của công ty, xem trước ngay trên máy admin và có hiệu lực sau khi phát hành.
+- Người chưa tự chỉnh dùng giao diện mặc định. Người đã tự chỉnh giữ bản của mình khi admin đổi mặc định **[Giả định]**; nút **Dùng giao diện mặc định của công ty** xóa bản riêng.
+
+### 5.4.1 Tab Giới thiệu
+- Luôn hiện trong cửa sổ thiết lập, là tab cuối cùng.
+- Phần trên: đăng nhập admin. Khi đã đăng nhập thì hiện trạng thái và nút **Đăng xuất**. Mục **Đăng nhập Admin** ở icon khay mở thẳng tab này.
+- Sát cạnh dưới cửa sổ: tên ứng dụng, `Version` và `Build` (ngày build), ví dụ:
+
+```
+FURU Tool Launcher
+Version 1.1.1
+Build 2026/12/25
+```
+
+- `Version` và `Build` lấy từ thông tin nhúng trong file exe khi build, không ghi cố định trong giao diện. `Version` cũng là số dùng để so với `version.json`.
 
 ### 5.5 Mở tool
 - Hỗ trợ `.exe`, `.bat`, `.hta`.
 - Thư mục làm việc là thư mục chứa tool, để tool dùng đường dẫn tương đối vẫn chạy đúng.
-- Không tìm thấy file (chưa đồng bộ xong): ô bị mờ, bấm vào thì hiện thông báo.
+- Không tìm thấy file (chưa đồng bộ xong): ô bị mờ, bấm vào thì hiện thông báo kèm nút **Chạy FDIS-Update**.
 
 ### 5.6 Tool yêu thích
 - Bấm phải vào ô để ghim hoặc bỏ ghim; tool đã ghim hiện ở tab ★.
@@ -126,9 +154,15 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 - Tool bị admin xóa thì tự biến mất khỏi tab ★.
 
 ### 5.7 Quản lý và phát hành
-- Thêm: chọn file hoặc cả thư mục tool, nhập tên, chọn tab và icon. Icon mặc định lấy từ exe.
+- Thêm: chọn file hoặc cả thư mục tool, nhập tên, chọn tab và icon.
 - Sửa: tên, icon, tab, thứ tự, thay file mới.
-- Xóa: gỡ khỏi danh mục và xóa file ở nguồn; đồng bộ sẽ xóa file trên máy nhân viên ở lần mở máy sau. Hộp xác nhận nêu rõ điều này.
+- Icon chọn theo một trong ba cách:
+  1. Chọn trong danh sách có sẵn của launcher, qua popup **Chọn icon** (xem 5.7.1).
+  2. Dùng file `.ico` hoặc `.png`, tối đa 1 MB **[Giả định]**. File được chép vào `_launcher\icons`.
+  3. Lấy icon từ file exe của tool. Chỉ dùng được khi tool là `.exe`; icon được trích ra và lưu vào `_launcher\icons`.
+- Khi thêm tool mới, mặc định là cách 3 với `.exe` và cách 1 với `.bat`, `.hta` **[Giả định]**.
+- Thay file exe của tool đang dùng cách 3 thì trích lại icon. Thay sang `.bat` hoặc `.hta` thì chuyển về cách 1.
+- Xóa: gỡ khỏi danh mục và xóa file ở nguồn; file trên máy nhân viên bị xóa ở lần đồng bộ tiếp theo. Hộp xác nhận nêu rõ điều này.
 - Trước khi xóa hoặc thay file, lưu bản sao vào `%LocalAppData%\FuruToolLauncher\archive` trên máy admin để khôi phục khi cần **[Giả định]**.
 - Khi vào chế độ quản lý, đọc danh mục từ thư mục nguồn, vì bản trên máy admin chỉ mới bằng lần mở máy gần nhất.
 - Thay đổi và file mới được giữ ở dạng nháp trong `%LocalAppData%\FuruToolLauncher\draft` cho đến khi bấm **Phát hành**. Không để nháp trong `C:\tool`, vì đồng bộ xóa mọi file không có ở nguồn.
@@ -142,14 +176,37 @@ Trình tự phát hành:
 6. Sau khi danh mục mới đã ghi thành công, xóa ở nguồn các file của tool bị gỡ.
 7. Cập nhật danh mục trên máy admin. Nếu một bước thất bại thì dừng, báo lỗi và giữ nháp để phát hành lại.
 
+### 5.7.1 Popup Chọn icon
+- Bố cục ba phần: nhóm icon bên trái; danh sách icon và ô tìm theo tên ở giữa; xem trước và màu nền bên phải.
+- 202 icon, chia 5 nhóm: Điện, thiết kế (44); Tài liệu (33); Dữ liệu (36); Hệ thống (38); Chung (51). Danh sách chuẩn nằm trong biến `LIB` của `mockup/index.html`.
+- Ô tìm không phân biệt chữ hoa, chữ thường và dấu tiếng Việt.
+- Màu nền: 16 màu có sẵn, màu tùy ý (bảng chọn màu hoặc mã `#RRGGBB`), hoặc lấy màu trên màn hình.
+- Ký hiệu mặc định màu trắng, tự đổi sang đen khi nền sáng **[Giả định]**.
+- Chỉ áp dụng khi bấm **Chọn**; **Hủy** hoặc `Esc` giữ icon cũ và không đóng form Thêm/Sửa tool.
+- Phần lớn icon lấy từ font có sẵn của Windows (Segoe Fluent Icons, dự phòng Segoe MDL2 Assets), không đóng gói font theo ứng dụng. Icon ngành điện và một số icon khác là hình vẽ riêng của ứng dụng.
+
 ### 5.8 Nạp danh mục
-- Đọc khi khởi động và theo dõi thay đổi của `catalog.json`, vì launcher có thể khởi động trước khi đồng bộ xong.
+- Đọc khi khởi động và theo dõi thay đổi của `catalog.json`, vì launcher có thể khởi động trước khi đồng bộ xong, hoặc đang chạy khi FDIS-Update chép file.
 - File lỗi hoặc đang ghi dở: dùng bản hợp lệ gần nhất.
 
-### 5.9 Tự cập nhật launcher
-- Khi khởi động, so phiên bản đang chạy với `update\version.json`.
-- Có bản mới: kiểm tra SHA-256 của bộ cài, cài im lặng rồi tự mở lại.
+### 5.9 Kiểm tra và báo bản mới
+- Chạy mỗi khi cửa sổ launcher được mở. Cửa sổ hiện ngay, việc kiểm tra chạy ngầm.
+- Đọc hai file trong `_launcher` của thư mục nguồn `E:\FDIS\__realsync_FDIS\FURU_TOOLS\_SysApps`:
+  - `update\version.json`: so với phiên bản launcher đang chạy.
+  - `catalog.json`: so `revision` với bản trong `C:\tool`.
+- Có bản mới: hiện dải thông báo trong cửa sổ, nêu phần nào có bản mới (launcher, danh sách tool), nhắc đóng các tool đang mở và có nút **Chạy FDIS-Update**.
+- Không bắt buộc cập nhật: người dùng vẫn mở tool được. Dải thông báo hiện lại ở mỗi lần mở cho đến khi cập nhật xong **[Giả định]**.
+- Không đọc được `E:\` trong 3 giây **[Giả định]**: bỏ qua, không báo lỗi, launcher vẫn dùng bình thường.
+- FDIS-Update là app con riêng, phụ trách đồng bộ dữ liệu từ `E:\` về `C:\`. Launcher chỉ khởi chạy nó.
+- FDIS-Update lỗi hoặc bị đóng giữa chừng: dải thông báo vẫn còn vì phiên bản trên máy chưa đổi.
+
+### 5.10 Tự cập nhật launcher
+- Khi khởi động và mỗi khi `update\version.json` trong `C:\tool` thay đổi, so phiên bản đang chạy với file này.
+- Có bản mới: kiểm tra SHA-256 của bộ cài, cài im lặng rồi tự mở lại. Nếu bộ cài chưa chép xong nên SHA-256 chưa khớp, chờ rồi kiểm tra lại.
+- Nếu admin đang sửa dở, bản nháp vẫn được giữ, nhưng phải đăng nhập lại.
 - Cập nhật thất bại: tiếp tục dùng bản cũ và ghi log.
+
+Khi phát hành launcher mới, chép bộ cài vào `update\` ở thư mục nguồn trước, ghi `version.json` sau cùng.
 
 ## 6. Dữ liệu
 
@@ -167,7 +224,9 @@ Trình tự phát hành:
     "tileWidth": 200,
     "tileHeight": 48,
     "backgroundColor": "#1F2937",
-    "backgroundOpacity": 0.85
+    "backgroundOpacity": 0.85,
+    "buttonOpacity": 1.0,
+    "fontSize": 14
   },
   "admin": { "algorithm": "PBKDF2-SHA256", "iterations": 600000, "salt": "...", "hash": "..." },
   "tabs": [
@@ -180,7 +239,8 @@ Trình tự phát hành:
       "name": "サンプルツール",
       "tabId": "design",
       "path": "SampleTool\\Sample.exe",
-      "icon": "sample.png",
+      "iconSource": "exe",
+      "icon": "GUID.png",
       "order": 1
     }
   ]
@@ -194,8 +254,12 @@ Các file JSON lưu bằng UTF-8 để giữ đúng tiếng Việt và tiếng N
 ### user.json
 
 ```json
-{ "defaultTabId": "design", "hotkey": "Ctrl+Space", "favorites": ["GUID"] }
+{ "defaultTabId": "design", "hotkey": "Ctrl+Space", "favorites": ["GUID"], "appearance": null }
 ```
+
+`appearance` là `null` khi dùng mặc định của công ty; khi tự chỉnh thì có cùng cấu trúc với `appearance` trong `catalog.json`.
+
+`iconSource` là `builtin`, `file` hoặc `exe`. Với `builtin`, `icon` là mã icon có sẵn và có thêm `iconColor` (màu nền, ví dụ `#2F6D8C`); với hai loại còn lại, `icon` là tên file trong `_launcher\icons`.
 
 ## 7. Bảo mật
 
@@ -214,7 +278,7 @@ Các file JSON lưu bằng UTF-8 để giữ đúng tiếng Việt và tiếng N
 
 ## 9. Ngoài phạm vi bản đầu
 
-Ô tìm kiếm, mô tả khi rê chuột, giới hạn tab theo bộ phận, thống kê sử dụng, cập nhật tức thời, tài khoản admin riêng.
+Ô tìm kiếm, mô tả khi rê chuột, giới hạn tab theo bộ phận, thống kê sử dụng, tự chép bản mới không qua FDIS-Update, tài khoản admin riêng.
 
 ## 10. Thứ tự triển khai
 
@@ -222,15 +286,20 @@ Các file JSON lưu bằng UTF-8 để giữ đúng tiếng Việt và tiếng N
 2. **Hiển thị và mở tool**: đọc `catalog.json` viết tay, tab, ô tool, mở exe/bat/hta.
 3. **Thiết lập cá nhân**: tab mặc định, phím tắt, tool yêu thích.
 4. **Quản trị**: đăng nhập, quản lý tool và tab, giao diện, phát hành.
-5. **Bộ cài và tự cập nhật**.
+5. **Bộ cài và cập nhật**: báo bản mới, chạy FDIS-Update, tự cập nhật launcher.
 6. **Chạy thử** trên vài máy 設計 và 開発 trước khi cài toàn công ty.
 
 ## 11. Tiêu chí nghiệm thu
 
 - [ ] Sau khi đăng nhập Windows, icon xuất hiện và phím tắt mở được cửa sổ.
 - [ ] Mở được cả ba loại exe, bat, hta từ `_SysApps`, kể cả khi mất mạng.
-- [ ] Không đăng nhập thì không vào được phần quản lý và giao diện.
-- [ ] Admin phát hành thêm, sửa, xóa; máy khác nhận đúng sau khi khởi động lại.
+- [ ] Không đăng nhập thì không vào được phần quản lý tool, tab, hệ thống; chỉ chỉnh được giao diện của riêng mình.
+- [ ] Admin đổi giao diện mặc định: người chưa tự chỉnh nhận giao diện mới, người đã tự chỉnh không bị thay đổi.
+- [ ] Lấy đúng màu tại điểm bấm, kể cả trên màn hình phụ và khi Windows phóng to 125 % hoặc 150 %.
+- [ ] Icon hiển thị đúng với cả ba cách chọn.
+- [ ] Admin phát hành thêm, sửa, xóa; máy khác nhận đúng sau khi chạy FDIS-Update hoặc khởi động lại.
+- [ ] Khi nguồn có bản mới, mở launcher thì thấy dải thông báo; chạy FDIS-Update xong thì dải biến mất.
+- [ ] Khi không truy cập được `E:\`, launcher mở ngay, không treo và không báo lỗi.
 - [ ] Tool bị xóa biến mất cả khỏi danh mục và ổ đĩa của máy nhân viên.
 - [ ] Nháp chưa phát hành vẫn còn sau khi máy admin khởi động lại và đồng bộ.
 - [ ] Tên tool tiếng Việt và tiếng Nhật nhập, lưu và hiển thị đúng.
@@ -244,4 +313,7 @@ Các file JSON lưu bằng UTF-8 để giữ đúng tiếng Việt và tiếng N
 |---|---|---|
 | 1 | `E:` là ổ mạng hay ổ gắn trực tiếp trên một máy? Mọi máy admin có thấy cùng đường dẫn này không? | Admin chỉ phát hành được từ máy truy cập được `E:` |
 | 2 | Quyền Windows của thư mục nguồn đã chặn nhân viên ghi chưa? | Bảo mật (mục 7) |
-| 3 | Các mục **[Giả định]** còn lại có đúng ý không? | Cấu trúc và cách lưu trữ |
+| 3 | Mọi máy nhân viên có đọc được thư mục nguồn trên `E:\` không? | Báo bản mới (mục 5.9) |
+| 4 | FDIS-Update nằm ở đường dẫn nào, là exe, bat hay hta? | Nút Chạy FDIS-Update |
+| 5 | FDIS-Update có cần quyền quản trị hoặc thao tác thêm khi chạy không? | Nút Chạy FDIS-Update |
+| 6 | Các mục **[Giả định]** còn lại có đúng ý không? | Cấu trúc và cách lưu trữ |
