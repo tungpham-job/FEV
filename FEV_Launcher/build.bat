@@ -11,7 +11,6 @@ if errorlevel 1 (
 )
 echo.
 echo OK: src\FuruToolLauncher\bin\Release\net11.0-windows\FuruToolLauncher.exe
-pause
 exit /b 0
 
 rem A running launcher locks the exe. The first taskkill closes the settings window so that
