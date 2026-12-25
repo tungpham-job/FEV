@@ -1,8 +1,8 @@
 ﻿; Bộ cài FURU Tool Launcher. Chạy build_setup.bat để build, không mở file này trực tiếp.
 ; Cài cho tài khoản Windows đang đăng nhập, không cần quyền quản trị.
 ;
-; Launcher tự cập nhật bằng: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 /DIR=... /LOG=...
-; Khi có /UPDATE=1, launcher được mở lại dù cài xong hay cài hỏng.
+; Launcher tự cập nhật bằng: /VERYSILENT hoặc /SILENT, /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 /DIR=... /REOPEN=... /LOG=...
+; Khi có /UPDATE=1, launcher được mở lại dù cài xong hay cài hỏng; thư mục cài chưa có launcher thì mở file ở /REOPEN.
 
 #ifndef AppFiles
   #error Run build_setup.bat
@@ -24,6 +24,7 @@ AppId={#AppKey}
 AppName={#AppTitle}
 AppVersion={#AppVer}
 AppVerName={#AppTitle} {#AppVer}
+AppPublisher=FurukawaDenki(FEV)
 VersionInfoVersion={#AppVer}
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\FuruToolLauncher
@@ -135,11 +136,12 @@ end;
 
 procedure DeinitializeSetup;
 var
-  Dir: String;
+  Exe: String;
   Code: Integer;
 begin
   if not IsUpdate then Exit;
-  Dir := ExpandConstant('{param:DIR|}');
-  if FileExists(Dir + '\{#AppExe}') then
-    Exec(Dir + '\{#AppExe}', '', Dir, SW_SHOWNORMAL, ewNoWait, Code);
+  Exe := ExpandConstant('{param:DIR|}') + '\{#AppExe}';
+  if not FileExists(Exe) then Exe := ExpandConstant('{param:REOPEN|}');
+  if FileExists(Exe) then
+    Exec(Exe, '', ExtractFileDir(Exe), SW_SHOWNORMAL, ewNoWait, Code);
 end;

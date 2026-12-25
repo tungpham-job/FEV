@@ -37,6 +37,9 @@ public sealed class VersionDoc
 /// <summary>Bộ cài đã chép về và đúng SHA-256.</summary>
 public sealed record UpdatePackage(string Version, string Sha256, string SetupPath);
 
+/// <param name="Version">Phiên bản đã cài, hoặc phiên bản không cài được.</param>
+public sealed record UpdateResult(bool Succeeded, string Version);
+
 /// <summary>
 /// Cài bản launcher mới mà FDIS-Update đã chép vào thư mục ứng dụng.
 /// Bộ cài được chép sang thư mục dữ liệu rồi mới kiểm tra và chạy, để đồng bộ không sửa file giữa chừng.
@@ -52,26 +55,36 @@ public sealed class SelfUpdate(string dataFolder, string currentVersion)
     private string? _badFile;
     private DateTime _badAt;
 
-    private sealed record Attempt(string Version, string Sha256, DateTime At);
+    private sealed record Attempt(string Version, string Sha256, DateTime At, bool Reported = false);
 
     private string AttemptPath => Path.Combine(_folder, "attempt.json");
 
-    /// <summary>Lần chạy này là ngay sau khi tự cập nhật xong. Chỉ trả về true một lần.</summary>
-    public bool TakeFinished()
+    /// <summary>Kết quả của lần cập nhật vừa chạy, hoặc null. Mỗi lần cập nhật chỉ báo một lần.</summary>
+    public UpdateResult? TakeResult()
     {
-        if (ReadAttempt() is not { } attempt) return false;
-        if (attempt.Version != currentVersion)
+        if (ReadAttempt() is not { } attempt) return null;
+        if (attempt.Version == currentVersion)
         {
-            Log.Write($"Lần cập nhật lên {attempt.Version} không thành công, vẫn dùng {currentVersion}. Xem {Path.Combine(_folder, "setup.log")}");
-            return false;
+            TryDelete(AttemptPath);
+            Log.Write($"Đã tự cập nhật lên {currentVersion}");
+            return new UpdateResult(true, currentVersion);
         }
-        TryDelete(AttemptPath);
-        Log.Write($"Đã tự cập nhật lên {currentVersion}");
-        return true;
+        if (attempt.Reported) return null;
+        Log.Write($"Lần cập nhật lên {attempt.Version} không thành công, vẫn dùng {currentVersion}. Xem {Path.Combine(_folder, "setup.log")}");
+        try
+        {
+            WriteAttempt(attempt with { Reported = true });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"Không ghi được {AttemptPath}: {ex.Message}");
+        }
+        return new UpdateResult(false, attempt.Version);
     }
 
     /// <summary>Trả về bộ cài dùng được, hoặc null khi không có bản mới hay file chưa chép xong. Không gọi trên luồng giao diện.</summary>
-    public UpdatePackage? Prepare(string appFolder)
+    /// <param name="retryNow">Người dùng vừa yêu cầu cài, nên không chờ sau lần cài hỏng trước.</param>
+    public UpdatePackage? Prepare(string appFolder, bool retryNow = false)
     {
         if (VersionDoc.ReadNewer(appFolder, currentVersion) is not { } doc)
         {
@@ -83,7 +96,7 @@ public sealed class SelfUpdate(string dataFolder, string currentVersion)
         if (doc.File is not { Length: > 0 } name || Path.GetFileName(name) != name || !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
             || doc.Sha256 is not { Length: 64 } expected) return null;
         if (_ready is not null && _ready.Sha256 == expected && File.Exists(_ready.SetupPath)) return _ready;
-        if (ReadAttempt() is { } last && last.Sha256 == expected && DateTime.UtcNow - last.At is { } age && age >= TimeSpan.Zero && age < RetryAfter) return null;
+        if (!retryNow && ReadAttempt() is { } last && last.Sha256 == expected && DateTime.UtcNow - last.At is { } age && age >= TimeSpan.Zero && age < RetryAfter) return null;
 
         string? key = null;
         try
@@ -91,7 +104,7 @@ public sealed class SelfUpdate(string dataFolder, string currentVersion)
             var source = new FileInfo(Path.Combine(VersionDoc.FolderIn(appFolder), name));
             if (!source.Exists) return null;
             key = $"{expected}|{source.Length}|{source.LastWriteTimeUtc.Ticks}";
-            if (key == _badFile && DateTime.UtcNow - _badAt < RecheckAfter) return null;
+            if (!retryNow && key == _badFile && DateTime.UtcNow - _badAt < RecheckAfter) return null;
 
             Directory.CreateDirectory(_folder);
             string copy = Path.Combine(_folder, "setup.exe");
@@ -113,17 +126,18 @@ public sealed class SelfUpdate(string dataFolder, string currentVersion)
         return null;
     }
 
-    /// <summary>Chạy bộ cài im lặng. Launcher phải thoát ngay sau đó; bộ cài mở lại launcher, kể cả khi cài hỏng.</summary>
+    /// <summary>Chạy bộ cài. Launcher phải thoát ngay sau đó; bộ cài mở lại launcher, kể cả khi cài hỏng.</summary>
     /// <param name="environment">Biến môi trường thêm cho bộ cài và launcher được mở lại.</param>
+    /// <param name="showProgress">Hiện cửa sổ tiến trình, khi người dùng đang chờ.</param>
     /// <returns>False nếu không chạy được bộ cài.</returns>
-    public bool Start(UpdatePackage package, IReadOnlyDictionary<string, string> environment)
+    public bool Start(UpdatePackage package, string installFolder, bool showProgress, IReadOnlyDictionary<string, string> environment)
     {
         _ready = null;
         try
         {
-            JsonFile.WriteText(AttemptPath, JsonSerializer.Serialize(new Attempt(package.Version, package.Sha256, DateTime.UtcNow), JsonFile.Options));
+            WriteAttempt(new Attempt(package.Version, package.Sha256, DateTime.UtcNow));
             var start = new ProcessStartInfo(package.SetupPath) { UseShellExecute = false, WorkingDirectory = _folder };
-            foreach (string argument in Arguments(Installation.Folder, _folder)) start.ArgumentList.Add(argument);
+            foreach (string argument in Arguments(installFolder, _folder, showProgress, Environment.ProcessPath!)) start.ArgumentList.Add(argument);
             foreach ((string name, string value) in environment) start.Environment[name] = value;
             using Process? process = Process.Start(start);
             Log.Write($"Đang cài launcher {package.Version}");
@@ -136,8 +150,12 @@ public sealed class SelfUpdate(string dataFolder, string currentVersion)
         }
     }
 
-    public static string[] Arguments(string installFolder, string logFolder) =>
-        ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1", $"/DIR={installFolder}", $"/LOG={Path.Combine(logFolder, "setup.log")}"];
+    /// <param name="reopen">Launcher được mở lại nếu cài hỏng và thư mục cài chưa có launcher.</param>
+    public static string[] Arguments(string installFolder, string logFolder, bool showProgress, string reopen) =>
+        [showProgress ? "/SILENT" : "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1",
+            $"/DIR={installFolder}", $"/REOPEN={reopen}", $"/LOG={Path.Combine(logFolder, "setup.log")}"];
+
+    private void WriteAttempt(Attempt attempt) => JsonFile.WriteText(AttemptPath, JsonSerializer.Serialize(attempt, JsonFile.Options));
 
     private Attempt? ReadAttempt()
     {

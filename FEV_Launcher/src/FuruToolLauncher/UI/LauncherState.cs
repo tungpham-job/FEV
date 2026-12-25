@@ -32,8 +32,9 @@ public sealed class LauncherState
     /// <summary>Chạy FDIS-Update và chờ xong; thay được khi kiểm thử.</summary>
     public Func<Task> RunUpdater { get; init; } = UpdateCheck.RunUpdaterAsync;
 
-    /// <summary>Launcher tự cài được bản mới; thay được khi kiểm thử.</summary>
-    public bool CanSelfUpdate { get; init; } = Installation.IsInstalled;
+    /// <summary>Cài bản launcher mới đã có trong thư mục ứng dụng; null nếu bản đang chạy không cài được.
+    /// Trả về true khi bộ cài đã chạy và launcher sắp thoát.</summary>
+    public Func<Task<bool>>? InstallLauncher { get; set; }
 
     /// <summary>Bản mới ở thư mục nguồn, theo lần mở launcher gần nhất; null khi không có hoặc không kiểm tra được.</summary>
     public UpdateCheck? News { get; private set; }
@@ -110,7 +111,7 @@ public sealed class LauncherState
     private Task<UpdateCheck> ReadSourceAsync()
     {
         string source = SourceFolder;
-        string? app = CanSelfUpdate ? Store.AppFolder : null;
+        string? app = InstallLauncher is not null ? Store.AppFolder : null;
         int revision = Store.Current?.Revision ?? 0;
         return _sourceRead = Task.Run(() => UpdateCheck.Run(source, revision, AppInfo.Version, app));
     }
@@ -161,6 +162,10 @@ public sealed class LauncherState
         }
         await CheckNewsAsync();
     }
+
+    /// <summary>Bước hai của việc cập nhật: thư mục ứng dụng có launcher mới hơn thì cài luôn.</summary>
+    /// <returns>True khi bộ cài đã chạy và launcher sắp thoát.</returns>
+    public async Task<bool> InstallNewLauncherAsync() => InstallLauncher is not null && await InstallLauncher();
 
     #region Giao diện
 

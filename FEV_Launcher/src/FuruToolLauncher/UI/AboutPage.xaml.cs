@@ -124,7 +124,7 @@ public partial class AboutPage : UserControl
 
     private async void OnCheckUpdate(object sender, RoutedEventArgs e) => await CheckUpdateAsync();
 
-    /// <summary>So máy này với thư mục nguồn; có bản mới thì hỏi để chạy FDIS-Update.</summary>
+    /// <summary>So máy này với thư mục nguồn; có bản mới thì hỏi để chạy FDIS-Update rồi cài.</summary>
     public async Task CheckUpdateAsync()
     {
         UpdateButton.IsEnabled = false;
@@ -133,10 +133,12 @@ public partial class AboutPage : UserControl
             UpdateText.Text = "Đang kiểm tra…";
             UpdateCheck result = await _state.CheckUpdateAsync();
             UpdateText.Text = Describe(result);
-            if (!result.HasNews || !IsVisible) return;
+            if ((!result.HasNews && result.PendingLauncher is null) || !IsVisible) return;
             ConfirmDialog dialog = CreateUpdateDialog(result);
             dialog.Owner = Window.GetWindow(this)!;
-            if (dialog.ShowDialog() == true) await UpdateAsync();
+            if (dialog.ShowDialog() != true) return;
+            if (result.HasNews) await UpdateAsync();
+            else if (!await InstallAsync(result.PendingLauncher!)) UpdateText.Text = NotInstalled(result.PendingLauncher!);
         }
         catch (UserException ex)
         {
@@ -149,10 +151,22 @@ public partial class AboutPage : UserControl
     }
 
     public static ConfirmDialog CreateUpdateDialog(UpdateCheck result) => new("Có bản cập nhật mới",
-        $"Thư mục nguồn có bản mới: {result.News}.\n\nBạn có đồng ý chạy FDIS-Update để cập nhật không? Hãy đóng các tool đang mở trước khi tiếp tục.",
+        !result.HasNews
+            ? $"Launcher {result.PendingLauncher} đã được chép về máy này.\n\nBạn có đồng ý cài ngay không? Launcher sẽ đóng rồi tự mở lại."
+            : $"Thư mục nguồn có bản mới: {result.News}.\n\nBạn có đồng ý chạy FDIS-Update để cập nhật không? Hãy đóng các tool đang mở trước khi tiếp tục."
+                + (result.LauncherVersion is null ? "" : " Đồng bộ xong, launcher sẽ đóng để cài bản mới rồi tự mở lại."),
         "Đồng ý", danger: false);
 
-    /// <summary>Chạy FDIS-Update, chờ xong rồi kiểm tra lại.</summary>
+    private static string NotInstalled(string version) =>
+        $"Launcher {version} đã được chép về nhưng chưa cài được. Hãy đóng các hộp thoại đang mở rồi bấm Check for Update để thử lại.";
+
+    private async Task<bool> InstallAsync(string version)
+    {
+        UpdateText.Text = $"Đang chuẩn bị cài launcher {version}…";
+        return await _state.InstallNewLauncherAsync();
+    }
+
+    /// <summary>Chạy FDIS-Update, chờ xong rồi cài launcher mới nếu có.</summary>
     /// <exception cref="UserException">Không chạy được FDIS-Update.</exception>
     public async Task UpdateAsync()
     {
@@ -161,7 +175,10 @@ public partial class AboutPage : UserControl
         UpdateCheck result = await _state.CheckUpdateAsync();
         if (!result.SourceReachable) UpdateText.Text = "FDIS-Update đã chạy xong, nhưng không kết nối được thư mục nguồn để kiểm tra lại.";
         else if (result.HasNews) UpdateText.Text = $"FDIS-Update đã chạy xong nhưng máy này vẫn chưa có bản mới: {result.News}. Hãy đóng các tool đang mở rồi thử lại.";
-        else if (result.PendingLauncher is not null) UpdateText.Text = Describe(result);
+        else if (result.PendingLauncher is { } version)
+        {
+            if (!await InstallAsync(version)) UpdateText.Text = NotInstalled(version);
+        }
         else
         {
             UpdateText.Text = "Bạn đã cập nhật lên phiên bản mới nhất";
@@ -175,7 +192,7 @@ public partial class AboutPage : UserControl
     private static string Describe(UpdateCheck result) =>
         !result.SourceReachable ? "Không kết nối được thư mục nguồn nên chưa kiểm tra được."
         : result.HasNews ? $"Có bản mới: {result.News}."
-        : result.PendingLauncher is { } version ? $"Đã có launcher {version} trên máy này. Hãy đóng cửa sổ Thiết lập, launcher sẽ tự cập nhật và mở lại."
+        : result.PendingLauncher is { } version ? $"Launcher {version} đã được chép về, chưa cài."
         : "Bạn đang dùng phiên bản mới nhất";
 
     private async void OnPickSource(object sender, RoutedEventArgs e)

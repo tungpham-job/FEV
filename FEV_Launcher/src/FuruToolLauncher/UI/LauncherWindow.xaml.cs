@@ -394,6 +394,7 @@ public partial class LauncherWindow : Window
         try
         {
             await _state.UpdateDataAsync();
+            await _state.InstallNewLauncherAsync();
         }
         catch (UserException ex)
         {

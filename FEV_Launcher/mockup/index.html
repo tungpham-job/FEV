@@ -203,7 +203,7 @@ input[type=search]{border:1px solid #8d98a2;border-radius:4px;padding:6px 9px;wi
       <li><b>Mất kết nối:</b> bấm "Ngắt kết nối ổ E:". Launcher vẫn chạy; Check for Update và Phát hành báo không kết nối được.</li>
       <li><b>Xung đột:</b> sửa ở máy admin, bấm "Giả lập admin khác phát hành", rồi bấm Phát hành.</li>
       <li><b>Quyền ghi:</b> đăng nhập admin trên Máy nhân viên rồi thử phát hành.</li>
-      <li><b>Launcher bản mới:</b> bấm "Giả lập launcher có bản mới", mở lại launcher để xem dải báo bản mới, rồi bấm Chạy FDIS-Update. Launcher tự cài và mở lại.</li>
+      <li><b>Launcher bản mới:</b> bấm "Giả lập launcher có bản mới", mở lại launcher để xem dải báo bản mới, rồi bấm Chạy FDIS-Update. Hoặc vào trang Giới thiệu, bấm Check for Update rồi chọn Đồng ý. Đồng bộ xong, launcher cài ngay bản mới và tự mở lại.</li>
     </ol>
   </div>
 </div>
@@ -278,7 +278,7 @@ const SEED={revision:12,pw:"demo",
 const SAMPLE_FILES=[["C:\\Work\\Quote\\Quote.exe",12,"3.4"],["C:\\Work\\Shukei\\集計.bat",3,"0.1"],["C:\\Work\\Nyuryoku\\入力支援.hta",5,"0.2"],["C:\\Work\\CableCalc\\CableCalc.exe",28,"9.7"],["C:\\Work\\Manual\\使い方.html",16,"2.8"],["C:\\Users\\Public\\Desktop\\F-DIS UPDATE.lnk",1,"0.0"],["C:\\Work\\Script\\整理.ps1",2,"0.1"],["C:\\Work\\Setup\\CadPlugin.msi",1,"6.3"],["C:\\Work\\社内ポータル.url",1,"0.0","https://portal.example/"]].map(([p,n,mb,web])=>({p,n,mb,web}));
 /* File mẫu trên máy cá nhân; file ở ổ D để thử báo lỗi */
 const PC_FILES=["C:\\Program Files\\Notepad++\\notepad++.exe","C:\\Users\\Public\\Desktop\\F-DIS Bricscad UPDATE.lnk","C:\\Work\\backup.bat","C:\\Work\\huong-dan.html","C:\\Work\\clean.ps1","C:\\Work\\portal.url","D:\\Tools\\viewer.exe"];
-const VER="1.14.0";
+const VER="1.15.2";
 const mach=()=>({dir:DIR,src:SRC,upd:"",saved:false,del:[],local:clone(SEED),user:{tab:"design",hotkey:"Ctrl+Space",groups:[{id:"g1",name:"Chung",tools:[{id:"t2"},{id:"t5"}]},{id:"g2",name:"Của tôi",tools:[{id:"own1",name:"notepad++",path:"C:\\Program Files\\Notepad++\\notepad++.exe",icon:"exe:notepad++.exe"}]}]},on:true,open:false,view:"design",admin:false,draft:null,base:null,missing:[],offline:false,news:[],ver:VER,settings:false,page:"me"});
 let S,edit=null,seq=100,toastT,modalOk=null;
 const fresh=()=>{S={source:clone(SEED),cur:"staff",ver:VER,m:{staff:mach(),admin:mach()}}};
@@ -559,9 +559,12 @@ const A={
  chkUpd(){const m=M(),s=S,live=()=>s===S&&M()===m&&m.settings&&m.page==="login",say=x=>{m.upd=x;if(live())drawSettings()};m.busy=true;say("Đang kiểm tra…");
   setTimeout(()=>{m.busy=false;const n=findNews(m).join(", ");say(m.offline?"Không kết nối được thư mục nguồn nên chưa kiểm tra được.":n?`Có bản mới: ${n}.`:"Bạn đang dùng phiên bản mới nhất");
    if(!n||!live())return;
-   confirmBox("Có bản cập nhật mới",`<p>Thư mục nguồn có bản mới: ${esc(n)}.\n\nBạn có đồng ý chạy FDIS-Update để cập nhật không? Hãy đóng các tool đang mở trước khi tiếp tục.</p>`,"Đồng ý",()=>{m.busy=true;say("FDIS-Update đang chạy…");
+   confirmBox("Có bản cập nhật mới",`<p>Thư mục nguồn có bản mới: ${esc(n)}.\n\nBạn có đồng ý chạy FDIS-Update để cập nhật không? Hãy đóng các tool đang mở trước khi tiếp tục.${m.ver!==S.ver?" Đồng bộ xong, launcher sẽ đóng để cài bản mới rồi tự mở lại.":""}</p>`,"Đồng ý",()=>{m.busy=true;say("FDIS-Update đang chạy…");
     setTimeout(()=>{m.busy=false;if(m.offline)return say("FDIS-Update đã chạy xong, nhưng không kết nối được thư mục nguồn để kiểm tra lại.");
-     syncLocal(m);m.news=[];m.ver=S.ver;m.upd="Bạn đã cập nhật lên phiên bản mới nhất";if(!live()){if(M()===m)draw();return}
+     syncLocal(m);m.news=[];
+     if(m.ver!==S.ver){const old=m.ver;m.upd="";m.ver=S.ver;m.admin=m.settings=m.open=false;if(M()!==m)return;closeModal();draw();toast(`Đang cài launcher ${m.ver}…`);
+      return setTimeout(()=>{if(s!==S||M()!==m)return;show(true);toast(`Launcher đã cập nhật từ ${old} lên ${m.ver}.`)},1000)}
+     m.upd="Bạn đã cập nhật lên phiên bản mới nhất";if(!live()){if(M()===m)draw();return}
      m.settings=false;draw();setTimeout(()=>{if(s!==S)return;m.settings=true;m.page="login";if(M()===m)drawSettings()},350)},1500)},"p")},500)},
  selTab(v){M().ttab=v;drawSettings()}, addTab:needAdmin(()=>tabForm("")), editTab:needAdmin(tabForm),
  delTab:needAdmin(v=>{const c=cat();if(c.tabs.length>1&&!c.tools.some(t=>t.tab===v)){const i=c.tabs.findIndex(t=>t.id===v);c.tabs.splice(i,1);M().ttab=c.tabs[Math.min(i,c.tabs.length-1)].id}changed()}),

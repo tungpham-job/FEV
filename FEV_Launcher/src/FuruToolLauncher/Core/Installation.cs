@@ -13,6 +13,10 @@ public static class Installation
 
     public static string Folder { get; } = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
 
+    /// <summary>Nơi bộ cài đặt launcher; phải khớp với DefaultDirName trong installer\FuruToolLauncher.iss.</summary>
+    public static string DefaultFolder { get; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "FuruToolLauncher");
+
     /// <summary>Bộ cài luôn để file gỡ cài đặt cạnh file exe.</summary>
     public static bool IsInstalled => File.Exists(Path.Combine(Folder, "unins000.exe"));
 

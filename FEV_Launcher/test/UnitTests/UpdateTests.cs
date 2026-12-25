@@ -71,11 +71,14 @@ internal static partial class Program
 
         // Bộ cài giả không chạy được: launcher phải chạy tiếp và không thử lại ngay
         WriteVersion(app, "1.10.0", "s.exe", sha);
-        Check("self-update: broken setup does not start", New().Prepare(app) is { } broken && !New().Start(broken, new Dictionary<string, string>()));
-        Check("self-update: failed version waits before the next try", New().Prepare(app) is null && !New().TakeFinished());
+        Check("self-update: broken setup does not start", New().Prepare(app) is { } broken && !New().Start(broken, root, false, new Dictionary<string, string>()));
+        Check("self-update: failed version waits before the next try", New().Prepare(app) is null);
+        Check("self-update: the user can retry at once", New().Prepare(app, retryNow: true) is not null);
+        Check("self-update: failure is reported once", New().TakeResult() is { Succeeded: false, Version: "1.10.0" } && New().TakeResult() is null);
         Check("self-update: a new build is tried at once", Retry());
-        Check("self-update: finish is reported once", New("1.10.0").TakeFinished() && !New("1.10.0").TakeFinished());
-        Check("self-update: setup arguments", SelfUpdate.Arguments(@"C:\a b", @"C:\l").Contains(@"/DIR=C:\a b"));
+        Check("self-update: finish is reported once", New("1.10.0").TakeResult() is { Succeeded: true, Version: "1.10.0" } && New("1.10.0").TakeResult() is null);
+        Check("self-update: setup arguments", SelfUpdate.Arguments(@"C:\a b", @"C:\l", false, @"C:\d\x.exe") is ["/VERYSILENT", .., @"/DIR=C:\a b", @"/REOPEN=C:\d\x.exe", @"/LOG=C:\l\setup.log"]
+            && SelfUpdate.Arguments("", "", true, "")[0] == "/SILENT");
 
         bool Retry()
         {
@@ -98,12 +101,14 @@ internal static partial class Program
         }
         Write(app, 1);
         Write(source, 1);
-        int runs = 0;
+        int runs = 0, installs = 0;
+        string order = "";
+        bool canInstall = true;
         var gate = new TaskCompletionSource();
         var state = new LauncherState(UserSettings.Load(Path.Combine(root, "user.json")), app, source, Path.Combine(root, "data"))
         {
-            CanSelfUpdate = true,
-            RunUpdater = async () => { runs++; await gate.Task; Write(app, 2); },
+            InstallLauncher = () => { installs++; order += "install "; return Task.FromResult(canInstall); },
+            RunUpdater = async () => { runs++; await gate.Task; Write(app, 2); order += "sync "; },
         };
         var window = new LauncherWindow(state) { ShowActivated = false, KeepOpen = true };
         LauncherView View() => (LauncherView)window.DataContext;
@@ -136,10 +141,35 @@ internal static partial class Program
         WriteVersion(app, "99.0.0", "s.exe", new string('0', 64));
         gate.SetResult();
         Pump(700);
+        Check("news: launcher is installed right after the sync", order == "sync install ");
         Check("news: bar goes away when everything has arrived", state.News is null && !state.IsUpdating && bar.Visibility == Visibility.Collapsed);
         UpdateCheck check = UpdateCheck.Run(source, 2, "1.0.0", app);
         Check("news: launcher waiting to install is not asked again", check is { HasNews: false, PendingLauncher: "99.0.0" });
         Check("news: without self-update it stays news", UpdateCheck.Run(source, 2, "1.0.0") is { HasNews: true, PendingLauncher: null });
+
+        // Trang Giới thiệu: đồng bộ rồi cài ngay, không cần đóng Thiết lập
+        order = "";
+        var settings = new SettingsWindow(state, _ => true) { ShowActivated = false };
+        settings.Navigate(SettingsPage.About);
+        settings.Show();
+        Pump(300);
+        var about = (AboutPage)settings.CurrentPage!;
+        string Text() => ((TextBlock)about.FindName("UpdateText")).Text;
+        Task first = about.UpdateAsync();
+        Pump(700);
+        Check("about: sync, then install", first.IsCompletedSuccessfully && order == "sync install " && Text().StartsWith("Đang chuẩn bị cài launcher 99.0.0"));
+        canInstall = false;
+        Task blocked = about.UpdateAsync();
+        Pump(700);
+        Check("about: an install that did not start is explained", blocked.IsCompletedSuccessfully && Text().Contains("chưa cài được") && settings.IsVisible);
+        File.Delete(Path.Combine(VersionDoc.FolderIn(app), "version.json"));
+        int before = installs;
+        Task missing = about.UpdateAsync();
+        Pump(700);
+        Check("about: nothing is installed when the sync brought no setup", missing.IsCompletedSuccessfully && installs == before && Text().Contains("vẫn chưa có bản mới"));
+        settings.Close();
+        Save(AboutPage.CreateUpdateDialog(check), Path.Combine(output, "installdialog.png"));
+        Save(AboutPage.CreateUpdateDialog(new UpdateCheck(true, "99.0.0", false)), Path.Combine(output, "syncdialog.png"));
 
         File.WriteAllText(AdminSession.CatalogPath(source), "{ half");
         window.Hide();

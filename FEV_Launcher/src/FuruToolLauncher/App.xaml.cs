@@ -14,7 +14,7 @@ public partial class App : Application
 {
     /// <summary>Các tham số chạy thử, để launcher do bộ cài mở lại vẫn dùng đúng thư mục thử.</summary>
     private const string ArgumentsVariable = "FURU_TOOL_LAUNCHER_ARGS";
-    private static readonly string[] PathArguments = ["--app-folder", "--source-folder", "--user-file", "--data-folder"];
+    private static readonly string[] PathArguments = ["--app-folder", "--source-folder", "--user-file", "--data-folder", "--install-folder"];
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(10);
 
     private Mutex? _mutex;
@@ -24,6 +24,9 @@ public partial class App : Application
     private RegisteredWaitHandle? _quitWait;
     private DispatcherTimer? _updateTimer;
     private bool _updating;
+    private SelfUpdate? _update;
+    private string? _installFolder;
+    private readonly Dictionary<string, string> _setupEnvironment = [];
     private HotkeyService? _hotkey;
     private TrayIcon? _tray;
     private LauncherWindow? _window;
@@ -101,19 +104,28 @@ public partial class App : Application
             (_, _) => Dispatcher.BeginInvoke(() => { if (!PublishDialog.IsPublishing) Shutdown(); }),
             null, Timeout.Infinite, executeOnlyOnce: false);
 
-        if (!Installation.IsInstalled) return;
-        if (!isTrial) Installation.EnsureRunsAtLogon(Environment.ProcessPath!);
-        StartSelfUpdate(dataFolder, isTrial ? args : []);
+        if (Installation.IsInstalled && !isTrial) Installation.EnsureRunsAtLogon(Environment.ProcessPath!);
+        // Bản chạy từ thư mục build thì cài vào chỗ mặc định; bản chạy thử không được đụng đến chỗ đó
+        _installFolder = Installation.IsInstalled ? Installation.Folder
+            : GetPathArgument(args, "--install-folder") ?? (isTrial ? null : Installation.DefaultFolder);
+        if (_installFolder is null) return;
+        if (isTrial) _setupEnvironment[ArgumentsVariable] = JsonSerializer.Serialize(args.Where(a => a != "--quit"));
+        StartSelfUpdate(dataFolder);
     }
 
-    /// <summary>Định kỳ xem FDIS-Update đã chép bản launcher mới về chưa.</summary>
-    private void StartSelfUpdate(string dataFolder, string[] trialArguments)
+    private void StartSelfUpdate(string dataFolder)
     {
-        var update = new SelfUpdate(dataFolder, AppInfo.Version);
-        if (update.TakeFinished()) _tray!.Notify($"Launcher đã cập nhật lên phiên bản {AppInfo.Version}.", warning: false);
-        var environment = new Dictionary<string, string>();
-        if (trialArguments.Length > 0) environment[ArgumentsVariable] = JsonSerializer.Serialize(trialArguments);
+        _update = new SelfUpdate(dataFolder, AppInfo.Version);
+        if (_update.TakeResult() is { } result)
+        {
+            if (result.Succeeded) _tray!.Notify($"Launcher đã cập nhật lên phiên bản {result.Version}.", warning: false);
+            else _tray!.Notify($"Không cài được launcher {result.Version}. Vẫn đang dùng phiên bản {AppInfo.Version}.");
+        }
+        _state!.InstallLauncher = InstallNowAsync;
+        // Bản chạy từ thư mục build chỉ cài khi người dùng yêu cầu
+        if (!Installation.IsInstalled) return;
 
+        // Định kỳ xem FDIS-Update đã chép bản launcher mới về chưa
         _updateTimer = new DispatcherTimer { Interval = UpdateInterval };
         _updateTimer.Tick += async (_, _) =>
         {
@@ -122,10 +134,10 @@ public partial class App : Application
             try
             {
                 string appFolder = _state!.Store.AppFolder;
-                UpdatePackage? package = await Task.Run(() => update.Prepare(appFolder));
+                UpdatePackage? package = await Task.Run(() => _update.Prepare(appFolder));
                 // Đợi đến khi người dùng không dùng launcher; Thiết lập đang mở có thể còn chữ đang nhập dở
                 if (package is null || _window!.IsVisible || _settingsWindow is not null || ComponentDispatcher.IsThreadModal || _state.IsUpdating) return;
-                if (update.Start(package, environment)) Shutdown();
+                if (_update.Start(package, _installFolder!, showProgress: false, _setupEnvironment)) Shutdown();
             }
             finally
             {
@@ -133,6 +145,27 @@ public partial class App : Application
             }
         };
         _updateTimer.Start();
+    }
+
+    /// <summary>Người dùng đã đồng ý cập nhật: cài ngay, dù launcher hay cửa sổ Thiết lập đang mở.</summary>
+    private async Task<bool> InstallNowAsync()
+    {
+        while (_updating) await Task.Delay(100);
+        _updating = true;
+        try
+        {
+            string appFolder = _state!.Store.AppFolder;
+            UpdatePackage? package = await Task.Run(() => _update!.Prepare(appFolder, retryNow: true));
+            // Đang mở hộp thoại, ví dụ đang phát hành hoặc sửa tool, thì không đóng ngang
+            if (package is null || ComponentDispatcher.IsThreadModal) return false;
+            if (!_update!.Start(package, _installFolder!, showProgress: true, _setupEnvironment)) return false;
+            Shutdown();
+            return true;
+        }
+        finally
+        {
+            _updating = false;
+        }
     }
 
     private static void QuitRunning(string instanceName)
@@ -195,7 +228,8 @@ public partial class App : Application
 
     /// <summary>
     /// Tham số chạy thử, không lưu lại: --app-folder "thư mục ứng dụng", --source-folder "thư mục nguồn",
-    /// --user-file "file thiết lập cá nhân", --data-folder "nơi giữ bản nháp, bản sao lưu và log".
+    /// --user-file "file thiết lập cá nhân", --data-folder "nơi giữ bản nháp, bản sao lưu và log",
+    /// --install-folder "nơi cài bản mới khi bản đang chạy không phải bản đã cài".
     /// </summary>
     private static string? GetPathArgument(string[] args, string name)
     {

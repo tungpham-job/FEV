@@ -251,23 +251,28 @@ Lỗi trước khi ghi danh mục thì dừng, báo lỗi và giữ nháp để 
 - Không bắt buộc cập nhật: người dùng vẫn mở tool được. Dải thông báo hiện lại ở mỗi lần mở cho đến khi cập nhật xong **[Giả định]**.
 - Không đọc được `E:\` trong 3 giây **[Giả định]**: bỏ qua, không báo lỗi, launcher vẫn dùng bình thường.
 - FDIS-Update là `C:\tool\realsync_FDIS\RealSync.exe -r` (thư mục làm việc `C:\tool\realsync_FDIS`), có trên mọi máy và tự chạy mỗi khi khởi động máy. Nó đồng bộ dữ liệu từ `E:\` về `C:\`; launcher chỉ khởi chạy nó. Cửa sổ của nó tự đóng khi xong.
-- Bản launcher mới đã có trên máy này và sắp tự cài thì không báo nữa.
+- Bản launcher mới đã có trên máy này thì dải thông báo không hiện nữa; bấm **Check for Update** sẽ hỏi để cài ngay.
 - FDIS-Update lỗi hoặc bị đóng giữa chừng: dải thông báo vẫn còn vì phiên bản trên máy chưa đổi.
 
 ### 5.10 Tự cập nhật launcher
-- Cứ 10 giây, so phiên bản đang chạy với `update\version.json` trong `C:\tool`. Chỉ áp dụng cho launcher đã cài bằng bộ cài, không áp dụng cho bản chạy từ thư mục build.
-- Có bản mới: chép bộ cài sang `%LocalAppData%\FuruToolLauncher\update`, kiểm tra SHA-256, cài im lặng rồi tự mở lại và báo ở khay hệ thống. Nếu bộ cài chưa chép xong nên SHA-256 chưa khớp, chờ rồi kiểm tra lại.
-- Chỉ cài khi launcher đang ẩn và cửa sổ Thiết lập đã đóng.
+Cập nhật gồm 2 bước liền nhau:
+1. Chạy FDIS-Update để đồng bộ file từ thư mục nguồn về `C:\tool`, chờ đến khi xong.
+2. Nếu `C:\tool\FURU_TOOLS\_SysApps\_launcher\update` có phiên bản mới hơn bản đang chạy thì cài bộ cài ở đó.
+
+- **Người dùng yêu cầu** (chọn **Đồng ý** trong Check for Update, hoặc bấm **Chạy FDIS-Update**): xong bước 1 là làm ngay bước 2, dù launcher hay cửa sổ Thiết lập đang mở. Có cửa sổ tiến trình khi cài. Đang mở hộp thoại khác thì chưa cài và báo ở trang Giới thiệu. Bản chạy từ thư mục build cũng cài được theo cách này, vào `%LocalAppData%\Programs\FuruToolLauncher`.
+- **FDIS-Update chạy từ nơi khác** (khởi động máy, icon trên màn hình): launcher so phiên bản mỗi 10 giây và tự cài im lặng khi launcher đang ẩn và cửa sổ Thiết lập đã đóng. Chỉ áp dụng cho launcher đã cài bằng bộ cài.
+- Khi cài: chép bộ cài sang `%LocalAppData%\FuruToolLauncher\update`, kiểm tra SHA-256, thoát launcher, cài, rồi tự mở lại và báo ở khay hệ thống. Nếu bộ cài chưa chép xong nên SHA-256 chưa khớp, chờ rồi kiểm tra lại.
 - Bộ cài kiểm tra mọi file đều thay được rồi mới bắt đầu; có file đang bị khóa thì không thay đổi gì.
 - Nếu admin đang sửa dở, bản nháp vẫn được giữ, nhưng phải đăng nhập lại.
-- Cập nhật thất bại: bản cũ được mở lại, ghi log (`log.txt` và `update\setup.log`), thử lại sau 4 giờ hoặc khi có bộ cài khác.
+- Cập nhật thất bại: bản cũ được mở lại, báo ở khay hệ thống và ghi log (`log.txt` và `update\setup.log`). Tự thử lại sau 4 giờ hoặc khi có bộ cài khác; bấm Check for Update thì thử lại ngay.
 
 Phát hành launcher mới:
 1. Tăng `Version` trong `FuruToolLauncher.csproj` (chỉ số lớn hơn mới được cài).
-2. Chạy `build_setup.bat`; kết quả là `FuruToolLauncher-Setup.exe` và `version.json` trong `dist\update`.
-3. Trên máy admin, chép `FuruToolLauncher-Setup.exe` vào `_launcher\update` ở thư mục nguồn trước, chép `version.json` sau cùng.
+2. Trên máy admin, bấm đúp `build_release.bat`. File này thoát launcher đang chạy, gọi `build_setup.bat` để tạo `FuruToolLauncher-Setup.exe` và `version.json` trong `dist\update`, rồi chép vào `_launcher\update` ở thư mục nguồn, `version.json` sau cùng. Không mở được thư mục nguồn thì dừng trước khi build.
 
-`version.json`: `{ "version": "1.14.0", "file": "FuruToolLauncher-Setup.exe", "sha256": "..." }`
+Chỉ muốn tạo bộ cài mà chưa phát hành thì chạy `build_setup.bat`.
+
+`version.json`: `{ "version": "1.15.2", "file": "FuruToolLauncher-Setup.exe", "sha256": "..." }`
 
 ## 6. Dữ liệu
 
@@ -344,6 +349,7 @@ Icon của tool cá nhân nằm trong `%AppData%\FuruToolLauncher\icons`. Danh s
 
 ## 8. Cài đặt
 
+- Tên phát hành (cột 発行元 trong Control Panel): `FurukawaDenki(FEV)`, khai báo ở `AppPublisher` của bộ cài và `Company` của launcher.
 - Bộ cài: Inno Setup 7 (`installer\FuruToolLauncher.iss`), giao diện tiếng Nhật hoặc tiếng Anh theo Windows vì Inno Setup không có sẵn tiếng Việt. Ứng dụng đóng gói kèm .NET, máy nhân viên không cần cài runtime.
 - **Cài theo từng người dùng** (`%LocalAppData%\Programs`): IT chạy bộ cài trong tài khoản Windows của nhân viên, không chạy bằng tài khoản quản trị khác.
   - Lý do: nếu cài vào `Program Files`, mỗi lần tự cập nhật đều cần quyền quản trị, nên nhân viên không tự cập nhật được.
