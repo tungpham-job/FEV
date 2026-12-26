@@ -157,7 +157,7 @@ internal static partial class Program
 
         // Tools gần đây: rộng thêm về bên trái, chiều cao giữ nguyên
         var recentButton = (Button)window.FindName("RecentButton");
-        Check("recent button reads < Tools gần đây", (string)recentButton.Content == "< Tools gần đây" && recentButton.Visibility == Visibility.Visible);
+        Check("recent button reads < Gần đây", (string)recentButton.Content == "< Gần đây" && recentButton.Visibility == Visibility.Visible);
         Check("no recent tools yet", View().RecentItems.Count == 0);
         state.RecordRecent("t8");
         state.RecordRecent("gone");

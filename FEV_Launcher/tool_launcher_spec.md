@@ -117,11 +117,11 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 ├────────────────────────────────┤
 │ [icon] Tool A   [icon] Tool B  │
 │ [icon] Tool C   [icon] Tool D  │
-│ < Tools gần đây                │
+│ < Gần đây                      │
 └────────────────────────────────┘
 ```
 
-- **Tools gần đây** (từ 1.22.0): dòng chữ `< Tools gần đây` ở góc dưới bên trái, chỉ có ở tab ★ (các tab khác vẫn giữ chỗ để cửa sổ cao bằng nhau). Bấm vào thì cửa sổ rộng thêm về bên trái để hiện 10 tool mở gần nhất, mới nhất ở trên, kèm thời điểm mở (ví dụ "10 phút trước"); chiều cao giữ nguyên, nhiều dòng thì cuộn. Dòng chữ đổi thành `> Gần đây` (từ 1.22.4; trước đó `> Tools gần đây`), bấm lần nữa để thu lại. Bấm vào tool để mở; bấm phải có **Mở** và **Ghim vào yêu thích** (tool đã có trong tab ★ thì mục này bị làm mờ). Tool bị xóa khỏi danh mục thì không hiện. Mỗi lần mở launcher, danh sách thu lại.
+- **Tools gần đây** (từ 1.22.0): dòng chữ `< Gần đây` (từ 1.22.5; trước đó `< Tools gần đây`) ở góc dưới bên trái, chỉ có ở tab ★ (các tab khác vẫn giữ chỗ để cửa sổ cao bằng nhau). Bấm vào thì cửa sổ rộng thêm về bên trái để hiện 10 tool mở gần nhất, mới nhất ở trên, kèm thời điểm mở (ví dụ "10 phút trước"); chiều cao giữ nguyên, nhiều dòng thì cuộn. Dòng chữ đổi thành `> Gần đây` (từ 1.22.4; trước đó `> Tools gần đây`), bấm lần nữa để thu lại. Bấm vào tool để mở; bấm phải có **Mở** và **Ghim vào yêu thích** (tool đã có trong tab ★ thì mục này bị làm mờ). Tool bị xóa khỏi danh mục thì không hiện. Mỗi lần mở launcher, danh sách thu lại.
 - **Tìm nhanh** (từ 1.22.0): bấm kính lúp, hoặc mở launcher rồi gõ luôn tên tool. Ô tìm thay chỗ hàng tab và tìm ở mọi tab, kết quả chia theo tab (tool cá nhân và tool chỉ có trong nhóm mặc định nằm ở nhóm ★ Yêu thích). Không phân biệt hoa thường, không cần gõ dấu tiếng Việt, kana nửa và đủ độ rộng như nhau; nhiều từ thì tên phải có đủ các từ. Phím mũi tên để chọn, Enter để mở, Esc để thoát ô tìm (Esc lần nữa để ẩn launcher).
 
 - Luôn hiện ở góc dưới bên phải của màn hình chính, kể cả khi máy có nhiều màn hình và đang làm việc ở màn hình khác.

@@ -255,7 +255,7 @@ public partial class LauncherWindow : Window
         if (!view.CanShowRecent) _recentOpen = false;
         RecentPanel.Visibility = _recentOpen ? Visibility.Visible : Visibility.Collapsed;
         RecentEmpty.Visibility = view.RecentItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        RecentButton.Content = _recentOpen ? "> Gần đây" : "< Tools gần đây";
+        RecentButton.Content = _recentOpen ? "> Gần đây" : "< Gần đây";
         AutomationProperties.SetName(RecentButton, _recentOpen ? "Ẩn Tools gần đây" : "Hiện Tools gần đây");
         FitRows();
         if (IsSearching) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, MarkSelection);

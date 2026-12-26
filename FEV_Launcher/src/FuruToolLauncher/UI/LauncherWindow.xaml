@@ -186,7 +186,7 @@
                 <!-- Có ở mọi tab để launcher luôn cao bằng nhau; chỉ hiện chữ ở tab ★ -->
                 <Grid DockPanel.Dock="Bottom" Margin="0,6,0,0">
                     <Button x:Name="RecentButton" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-3,0,0,-4"
-                            Visibility="{Binding RecentButtonVisibility}" Click="OnRecentClick" Content="&lt; Tools gần đây" />
+                            Visibility="{Binding RecentButtonVisibility}" Click="OnRecentClick" Content="&lt; Gần đây" />
                 </Grid>
 
                 <!-- Cao cố định theo số hàng, đặt trong code. Lề âm bù cho khoảng cách 4 quanh mỗi ô -->
