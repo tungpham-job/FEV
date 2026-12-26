@@ -616,6 +616,9 @@
                     <Trigger Property="IsHighlighted" Value="True">
                         <Setter Property="Background" Value="{StaticResource Soft}" />
                     </Trigger>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Opacity" Value="0.5" />
+                    </Trigger>
                 </Style.Triggers>
             </Style>
             <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">

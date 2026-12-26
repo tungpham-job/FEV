@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -29,7 +30,7 @@ public partial class LauncherWindow : Window
     private string? _selectedTabId;
     private bool _dialogOpen;
     // Phần cao của khung ngoài vùng tool; số đầu là ước lượng, được đo lại mỗi khi hiện
-    private double _aroundTools = 30;
+    private double _aroundTools = 54;
     private bool _closing;
     private readonly TranslateTransform _slide = new();
 
@@ -54,8 +55,19 @@ public partial class LauncherWindow : Window
         {
             if (e.Key != Key.Escape) return;
             e.Handled = true;
-            Dismiss();
+            // Esc lần đầu thoát ô tìm, lần sau mới ẩn launcher
+            if (IsSearching) CloseSearch();
+            else Dismiss();
         };
+        // Gõ chữ khi launcher đang mở là tìm luôn, không cần bấm kính lúp
+        PreviewTextInput += (_, e) =>
+        {
+            if (IsSearching || e.OriginalSource is TextBox || string.IsNullOrWhiteSpace(e.Text) || e.Text.Any(char.IsControl)) return;
+            if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) != 0 || DataContext is LauncherView { Tabs.Count: 0 }) return;
+            e.Handled = true;
+            OpenSearch(e.Text);
+        };
+        Body.SizeChanged += (_, _) => FitRecentPanel();
 
         _state.Store.Refresh();
         UpdateView();
@@ -129,6 +141,7 @@ public partial class LauncherWindow : Window
         {
             // Luôn dựng lại khi mở, vì file tool có thể vừa được đồng bộ dù danh mục không đổi
             _selectedTabId = _state.Settings.DefaultTabId;
+            ResetPanels();
             _state.Store.Refresh();
             UpdateView();
 
@@ -234,12 +247,18 @@ public partial class LauncherWindow : Window
 
     private void UpdateView()
     {
-        LauncherView view = LauncherView.Create(_state, _selectedTabId);
-        _selectedTabId = view.Tabs.FirstOrDefault(t => t.IsSelected)?.Id;
+        LauncherView view = LauncherView.Create(_state, _selectedTabId, IsSearching ? SearchBox.Text : null);
+        _selectedTabId = view.Tabs.FirstOrDefault(t => t.IsSelected)?.Id ?? _selectedTabId;
         DataContext = view;
         MessageText.Visibility = view.Message is null ? Visibility.Collapsed : Visibility.Visible;
         ToolScroll.Visibility = view.Message is null ? Visibility.Visible : Visibility.Collapsed;
+        if (!view.CanShowRecent) _recentOpen = false;
+        RecentPanel.Visibility = _recentOpen ? Visibility.Visible : Visibility.Collapsed;
+        RecentEmpty.Visibility = view.RecentItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        RecentButton.Content = _recentOpen ? "> Tools gần đây" : "< Tools gần đây";
+        AutomationProperties.SetName(RecentButton, _recentOpen ? "Ẩn Tools gần đây" : "Hiện Tools gần đây");
         FitRows();
+        if (IsSearching) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, MarkSelection);
         // Vừa bật hoặc tắt nút gạt trong lúc launcher đang hiện
         if (!_state.Settings.Acrylic) BackdropImage.Source = null;
         else if (IsOpen && BackdropImage.Source is null) ShowBackdrop();
@@ -258,10 +277,158 @@ public partial class LauncherWindow : Window
         ShadowHost.Clip = geometry;
     }
 
+    #region Tools gần đây, tìm nhanh
+
+    private bool _recentOpen;
+    private int _selection;
+
+    public bool IsSearching => SearchBox.Visibility == Visibility.Visible;
+
+    /// <summary>Mỗi lần mở launcher: đóng ô tìm và danh sách gần đây.</summary>
+    private void ResetPanels()
+    {
+        _recentOpen = false;
+        if (!IsSearching) return;
+        SearchBox.Visibility = Visibility.Collapsed;
+        SearchBox.Text = "";
+        TabList.Visibility = Visibility.Visible;
+        SearchGlyph.Text = "\uE721";
+    }
+
+    private void OnRecentClick(object sender, RoutedEventArgs e) => ToggleRecent();
+
+    /// <summary>Mở hoặc thu danh sách gần đây. Launcher nằm ở góc phải nên rộng thêm về bên trái, chiều cao giữ nguyên.</summary>
+    public void ToggleRecent()
+    {
+        _recentOpen = !_recentOpen;
+        UpdateView();
+        RecentScroll.ScrollToTop();
+        if (_recentOpen) FitRecentPanel();
+    }
+
+    public bool IsRecentOpen => _recentOpen;
+
+    private void FitRecentPanel()
+    {
+        RecentPanel.Height = Body.ActualHeight;
+        RecentTitle.Height = Math.Max(0, TabRow.ActualHeight);
+        if (SearchButton.ActualHeight > 4) SearchBox.Height = SearchButton.ActualHeight;
+    }
+
+    private void OnSearchClick(object sender, RoutedEventArgs e)
+    {
+        if (IsSearching) CloseSearch();
+        else OpenSearch("");
+    }
+
+    /// <summary>Ô tìm thay chỗ hàng tab; tìm ở mọi tab.</summary>
+    public void OpenSearch(string text)
+    {
+        _recentOpen = false;
+        if (SearchButton.ActualHeight > 4) SearchBox.Height = SearchButton.ActualHeight;
+        TabList.Visibility = Visibility.Collapsed;
+        SearchBox.Visibility = Visibility.Visible;
+        SearchGlyph.Text = "\uE711";
+        AutomationProperties.SetName(SearchButton, "Đóng ô tìm");
+        _selection = 0;
+        SearchBox.Text = text;
+        SearchBox.CaretIndex = text.Length;
+        UpdateView();
+        SearchBox.Focus();
+    }
+
+    public void CloseSearch()
+    {
+        SearchBox.Visibility = Visibility.Collapsed;
+        TabList.Visibility = Visibility.Visible;
+        SearchGlyph.Text = "\uE721";
+        AutomationProperties.SetName(SearchButton, "Tìm tool");
+        SearchBox.Text = "";
+        UpdateView();
+        Keyboard.Focus(this);
+    }
+
+    private void OnSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!IsSearching) return;
+        _selection = 0;
+        UpdateView();
+        ToolScroll.ScrollToTop();
+    }
+
+    private void OnSearchKeyDown(object sender, KeyEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(SearchBox.Text)) return;
+        switch (e.Key)
+        {
+            case Key.Enter:
+                e.Handled = true;
+                if (Tiles().ElementAtOrDefault(_selection) is { DataContext: ToolItemView item }) _ = OpenAsync(item.Tool, item.IsOwn);
+                break;
+            case Key.Up or Key.Down or Key.Left or Key.Right:
+                // Trái, phải thì đi trong ô tìm khi con trỏ chưa ở mép chữ
+                if (e.Key == Key.Left && SearchBox.CaretIndex > 0) return;
+                if (e.Key == Key.Right && SearchBox.CaretIndex < SearchBox.Text.Length) return;
+                e.Handled = true;
+                MoveSelection(e.Key);
+                break;
+        }
+    }
+
+    /// <summary>Các ô tool đang hiện, theo thứ tự từ trên xuống, trái sang phải.</summary>
+    private List<Button> Tiles()
+    {
+        var result = new List<Button>();
+        void Walk(DependencyObject node)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(node, i);
+                if (child is Button { Name: "Tile" } tile) result.Add(tile);
+                else Walk(child);
+            }
+        }
+        Walk(ToolList);
+        return result;
+    }
+
+    /// <summary>Đánh dấu ô đang chọn bằng phím mũi tên.</summary>
+    private void MarkSelection()
+    {
+        List<Button> tiles = Tiles();
+        _selection = tiles.Count == 0 ? 0 : Math.Clamp(_selection, 0, tiles.Count - 1);
+        bool show = IsSearching && !string.IsNullOrWhiteSpace(SearchBox.Text);
+        for (int i = 0; i < tiles.Count; i++) tiles[i].Tag = show && i == _selection ? "Selected" : null;
+        if (show && tiles.Count > 0) tiles[_selection].BringIntoView();
+    }
+
+    /// <summary>Lên, xuống chọn ô ở hàng gần nhất phía trên hoặc dưới, kể cả khi qua nhóm khác.</summary>
+    private void MoveSelection(Key key)
+    {
+        List<Button> tiles = Tiles();
+        if (tiles.Count == 0) return;
+        if (key is Key.Left or Key.Right) _selection = (_selection + (key == Key.Right ? 1 : -1) + tiles.Count) % tiles.Count;
+        else
+        {
+            Point Position(Button b) => b.TranslatePoint(new Point(0, 0), ToolList);
+            Point current = Position(tiles[_selection]);
+            int direction = key == Key.Down ? 1 : -1;
+            int next = tiles.Select((b, i) => (Index: i, At: Position(b)))
+                .Where(t => (t.At.Y - current.Y) * direction > 2)
+                .OrderBy(t => Math.Abs(t.At.Y - current.Y)).ThenBy(t => Math.Abs(t.At.X - current.X))
+                .Select(t => t.Index).DefaultIfEmpty(_selection).First();
+            _selection = next;
+        }
+        MarkSelection();
+    }
+
+    #endregion
+
     private void OnTabClick(object sender, RoutedEventArgs e)
     {
         int before = SelectedTabIndex;
         _selectedTabId = ((TabItemView)((FrameworkElement)sender).DataContext).Id;
+        _recentOpen = false;
         UpdateView();
         ToolScroll.ScrollToTop();
         Keyboard.Focus(this);
@@ -319,6 +486,8 @@ public partial class LauncherWindow : Window
             return;
         }
         _state.Settings.Favorites.Toggle(ToolOf(sender).Id);
+        // Bỏ ghim thì phím tắt riêng của tool cũng bị bỏ
+        _state.PruneToolKeys();
         bool saved = _state.Settings.Save();
         _state.NotifyChanged();
         if (!saved) ShowError("Không lưu được", "Tool yêu thích chưa được lưu. Thay đổi chỉ có hiệu lực đến khi thoát launcher.");
@@ -344,10 +513,23 @@ public partial class LauncherWindow : Window
     private async void OnToolClick(object sender, RoutedEventArgs e)
     {
         var item = (ToolItemView)((FrameworkElement)sender).DataContext;
-        CatalogTool tool = item.Tool;
+        await OpenAsync(item.Tool, item.IsOwn);
+    }
+
+    /// <summary>Mở tool bằng phím tắt riêng, không cần hiện launcher.</summary>
+    public void OpenById(string id)
+    {
+        if (_state.FindTool(id) is not { } tool) return;
+        _ = OpenAsync(tool, _state.Settings.Favorites.Find(id) is { IsOwn: true });
+    }
+
+    private async Task OpenAsync(CatalogTool tool, bool isOwn)
+    {
         if (!tool.IsFolder && !File.Exists(tool.FullPath))
         {
-            if (item.IsOwn) ShowError("Không tìm thấy file", $"{tool.Name} không còn ở đường dẫn này. Bấm phải vào tool, chọn Sửa để chọn lại file.\n\n{tool.FullPath}");
+            // Mở bằng phím tắt riêng thì launcher có thể đang ẩn
+            if (!IsOpen) ShowNearTray();
+            if (isOwn) ShowError("Không tìm thấy file", $"{tool.Name} không còn ở đường dẫn này. Bấm phải vào tool, chọn Sửa để chọn lại file.\n\n{tool.FullPath}");
             else if (AskToUpdate(tool)) await RunUpdaterAsync();
             return;
         }
@@ -357,10 +539,34 @@ public partial class LauncherWindow : Window
         // Admin đang xem trước thì giữ launcher lại để thử tiếp
         if (!KeepOpen) Dismiss();
         string? error = await Task.Run(() => ToolRunner.Start(tool));
-        if (error is null) return;
+        if (error is null)
+        {
+            _state.RecordRecent(tool.Id);
+            if (IsOpen) UpdateView();
+            return;
+        }
 
         ShowNearTray();
         ShowError($"Không mở được {tool.Name}", $"{error}\n\n{tool.FullPath}");
+    }
+
+    private void OnSetKeyClick(object sender, RoutedEventArgs e)
+    {
+        CatalogTool tool = ToolOf(sender);
+        _dialogOpen = true;
+        try
+        {
+            var dialog = new ToolKeyDialog(_state, tool) { Owner = this, Topmost = Topmost };
+            if (dialog.ShowDialog() != true) return;
+            _state.SetToolKey(tool.Id, dialog.Picker.Value);
+            bool saved = _state.Settings.Save();
+            _state.NotifyChanged();
+            if (!saved) ShowError("Không lưu được", "Phím tắt chưa được lưu. Thay đổi chỉ có hiệu lực đến khi thoát launcher.");
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
     }
 
     private bool AskToUpdate(CatalogTool tool)

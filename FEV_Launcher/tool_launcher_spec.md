@@ -27,7 +27,7 @@ Admin quản lý tool một lần, thay đổi được đưa đến máy của 
 | Phạm vi giao diện | Admin đặt mặc định toàn công ty; mỗi người tự chỉnh được bản riêng |
 | Icon | Khay hệ thống, góc dưới bên phải |
 | Cửa sổ | Hiện ở góc phải, tự ẩn |
-| Phím tắt mặc định | `Windows+Shift+Z`, mỗi người tự đổi được |
+| Phím tắt mặc định | `Ctrl+Shift+Z`, mỗi người tự đổi được |
 | Ngôn ngữ | Giao diện tiếng Việt; tên tool nhập được tiếng Việt và tiếng Nhật |
 | Cài đặt | IT chạy `setup.bat` một lần trên mỗi máy |
 | Chức năng thêm ở bản đầu | Tool yêu thích, tự cập nhật launcher |
@@ -72,6 +72,7 @@ Thiết lập cá nhân nằm ngoài thư mục đồng bộ để không bị g
 | Chọn tab mặc định khi mở | ✓ | ✓ |
 | Đổi phím tắt | ✓ | ✓ |
 | Ghim tool yêu thích, chia nhóm, thêm tool từ máy của mình | ✓ | ✓ |
+| Đặt phím tắt riêng cho tool trong tab ★, xuất và nhập thiết lập cá nhân (từ 1.22.0) | ✓ | ✓ (khi chưa đăng nhập) |
 | Chỉnh nhóm mặc định của tab ★ | | ✓ |
 | Thêm, sửa, xóa, sắp xếp tool | | ✓ |
 | Thêm, đổi tên, sắp xếp tab **[Giả định]** | | ✓ |
@@ -92,23 +93,35 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 - Windows 11 có thể giấu icon mới trong menu `^`; người dùng cần kéo icon ra ngoài nếu muốn luôn thấy.
 
 ### 5.2 Phím tắt
-- Mặc định `Windows+Shift+Z`, hiện trong launcher là `Win+Shift+Z`. BricsCAD, Excel và các ứng dụng khác hầu như không dùng phím Windows. `Windows+Shift+A` đã bị chiếm trên máy build nên không chọn.
+- Mặc định `Ctrl+Shift+Z` từ bản 1.21.0. Không có trong danh sách phím tắt của Windows, Excel (bản Windows) và BricsCAD V13, V19 (kiểm tra 2026-12-26). Một số ứng dụng khác dùng phím này để làm lại (redo). Bản 1.20.0 dùng `Win+Shift+Z`; máy chưa tự đổi phím sẽ chuyển sang phím mới khi cập nhật.
 - Trước bản 1.20.0 mặc định là `Ctrl+Space`, trùng với Excel (chọn cả cột), VBA Editor và Visual Studio (gợi ý code). Thiết lập cũ đang là `Ctrl+Space` được chuyển một lần sang phím mới; ai muốn dùng tiếp thì chọn lại được.
 - Phím tắt có hiệu lực toàn Windows, nên khi Launcher chạy, tổ hợp đã chọn không còn tác dụng trong ứng dụng khác.
 - Đổi bằng cách nhấn tổ hợp phím trong ô thiết lập.
 - Nếu trùng với phím tắt mà Windows hoặc ứng dụng khác đang chạy đã đăng ký, hoặc trùng với chức năng quen thuộc (ví dụ `Ctrl+C`, `Ctrl+F`, `Win+E`): dòng ghi chú dưới ô chuyển thành cảnh báo chữ đỏ và giữ phím cũ. Đổi được thì hiện "Đổi thành công" chữ xanh lá.
 - Windows không cho biết phím tắt riêng bên trong từng ứng dụng (ví dụ lệnh tự đặt trong CAD), nên launcher không phát hiện được trường hợp này.
 
+### 5.2.1 Phím tắt riêng của tool (từ 1.22.0)
+- Mỗi người tự đặt phím tắt cho tool **đang có trong tab ★** của mình (tool cá nhân, tool công ty đã ghim, tool của nhóm mặc định). Nhấn phím ở bất kỳ đâu là mở tool, không cần hiện launcher.
+- Phím luôn là `Ctrl+Alt` và một chữ cái hoặc chữ số (36 phím), chọn từ bảng phím. Phím đã dùng bị gạch ngang; bấm vào thì hiện lý do chữ đỏ: đang mở launcher, đang dùng cho tool khác, trùng chức năng quen thuộc (ví dụ `Ctrl+Alt+V` dán đặc biệt của Excel), hoặc Windows hay ứng dụng khác đang chạy đã đăng ký. Chọn được thì hiện chữ xanh lá.
+- Đặt ở hai chỗ: cửa sổ **Thêm tool** / **Sửa tool** ở trang Cá nhân, hoặc bấm phải vào tool trong tab ★ chọn **Đặt phím tắt…** để mở popup đặt nhanh. Bấm phải ở các tab khác, trong kết quả tìm và trong danh sách gần đây không có mục này. Admin đang đăng nhập không đặt phím.
+- Tab ★ hiện phím dưới tên tool, chữ nhỏ và nhạt hơn tên. Trang Cá nhân ghi phím ở đầu dòng phụ của tool.
+- Trang Cá nhân có nút **× Xóa phím tắt** (màu đen, trước **＋ Thêm tool**) để xóa phím của mọi tool, hỏi lại kèm danh sách trước khi xóa. Bỏ ghim hoặc xóa tool khỏi tab ★ thì phím của tool đó cũng bị bỏ.
+- Phím mở launcher không được trùng với phím của tool. Lúc khởi động, phím bị ứng dụng khác chiếm thì báo ở khay hệ thống và ghi log.
+
 ### 5.3 Cửa sổ chính
 
 ```
 ┌────────────────────────────────┐
-│ [★] [設計] [開発]            ⚙ │
+│ [★] [設計] [開発]         🔍 ⚙ │
 ├────────────────────────────────┤
 │ [icon] Tool A   [icon] Tool B  │
 │ [icon] Tool C   [icon] Tool D  │
+│ < Tools gần đây                │
 └────────────────────────────────┘
 ```
+
+- **Tools gần đây** (từ 1.22.0): dòng chữ `< Tools gần đây` ở góc dưới bên trái, chỉ có ở tab ★ (các tab khác vẫn giữ chỗ để cửa sổ cao bằng nhau). Bấm vào thì cửa sổ rộng thêm về bên trái để hiện 10 tool mở gần nhất, mới nhất ở trên, kèm thời điểm mở (ví dụ "10 phút trước"); chiều cao giữ nguyên, nhiều dòng thì cuộn. Dòng chữ đổi thành `> Tools gần đây`, bấm lần nữa để thu lại. Bấm vào tool để mở; bấm phải có **Mở** và **Ghim vào yêu thích** (tool đã có trong tab ★ thì mục này bị làm mờ). Tool bị xóa khỏi danh mục thì không hiện. Mỗi lần mở launcher, danh sách thu lại.
+- **Tìm nhanh** (từ 1.22.0): bấm kính lúp, hoặc mở launcher rồi gõ luôn tên tool. Ô tìm thay chỗ hàng tab và tìm ở mọi tab, kết quả chia theo tab (tool cá nhân và tool chỉ có trong nhóm mặc định nằm ở nhóm ★ Yêu thích). Không phân biệt hoa thường, không cần gõ dấu tiếng Việt, kana nửa và đủ độ rộng như nhau; nhiều từ thì tên phải có đủ các từ. Phím mũi tên để chọn, Enter để mở, Esc để thoát ô tìm (Esc lần nữa để ẩn launcher).
 
 - Luôn hiện ở góc dưới bên phải của màn hình chính, kể cả khi máy có nhiều màn hình và đang làm việc ở màn hình khác.
 - Tự ẩn khi mở tool, bấm ra ngoài hoặc nhấn `Esc`. Không tự ẩn khi đang mở màn hình thiết lập.
@@ -192,6 +205,11 @@ Build 2026/12/25
 - Bấm phải vào tool cá nhân trên launcher để sửa hoặc xóa. Xóa chỉ gỡ khỏi yêu thích, không xóa file gốc.
 - Tool công ty được lưu theo ID, nên đổi tên hoặc chuyển tab không làm mất ghim.
 - Tool bị admin xóa thì tự biến mất khỏi tab ★.
+
+### 5.6.0 Xuất, nhập thiết lập (từ 1.22.0)
+- Hai nút **Nhập…** và **Xuất…** ở đầu trang Thiết lập Cá nhân (tiêu đề trang là "Thiết lập Cá nhân"); không hiện khi đang đăng nhập admin.
+- **Xuất…** lưu toàn bộ thiết lập ở trang Cá nhân và Giao diện vào một file `.json` (mặc định `FuruToolLauncher_yyyyMMdd.json` trong Documents): tab mặc định, phím mở launcher, các nhóm và tool yêu thích kèm icon của tool cá nhân, phím tắt riêng, giao diện và hai hiệu ứng. Không có thư mục ứng dụng, thư mục nguồn và danh sách gần đây, vì các mục đó gắn với từng máy.
+- **Nhập…** hỏi lại một lần, tóm tắt nội dung file và liệt kê tool cá nhân chưa có trên máy này (vẫn được nhập), rồi thay toàn bộ. Trước khi thay, thiết lập hiện tại được lưu thành `thiet-lap-truoc-khi-nhap.json` cạnh `user.json`; muốn quay lại thì nhập file đó. File không phải file thiết lập hoặc xuất từ launcher mới hơn thì báo lỗi và không đổi gì. Phím mở launcher trong file đang bị ứng dụng khác chiếm thì giữ phím cũ.
 
 ### 5.6.1 Nhóm mặc định của tab ★
 - Nhóm chung toàn công ty, nằm trong `catalog.json`. Hiện ở đầu tab ★, không có tiêu đề. Không ai xóa hay đổi tên được nhóm, kể cả admin. Nhóm chưa có tool thì không hiện.
@@ -332,6 +350,8 @@ Các file JSON lưu bằng UTF-8 để giữ đúng tiếng Việt và tiếng N
 
 Tool cá nhân là thư mục có thêm `"isFolder": true`.
 
+Từ 1.22.0 có thêm `"toolHotkeys": { "ID tool": "Ctrl+Alt+D" }` (phím tắt riêng, mục 5.2.1; phím sai hoặc trùng bị bỏ qua và ghi log) và `"recent": [ { "id": "ID tool", "at": "thời điểm mở" } ]` (tối đa 10, mới nhất trước). Hai mục này chỉ được ghi khi có nội dung. File xuất ở mục 5.6.0 có dạng `{ "type": "FuruToolLauncher.settings", "version": 1, "app": "1.22.0", "settings": { …các mục ở trang Cá nhân và Giao diện… }, "icons": { "tên file": "nội dung base64" } }`.
+
 `appearance` là `null` khi dùng mặc định của công ty; khi tự chỉnh thì có cùng cấu trúc với `appearance` trong `catalog.json`.
 
 Icon của tool cá nhân nằm trong `%AppData%\FuruToolLauncher\icons`. Danh sách `favorites` của bản trước 1.8.0 được chuyển vào nhóm Chung.
@@ -359,7 +379,7 @@ Icon của tool cá nhân nằm trong `%AppData%\FuruToolLauncher\icons`. Danh s
 
 ## 9. Ngoài phạm vi bản đầu
 
-Ô tìm kiếm, mô tả khi rê chuột, giới hạn tab theo bộ phận, thống kê sử dụng, tài khoản admin riêng.
+Mô tả khi rê chuột, giới hạn tab theo bộ phận, thống kê sử dụng, tài khoản admin riêng.
 
 ## 10. Thứ tự triển khai
 

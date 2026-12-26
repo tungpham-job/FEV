@@ -39,8 +39,51 @@
                 <Trigger Property="IsKeyboardFocused" Value="True">
                     <Setter Property="BorderBrush" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
                 </Trigger>
+                <!-- Ô đang chọn bằng phím mũi tên khi tìm -->
+                <Trigger Property="Tag" Value="Selected">
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+                </Trigger>
             </Style.Triggers>
         </Style>
+
+        <!-- Nút chỉ có chữ, ví dụ "< Tools gần đây" -->
+        <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="5,2" />
+            <Setter Property="Border.CornerRadius" Value="4" />
+        </Style>
+
+        <!-- Một ô tool; dùng cho lưới tool và danh sách gần đây -->
+        <DataTemplate x:Key="TileTemplate">
+            <Button x:Name="Tile" Style="{StaticResource FlatButton}" Click="OnToolClick" MouseEnter="OnTileEnter" MouseLeave="OnTileLeave" Margin="4" Padding="9,0"
+                    HorizontalContentAlignment="Stretch"
+                    AutomationProperties.Name="{Binding Name}"
+                    Height="{Binding DataContext.TileHeight, RelativeSource={RelativeSource AncestorType=Window}}">
+                <Button.ContextMenu>
+                    <ContextMenu Style="{StaticResource Menu}">
+                        <MenuItem Header="Mở" Click="OnToolClick" />
+                        <MenuItem Header="{Binding PinText}" Click="OnPinClick" Visibility="{Binding PinVisibility}" IsEnabled="{Binding PinEnabled}" />
+                        <MenuItem Header="Đặt phím tắt…" Click="OnSetKeyClick" Visibility="{Binding SetKeyVisibility}" />
+                        <Separator Visibility="{Binding EditVisibility}" />
+                        <MenuItem Header="Sửa…" Click="OnEditClick" Visibility="{Binding EditVisibility}" />
+                        <MenuItem Header="Xóa…" Click="OnDeleteClick" Visibility="{Binding EditVisibility}" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <DockPanel x:Name="TileContent">
+                    <ContentPresenter Content="{Binding Icon}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Note}" Visibility="{Binding NoteVisibility}" TextTrimming="CharacterEllipsis" Opacity="0.75" Margin="0,1,0,0"
+                                   FontSize="{Binding DataContext.NoteFontSize, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                    <Setter TargetName="TileContent" Property="Opacity" Value="0.45" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
 
         <Style x:Key="TabButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
             <Setter Property="Padding" Value="13,5" />
@@ -72,8 +115,26 @@
             <Image x:Name="BackdropImage" Canvas.Right="-12" Canvas.Bottom="-12" Stretch="Fill" />
         </Canvas>
         <Border CornerRadius="8" Background="{Binding PanelBrush}" Padding="10">
+            <DockPanel>
+            <!-- Tools gần đây: mở ra bên trái nên launcher rộng thêm về bên trái, chiều cao đặt trong code bằng phần bên phải -->
+            <Border x:Name="RecentPanel" DockPanel.Dock="Left" Visibility="Collapsed" Width="{Binding RecentWidth}" VerticalAlignment="Top"
+                    Margin="0,0,10,0">
+                <DockPanel>
+                    <Rectangle DockPanel.Dock="Right" Width="1" Margin="10,0,0,0" Fill="{Binding TextBrush}" Opacity="0.35" />
+                    <Grid x:Name="RecentTitle" DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <TextBlock Text="Tools gần đây" FontWeight="SemiBold" VerticalAlignment="Center" Margin="2,0,0,4"
+                                   Foreground="{Binding TextBrush}" FontSize="{Binding FontSize}" />
+                    </Grid>
+                    <ScrollViewer x:Name="RecentScroll" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-4">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding RecentItems}" ItemTemplate="{StaticResource TileTemplate}" Focusable="False" />
+                            <TextBlock x:Name="RecentEmpty" Text="Chưa mở tool nào." Foreground="{Binding TextBrush}" Margin="6,8" Visibility="Collapsed" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
             <DockPanel x:Name="Body" Width="{Binding ContentWidth}">
-                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                <DockPanel x:Name="TabRow" DockPanel.Dock="Top" Margin="0,0,0,6">
                     <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Click="OnSettingsClick" VerticalAlignment="Top"
                             Padding="8,5" Margin="0,0,0,4" Border.CornerRadius="5" ToolTip="Thiết lập" AutomationProperties.Name="Thiết lập">
                         <Grid>
@@ -82,7 +143,19 @@
                             <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
-                    <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False">
+                    <Button x:Name="SearchButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Click="OnSearchClick" VerticalAlignment="Top"
+                            Padding="8,5" Margin="0,0,4,4" Border.CornerRadius="5" ToolTip="Tìm tool (hoặc gõ luôn tên tool)" AutomationProperties.Name="Tìm tool">
+                        <Grid>
+                            <TextBlock Text="設計" Width="0" Visibility="Hidden" />
+                            <TextBlock x:Name="SearchGlyph" Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                    <Grid>
+                    <!-- Ô tìm thay chỗ hàng tab; chiều cao đặt trong code bằng nút bên cạnh -->
+                    <TextBox x:Name="SearchBox" Visibility="Collapsed" MinHeight="0" Padding="7,0" Margin="0,0,4,4" VerticalAlignment="Top" VerticalContentAlignment="Center"
+                             Tag="Tìm tool ở mọi tab" FontSize="{Binding FontSize}" AutomationProperties.Name="Tìm tool ở mọi tab"
+                             TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown" />
+                    <ItemsControl x:Name="TabList" ItemsSource="{Binding Tabs}" Focusable="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel />
@@ -95,6 +168,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    </Grid>
                 </DockPanel>
 
                 <Border x:Name="NewsBar" DockPanel.Dock="Top" Visibility="{Binding NewsVisibility}" Background="#FFE9B8" CornerRadius="6"
@@ -109,6 +183,11 @@
 
                 <TextBlock DockPanel.Dock="Bottom" Text="Đang xem trước bản nháp của admin" Foreground="{Binding TextBrush}"
                            FontSize="12" Margin="2,10,0,0" Visibility="{Binding PreviewNote}" />
+                <!-- Có ở mọi tab để launcher luôn cao bằng nhau; chỉ hiện chữ ở tab ★ -->
+                <Grid DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                    <Button x:Name="RecentButton" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-3,0,0,-4"
+                            Visibility="{Binding RecentButtonVisibility}" Click="OnRecentClick" Content="&lt; Tools gần đây" />
+                </Grid>
 
                 <!-- Cao cố định theo số hàng, đặt trong code. Lề âm bù cho khoảng cách 4 quanh mỗi ô -->
                 <Grid x:Name="ToolArea" Margin="-4">
@@ -122,39 +201,12 @@
                                         <TextBlock Text="{Binding Title}" Visibility="{Binding TitleVisibility}" TextTrimming="CharacterEllipsis" Margin="6,6,6,2" Opacity="0.85"
                                                    Foreground="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}"
                                                    FontSize="{Binding DataContext.FontSize, RelativeSource={RelativeSource AncestorType=Window}}" />
-                                        <ItemsControl ItemsSource="{Binding Tools}" Focusable="False">
+                                        <ItemsControl ItemsSource="{Binding Tools}" Focusable="False" ItemTemplate="{StaticResource TileTemplate}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
                                                     <UniformGrid Columns="{Binding DataContext.Columns, RelativeSource={RelativeSource AncestorType=Window}}" VerticalAlignment="Top" />
                                                 </ItemsPanelTemplate>
                                             </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Button x:Name="Tile" Style="{StaticResource FlatButton}" Click="OnToolClick" MouseEnter="OnTileEnter" MouseLeave="OnTileLeave" Margin="4" Padding="9,0"
-                                                            HorizontalContentAlignment="Stretch"
-                                                            AutomationProperties.Name="{Binding Name}"
-                                                            Height="{Binding DataContext.TileHeight, RelativeSource={RelativeSource AncestorType=Window}}">
-                                                        <Button.ContextMenu>
-                                                            <ContextMenu Style="{StaticResource Menu}">
-                                                                <MenuItem Header="Mở" Click="OnToolClick" />
-                                                                <MenuItem Header="{Binding PinText}" Click="OnPinClick" Visibility="{Binding PinVisibility}" />
-                                                                <Separator Visibility="{Binding EditVisibility}" />
-                                                                <MenuItem Header="Sửa…" Click="OnEditClick" Visibility="{Binding EditVisibility}" />
-                                                                <MenuItem Header="Xóa…" Click="OnDeleteClick" Visibility="{Binding EditVisibility}" />
-                                                            </ContextMenu>
-                                                        </Button.ContextMenu>
-                                                        <DockPanel x:Name="TileContent">
-                                                            <ContentPresenter Content="{Binding Icon}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                        </DockPanel>
-                                                    </Button>
-                                                    <DataTemplate.Triggers>
-                                                        <DataTrigger Binding="{Binding IsMissing}" Value="True">
-                                                            <Setter TargetName="TileContent" Property="Opacity" Value="0.45" />
-                                                        </DataTrigger>
-                                                    </DataTemplate.Triggers>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </StackPanel>
                                 </DataTemplate>
@@ -162,6 +214,7 @@
                         </ItemsControl>
                     </ScrollViewer>
                 </Grid>
+            </DockPanel>
             </DockPanel>
         </Border>
     </Grid>

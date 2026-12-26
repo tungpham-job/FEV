@@ -94,6 +94,9 @@ public partial class SettingsWindow : Window
 
     public void OnCurrentHotkeyPressed() => (CurrentPage as PersonalPage)?.OnCurrentHotkeyPressed();
 
+    /// <summary>Windows chuyển phím tắt riêng của tool thẳng cho launcher; đang nhập phím tắt mới thì coi như người dùng chọn phím đó.</summary>
+    public void OnToolHotkeyPressed(Hotkey key) => (CurrentPage as PersonalPage)?.ApplyHotkey(key.Modifiers, key.Key);
+
     private void BuildNav(SettingsPage selected)
     {
         NavItem[] items =

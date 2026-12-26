@@ -3,7 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel Margin="20,18,0,0">
         <StackPanel DockPanel.Dock="Top" Margin="0,0,20,0">
-            <TextBlock Text="Thiết lập cá nhân" Style="{DynamicResource Title}" />
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel x:Name="TransferButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Nhập…" Click="OnImport" ToolTip="Thay toàn bộ thiết lập ở trang Cá nhân và Giao diện bằng nội dung của file" />
+                    <Button Content="Xuất…" Click="OnExport" Margin="8,0,0,0" ToolTip="Lưu toàn bộ thiết lập ở trang Cá nhân và Giao diện ra file" />
+                </StackPanel>
+                <TextBlock Text="Thiết lập Cá nhân" Style="{DynamicResource Title}" Margin="0" VerticalAlignment="Center" />
+            </DockPanel>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition />
@@ -28,6 +34,8 @@
         <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,14,14,8" Padding="0,10,0,0">
             <DockPanel>
                 <Button x:Name="AddToolButton" DockPanel.Dock="Right" Content="＋ Thêm tool" Style="{DynamicResource TextButton}" Click="OnAdd" />
+                <Button x:Name="ClearKeysButton" DockPanel.Dock="Right" Content="× Xóa phím tắt" Style="{DynamicResource TextButton}" Foreground="{DynamicResource Ink}"
+                        Margin="0,0,4,0" Click="OnClearKeys" ToolTip="Xóa phím tắt riêng của mọi tool trong tab Yêu thích" ToolTipService.ShowOnDisabled="True" />
                 <TextBlock Text="Giao diện yêu thích" Style="{DynamicResource Title}" Margin="0" VerticalAlignment="Center" />
             </DockPanel>
         </Border>

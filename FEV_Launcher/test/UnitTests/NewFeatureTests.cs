@@ -1,0 +1,253 @@
+﻿using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using FuruToolLauncher.Core;
+using FuruToolLauncher.UI;
+
+// Tools gần đây, tìm nhanh, phím tắt riêng của tool yêu thích, xuất nhập thiết lập (bản 1.22.0)
+internal static partial class Program
+{
+    private static readonly Hotkey KeyD = new(Hotkey.ToolModifiers, Key.D), KeyS = new(Hotkey.ToolModifiers, Key.S), KeyV = new(Hotkey.ToolModifiers, Key.V);
+
+    private static void NewFeatureTests(string output, string work)
+    {
+        SearchTests();
+        ToolKeySettingsTests(work);
+        TransferTests(work);
+        ToolKeyServiceTests();
+        LauncherFeatureTests(output, work);
+        PersonalFeatureTests(output, work);
+    }
+
+    private static void SearchTests()
+    {
+        Check("search ignores Vietnamese marks and case", ToolSearch.Matches("Tính trọng lượng tủ điện", "TU DIEN") && ToolSearch.Matches("Đổi tên file", "doi ten"));
+        Check("search words can come in any order", ToolSearch.Matches("Cơ sở dữ liệu", "lieu co") && !ToolSearch.Matches("Cơ sở dữ liệu", "co so x"));
+        Check("half-width kana matches full-width", ToolSearch.Matches("筐体展開図の自動作成ツール", "ﾂｰﾙ") && ToolSearch.Matches("DXF変換ツール", "dxf変換"));
+        Check("kana voiced marks are kept", !ToolSearch.Matches("ガイド", "カイド") && ToolSearch.Matches("ガイド", "ガイ"));
+    }
+
+    private static void ToolKeySettingsTests(string work)
+    {
+        Check("36 tool keys, all Ctrl+Alt", Hotkey.ToolKeys.Count == 36 && Hotkey.ToolKeys.All(k => k.IsToolKey) && Hotkey.ToolKeys[0].ToString() == "Ctrl+Alt+A"
+            && Hotkey.ToolKeys[35].KeyText == "9" && !Hotkey.Default.IsToolKey);
+        Check("known clash of a tool key is named", KeyV.KnownFunction!.Contains("Excel") && KeyD.KnownFunction is null);
+
+        string path = Path.Combine(work, "keys", "user.json");
+        UserSettings s = UserSettings.Load(path);
+        s.ToolKeys["a"] = KeyD;
+        for (int i = 0; i < 12; i++) s.AddRecent("r" + i, new DateTime(2026, 12, 1).AddHours(i));
+        s.AddRecent("r5", new DateTime(2026, 12, 26));
+        Check("recent list keeps 10, newest first, no duplicates", s.Recent.Count == 10 && s.Recent[0].Id == "r5" && s.Recent.Count(r => r.Id == "r5") == 1 && s.Recent[1].Id == "r11");
+        Check("tool keys and recent tools are saved", s.Save());
+        s = UserSettings.Load(path);
+        Check("and read back", s.ToolKeys["a"] == KeyD && s.Recent.Count == 10 && s.Recent[0] is { Id: "r5", At.Day: 26 });
+
+        File.WriteAllText(path, """{"toolHotkeys":{"a":"Ctrl+Alt+D","b":"Ctrl+Alt+D","c":"Ctrl+Shift+X","d":"nope","e":"Ctrl+Alt+F5"},"recent":[{"id":"x"},null,{"id":""}]}""");
+        s = UserSettings.Load(path);
+        Check("bad or duplicate tool keys are skipped", s.ToolKeys.Count == 1 && s.ToolKeys["a"] == KeyD && s.Recent.Single().Id == "x");
+        s.ToolKeys.Clear();
+        s.Recent.Clear();
+        s.Save();
+        Check("empty lists are not written", !File.ReadAllText(path).Contains("toolHotkeys") && !File.ReadAllText(path).Contains("recent"));
+    }
+
+    private static void TransferTests(string work)
+    {
+        string folder = Path.Combine(work, "transfer");
+        UserSettings a = UserSettings.Load(Path.Combine(folder, "a", "user.json"));
+        string tool = Path.Combine(work, "own-tool.bat");
+        File.WriteAllText(tool, "@echo off");
+        // Đường dẫn tool cá nhân phải ở ổ C; thư mục thử nằm ở ổ khác thì bỏ qua phần này
+        bool onC = tool.StartsWith(@"C:\", StringComparison.OrdinalIgnoreCase);
+        string icon = a.AddIcon([1, 2, 3], ".png");
+        if (onC) a.Favorites.Put(new FavoriteItem("own", "Của tôi", tool, "file", icon), a.Favorites.Groups[0].Id);
+        a.Favorites.Toggle("t9");
+        a.Favorites.SaveGroup(null, "Nhóm 2");
+        a.Hotkey = new Hotkey(ModifierKeys.Control | ModifierKeys.Alt, Key.L);
+        a.DefaultTabId = "dev";
+        a.ToolKeys["t9"] = KeyD;
+        a.Appearance = Appearance.Default.ToDoc();
+        a.Appearance.Columns = 2;
+        a.Acrylic = false;
+        a.AppFolder = @"D:\only-here";
+        a.AddRecent("t9", DateTime.Now);
+        Check("settings to export are saved", a.Save());
+        string file = Path.Combine(folder, SettingsTransfer.DefaultFileName(new DateTime(2026, 12, 26)));
+        SettingsTransfer.ExportTo(a, file);
+        string json = File.ReadAllText(file);
+        Check("export file name has the date", Path.GetFileName(file) == "FuruToolLauncher_20261226.json");
+        Check("export has the personal and appearance settings only", json.Contains("FuruToolLauncher.settings") && json.Contains("Ctrl+Alt+L") && json.Contains("toolHotkeys")
+            && !json.Contains("only-here") && !json.Contains("\"recent\"") && (!onC || json.Contains(icon)));
+
+        UserSettings b = UserSettings.Load(Path.Combine(folder, "b", "user.json"));
+        b.AppFolder = @"E:\keep";
+        b.Favorites.Toggle("t1");
+        ImportedSettings imported = SettingsTransfer.ReadFile(b, file);
+        Check("import is read but not applied yet", imported.Settings.Hotkey.ToString() == "Ctrl+Alt+L" && b.Hotkey == Hotkey.Default && b.Favorites.Find("t1") is not null);
+        (string backup, bool saved) = SettingsTransfer.Apply(b, imported, Path.Combine(folder, "b"));
+        Check("import replaces the personal settings", saved && b.Hotkey.ToString() == "Ctrl+Alt+L" && b.DefaultTabId == "dev" && b.Favorites.Find("t1") is null
+            && b.Favorites.Find("t9") is not null && b.Favorites.Groups.Count == 2 && b.ToolKeys["t9"] == KeyD && b.Appearance?.Columns == 2 && !b.Acrylic);
+        Check("but keeps the folders of this machine", b.AppFolder == @"E:\keep");
+        Check("own tool icons come along", !onC || (File.Exists(Path.Combine(b.IconFolder, icon)) && File.ReadAllBytes(Path.Combine(b.IconFolder, icon)).Length == 3));
+        Check("old settings are kept in a backup that can be imported", File.Exists(backup) && SettingsTransfer.ReadFile(b, backup).Settings.Favorites.Find("t1") is not null);
+
+        string Message(string text)
+        {
+            try { SettingsTransfer.Read(b, text); return ""; }
+            catch (UserException ex) { return ex.Message; }
+        }
+        Check("other files are refused", new[] { "{}", "[]", "not json", """{"type":"x","settings":{}}""", """{"type":"FuruToolLauncher.settings","settings":[]}""" }
+            .All(t => Message(t).Contains("không phải file thiết lập")));
+        Check("file from a newer launcher is refused", Message("""{"type":"FuruToolLauncher.settings","version":9,"settings":{}}""").Contains("mới hơn"));
+        ImportedSettings unsafeIcons = SettingsTransfer.Read(b, """{"type":"FuruToolLauncher.settings","settings":{},"icons":{"..\\x.png":"AQID","a\\b.png":"AQID","ok.png":"AQID","bad.png":"%%"}}""");
+        Check("icon names with folders and bad data are skipped", unsafeIcons.Icons.Keys.SequenceEqual(["ok.png"]));
+    }
+
+    private static void ToolKeyServiceTests()
+    {
+        using var one = new HotkeyService();
+        using var two = new HotkeyService();
+        const ModifierKeys mods = ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift;
+        Hotkey k5 = new(mods, Key.F5), k6 = new(mods, Key.F6), k7 = new(mods, Key.F7);
+        Check("tool keys register", one.SetToolKeys(new Dictionary<string, Hotkey> { ["a"] = k5, ["b"] = k6 }).Count == 0);
+        Check("taken tool keys are reported", two.SetToolKeys(new Dictionary<string, Hotkey> { ["c"] = k5, ["d"] = k7 }).SequenceEqual(["c"]));
+        Check("free check sees other apps, not its own keys", !two.IsFree(k6) && one.IsFree(k6) && one.IsFree(new Hotkey(mods, Key.F8)));
+        Check("a tool key cannot become the launcher key", !one.Register(k5) && !two.Register(k6));
+        Check("changing tool keys releases the old ones", one.SetToolKeys(new Dictionary<string, Hotkey> { ["a"] = k6 }).Count == 0 && two.IsFree(k5));
+    }
+
+    private static void LauncherFeatureTests(string output, string work)
+    {
+        string sample = FindSample();
+        UserSettings settings = NewSettings(work);
+        settings.DefaultTabId = LauncherView.FavoritesTabId;
+        settings.Favorites.Toggle("t9");
+        settings.Favorites.Toggle("t1");
+        LauncherState state = NewState(work, sample, settings);
+        state.Store.Refresh();
+
+        // Phím tắt riêng chỉ có hiệu lực với tool đang ở tab ★
+        settings.ToolKeys["t9"] = KeyD;
+        settings.ToolKeys["t8"] = KeyS;
+        Check("tool key works only for tools in the star tab", state.ToolKeyOf("t9") == KeyD && state.ToolKeyOf("t8") is null);
+        Check("key clashes are explained", state.ToolKeyConflict(Hotkey.Default, "t1")!.Contains("mở launcher")
+            && state.ToolKeyConflict(KeyD, "t1")!.Contains("Cơ sở dữ liệu") && state.ToolKeyConflict(KeyD, "t9") is null
+            && state.ToolKeyConflict(KeyV, "t1")!.Contains("Excel") && state.ToolKeyConflict(KeyS, "t1") is null);
+        settings.Hotkey = new Hotkey(Hotkey.ToolModifiers, Key.L);
+        Check("the launcher key is not offered", state.ToolKeyConflict(settings.Hotkey, "t1")!.Contains("mở launcher"));
+        settings.Hotkey = Hotkey.Default;
+        state.SetToolKey("t1", KeyD);
+        Check("taking a key moves it from the other tool", state.ToolKeyOf("t1") == KeyD && state.ToolKeyOf("t9") is null && !settings.ToolKeys.ContainsKey("t8"));
+        state.SetToolKey("t9", KeyS);
+
+        var window = new LauncherWindow(state);
+        LauncherView View() => (LauncherView)window.DataContext;
+        window.Show();
+        window.UpdateLayout();
+        var root = (FrameworkElement)window.Content;
+        Check("key is shown under the name in the star tab", View().Tools.Single(t => t.Tool.Id == "t9") is { Note: "Ctrl+Alt+S", CanSetKey: true, SetKeyVisibility: Visibility.Visible });
+
+        Button tile = Descendants(root).OfType<Button>().First(b => b.DataContext is ToolItemView { Tool.Id: "t9" });
+        Check("star tab menu offers to set a key", tile.ContextMenu!.Items.OfType<MenuItem>().Any(m => (string)m.Header == "Đặt phím tắt…"));
+
+        // Tools gần đây: rộng thêm về bên trái, chiều cao giữ nguyên
+        var recentButton = (Button)window.FindName("RecentButton");
+        Check("recent button reads < Tools gần đây", (string)recentButton.Content == "< Tools gần đây" && recentButton.Visibility == Visibility.Visible);
+        Check("no recent tools yet", View().RecentItems.Count == 0);
+        state.RecordRecent("t8");
+        state.RecordRecent("gone");
+        state.RecordRecent("t9");
+        double width = window.ActualWidth, height = window.ActualHeight;
+        window.ToggleRecent();
+        window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        window.UpdateLayout();
+        Check("recent list shows existing tools, newest first", string.Join(",", View().RecentItems.Select(i => i.Tool.Id)) == "t9,t8" && View().RecentItems[0].Note == "Vừa xong");
+        Check("window grows to the left, same height", window.IsRecentOpen && window.ActualWidth > width + 150 && Math.Abs(window.ActualHeight - height) < 1
+            && (string)recentButton.Content == "> Tools gần đây");
+        Point corner = window.PointToScreen(new Point(window.ActualWidth, window.ActualHeight));
+        System.Drawing.Rectangle area = System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea;
+        Check("right edge stays at the corner", Math.Abs(corner.X - area.Right) < 20);
+        ToolItemView recentT8 = View().RecentItems.Single(i => i.Tool.Id == "t8"), recentT9 = View().RecentItems.Single(i => i.Tool.Id == "t9");
+        Check("recent menu: pin a tool that is not a favourite, no edit or key", recentT8 is { PinText: "Ghim vào yêu thích", PinEnabled: true, CanSetKey: false, EditVisibility: Visibility.Collapsed }
+            && recentT9.PinText == "Bỏ ghim khỏi yêu thích");
+        Save(window, Path.Combine(output, "recent.png"));
+        window.Show();
+        window.ToggleRecent();
+        window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Check("closing the list gives the width back", Math.Abs(window.ActualWidth - width) < 1);
+
+        // Tìm nhanh ở mọi tab
+        window.OpenSearch("co so");
+        Check("search finds tools in other tabs, with the tab name", View().Groups.Single() is { Title: "開発" } g && g.Tools.Single().Tool.Id == "t9"
+            && View().Tools.All(t => !t.CanSetKey && t.Note is null) && recentButton.Visibility == Visibility.Hidden);
+        var search = (TextBox)window.FindName("SearchBox");
+        search.Text = "thu";
+        window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Check("several matches", string.Join(",", View().Tools.Select(t => t.Tool.Id)) == "t1,t2,t3");
+        Save(window, Path.Combine(output, "search.png"));
+        window.Show();
+        search.Text = "không có tool này";
+        Check("no match explains it", View().Message == "Không tìm thấy tool phù hợp.");
+        window.CloseSearch();
+        Check("closing the search goes back to the tab", !window.IsSearching && View().Tabs.Single(t => t.IsSelected).Id == LauncherView.FavoritesTabId && View().Tools.Count == 2);
+
+        Click(root, b => b.DataContext is TabItemView { Id: "dev" });
+        Check("other tabs: no key text, no key menu, no recent text", View().Tools.All(t => !t.CanSetKey && t.Note is null) && recentButton.Visibility == Visibility.Hidden);
+        window.Hide();
+
+        var dialog = new ToolKeyDialog(state, state.FindTool("t9")!);
+        Check("quick key dialog starts with the current key", dialog.Picker.Value == KeyS);
+        dialog.Picker.Press(KeyD);
+        Check("used key is refused with the reason", dialog.Picker.Value == KeyS && dialog.Picker.Message.Contains("Thử BAT") && dialog.Picker.Message.Contains("Vẫn giữ Ctrl+Alt+S"));
+        dialog.Picker.Press(new Hotkey(Hotkey.ToolModifiers, Key.K));
+        Check("free key is taken", dialog.Picker.Value?.ToString() == "Ctrl+Alt+K" && dialog.Picker.Message.Contains("dùng được"));
+        Save(dialog, Path.Combine(output, "toolkey.png"));
+        dialog.Close();
+    }
+
+    private static void PersonalFeatureTests(string output, string work)
+    {
+        UserSettings settings = NewSettings(work);
+        settings.Favorites.Toggle("t9");
+        settings.Favorites.Toggle("t1");
+        LauncherState state = NewState(work, FindSample(), settings);
+        state.Store.Refresh();
+        state.SetToolKey("t9", KeyD);
+        state.SetToolKey("t1", KeyS);
+        var window = new SettingsWindow(state, _ => true);
+        var page = (PersonalPage)window.CurrentPage!;
+        var clear = (Button)page.FindName("ClearKeysButton");
+        // Chụp trước để trang được dàn và có đủ các dòng tool
+        Save(window, Path.Combine(output, "personal-keys.png"));
+        Check("page title", Texts(page).Contains("Thiết lập Cá nhân"));
+        Check("tool rows show their key", Texts(page).Any(t => t.StartsWith("Ctrl+Alt+D  ·  Tool công ty")));
+        Check("clear keys is on while there are keys", clear.IsEnabled && clear.Visibility == Visibility.Visible);
+
+        string file = Path.Combine(work, "export", "mine.json");
+        Check("export from the page", page.Export(file) && File.Exists(file));
+        page.ClearKeys(ask: false);
+        Check("clear keys removes them all, tools stay", settings.ToolKeys.Count == 0 && settings.Favorites.Items.Count() == 2 && !clear.IsEnabled);
+        settings.Favorites.Remove("t1");
+        Check("import from the page brings them back", page.Import(file, ask: false) && settings.ToolKeys.Count == 2 && settings.Favorites.Find("t1") is not null);
+
+        // Bỏ ghim thì phím tắt riêng mất theo
+        settings.Favorites.Toggle("t9");
+        state.PruneToolKeys();
+        Check("unpinned tool loses its key", !settings.ToolKeys.ContainsKey("t9") && settings.ToolKeys.ContainsKey("t1"));
+
+        var fav = new FavoriteDialog(state, settings.Favorites.Find("t1"), settings.Favorites.Groups[0].Id) { Owner = window };
+        var picker = (ToolKeyPicker)fav.FindName("KeyPicker");
+        Check("edit dialog shows the current key", picker.Value == KeyS);
+        picker.Press(new Hotkey(Hotkey.ToolModifiers, Key.Q));
+        Check("edit dialog saves the new key", fav.Save() && settings.ToolKeys["t1"].ToString() == "Ctrl+Alt+Q");
+        Save(fav, Path.Combine(output, "favorite-key.png"));
+        fav.Close();
+
+        using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(file)))
+            Check("export file lists the icons it carries", doc.RootElement.GetProperty("icons").ValueKind == JsonValueKind.Object);
+        window.Close();
+    }
+}

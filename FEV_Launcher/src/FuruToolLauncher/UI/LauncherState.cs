@@ -86,6 +86,68 @@ public sealed class LauncherState
         ? new CatalogTool(item.Id, item.Name!, "", item.Path!, IconSource.File, item.Icon, null, item.IsFolder)
         : Catalog?.Tools.FirstOrDefault(t => t.Id == item.Id && !Catalog.DefaultTools.Contains(t));
 
+    #region Tool gần đây, phím tắt riêng
+
+    /// <summary>Nơi đăng ký phím tắt toàn Windows; null khi kiểm thử.</summary>
+    public HotkeyService? Hotkeys { get; set; }
+
+    /// <summary>Tool để mở theo ID, kể cả tool chỉ có trong nhóm mặc định; null nếu không còn.</summary>
+    public CatalogTool? FindTool(string id) => Settings.Favorites.Find(id) is { IsOwn: true } own
+        ? FindFavorite(own)
+        : Catalog?.Tools.FirstOrDefault(t => t.Id == id);
+
+    /// <summary>Tool đang hiện ở tab ★ của người dùng: tool yêu thích riêng hoặc tool của nhóm mặc định.</summary>
+    public bool IsFavorite(string id) => Settings.Favorites.Find(id) is { } item
+        ? FindFavorite(item) is not null || Store.Current?.DefaultTools.Any(t => t.Id == id) == true
+        : Store.Current?.DefaultTools.Any(t => t.Id == id) == true;
+
+    /// <summary>Phím tắt riêng đang có hiệu lực của tool; null nếu không có.</summary>
+    public Hotkey? ToolKeyOf(string id) => Settings.ToolKeys.TryGetValue(id, out Hotkey? key) && IsFavorite(id) ? key : null;
+
+    private Dictionary<string, Hotkey> ActiveToolKeys => Settings.ToolKeys.Where(p => IsFavorite(p.Key)).ToDictionary();
+
+    /// <summary>Đăng ký lại phím tắt riêng theo thiết lập; trả về tên các tool có phím bị ứng dụng khác chiếm.</summary>
+    public IReadOnlyList<string> ApplyToolKeys() =>
+        Hotkeys is null ? [] : [.. Hotkeys.SetToolKeys(ActiveToolKeys).Select(id => FindTool(id)?.Name ?? id)];
+
+    /// <summary>Lý do không dùng được phím này cho tool; null nếu dùng được.</summary>
+    public string? ToolKeyConflict(Hotkey key, string? toolId)
+    {
+        if (key == Settings.Hotkey) return "đang dùng để mở launcher";
+        if (Settings.ToolOfKey(key) is { } other && other != toolId && IsFavorite(other)) return $"đang dùng cho tool {FindTool(other)?.Name ?? other}";
+        if (key.KnownFunction is { } function) return $"bị trùng với chức năng {function}";
+        if (Hotkeys is not null && !Hotkeys.IsFree(key)) return "bị trùng với phím tắt của Windows hoặc ứng dụng khác đang chạy";
+        return null;
+    }
+
+    /// <summary>Đặt hoặc bỏ phím tắt riêng; chưa lưu. Phím của tool không còn trong tab ★ bị bỏ luôn.</summary>
+    public void SetToolKey(string id, Hotkey? key)
+    {
+        foreach (string old in Settings.ToolKeys.Where(p => p.Value == key || !IsFavorite(p.Key)).Select(p => p.Key).ToList()) Settings.ToolKeys.Remove(old);
+        if (key is null) Settings.ToolKeys.Remove(id);
+        else Settings.ToolKeys[id] = key;
+    }
+
+    /// <summary>Bỏ phím của tool không còn trong tab ★. Chưa có danh mục thì giữ nguyên, vì chưa biết tool nào còn.</summary>
+    public void PruneToolKeys()
+    {
+        if (Store.Current is null) return;
+        foreach (string id in Settings.ToolKeys.Keys.Where(id => !IsFavorite(id)).ToList()) Settings.ToolKeys.Remove(id);
+    }
+
+    /// <summary>Ghi lại tool vừa mở thành công; không lưu được thì chỉ ghi log.</summary>
+    public void RecordRecent(string id)
+    {
+        Settings.AddRecent(id, DateTime.Now);
+        if (!Settings.Save()) Log.Write("Không lưu được danh sách tool gần đây");
+    }
+
+    /// <summary>Tối đa 10 tool mở gần đây còn trong danh mục hoặc trong yêu thích, kèm thời điểm mở.</summary>
+    public IReadOnlyList<(CatalogTool Tool, DateTime At)> RecentTools() =>
+        [.. Settings.Recent.Select(r => (Tool: FindTool(r.Id), r.At)).Where(r => r.Tool is not null).Select(r => (r.Tool!, r.At))];
+
+    #endregion
+
     public void Refresh()
     {
         if (!Store.Refresh()) return;

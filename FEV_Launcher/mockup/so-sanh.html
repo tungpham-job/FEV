@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>So sánh FURU Tool Launcher với 10 ứng dụng tương tự</title>
+<style>
+:root{--ac:#a94f1d;--ac-d:#8b3f15;--ink:#22282e;--mut:#5d6873;--line:#d8dde2;--soft:#f2f4f6;--ok:#1c6b45;--mid:#8a5a00;--no:#5d6873;
+ font-family:Arial,"BIZ UDPGothic","Meiryo UI","Yu Gothic UI",sans-serif;font-size:14px;color:var(--ink)}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;line-height:1.5}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:26px 0 14px}
+h1{font-size:25px;line-height:1.25;margin:0 0 6px;text-wrap:balance}
+h2{font-size:19px;margin:26px 0 8px}h3{font-size:15.5px;margin:0}
+p{margin:0 0 10px;max-width:78ch}.mut{color:var(--mut)}
+nav{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);z-index:5}
+nav .w{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border:0;background:none;font:inherit;padding:12px 14px;cursor:pointer;border-bottom:3px solid transparent;color:var(--mut)}
+nav button[aria-selected=true]{color:var(--ac-d);border-color:var(--ac);font-weight:700}
+button:focus-visible,a:focus-visible,input:focus-visible,.scroll:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+section{padding:6px 0 50px}section[hidden]{display:none}
+ol.sum{padding-left:20px;max-width:80ch}ol.sum li{margin-bottom:8px}
+a{color:var(--ac-d)}
+.scroll{overflow-x:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+thead th{background:var(--soft);font-size:13px;vertical-align:bottom}
+.mx{min-width:1180px}.mx td,.mx thead th:not(:first-child){text-align:center;padding:8px 5px}
+.mx th:first-child{position:sticky;left:0;background:#fff;min-width:205px;font-weight:400;z-index:1}.mx thead th:first-child{background:var(--soft)}
+.mx .me{background:#fbf1ea;font-weight:700}
+.y{color:var(--ok);font-weight:700}.p{color:var(--mid)}.n{color:var(--no)}
+.app{display:grid;grid-template-columns:330px 1fr;gap:24px;padding:22px 0;border-bottom:1px solid var(--line)}
+.app dl{display:grid;grid-template-columns:118px 1fr;gap:4px 12px;margin:10px 0 0}.app dt{color:var(--mut)}.app dd{margin:0}
+.hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.pic{background:#dfe5ea;padding:18px;height:190px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:11px}
+.pic.br{align-items:flex-end;justify-content:flex-end;padding:10px}
+.pal{width:100%;background:#22282e;color:#fff;border-radius:7px;overflow:hidden}
+.pal div{padding:6px 10px}.pal .q{border-bottom:1px solid #4a535c;font-size:13px}.pal .s{background:#3b4650}.pal span{float:right;color:#b9c3cc}
+.grid{background:#f7f8f9;border:1px solid #9aa6b1;width:235px}.grid .t{display:flex;background:#d0d8df}.grid .t b{padding:4px 9px;font-weight:400}.grid .t b:first-child{background:#f7f8f9}
+.grid .g{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:9px}.grid i{aspect-ratio:1;background:#6f8799;display:block}.grid i:nth-child(3n){background:#b07a55}.grid i:nth-child(n+15){background:#e4e8ec}
+.menu{background:#fff;border:1px solid #9aa6b1;width:140px}.menu div{padding:5px 9px}.menu .s{background:#d6e2ec}.menu+.menu{margin-left:-1px;align-self:flex-end}
+.pa{background:#fff;border:1px solid #9aa6b1;width:225px;display:grid;grid-template-columns:1fr 78px}.pa>div{padding:7px}.pa>div:last-child{background:#dfe5ea}.pa p{margin:0 0 5px}
+.cp{background:#fff;width:100%;display:grid;grid-template-columns:78px 1fr;border:1px solid #9aa6b1}.cp>div{padding:9px}.cp>div:first-child{background:#e8edf1}.cp p{margin:0 0 6px}.cp .c{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.cp .c span{background:#e8edf1;padding:18px 4px 4px;text-align:center}
+.flt{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.flt button{font:inherit;border:1px solid var(--line);background:#fff;padding:7px 12px;cursor:pointer}.flt button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#fff}
+.up{min-width:900px}.up td:nth-child(2),.up td:nth-child(3){white-space:nowrap}
+.demo{display:grid;grid-template-columns:minmax(0,1fr) 470px;gap:28px;align-items:start}
+.desk{background:#c9d5dd;padding:26px 18px}
+.la{background:#1f2937;color:#fff;padding:10px}
+.la .bar{display:flex;gap:6px;margin-bottom:8px}.la .bar button,.tile{font:inherit;color:#fff;background:#374151;border:0;cursor:pointer}
+.la .bar button{padding:7px 13px}.la .bar button[aria-pressed=true]{background:var(--ac)}
+.la input{width:100%;font:inherit;padding:8px 10px;border:1px solid #64748b;background:#111827;color:#fff;margin-bottom:8px}.la input::placeholder{color:#aeb8c4}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start;min-height:216px}
+.tile{display:flex;align-items:center;gap:9px;height:48px;padding:0 9px;text-align:left;min-width:0}.tile .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.tile .ic{width:28px;height:28px;flex:none;display:grid;place-items:center;font-weight:700}.tile kbd{font:11px Arial;color:#d5dbe3}.tile.on{outline:2px solid #f2b48f}
+.tab{font-size:11px;color:#cbd3dc}.msg{min-height:22px;margin-top:10px}
+.src{columns:2;column-gap:36px;padding-left:18px}.src li{break-inside:avoid;margin-bottom:5px;overflow-wrap:anywhere}
+@media(max-width:900px){.app,.demo{grid-template-columns:minmax(0,1fr)}.src{columns:1}}
+@media(prefers-reduced-motion:no-preference){nav button,.flt button{transition:color .15s,background .15s}}
+</style>
+</head>
+<body>
+<div class="w"><header>
+<h1>FURU Tool Launcher so với 10 ứng dụng tương tự</h1>
+<p class="mut">Khảo sát ngày 2026/12/26, đối chiếu với FURU Tool Launcher 1.21.0.</p>
+</header></div>
+<nav><div class="w" role="tablist" id="nav"></div></nav>
+<main class="w">
+
+<section id="tong-quan">
+<h2>Kết luận</h2>
+<ol class="sum">
+<li><b>Nên tiếp tục phát triển FURU Tool Launcher.</b> Trong 10 ứng dụng, chỉ Company Portal của Microsoft cũng cho công ty phát hành tool đến từng máy, nhưng cần Microsoft Intune (8 USD mỗi người mỗi tháng nếu mua riêng).</li>
+<li><b>Thiếu sót đáng kể nhất là tìm tool bằng cách gõ tên.</b> 9 trong 10 ứng dụng có chức năng này.</li>
+<li><b>Nên thêm 4 chức năng:</b> tìm theo tên, chọn bằng bàn phím, thông tin tool, khôi phục bản phát hành trước.</li>
+<li><b>Không nên thêm</b> plugin, lịch sử clipboard, AI hay tìm file toàn ổ đĩa. PowerToys đã làm miễn phí phần lớn việc này và cài song song được.</li>
+</ol>
+<h2>Điểm đánh giá</h2>
+<div class="scroll" tabindex="0"><table style="min-width:860px"><thead><tr><th>Ứng dụng</th><th>Nền tảng</th><th>Điểm AlternativeTo</th><th>Chỉ số khác</th><th>Giá</th></tr></thead><tbody id="rate"></tbody></table></div>
+<p class="mut" style="margin-top:10px">Không có bảng xếp hạng chung cho loại ứng dụng này, và số lượt chấm trên AlternativeTo rất ít, nên đây là 10 ứng dụng tiêu biểu tôi chọn, không phải thứ hạng tuyệt đối. Orchis và Company Portal không có điểm: Orchis được chọn vì là launcher Nhật vẫn còn cập nhật, Company Portal vì gần mục đích của FURU nhất. Đã loại Fences (3.2 điểm) và ueli (ngừng phát triển từ tháng 12/2026).</p>
+</section>
+
+<section id="ung-dung" hidden>
+<h2>Từng ứng dụng</h2>
+<p class="mut">Hình bên trái là phác họa kiểu giao diện, không phải ảnh chụp màn hình.</p>
+<div id="apps"></div>
+</section>
+
+<section id="bang" hidden>
+<h2>Bảng chức năng</h2>
+<p><span class="y">Có</span>, <span class="p">Một phần</span>, <span class="n">–</span> là không thấy nêu trong các trang đã đọc, nên chưa chắc là không có.</p>
+<div class="scroll" tabindex="0"><table class="mx"><thead id="mh"></thead><tbody id="mb"></tbody></table></div>
+<h2>FURU làm tốt hơn ở đâu</h2>
+<p>Theo các trang đã đọc, không ứng dụng miễn phí nào có đủ các điểm sau trong một chương trình: danh mục chung do admin quản lý, bản nháp trước khi phát hành, chép tool về từng máy, xóa ở nguồn thì máy nhân viên cũng xóa, và mở được khi mất mạng.</p>
+</section>
+
+<section id="nang-cap" hidden>
+<h2>Đề xuất nâng cấp</h2>
+<div class="demo"><div>
+<p>Thử trực tiếp bản phác họa bên cạnh:</p>
+<ul><li>Gõ <b>tu dien</b>, <b>pdf</b> hoặc <b>図面</b> để tìm trong mọi tab, không cần gõ dấu.</li><li>Dùng phím mũi tên lên xuống rồi nhấn Enter để mở.</li><li>Nhấn Alt+1 đến Alt+9 để mở ngay ô có số đó.</li><li>Bấm phải vào ô để xem thông tin tool.</li></ul>
+<p class="mut">Chưa có trong launcher thật. Tên tool chỉ là ví dụ.</p></div>
+<div class="desk"><div class="la"><div class="bar" id="lt"></div><input id="q" placeholder="Tìm tool…" aria-label="Tìm tool" autocomplete="off"><div class="tiles" id="tl"></div></div><div class="msg" id="msg" role="status"></div></div></div>
+<h2>Danh sách và mức độ khó</h2>
+<p class="mut">Mức độ khó dựa trên code hiện tại. Dễ: sửa vài chỗ. Trung bình: thêm màn hình hoặc cách lưu mới. Khó: cần thêm hạ tầng hoặc quyền từ IT.</p>
+<div class="flt" id="flt"></div>
+<div class="scroll" tabindex="0"><table class="up"><thead><tr><th>Chức năng</th><th>Nên làm?</th><th>Độ khó</th><th>Lý do</th><th>Lưu ý khi làm</th><th>Ứng dụng có</th></tr></thead><tbody id="ub"></tbody></table></div>
+<h2>Thứ tự đề xuất</h2>
+<ol class="sum"><li>Chạy thử bản 1.21.0 trên vài máy theo checklist, chưa thêm chức năng.</li><li>Thêm tìm theo tên và chọn bằng bàn phím cùng lúc, vì dùng chung một ô nhập.</li><li>Thêm thông tin tool và khôi phục bản phát hành trước.</li><li>Hỏi nhân viên sau khi dùng thử rồi mới quyết định nhóm Cân nhắc.</li></ol>
+</section>
+
+<section id="nguon" hidden>
+<h2>Nguồn đã đọc</h2>
+<ul class="src" id="src"></ul>
+<h2>Giới hạn</h2>
+<ul class="sum"><li>Tôi đọc trang giới thiệu và tài liệu, chưa cài thử ứng dụng nào.</li><li>Trang chức năng của PortableApps.com chặn truy cập tự động, nên thông tin lấy từ phần tóm tắt trong kết quả tìm kiếm.</li><li>Trang hướng dẫn của CLaunch và Orchis có ít thông tin đọc được, nên hai cột này có thể thiếu.</li><li>Giá và điểm có thể thay đổi.</li></ul>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s),AT="https://alternativeto.net/software/";
+const APPS=[
+["PowerToys","PowerToys (Command Palette)","Windows","4.2 (31 lượt)","143.000 sao GitHub","Miễn phí, mã nguồn mở","pal","Win+Alt+Space","Gõ để mở app, file, lệnh. Ghim vào màn hình đầu hoặc thanh Dock ở mép màn hình.","Chạy bằng quyền quản trị (Ctrl+Shift+Enter), Alt+1 đến Alt+9, cài app qua WinGet, lịch sử clipboard.","Không có danh mục chung do công ty quản lý.","Alt+số để mở nhanh"],
+["Flow","Flow Launcher","Windows","4.5 (16 lượt)","16.400 sao GitHub","Miễn phí, mã nguồn mở","pal","Alt+Space","Một ô tìm kiếm cho app, file, web và plugin.","Kho plugin, nhiều theme, bản chạy không cần cài, chế độ chơi game tắt phím tắt.","Không có danh mục chung; người dùng phải nhớ tên tool.","Tìm bằng gõ tên"],
+["Wox","Wox","Windows, macOS, Linux","Không lấy được","27.900 sao GitHub","Miễn phí, mã nguồn mở","pal","Không thấy nêu","Một ô tìm kiếm, chạy trên cả ba hệ điều hành.","Hơn 100 plugin, hơn 22 theme, đồng bộ thiết lập có mã hóa.","Hướng đến cá nhân, không có phần quản trị.","Không có điểm mới so với các ứng dụng trên"],
+["Raycast","Raycast","Windows, macOS, iOS","4.8 (11 lượt)","Product Hunt 4.9 (165 lượt)","Miễn phí; Teams Pro 15 USD/người/tháng","pal","Alt+Space","Ô lệnh hiện đại, có mục yêu thích, bí danh và phím tắt cho từng lệnh.","Nhóm dùng chung liên kết và đoạn văn mẫu. Gợi ý phím tắt cho lệnh hay dùng.","Bản nhóm miễn phí giới hạn 30 liên kết; dữ liệu nhóm nằm trên dịch vụ của họ.","Phím tắt cho từng tool"],
+["Alfred","Alfred","macOS","4.4 (10 lượt)","Product Hunt 4.8 (20 lượt)","Miễn phí; Powerpack từ £40","pal","Option+Space","Launcher lâu năm trên Mac, tự học theo cách gõ của người dùng.","Workflow, theme, đồng bộ, biểu đồ số lần sử dụng.","Không có bản Windows, chỉ để tham khảo ý tưởng.","Đưa tool hay dùng lên trước"],
+["Listary","Listary","Windows","4.3 (19 lượt)","286 lượt thích","Miễn phí cho cá nhân; công ty cần Pro 19,95 USD","pal","Nhấn Ctrl hai lần","Tìm file rất nhanh, gắn vào Explorer và hộp thoại Mở, Lưu.","Mở lệnh hệ thống, menu thư mục hay dùng, tìm trên ổ mạng (Pro).","Tập trung vào tìm file, không quản lý tool.","Truy cập nhanh thư mục (FURU đã có)"],
+["CLaunch","CLaunch","Windows","4.3 (3 lượt)","Launcher Nhật, bản mới 2026/10/30","Miễn phí","grid","Tùy chọn; chuột ở góc màn hình","Lưới nút theo tab. Giao diện giống FURU nhất.","Hơn 100 cách mở, lăn chuột đổi trang, kéo thả để thêm, skin, tìm mục.","Mỗi máy tự thiết lập. AlternativeTo có cảnh báo VirusTotal, người dùng cho là báo nhầm.","Lăn chuột đổi tab"],
+["Orchis","Orchis","Windows","Không có","Launcher Nhật, bản 26.1101","Miễn phí","menu","Tùy chọn, hơn 40 cách mở","Menu nhiều tầng. Tạo được nhiều menu, mỗi menu một cách mở.","Rất nhẹ (2,2 MB).","Mỗi máy tự thiết lập, tài liệu ít.","Không có điểm phù hợp để lấy"],
+["Portable","PortableApps.com","Windows","4.2 (13 lượt)","1,2 tỷ lượt tải (toàn trang)","Miễn phí, mã nguồn mở","pa","Không thấy nêu","Menu và kho ứng dụng chạy không cần cài.","Tự cập nhật ứng dụng khi khởi động, sao lưu và khôi phục, gõ để tìm.","Kho là ứng dụng công cộng, không phải tool nội bộ.","Sao lưu và khôi phục"],
+["Portal","Microsoft Intune Company Portal","Windows, macOS, iOS, Android","Không có","Do Microsoft phát hành","App miễn phí; Intune 8 USD/người/tháng","cp","Không thấy nêu","Cổng ứng dụng của công ty: danh mục, mục nổi bật, tìm kiếm.","App bắt buộc tự cài, logo và màu công ty, thông tin liên hệ hỗ trợ.","Là nơi để cài, không phải nơi mở tool nhanh. Cần tài khoản và máy do Intune quản lý.","Thông tin người phụ trách"]];
+const PIC={pal:'<div class="pic"><div class="pal"><div class="q">excel|</div><div class="s">Excel <span>Enter</span></div><div>Excel マクロ集 <span>Alt+2</span></div><div>Thư mục Excel <span>Alt+3</span></div></div></div>',
+grid:'<div class="pic"><div class="grid"><div class="t"><b>設計</b><b>開発</b><b>Web</b></div><div class="g">'+"<i></i>".repeat(24)+'</div></div></div>',
+menu:'<div class="pic"><div class="menu"><div>Office ▸</div><div class="s">CAD ▸</div><div>Tiện ích ▸</div><div>Thư mục ▸</div></div><div class="menu"><div class="s">BricsCAD</div><div>Viewer</div></div></div>',
+pa:'<div class="pic br"><div class="pa"><div><p><b>Tìm…</b></p><p>7-Zip</p><p>Firefox</p><p>GIMP</p><p>LibreOffice</p><p>Notepad++</p></div><div><p>Tài liệu</p><p>Ảnh</p><p>Apps</p><p>Sao lưu</p></div></div></div>',
+cp:'<div class="pic"><div class="cp"><div><p><b>Trang chủ</b></p><p>Ứng dụng</p><p>Danh mục</p><p>Hỗ trợ</p></div><div><p><b>Nổi bật</b></p><div class="c"><span>CAD</span><span>Office</span><span>VPN</span><span>PDF</span><span>Teams</span><span>ERP</span></div></div></div></div>'};
+// Thứ tự cột: FURU, rồi theo APPS. y = có, p = một phần, n = không thấy nêu; riêng FURU n = chưa có
+const F=[["Phím tắt mở nhanh","yyynyyyyynn"],["Ô tool chia theo tab, nhóm","ypnnnnnyppy"],["Tìm bằng gõ tên","nyyyyyyynyy"],["Ghim, yêu thích","yypnynpnnnp"],["Ưu tiên tool hay dùng","npnnpynnnnn"],["Phím tắt riêng cho từng tool","nnnnyynypnn"],["Chạy bằng quyền quản trị","nyynnnnnnnn"],["Chỉnh giao diện","ynyynypynyp"],["Danh mục chung do admin phát hành","ynnnpnnnnny"],["Tự cập nhật tool trên máy","ypnnnnnnnyy"],["Hiện nội dung theo nhóm người dùng","nnnnnnnnnnp"],["Thông tin hỗ trợ, người phụ trách","nnnnnnnnnny"],["Thống kê sử dụng","nnnnyynnnnn"],["Sao lưu, đồng bộ thiết lập","pnpyyynnnyn"],["Plugin, mở rộng","nyyyyyppnnn"],["Lịch sử clipboard","nynyyynnnnn"]];
+const U=[
+["Tìm bằng gõ tên","Nên","Trung bình","Càng nhiều tool càng khó tìm bằng mắt. 9/10 ứng dụng có.","Tìm trong mọi tab, bỏ qua dấu tiếng Việt (phần này đã có ở popup Chọn icon). Cần thử với bộ gõ tiếng Nhật.","PowerToys, Flow, Raycast, CLaunch…"],
+["Chọn bằng bàn phím","Nên","Dễ","Đã mở bằng phím tắt thì nên mở tool được mà không cần chuột.","Mũi tên, Enter, Alt+1 đến Alt+9.","PowerToys"],
+["Thông tin tool","Nên","Dễ","Nhân viên biết tool dùng làm gì và hỏi ai khi lỗi.","Đặt trong menu bấm phải, vì trước đây đã quyết định không hiện chú thích khi rê chuột. Thêm mô tả và người phụ trách vào danh mục.","Company Portal"],
+["Khôi phục bản phát hành trước","Nên","Trung bình","Admin phát hành nhầm thì mọi máy bị ảnh hưởng. Hiện phải chép tay từ bản sao lưu.","Bản sao lưu đã có trên máy admin; cần thêm màn hình chọn bản và phát hành lại.","PortableApps (sao lưu)"],
+["Lăn chuột trên thanh tab để đổi tab","Cân nhắc","Dễ","Tiện khi có nhiều tab, hiện mới có hai tab.","Chỉ trên thanh tab, để không ảnh hưởng cuộn danh sách.","CLaunch"],
+["Chạy bằng quyền quản trị","Cân nhắc","Dễ","Chỉ cần nếu có tool đòi quyền này.","Nhân viên không có quyền sẽ phải hỏi IT; tool có thể không thấy ổ E: khi chạy bằng quyền quản trị.","PowerToys, Flow"],
+["Phím tắt riêng cho từng tool","Cân nhắc","Trung bình","Nhanh cho người dùng một tool nhiều lần mỗi ngày.","Dễ trùng phím với BricsCAD và Excel. Chỉ nên để từng người tự đặt.","Raycast, Alfred, CLaunch"],
+["Nhóm tool dùng gần đây","Cân nhắc","Trung bình","Giảm việc ghim tay.","Vị trí tool thay đổi có thể gây khó tìm. Nên là một nhóm riêng ở tab ★.","Alfred, Raycast (gợi ý)"],
+["Xuất, nhập thiết lập cá nhân","Cân nhắc","Dễ","Hữu ích khi đổi máy.","Hiện có thể chép tay file user.json và thư mục icon.","Alfred, Wox, PortableApps"],
+["Hiện tab theo bộ phận","Cân nhắc","Khó","Hữu ích khi thêm nhiều bộ phận.","Cần biết ai thuộc bộ phận nào. Đang nằm ngoài phạm vi bản đầu.","Company Portal (một phần)"],
+["Thống kê sử dụng cho admin","Cân nhắc","Khó","Biết tool nào không ai dùng để gỡ.","Nhân viên không ghi được vào thư mục nguồn nên cần nơi nhận dữ liệu khác, và phải báo trước cho nhân viên.","Alfred, Raycast (chỉ cho cá nhân)"],
+["Plugin","Không nên","Khó","FURU đã mở được exe, bat, ps1, nên tool mới chính là phần mở rộng.","Tăng rủi ro bảo mật và công bảo trì.","PowerToys, Flow, Wox"],
+["Lịch sử clipboard, AI","Không nên","Khó","Ngoài mục đích của launcher. Windows đã có Win+V.","Clipboard có thể chứa dữ liệu mật.","Raycast, PowerToys"],
+["Tìm file toàn ổ đĩa","Không nên","Khó","Listary và PowerToys làm tốt hơn, cài song song được.","Tốn tài nguyên máy.","Listary, Flow, Wox"]];
+const SRC=[["PowerToys Command Palette","https://learn.microsoft.com/en-us/windows/powertoys/command-palette/overview"],["PowerToys Run","https://learn.microsoft.com/en-us/windows/powertoys/run"],["PowerToys trên GitHub","https://github.com/microsoft/PowerToys"],["Flow Launcher","https://www.flowlauncher.com/"],["Flow Launcher trên GitHub","https://github.com/Flow-Launcher/Flow.Launcher"],["Wox trên GitHub","https://github.com/Wox-launcher/Wox"],["Raycast cho Windows","https://www.raycast.com/windows"],["Bảng giá Raycast","https://www.raycast.com/pricing"],["Raycast: bí danh và phím tắt","https://manual.raycast.com/command-aliases-and-hotkeys.md"],["Raycast trên Product Hunt","https://www.producthunt.com/products/raycast/reviews"],["Alfred","https://www.alfredapp.com/"],["Giá Alfred","https://www.alfredapp.com/shop/"],["Alfred: thứ tự kết quả","https://www.alfredapp.com/help/kb/understanding-result-ordering/"],["Listary Pro","https://www.listary.com/pro"],["Listary: phím tắt","https://help.listary.com/hotkeys"],["CLaunch, trang tác giả","https://ss1.xrea.com/pyonkichi.g1.xrea.com/"],["CLaunch, 窓の杜","https://forest.watch.impress.co.jp/library/software/claunch/"],["Orchis, trang tác giả","http://www.eonet.ne.jp/~gorota/"],["Orchis, 窓の杜","https://forest.watch.impress.co.jp/library/software/orchis/"],["PortableApps.com","https://portableapps.com/download"],["Company Portal: cài app","https://learn.microsoft.com/en-us/intune/user-help/apps/install-apps-windows"],["Company Portal: cấu hình","https://learn.microsoft.com/en-us/intune/intune-service/apps/company-portal-app"],["Giá Microsoft Intune","https://www.microsoft.com/en-us/security/business/microsoft-intune-pricing"],["ueli trên GitHub (đã loại)","https://github.com/oliverschwendener/ueli"],["AlternativeTo: PowerToys",AT+"powertoys-for-windows-xp/about/"],...["flow-launcher","raycast","alfred","listary","claunch","portableappscom","fences"].map(x=>["AlternativeTo: "+x,AT+x+"/about"])];
+const NAV=[["tong-quan","Tổng quan"],["ung-dung","Từng ứng dụng"],["bang","Bảng chức năng"],["nang-cap","Đề xuất nâng cấp"],["nguon","Nguồn"]];
+$("#nav").innerHTML=NAV.map(([i,t])=>`<button role="tab" data-v="${i}">${t}</button>`).join("");
+function view(v){if(!NAV.some(n=>n[0]===v))v=NAV[0][0];NAV.forEach(([i])=>{$("#"+i).hidden=i!==v;$(`[data-v="${i}"]`).setAttribute("aria-selected",i===v)});scrollTo(0,0)}
+$("#nav").onclick=e=>{const v=e.target.dataset.v;if(v){history.replaceState(null,"","#"+v);view(v)}};
+$("#rate").innerHTML=APPS.map(a=>`<tr><td><b>${a[1]}</b></td><td>${a[2]}</td><td>${a[3]}</td><td>${a[4]}</td><td>${a[5]}</td></tr>`).join("");
+$("#apps").innerHTML=APPS.map(a=>`<article class="app">${PIC[a[6]]}<div><div class="hd"><h3>${a[1]}</h3><span class="mut">${a[2]}</span></div><dl><dt>Cách dùng</dt><dd>${a[8]}</dd><dt>Phím mở</dt><dd>${a[7]}</dd><dt>Nổi bật</dt><dd>${a[9]}</dd><dt>Hạn chế so với nhu cầu</dt><dd>${a[10]}</dd><dt>FURU nên học</dt><dd><b>${a[11]}</b></dd><dt>Giá</dt><dd>${a[5]}</dd></dl></div></article>`).join("");
+$("#mh").innerHTML=`<tr><th>Chức năng</th><th class="me">FURU</th>${APPS.map(a=>`<th>${a[0]}</th>`).join("")}</tr>`;
+$("#mb").innerHTML=F.map(([t,c])=>`<tr><th scope="row">${t}</th>${[...c].map((x,i)=>`<td class="${i?"":"me "}${x}">${x==="y"?"Có":x==="p"?"Một phần":i?"–":"Chưa có"}</td>`).join("")}</tr>`).join("");
+let fl="Tất cả";function ups(){$("#flt").innerHTML=["Tất cả","Nên","Cân nhắc","Không nên"].map(x=>`<button aria-pressed="${x===fl}" data-f="${x}">${x} (${x==="Tất cả"?U.length:U.filter(u=>u[1]===x).length})</button>`).join("");$("#ub").innerHTML=U.filter(u=>fl==="Tất cả"||u[1]===fl).map(u=>`<tr><td><b>${u[0]}</b></td><td class="${u[1]==="Nên"?"y":u[1]==="Cân nhắc"?"p":"n"}">${u[1]}</td><td>${u[2]}</td><td>${u[3]}</td><td>${u[4]}</td><td>${u[5]}</td></tr>`).join("")}
+$("#flt").onclick=e=>{if(e.target.dataset.f){fl=e.target.dataset.f;ups();$(`[data-f="${fl}"]`).focus()}};ups();
+$("#src").innerHTML=SRC.map(([t,u])=>`<li><a href="${u}" target="_blank" rel="noopener">${t}</a></li>`).join("");
+// Bản phác họa launcher có tìm kiếm
+const T=[["Bản vẽ tủ điện","設計","#2f6d8c","Tạo bản vẽ tủ điện từ bảng thông số","Nhóm 設計"],["図面チェック","設計","#7a4e8a","Kiểm tra lỗi thường gặp trong bản vẽ","Nhóm 設計"],["In PDF hàng loạt","設計","#a94f1d","In nhiều bản vẽ ra PDF","Nhóm 開発"],["部品表 Excel","設計","#1c6b45","Xuất danh sách linh kiện","Nhóm 設計"],["Thư mục 図面","設計","#8a5a00","Mở thư mục bản vẽ chung","Nhóm 設計"],["VBA Sync","開発","#2f6d8c","Đồng bộ mã VBA","Nhóm 開発"],["Gộp file PDF","開発","#a94f1d","Gộp nhiều PDF thành một","Nhóm 開発"],["ログ確認","開発","#4a5560","Xem log của các tool","Nhóm 開発"]];
+let tab="設計",sel=0;const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase();
+const hits=()=>{const q=norm($("#q").value.trim());return q?T.filter(t=>q.split(/\s+/).every(w=>norm(t[0]).includes(w))):T.filter(t=>t[1]===tab)};
+function tiles(){const h=hits(),q=$("#q").value.trim();sel=Math.max(0,Math.min(sel,h.length-1));$("#lt").innerHTML=["設計","開発"].map(t=>`<button data-t="${t}" aria-pressed="${!q&&t===tab}">${t}</button>`).join("");$("#tl").innerHTML=h.map((t,i)=>`<button class="tile ${i===sel?"on":""}" data-i="${i}"><span class="ic" style="background:${t[2]}">${[...t[0]][0]}</span><span class="nm">${t[0]}${q?`<br><span class="tab">${t[1]}</span>`:""}</span><kbd>${i+1}</kbd></button>`).join("")||'<p style="grid-column:1/-1">Không tìm thấy tool.</p>'}
+const run=i=>{const t=hits()[i];if(t){sel=i;tiles();$("#msg").textContent="Mở: "+t[0]}};
+$("#q").oninput=()=>{sel=0;tiles()};
+$("#q").onkeydown=e=>{if(e.isComposing)return;const n=hits().length;if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();sel=(sel+(e.key==="ArrowDown"?1:-1)+n)%(n||1);tiles()}else if(e.key==="Enter")run(sel);else if(e.altKey&&/^Digit[1-9]$/.test(e.code)){e.preventDefault();run(e.code[5]-1)}else if(e.key==="Escape"){e.target.value="";sel=0;tiles()}};
+$("#lt").onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;$("#q").value="";sel=0;tiles();$("#q").focus()}};
+$("#tl").onclick=e=>{const b=e.target.closest(".tile");if(b)run(+b.dataset.i)};
+$("#tl").oncontextmenu=e=>{const b=e.target.closest(".tile");if(b){e.preventDefault();const t=hits()[b.dataset.i];$("#msg").textContent=`${t[0]}: ${t[3]}. Phụ trách: ${t[4]}.`}};
+tiles();view(location.hash.slice(1));
+</script>
+</body>
+</html>

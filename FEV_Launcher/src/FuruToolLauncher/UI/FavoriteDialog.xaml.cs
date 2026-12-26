@@ -40,6 +40,7 @@ public partial class FavoriteDialog : Window
         GroupBox.ItemsSource = state.Settings.Favorites.Groups;
         GroupBox.SelectedValue = groupId;
         FileHint.Text = $"File trong ổ C:\\ ({Catalog.ToolTypes}), hoặc thư mục ở ổ C:\\ hay ổ mạng. Launcher mở tại chỗ, không chép đi.";
+        KeyPicker.Setup(state, existing?.Id, existing is null ? null : state.Settings.ToolKeys.GetValueOrDefault(existing.Id));
 
         if (existing is { IsOwn: false })
         {
@@ -186,6 +187,7 @@ public partial class FavoriteDialog : Window
         if (_existing is { IsOwn: false })
         {
             favorites.Put(_existing, group);
+            _state.SetToolKey(_existing.Id, KeyPicker.Value);
             return true;
         }
         if (_path is null) return Fail("Hãy chọn file hoặc thư mục.");
@@ -204,7 +206,9 @@ public partial class FavoriteDialog : Window
         {
             return Fail(ex.Message);
         }
-        favorites.Put(new FavoriteItem(_existing?.Id ?? AdminSession.NewId(), NameBox.Text.Trim(), _path, source, icon, _isFolder), group);
+        string id = _existing?.Id ?? AdminSession.NewId();
+        favorites.Put(new FavoriteItem(id, NameBox.Text.Trim(), _path, source, icon, _isFolder), group);
+        _state.SetToolKey(id, KeyPicker.Value);
         return true;
     }
 

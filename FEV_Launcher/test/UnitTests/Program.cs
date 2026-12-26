@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -66,11 +66,12 @@ internal static partial class Program
         FavoriteTests(output, work);
         SettingsWindowTests(output, work);
         PersonalFavoriteTests(output, work);
+        NewFeatureTests(output, work);
     }
 
     private static void HotkeyTests()
     {
-        Check("default hotkey", Hotkey.TryParse("Win+Shift+Z", out Hotkey? a) && a == Hotkey.Default && a.ToString() == "Win+Shift+Z" && Hotkey.TryCreate(a.Modifiers, a.Key, out _, out _));
+        Check("default hotkey", Hotkey.TryParse("Ctrl+Shift+Z", out Hotkey? a) && a == Hotkey.Default && a.ToString() == "Ctrl+Shift+Z" && Hotkey.TryCreate(a.Modifiers, a.Key, out _, out _));
         Check("hotkey Ctrl+Alt+1", Hotkey.TryParse("ctrl + alt + 1", out Hotkey? b) && b.Key == Key.D1 && b.ToString() == "Ctrl+Alt+1");
         Check("hotkey rejects bad input", new[] { null, "", "A", "Shift+A", "Ctrl", "Ctrl+A+B", "Ctrl+Nope", "Ctrl+12" }.All(t => !Hotkey.TryParse(t, out _)));
     }

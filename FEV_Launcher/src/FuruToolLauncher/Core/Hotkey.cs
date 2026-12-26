@@ -6,8 +6,8 @@ namespace FuruToolLauncher.Core;
 /// <summary>Tổ hợp phím dạng "Ctrl+Alt+L". Phải có ít nhất Ctrl, Alt hoặc Win.</summary>
 public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
 {
-    /// <summary>Ứng dụng hầu như không dùng phím Windows, nên chỉ có thể trùng với chính Windows.</summary>
-    public static readonly Hotkey Default = new(ModifierKeys.Windows | ModifierKeys.Shift, Key.Z);
+    /// <summary>Không trùng với Windows, Excel và BricsCAD; một số ứng dụng khác dùng làm lệnh làm lại (redo).</summary>
+    public static readonly Hotkey Default = new(ModifierKeys.Control | ModifierKeys.Shift, Key.Z);
 
     /// <summary>Mặc định trước bản 1.20.0; trùng với lệnh chọn cả cột của Excel và gợi ý code của VBA Editor.</summary>
     public static readonly Hotkey OldDefault = new(ModifierKeys.Control, Key.Space);
@@ -85,6 +85,27 @@ public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
         }
         return hotkey is not null;
     }
+
+    /// <summary>Phím tắt riêng của tool yêu thích luôn là Ctrl+Alt và một chữ cái hoặc chữ số.</summary>
+    public const ModifierKeys ToolModifiers = ModifierKeys.Control | ModifierKeys.Alt;
+
+    /// <summary>36 phím chọn được cho tool, theo thứ tự A..Z rồi 0..9.</summary>
+    public static IReadOnlyList<Hotkey> ToolKeys { get; } =
+        [.. Enumerable.Range(0, 26).Select(i => new Hotkey(ToolModifiers, Key.A + i)), .. Enumerable.Range(0, 10).Select(i => new Hotkey(ToolModifiers, Key.D0 + i))];
+
+    public bool IsToolKey => Modifiers == ToolModifiers && Key is (>= Key.A and <= Key.Z) or (>= Key.D0 and <= Key.D9);
+
+    /// <summary>Chữ hiện trên nút chọn phím, ví dụ "S" hoặc "1".</summary>
+    public string KeyText => ToString()[(ToString().LastIndexOf('+') + 1)..];
+
+    /// <summary>Phím Ctrl+Alt có chức năng trong các ứng dụng hay dùng ở công ty; Windows không báo trùng nên phải liệt kê.</summary>
+    private static readonly Dictionary<string, string> KnownToolKeyFunctions = new()
+    {
+        ["Ctrl+Alt+V"] = "dán đặc biệt của Excel",
+    };
+
+    /// <summary>Chức năng mà phím Ctrl+Alt này đã có; null nếu không biết.</summary>
+    public string? KnownFunction => KnownToolKeyFunctions.TryGetValue(ToString(), out string? f) || KnownFunctions.TryGetValue(ToString(), out f) ? f : null;
 
     private static bool TryParseKey(string text, out Key key)
     {

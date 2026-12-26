@@ -47,7 +47,8 @@ public partial class PersonalPage : UserControl, IRefreshable
         TabBox.SelectedValue = tabs.Any(t => t.Id == Settings.DefaultTabId) ? Settings.DefaultTabId : catalog?.Tabs[0].Id;
         TabBox.IsEnabled = catalog is not null;
 
-        GroupButtons.Visibility = _state.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
+        GroupButtons.Visibility = TransferButtons.Visibility = ClearKeysButton.Visibility = _state.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
+        ClearKeysButton.IsEnabled = Settings.ToolKeys.Keys.Any(id => _state.ToolKeyOf(id) is not null);
         DefaultGroupHint.Visibility = _state.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
         if (_state.Session is { } session)
         {
@@ -90,9 +91,10 @@ public partial class PersonalPage : UserControl, IRefreshable
     /// <summary>Tool công ty đã bị admin xóa thì không hiện, giống như trên launcher.</summary>
     private CatalogTool[] Visible(FavoriteGroup group) => [.. group.Items.Select(_state.FindFavorite).OfType<CatalogTool>()];
 
-    private string Describe(CatalogTool tool) => Favorites.Find(tool.Id) is { IsOwn: false }
+    /// <summary>Dòng phụ dưới tên: phím tắt riêng nếu có, rồi nguồn của tool.</summary>
+    private string Describe(CatalogTool tool) => (_state.ToolKeyOf(tool.Id) is { } key ? $"{key}  ·  " : "") + (Favorites.Find(tool.Id) is { IsOwn: false }
         ? $"Tool công ty ({_state.Catalog?.Tabs.FirstOrDefault(t => t.Id == tool.TabId)?.Name})"
-        : tool.IsFolder || File.Exists(tool.FullPath) ? tool.FullPath : "Không tìm thấy: " + tool.FullPath;
+        : tool.IsFolder || File.Exists(tool.FullPath) ? tool.FullPath : "Không tìm thấy: " + tool.FullPath);
 
     public bool IsCapturing => HotkeyBox.IsKeyboardFocused;
 
@@ -104,6 +106,11 @@ public partial class PersonalPage : UserControl, IRefreshable
         if (!Hotkey.TryCreate(modifiers, key, out Hotkey? hotkey, out string? error))
         {
             ShowHotkeyMessage($"{error} Vẫn giữ {Settings.Hotkey}.", Error);
+            return;
+        }
+        if (Settings.ToolOfKey(hotkey) is { } toolId && _state.ToolKeyOf(toolId) is not null)
+        {
+            ShowHotkeyMessage($"{hotkey} đang dùng cho tool {_state.FindTool(toolId)?.Name ?? toolId}. Vẫn giữ {Settings.Hotkey}.", Error);
             return;
         }
         if (!_registerHotkey(hotkey))
@@ -158,12 +165,122 @@ public partial class PersonalPage : UserControl, IRefreshable
         HotkeyMessage.Foreground = color;
     }
 
-    /// <summary>Lưu rồi cập nhật cả launcher và trang này.</summary>
+    /// <summary>Lưu rồi cập nhật cả launcher và trang này. Tool vừa bị gỡ khỏi tab ★ thì mất luôn phím tắt riêng.</summary>
     private void SaveFavorites()
     {
+        _state.PruneToolKeys();
         Save();
         _state.NotifyChanged();
     }
+
+    #region Phím tắt riêng, xuất nhập
+
+    private void OnClearKeys(object sender, RoutedEventArgs e) => ClearKeys(ask: true);
+
+    /// <summary>Xóa phím tắt riêng của mọi tool; tool vẫn còn trong tab ★.</summary>
+    public void ClearKeys(bool ask)
+    {
+        string[] lines = [.. Settings.ToolKeys.Where(p => _state.ToolKeyOf(p.Key) is not null)
+            .Select(p => $"•  {_state.FindTool(p.Key)?.Name ?? p.Key}: {p.Value}")];
+        if (lines.Length == 0) return;
+        if (ask && !ConfirmDialog.Ask(Window.GetWindow(this)!, "Xóa phím tắt?",
+            $"Phím tắt riêng của {lines.Length} tool trong tab Yêu thích sẽ bị xóa. Các tool vẫn còn trong tab Yêu thích.\n\n{string.Join("\n", lines)}",
+            "Xóa phím tắt", danger: true)) return;
+        Settings.ToolKeys.Clear();
+        SaveFavorites();
+    }
+
+    private static string Documents => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+
+    private void OnExport(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Xuất thiết lập",
+            FileName = SettingsTransfer.DefaultFileName(DateTime.Now),
+            Filter = "Thiết lập FURU Tool Launcher (*.json)|*.json",
+            DefaultExt = ".json",
+            InitialDirectory = Documents,
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true) Export(dialog.FileName);
+    }
+
+    /// <summary>Ghi toàn bộ thiết lập ở trang Cá nhân và Giao diện ra file.</summary>
+    public bool Export(string path)
+    {
+        // Thay đổi giao diện đang chờ ghi cũng phải có trong file
+        _state.FlushSave();
+        if (!Dialogs.Run(this, () => SettingsTransfer.ExportTo(Settings, path))) return false;
+        SaveMessage.Text = $"Đã xuất thiết lập ra {path}";
+        SaveMessage.Foreground = Normal;
+        return true;
+    }
+
+    private void OnImport(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Nhập thiết lập",
+            Filter = "Thiết lập FURU Tool Launcher (*.json)|*.json",
+            InitialDirectory = Documents,
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true) Import(dialog.FileName, ask: true);
+    }
+
+    /// <summary>Thay toàn bộ thiết lập ở trang Cá nhân và Giao diện bằng nội dung của file. Trả về true nếu đã nhập.</summary>
+    public bool Import(string path, bool ask)
+    {
+        Window owner = Window.GetWindow(this)!;
+        ImportedSettings imported;
+        try
+        {
+            imported = SettingsTransfer.ReadFile(Settings, path);
+        }
+        catch (UserException ex)
+        {
+            ConfirmDialog.ShowMessage(owner, "Không nhập được", $"{ex.Message} Thiết lập hiện tại chưa thay đổi.");
+            return false;
+        }
+        UserSettings s = imported.Settings;
+        string body = $"Toàn bộ thiết lập ở trang Cá nhân và Giao diện sẽ được thay bằng nội dung của file:\n{path}\n\n"
+            + $"•  Phím tắt mở launcher: {s.Hotkey}\n"
+            + $"•  Tab yêu thích: {s.Favorites.Groups.Count} nhóm, {s.Favorites.Items.Count()} tool\n"
+            + $"•  Phím tắt riêng: {s.ToolKeys.Count} tool\n"
+            + $"•  Giao diện: {(s.Appearance is null ? "mặc định của công ty" : "tự chỉnh")}";
+        if (imported.MissingPaths.Count > 0) body += "\n\nChưa có trên máy này, vẫn được nhập:\n" + string.Join("\n", imported.MissingPaths);
+        body += "\n\nThiết lập hiện tại được giữ lại trong một file sao lưu.";
+        if (ask && !ConfirmDialog.Ask(owner, "Nhập thiết lập?", body, "Nhập")) return false;
+
+        _state.FlushSave();
+        Hotkey oldHotkey = Settings.Hotkey;
+        (string backup, bool saved) result;
+        try
+        {
+            result = SettingsTransfer.Apply(Settings, imported, Path.GetDirectoryName(Settings.IconFolder)!);
+        }
+        catch (UserException ex)
+        {
+            ConfirmDialog.ShowMessage(owner, "Không nhập được", ex.Message);
+            return false;
+        }
+        string note = "";
+        if (Settings.Hotkey != oldHotkey && !_registerHotkey(Settings.Hotkey))
+        {
+            note = $"\n\nPhím tắt {Settings.Hotkey} đang bị ứng dụng khác dùng nên vẫn giữ {oldHotkey}.";
+            Settings.Hotkey = oldHotkey;
+            result.saved = Settings.Save();
+        }
+        HotkeyBox.Text = Settings.Hotkey.ToString();
+        ShowHotkeyMessage(HotkeyHint, Normal);
+        _groupId = Favorites.Groups[0].Id;
+        _state.NotifyChanged();
+        if (!result.saved) note += "\n\nKhông lưu được thiết lập. Thay đổi chỉ có hiệu lực đến khi thoát launcher.";
+        if (ask) ConfirmDialog.ShowMessage(owner, "Đã nhập thiết lập",
+            $"Muốn quay lại thiết lập cũ, bấm Nhập… rồi chọn file sao lưu:\n{result.backup}{note}");
+        return true;
+    }
+
+    #endregion
 
     #region Nhóm
 

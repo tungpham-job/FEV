@@ -76,11 +76,30 @@ public partial class App : Application
             else _window.Toggle();
         };
 
+        _hotkey.ToolPressed += id =>
+        {
+            if (_settingsWindow?.IsCapturingHotkey == true && settings.ToolKeys.TryGetValue(id, out Hotkey? key)) _settingsWindow.OnToolHotkeyPressed(key);
+            else _window.OpenById(id);
+        };
+        _state.Hotkeys = _hotkey;
+
         if (!_hotkey.Register(settings.Hotkey))
         {
             Log.Write($"Không đăng ký được phím tắt {settings.Hotkey}");
             _tray.Notify($"Phím tắt {settings.Hotkey} đang được ứng dụng khác dùng. Hãy mở launcher bằng icon ở khay hệ thống.");
         }
+        // Phím tắt riêng của tool: đăng ký lại mỗi khi thiết lập hoặc danh mục đổi; chỉ báo lên khay một lần lúc khởi động
+        IReadOnlyList<string> taken = _state.ApplyToolKeys();
+        if (taken.Count > 0)
+        {
+            Log.Write($"Không đăng ký được phím tắt riêng của: {string.Join(", ", taken)}");
+            _tray.Notify($"Phím tắt riêng của {string.Join(", ", taken)} đang được ứng dụng khác dùng. Hãy đổi phím ở Thiết lập, trang Cá nhân.");
+        }
+        _state.Changed += () =>
+        {
+            IReadOnlyList<string> failed = _state.ApplyToolKeys();
+            if (failed.Count > 0) Log.Write($"Không đăng ký được phím tắt riêng của: {string.Join(", ", failed)}");
+        };
 
         _showWait = ThreadPool.RegisterWaitForSingleObject(
             _showSignal,
