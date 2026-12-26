@@ -2,8 +2,12 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:FuruToolLauncher.UI">
+    <!-- Nút Khôi phục nằm ở đáy trang, ngoài vùng cuộn. Lề dưới 22 bằng tổng lề dưới của nút Đăng nhập ở SettingsWindow,
+         để hai nút ngang nhau -->
+    <DockPanel Margin="0,0,0,22">
+    <Button x:Name="ResetButton" DockPanel.Dock="Bottom" HorizontalAlignment="Left" Margin="20,12,0,0" Click="OnReset" />
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel Margin="20,18">
+        <StackPanel Margin="20,18,20,0">
             <TextBlock Text="Quản lý Giao diện" Style="{DynamicResource Title}" Margin="0,0,0,4" />
             <TextBlock x:Name="ScopeText" Style="{DynamicResource Hint}" Margin="0" />
 
@@ -58,7 +62,7 @@
             </StackPanel>
             <CheckBox x:Name="AnimationBox" Style="{DynamicResource Switch}" HorizontalAlignment="Left" Margin="0,18,0,0" Click="OnEffects" />
             <CheckBox x:Name="AcrylicBox" Style="{DynamicResource Switch}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnEffects" />
-            <Button x:Name="ResetButton" HorizontalAlignment="Left" Margin="0,18,0,0" Click="OnReset" />
         </StackPanel>
     </ScrollViewer>
+    </DockPanel>
 </UserControl>

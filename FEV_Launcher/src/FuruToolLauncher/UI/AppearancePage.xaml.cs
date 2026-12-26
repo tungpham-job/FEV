@@ -27,7 +27,7 @@ public partial class AppearancePage : UserControl, IRefreshable
         AnimationBox.Content = "Hiệu ứng chuyển động" + scope;
         AcrylicBox.Content = "Hiệu ứng mờ nền Acrylic" + scope;
         // Admin: về giá trị gốc của ứng dụng; nhân viên: về giao diện mặc định của công ty
-        ResetButton.Content = "Khôi phục mặc định";
+        ResetButton.Content = "Khôi phục giao diện mặc định";
         Refresh();
     }
 

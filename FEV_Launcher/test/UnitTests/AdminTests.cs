@@ -288,7 +288,8 @@ internal static class AdminTests
     private static void CheckFit(string who, SettingsWindow window)
     {
         window.UpdateLayout();
-        var scroll = (ScrollViewer)((AppearancePage)window.CurrentPage!).Content;
+        // Nút Khôi phục nằm ở đáy trang, ngoài vùng cuộn
+        var scroll = ((DockPanel)((AppearancePage)window.CurrentPage!).Content).Children.OfType<ScrollViewer>().Single();
         double spare = scroll.ViewportHeight - ((FrameworkElement)scroll.Content).DesiredSize.Height;
         Check($"appearance page fits for {who} (spare {spare:0}, window {window.ActualHeight:0})", spare is >= 0 and <= 24);
     }
@@ -590,6 +591,10 @@ internal static class AdminTests
 
         window.Navigate(SettingsPage.Appearance);
         var adminLook = (AppearancePage)window.CurrentPage!;
+        window.UpdateLayout();
+        var resetButton = Find<Button>(adminLook, "ResetButton");
+        Check("reset button reads Khôi phục giao diện mặc định, level with Đăng xuất",
+            (string)resetButton.Content == "Khôi phục giao diện mặc định" && Math.Abs(logout - Bottom(resetButton)) < 0.6);
         int changes = state.Session!.Changes().Count;
         Toggle(Find<CheckBox>(adminLook, "AnimationBox"));
         Check("admin animations are personal, not in the draft", !SavedAnimations() && state.Session.Changes().Count == changes);

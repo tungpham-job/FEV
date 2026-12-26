@@ -168,7 +168,7 @@ internal static partial class Program
         window.UpdateLayout();
         Check("recent list shows existing tools, newest first", string.Join(",", View().RecentItems.Select(i => i.Tool.Id)) == "t9,t8" && View().RecentItems[0].Note == "Vừa xong");
         Check("window grows to the left, same height", window.IsRecentOpen && window.ActualWidth > width + 150 && Math.Abs(window.ActualHeight - height) < 1
-            && (string)recentButton.Content == "> Tools gần đây");
+            && (string)recentButton.Content == "> Gần đây");
         Point corner = window.PointToScreen(new Point(window.ActualWidth, window.ActualHeight));
         System.Drawing.Rectangle area = System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea;
         Check("right edge stays at the corner", Math.Abs(corner.X - area.Right) < 20);
