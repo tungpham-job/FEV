@@ -49,10 +49,11 @@ button{cursor:pointer}
 #launcher.fx .tile{transition:transform .12s cubic-bezier(0,0,0,1)}#launcher.fx .tile:hover{transform:scale(var(--hs))}
 #lhead{display:flex;gap:4px;align-items:center;margin-bottom:10px}
 #ltabs{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0}
-#ltabs button,#lgear{border:0;background:var(--tile);color:inherit;padding:6px 14px;border-radius:5px;white-space:nowrap}
+#ltabs button,.lbtn{border:0;background:var(--tile);color:inherit;padding:6px 14px;border-radius:5px;white-space:nowrap}
 #ltabs button[aria-selected=true]{background:var(--fg);color:var(--solid);font-weight:600}
-#lgear{padding:6px 9px;display:grid}
-#lgear svg{width:18px;height:18px}
+.lbtn{padding:6px 9px;display:grid;place-items:center;min-width:34px;min-height:32px}
+.lbtn svg{width:18px;height:18px}
+#lsearch{flex:1;min-width:0;min-height:32px;border:1px solid var(--ac);border-radius:5px;padding:4px 9px;background:#fff;color:#22282e;font-size:var(--fs)}
 #grid{margin:-4px;padding:4px;display:grid;gap:8px;scrollbar-width:thin;scrollbar-color:var(--fg) transparent;overflow-y:auto;overflow-x:hidden;align-content:start}
 #ltabs button,.tile{font-size:var(--fs)}
 .tile{display:flex;align-items:center;gap:10px;border:1px solid transparent;border-radius:6px;background:var(--tile);color:inherit;padding:0 10px;text-align:left;min-width:0}
@@ -72,12 +73,40 @@ button{cursor:pointer}
 .empty{grid-column:1/-1;padding:26px 12px;text-align:center}
 #lnew{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:#ffe9b8;color:#3b2c05;border-radius:6px;padding:8px 8px 8px 12px;margin-bottom:10px;line-height:1.4;font-size:13px}
 #lnew div{flex:1 1 200px}
-#spage:has(#about){display:flex;flex-direction:column;padding-bottom:22px}
-#upd{margin:auto 0 12px;padding-top:18px}
-#about{display:flex;align-items:flex-end;line-height:18px}#about>div{margin:0 0 -3px 14px}#about .b{margin-left:auto;min-width:150px}
-#about .ic{width:48px;height:48px;border-radius:10px}#about .ic svg{width:28px;height:28px}
-#about b{font-size:16px}
 #lnote{font-size:12px;margin-top:9px}
+/* Tools gần đây (mở ra bên trái), tìm nhanh, phím tắt dưới tên tool */
+#lwrap{display:flex}
+#lmain{flex:1;min-width:0}
+#lrecent{width:222px;flex:none;padding-right:12px;margin-right:12px;border-right:1px solid color-mix(in srgb,var(--fg) 35%,transparent);display:flex;flex-direction:column;overflow:hidden}
+#lrecent .rh{font-size:var(--fs);font-weight:600;margin:6px 2px 12px}
+#lrlist{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:-4px;padding:4px;scrollbar-width:thin;scrollbar-color:var(--fg) transparent}
+#lrlist .tile{flex:none}
+#lrlist .empty{padding:12px 4px;text-align:left;opacity:.8}
+.tile .tx{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.tile small{font-size:max(11px,calc(var(--fs)*.72));opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.sel{border-color:var(--fg);box-shadow:0 0 0 1px var(--fg)}
+#lfoot{height:24px;margin-top:6px;display:flex;align-items:flex-end}
+#lfoot button{border:1px solid transparent;background:none;color:inherit;border-radius:3px;padding:0 4px;font-size:var(--fs);line-height:1.25}
+#lfoot button:hover{border-color:var(--fg)}
+/* Trang Giới thiệu: thông tin ở giữa, sao lưu ở cuối; cạnh dưới ngang nút Đăng nhập */
+#spage.about{display:flex;flex-direction:column;padding-bottom:22px}
+#info{margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;padding:12px 0}
+#info>.ic{width:80px;height:80px;border-radius:16px;margin-bottom:16px}#info>.ic svg{width:46px;height:46px}
+#info>b{font-size:20px;margin-bottom:6px}
+#info .btns{display:flex;gap:12px;margin-top:22px;flex-wrap:wrap;justify-content:center}#info .btns .b{min-width:190px}
+#info #upd{margin-top:12px;max-width:440px;min-height:18px}
+#backup{flex:none;margin-top:18px}
+/* Trang Giao diện: nút khôi phục nằm ở đáy, ngoài vùng cuộn */
+#spage.split{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.pscroll{flex:1;min-height:0;overflow:auto;padding:18px 20px 0}
+.pbottom{flex:none;padding:12px 20px 22px}
+/* Bảng chọn phím tắt riêng Ctrl+Alt + chữ hoặc số */
+.kp{display:grid;grid-template-columns:repeat(9,36px);gap:5px}
+.key{height:32px;border:1px solid #a7b0b8;border-radius:4px;background:#fff;padding:0}
+.key:hover{background:var(--soft)}
+.key[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#fff}
+.key.used{text-decoration:line-through;color:#98a1a9;background:#f2f4f6;border-color:#d8dde2}
+.b.tx.dk{color:var(--ink)}
 
 /* Cửa sổ thiết lập */
 #settings{position:absolute;left:24px;top:20px;width:min(746px,calc(100% - 48px));height:min(783px,calc(100% - 66px));background:#fff;border-radius:8px;box-shadow:0 14px 44px #0006;z-index:30;display:flex;flex-direction:column;overflow:hidden}
@@ -131,7 +160,8 @@ input[type=color]{width:52px;height:34px;padding:3px;border:1px solid #8d98a2;bo
 
 .menu{position:absolute;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px #0004;padding:4px;z-index:70;min-width:180px}
 .menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 12px;border-radius:4px}
-.menu button:hover,.menu button:focus{background:var(--soft)}
+.menu button:hover:not(:disabled),.menu button:focus{background:var(--soft)}
+.menu button:disabled{opacity:.5;cursor:default}
 .menu hr{border:0;border-top:1px solid var(--line);margin:4px}
 #veil{position:absolute;inset:0;background:#0006;z-index:60;display:grid;place-items:center;padding:16px}
 .mb{padding:20px;overflow:auto;overflow-wrap:anywhere}.mb p{margin:0 0 12px;white-space:pre-line}.mb h2{margin-bottom:14px}#modal .b{min-width:80px}
@@ -194,9 +224,13 @@ input[type=search]{border:1px solid #8d98a2;border-radius:4px;padding:6px 9px;wi
   <div id="guide" hidden>
     <ol>
       <li><b>Mở, ẩn:</b> nhấn <b id="gkey"></b> hoặc bấm icon ở khay hệ thống. Nhấn Esc hoặc bấm ra ngoài để ẩn.</li>
+      <li><b>Tìm nhanh:</b> mở launcher rồi gõ luôn tên tool, hoặc bấm kính lúp. Không cần gõ dấu: <b>tinh trong</b> tìm ra "Tính trọng lượng…". Mũi tên lên, xuống để chọn, Enter để mở, Esc để thoát ô tìm.</li>
+      <li><b>Gần đây:</b> ở tab ★ bấm "&lt; Gần đây" ở góc dưới bên trái: launcher rộng thêm về bên trái, hiện 10 tool mở gần nhất. Bấm "&gt; Gần đây" để thu lại.</li>
       <li><b>Yêu thích:</b> bấm phải vào một tool, chọn Ghim, rồi xem tab ★. Ở Thiết lập, trang Cá nhân, chia tool yêu thích thành nhóm và thêm tool từ ổ C của máy.</li>
-      <li><b>Phím tắt:</b> đổi ở trang Cá nhân. Trong demo, Ctrl+Shift+F12 được coi là đã bị ứng dụng khác chiếm.</li>
-      <li><b>Admin:</b> chuyển sang Máy admin, vào trang Giới thiệu, đăng nhập bằng mật khẩu <b>demo</b>.</li>
+      <li><b>Phím tắt riêng:</b> ở tab ★ bấm phải vào tool, chọn Đặt phím tắt…, chọn chữ rồi Lưu. Nhấn Ctrl+Alt + chữ đó ở bất kỳ đâu để mở tool. Trong demo, Ctrl+Alt+T coi như đã bị ứng dụng khác chiếm. Xóa hết bằng "× Xóa phím tắt" ở trang Cá nhân.</li>
+      <li><b>Phím tắt mở launcher:</b> đổi ở trang Cá nhân. Trong demo, Ctrl+Shift+F12 được coi là đã bị ứng dụng khác chiếm.</li>
+      <li><b>Sao lưu, hướng dẫn:</b> trang Giới thiệu có Mở hướng dẫn sử dụng, Check for Update, và Xuất…/Nhập… toàn bộ thiết lập ở trang Cá nhân và Giao diện ra file.</li>
+      <li><b>Admin:</b> chuyển sang Máy admin, mở Thiết lập, bấm Đăng nhập ở góc dưới bên trái, nhập mật khẩu <b>demo</b> rồi Xác nhận.</li>
       <li><b>Nhóm mặc định:</b> sau khi đăng nhập admin, vào trang Cá nhân để chỉnh nhóm Mặc định, hiện ở đầu tab ★ của mọi nhân viên. Phát hành xong, xem lại ở Máy nhân viên.</li>
       <li><b>Giao diện:</b> đổi giao diện mặc định của công ty và xem launcher đổi ngay. Người đã tự chỉnh giao diện sẽ giữ bản của mình.</li>
       <li><b>Phát hành:</b> thêm, sửa hoặc xóa tool rồi bấm Phát hành.</li>
@@ -259,7 +293,7 @@ const icon=k=>{if(k.startsWith("data:"))return `<span class="ic pic"><img src="$
 const ICONS={print:["In","#2F6D8C"],swap:["Chuyển đổi","#7A5195"],list:["Danh sách","#3B7A57"],ruler:["Thước","#B0622B"],box:["Hộp 3D","#8A5A44"],calc:["Máy tính bỏ túi","#4A5FA5"],term:["Dòng lệnh","#22282E"],db:["Cơ sở dữ liệu","#A03E4F"],folder:["Thư mục","#8F6B00"]};
 const EYE='<i class="gl" aria-hidden="true">&#xEF3C;</i>';
 const LOGO=svg('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17h6M17 14v6"/>');
-const GEAR='<i class="gl" aria-hidden="true">&#xE713;</i>';
+const GEAR='<i class="gl" aria-hidden="true">&#xE713;</i>', SEARCH='<i class="gl" aria-hidden="true">&#xE721;</i>';
 
 /* Tool chỉ có trong nhóm mặc định thì thuộc "tab" này, không hiện ở trang Tools */
 const DEF="$fav";
@@ -281,7 +315,7 @@ const SAMPLE_FILES=[["C:\\Work\\Quote\\Quote.exe",12,"3.4"],["C:\\Work\\Shukei\\
 const FOLDERS=["C:\\Work\\図面","E:\\共有\\テンプレート","E:\\FDIS","\\\\SERVER\\share\\資料"];
 const PC_FILES=["C:\\Program Files\\Notepad++\\notepad++.exe","C:\\Users\\Public\\Desktop\\F-DIS Bricscad UPDATE.lnk","C:\\Work\\backup.bat","C:\\Work\\huong-dan.html","C:\\Work\\clean.ps1","C:\\Work\\portal.url","D:\\Tools\\viewer.exe"];
 const VER="1.22.6";
-const mach=()=>({dir:DIR,src:SRC,upd:"",saved:false,del:[],local:clone(SEED),user:{tab:"design",hotkey:"Ctrl+Shift+Z",groups:[{id:"g1",name:"Chung",tools:[{id:"t2"},{id:"t5"}]},{id:"g2",name:"Của tôi",tools:[{id:"own1",name:"notepad++",path:"C:\\Program Files\\Notepad++\\notepad++.exe",icon:"exe:notepad++.exe"}]}]},on:true,open:false,view:"design",admin:false,draft:null,base:null,missing:[],offline:false,news:[],ver:VER,settings:false,page:"me"});
+const mach=()=>({dir:DIR,src:SRC,upd:"",saved:false,del:[],local:clone(SEED),user:{tab:"design",hotkey:"Ctrl+Shift+Z",groups:[{id:"g1",name:"Chung",tools:[{id:"t2"},{id:"t5"}]},{id:"g2",name:"Của tôi",tools:[{id:"own1",name:"notepad++",path:"C:\\Program Files\\Notepad++\\notepad++.exe",icon:"exe:notepad++.exe"}]}],keys:{t2:"D"},recent:[{id:"t8",at:Date.now()-39*60000},{id:"t2",at:Date.now()-65*60000}]},on:true,search:null,sel:0,recentOpen:false,open:false,view:"design",admin:false,draft:null,base:null,missing:[],offline:false,news:[],ver:VER,settings:false,page:"me"});
 let S,edit=null,seq=100,toastT,modalOk=null;
 const fresh=()=>{S={source:clone(SEED),cur:"staff",ver:VER,m:{staff:mach(),admin:mach()}}};
 const M=()=>S.m[S.cur], cat=()=>M().admin?M().draft:M().local;
@@ -291,6 +325,24 @@ const favItem=id=>M().user.groups.flatMap(g=>g.tools).find(t=>t.id===id), isOwn=
 const favTools=g=>g.tools.map(x=>x.path?x:cat().tools.find(t=>t.id===x.id&&!inDef(t.id))).filter(Boolean);
 const inDef=id=>cat().fav.includes(id), defTools=()=>cat().fav.map(id=>cat().tools.find(t=>t.id===id)).filter(Boolean);
 const curGroup=()=>{const m=M();return m.user.groups.find(g=>g.id===m.grp)||m.user.groups[0]};
+const findTool=id=>isOwn(id)?favItem(id):cat().tools.find(t=>t.id===id), isFav=id=>inDef(id)||!!favItem(id);
+/* Phím tắt riêng: Ctrl+Alt + chữ hoặc số, chỉ cho tool ở tab ★ */
+const KEYS=[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"], keyOf=id=>M().user.keys[id], keyText=k=>"Ctrl+Alt+"+k;
+const KNOWN_KEYS={V:"trùng với chức năng dán đặc biệt của Excel"}, TAKEN_KEYS={T:1};
+function keyConflict(id,k){const m=M(),c=keyText(k);if(c===m.user.hotkey)return "đang dùng để mở launcher";
+ const o=Object.keys(m.user.keys).find(x=>x!==id&&m.user.keys[x]===k&&findTool(x));if(o)return `đang dùng cho tool ${findTool(o).name}`;
+ if(KNOWN_KEYS[k])return KNOWN_KEYS[k];if(TAKEN_KEYS[k])return "bị trùng với phím tắt của Windows hoặc ứng dụng khác đang chạy";return ""}
+const setKey=(id,k)=>{const K=M().user.keys;if(k)K[id]=k;else delete K[id]};
+/* Bỏ ghim tool thì phím của tool đó cũng mất */
+const pruneKeys=()=>{const m=M(),K=m.user.keys;if(m.admin)return;for(const id in K)if(!findTool(id)||!isFav(id))delete K[id]};
+/* Tools gần đây: tối đa 10, mới nhất ở trên */
+const ago=t=>{const s=(Date.now()-t)/1000;return s<60?"Vừa xong":s<3600?`${Math.floor(s/60)} phút trước`:s<86400?`${Math.floor(s/3600)} giờ trước`:`${Math.floor(s/86400)} ngày trước`};
+function record(id){const u=M().user;u.recent=[{id,at:Date.now()},...u.recent.filter(r=>r.id!==id)].slice(0,10)}
+/* Tìm nhanh: không phân biệt hoa thường, không cần dấu tiếng Việt, kana nửa và đủ độ rộng như nhau */
+const norm=s=>s.normalize("NFKC").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[đĐ]/g,"d").toLowerCase();
+function results(q){const w=norm(q).split(/\s+/).filter(Boolean),ok=t=>w.every(x=>norm(t.name).includes(x)),c=cat(),m=M(),seen=new Set();
+ const fav=[...defTools().filter(t=>t.tab===DEF),...(m.admin?[]:m.user.groups.flatMap(g=>g.tools.filter(x=>x.path)))].filter(t=>!seen.has(t.id)&&seen.add(t.id));
+ return [["★ Yêu thích",fav],...c.tabs.map(t=>[t.name,c.tools.filter(x=>x.tab===t.id)])].map(([n,l])=>[n,l.filter(ok)]).filter(p=>p[1].length)}
 /* Admin sửa mặc định công ty (nháp); người dùng sửa bản riêng, lưu ngay */
 const look=()=>{const m=M();return m.admin?m.draft.look:m.user.look||m.local.look};
 /* Icon phải vừa trong ô: đổi chiều cao hoặc cỡ icon thì mục kia đổi theo */
@@ -324,52 +376,67 @@ function drawLauncher(focus){
  const on=m.on&&m.open;showHide(el,on);el.classList.toggle("fx",motion());el.classList.toggle("acr",m.user.acr!==false);$("#tray").classList.toggle("on",m.open);
  if(!on)return;
  if(m.view!=="fav"&&!c.tabs.some(t=>t.id===m.view))m.view=c.tabs[0].id;
- const parts=(m.view==="fav"?[["",defTools()],...(m.admin?[]:m.user.groups.map(g=>[g.name,favTools(g)]))]:[["",c.tools.filter(t=>t.tab===m.view)]]).filter(p=>p[1].length);
- const tile=t=>`<button class="tile ${m.missing.includes(t.id)?"miss":""}" style="height:${L.h}px" data-a="run" data-v="${t.id}">${icon(t.icon)}<span class="nm">${esc(t.name)}</span></button>`;
- const fg=fgFor(L.bg),top=$("#grid")?.scrollTop||0;
- el.style.cssText=`--hs:${Math.min(1.04,1+8/L.w)};--fg:${fg};--solid:${L.bg};--fs:${L.fs}px;--is:${L.ic}px;--tile:color-mix(in srgb,color-mix(in srgb,${L.bg} 86%,${fg}) ${L.bop}%,transparent);--bg:color-mix(in srgb,${L.bg} ${L.op}%,transparent);width:${L.cols*L.w+(L.cols-1)*8+20}px`;
- el.innerHTML=`<div id="lhead"><div id="ltabs" role="tablist">${[{id:"fav",name:"★"},...c.tabs].map(t=>`<button role="tab" data-a="view" data-v="${t.id}" aria-selected="${t.id===m.view}" ${t.id==="fav"?'aria-label="Yêu thích"':""}>${esc(t.name)}</button>`).join("")}</div>
- <button id="lgear" data-a="openSettings" aria-label="Thiết lập" title="Thiết lập">${GEAR}</button></div>
+ const srch=m.search!=null,favTab=m.view==="fav"&&!srch;if(!favTab)m.recentOpen=false;
+ const parts=(srch?results(m.search):m.view==="fav"?[["",defTools()],...(m.admin?[]:m.user.groups.map(g=>[g.name,favTools(g)]))]:[["",c.tools.filter(t=>t.tab===m.view)]]).filter(p=>p[1].length);
+ const flat=parts.flatMap(p=>p[1]);m.sel=Math.max(0,Math.min(m.sel,flat.length-1));
+ const tile=(t,n,x="")=>`<button class="tile ${m.missing.includes(t.id)?"miss":""} ${x}" style="height:${L.h}px" data-a="run" data-v="${t.id}">${icon(t.icon)}<span class="tx"><span class="nm">${esc(t.name)}</span>${n?`<small>${esc(n)}</small>`:""}</span></button>`;
+ /* Ở tab ★, phím tắt riêng hiện dưới tên tool */
+ const note=t=>favTab&&!m.admin&&keyOf(t.id)?keyText(keyOf(t.id)):"";
+ const fg=fgFor(L.bg),top=$("#grid")?.scrollTop||0,typing=document.activeElement?.id==="lsearch";
+ const rec=m.recentOpen?m.user.recent.map(r=>[findTool(r.id),r.at]).filter(r=>r[0]):[];
+ el.style.cssText=`--hs:${Math.min(1.04,1+8/L.w)};--fg:${fg};--solid:${L.bg};--fs:${L.fs}px;--is:${L.ic}px;--tile:color-mix(in srgb,color-mix(in srgb,${L.bg} 86%,${fg}) ${L.bop}%,transparent);--bg:color-mix(in srgb,${L.bg} ${L.op}%,transparent);width:${L.cols*L.w+(L.cols-1)*8+20+(m.recentOpen?234:0)}px`;
+ let i=0;
+ el.innerHTML=`<div id="lwrap">${m.recentOpen?`<div id="lrecent" style="height:0"><div class="rh">Tools gần đây</div><div id="lrlist">${rec.map(([t,at])=>tile(t,ago(at))).join("")||'<div class="empty">Chưa mở tool nào.</div>'}</div></div>`:""}<div id="lmain">
+ <div id="lhead">${srch?`<input id="lsearch" type="text" placeholder="Tìm tool ở mọi tab" aria-label="Tìm tool" autocomplete="off" value="${esc(m.search)}"><button class="lbtn" data-a="closeSearch" aria-label="Đóng ô tìm" title="Đóng ô tìm">×</button>`
+ :`<div id="ltabs" role="tablist">${[{id:"fav",name:"★"},...c.tabs].map(t=>`<button role="tab" data-a="view" data-v="${t.id}" aria-selected="${t.id===m.view}" ${t.id==="fav"?'aria-label="Yêu thích"':""}>${esc(t.name)}</button>`).join("")}</div><button class="lbtn" data-a="openSearch" aria-label="Tìm tool" title="Tìm tool">${SEARCH}</button>`}
+ <button class="lbtn" id="lgear" data-a="openSettings" aria-label="Thiết lập" title="Thiết lập">${GEAR}</button></div>
  ${m.news.length?`<div id="lnew" role="status"><div><b>Có bản cập nhật mới.</b><br>Hãy đóng các tool đang mở trước khi cập nhật.</div><button class="b p" data-a="sync">Cập nhật ngay</button></div>`:""}
- <div id="grid" style="grid-template-columns:repeat(${L.cols},minmax(0,1fr))">${parts.map(([n,l])=>(parts.length>1&&n?`<div class="gh">${esc(n)}</div>`:"")+l.map(tile).join("")).join("")||`<div class="empty">${m.view==="fav"?"Chưa có tool yêu thích. Bấm phải vào một tool để ghim,<br>hoặc thêm tool của bạn ở Thiết lập, trang Cá nhân.":"Tab này chưa có tool."}</div>`}</div>
- ${m.admin?`<div id="lnote">Đang xem trước bản nháp của admin</div>`:""}`;
+ <div id="grid" style="grid-template-columns:repeat(${L.cols},minmax(0,1fr))">${parts.map(([n,l])=>((srch||parts.length>1)&&n?`<div class="gh">${esc(n)}</div>`:"")+l.map(t=>tile(t,note(t),srch&&i++===m.sel?"sel":"")).join("")).join("")||`<div class="empty">${srch?"Không tìm thấy tool phù hợp.":m.view==="fav"?"Chưa có tool yêu thích. Bấm phải vào một tool để ghim,<br>hoặc thêm tool của bạn ở Thiết lập, trang Cá nhân.":"Tab này chưa có tool."}</div>`}</div>
+ <div id="lfoot"><button data-a="toggleRecent" style="${favTab?"":"visibility:hidden"}" aria-label="${m.recentOpen?"Ẩn":"Hiện"} Tools gần đây">${m.recentOpen?"&gt; Gần đây":"&lt; Gần đây"}</button></div>
+ ${m.admin?`<div id="lnote">Đang xem trước bản nháp của admin</div>`:""}</div></div>`;
  /* Cao đúng số hàng ở mọi tab; màn hình không đủ chỗ thì lấy hết chỗ có thể */
  const gd=$("#grid"),want=L.rows*L.h+(L.rows-1)*8+8;gd.style.height=want+"px";
  const room=$("#stage").clientHeight-58-12-(el.offsetHeight-gd.offsetHeight);if(want>room)gd.style.height=room+"px";
  fitRows=want>room?Math.max(1,Math.floor((room+4)/(L.h+8))):0;const rh=$("#rowhint");if(rh)rh.textContent=rowHint();
- $("#grid").scrollTop=top;
- if(focus)$("#grid .tile")?.focus({preventScroll:true});
+ /* Tools gần đây cao bằng phần bên phải, nhiều dòng thì cuộn */
+ if(m.recentOpen)$("#lrecent").style.height=$("#lmain").offsetHeight+"px";
+ $("#grid").scrollTop=top;$("#grid .sel")?.scrollIntoView({block:"nearest"});
+ if(srch&&(focus||typing)){const s=$("#lsearch");s.focus({preventScroll:true});s.setSelectionRange(s.value.length,s.value.length)}
+ else if(focus)$("#grid .tile")?.focus({preventScroll:true});
 }
 const NAV_USER=[["me","Cá nhân"],["look","Giao diện"]],NAV_ADMIN=[["tools","Tools"],["sys","Hệ thống"]];
 const lookChanged=()=>M().user.fx===false||M().user.acr===false||(M().admin?!same(look(),SEED.look):!!M().user.look);
 const slider=(k,n,min,max,step,u)=>`<div class="f"><label for="l-${k}">${n}</label><input type="range" id="l-${k}" data-i="${k}" min="${min}" max="${max}" step="${step}" value="${look()[k]}"> <output id="o-${k}">${look()[k]} ${u}</output></div>`;
 function drawSettings(){
  const m=M();$("#settings").hidden=!m.settings;$("#settings").classList.toggle("adm",m.admin);if(!m.settings)return;
- if(!m.admin&&!["me","look","login"].includes(m.page))m.page="me";
- const nav=[...NAV_USER,...(m.admin?NAV_ADMIN:[]),["login","Giới thiệu"]];
- $("#snav").innerHTML=nav.map(([k,n])=>`<button data-a="page" data-v="${k}" ${k===m.page?'aria-current="page"':""}>${n}</button>`).join("")+(m.admin?`<button class="end" data-a="logout">Đăng xuất</button>`:"");
- $("#spage").innerHTML=PAGES[m.page]();drawFoot();
+ if(!m.admin&&!["me","look","about"].includes(m.page))m.page="me";
+ const nav=[...NAV_USER,...(m.admin?NAV_ADMIN:[]),["about","Giới thiệu"]];
+ /* Nút góc dưới bên trái: Đăng nhập mở popup, đăng nhập xong thành Đăng xuất */
+ $("#snav").innerHTML=nav.map(([k,n])=>`<button data-a="page" data-v="${k}" ${k===m.page?'aria-current="page"':""}>${n}</button>`).join("")+`<button class="end" data-a="account">${m.admin?"Đăng xuất":"Đăng nhập"}</button>`;
+ const sp=$("#spage");sp.className=m.page==="about"?"about":m.page==="look"?"split":"";sp.innerHTML=PAGES[m.page]();drawFoot();
 }
 function drawFoot(){const n=diff().length,f=$("#sfoot");f.hidden=!M().admin;
  f.innerHTML=`<span>${n?`Bản nháp có ${n} thay đổi chưa phát hành`:"Chưa có thay đổi"}</span><button class="b" data-a="discard" ${n?"":"disabled"}>Bỏ nháp</button><button class="b p" data-a="publish" ${n?"":"disabled"}>Phát hành…</button>`}
 const SAVED="Đã lưu. Thiết lập chỉ áp dụng cho tài khoản Windows của bạn.";
 const markSaved=()=>{M().saved=true;$("#savemsg").textContent=SAVED};
 const PAGES={
- me(){const m=M(),c=cat(),D=m.admin&&defTools(),G=m.user.groups,g=curGroup(),gi=G.indexOf(g),l=favTools(g);return `<h2>Thiết lập cá nhân</h2>
+ me(){const m=M(),c=cat(),D=m.admin&&defTools(),G=m.user.groups,g=curGroup(),gi=G.indexOf(g),l=favTools(g);return `<h2>Thiết lập Cá nhân</h2>
  <div class="two"><div class="f"><label for="deftab">Tab mặc định khi mở</label><select id="deftab" data-c="deftab">${[{id:"fav",name:"★ Yêu thích"},...c.tabs].map(t=>`<option value="${t.id}" ${t.id===m.user.tab?"selected":""}>${esc(t.name)}</option>`).join("")}</select><div class="h" id="savemsg">${m.saved?SAVED:"Thiết lập được lưu ngay, chỉ áp dụng cho tài khoản Windows của bạn."}</div></div>
  <div class="f"><label for="hk">Phím tắt mở launcher</label><input type="text" id="hk" readonly value="${esc(m.user.hotkey)}"><div id="hkmsg" class="h">Bấm vào ô rồi nhấn tổ hợp phím mới, ví dụ Ctrl+Alt+L.</div></div></div>
  ${D?`<div class="fav hd"><h2>Giao diện yêu thích</h2><button class="b tx" data-a="addDef">＋ Thêm tool</button></div>
  <div class="cols"><div class="tl"><button class="tb" aria-pressed="true"><span>Mặc định</span><small>${D.length}</small></button><div class="h" style="padding:0 2px">Hiện ở đầu tab ★ của mọi nhân viên, không có tiêu đề. Có hiệu lực sau khi phát hành.</div></div>
  <div class="tr">${D.map((t,i)=>{const s=t.tab===DEF?t.path:`Tool công ty (${c.tabs.find(x=>x.id===t.tab)?.name})`;return `<div class="li">${icon(t.icon)}<div class="t"><div>${esc(t.name)}</div><small>${esc(s)}</small></div>
- <button class="b s" data-a="mvDef" data-v="${t.id}" data-d="-1" ${i?"":"disabled"} aria-label="Đưa lên: ${esc(t.name)}">↑</button><button class="b s" data-a="mvDef" data-v="${t.id}" data-d="1" ${i<D.length-1?"":"disabled"} aria-label="Đưa xuống: ${esc(t.name)}">↓</button><button class="b s" data-a="editDef" data-v="${t.id}">Sửa</button><button class="b s" data-a="delDef" data-v="${t.id}">Xóa</button></div>`}).join("")||`<div class="h">Nhóm mặc định chưa có tool nên không hiện trên launcher. Bấm ＋ Thêm tool.</div>`}</div></div>`:`<div class="fav hd"><h2>Giao diện yêu thích</h2><button class="b tx" data-a="addOwn">＋ Thêm tool</button></div>
+ <button class="b s" data-a="mvDef" data-v="${t.id}" data-d="-1" ${i?"":"disabled"} aria-label="Đưa lên: ${esc(t.name)}">↑</button><button class="b s" data-a="mvDef" data-v="${t.id}" data-d="1" ${i<D.length-1?"":"disabled"} aria-label="Đưa xuống: ${esc(t.name)}">↓</button><button class="b s" data-a="editDef" data-v="${t.id}">Sửa</button><button class="b s" data-a="delDef" data-v="${t.id}">Xóa</button></div>`}).join("")||`<div class="h">Nhóm mặc định chưa có tool nên không hiện trên launcher. Bấm ＋ Thêm tool.</div>`}</div></div>`:`<div class="fav hd"><h2>Giao diện yêu thích</h2><div class="row" style="gap:2px;flex-wrap:nowrap"><button class="b tx dk" data-a="clearKeys" ${Object.keys(m.user.keys).length?"":"disabled"} title="Xóa phím tắt riêng của mọi tool yêu thích">× Xóa phím tắt</button><button class="b tx" data-a="addOwn">＋ Thêm tool</button></div></div>
  <div class="cols"><div class="tl">${G.map(x=>`<button class="tb" data-a="selGrp" data-v="${x.id}" aria-pressed="${x===g}" title="${esc(x.name)}"><span>${esc(x.name)}</span><small>${favTools(x).length}</small></button>`).join("")}<button class="b tx" data-a="addGrp">＋ Thêm nhóm</button><div class="row" style="gap:6px"><button class="b s" data-a="mvGrp" data-v="-1" ${gi?"":"disabled"} aria-label="Đưa nhóm lên">↑</button><button class="b s" data-a="mvGrp" data-v="1" ${gi<G.length-1?"":"disabled"} aria-label="Đưa nhóm xuống">↓</button><button class="b s" data-a="editGrp">Sửa</button><button class="b s" data-a="delGrp" title="Phải còn ít nhất một nhóm" ${G.length<2?"disabled":""}>Xóa</button></div></div>
- <div class="tr">${l.map((t,i)=>{const s=t.tab?`Tool công ty (${c.tabs.find(x=>x.id===t.tab)?.name})`:t.path;return `<div class="li">${icon(t.icon)}<div class="t"><div title="${esc(t.name)}">${esc(t.name)}</div><small title="${esc(s)}">${esc(s)}</small></div>
+ <div class="tr">${l.map((t,i)=>{const s=(keyOf(t.id)?keyText(keyOf(t.id))+"\u00a0\u00a0·\u00a0\u00a0":"")+(t.tab?`Tool công ty (${c.tabs.find(x=>x.id===t.tab)?.name})`:t.path);return `<div class="li">${icon(t.icon)}<div class="t"><div title="${esc(t.name)}">${esc(t.name)}</div><small title="${esc(s)}">${esc(s)}</small></div>
  <button class="b s" data-a="mvFav" data-v="${t.id}" data-d="-1" ${i?"":"disabled"} aria-label="Đưa lên: ${esc(t.name)}">↑</button><button class="b s" data-a="mvFav" data-v="${t.id}" data-d="1" ${i<l.length-1?"":"disabled"} aria-label="Đưa xuống: ${esc(t.name)}">↓</button><button class="b s" data-a="editOwn" data-v="${t.id}" aria-label="Sửa: ${esc(t.name)}">Sửa</button><button class="b s" data-a="delOwn" data-v="${t.id}" aria-label="Xóa: ${esc(t.name)}">Xóa</button></div>`}).join("")||'<div class="h">Nhóm này chưa có tool. Bấm ＋ Thêm tool, hoặc bấm phải vào một tool trên launcher để ghim.</div>'}</div></div>`}`},
- login(){const m=M();return `${m.admin?"":`<h2>Đăng nhập Admin</h2>${m.offline?`<p style="margin:0 0 12px;white-space:pre-line">Không kết nối được thư mục nguồn:\n${esc(m.src)}</p>`:""}<form data-s="login"><label class="lb" for="pw">Mật khẩu</label><input type="password" id="pw" autocomplete="off" style="width:260px"><div style="margin-top:12px"><button class="b p">Đăng nhập</button></div><div class="err" id="pwerr"></div></form>`}
- <div class="h" id="upd" role="status">${esc(m.upd)}</div><div id="about"><span class="ic" style="background:var(--ac)">${LOGO}</span><div><b>FURU Tool Launcher</b><br>Version ${m.ver}<br>Build 2026/12/25</div><button class="b" data-a="chkUpd" ${m.busy?"disabled":""}>Check for Update</button></div>`},
+ about(){const m=M();return `<div id="info"><span class="ic" style="background:var(--ac)">${LOGO}</span><b>FURU Tool Launcher</b><div>Version ${m.ver}</div><div class="h" style="margin-top:2px;font-size:13px">Build 2026/12/26</div>
+ <div class="btns"><button class="b" data-a="manual">Mở hướng dẫn sử dụng</button><button class="b" data-a="chkUpd" ${m.busy?"disabled":""}>Check for Update</button></div><div class="h" id="upd" role="status">${esc(m.upd)}</div></div>
+ <div id="backup"><div class="lb" style="margin-bottom:6px">Sao lưu thiết lập</div><div class="row" style="flex-wrap:nowrap;align-items:flex-end"><div style="flex:1;min-width:0;margin-right:4px"><div class="h" style="margin:0">Xuất/Nhập toàn bộ thiết lập ở trang Cá nhân và Giao diện</div><div class="h" id="bkmsg" role="status" style="margin-top:3px">${esc(m.bk||"")}</div></div>
+ <button class="b" data-a="importSet" title="Thay toàn bộ thiết lập ở trang Cá nhân và Giao diện bằng nội dung của file">Nhập…</button><button class="b" data-a="exportSet" title="Lưu toàn bộ thiết lập ở trang Cá nhân và Giao diện ra file">Xuất…</button></div><input type="file" id="impf" data-c="impf" accept=".json" hidden></div>`},
  tools(){const c=cat(),m=M(),sel=Math.max(0,c.tabs.findIndex(t=>t.id===m.ttab)),cur=c.tabs[sel],l=c.tools.filter(t=>t.tab===cur.id);return `<div class="hd"><h2>Tools</h2><button class="b tx" data-a="addTool">＋ Thêm tool</button></div><div class="cols"><div class="tl">${c.tabs.map((t,i)=>`<button class="tb" data-a="selTab" data-v="${t.id}" aria-pressed="${i===sel}"><span>${esc(t.name)}</span><small>${c.tools.filter(x=>x.tab===t.id).length}</small></button>`).join("")}<button class="b tx" data-a="addTab">＋ Thêm tab</button><div class="row" style="gap:6px"><button class="b s" data-a="mvTab" data-v="${cur.id}" data-d="-1" ${sel?"":"disabled"} aria-label="Đưa tab lên">↑</button><button class="b s" data-a="mvTab" data-v="${cur.id}" data-d="1" ${sel<c.tabs.length-1?"":"disabled"} aria-label="Đưa tab xuống">↓</button><button class="b s" data-a="editTab" data-v="${cur.id}">Sửa</button><button class="b s" data-a="delTab" data-v="${cur.id}" title="Chỉ xóa được tab không còn tool" ${l.length||c.tabs.length<2?"disabled":""}>Xóa</button></div></div><div class="tr">${l.map((t,i)=>`<div class="li">${icon(t.icon)}<div class="t"><div>${esc(t.name)}</div><small>${esc(t.path)}</small></div>
  <button class="b s" data-a="mvTool" data-v="${t.id}" data-d="-1" ${i?"":"disabled"} aria-label="Đưa lên: ${esc(t.name)}">↑</button><button class="b s" data-a="mvTool" data-v="${t.id}" data-d="1" ${i<l.length-1?"":"disabled"} aria-label="Đưa xuống: ${esc(t.name)}">↓</button><button class="b s" data-a="editTool" data-v="${t.id}">Sửa</button><button class="b s" data-a="delTool" data-v="${t.id}">Xóa</button></div>`).join("")||'<div class="h">Tab này chưa có tool.</div>'}</div></div>`},
- look(){const L=look(),m=M();return `<h2>Quản lý Giao diện</h2>
+ look(){const L=look(),m=M();return `<div class="pscroll"><h2>Quản lý Giao diện</h2>
  <div class="h" style="margin:-10px 0 16px">${m.admin?"Bạn đang sửa giao diện mặc định của toàn công ty. Thay đổi có hiệu lực sau khi phát hành.":"Chỉ áp dụng cho tài khoản của bạn và được lưu ngay."}</div>
  <div class="f"><div style="display:flex;gap:32px;flex-wrap:wrap"><div><div class="lb">Số cột</div><div class="seg">${[1,2,3,4].map(n=>`<button data-a="cols" data-v="${n}" aria-pressed="${L.cols===n}" aria-label="${n} cột">${n}</button>`).join("")}</div></div>
  <div><div class="lb">Số hàng</div><div class="seg">${[5,10,15,20].map(n=>`<button data-a="rows" data-v="${n}" aria-pressed="${L.rows===n}" aria-label="${n} hàng">${n}</button>`).join("")}</div></div></div><div class="h" id="rowhint">${rowHint()}</div></div>
@@ -379,7 +446,7 @@ const PAGES={
  ${slider("op","Độ đậm của nền",20,100,5,"%")}${slider("bop","Độ đậm của nút",0,100,5,"%")}
  <label class="swt"><input type="checkbox" role="switch" data-c="fx" ${m.user.fx!==false?"checked":""}>Hiệu ứng chuyển động${m.admin?" (chỉ cho tài khoản của bạn)":""}</label>
  <label class="swt"><input type="checkbox" role="switch" data-c="acr" ${m.user.acr!==false?"checked":""}>Hiệu ứng mờ nền Acrylic${m.admin?" (chỉ cho tài khoản của bạn)":""}</label>
- <button class="b" id="lookdef" data-a="lookDef" ${lookChanged()?"":"disabled"}>Khôi phục giao diện mặc định</button>`},
+ </div><div class="pbottom"><button class="b" id="lookdef" data-a="lookDef" ${lookChanged()?"":"disabled"}>Khôi phục giao diện mặc định</button></div>`},
  sys(){const c=cat();return `<h2>Hệ thống</h2>
  <div class="f"><label for="dir">Thư mục ứng dụng (chỉ lưu trên máy này)</label><div class="fl"><input type="text" id="dir" readonly value="${esc(M().dir)}"><button class="b" data-a="pickDir">Chọn…</button></div><div class="h">Nơi launcher đọc danh mục và chạy tool. Đổi thư mục này sẽ đăng xuất admin.</div></div>
  <div class="f"><label for="src">Thư mục nguồn (chỉ lưu trên máy này)</label><div class="fl"><input type="text" id="src" readonly value="${esc(M().src)}"><button class="b" data-a="pickSrc">Chọn…</button></div><div class="h">Nơi nhận file và danh mục khi phát hành. Đổi thư mục này sẽ đăng xuất admin.</div></div>
@@ -400,10 +467,11 @@ function pickFile(title,list,ok){fpOk=i=>ok(list[i]);$("#fp").innerHTML=`<div cl
 function closeModal(){closePicker();$("#veil3").hidden=true;$("#veil").hidden=true;modalOk=null;edit=null}
 function confirmBox(title,body,label,ok,cls="d",w){modal(`<h2>${title}</h2>${body}<div class="act"><button class="b" data-a="closeModal">Hủy</button><button class="b ${cls}" data-a="modalOk">${label}</button></div>`,ok,w);$(cls==="d"?".act .b":".act [data-a=modalOk]").focus()}
 function menu(x,y,items){const el=$("#menu"),r=$("#stage").getBoundingClientRect();
- el.innerHTML=items.map(i=>i?`<button data-a="${i[1]}" data-v="${i[2]||""}">${i[0]}</button>`:"<hr>").join("");el.hidden=false;
+ el.innerHTML=items.map(i=>i?`<button data-a="${i[1]}" data-v="${i[2]||""}" ${i[3]?"disabled":""}>${i[0]}</button>`:"<hr>").join("");el.hidden=false;
  el.style.left=Math.max(4,Math.min(x-r.left,r.width-el.offsetWidth-4))+"px";
  el.style.top=Math.max(4,Math.min(y-r.top,r.height-el.offsetHeight-4))+"px"}
-function show(v){const m=M();if(!m.on)return;m.open=v;if(v){m.view=m.user.tab;$("#toast").hidden=true}drawLauncher(v);if(v)checkNew(m)}
+/* Mỗi lần mở launcher: về tab mặc định, đóng ô tìm, thu Tools gần đây lại */
+function show(v){const m=M();if(!m.on)return;m.open=v;if(v){m.view=m.user.tab;m.search=null;m.recentOpen=false;$("#toast").hidden=true}drawLauncher(v);if(v)checkNew(m)}
 /* Kiểm tra ngầm sau khi cửa sổ đã hiện */
 function findNews(m){return m.offline?[]:[m.ver!==S.ver&&"launcher "+S.ver,m.local.revision!==S.source.revision&&"danh sách tool"].filter(Boolean)}
 function checkNew(m){setTimeout(()=>{const n=findNews(m);if(same(n,m.news))return;m.news=n;if(M()===m&&m.open)drawLauncher($("#grid").contains(document.activeElement))},500)}
@@ -411,7 +479,7 @@ function syncLocal(m){m.local=clone(S.source);m.missing=[];if(m.draft&&same(m.dr
 function move(arr,i,j){[arr[i],arr[j]]=[arr[j],arr[i]]}
 const showTool=v=>{const m=M(),t=cat().tools.find(x=>x.id===v);m.settings=true;m.page=t.tab===DEF?"me":"tools";if(t.tab!==DEF)m.ttab=t.tab;drawSettings()};
 const needAdmin=f=>(...a)=>{if(M().admin)f(...a)};
-function changed(){if(M().page==="me"&&!M().admin)M().saved=true;drawLauncher();drawSettings()}
+function changed(){pruneKeys();if(M().page==="me"&&!M().admin)M().saved=true;drawLauncher();drawSettings()}
 
 const curPath=()=>edit.picked?.p||edit.path||"", isExe=p=>/\.(exe|scr|lnk)$/i.test(p), exeIcon=p=>"exe:"+p.split("\\").pop();
 const bigIcon=k=>icon(k).replace('class="ic','class="ic big');
@@ -426,15 +494,40 @@ function drawOwnIcon(){const r=(v,n)=>`<label><input type="radio" name="icm" dat
  $("#icsec").innerHTML=`<legend>Icon</legend>${r("file","Dùng file .ico hoặc .png")}${r("exe","Lấy icon từ file exe hoặc shortcut")}<div id="icbody"><div class="row">${bigIcon(cur)}${
  edit.mode==="file"?`<button type="button" class="b" data-a="icFile">Chọn ảnh…</button><input type="file" id="icf" data-c="icf" accept=".ico,.png" hidden>`:`<button type="button" class="b" data-a="ownExe">Chọn exe hoặc shortcut…</button>`}<span class="h" style="margin:0">${cur===DEF_ICON||cur===DIR_ICON?"Đang dùng icon mặc định.":""}</span></div></div>`}
 function ownForm(id){const x=id?favItem(id):null,t=x&&(x.path?x:cat().tools.find(y=>y.id===id)),co=x&&!x.path;
- edit={own:true,id,co,dir:x?.dir,path:x?.path||"",mode:x?.icon?.startsWith("data:")?"file":"exe"};
+ edit={own:true,id,co,dir:x?.dir,path:x?.path||"",mode:x?.icon?.startsWith("data:")?"file":"exe",key:id&&keyOf(id)||""};
  if(x?.icon?.startsWith("data:"))edit.fi=x.icon;if(x?.icon?.startsWith("exe:"))edit.ex=x.icon;
  modal(`<form data-s="own"><h2>${x?"Sửa tool":"Thêm tool"}</h2>
  <div class="f"><label for="of">File hoặc thư mục</label><div class="fl"><input type="text" id="of" readonly ${co?"disabled":""} value="${esc(co?(t.dir?t.path:M().dir+"\\"+t.path):edit.path)}">${co?"":`<button type="button" class="b" data-a="ownFile">${x&&!x.dir?"Thay file…":"Chọn file…"}</button><button type="button" class="b" data-a="ownDir">Chọn thư mục…</button>`}</div><div class="h">${co?"Tên và icon của tool công ty do Admin quản lý.":"File trong ổ C:\\ (exe, bat, cmd, com, ps1, msi, msc, scr, hta, html, lnk, url), hoặc thư mục ở ổ C:\\ hay ổ mạng. Launcher mở tại chỗ, không chép đi."}</div></div>
  <div class="f"><label for="on">Tên hiển thị</label><input type="text" id="on" maxlength="60" value="${t?esc(t.name):""}" ${co?"disabled":""}></div>
  <div class="f"><label for="og">Nhóm</label><select id="og">${M().user.groups.map(g=>`<option value="${g.id}" ${g===curGroup()?"selected":""}>${esc(g.name)}</option>`).join("")}</select></div>
- ${co?"":'<fieldset id="icsec"></fieldset>'}<div class="err" id="terr"></div><div class="act"><button type="button" class="b" data-a="closeModal">Hủy</button><button class="b p">Lưu</button></div></form>`,null,540,x?"Sửa tool":"Thêm tool");$(co?"#og":x?"#on":"[data-a=ownFile]").focus();if(!co)drawOwnIcon()}
+ ${co?"":'<fieldset id="icsec"></fieldset>'}<div class="f"><div class="lb">Phím tắt (Ctrl+Alt + chữ hoặc số)</div><div id="kpwrap">${keypad()}</div></div><div class="err" id="terr"></div><div class="act"><button type="button" class="b" data-a="closeModal">Hủy</button><button class="b p">Lưu</button></div></form>`,null,540,x?"Sửa tool":"Thêm tool");$(co?"#og":x?"#on":"[data-a=ownFile]").focus();if(!co)drawOwnIcon()}
 function grpForm(id){const g=id&&curGroup();edit={grp:id};
  modal(`<form data-s="grp"><h2>${g?"Sửa nhóm":"Thêm nhóm"}</h2><div class="f"><label for="gn">Tên nhóm</label><input type="text" id="gn" maxlength="30" value="${g?esc(g.name):""}"><div class="err" id="terr"></div></div><div class="act"><button type="button" class="b" data-a="closeModal">Hủy</button><button class="b p">Lưu</button></div></form>`)}
+/* ---------- Phím tắt riêng: bảng 36 phím, phím gạch ngang là không dùng được ---------- */
+function keypad(){const id=edit.keyFor||edit.id||"",cur=edit.key;return `<div class="kp" role="group" aria-label="Chọn phím">${KEYS.map(k=>{const r=keyConflict(id,k);return `<button type="button" class="key ${r?"used":""}" data-a="kpKey" data-v="${k}" aria-pressed="${k===cur}" title="${r?esc(keyText(k)+" "+r):keyText(k)}">${k}</button>`}).join("")}</div>
+ <div class="row" style="margin-top:8px;flex-wrap:nowrap"><span class="h" id="kpmsg" style="margin:0;flex:1">${cur?"Phím tắt: <b>"+keyText(cur)+"</b>":"Chưa đặt phím tắt."}</span><button type="button" class="b s" data-a="kpClear" ${cur?"":"disabled"}>× Xóa phím tắt</button></div>`}
+const paintKeys=()=>{$("#kpwrap").innerHTML=keypad()};
+function keyDialog(id){const t=findTool(id);edit={keyFor:id,key:keyOf(id)||""};
+ modal(`<form data-s="key"><h2>Đặt phím tắt</h2><p style="margin:0 0 12px">Nhấn <b>Ctrl+Alt</b> + chữ hoặc số ở bất kỳ đâu để mở <b>${esc(t.name)}</b>, không cần mở launcher.</p><div id="kpwrap">${keypad()}</div>
+ <div class="h">Bấm vào phím gạch ngang để xem lý do không dùng được. Phím có hiệu lực trên toàn Windows.</div><div class="act"><button type="button" class="b" data-a="closeModal">Hủy</button><button class="b p">Lưu</button></div></form>`,null,440,"Đặt phím tắt");$(".key[aria-pressed=true]")?.focus()}
+/* ---------- Đăng nhập admin: popup Xác nhận / Hủy ---------- */
+function loginBox(){const m=M();modal(`<form data-s="login"><h2>Đăng nhập Admin</h2>${m.offline?`<p>Không kết nối được thư mục nguồn:\n${esc(m.src)}</p>`:""}<label class="lb" for="pw">Mật khẩu</label><input type="password" id="pw" autocomplete="off"><div class="err" id="pwerr"></div>
+ <div class="act"><button type="button" class="b" data-a="closeModal">Hủy</button><button class="b p">Xác nhận</button></div></form>`,null,400,"Đăng nhập Admin")}
+/* ---------- Sao lưu thiết lập: xuất, nhập toàn bộ thiết lập ở trang Cá nhân và Giao diện ---------- */
+const pcName=()=>S.cur==="admin"?"PC-ADMIN":"PC-NHANVIEN";
+function exportSettings(){const m=M(),u=m.user,d=new Date(),ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0"),name=`FuruToolLauncher_${pcName()}_${ymd}.json`;
+ const data={type:"FuruToolLauncher.settings",version:1,app:m.ver,settings:{hotkey:u.hotkey,defaultTabId:u.tab,favoriteGroups:u.groups,toolHotkeys:u.keys,appearance:u.look||null,animations:u.fx!==false,acrylic:u.acr!==false},icons:{}};
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ m.bk=`Đã xuất ra ${name}. (Demo tải file về thư mục Tải xuống của trình duyệt; bản thật hỏi nơi lưu.)`;drawSettings()}
+function importSettings(inp){const f=inp.files[0],m=M();inp.value="";if(!f)return;const r=new FileReader();
+ r.onload=()=>{let d=null;try{d=JSON.parse(r.result)}catch{}
+  if(!d||d.type!=="FuruToolLauncher.settings"||typeof d.settings!=="object")return msgBox("Chưa nhập được","File này không phải file thiết lập của FURU Tool Launcher.");
+  if(d.version>1)return msgBox("Chưa nhập được","File được tạo bởi phiên bản launcher mới hơn. Hãy cập nhật launcher rồi nhập lại.");
+  confirmBox("Nhập thiết lập?",`<p>Toàn bộ thiết lập ở trang Cá nhân và Giao diện sẽ được thay bằng nội dung của file ${esc(f.name)}.\n\nThiết lập hiện tại được lưu ở %AppData%\\FuruToolLauncher\\thiet-lap-truoc-khi-nhap.json.</p>`,"Nhập",()=>{if(M()!==m)return;
+   const s=d.settings,u=m.user;if(typeof s.hotkey==="string")u.hotkey=s.hotkey;if(typeof s.defaultTabId==="string")u.tab=s.defaultTabId;
+   if(Array.isArray(s.favoriteGroups)&&s.favoriteGroups.length)u.groups=s.favoriteGroups;u.keys=s.toolHotkeys&&typeof s.toolHotkeys==="object"?{...s.toolHotkeys}:{};
+   u.look=s.appearance||null;u.fx=s.animations!==false;u.acr=s.acrylic!==false;pruneKeys();m.bk=`Đã nhập thiết lập từ ${f.name}.`;draw()},"p")};
+ r.readAsText(f)}
 /* Mở trang Cá nhân ở đúng nhóm, dùng khi bấm phải vào tool cá nhân trên launcher */
 function openOwn(id){const m=M();m.settings=true;m.page="me";m.grp=m.user.groups.find(g=>g.tools.some(t=>t.id===id)).id;drawSettings()}
 /* ---------- Popup chọn icon có sẵn ---------- */
@@ -525,15 +618,26 @@ const A={
  tray(){show(!M().open)}, view(v){const o=x=>[...document.querySelectorAll("#ltabs button")].findIndex(b=>b.dataset.v===x),d=Math.sign(o(v)-o(M().view));M().view=v;drawLauncher();if(d&&motion())for(const x of $("#grid").children)x.animate([{opacity:0,transform:`translateX(${24*d}px)`},{opacity:1,transform:"none"}],{duration:200,easing:EASE});$(`#ltabs [data-v="${CSS.escape(v)}"]`)?.focus()}, showIt(){show(true)},
  openSettings(){const m=M();if(!m.settings){m.settings=true;m.page="me";m.upd="";m.saved=false}drawSettings()},
  closeSettings(){M().settings=false;drawSettings()},
- page(v){const m=M();if(m.page!==v)m.upd="";m.saved=false;m.page=v;drawSettings();$("#pw")?.focus()},
+ page(v){const m=M();if(m.page!==v)m.upd=m.bk="";m.saved=false;m.page=v;drawSettings()},
+ account(){if(M().admin)A.logout();else loginBox()},
+ /* Bản thật mở C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher\Manual.html */
+ manual(){if(!window.open("../setup/Manual.html","_blank"))msgBox("Chưa có hướng dẫn sử dụng","Không mở được file hướng dẫn.")},
+ exportSet(){exportSettings()}, importSet(){$("#impf").click()},
+ openSearch(v){const m=M();m.search=v||"";m.sel=0;m.recentOpen=false;drawLauncher(true)},
+ closeSearch(){M().search=null;drawLauncher(true)},
+ toggleRecent(){const m=M();m.recentOpen=!m.recentOpen;drawLauncher();$("#lfoot button").focus()},
+ keyDlg(v){keyDialog(v)},
+ kpKey(v){const r=keyConflict(edit.keyFor||edit.id||"",v);if(r){paintKeys();const s=$("#kpmsg");s.className="err";s.style.margin="0";s.textContent=`${keyText(v)} ${r}.`;return}edit.key=v;paintKeys();$(`.key[data-v="${v}"]`).focus()},
+ kpClear(){edit.key="";paintKeys()},
+ clearKeys(){confirmBox("Xóa phím tắt?","<p>Xóa phím tắt riêng của tất cả tool yêu thích? Tool vẫn còn trong tab ★.</p>","Xóa",()=>{M().user.keys={};changed()})},
  pickDir:needAdmin(()=>pickFile("Chọn thư mục ứng dụng",[DIR,"D:\\FURU_TOOLS\\_SysApps","C:\\Users\\Public"],p=>{const m=M();if(p===m.dir)return;
   if(p==="C:\\Users\\Public")return msgBox("Có lỗi","Thư mục này không có FuruToolLauncher\\catalog.json nên không dùng được.");m.dir=p;A.logout()})),
  pickSrc(){pickFile("Chọn thư mục nguồn",[SRC,"\\\\SERVER\\FURU_TOOLS\\_SysApps"],p=>{const m=M();if(p===m.src)return;m.src=p;A.logout()})},
  quit(){const m=M();m.on=m.open=m.settings=m.admin=false;draw();toast("Launcher đã thoát. Mở lại bằng icon trên màn hình.")},
- logout(){const m=M();m.admin=false;m.page="login";m.upd="";draw()},
+ logout(){const m=M();m.admin=false;if(!["me","look","about"].includes(m.page))m.page="about";m.upd="";draw()},
  run(v){const m=M(),own=isOwn(v),t=own?favItem(v):cat().tools.find(x=>x.id===v),p=own||t.dir?t.path:m.dir+"\\"+t.path;
   if(m.missing.includes(v))return confirmBox("Không tìm thấy file",`<p>${esc(t.name)} chưa có trên máy này.\n\nHãy cập nhật để lấy file từ thư mục nguồn. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n${esc(p)}</p>`,"Cập nhật ngay",()=>setTimeout(()=>A.sync()),"p");
-  if(!m.settings){m.open=false;drawLauncher()}toast(`<b>Đã mở ${esc(t.name)}</b> (mô phỏng)<br>${esc(p)}`)},
+  record(v);if(!m.settings){m.open=false;drawLauncher()}toast(`<b>Đã mở ${esc(t.name)}</b> (mô phỏng)<br>${esc(p)}`)},
  pin(v){const G=M().user.groups;if(favItem(v))G.forEach(g=>g.tools=g.tools.filter(t=>t.id!==v));else G[0].tools.push({id:v});changed()},
  selGrp(v){M().grp=v;drawSettings()}, addGrp(){grpForm("")}, editGrp(){grpForm(curGroup().id)},
  mvGrp(v){const G=M().user.groups,g=curGroup(),i=G.indexOf(g),j=i+ +v;M().grp=g.id;if(G[j])move(G,i,j);changed()},
@@ -561,7 +665,7 @@ const A={
   confirmBox(t.dir?"Xóa folder?":"Xóa tool?",`<p>${esc(t.name)} sẽ bị gỡ khỏi nhóm mặc định khi bạn phát hành. Tool vẫn còn ở tab ${esc(c.tabs.find(x=>x.id===t.tab)?.name)}.</p>`,"Xóa khỏi nháp",()=>{c.fav=c.fav.filter(x=>x!==v);changed()})}),
  pinDef:needAdmin(v=>{const c=cat();c.fav=inDef(v)?c.fav.filter(x=>x!==v):[...c.fav,v];changed()}),
  mvTool:needAdmin((v,e)=>{const a=cat().tools,i=a.findIndex(t=>t.id===v),d=+e.dataset.d;let j=i+d;while(a[j]&&a[j].tab!==a[i].tab)j+=d;if(a[j])move(a,i,j);changed()}),
- chkUpd(){const m=M(),s=S,live=()=>s===S&&M()===m&&m.settings&&m.page==="login",say=x=>{m.upd=x;if(live())drawSettings()};m.busy=true;say("Đang kiểm tra…");
+ chkUpd(){const m=M(),s=S,live=()=>s===S&&M()===m&&m.settings&&m.page==="about",say=x=>{m.upd=x;if(live())drawSettings()};m.busy=true;say("Đang kiểm tra…");
   setTimeout(()=>{m.busy=false;const n=findNews(m).length;say(m.offline?"Không kết nối được thư mục nguồn nên chưa kiểm tra được.":n?"Có bản cập nhật mới.":"Bạn đang dùng phiên bản mới nhất");
    if(!n||!live())return;
    confirmBox("Có bản cập nhật mới",`<p>Bạn có đồng ý cập nhật không? Hãy đóng các tool đang mở trước khi tiếp tục.${m.ver!==S.ver?" Cập nhật xong, launcher sẽ đóng rồi tự mở lại bằng bản mới.":""}</p>`,"Đồng ý",()=>{m.busy=true;say("Đang cập nhật…");
@@ -570,7 +674,7 @@ const A={
      if(m.ver!==S.ver){const old=m.ver;m.upd="";m.ver=S.ver;m.admin=m.settings=m.open=false;if(M()!==m)return;closeModal();draw();toast(`Đang mở launcher ${m.ver}…`);
       return setTimeout(()=>{if(s!==S||M()!==m)return;show(true);toast(`Launcher đã cập nhật từ ${old} lên ${m.ver}.`)},1000)}
      m.upd="Bạn đã cập nhật lên phiên bản mới nhất";if(!live()){if(M()===m)draw();return}
-     m.settings=false;draw();setTimeout(()=>{if(s!==S)return;m.settings=true;m.page="login";if(M()===m)drawSettings()},350)},1500)},"p")},500)},
+     m.settings=false;draw();setTimeout(()=>{if(s!==S)return;m.settings=true;m.page="about";if(M()===m)drawSettings()},350)},1500)},"p")},500)},
  selTab(v){M().ttab=v;drawSettings()}, addTab:needAdmin(()=>tabForm("")), editTab:needAdmin(tabForm),
  delTab:needAdmin(v=>{const c=cat();if(c.tabs.length>1&&!c.tools.some(t=>t.tab===v)){const i=c.tabs.findIndex(t=>t.id===v);c.tabs.splice(i,1);M().ttab=c.tabs[Math.min(i,c.tabs.length-1)].id}changed()}),
  mvTab:needAdmin((v,e)=>{const a=cat().tabs,i=a.findIndex(t=>t.id===v),j=i+ +e.dataset.d;if(a[j])move(a,i,j);changed()}),
@@ -592,10 +696,11 @@ const F={
   if(edit.co)it=favItem(edit.id);
   else{const n=$("#on").value.trim();if(!edit.path)return err("Hãy chọn file hoặc thư mục.");if(!n)return err("Hãy nhập tên hiển thị.");it={id:edit.id||"own"+ ++seq,name:n,path:edit.path,icon:ownIcon()};if(edit.dir)it.dir=true}
   const i=to.tools.findIndex(t=>t.id===it.id);if(i>=0)to.tools[i]=it;else{G.forEach(g=>g.tools=g.tools.filter(t=>t.id!==it.id));to.tools.push(it)}
-  M().grp=to.id;closeModal();changed()},
+  setKey(it.id,edit.key);M().grp=to.id;closeModal();changed()},
  def(){const ids=[...document.querySelectorAll("#defl input:checked:not(:disabled)")].map(x=>x.value);if(!ids.length){$("#terr").textContent="Hãy chọn ít nhất một tool.";return}cat().fav.push(...ids);closeModal();changed()},
  login(){const m=M(),v=$("#pw").value;if(v!==m.local.pw){$("#pwerr").textContent=v?"Mật khẩu không đúng.":"Hãy nhập mật khẩu.";$("#pw").select();return}
-  if(!m.draft||same(m.draft,m.base))loadSrc();m.admin=true;m.page="tools";draw()},
+  closeModal();if(!m.draft||same(m.draft,m.base))loadSrc();m.admin=true;m.page="tools";draw()},
+ key(){const id=edit.keyFor;setKey(id,edit.key);closeModal();changed();toast(keyOf(id)?`Đã đặt phím tắt <b>${keyText(keyOf(id))}</b> cho ${esc(findTool(id).name)}.`:`Đã xóa phím tắt của ${esc(findTool(id).name)}.`)},
  pw(){const a=$("#p1").value,b=$("#p2").value;if(a.length<8||a!==b){$("#p-err").textContent=a!==b?"Hai mật khẩu không giống nhau.":"Mật khẩu cần ít nhất 8 ký tự.";return}cat().pw=a;drawSettings();$("#pwh").textContent="Đã đổi mật khẩu trong bản nháp. Mật khẩu mới có hiệu lực sau khi phát hành."},
  tool(){const c=cat(),f=edit.picked?target(edit.picked):"",n=$("#tn").value.trim();if(!f&&!edit.path){$("#terr").textContent="Hãy chọn file hoặc thư mục.";return}if(!n){$("#terr").textContent="Hãy nhập tên hiển thị.";return}
   if(edit.mode==="file"&&!edit.fi){$("#terr").textContent="Hãy chọn file icon .ico hoặc .png.";return}
@@ -607,18 +712,25 @@ const F={
 /* ---------- Sự kiện ---------- */
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!e.target.closest("#menu")||b)$("#menu").hidden=true;if(b&&!b.disabled)A[b.dataset.a](b.dataset.v,b)});
 document.addEventListener("submit",e=>{e.preventDefault();const k=e.target.dataset.s;if(k)F[k]()});
-document.addEventListener("input",e=>{if(e.target.id==="pkq")pkFilter();if(e.target.id==="pkc"){pk.c=e.target.value.toUpperCase();pkPaint()}const k=e.target.dataset.i;if(!k)return;setLook(k,k==="bg"?e.target.value.toUpperCase():+e.target.value);if(k==="bg"){$("#lhex").value=look().bg;$("#hexerr").textContent="";document.querySelectorAll("#spage .sw").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===look().bg))}for(const x of k==="h"||k==="ic"?["h","ic"]:k==="bg"?[]:[k]){$("#l-"+x).value=look()[x];$("#o-"+x).textContent=look()[x]+(x==="op"||x==="bop"?" %":" px")}$("#lookdef").disabled=!lookChanged();drawLauncher();drawFoot()});
+/* Ô tìm trên launcher: đợi gõ xong chữ IME rồi mới tìm */
+const searchInput=e=>{const m=M();m.search=e.target.value;m.sel=0;drawLauncher()};
+document.addEventListener("compositionend",e=>{if(e.target.id==="lsearch")searchInput(e)});
+document.addEventListener("input",e=>{if(e.target.id==="lsearch"){if(!e.isComposing)searchInput(e);return}if(e.target.id==="pkq")pkFilter();if(e.target.id==="pkc"){pk.c=e.target.value.toUpperCase();pkPaint()}const k=e.target.dataset.i;if(!k)return;setLook(k,k==="bg"?e.target.value.toUpperCase():+e.target.value);if(k==="bg"){$("#lhex").value=look().bg;$("#hexerr").textContent="";document.querySelectorAll("#spage .sw").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===look().bg))}for(const x of k==="h"||k==="ic"?["h","ic"]:k==="bg"?[]:[k]){$("#l-"+x).value=look()[x];$("#o-"+x).textContent=look()[x]+(x==="op"||x==="bop"?" %":" px")}$("#lookdef").disabled=!lookChanged();drawLauncher();drawFoot()});
 document.addEventListener("change",e=>{const k=e.target.dataset.c;if(k==="fx"||k==="acr"){M().user[k]=e.target.checked;$("#lookdef").disabled=!lookChanged();drawLauncher()}
  if(e.target.id==="pkh"){const v=e.target.value.trim().replace(/^#?/,"#").toUpperCase(),ok=/^#[0-9A-F]{6}$/.test(v);if(ok)pk.c=v;pkPaint();if(!ok)$("#pkerr").textContent="Mã màu cần có dạng #1F2937."}if(k==="deftab"){M().user.tab=e.target.value;markSaved()}if(k==="hex"){const v=e.target.value.trim().replace(/^#?/,"#").toUpperCase();if(/^#[0-9A-F]{6}$/.test(v))A.bg(v);else{$("#hexerr").textContent="Mã màu cần có dạng #1F2937.";e.target.value=look().bg}}
  if(k==="icm"){edit.mode=e.target.value;edit.auto=false;$("#terr").textContent="";drawIconSec();$("#icsec input:checked").focus()}
  if(k==="icf")loadIcon(e.target);
+ if(k==="impf")importSettings(e.target);
  if(k==="scope"){edit.whole=!!e.target.value;drawImport();$("[name=scope]:checked").focus()}
 
 });
 $("#stage").addEventListener("mousedown",e=>{const m=M();if(m.open&&!m.settings&&!e.target.closest("#launcher,#tray,#menu,#veil,#veil2,#veil3,#toast,#shortcut"))show(false)});
 $("#stage").addEventListener("contextmenu",e=>{e.preventDefault();const m=M(),t=e.target.closest(".tile"),k=t&&t.dataset.v;
- if(k&&isOwn(k))menu(e.clientX,e.clientY,[["Mở","run",k],null,["Sửa…","editOwn",k],["Xóa…","delOwn",k]]);
- else if(k)menu(e.clientX,e.clientY,[["Mở","run",k],...(m.admin?(cat().tools.find(x=>x.id===k).tab===DEF?[]:[[inDef(k)?"Bỏ khỏi nhóm mặc định":"Thêm vào nhóm mặc định","pinDef",k]]):inDef(k)?[]:[[favItem(k)?"Bỏ ghim khỏi yêu thích":"Ghim vào yêu thích","pin",k]]),...(m.admin?[null,["Sửa…","editTool",k],["Xóa…","delTool",k]]:[])]);
+ /* Đặt phím tắt chỉ có khi bấm phải tool ở tab ★ */
+ const kk=!m.admin&&m.view==="fav"&&m.search==null&&t&&!t.closest("#lrecent")&&isFav(k)?[["Đặt phím tắt…","keyDlg",k]]:[];
+ if(t&&t.closest("#lrecent"))menu(e.clientX,e.clientY,[["Mở","run",k],m.admin?null:isFav(k)?["Đã có trong yêu thích","",k,true]:["Ghim vào yêu thích","pin",k]].filter(Boolean));
+ else if(k&&isOwn(k))menu(e.clientX,e.clientY,[["Mở","run",k],...kk,null,["Sửa…","editOwn",k],["Xóa…","delOwn",k]]);
+ else if(k)menu(e.clientX,e.clientY,[["Mở","run",k],...(m.admin?(cat().tools.find(x=>x.id===k).tab===DEF?[]:[[inDef(k)?"Bỏ khỏi nhóm mặc định":"Thêm vào nhóm mặc định","pinDef",k]]):inDef(k)?[]:[[favItem(k)?"Bỏ ghim khỏi yêu thích":"Ghim vào yêu thích","pin",k]]),...kk,...(m.admin?[null,["Sửa…","editTool",k],["Xóa…","delTool",k]]:[])]);
  else if(e.target.closest("#tray"))menu(e.clientX,e.clientY,[["Mở","showIt"],["Thiết lập","openSettings"],...(m.admin?[["Đăng xuất","logout"]]:[]),null,["Thoát","quit"]])});
 const keyName=e=>e.code==="Space"?"Space":/^Key/.test(e.code)?e.code.slice(3):/^Digit/.test(e.code)?e.code.slice(5):e.key==="Escape"?"Esc":e.key;
 /* Bản thật có danh sách dài hơn và hỏi thêm Windows */
@@ -632,10 +744,20 @@ document.addEventListener("keydown",e=>{
   if(!/^(Key[A-Z]|Digit\d|Numpad\d|F([1-9]|1[0-2])|Space|Arrow\w+|Home|End|Insert|Delete)$/.test(e.code))return fail("Phím này không dùng được. Hãy dùng chữ cái, số, F1 đến F12, Space hoặc phím mũi tên.");
   if(!(e.ctrlKey||e.altKey||e.metaKey))return fail("Tổ hợp phím cần có Ctrl, Alt hoặc Win.");
   if(HK_USED[c])return fail(`${c} bị trùng với chức năng ${HK_USED[c]}.`);
+  const tk=Object.keys(m.user.keys).find(id=>keyText(m.user.keys[id])===c&&findTool(id));if(tk)return fail(`${c} đang dùng cho tool ${findTool(tk).name}.`);
   if(c==="Ctrl+Shift+F12")return fail(`${c} bị trùng với phím tắt của Windows hoặc ứng dụng khác đang chạy.`);
   if(c===m.user.hotkey){msg.className="h";msg.textContent=`Bạn đang dùng phím tắt ${c}.`;return}
   m.user.hotkey=c;e.target.value=c;$("#gkey").textContent=c;msg.className="h ok-msg";msg.textContent=`Đổi thành công. Phím tắt mới là ${c}.`;markSaved();return}
+ /* Ô tìm: mũi tên lên, xuống để chọn (trái, phải khi con trỏ ở cuối chữ), Enter để mở, Esc để thoát ô tìm */
+ if(e.target.id==="lsearch"){const flat=$("#grid").querySelectorAll(".tile"),cols=look().cols,end=e.target.selectionStart===e.target.value.length,mv=d=>{e.preventDefault();m.sel=Math.max(0,Math.min(m.sel+d,flat.length-1));drawLauncher()};
+  if(e.key==="ArrowDown")return mv(cols);if(e.key==="ArrowUp")return mv(-cols);if(e.key==="ArrowRight"&&end)return mv(1);if(e.key==="ArrowLeft"&&end&&m.sel>0)return mv(-1);
+  if(e.key==="Enter"&&!e.isComposing){e.preventDefault();if(flat[m.sel])A.run(flat[m.sel].dataset.v);return}
+  if(e.key==="Escape"){e.preventDefault();A.closeSearch();return}}
+ /* Phím tắt riêng Ctrl+Alt + chữ hoặc số: mở tool ở bất kỳ đâu, kể cả khi launcher đang ẩn */
+ if(e.ctrlKey&&e.altKey&&!e.shiftKey&&!e.metaKey&&!mod&&$("#veil").hidden&&$("#boot").hidden){const k=keyName(e).toUpperCase(),id=Object.keys(m.user.keys).find(x=>m.user.keys[x]===k&&findTool(x));if(id&&m.on){e.preventDefault();A.run(id);return}}
  if(!mod&&combo(e)===m.user.hotkey){e.preventDefault();if($("#veil").hidden&&$("#boot").hidden)show(!m.open);return}
+ /* Mở launcher rồi gõ luôn tên tool là tìm */
+ if(m.open&&m.search==null&&e.key.length===1&&e.key!==" "&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.isComposing&&$("#veil").hidden&&(e.target===document.body||e.target.closest("#launcher"))){e.preventDefault();A.openSearch(e.key);return}
  if(e.key==="Escape"){if(!$("#veil3").hidden)A.fpClose();else if(pk)closePicker();else if(!$("#menu").hidden)$("#menu").hidden=true;else if(!$("#veil").hidden){if($("#modal .act")&&!$("#pubclose")?.disabled)closeModal()}else if(m.settings)A.closeSettings();else if(m.open)show(false)}});
 $("#stitle").addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;const s=$("#settings"),x=e.clientX-s.offsetLeft,y=e.clientY-s.offsetTop,st=$("#stage");
  const mv=v=>{s.style.left=Math.max(80-s.offsetWidth,Math.min(v.clientX-x,st.clientWidth-80))+"px";s.style.top=Math.max(0,Math.min(v.clientY-y,st.clientHeight-90))+"px"};

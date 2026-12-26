@@ -29,7 +29,7 @@ thead th{background:var(--soft);font-size:13px;vertical-align:bottom}
 .mx{min-width:1180px}.mx td,.mx thead th:not(:first-child){text-align:center;padding:8px 5px}
 .mx th:first-child{position:sticky;left:0;background:#fff;min-width:205px;font-weight:400;z-index:1}.mx thead th:first-child{background:var(--soft)}
 .mx .me{background:#fbf1ea;font-weight:700}
-.y{color:var(--ok);font-weight:700}.p{color:var(--mid)}.n{color:var(--no)}
+.y{color:var(--ok);font-weight:700}.p{color:var(--mid)}.n{color:var(--no)}.done{color:#2f6d8c;font-weight:700}
 .app{display:grid;grid-template-columns:330px 1fr;gap:24px;padding:22px 0;border-bottom:1px solid var(--line)}
 .app dl{display:grid;grid-template-columns:118px 1fr;gap:4px 12px;margin:10px 0 0}.app dt{color:var(--mut)}.app dd{margin:0}
 .hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
@@ -62,7 +62,7 @@ thead th{background:var(--soft);font-size:13px;vertical-align:bottom}
 <body>
 <div class="w"><header>
 <h1>FURU Tool Launcher so với 10 ứng dụng tương tự</h1>
-<p class="mut">Khảo sát ngày 2026/12/26, đối chiếu với FURU Tool Launcher 1.21.0.</p>
+<p class="mut">Khảo sát ngày 2026/12/26. Cập nhật đối chiếu với FURU Tool Launcher 1.22.6 (bản khảo sát đầu so với 1.21.0).</p>
 </header></div>
 <nav><div class="w" role="tablist" id="nav"></div></nav>
 <main class="w">
@@ -71,8 +71,9 @@ thead th{background:var(--soft);font-size:13px;vertical-align:bottom}
 <h2>Kết luận</h2>
 <ol class="sum">
 <li><b>Nên tiếp tục phát triển FURU Tool Launcher.</b> Trong 10 ứng dụng, chỉ Company Portal của Microsoft cũng cho công ty phát hành tool đến từng máy, nhưng cần Microsoft Intune (8 USD mỗi người mỗi tháng nếu mua riêng).</li>
-<li><b>Thiếu sót đáng kể nhất là tìm tool bằng cách gõ tên.</b> 9 trong 10 ứng dụng có chức năng này.</li>
-<li><b>Nên thêm 4 chức năng:</b> tìm theo tên, chọn bằng bàn phím, thông tin tool, khôi phục bản phát hành trước.</li>
+<li><b>Bản 1.22 đã bù thiếu sót lớn nhất là tìm tool bằng cách gõ tên</b> (9 trong 10 ứng dụng có). Tìm ở mọi tab, không cần gõ dấu tiếng Việt, kana nửa và đủ độ rộng như nhau, chọn bằng mũi tên và Enter.</li>
+<li><b>Cũng đã làm từ 1.22.0:</b> Tools gần đây ở tab ★, phím tắt riêng Ctrl+Alt + chữ hoặc số cho tool yêu thích (có kiểm tra trùng phím), xuất và nhập toàn bộ thiết lập cá nhân. Thêm nút mở hướng dẫn sử dụng ở trang Giới thiệu.</li>
+<li><b>Còn nên thêm 2 chức năng:</b> thông tin tool (mô tả, người phụ trách) và khôi phục bản phát hành trước.</li>
 <li><b>Không nên thêm</b> plugin, lịch sử clipboard, AI hay tìm file toàn ổ đĩa. PowerToys đã làm miễn phí phần lớn việc này và cài song song được.</li>
 </ol>
 <h2>Điểm đánh giá</h2>
@@ -88,25 +89,28 @@ thead th{background:var(--soft);font-size:13px;vertical-align:bottom}
 
 <section id="bang" hidden>
 <h2>Bảng chức năng</h2>
-<p><span class="y">Có</span>, <span class="p">Một phần</span>, <span class="n">–</span> là không thấy nêu trong các trang đã đọc, nên chưa chắc là không có.</p>
+<p><span class="y">Có</span>, <span class="p">Một phần</span>, <span class="n">–</span> là không thấy nêu trong các trang đã đọc, nên chưa chắc là không có. Ở cột FURU, dòng nhỏ ghi phiên bản bắt đầu có chức năng.</p>
 <div class="scroll" tabindex="0"><table class="mx"><thead id="mh"></thead><tbody id="mb"></tbody></table></div>
 <h2>FURU làm tốt hơn ở đâu</h2>
 <p>Theo các trang đã đọc, không ứng dụng miễn phí nào có đủ các điểm sau trong một chương trình: danh mục chung do admin quản lý, bản nháp trước khi phát hành, chép tool về từng máy, xóa ở nguồn thì máy nhân viên cũng xóa, và mở được khi mất mạng.</p>
+<p>Từ 1.22, FURU có thêm những điểm hợp với công ty: tìm không cần gõ dấu tiếng Việt và hiểu cả tiếng Nhật; phím tắt riêng chỉ đặt được cho tool ở tab ★ và báo trước khi trùng với phím mở launcher, tool khác, Excel hoặc ứng dụng đang chạy.</p>
+<h2>Thay đổi so với lần khảo sát đầu (1.21.0)</h2>
+<div class="scroll" tabindex="0"><table style="min-width:760px"><thead><tr><th>Chức năng</th><th>1.21.0</th><th>1.22.6</th><th>Ghi chú</th></tr></thead><tbody id="chg"></tbody></table></div>
 </section>
 
 <section id="nang-cap" hidden>
 <h2>Đề xuất nâng cấp</h2>
 <div class="demo"><div>
 <p>Thử trực tiếp bản phác họa bên cạnh:</p>
-<ul><li>Gõ <b>tu dien</b>, <b>pdf</b> hoặc <b>図面</b> để tìm trong mọi tab, không cần gõ dấu.</li><li>Dùng phím mũi tên lên xuống rồi nhấn Enter để mở.</li><li>Nhấn Alt+1 đến Alt+9 để mở ngay ô có số đó.</li><li>Bấm phải vào ô để xem thông tin tool.</li></ul>
-<p class="mut">Chưa có trong launcher thật. Tên tool chỉ là ví dụ.</p></div>
+<ul><li>Gõ <b>tu dien</b>, <b>pdf</b> hoặc <b>図面</b> để tìm trong mọi tab, không cần gõ dấu. <span class="y">Đã có từ 1.22.0.</span></li><li>Dùng phím mũi tên lên xuống rồi nhấn Enter để mở. <span class="y">Đã có từ 1.22.0.</span></li><li>Nhấn Alt+1 đến Alt+9 để mở ngay ô có số đó. <span class="p">Chưa có.</span></li><li>Bấm phải vào ô để xem thông tin tool. <span class="p">Chưa có.</span></li></ul>
+<p class="mut">Tên tool chỉ là ví dụ. Xem đủ chức năng của bản hiện tại trong <a href="index.html">mockup launcher</a>.</p></div>
 <div class="desk"><div class="la"><div class="bar" id="lt"></div><input id="q" placeholder="Tìm tool…" aria-label="Tìm tool" autocomplete="off"><div class="tiles" id="tl"></div></div><div class="msg" id="msg" role="status"></div></div></div>
 <h2>Danh sách và mức độ khó</h2>
 <p class="mut">Mức độ khó dựa trên code hiện tại. Dễ: sửa vài chỗ. Trung bình: thêm màn hình hoặc cách lưu mới. Khó: cần thêm hạ tầng hoặc quyền từ IT.</p>
 <div class="flt" id="flt"></div>
-<div class="scroll" tabindex="0"><table class="up"><thead><tr><th>Chức năng</th><th>Nên làm?</th><th>Độ khó</th><th>Lý do</th><th>Lưu ý khi làm</th><th>Ứng dụng có</th></tr></thead><tbody id="ub"></tbody></table></div>
+<div class="scroll" tabindex="0"><table class="up"><thead><tr><th>Chức năng</th><th>Trạng thái</th><th>Độ khó</th><th>Lý do</th><th>Lưu ý khi làm</th><th>Ứng dụng có</th></tr></thead><tbody id="ub"></tbody></table></div>
 <h2>Thứ tự đề xuất</h2>
-<ol class="sum"><li>Chạy thử bản 1.21.0 trên vài máy theo checklist, chưa thêm chức năng.</li><li>Thêm tìm theo tên và chọn bằng bàn phím cùng lúc, vì dùng chung một ô nhập.</li><li>Thêm thông tin tool và khôi phục bản phát hành trước.</li><li>Hỏi nhân viên sau khi dùng thử rồi mới quyết định nhóm Cân nhắc.</li></ol>
+<ol class="sum"><li><s>Thêm tìm theo tên và chọn bằng bàn phím cùng lúc.</s> Đã làm ở 1.22.0, cùng với Tools gần đây, phím tắt riêng và xuất, nhập thiết lập.</li><li>Chạy thử bản 1.22.6 trên vài máy theo checklist, chưa thêm chức năng.</li><li>Thêm thông tin tool và khôi phục bản phát hành trước.</li><li>Hỏi nhân viên sau khi dùng thử rồi mới quyết định nhóm Cân nhắc (Alt+1 đến Alt+9, lăn chuột đổi tab, quyền quản trị…).</li></ol>
 </section>
 
 <section id="nguon" hidden>
@@ -120,32 +124,35 @@ thead th{background:var(--soft);font-size:13px;vertical-align:bottom}
 const $=s=>document.querySelector(s),AT="https://alternativeto.net/software/";
 const APPS=[
 ["PowerToys","PowerToys (Command Palette)","Windows","4.2 (31 lượt)","143.000 sao GitHub","Miễn phí, mã nguồn mở","pal","Win+Alt+Space","Gõ để mở app, file, lệnh. Ghim vào màn hình đầu hoặc thanh Dock ở mép màn hình.","Chạy bằng quyền quản trị (Ctrl+Shift+Enter), Alt+1 đến Alt+9, cài app qua WinGet, lịch sử clipboard.","Không có danh mục chung do công ty quản lý.","Alt+số để mở nhanh"],
-["Flow","Flow Launcher","Windows","4.5 (16 lượt)","16.400 sao GitHub","Miễn phí, mã nguồn mở","pal","Alt+Space","Một ô tìm kiếm cho app, file, web và plugin.","Kho plugin, nhiều theme, bản chạy không cần cài, chế độ chơi game tắt phím tắt.","Không có danh mục chung; người dùng phải nhớ tên tool.","Tìm bằng gõ tên"],
+["Flow","Flow Launcher","Windows","4.5 (16 lượt)","16.400 sao GitHub","Miễn phí, mã nguồn mở","pal","Alt+Space","Một ô tìm kiếm cho app, file, web và plugin.","Kho plugin, nhiều theme, bản chạy không cần cài, chế độ chơi game tắt phím tắt.","Không có danh mục chung; người dùng phải nhớ tên tool.","Tìm bằng gõ tên (FURU đã có từ 1.22.0)"],
 ["Wox","Wox","Windows, macOS, Linux","Không lấy được","27.900 sao GitHub","Miễn phí, mã nguồn mở","pal","Không thấy nêu","Một ô tìm kiếm, chạy trên cả ba hệ điều hành.","Hơn 100 plugin, hơn 22 theme, đồng bộ thiết lập có mã hóa.","Hướng đến cá nhân, không có phần quản trị.","Không có điểm mới so với các ứng dụng trên"],
-["Raycast","Raycast","Windows, macOS, iOS","4.8 (11 lượt)","Product Hunt 4.9 (165 lượt)","Miễn phí; Teams Pro 15 USD/người/tháng","pal","Alt+Space","Ô lệnh hiện đại, có mục yêu thích, bí danh và phím tắt cho từng lệnh.","Nhóm dùng chung liên kết và đoạn văn mẫu. Gợi ý phím tắt cho lệnh hay dùng.","Bản nhóm miễn phí giới hạn 30 liên kết; dữ liệu nhóm nằm trên dịch vụ của họ.","Phím tắt cho từng tool"],
-["Alfred","Alfred","macOS","4.4 (10 lượt)","Product Hunt 4.8 (20 lượt)","Miễn phí; Powerpack từ £40","pal","Option+Space","Launcher lâu năm trên Mac, tự học theo cách gõ của người dùng.","Workflow, theme, đồng bộ, biểu đồ số lần sử dụng.","Không có bản Windows, chỉ để tham khảo ý tưởng.","Đưa tool hay dùng lên trước"],
+["Raycast","Raycast","Windows, macOS, iOS","4.8 (11 lượt)","Product Hunt 4.9 (165 lượt)","Miễn phí; Teams Pro 15 USD/người/tháng","pal","Alt+Space","Ô lệnh hiện đại, có mục yêu thích, bí danh và phím tắt cho từng lệnh.","Nhóm dùng chung liên kết và đoạn văn mẫu. Gợi ý phím tắt cho lệnh hay dùng.","Bản nhóm miễn phí giới hạn 30 liên kết; dữ liệu nhóm nằm trên dịch vụ của họ.","Phím tắt cho từng tool (FURU đã có từ 1.22.0)"],
+["Alfred","Alfred","macOS","4.4 (10 lượt)","Product Hunt 4.8 (20 lượt)","Miễn phí; Powerpack từ £40","pal","Option+Space","Launcher lâu năm trên Mac, tự học theo cách gõ của người dùng.","Workflow, theme, đồng bộ, biểu đồ số lần sử dụng.","Không có bản Windows, chỉ để tham khảo ý tưởng.","Đưa tool hay dùng lên trước (FURU có Tools gần đây từ 1.22.0)"],
 ["Listary","Listary","Windows","4.3 (19 lượt)","286 lượt thích","Miễn phí cho cá nhân; công ty cần Pro 19,95 USD","pal","Nhấn Ctrl hai lần","Tìm file rất nhanh, gắn vào Explorer và hộp thoại Mở, Lưu.","Mở lệnh hệ thống, menu thư mục hay dùng, tìm trên ổ mạng (Pro).","Tập trung vào tìm file, không quản lý tool.","Truy cập nhanh thư mục (FURU đã có)"],
 ["CLaunch","CLaunch","Windows","4.3 (3 lượt)","Launcher Nhật, bản mới 2026/10/30","Miễn phí","grid","Tùy chọn; chuột ở góc màn hình","Lưới nút theo tab. Giao diện giống FURU nhất.","Hơn 100 cách mở, lăn chuột đổi trang, kéo thả để thêm, skin, tìm mục.","Mỗi máy tự thiết lập. AlternativeTo có cảnh báo VirusTotal, người dùng cho là báo nhầm.","Lăn chuột đổi tab"],
 ["Orchis","Orchis","Windows","Không có","Launcher Nhật, bản 26.1101","Miễn phí","menu","Tùy chọn, hơn 40 cách mở","Menu nhiều tầng. Tạo được nhiều menu, mỗi menu một cách mở.","Rất nhẹ (2,2 MB).","Mỗi máy tự thiết lập, tài liệu ít.","Không có điểm phù hợp để lấy"],
-["Portable","PortableApps.com","Windows","4.2 (13 lượt)","1,2 tỷ lượt tải (toàn trang)","Miễn phí, mã nguồn mở","pa","Không thấy nêu","Menu và kho ứng dụng chạy không cần cài.","Tự cập nhật ứng dụng khi khởi động, sao lưu và khôi phục, gõ để tìm.","Kho là ứng dụng công cộng, không phải tool nội bộ.","Sao lưu và khôi phục"],
+["Portable","PortableApps.com","Windows","4.2 (13 lượt)","1,2 tỷ lượt tải (toàn trang)","Miễn phí, mã nguồn mở","pa","Không thấy nêu","Menu và kho ứng dụng chạy không cần cài.","Tự cập nhật ứng dụng khi khởi động, sao lưu và khôi phục, gõ để tìm.","Kho là ứng dụng công cộng, không phải tool nội bộ.","Sao lưu và khôi phục (FURU có Xuất/Nhập thiết lập từ 1.22.0; khôi phục bản phát hành vẫn chưa có)"],
 ["Portal","Microsoft Intune Company Portal","Windows, macOS, iOS, Android","Không có","Do Microsoft phát hành","App miễn phí; Intune 8 USD/người/tháng","cp","Không thấy nêu","Cổng ứng dụng của công ty: danh mục, mục nổi bật, tìm kiếm.","App bắt buộc tự cài, logo và màu công ty, thông tin liên hệ hỗ trợ.","Là nơi để cài, không phải nơi mở tool nhanh. Cần tài khoản và máy do Intune quản lý.","Thông tin người phụ trách"]];
 const PIC={pal:'<div class="pic"><div class="pal"><div class="q">excel|</div><div class="s">Excel <span>Enter</span></div><div>Excel マクロ集 <span>Alt+2</span></div><div>Thư mục Excel <span>Alt+3</span></div></div></div>',
 grid:'<div class="pic"><div class="grid"><div class="t"><b>設計</b><b>開発</b><b>Web</b></div><div class="g">'+"<i></i>".repeat(24)+'</div></div></div>',
 menu:'<div class="pic"><div class="menu"><div>Office ▸</div><div class="s">CAD ▸</div><div>Tiện ích ▸</div><div>Thư mục ▸</div></div><div class="menu"><div class="s">BricsCAD</div><div>Viewer</div></div></div>',
 pa:'<div class="pic br"><div class="pa"><div><p><b>Tìm…</b></p><p>7-Zip</p><p>Firefox</p><p>GIMP</p><p>LibreOffice</p><p>Notepad++</p></div><div><p>Tài liệu</p><p>Ảnh</p><p>Apps</p><p>Sao lưu</p></div></div></div>',
 cp:'<div class="pic"><div class="cp"><div><p><b>Trang chủ</b></p><p>Ứng dụng</p><p>Danh mục</p><p>Hỗ trợ</p></div><div><p><b>Nổi bật</b></p><div class="c"><span>CAD</span><span>Office</span><span>VPN</span><span>PDF</span><span>Teams</span><span>ERP</span></div></div></div></div>'};
-// Thứ tự cột: FURU, rồi theo APPS. y = có, p = một phần, n = không thấy nêu; riêng FURU n = chưa có
-const F=[["Phím tắt mở nhanh","yyynyyyyynn"],["Ô tool chia theo tab, nhóm","ypnnnnnyppy"],["Tìm bằng gõ tên","nyyyyyyynyy"],["Ghim, yêu thích","yypnynpnnnp"],["Ưu tiên tool hay dùng","npnnpynnnnn"],["Phím tắt riêng cho từng tool","nnnnyynypnn"],["Chạy bằng quyền quản trị","nyynnnnnnnn"],["Chỉnh giao diện","ynyynypynyp"],["Danh mục chung do admin phát hành","ynnnpnnnnny"],["Tự cập nhật tool trên máy","ypnnnnnnnyy"],["Hiện nội dung theo nhóm người dùng","nnnnnnnnnnp"],["Thông tin hỗ trợ, người phụ trách","nnnnnnnnnny"],["Thống kê sử dụng","nnnnyynnnnn"],["Sao lưu, đồng bộ thiết lập","pnpyyynnnyn"],["Plugin, mở rộng","nyyyyyppnnn"],["Lịch sử clipboard","nynyyynnnnn"]];
+// Thứ tự cột: FURU, rồi theo APPS. y = có, p = một phần, n = không thấy nêu; riêng FURU n = chưa có. Phần tử thứ ba: ghi chú cho ô FURU
+const F=[["Phím tắt mở nhanh","yyynyyyyynn"],["Ô tool chia theo tab, nhóm","ypnnnnnyppy"],["Tìm bằng gõ tên","yyyyyyyynyy","từ 1.22.0"],["Ghim, yêu thích","yypnynpnnnp"],["Ưu tiên tool hay dùng","ppnnpynnnnn","Tools gần đây, 1.22.0"],["Phím tắt riêng cho từng tool","ynnnyynypnn","Ctrl+Alt, 1.22.0"],["Chạy bằng quyền quản trị","nyynnnnnnnn"],["Chỉnh giao diện","ynyynypynyp"],["Danh mục chung do admin phát hành","ynnnpnnnnny"],["Tự cập nhật tool trên máy","ypnnnnnnnyy"],["Hiện nội dung theo nhóm người dùng","nnnnnnnnnnp"],["Thông tin hỗ trợ, người phụ trách","nnnnnnnnnny"],["Thống kê sử dụng","nnnnyynnnnn"],["Sao lưu, đồng bộ thiết lập","pnpyyynnnyn","Xuất/Nhập file, 1.22.0; không đồng bộ tự động"],["Plugin, mở rộng","nyyyyyppnnn"],["Lịch sử clipboard","nynyyynnnnn"]];
+/* Thay đổi của FURU từ lần khảo sát đầu */
+const CHG=[["Tìm bằng gõ tên","Chưa có","Có","Bấm kính lúp hoặc gõ luôn sau khi mở launcher. Tìm ở mọi tab, không cần gõ dấu."],["Chọn bằng bàn phím","Chưa có","Một phần","Trong ô tìm: mũi tên, Enter, Esc. Chưa có Alt+1 đến Alt+9."],["Ưu tiên tool hay dùng","Chưa có","Một phần","Tools gần đây ở tab ★: 10 tool mở gần nhất, mở ra bên trái. Không tự sắp lại vị trí tool."],["Phím tắt riêng cho từng tool","Chưa có","Có","Ctrl+Alt + chữ hoặc số, chỉ cho tool ở tab ★, có kiểm tra trùng phím."],["Sao lưu thiết lập","Chép tay user.json","Có","Xuất/Nhập toàn bộ thiết lập ở trang Cá nhân và Giao diện, tên file có tên máy."],["Hướng dẫn sử dụng","Chưa có","Có","Nút Mở hướng dẫn sử dụng ở trang Giới thiệu, file Manual.html cập nhật cùng launcher."],["Đăng nhập admin","Ô mật khẩu ở trang Giới thiệu","Popup","Nút Đăng nhập, Đăng xuất ở góc dưới bên trái cửa sổ Thiết lập."]];
 const U=[
-["Tìm bằng gõ tên","Nên","Trung bình","Càng nhiều tool càng khó tìm bằng mắt. 9/10 ứng dụng có.","Tìm trong mọi tab, bỏ qua dấu tiếng Việt (phần này đã có ở popup Chọn icon). Cần thử với bộ gõ tiếng Nhật.","PowerToys, Flow, Raycast, CLaunch…"],
-["Chọn bằng bàn phím","Nên","Dễ","Đã mở bằng phím tắt thì nên mở tool được mà không cần chuột.","Mũi tên, Enter, Alt+1 đến Alt+9.","PowerToys"],
+["Tìm bằng gõ tên","Đã làm","Trung bình","Càng nhiều tool càng khó tìm bằng mắt. 9/10 ứng dụng có.","Đã làm ở 1.22.0: tìm trong mọi tab, bỏ qua dấu tiếng Việt, kana nửa và đủ độ rộng như nhau. Còn cần thử gõ tiếng Nhật bằng IME ngay sau khi mở launcher.","PowerToys, Flow, Raycast, CLaunch…"],
+["Chọn bằng bàn phím","Đã làm","Dễ","Đã mở bằng phím tắt thì nên mở tool được mà không cần chuột.","Đã làm ở 1.22.0 trong ô tìm: mũi tên, Enter, Esc. Alt+1 đến Alt+9 chưa làm, xếp vào nhóm Cân nhắc.","PowerToys"],
+["Alt+1 đến Alt+9 mở ô theo số","Cân nhắc","Dễ","Mở nhanh tool ở vị trí cố định mà không cần gõ.","Trùng ý với phím tắt riêng đã có. Nên hỏi nhân viên sau khi dùng thử.","PowerToys"],
 ["Thông tin tool","Nên","Dễ","Nhân viên biết tool dùng làm gì và hỏi ai khi lỗi.","Đặt trong menu bấm phải, vì trước đây đã quyết định không hiện chú thích khi rê chuột. Thêm mô tả và người phụ trách vào danh mục.","Company Portal"],
 ["Khôi phục bản phát hành trước","Nên","Trung bình","Admin phát hành nhầm thì mọi máy bị ảnh hưởng. Hiện phải chép tay từ bản sao lưu.","Bản sao lưu đã có trên máy admin; cần thêm màn hình chọn bản và phát hành lại.","PortableApps (sao lưu)"],
 ["Lăn chuột trên thanh tab để đổi tab","Cân nhắc","Dễ","Tiện khi có nhiều tab, hiện mới có hai tab.","Chỉ trên thanh tab, để không ảnh hưởng cuộn danh sách.","CLaunch"],
 ["Chạy bằng quyền quản trị","Cân nhắc","Dễ","Chỉ cần nếu có tool đòi quyền này.","Nhân viên không có quyền sẽ phải hỏi IT; tool có thể không thấy ổ E: khi chạy bằng quyền quản trị.","PowerToys, Flow"],
-["Phím tắt riêng cho từng tool","Cân nhắc","Trung bình","Nhanh cho người dùng một tool nhiều lần mỗi ngày.","Dễ trùng phím với BricsCAD và Excel. Chỉ nên để từng người tự đặt.","Raycast, Alfred, CLaunch"],
-["Nhóm tool dùng gần đây","Cân nhắc","Trung bình","Giảm việc ghim tay.","Vị trí tool thay đổi có thể gây khó tìm. Nên là một nhóm riêng ở tab ★.","Alfred, Raycast (gợi ý)"],
-["Xuất, nhập thiết lập cá nhân","Cân nhắc","Dễ","Hữu ích khi đổi máy.","Hiện có thể chép tay file user.json và thư mục icon.","Alfred, Wox, PortableApps"],
+["Phím tắt riêng cho từng tool","Đã làm","Trung bình","Nhanh cho người dùng một tool nhiều lần mỗi ngày.","Đã làm ở 1.22.0: từng người tự đặt Ctrl+Alt + chữ hoặc số cho tool ở tab ★. Phím trùng với launcher, tool khác, Excel (Ctrl+Alt+V) hoặc ứng dụng đang chạy bị gạch và báo lý do.","Raycast, Alfred, CLaunch"],
+["Nhóm tool dùng gần đây","Đã làm","Trung bình","Giảm việc ghim tay.","Đã làm ở 1.22.0: \"< Gần đây\" ở tab ★ mở danh sách 10 tool bên trái, vị trí tool trong tab không đổi.","Alfred, Raycast (gợi ý)"],
+["Xuất, nhập thiết lập cá nhân","Đã làm","Dễ","Hữu ích khi đổi máy.","Đã làm ở 1.22.0, nằm ở trang Giới thiệu. Nhập có hỏi lại và lưu bản trước khi nhập.","Alfred, Wox, PortableApps"],
 ["Hiện tab theo bộ phận","Cân nhắc","Khó","Hữu ích khi thêm nhiều bộ phận.","Cần biết ai thuộc bộ phận nào. Đang nằm ngoài phạm vi bản đầu.","Company Portal (một phần)"],
 ["Thống kê sử dụng cho admin","Cân nhắc","Khó","Biết tool nào không ai dùng để gỡ.","Nhân viên không ghi được vào thư mục nguồn nên cần nơi nhận dữ liệu khác, và phải báo trước cho nhân viên.","Alfred, Raycast (chỉ cho cá nhân)"],
 ["Plugin","Không nên","Khó","FURU đã mở được exe, bat, ps1, nên tool mới chính là phần mở rộng.","Tăng rủi ro bảo mật và công bảo trì.","PowerToys, Flow, Wox"],
@@ -159,8 +166,10 @@ $("#nav").onclick=e=>{const v=e.target.dataset.v;if(v){history.replaceState(null
 $("#rate").innerHTML=APPS.map(a=>`<tr><td><b>${a[1]}</b></td><td>${a[2]}</td><td>${a[3]}</td><td>${a[4]}</td><td>${a[5]}</td></tr>`).join("");
 $("#apps").innerHTML=APPS.map(a=>`<article class="app">${PIC[a[6]]}<div><div class="hd"><h3>${a[1]}</h3><span class="mut">${a[2]}</span></div><dl><dt>Cách dùng</dt><dd>${a[8]}</dd><dt>Phím mở</dt><dd>${a[7]}</dd><dt>Nổi bật</dt><dd>${a[9]}</dd><dt>Hạn chế so với nhu cầu</dt><dd>${a[10]}</dd><dt>FURU nên học</dt><dd><b>${a[11]}</b></dd><dt>Giá</dt><dd>${a[5]}</dd></dl></div></article>`).join("");
 $("#mh").innerHTML=`<tr><th>Chức năng</th><th class="me">FURU</th>${APPS.map(a=>`<th>${a[0]}</th>`).join("")}</tr>`;
-$("#mb").innerHTML=F.map(([t,c])=>`<tr><th scope="row">${t}</th>${[...c].map((x,i)=>`<td class="${i?"":"me "}${x}">${x==="y"?"Có":x==="p"?"Một phần":i?"–":"Chưa có"}</td>`).join("")}</tr>`).join("");
-let fl="Tất cả";function ups(){$("#flt").innerHTML=["Tất cả","Nên","Cân nhắc","Không nên"].map(x=>`<button aria-pressed="${x===fl}" data-f="${x}">${x} (${x==="Tất cả"?U.length:U.filter(u=>u[1]===x).length})</button>`).join("");$("#ub").innerHTML=U.filter(u=>fl==="Tất cả"||u[1]===fl).map(u=>`<tr><td><b>${u[0]}</b></td><td class="${u[1]==="Nên"?"y":u[1]==="Cân nhắc"?"p":"n"}">${u[1]}</td><td>${u[2]}</td><td>${u[3]}</td><td>${u[4]}</td><td>${u[5]}</td></tr>`).join("")}
+$("#mb").innerHTML=F.map(([t,c,note])=>`<tr><th scope="row">${t}</th>${[...c].map((x,i)=>`<td class="${i?"":"me "}${x}">${x==="y"?"Có":x==="p"?"Một phần":i?"–":"Chưa có"}${!i&&note?`<br><small class="mut" style="font-weight:400">${note}</small>`:""}</td>`).join("")}</tr>`).join("");
+$("#chg").innerHTML=CHG.map(c=>`<tr><td><b>${c[0]}</b></td><td class="n">${c[1]}</td><td class="${c[2]==="Có"?"y":"p"}">${c[2]}</td><td>${c[3]}</td></tr>`).join("");
+const ST={"Đã làm":"done","Nên":"y","Cân nhắc":"p","Không nên":"n"};
+let fl="Tất cả";function ups(){$("#flt").innerHTML=["Tất cả","Đã làm","Nên","Cân nhắc","Không nên"].map(x=>`<button aria-pressed="${x===fl}" data-f="${x}">${x} (${x==="Tất cả"?U.length:U.filter(u=>u[1]===x).length})</button>`).join("");$("#ub").innerHTML=U.filter(u=>fl==="Tất cả"||u[1]===fl).map(u=>`<tr><td><b>${u[0]}</b></td><td class="${ST[u[1]]}">${u[1]}</td><td>${u[2]}</td><td>${u[3]}</td><td>${u[4]}</td><td>${u[5]}</td></tr>`).join("")}
 $("#flt").onclick=e=>{if(e.target.dataset.f){fl=e.target.dataset.f;ups();$(`[data-f="${fl}"]`).focus()}};ups();
 $("#src").innerHTML=SRC.map(([t,u])=>`<li><a href="${u}" target="_blank" rel="noopener">${t}</a></li>`).join("");
 // Bản phác họa launcher có tìm kiếm
