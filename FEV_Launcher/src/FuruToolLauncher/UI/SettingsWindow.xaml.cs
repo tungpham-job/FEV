@@ -130,7 +130,7 @@ public partial class SettingsWindow : Window
 
     private AboutPage CreateAboutPage()
     {
-        var page = new AboutPage(_state);
+        var page = new AboutPage(_state, _registerHotkey);
         page.Updated += text => ReopenRequested?.Invoke(text);
         return page;
     }

@@ -3,13 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel Margin="20,18,0,0">
         <StackPanel DockPanel.Dock="Top" Margin="0,0,20,0">
-            <DockPanel Margin="0,0,0,14">
-                <StackPanel x:Name="TransferButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="Nhập…" Click="OnImport" ToolTip="Thay toàn bộ thiết lập ở trang Cá nhân và Giao diện bằng nội dung của file" />
-                    <Button Content="Xuất…" Click="OnExport" Margin="8,0,0,0" ToolTip="Lưu toàn bộ thiết lập ở trang Cá nhân và Giao diện ra file" />
-                </StackPanel>
-                <TextBlock Text="Thiết lập Cá nhân" Style="{DynamicResource Title}" Margin="0" VerticalAlignment="Center" />
-            </DockPanel>
+            <TextBlock Text="Thiết lập Cá nhân" Style="{DynamicResource Title}" />
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition />

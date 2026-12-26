@@ -7,19 +7,22 @@ using FuruToolLauncher.Core;
 
 namespace FuruToolLauncher.UI;
 
-/// <summary>Trang Giới thiệu: đăng nhập admin ở trên, thông tin phiên bản sát cạnh dưới.</summary>
+/// <summary>Trang Giới thiệu: thông tin phiên bản ở đầu trang, đăng nhập admin ở giữa, sao lưu thiết lập ở cuối trang.</summary>
 public partial class AboutPage : UserControl
 {
     private readonly LauncherState _state;
+    private readonly Func<Hotkey, bool> _registerHotkey;
     private bool _setup;
     private bool _busy;
 
     /// <summary>Đã cập nhật xong; cần mở lại cửa sổ Thiết lập và hiện thông báo này.</summary>
     public event Action<string>? Updated;
 
-    public AboutPage(LauncherState state)
+    /// <param name="registerHotkey">Đổi phím mở launcher khi nhập thiết lập; trả về false nếu phím đã bị chiếm.</param>
+    public AboutPage(LauncherState state, Func<Hotkey, bool> registerHotkey)
     {
         _state = state;
+        _registerHotkey = registerHotkey;
         InitializeComponent();
         Logo.Source = BitmapFrame.Create(new Uri("pack://application:,,,/FuruToolLauncher;component/Assets/app.ico"))
             .Decoder.Frames.MaxBy(f => f.PixelWidth);
@@ -200,6 +203,98 @@ public partial class AboutPage : UserControl
     }
 
     public void ShowUpdateResult(string text) => UpdateText.Text = text;
+
+    #region Sao lưu thiết lập
+
+    private static string Documents => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+
+    private void OnExport(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Xuất thiết lập",
+            FileName = SettingsTransfer.DefaultFileName(Environment.MachineName, DateTime.Now),
+            Filter = "Thiết lập FURU Tool Launcher (*.json)|*.json",
+            DefaultExt = ".json",
+            InitialDirectory = Documents,
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true) Export(dialog.FileName);
+    }
+
+    /// <summary>Ghi toàn bộ thiết lập ở trang Cá nhân và Giao diện ra file. Luôn là thiết lập riêng của người đang dùng, kể cả khi đăng nhập admin.</summary>
+    public bool Export(string path)
+    {
+        // Thay đổi giao diện đang chờ ghi cũng phải có trong file
+        _state.FlushSave();
+        if (!Dialogs.Run(this, () => SettingsTransfer.ExportTo(_state.Settings, path))) return false;
+        BackupText.Text = $"Đã xuất thiết lập ra {path}";
+        return true;
+    }
+
+    private void OnImport(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Nhập thiết lập",
+            Filter = "Thiết lập FURU Tool Launcher (*.json)|*.json",
+            InitialDirectory = Documents,
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true) Import(dialog.FileName, ask: true);
+    }
+
+    /// <summary>Thay toàn bộ thiết lập ở trang Cá nhân và Giao diện bằng nội dung của file. Trả về true nếu đã nhập.</summary>
+    public bool Import(string path, bool ask)
+    {
+        UserSettings settings = _state.Settings;
+        Window owner = Window.GetWindow(this)!;
+        ImportedSettings imported;
+        try
+        {
+            imported = SettingsTransfer.ReadFile(settings, path);
+        }
+        catch (UserException ex)
+        {
+            ConfirmDialog.ShowMessage(owner, "Không nhập được", $"{ex.Message} Thiết lập hiện tại chưa thay đổi.");
+            return false;
+        }
+        UserSettings s = imported.Settings;
+        string body = $"Toàn bộ thiết lập ở trang Cá nhân và Giao diện sẽ được thay bằng nội dung của file:\n{path}\n\n"
+            + $"•  Phím tắt mở launcher: {s.Hotkey}\n"
+            + $"•  Tab yêu thích: {s.Favorites.Groups.Count} nhóm, {s.Favorites.Items.Count()} tool\n"
+            + $"•  Phím tắt riêng: {s.ToolKeys.Count} tool\n"
+            + $"•  Giao diện: {(s.Appearance is null ? "mặc định của công ty" : "tự chỉnh")}";
+        if (imported.MissingPaths.Count > 0) body += "\n\nChưa có trên máy này, vẫn được nhập:\n" + string.Join("\n", imported.MissingPaths);
+        body += "\n\nThiết lập hiện tại được giữ lại trong một file sao lưu.";
+        if (ask && !ConfirmDialog.Ask(owner, "Nhập thiết lập?", body, "Nhập")) return false;
+
+        _state.FlushSave();
+        Hotkey oldHotkey = settings.Hotkey;
+        (string backup, bool saved) result;
+        try
+        {
+            result = SettingsTransfer.Apply(settings, imported, System.IO.Path.GetDirectoryName(settings.IconFolder)!);
+        }
+        catch (UserException ex)
+        {
+            ConfirmDialog.ShowMessage(owner, "Không nhập được", ex.Message);
+            return false;
+        }
+        string note = "";
+        if (settings.Hotkey != oldHotkey && !_registerHotkey(settings.Hotkey))
+        {
+            note = $"\n\nPhím tắt {settings.Hotkey} đang bị ứng dụng khác dùng nên vẫn giữ {oldHotkey}.";
+            settings.Hotkey = oldHotkey;
+            result.saved = settings.Save();
+        }
+        _state.NotifyChanged();
+        if (!result.saved) note += "\n\nKhông lưu được thiết lập. Thay đổi chỉ có hiệu lực đến khi thoát launcher.";
+        BackupText.Text = "Đã nhập thiết lập.";
+        if (ask) ConfirmDialog.ShowMessage(owner, "Đã nhập thiết lập",
+            $"Muốn quay lại thiết lập cũ, bấm Nhập… rồi chọn file sao lưu:\n{result.backup}{note}");
+        return true;
+    }
+
+    #endregion
 
     private static string Describe(UpdateCheck result) =>
         !result.SourceReachable ? "Không kết nối được thư mục nguồn nên chưa kiểm tra được."

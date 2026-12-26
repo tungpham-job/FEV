@@ -574,7 +574,9 @@ internal static class AdminTests
         window.UpdateLayout();
         double Bottom(FrameworkElement e) => e.TranslatePoint(new Point(0, e.ActualHeight), window).Y;
         double logout = Bottom(Find<Button>(window, "LogoutButton"));
-        Check("bottom edges line up", Math.Abs(logout - Bottom(Find<Button>(aboutPage, "UpdateButton"))) < 0.6 && Math.Abs(logout - Bottom(Find<Image>(aboutPage, "Logo"))) < 0.6);
+        // Nút ở cuối trang Giới thiệu là Xuất…, ngang với nút Đăng xuất; Check for Update và logo nằm ở đầu trang
+        Check("bottom edges line up", Math.Abs(logout - Bottom(Find<Button>(aboutPage, "ExportButton"))) < 0.6 && Math.Abs(Bottom(Find<Button>(aboutPage, "UpdateButton")) - Bottom(Find<Image>(aboutPage, "Logo"))) < 0.6
+            && Find<Button>(aboutPage, "ImportButton").IsVisible);
         var updateButton = Find<Button>(aboutPage, "UpdateButton");
         double gap = aboutPage.ActualWidth - updateButton.TranslatePoint(new Point(updateButton.ActualWidth, 0), aboutPage).X;
         Check("update button sits at the right margin", Math.Abs(gap - 20) < 0.6);

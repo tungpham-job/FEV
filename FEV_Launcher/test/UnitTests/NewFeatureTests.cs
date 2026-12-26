@@ -228,12 +228,34 @@ internal static partial class Program
         Check("tool rows show their key", Texts(page).Any(t => t.StartsWith("Ctrl+Alt+D  ·  Tool công ty")));
         Check("clear keys is on while there are keys", clear.IsEnabled && clear.Visibility == Visibility.Visible);
 
+        Check("personal page has no export or import buttons", !Texts(page).Contains("Xuất…") && !Texts(page).Contains("Nhập…"));
+
+        // Xuất, nhập nằm ở cuối trang Giới thiệu
+        window.Navigate(SettingsPage.About);
+        var about = (AboutPage)window.CurrentPage!;
+        Save(window, Path.Combine(output, "about-backup.png"));
+        static double Top(FrameworkElement e, FrameworkElement root) => e.TranslatePoint(new Point(0, 0), root).Y;
+        var updateButton = (Button)about.FindName("UpdateButton");
+        var login = (FrameworkElement)about.FindName("Heading");
+        var export = (Button)about.FindName("ExportButton");
+        Check("about page: version on top, login in the middle, backup at the bottom",
+            Top(updateButton, about) < Top(login, about) && Top(login, about) < Top(export, about) && Texts(about).Contains("Xuất/Nhập toàn bộ thiết lập ở trang Cá nhân và Giao diện"));
+        double gapAbove = Top(login, about) - (Top(updateButton, about) + updateButton.ActualHeight);
+        var form = (FrameworkElement)login.Parent;
+        double gapBelow = Top((FrameworkElement)about.FindName("BackupArea"), about) - (Top(form, about) + form.ActualHeight);
+        Check($"login sits between the two parts ({gapAbove:0} above, {gapBelow:0} below)", gapAbove > 20 && gapBelow > 20);
+
         string file = Path.Combine(work, "export", "mine.json");
-        Check("export from the page", page.Export(file) && File.Exists(file));
+        Check("export from the about page", about.Export(file) && File.Exists(file) && ((TextBlock)about.FindName("BackupText")).Text.Contains(file));
+        window.Navigate(SettingsPage.Personal);
+        page = (PersonalPage)window.CurrentPage!;
+        clear = (Button)page.FindName("ClearKeysButton");
         page.ClearKeys(ask: false);
         Check("clear keys removes them all, tools stay", settings.ToolKeys.Count == 0 && settings.Favorites.Items.Count() == 2 && !clear.IsEnabled);
         settings.Favorites.Remove("t1");
-        Check("import from the page brings them back", page.Import(file, ask: false) && settings.ToolKeys.Count == 2 && settings.Favorites.Find("t1") is not null);
+        window.Navigate(SettingsPage.About);
+        about = (AboutPage)window.CurrentPage!;
+        Check("import from the about page brings them back", about.Import(file, ask: false) && settings.ToolKeys.Count == 2 && settings.Favorites.Find("t1") is not null);
 
         // Bỏ ghim thì phím tắt riêng mất theo
         settings.Favorites.Toggle("t9");

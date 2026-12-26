@@ -47,7 +47,7 @@ public partial class PersonalPage : UserControl, IRefreshable
         TabBox.SelectedValue = tabs.Any(t => t.Id == Settings.DefaultTabId) ? Settings.DefaultTabId : catalog?.Tabs[0].Id;
         TabBox.IsEnabled = catalog is not null;
 
-        GroupButtons.Visibility = TransferButtons.Visibility = ClearKeysButton.Visibility = _state.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
+        GroupButtons.Visibility = ClearKeysButton.Visibility = _state.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
         ClearKeysButton.IsEnabled = Settings.ToolKeys.Keys.Any(id => _state.ToolKeyOf(id) is not null);
         DefaultGroupHint.Visibility = _state.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
         if (_state.Session is { } session)
@@ -188,96 +188,6 @@ public partial class PersonalPage : UserControl, IRefreshable
             "Xóa phím tắt", danger: true)) return;
         Settings.ToolKeys.Clear();
         SaveFavorites();
-    }
-
-    private static string Documents => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-
-    private void OnExport(object sender, RoutedEventArgs e)
-    {
-        var dialog = new Microsoft.Win32.SaveFileDialog
-        {
-            Title = "Xuất thiết lập",
-            FileName = SettingsTransfer.DefaultFileName(Environment.MachineName, DateTime.Now),
-            Filter = "Thiết lập FURU Tool Launcher (*.json)|*.json",
-            DefaultExt = ".json",
-            InitialDirectory = Documents,
-        };
-        if (dialog.ShowDialog(Window.GetWindow(this)) == true) Export(dialog.FileName);
-    }
-
-    /// <summary>Ghi toàn bộ thiết lập ở trang Cá nhân và Giao diện ra file.</summary>
-    public bool Export(string path)
-    {
-        // Thay đổi giao diện đang chờ ghi cũng phải có trong file
-        _state.FlushSave();
-        if (!Dialogs.Run(this, () => SettingsTransfer.ExportTo(Settings, path))) return false;
-        SaveMessage.Text = $"Đã xuất thiết lập ra {path}";
-        SaveMessage.Foreground = Normal;
-        return true;
-    }
-
-    private void OnImport(object sender, RoutedEventArgs e)
-    {
-        var dialog = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "Nhập thiết lập",
-            Filter = "Thiết lập FURU Tool Launcher (*.json)|*.json",
-            InitialDirectory = Documents,
-        };
-        if (dialog.ShowDialog(Window.GetWindow(this)) == true) Import(dialog.FileName, ask: true);
-    }
-
-    /// <summary>Thay toàn bộ thiết lập ở trang Cá nhân và Giao diện bằng nội dung của file. Trả về true nếu đã nhập.</summary>
-    public bool Import(string path, bool ask)
-    {
-        Window owner = Window.GetWindow(this)!;
-        ImportedSettings imported;
-        try
-        {
-            imported = SettingsTransfer.ReadFile(Settings, path);
-        }
-        catch (UserException ex)
-        {
-            ConfirmDialog.ShowMessage(owner, "Không nhập được", $"{ex.Message} Thiết lập hiện tại chưa thay đổi.");
-            return false;
-        }
-        UserSettings s = imported.Settings;
-        string body = $"Toàn bộ thiết lập ở trang Cá nhân và Giao diện sẽ được thay bằng nội dung của file:\n{path}\n\n"
-            + $"•  Phím tắt mở launcher: {s.Hotkey}\n"
-            + $"•  Tab yêu thích: {s.Favorites.Groups.Count} nhóm, {s.Favorites.Items.Count()} tool\n"
-            + $"•  Phím tắt riêng: {s.ToolKeys.Count} tool\n"
-            + $"•  Giao diện: {(s.Appearance is null ? "mặc định của công ty" : "tự chỉnh")}";
-        if (imported.MissingPaths.Count > 0) body += "\n\nChưa có trên máy này, vẫn được nhập:\n" + string.Join("\n", imported.MissingPaths);
-        body += "\n\nThiết lập hiện tại được giữ lại trong một file sao lưu.";
-        if (ask && !ConfirmDialog.Ask(owner, "Nhập thiết lập?", body, "Nhập")) return false;
-
-        _state.FlushSave();
-        Hotkey oldHotkey = Settings.Hotkey;
-        (string backup, bool saved) result;
-        try
-        {
-            result = SettingsTransfer.Apply(Settings, imported, Path.GetDirectoryName(Settings.IconFolder)!);
-        }
-        catch (UserException ex)
-        {
-            ConfirmDialog.ShowMessage(owner, "Không nhập được", ex.Message);
-            return false;
-        }
-        string note = "";
-        if (Settings.Hotkey != oldHotkey && !_registerHotkey(Settings.Hotkey))
-        {
-            note = $"\n\nPhím tắt {Settings.Hotkey} đang bị ứng dụng khác dùng nên vẫn giữ {oldHotkey}.";
-            Settings.Hotkey = oldHotkey;
-            result.saved = Settings.Save();
-        }
-        HotkeyBox.Text = Settings.Hotkey.ToString();
-        ShowHotkeyMessage(HotkeyHint, Normal);
-        _groupId = Favorites.Groups[0].Id;
-        _state.NotifyChanged();
-        if (!result.saved) note += "\n\nKhông lưu được thiết lập. Thay đổi chỉ có hiệu lực đến khi thoát launcher.";
-        if (ask) ConfirmDialog.ShowMessage(owner, "Đã nhập thiết lập",
-            $"Muốn quay lại thiết lập cũ, bấm Nhập… rồi chọn file sao lưu:\n{result.backup}{note}");
-        return true;
     }
 
     #endregion

@@ -72,7 +72,8 @@ Thiết lập cá nhân nằm ngoài thư mục đồng bộ để không bị g
 | Chọn tab mặc định khi mở | ✓ | ✓ |
 | Đổi phím tắt | ✓ | ✓ |
 | Ghim tool yêu thích, chia nhóm, thêm tool từ máy của mình | ✓ | ✓ |
-| Đặt phím tắt riêng cho tool trong tab ★, xuất và nhập thiết lập cá nhân (từ 1.22.0) | ✓ | ✓ (khi chưa đăng nhập) |
+| Đặt phím tắt riêng cho tool trong tab ★ (từ 1.22.0) | ✓ | ✓ (khi chưa đăng nhập) |
+| Xuất và nhập thiết lập cá nhân (từ 1.22.0; ở trang Giới thiệu từ 1.22.2) | ✓ | ✓ |
 | Chỉnh nhóm mặc định của tab ★ | | ✓ |
 | Thêm, sửa, xóa, sắp xếp tool | | ✓ |
 | Thêm, đổi tên, sắp xếp tab **[Giả định]** | | ✓ |
@@ -173,9 +174,10 @@ Phạm vi áp dụng:
 
 ### 5.4.1 Tab Giới thiệu
 - Luôn hiện trong cửa sổ thiết lập, là tab cuối cùng.
-- Phần trên: đăng nhập admin. Khi đã đăng nhập thì ẩn phần này; nút **Đăng xuất** nằm ở góc dưới bên trái cửa sổ Thiết lập. Đây là nơi duy nhất để đăng nhập; menu icon khay không có mục đăng nhập.
-- Cùng hàng với thông tin ứng dụng, sát lề phải, có nút **Check for Update**: so phiên bản launcher và danh sách tool với thư mục nguồn, không có gì mới thì hiện "Bạn đang dùng phiên bản mới nhất". Nút này so từng file, nên phát hiện cả file bị thiếu hoặc thừa trên máy. Có khác biệt thì hiện popup hỏi có cập nhật không, không liệt kê file: **Đồng ý** thì sao chép, xong rồi đóng và mở lại cửa sổ Thiết lập với thông báo "Bạn đã cập nhật lên phiên bản mới nhất"; **Hủy** thì đóng popup. Chạy xong mà máy vẫn chưa có bản mới thì báo rõ. Nút này, logo và nút Đăng xuất có cạnh dưới ngang nhau.
-- Sát cạnh dưới cửa sổ: tên ứng dụng, `Version` và `Build` (ngày build), ví dụ:
+- Bố cục từ 1.22.2, từ trên xuống: thông tin ứng dụng và nút **Check for Update** ở đầu trang; phần đăng nhập admin nằm giữa phần đầu và phần cuối; **Sao lưu thiết lập** (mục 5.6.0) ở cuối trang, không đặt trong khung. Trước 1.22.2, phần đăng nhập ở trên và thông tin ứng dụng sát cạnh dưới.
+- Phần giữa: đăng nhập admin. Khi đã đăng nhập thì ẩn phần này; nút **Đăng xuất** nằm ở góc dưới bên trái cửa sổ Thiết lập, cạnh dưới ngang với nút **Xuất…**. Đây là nơi duy nhất để đăng nhập; menu icon khay không có mục đăng nhập.
+- Cùng hàng với thông tin ứng dụng, sát lề phải, có nút **Check for Update**: so phiên bản launcher và danh sách tool với thư mục nguồn, không có gì mới thì hiện "Bạn đang dùng phiên bản mới nhất". Nút này so từng file, nên phát hiện cả file bị thiếu hoặc thừa trên máy. Có khác biệt thì hiện popup hỏi có cập nhật không, không liệt kê file: **Đồng ý** thì sao chép, xong rồi đóng và mở lại cửa sổ Thiết lập với thông báo "Bạn đã cập nhật lên phiên bản mới nhất"; **Hủy** thì đóng popup. Chạy xong mà máy vẫn chưa có bản mới thì báo rõ. Nút này và logo có cạnh dưới ngang nhau.
+- Thông tin ứng dụng: tên ứng dụng, `Version` và `Build` (ngày build), ví dụ:
 
 ```
 FURU Tool Launcher
@@ -207,7 +209,7 @@ Build 2026/12/25
 - Tool bị admin xóa thì tự biến mất khỏi tab ★.
 
 ### 5.6.0 Xuất, nhập thiết lập (từ 1.22.0)
-- Hai nút **Nhập…** và **Xuất…** ở đầu trang Thiết lập Cá nhân (tiêu đề trang là "Thiết lập Cá nhân"); không hiện khi đang đăng nhập admin.
+- Từ 1.22.2, hai nút **Nhập…** và **Xuất…** nằm ở mục **Sao lưu thiết lập** cuối trang Giới thiệu, kèm ghi chú "Xuất/Nhập toàn bộ thiết lập ở trang Cá nhân và Giao diện". Trang Cá nhân (tiêu đề "Thiết lập Cá nhân") không còn hai nút này. Khi đang đăng nhập admin hai nút vẫn hiện, và chỉ xuất, nhập thiết lập riêng của tài khoản đang dùng; giao diện mặc định của công ty không nằm trong file.
 - **Xuất…** lưu toàn bộ thiết lập ở trang Cá nhân và Giao diện vào một file `.json` (mặc định `FuruToolLauncher_<tên máy>_yyyyMMdd.json` trong Documents, ví dụ `FuruToolLauncher_F00328_20261226.json`, để biết thiết lập lấy từ máy nào; từ 1.22.1): tab mặc định, phím mở launcher, các nhóm và tool yêu thích kèm icon của tool cá nhân, phím tắt riêng, giao diện và hai hiệu ứng. Không có thư mục ứng dụng, thư mục nguồn và danh sách gần đây, vì các mục đó gắn với từng máy.
 - **Nhập…** hỏi lại một lần, tóm tắt nội dung file và liệt kê tool cá nhân chưa có trên máy này (vẫn được nhập), rồi thay toàn bộ. Trước khi thay, thiết lập hiện tại được lưu thành `thiet-lap-truoc-khi-nhap.json` cạnh `user.json`; muốn quay lại thì nhập file đó. File không phải file thiết lập hoặc xuất từ launcher mới hơn thì báo lỗi và không đổi gì. Phím mở launcher trong file đang bị ứng dụng khác chiếm thì giữ phím cũ.
 
