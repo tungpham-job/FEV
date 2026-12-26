@@ -1,22 +1,9 @@
 <UserControl x:Class="FuruToolLauncher.UI.AboutPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Thông tin phiên bản ở đầu trang, đăng nhập admin ở giữa, sao lưu thiết lập ở cuối trang.
-         Lề dưới 22 bằng tổng lề dưới của nút Đăng xuất ở SettingsWindow, để các cạnh dưới ngang nhau -->
+    <!-- Thông tin ứng dụng ở giữa trang, sao lưu thiết lập ở cuối trang. Đăng nhập admin nằm ở nút góc dưới bên trái cửa sổ.
+         Lề dưới 22 bằng tổng lề dưới của nút Đăng nhập ở SettingsWindow, để các cạnh dưới ngang nhau -->
     <DockPanel Margin="20,18,20,22">
-        <StackPanel DockPanel.Dock="Top">
-            <DockPanel x:Name="InfoRow" LastChildFill="False">
-                <Image x:Name="Logo" Width="48" Height="48" Margin="0,0,14,0" VerticalAlignment="Bottom" />
-                <!-- Bù khoảng trống dưới chân chữ -->
-                <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,-4">
-                    <TextBlock Text="FURU Tool Launcher" FontSize="16" FontWeight="SemiBold" />
-                    <TextBlock x:Name="VersionText" LineHeight="18" LineStackingStrategy="BlockLineHeight" />
-                </StackPanel>
-                <Button x:Name="UpdateButton" Content="Check for Update" MinWidth="150" DockPanel.Dock="Right" VerticalAlignment="Bottom" Click="OnCheckUpdate" />
-            </DockPanel>
-            <TextBlock x:Name="UpdateText" Style="{DynamicResource Hint}" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite" />
-        </StackPanel>
-
         <StackPanel x:Name="BackupArea" DockPanel.Dock="Bottom" Margin="0,18,0,0">
             <TextBlock Text="Sao lưu thiết lập" FontWeight="SemiBold" Margin="0,0,0,6" />
             <DockPanel>
@@ -31,21 +18,19 @@
             </DockPanel>
         </StackPanel>
 
-        <!-- Nằm giữa phần đầu và phần cuối trang; màn hình thấp thì cuộn -->
-        <ScrollViewer x:Name="LoginArea" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,24,0,0">
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock x:Name="Heading" Text="Đăng nhập Admin" Style="{DynamicResource Title}" />
-                <TextBlock x:Name="StatusText" TextWrapping="Wrap" Margin="0,0,0,12" />
-                <StackPanel x:Name="PasswordForm">
-                    <Label x:Name="PasswordLabel" Content="Mật khẩu" Target="{Binding ElementName=Password}" Padding="0,0,0,5" FontWeight="SemiBold" />
-                    <PasswordBox x:Name="Password" Width="260" HorizontalAlignment="Left" KeyDown="OnPasswordKeyDown" />
-                    <StackPanel x:Name="RepeatForm">
-                        <Label Content="Nhập lại mật khẩu" Target="{Binding ElementName=Repeat}" Padding="0,10,0,5" FontWeight="SemiBold" />
-                        <PasswordBox x:Name="Repeat" Width="260" HorizontalAlignment="Left" KeyDown="OnPasswordKeyDown" />
-                    </StackPanel>
-                    <Button x:Name="SubmitButton" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnSubmit" />
+        <!-- Nằm giữa phần trống phía trên mục Sao lưu; màn hình thấp thì cuộn -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel x:Name="InfoArea" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Image x:Name="Logo" Width="80" Height="80" HorizontalAlignment="Center" Margin="0,0,0,16" />
+                <TextBlock Text="FURU Tool Launcher" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                <TextBlock x:Name="VersionText" HorizontalAlignment="Center" />
+                <TextBlock x:Name="BuildText" HorizontalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,2,0,0" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+                    <Button x:Name="ManualButton" Content="Mở hướng dẫn sử dụng" MinWidth="190" Click="OnOpenManual" />
+                    <Button x:Name="UpdateButton" Content="Check for Update" MinWidth="190" Margin="12,0,0,0" Click="OnCheckUpdate" />
                 </StackPanel>
-                <TextBlock x:Name="ErrorText" Style="{DynamicResource Error}" AutomationProperties.LiveSetting="Assertive" />
+                <TextBlock x:Name="UpdateText" Style="{DynamicResource Hint}" Margin="0,12,0,0" MaxWidth="440" TextAlignment="Center" HorizontalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

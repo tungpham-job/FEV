@@ -235,15 +235,17 @@ internal static partial class Program
         var about = (AboutPage)window.CurrentPage!;
         Save(window, Path.Combine(output, "about-backup.png"));
         static double Top(FrameworkElement e, FrameworkElement root) => e.TranslatePoint(new Point(0, 0), root).Y;
-        var updateButton = (Button)about.FindName("UpdateButton");
-        var login = (FrameworkElement)about.FindName("Heading");
+        var info = (FrameworkElement)about.FindName("InfoArea");
         var export = (Button)about.FindName("ExportButton");
-        Check("about page: version on top, login in the middle, backup at the bottom",
-            Top(updateButton, about) < Top(login, about) && Top(login, about) < Top(export, about) && Texts(about).Contains("Xuất/Nhập toàn bộ thiết lập ở trang Cá nhân và Giao diện"));
-        double gapAbove = Top(login, about) - (Top(updateButton, about) + updateButton.ActualHeight);
-        var form = (FrameworkElement)login.Parent;
-        double gapBelow = Top((FrameworkElement)about.FindName("BackupArea"), about) - (Top(form, about) + form.ActualHeight);
-        Check($"login sits between the two parts ({gapAbove:0} above, {gapBelow:0} below)", gapAbove > 20 && gapBelow > 20);
+        Check("about page: info in the middle, backup at the bottom, login is a button",
+            Top(info, about) < Top(export, about) && Texts(about).Contains("Xuất/Nhập toàn bộ thiết lập ở trang Cá nhân và Giao diện")
+            && Texts(about).Contains("Mở hướng dẫn sử dụng") && !Texts(about).Contains("Đăng nhập Admin")
+            && (string)((Button)window.FindName("AccountButton")).Content == "Đăng nhập");
+        Check("manual path is in the launcher folder", about.ManualPath == Path.Combine(state.Store.AppFolder, "FuruToolLauncher", "Manual.html"));
+        var login = new LoginDialog(state) { Owner = window, ShowActivated = false, Opacity = 0 };
+        Save(login, Path.Combine(output, "login.png"));
+        Check("login popup has the password box and Xác nhận, Hủy", Texts(login).Contains("Đăng nhập Admin") && Texts(login).Contains("Xác nhận") && Texts(login).Contains("Hủy"));
+        login.Close();
 
         string file = Path.Combine(work, "export", "mine.json");
         Check("export from the about page", about.Export(file) && File.Exists(file) && ((TextBlock)about.FindName("BackupText")).Text.Contains(file));

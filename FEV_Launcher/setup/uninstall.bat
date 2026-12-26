@@ -58,7 +58,7 @@ call :desktop_shortcut || set "NOTE= The shortcut on the desktop could not be de
 echo [3/3] Deleting the launcher from %TARGET%
 set "REASON=The launcher files could not be deleted from %TARGET%"
 rem Only files that belong to the launcher; anything else in the folder stays
-for %%F in (FuruToolLauncher.exe FuruToolLauncher.exe.old~ FuruToolLauncher.exe.tmp~ catalog.json) do call :delete "%TARGET%\%%F" || goto :failed
+for %%F in (FuruToolLauncher.exe FuruToolLauncher.exe.old~ FuruToolLauncher.exe.tmp~ catalog.json Manual.html) do call :delete "%TARGET%\%%F" || goto :failed
 if exist "%TARGET%\icons\" rmdir /s /q "%TARGET%\icons"
 if exist "%TARGET%\icons\" goto :failed
 if exist "%TARGET%\" rmdir "%TARGET%" 2>nul

@@ -72,6 +72,8 @@ copy /b /y "%SOURCE%" "%EXE%" >nul || goto :failed
 rem /d keeps a newer list of tools that this PC already received from the source folder
 set "REASON=catalog.json could not be copied to %TARGET%"
 xcopy "%CATALOG%" "%TARGET%\" /d /y /r /q >nul || goto :failed
+rem The user manual is optional here: Check for Update also brings it from the source folder
+if exist "%~dp0Manual.html" xcopy "%~dp0Manual.html" "%TARGET%\" /d /y /r /q >nul
 
 echo [3/5] Creating the shortcuts
 set "REASON=The shortcuts could not be created."

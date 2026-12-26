@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -565,7 +565,7 @@ internal static class AdminTests
         state.NotifyChanged();
         Check("page returns to a real tab", tabList.SelectedIndex == 0 && Rows() > 0);
         window.Navigate(SettingsPage.About);
-        Check("about page hides the login part for admins", Find<ScrollViewer>((FrameworkElement)window.CurrentPage!, "LoginArea").Visibility == Visibility.Collapsed);
+        Check("account button reads Đăng xuất for admins", (string)Find<Button>(window, "AccountButton").Content == "Đăng xuất");
         var aboutPage = (AboutPage)window.CurrentPage!;
         // Bỏ các file thử còn lại trên máy này, để không có gì khác nguồn và không hiện hộp hỏi cập nhật
         FolderMirror.Run(FolderMirror.Compare(source, app));
@@ -573,13 +573,15 @@ internal static class AdminTests
         Check("check for update: up to date", Find<TextBlock>(aboutPage, "UpdateText").Text == "Bạn đang dùng phiên bản mới nhất" && Find<Button>(aboutPage, "UpdateButton").IsEnabled);
         window.UpdateLayout();
         double Bottom(FrameworkElement e) => e.TranslatePoint(new Point(0, e.ActualHeight), window).Y;
-        double logout = Bottom(Find<Button>(window, "LogoutButton"));
-        // Nút ở cuối trang Giới thiệu là Xuất…, ngang với nút Đăng xuất; Check for Update và logo nằm ở đầu trang
-        Check("bottom edges line up", Math.Abs(logout - Bottom(Find<Button>(aboutPage, "ExportButton"))) < 0.6 && Math.Abs(Bottom(Find<Button>(aboutPage, "UpdateButton")) - Bottom(Find<Image>(aboutPage, "Logo"))) < 0.6
-            && Find<Button>(aboutPage, "ImportButton").IsVisible);
-        var updateButton = Find<Button>(aboutPage, "UpdateButton");
-        double gap = aboutPage.ActualWidth - updateButton.TranslatePoint(new Point(updateButton.ActualWidth, 0), aboutPage).X;
-        Check("update button sits at the right margin", Math.Abs(gap - 20) < 0.6);
+        double logout = Bottom(Find<Button>(window, "AccountButton"));
+        // Nút ở cuối trang Giới thiệu là Xuất…, ngang với nút Đăng xuất; thông tin ứng dụng ở giữa trang
+        Check("bottom edges line up", Math.Abs(logout - Bottom(Find<Button>(aboutPage, "ExportButton"))) < 0.6 && Find<Button>(aboutPage, "ImportButton").IsVisible);
+        var infoArea = Find<StackPanel>(aboutPage, "InfoArea");
+        double CenterX(FrameworkElement e) => e.TranslatePoint(new Point(e.ActualWidth / 2, 0), aboutPage).X;
+        double infoTop = infoArea.TranslatePoint(new Point(0, 0), aboutPage).Y, backupTop = Find<StackPanel>(aboutPage, "BackupArea").TranslatePoint(new Point(0, 0), aboutPage).Y;
+        double above = infoTop - 18, below = backupTop - 18 - (infoTop + infoArea.ActualHeight);
+        Check($"about infoArea is centred ({above:0} above, {below:0} below)", Math.Abs(CenterX(infoArea) - aboutPage.ActualWidth / 2) < 1 && Math.Abs(CenterX(Find<Image>(aboutPage, "Logo")) - aboutPage.ActualWidth / 2) < 1
+            && Math.Abs(above - below) < 2 && Find<Button>(aboutPage, "ManualButton").IsVisible);
         Program.Save(window, Path.Combine(output, "aboutadmin.png"));
         window.Show();
         window.Navigate(SettingsPage.System);
@@ -622,8 +624,8 @@ internal static class AdminTests
         Program.Save(ConfirmDialog.CreateMessage("Không tìm thấy file", "Tool chưa có trên máy này. Hãy cập nhật để lấy file từ thư mục nguồn."), Path.Combine(output, "message.png"));
 
         window.Navigate(SettingsPage.About);
-        Click(Find<Button>(window, "LogoutButton"));
-        Check("login part is back after logout", window.CurrentPage is AboutPage about && Find<ScrollViewer>(about, "LoginArea").Visibility == Visibility.Visible);
+        Click(Find<Button>(window, "AccountButton"));
+        Check("logout turns the button back into Đăng nhập", window.CurrentPage is AboutPage && (string)Find<Button>(window, "AccountButton").Content == "Đăng nhập");
         Check("logout hides the admin pages", nav.Items.Count == 3 && !state.IsAdmin && state.Look.FontSize == 18);
         Check("folder without a catalog is refused", ErrorOf(() => state.ChangeAppFolder(root)) is not null && state.Store.AppFolder == app);
 
@@ -668,26 +670,21 @@ internal static class AdminTests
 
         var fresh = new LauncherState(UserSettings.Load(Path.Combine(root, "u2.json")), Path.Combine(root, "none"), Path.Combine(root, "fresh"), Path.Combine(root, "d2"));
         Directory.CreateDirectory(fresh.SourceFolder);
-        var setup = new SettingsWindow(fresh, _ => true) { ShowActivated = false, Opacity = 0 };
-        setup.Navigate(SettingsPage.About);
-        setup.Show();
-        Wait(async () => await Task.Delay(400));
+        var setup = new LoginDialog(fresh) { ShowActivated = false, Opacity = 0 };
+        Wait(setup.LoadAsync);
         Program.Save(setup, Path.Combine(output, "setup.png"));
-        Check("first use shows the setup form", Find<TextBlock>((FrameworkElement)setup.CurrentPage!, "Heading").Text == "Tạo mật khẩu admin");
+        Check("first use shows the setup form", Find<TextBlock>(setup, "Heading").Text == "Tạo mật khẩu admin" && Find<StackPanel>(setup, "RepeatForm").Visibility == Visibility.Visible);
         window.Close();
         setup.Close();
 
         string gone = Path.Combine(root, "gone");
         var offline = new LauncherState(UserSettings.Load(Path.Combine(root, "u4.json")), staff, gone, Path.Combine(root, "d4"));
         offline.Refresh();
-        var offlineWindow = new SettingsWindow(offline, _ => true) { ShowActivated = false, Opacity = 0 };
-        offlineWindow.Navigate(SettingsPage.About);
-        offlineWindow.Show();
-        Wait(async () => await Task.Delay(400));
-        var offlineAbout = (AboutPage)offlineWindow.CurrentPage!;
-        Check("offline: only the folder is shown, login still works", Find<TextBlock>(offlineAbout, "StatusText").Text == "Không kết nối được thư mục nguồn:\n" + gone
-            && Find<StackPanel>(offlineAbout, "PasswordForm") is { IsVisible: true, IsEnabled: true });
-        Program.Save(offlineWindow, Path.Combine(output, "offline.png"));
-        offlineWindow.Close();
+        var offlineLogin = new LoginDialog(offline) { ShowActivated = false, Opacity = 0 };
+        Wait(offlineLogin.LoadAsync);
+        Check("offline: only the folder is shown, login still works", Find<TextBlock>(offlineLogin, "StatusText").Text == "Không kết nối được thư mục nguồn:\n" + gone
+            && Find<StackPanel>(offlineLogin, "PasswordForm") is { Visibility: Visibility.Visible, IsEnabled: true } && Find<Button>(offlineLogin, "SubmitButton").IsEnabled);
+        Program.Save(offlineLogin, Path.Combine(output, "offline.png"));
+        offlineLogin.Close();
     }
 }

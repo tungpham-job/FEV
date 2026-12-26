@@ -112,7 +112,8 @@ public partial class SettingsWindow : Window
         Nav.SelectedIndex = -1;
         Nav.ItemsSource = items;
         Nav.SelectedValue = selected;
-        LogoutButton.Visibility = Footer.Visibility = _state.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
+        Footer.Visibility = _state.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
+        AccountButton.Content = _state.IsAdmin ? "Đăng xuất" : "Đăng nhập";
     }
 
     private void OnNavigate(object sender, SelectionChangedEventArgs e)
@@ -166,7 +167,14 @@ public partial class SettingsWindow : Window
         PublishButton.IsEnabled = DiscardButton.IsEnabled = count > 0;
     }
 
-    private void OnLogout(object sender, RoutedEventArgs e) => _state.Logout();
+    private void OnAccount(object sender, RoutedEventArgs e)
+    {
+        if (_state.IsAdmin) _state.Logout();
+        else ShowLogin();
+    }
+
+    /// <summary>Mở popup đăng nhập admin; đăng nhập được thì cửa sổ tự chuyển sang trang Tools.</summary>
+    public bool? ShowLogin() => new LoginDialog(_state) { Owner = this }.ShowDialog();
 
     private async void OnDiscard(object sender, RoutedEventArgs e)
     {

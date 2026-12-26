@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FURU Tool Launcher - Trang Giới thiệu và popup Đăng nhập</title>
+<style>
+:root{--ac:#a94f1d;--ac-d:#8b3f15;--ink:#22282e;--mut:#5d6873;--line:#d8dde2;--soft:#f2f4f6;--bad:#b3261e;
+ font-family:Arial,"BIZ UDPGothic","Meiryo UI","Yu Gothic UI",sans-serif;font-size:14px;color:var(--ink)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#fff;line-height:1.5}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.w{max-width:1160px;margin:0 auto;padding:0 20px 40px}
+h1{font-size:24px;margin:24px 0 6px}p{margin:0 0 8px;max-width:84ch}
+.bar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:14px 0 18px}
+.seg{display:flex}.seg button{border:1px solid #a7b0b8;background:#fff;padding:6px 14px;min-height:34px;margin-left:-1px}
+.seg button:first-child{border-radius:4px 0 0 4px;margin:0}.seg button:last-child{border-radius:0 4px 4px 0}
+.seg button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#fff;position:relative}
+.layout{display:grid;grid-template-columns:minmax(0,746px) minmax(260px,1fr);gap:28px;align-items:start}
+.note h2{font-size:18px;margin:0 0 6px}.note h3{font-size:15px;margin:14px 0 4px}.note ul{margin:4px 0 0;padding-left:18px}.note li{margin-bottom:4px}
+.stage{background:#7f98a8 linear-gradient(#ffffff26 1px,transparent 1px) 0 0/32px 32px;padding:18px;border-radius:6px;position:relative;overflow:hidden}
+.win{background:#fff;border-radius:8px;box-shadow:0 14px 44px #0006;height:640px;display:flex;flex-direction:column;overflow:hidden}
+.tt{display:flex;align-items:center;gap:8px;padding:0 0 0 10px;background:#f3f3f3;font-size:12.5px;height:30px;flex:none}.tt span{flex:1}.tt i{width:44px;text-align:center;font-style:normal;font-size:17px}
+.body{display:flex;flex:1;min-height:0}
+nav{width:158px;flex:none;border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+nav .it{padding:8px 10px;border-radius:5px}nav .on{background:#f6e6dc;color:var(--ac-d);font-weight:700}
+nav .end{margin:auto 0 12px}
+.page{flex:1;padding:18px 20px 22px;display:flex;flex-direction:column;min-width:0}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.logo{width:76px;height:76px;border-radius:16px;background:var(--ac);display:grid;place-items:center;margin-bottom:16px}
+.logo svg{width:46px;height:46px;color:#fff}
+.name{font-size:20px;font-weight:700;margin-bottom:6px}
+.ver{line-height:1.6}.build{color:var(--mut);font-size:13px}
+.btns{display:flex;gap:12px;margin-top:22px}.btns .b{min-width:190px}
+.upd{color:var(--mut);font-size:12.5px;margin-top:12px;min-height:19px}
+.b{border:1px solid #a7b0b8;background:#fff;border-radius:4px;padding:5px 13px;min-height:34px;white-space:nowrap}.b:hover:not(:disabled){background:var(--soft)}.b:disabled{opacity:.45;cursor:default}
+.b.p{background:var(--ac);border-color:var(--ac);color:#fff}.b.p:hover:not(:disabled){background:var(--ac-d)}
+.b.wide{width:100%}
+.lb{font-weight:700;margin-bottom:5px}
+.h{color:var(--mut);font-size:12.5px;line-height:1.45}
+.row{display:flex;gap:8px;align-items:center}.grow{flex:1}
+.foot{border-top:1px solid var(--line);background:var(--soft);padding:9px 16px;display:flex;align-items:center;gap:8px;flex:none}.foot span{flex:1}
+.in{border:1px solid #8d98a2;border-radius:4px;padding:5px 9px;min-height:34px;width:100%;background:#fff}
+.in:focus{outline:none;border:2px solid var(--ac);padding:4px 8px}
+.err{color:var(--bad);font-size:13px;margin-top:8px;min-height:19px}
+.veil{position:absolute;inset:0;background:#0006;display:grid;place-items:center;z-index:6}
+.dlg{background:#fff;border-radius:8px;width:420px;max-width:calc(100% - 24px);box-shadow:0 14px 44px #0006;overflow:hidden}
+.dlg .mb{padding:18px 20px 20px}.dlg h4{font-size:18px;margin:0 0 12px}.dlg .act{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.dlg .act .b{min-width:90px}
+.status{margin:0 0 12px;white-space:pre-line;overflow-wrap:anywhere}
+.toast{position:absolute;right:28px;bottom:28px;background:#fff;border-left:4px solid var(--ac);border-radius:5px;box-shadow:0 8px 24px #0005;padding:10px 14px;max-width:380px;z-index:5;line-height:1.45}
+@media(max-width:920px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>Trang Giới thiệu mới và popup Đăng nhập Admin</h1>
+<p>Phần giới thiệu nằm giữa trang như VbaSync, có thêm nút <b>Mở hướng dẫn sử dụng</b>. Phần đăng nhập chuyển thành nút <b>Đăng nhập</b> ở góc dưới bên trái, đúng chỗ nút Đăng xuất; bấm vào thì hiện popup. Mật khẩu thử: <b>demo</b>.</p>
+<div class="bar">
+  <div class="seg" role="group" aria-label="Tình trạng thư mục nguồn">
+    <button data-s="ok" aria-pressed="true">Kết nối được nguồn</button>
+    <button data-s="off" aria-pressed="false">Mất kết nối nguồn</button>
+    <button data-s="new" aria-pressed="false">Nguồn chưa có danh mục</button>
+  </div>
+  <button class="b" data-a="reset">Làm lại từ đầu</button>
+</div>
+<div class="layout">
+  <div class="stage" id="stage">
+    <div class="win">
+      <div class="tt"><span>Thiết lập - FURU Tool Launcher</span><i>×</i></div>
+      <div class="body"><nav id="nav"></nav><div class="page" id="page"></div></div>
+      <div class="foot" id="foot" hidden><span id="draft">Chưa có thay đổi</span><button class="b" disabled>Bỏ nháp</button><button class="b p" disabled>Phát hành…</button></div>
+    </div>
+  </div>
+  <div class="note">
+    <h2>Thay đổi so với 1.22.2</h2>
+    <ul>
+      <li>Thông tin ứng dụng ở giữa trang: logo lớn, tên, Version, Build, hai nút <b>Mở hướng dẫn sử dụng</b> và <b>Check for Update</b>. Kết quả kiểm tra cập nhật hiện ngay dưới hai nút.</li>
+      <li>Nút <b>Đăng nhập</b> ở góc dưới bên trái, có ở mọi trang của cửa sổ Thiết lập. Đăng nhập xong thì nút đổi thành <b>Đăng xuất</b> ở cùng chỗ.</li>
+      <li>Popup <b>Đăng nhập Admin</b>: ô Mật khẩu, nút <b>Xác nhận</b> và <b>Hủy</b>. Enter là Xác nhận, Esc là Hủy. Sai mật khẩu thì báo đỏ trong popup và giữ popup.</li>
+      <li>Nguồn chưa có danh mục: popup thành <b>Tạo mật khẩu admin</b> có thêm ô nhập lại. Mất kết nối nguồn: popup ghi rõ lý do.</li>
+      <li>Sao lưu thiết lập giữ ở cuối trang như 1.22.2.</li>
+    </ul>
+    <h3>Cần bạn xác nhận</h3>
+    <ul>
+      <li>Nút Mở hướng dẫn sử dụng mở file nào? Đề xuất: một file PDF hoặc HTML đặt trong thư mục <code>FuruToolLauncher</code> ở thư mục nguồn, được đồng bộ về máy như các tool. Chưa có file thì nút báo chưa có hướng dẫn.</li>
+    </ul>
+  </div>
+</div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const LOGO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17h6M17 14v6"/></svg>';
+const SRC="E:\\FDIS\\__realsync_FDIS\\FURU_TOOLS\\_SysApps";
+const GUIDE="C:\\tool\\FURU_TOOLS\\_SysApps\\FuruToolLauncher\\HuongDanSuDung.pdf";
+let admin=false,src="ok",updText="";
+function draw(){
+ $("#nav").innerHTML=["Cá nhân","Giao diện",...(admin?["Tools","Hệ thống"]:[]),"Giới thiệu"].map(n=>`<div class="it ${n==="Giới thiệu"?"on":""}">${n}</div>`).join("")
+  +`<div class="end"><button class="b wide" data-a="${admin?"logout":"login"}">${admin?"Đăng xuất":"Đăng nhập"}</button></div>`;
+ $("#page").innerHTML=`<div class="center"><span class="logo">${LOGO}</span><div class="name">FURU Tool Launcher</div><div class="ver">Version 1.22.3</div><div class="build">Build 2026/12/26</div>
+  <div class="btns"><button class="b" data-a="guide">Mở hướng dẫn sử dụng</button><button class="b" data-a="check">Check for Update</button></div><div class="upd" role="status">${updText}</div></div>
+  <div><div class="lb">Sao lưu thiết lập</div><div class="row"><div class="h grow">Xuất/Nhập toàn bộ thiết lập ở trang Cá nhân và Giao diện</div><button class="b" data-a="in">Nhập…</button><button class="b" data-a="out">Xuất…</button></div></div>`;
+ $("#foot").hidden=!admin;
+ document.querySelectorAll("[data-s]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===src));
+}
+function toast(h){document.querySelector(".toast")?.remove();const t=document.createElement("div");t.className="toast";t.setAttribute("role","status");t.innerHTML=h;$("#stage").append(t);setTimeout(()=>t.remove(),4000)}
+function login(){
+ const setup=src==="new",off=src==="off";
+ const v=document.createElement("div");v.className="veil";
+ v.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="lh"><div class="tt"><span>FURU Tool Launcher</span><i data-a="cancel" style="cursor:pointer">×</i></div><div class="mb">
+  <h4 id="lh">${setup?"Tạo mật khẩu admin":"Đăng nhập Admin"}</h4>
+  ${setup?`<p class="status h">Thư mục nguồn chưa có danh mục. Hãy tạo mật khẩu admin dùng chung, ít nhất 8 ký tự. Mật khẩu có hiệu lực sau lần phát hành đầu tiên.\n${SRC}</p>`:""}
+  ${off?`<p class="status">Không kết nối được thư mục nguồn:\n${SRC}\n\nVẫn đăng nhập được bằng danh mục trên máy này, nhưng chưa phát hành được.</p>`:""}
+  <div class="lb">${setup?"Mật khẩu mới":"Mật khẩu"}</div><input class="in" type="password" id="pw" autocomplete="off">
+  ${setup?`<div class="lb" style="margin-top:10px">Nhập lại mật khẩu</div><input class="in" type="password" id="pw2" autocomplete="off">`:""}
+  <div class="err" id="err" role="alert"></div>
+  <div class="act"><button class="b" data-a="cancel">Hủy</button><button class="b p" data-a="ok">Xác nhận</button></div></div></div>`;
+ $("#stage").append(v);$("#pw").focus();
+ v.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submit()}if(e.key==="Escape"){e.preventDefault();v.remove();$("[data-a=login]").focus()}});
+}
+function submit(){
+ const pw=$("#pw").value,err=$("#err"),setup=src==="new";
+ if(!pw){err.textContent="Hãy nhập mật khẩu.";return}
+ if(setup&&pw!==$("#pw2").value){err.textContent="Hai mật khẩu không giống nhau.";return}
+ if(setup&&pw.length<8){err.textContent="Mật khẩu cần ít nhất 8 ký tự.";return}
+ if(!setup&&pw!=="demo"){err.textContent="Mật khẩu không đúng.";$("#pw").select();return}
+ document.querySelector(".veil").remove();admin=true;draw();toast("<b>Đã đăng nhập admin.</b><br>Có thêm trang Tools và Hệ thống.");$("[data-a=logout]").focus();
+}
+document.addEventListener("click",e=>{const d=e.target.dataset;
+ if(d.s){src=d.s;draw();return}
+ switch(d.a){
+  case "login":login();break;
+  case "cancel":e.target.closest(".veil").remove();$("[data-a=login]")?.focus();break;
+  case "ok":submit();break;
+  case "logout":admin=false;draw();toast("Đã đăng xuất.");$("[data-a=login]").focus();break;
+  case "guide":toast(`<b>Mở hướng dẫn sử dụng</b> (mô phỏng)<br>${GUIDE}`);break;
+  case "check":updText=src==="off"?"Không kết nối được thư mục nguồn nên chưa kiểm tra được.":"Bạn đang dùng phiên bản mới nhất";draw();break;
+  case "out":toast("<b>Đã xuất thiết lập</b> (mô phỏng)<br>C:\\Users\\Public\\Documents\\FuruToolLauncher_F00328_20261226.json");break;
+  case "in":toast("Hộp hỏi Nhập thiết lập như bản 1.22.2 (mô phỏng).");break;
+  case "reset":admin=false;src="ok";updText="";document.querySelector(".veil")?.remove();draw();break;
+ }});
+draw();
+</script>
+</body>
+</html>

@@ -3,7 +3,8 @@ rem Double-click to build the folder "setup" that is given to staff:
 rem   1. close the running launcher
 rem   2. build FuruToolLauncher.exe as one file; the PC needs .NET 11, which setup.bat installs
 rem   3. put it in the folder "setup" together with catalog.json, the list of tools
-rem   4. copy both to the source folder on drive E:, from where Check for Update brings them to every PC
+rem   4. copy both and setup\Manual.html, the user manual, to the source folder on drive E:,
+rem      from where Check for Update brings them to every PC
 rem A catalog.json that is already in the source folder is never replaced: it holds what the admin published.
 rem Raise Version in src\FuruToolLauncher\FuruToolLauncher.csproj first.
 rem Set RELEASE_DIR and APP_DIR to other folders when testing this file.
@@ -31,12 +32,18 @@ if not exist "%ROOT%setup\windowsdesktop-runtime-11.*-win-x64.exe" (
   echo Download "Desktop Runtime x64" from https://dotnet.microsoft.com/download/dotnet/11.0
   goto :failed
 )
+if not exist "%ROOT%setup\Manual.html" (
+  echo Manual.html, the user manual, is missing in the folder "setup".
+  goto :failed
+)
 call :get_catalog || goto :failed
 
 echo.
 echo Copying to %RELEASE_DIR%
 if not exist "%RELEASE_DIR%\" mkdir "%RELEASE_DIR%" || goto :failed
 copy /b /y "%ROOT%setup\FuruToolLauncher.exe" "%RELEASE_DIR%\" || goto :failed
+rem The manual always follows the build; the button in the launcher opens the copy on each PC
+copy /b /y "%ROOT%setup\Manual.html" "%RELEASE_DIR%\" || goto :failed
 if not exist "%RELEASE_DIR%\catalog.json" copy /b /y "%CATALOG%" "%RELEASE_DIR%\" || goto :failed
 start "" explorer "%RELEASE_DIR%"
 exit /b 0

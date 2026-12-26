@@ -456,8 +456,10 @@ internal static partial class Program
         using (DrawingContext dc = visual.RenderOpen())
         {
             var size = new Rect(0, 0, root.ActualWidth + 32, root.ActualHeight + 32);
-            dc.DrawRectangle(Brushes.White, null, size);
-            if (transparent) for (double y = 0; y < size.Height; y += 24) dc.DrawRectangle(Brushes.SteelBlue, null, new Rect(0, y, size.Width, 6));
+            // FURU_SHOT_PLAIN=1: nền trơn màu màn hình, dùng khi chụp ảnh cho Manual.html
+            bool plain = Environment.GetEnvironmentVariable("FURU_SHOT_PLAIN") is not null;
+            dc.DrawRectangle(plain && transparent ? new SolidColorBrush(Color.FromRgb(0x7F, 0x98, 0xA8)) : Brushes.White, null, size);
+            if (transparent && !plain) for (double y = 0; y < size.Height; y += 24) dc.DrawRectangle(Brushes.SteelBlue, null, new Rect(0, y, size.Width, 6));
         }
         var bitmap = new RenderTargetBitmap((int)root.ActualWidth + 32, (int)root.ActualHeight + 32, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
