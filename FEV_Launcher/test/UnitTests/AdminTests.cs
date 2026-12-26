@@ -21,7 +21,7 @@ internal static class AdminTests
 
         PasswordTests();
         TrayMenuTest(output);
-        Check("catalog without icon size uses 28", Read(source).Appearance is { IconSize: null } old && Appearance.From(old, Appearance.Default).IconSize == 28
+        Check("catalog without icon size uses 36", Read(source).Appearance is { IconSize: null } old && Appearance.From(old, Appearance.Default).IconSize == 36
             && Appearance.From(new AppearanceDoc { IconSize = 999, TileHeight = 50 }, Appearance.Default).IconSize == 42);
         LoginTests(root, app, data);
         string password = PublishTests(root, app, source, data);

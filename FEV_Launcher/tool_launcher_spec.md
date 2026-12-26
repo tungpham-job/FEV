@@ -131,12 +131,12 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 - Giao diện tiếng Việt. Tên tool và tên tab nhập được tiếng Việt và tiếng Nhật, kể cả trộn lẫn; chữ Latin và tiếng Việt dùng Arial, tiếng Nhật dùng BIZ UDPGothic (dự phòng Meiryo UI, Yu Gothic UI), thống nhất ở mọi cửa sổ và menu. Rê chuột vào tool không hiện chú thích.
 
 ### 5.4 Quản lý Giao diện
-Màn hình này mở được cho mọi người. Các mục chỉnh:
+Màn hình này mở được cho mọi người. Giá trị gốc của ứng dụng (từ 1.22.6): 2 cột, 5 hàng, ô 200 × 46 px, chữ 16 px, icon 36 px, nền `#1F2937`, độ đậm nền 85 %, độ đậm nút 100 %, bật hai hiệu ứng (trước đó: 3 cột, ô cao 48, chữ 14, icon 28). Giá trị gốc dùng khi catalog.json chưa có mục `appearance` hoặc thiếu một trường, và là giá trị nút **Khôi phục giao diện mặc định** đưa về khi đăng nhập admin. Catalog đã phát hành kèm `appearance` thì máy nhân viên dùng giá trị trong catalog. Các mục chỉnh:
 - Số cột: 1, 2, 3 hoặc 4. Cửa sổ rộng tối thiểu 260 px để đủ chỗ cho tab và nút thiết lập **[Giả định]**.
 - Số hàng: 5, 10, 15 hoặc 20; mặc định 5. Ở tab ★, tiêu đề nhóm cũng tính vào chiều cao này. Màn hình không đủ chỗ thì launcher cao hết mức có thể, phần còn lại cuộn dọc, và trang Giao diện ghi: "Màn hình này chỉ đủ chỗ cho N hàng (thay đổi chiều cao ô để tăng giảm số hàng)".
 - Chiều rộng và chiều cao ô, tính bằng pixel; cửa sổ tự co giãn theo.
 - Kích thước chữ trên launcher (tên tool và tên tab): thanh trượt, 11 đến 22 px **[Giả định]**.
-- Kích thước icon: thanh trượt, 16 đến 80 px, mặc định 28. Icon luôn vừa trong ô: kéo icon lớn hơn thì ô tự cao thêm, kéo ô thấp xuống thì icon tự nhỏ lại.
+- Kích thước icon: thanh trượt, 16 đến 80 px. Icon luôn vừa trong ô: kéo icon lớn hơn thì ô tự cao thêm, kéo ô thấp xuống thì icon tự nhỏ lại.
 - Màu nền, chọn bằng một trong ba cách:
   - màu có sẵn trong danh sách;
   - màu tùy ý qua bảng chọn màu hoặc nhập mã `#RRGGBB`;
@@ -306,15 +306,15 @@ Phát hành launcher mới:
   "publishedAt": "2026-12-25T10:00:00+09:00",
   "publishedBy": "PC名\\ユーザー名",
   "appearance": {
-    "columns": 3,
+    "columns": 2,
     "rows": 5,
     "tileWidth": 200,
-    "tileHeight": 48,
+    "tileHeight": 46,
     "backgroundColor": "#1F2937",
     "backgroundOpacity": 0.85,
     "buttonOpacity": 1.0,
-    "fontSize": 14,
-    "iconSize": 28
+    "fontSize": 16,
+    "iconSize": 36
   },
   "admin": { "algorithm": "PBKDF2-SHA256", "iterations": 600000, "salt": "...", "hash": "..." },
   "tabs": [

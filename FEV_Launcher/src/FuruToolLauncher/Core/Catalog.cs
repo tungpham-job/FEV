@@ -14,7 +14,7 @@ public sealed record CatalogTool(
 public sealed record Appearance(
     int Columns, int Rows, int TileWidth, int TileHeight, int FontSize, int IconSize, string BackgroundColor, double BackgroundOpacity, double ButtonOpacity)
 {
-    public static readonly Appearance Default = new(3, 5, 200, 48, 14, 28, "#1F2937", 0.85, 1.0);
+    public static readonly Appearance Default = new(2, 5, 200, 46, 16, 36, "#1F2937", 0.85, 1.0);
 
     /// <summary>Các số hàng chọn được; chiều cao launcher theo số hàng, không theo số tool.</summary>
     public static readonly IReadOnlyList<int> RowChoices = [5, 10, 15, 20];
