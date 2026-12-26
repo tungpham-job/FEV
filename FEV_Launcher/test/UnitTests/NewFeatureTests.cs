@@ -75,10 +75,12 @@ internal static partial class Program
         a.AppFolder = @"D:\only-here";
         a.AddRecent("t9", DateTime.Now);
         Check("settings to export are saved", a.Save());
-        string file = Path.Combine(folder, SettingsTransfer.DefaultFileName(new DateTime(2026, 12, 26)));
+        string file = Path.Combine(folder, SettingsTransfer.DefaultFileName("F00328", new DateTime(2026, 12, 26)));
         SettingsTransfer.ExportTo(a, file);
         string json = File.ReadAllText(file);
-        Check("export file name has the date", Path.GetFileName(file) == "FuruToolLauncher_20261226.json");
+        Check("export file name has the machine and the date", Path.GetFileName(file) == "FuruToolLauncher_F00328_20261226.json"
+            && SettingsTransfer.DefaultFileName(" PC 1:\\x ", new DateTime(2026, 1, 2)) == "FuruToolLauncher_PC1x_20260102.json"
+            && SettingsTransfer.DefaultFileName("", new DateTime(2026, 1, 2)) == "FuruToolLauncher_20260102.json");
         Check("export has the personal and appearance settings only", json.Contains("FuruToolLauncher.settings") && json.Contains("Ctrl+Alt+L") && json.Contains("toolHotkeys")
             && !json.Contains("only-here") && !json.Contains("\"recent\"") && (!onC || json.Contains(icon)));
 

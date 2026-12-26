@@ -26,7 +26,13 @@ public static class SettingsTransfer
     /// <summary>File sao lưu tự tạo trước mỗi lần nhập, nằm cạnh user.json.</summary>
     public const string BackupName = "thiet-lap-truoc-khi-nhap.json";
 
-    public static string DefaultFileName(DateTime now) => $"FuruToolLauncher_{now:yyyyMMdd}.json";
+    /// <summary>Tên file xuất có tên máy để biết thiết lập lấy từ máy nào, ví dụ FuruToolLauncher_F00328_20261226.json.</summary>
+    public static string DefaultFileName(string machine, DateTime now)
+    {
+        // Bỏ ký tự không dùng được trong tên file; tên máy Windows thường không có, nhưng phòng trường hợp
+        string safe = string.Concat(machine.Trim().Where(c => !Path.GetInvalidFileNameChars().Contains(c) && c != ' '));
+        return safe.Length == 0 ? $"FuruToolLauncher_{now:yyyyMMdd}.json" : $"FuruToolLauncher_{safe}_{now:yyyyMMdd}.json";
+    }
 
     public static string Export(UserSettings settings)
     {

@@ -197,7 +197,7 @@ public partial class PersonalPage : UserControl, IRefreshable
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = "Xuất thiết lập",
-            FileName = SettingsTransfer.DefaultFileName(DateTime.Now),
+            FileName = SettingsTransfer.DefaultFileName(Environment.MachineName, DateTime.Now),
             Filter = "Thiết lập FURU Tool Launcher (*.json)|*.json",
             DefaultExt = ".json",
             InitialDirectory = Documents,

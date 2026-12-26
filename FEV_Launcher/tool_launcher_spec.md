@@ -208,7 +208,7 @@ Build 2026/12/25
 
 ### 5.6.0 Xuất, nhập thiết lập (từ 1.22.0)
 - Hai nút **Nhập…** và **Xuất…** ở đầu trang Thiết lập Cá nhân (tiêu đề trang là "Thiết lập Cá nhân"); không hiện khi đang đăng nhập admin.
-- **Xuất…** lưu toàn bộ thiết lập ở trang Cá nhân và Giao diện vào một file `.json` (mặc định `FuruToolLauncher_yyyyMMdd.json` trong Documents): tab mặc định, phím mở launcher, các nhóm và tool yêu thích kèm icon của tool cá nhân, phím tắt riêng, giao diện và hai hiệu ứng. Không có thư mục ứng dụng, thư mục nguồn và danh sách gần đây, vì các mục đó gắn với từng máy.
+- **Xuất…** lưu toàn bộ thiết lập ở trang Cá nhân và Giao diện vào một file `.json` (mặc định `FuruToolLauncher_<tên máy>_yyyyMMdd.json` trong Documents, ví dụ `FuruToolLauncher_F00328_20261226.json`, để biết thiết lập lấy từ máy nào; từ 1.22.1): tab mặc định, phím mở launcher, các nhóm và tool yêu thích kèm icon của tool cá nhân, phím tắt riêng, giao diện và hai hiệu ứng. Không có thư mục ứng dụng, thư mục nguồn và danh sách gần đây, vì các mục đó gắn với từng máy.
 - **Nhập…** hỏi lại một lần, tóm tắt nội dung file và liệt kê tool cá nhân chưa có trên máy này (vẫn được nhập), rồi thay toàn bộ. Trước khi thay, thiết lập hiện tại được lưu thành `thiet-lap-truoc-khi-nhap.json` cạnh `user.json`; muốn quay lại thì nhập file đó. File không phải file thiết lập hoặc xuất từ launcher mới hơn thì báo lỗi và không đổi gì. Phím mở launcher trong file đang bị ứng dụng khác chiếm thì giữ phím cũ.
 
 ### 5.6.1 Nhóm mặc định của tab ★
