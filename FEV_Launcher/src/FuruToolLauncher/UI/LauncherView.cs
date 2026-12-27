@@ -100,6 +100,7 @@ public sealed class LauncherView
     public Visibility RecentButtonVisibility => CanShowRecent ? Visibility.Visible : Visibility.Hidden;
     public IReadOnlyList<ToolItemView> RecentItems { get; private init; } = [];
     public double RecentWidth { get; private init; }
+    public static double RecentWidthOf(Appearance look) => Math.Max(200, look.TileWidth) + 11;
     public double NoteFontSize => NoteSize(FontSize);
 
     private const string MissingNote = "Chưa có file trên máy";
@@ -130,7 +131,7 @@ public sealed class LauncherView
     }
 
     /// <param name="query">Chữ đang tìm; null hoặc trống khi không tìm.</param>
-    public static LauncherView Create(LauncherState state, string? selectedTabId, string? query = null, DateTime? now = null)
+    public static LauncherView Create(LauncherState state, string? selectedTabId, string? query = null, DateTime? now = null, double maxWidth = double.PositiveInfinity)
     {
         Catalog? catalog = state.Catalog;
         UserSettings settings = state.Settings;
@@ -143,7 +144,8 @@ public sealed class LauncherView
         bool inFavoritesTab = isFavorites && !isSearch;
 
         double contentWidth = Math.Max(MinContentWidth, look.Columns * look.TileWidth + (look.Columns - 1) * Gap);
-        double tileWidth = (contentWidth - (look.Columns - 1) * Gap) / look.Columns;
+        // Màn hình hẹp hơn launcher thì các ô bị thu lại, tên phải xuống dòng theo chiều rộng thật
+        double tileWidth = (Math.Min(contentWidth, maxWidth) - (look.Columns - 1) * Gap) / look.Columns;
         Color background = ColorMath.Parse(look.BackgroundColor);
         Color text = ColorMath.TextOn(background);
         bool isDark = text == Colors.White;
@@ -249,7 +251,7 @@ public sealed class LauncherView
             CanShowRecent = inFavoritesTab && catalog is not null,
             RecentItems = inFavoritesTab && catalog is not null ? [.. state.RecentTools().Select(RecentItem)] : [],
             // Một cột ô cùng chiều rộng với ô trên launcher, cộng lề và đường kẻ ngăn
-            RecentWidth = Math.Max(200, look.TileWidth) + 11,
+            RecentWidth = RecentWidthOf(look),
             PanelBrush = ColorMath.Frozen(ColorMath.WithOpacity(background, look.BackgroundOpacity)),
             TileBrush = ColorMath.Frozen(ColorMath.Mix(background, text, 0.14)),
             HoverBrush = ColorMath.Frozen(ColorMath.Mix(background, text, 0.22)),

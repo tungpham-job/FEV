@@ -134,7 +134,7 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 
 ### 5.4 Quản lý Giao diện
 Màn hình này mở được cho mọi người. Giá trị gốc của ứng dụng (từ 1.22.6): 2 cột, 5 hàng, ô 200 × 46 px, chữ 16 px, icon 36 px, nền `#1F2937`, độ đậm nền 85 %, bật hai hiệu ứng (trước đó: 3 cột, ô cao 48, chữ 14, icon 28). Giá trị gốc dùng khi catalog.json chưa có mục `appearance` hoặc thiếu một trường, và là giá trị nút **Khôi phục giao diện mặc định** đưa về khi đăng nhập admin. Catalog đã phát hành kèm `appearance` thì máy nhân viên dùng giá trị trong catalog. Các mục chỉnh:
-- Số cột: 1, 2, 3 hoặc 4. Cửa sổ rộng tối thiểu 260 px để đủ chỗ cho tab và nút thiết lập **[Giả định]**.
+- Số cột: 1 đến 5 (trước 1.26.0: tối đa 4; launcher cũ nhận giao diện 5 cột thì hiện 4 cột). Màn hình không đủ rộng thì các ô thu hẹp lại, tên tool xuống dòng theo chiều rộng thật. Cửa sổ rộng tối thiểu 260 px để đủ chỗ cho tab và nút thiết lập **[Giả định]**.
 - Số hàng: 5, 10, 15 hoặc 20; mặc định 5. Ở tab ★, tiêu đề nhóm cũng tính vào chiều cao này. Màn hình không đủ chỗ thì launcher cao hết mức có thể, phần còn lại cuộn dọc, và trang Giao diện ghi: "Màn hình này chỉ đủ chỗ cho N hàng (thay đổi chiều cao ô để tăng giảm số hàng)".
 - Chiều rộng và chiều cao ô, tính bằng pixel; cửa sổ tự co giãn theo.
 - Kích thước chữ trên launcher (tên tool và tên tab): thanh trượt, 11 đến 22 px **[Giả định]**.
@@ -175,7 +175,7 @@ Phạm vi áp dụng:
 **Mờ nền Acrylic**
 - Phần màn hình phía sau launcher được làm mờ, màu nền phủ lên trên. **Độ đậm của nền** càng thấp thì càng thấy rõ.
 - Launcher tự chụp và làm mờ phần màn hình phía sau, không dùng Acrylic có sẵn của Windows, vì loại đó thành màu đặc khi máy tắt Transparency effects hoặc bật tiết kiệm pin.
-- Từ 1.24.1, nền đổi theo phía sau trong suốt lúc launcher hiện (trước đó chỉ chụp khi mở, khi bật nút gạt và khi đóng Thiết lập). Cửa sổ phía sau được mở, đóng, di chuyển thì chụp lại ngay (chậm khoảng 0,1 đến 0,2 giây); nội dung đổi bên trong cửa sổ (video, trang web) thì cập nhật mỗi giây. Lúc đang chụp (dưới 0,1 giây mỗi lần) launcher không có trong ảnh chụp màn hình; cần chụp màn hình có launcher mà bị thiếu thì chụp lại hoặc tắt nút gạt Acrylic. Ảnh thu nhỏ còn 130 dòng, chỉ giữ trong bộ nhớ và bỏ khi launcher ẩn.
+- Từ 1.24.1, nền đổi theo phía sau trong suốt lúc launcher hiện (trước đó chỉ chụp khi mở, khi bật nút gạt và khi đóng Thiết lập). Cửa sổ phía sau được mở, đóng, di chuyển thì chụp lại ngay (chậm khoảng 0,1 đến 0,2 giây); nội dung đổi bên trong cửa sổ (video, trang web) thì cập nhật mỗi giây; ảnh không đổi thì không vẽ lại (từ 1.26.0). Lúc đang chụp (dưới 0,1 giây mỗi lần) launcher không có trong ảnh chụp màn hình; cần chụp màn hình có launcher mà bị thiếu thì chụp lại hoặc tắt nút gạt Acrylic. Ảnh thu nhỏ còn 130 dòng, chỉ giữ trong bộ nhớ và bỏ khi launcher ẩn.
 - Không chụp được thì nền chỉ trong suốt như khi tắt nút gạt.
 
 ### 5.4.1 Tab Giới thiệu

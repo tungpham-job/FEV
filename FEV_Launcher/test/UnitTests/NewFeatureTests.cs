@@ -315,6 +315,22 @@ internal static partial class Program
         Save(empty, Path.Combine(output, "nomatch.png"));
         empty.Close();
 
+        // 5 cột trên màn hình hẹp
+        state.SetLook(Appearance.Default with { Columns = 5 });
+        ToolItemView Narrow(double width) => LauncherView.Create(state, "d", maxWidth: width).Tools.Single(t => t.Tool.Id == "v");
+        Check("names wrap by the real width on a narrow screen", LauncherView.Create(state, "d", maxWidth: 700).Tools.Single(t => t.Tool.Id == "s") is { NameWrapping: TextWrapping.NoWrap }
+            && Narrow(700) is { NameWrapping: TextWrapping.Wrap, FullNameTip: not null });
+        state.SetLook(Appearance.Default with { Columns = 5, TileWidth = 320 });
+        settings.DefaultTabId = LauncherView.FavoritesTabId;
+        var wide = new LauncherWindow(state) { ShowActivated = false, KeepOpen = true, Opacity = 0 };
+        wide.ShowNearTray();
+        wide.ToggleRecent();
+        Pump(300);
+        System.Drawing.Rectangle screen = System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea;
+        double right = wide.PointToScreen(new Point(wide.ActualWidth, 0)).X, left = wide.PointToScreen(new Point(0, 0)).X;
+        Check($"widest launcher with the recent list stays on the screen ({left:0} to {right:0} of {screen.Width})", wide.IsRecentOpen && left >= screen.Left - 20 && right <= screen.Right + 20);
+        wide.Close();
+
         GuideTest(output, work);
         NoticeTest(output);
     }

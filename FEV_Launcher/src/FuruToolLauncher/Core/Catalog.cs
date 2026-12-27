@@ -30,7 +30,7 @@ public sealed record Appearance(
 
     /// <summary>Mục thiếu hoặc sai lấy theo <paramref name="fallback"/>; số ngoài giới hạn được kéo về giới hạn.</summary>
     public static Appearance From(AppearanceDoc? doc, Appearance fallback) => doc is null ? fallback : new Appearance(
-        Math.Clamp(doc.Columns ?? fallback.Columns, 1, 4),
+        Math.Clamp(doc.Columns ?? fallback.Columns, 1, 5),
         RowChoices.MinBy(n => Math.Abs((long)n - (doc.Rows ?? fallback.Rows))),
         Math.Clamp(doc.TileWidth ?? fallback.TileWidth, 120, 320),
         Math.Clamp(doc.TileHeight ?? fallback.TileHeight, 36, 88),

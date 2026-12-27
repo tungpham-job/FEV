@@ -1,3 +1,4 @@
+using System.Windows.Media.Imaging;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -71,6 +72,12 @@ internal static partial class Program
         Pump(250);
         Check("tile shrinks back", tile.RenderTransform is ScaleTransform { ScaleX: 1, ScaleY: 1 });
 
+        Button old = Descendants(root).OfType<Button>().First(b => b.DataContext is TabItemView { Id: "dev" });
+        state.NotifyChanged();
+        window.UpdateLayout();
+        old.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Check("click on a tab that was just rebuilt is harmless", window.IsOpen);
+
         window.Dismiss();
         Check("closing counts as closed but is still on screen", !window.IsOpen && window.IsVisible && !root.IsHitTestVisible && window.WasJustHidden);
         Pump(60);
@@ -120,9 +127,20 @@ internal static partial class Program
         clock.Restart();
         for (int i = 0; i < 100; i++) Backdrop.WindowLayout(IntPtr.Zero);
         Console.WriteLine($"INFO window layout {clock.Elapsed.TotalMilliseconds / 100:0.00} ms");
-        TimeSpan cpu = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
-        Pump(4000);
-        Console.WriteLine($"INFO idle cpu {(System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - cpu).TotalMilliseconds / 40:0.0} % of one core");
+        // Phía sau không đổi thì không thay ảnh, để launcher không phải vẽ lại mỗi giây
+        Pump(1500);
+        object still = backdrop.Source!;
+        var load = new List<string>();
+        for (int i = 0; i < 4; i++)
+        {
+            TimeSpan cpu = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
+            Pump(1000);
+            load.Add($"{(System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - cpu).TotalMilliseconds / 10:0}");
+        }
+        Console.WriteLine($"INFO cpu each second, % of one core: {string.Join(" ", load)}; same image: {ReferenceEquals(still, backdrop.Source)}");
+        BitmapSource shot = Backdrop.Capture(area, IntPtr.Zero)!;
+        Check("same pixels are recognised", Backdrop.SamePixels(shot, shot.Clone()) && !Backdrop.SamePixels(shot, null)
+            && !Backdrop.SamePixels(shot, new TransformedBitmap(shot, new ScaleTransform(-1, 1))));
         cover.Close();
         Pump(500);
         seen = Behind();

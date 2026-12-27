@@ -42,6 +42,17 @@ public static class Backdrop
         return hash.ToHashCode();
     }
 
+    /// <summary>Hai ảnh giống hệt nhau thì không cần thay, vì mỗi lần thay là cả launcher phải vẽ lại.</summary>
+    public static bool SamePixels(BitmapSource a, BitmapSource? b)
+    {
+        if (b is null || a.PixelWidth != b.PixelWidth || a.PixelHeight != b.PixelHeight || a.Format != b.Format) return false;
+        int stride = a.PixelWidth * 4;
+        byte[] first = new byte[stride * a.PixelHeight], second = new byte[first.Length];
+        a.CopyPixels(first, stride, 0);
+        b.CopyPixels(second, stride, 0);
+        return first.AsSpan().SequenceEqual(second);
+    }
+
     private static BitmapSource? CaptureWithout(Rectangle area, IntPtr hidden)
     {
         if (!NativeMethods.SetWindowDisplayAffinity(hidden, NativeMethods.WDA_EXCLUDEFROMCAPTURE)) return null;

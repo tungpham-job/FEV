@@ -17,7 +17,7 @@ public partial class AppearancePage : UserControl, IRefreshable
         InitializeComponent();
         BackgroundEditor.SetPresets(30, 8,
             [("#1F2937", "Xám đậm"), ("#17413C", "Xanh rêu"), ("#4A2432", "Đỏ rượu"), ("#E9EDF0", "Xám sáng"), ("#F4E8D3", "Kem")]);
-        AddChoices(ColumnButtons, [1, 2, 3, 4], "cột", n => _state.Look with { Columns = n });
+        AddChoices(ColumnButtons, [1, 2, 3, 4, 5], "cột", n => _state.Look with { Columns = n });
         AddChoices(RowButtons, Appearance.RowChoices, "hàng", n => _state.Look with { Rows = n });
         AddSizes();
         ScopeText.Text = state.IsAdmin

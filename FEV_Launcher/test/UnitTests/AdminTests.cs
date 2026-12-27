@@ -366,6 +366,18 @@ internal static class AdminTests
         Click(Find<Button>(look, "ResetButton"));
         Check("reset returns to the company look", settings.Appearance is null && state.Look.TileWidth == 200 && !Find<Button>(look, "ResetButton").IsEnabled);
 
+        // Số cột
+        var columns = Find<StackPanel>(look, "ColumnButtons").Children.OfType<RadioButton>().ToList();
+        Check("1 to 5 columns can be chosen", columns.Select(b => (int)b.Tag).SequenceEqual([1, 2, 3, 4, 5]));
+        columns[4].IsChecked = true;
+        Check("5 columns make the launcher wider", state.Look.Columns == 5 && ((LauncherView)launcher.DataContext).ContentWidth == 5 * 200 + 4 * 8);
+        Program.Save(window, Path.Combine(output, "columns-page.png"));
+        window.Show();
+        Program.Save(launcher, Path.Combine(output, "columns.png"));
+        state.FlushSave();
+        Check("5 columns are saved", UserSettings.Load(Path.Combine(root, "user.json")).Appearance!.Columns == 5);
+        Click(Find<Button>(look, "ResetButton"));
+
         // Số hàng
         var area = Find<Grid>(launcher, "ToolArea");
         RadioButton Row(int n) => Find<StackPanel>(look, "RowButtons").Children.OfType<RadioButton>().Single(b => (int)b.Tag == n);

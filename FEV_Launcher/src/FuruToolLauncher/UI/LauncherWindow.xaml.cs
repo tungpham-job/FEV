@@ -19,6 +19,7 @@ public partial class LauncherWindow : Window
     private const double ScreenGap = 12;
     private const double ShadowMargin = 16;
     private const double PanelPadding = 10;
+    private const double RecentGap = 10;
     /// <summary>Quãng trượt khi mở và ẩn; không quá ShadowMargin, nếu không sẽ bị mép cửa sổ cắt.</summary>
     private const double SlideDistance = 16;
     private const double TabSlideDistance = 24;
@@ -226,7 +227,7 @@ public partial class LauncherWindow : Window
             _layoutBehind = layout;
             _capturedAt = Environment.TickCount64;
             // Trong lúc chụp launcher có thể đã ẩn hoặc hiệu ứng đã bị tắt; chụp không được thì giữ ảnh cũ
-            if (image is null || !IsOpen || !_state.Settings.Acrylic) return;
+            if (image is null || !IsOpen || !_state.Settings.Acrylic || Backdrop.SamePixels(image, BackdropImage.Source as BitmapSource)) return;
             BackdropImage.Source = image;
             FitBackdrop();
         }
@@ -267,11 +268,13 @@ public partial class LauncherWindow : Window
     /// <summary>Không để launcher rộng hoặc cao hơn màn hình.</summary>
     private void LimitSize()
     {
-        System.Drawing.Rectangle area = ScreenArea;
-        const double chrome = 2 * (ScreenGap + PanelPadding);
-        Body.MaxWidth = Math.Max(200, area.Width / Scale - chrome);
+        Body.MaxWidth = AvailableWidth;
         FitRows();
     }
+
+    /// <summary>Chỗ còn lại trên màn hình cho phần tool, đã trừ danh sách Gần đây nếu đang mở.</summary>
+    private double AvailableWidth => Math.Max(200, ScreenArea.Width / Scale - 2 * (ScreenGap + PanelPadding)
+        - (_recentOpen ? LauncherView.RecentWidthOf(_state.Look) + RecentGap : 0));
 
     /// <summary>Mọi tab cao bằng nhau, đúng số hàng đã chọn; nhiều tool hơn hoặc màn hình thấp hơn thì cuộn dọc.</summary>
     private void FitRows()
@@ -294,7 +297,7 @@ public partial class LauncherWindow : Window
 
     private void UpdateView()
     {
-        LauncherView view = LauncherView.Create(_state, _selectedTabId, IsSearching ? SearchBox.Text : null);
+        LauncherView view = LauncherView.Create(_state, _selectedTabId, IsSearching ? SearchBox.Text : null, maxWidth: AvailableWidth);
         _selectedTabId = view.Tabs.FirstOrDefault(t => t.IsSelected)?.Id ?? _selectedTabId;
         DataContext = view;
         MessagePanel.Visibility = view.Message is null ? Visibility.Collapsed : Visibility.Visible;
@@ -304,7 +307,7 @@ public partial class LauncherWindow : Window
         RecentEmpty.Visibility = view.RecentItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         RecentButton.Content = _recentOpen ? "> Gần đây" : "< Gần đây";
         AutomationProperties.SetName(RecentButton, _recentOpen ? "Ẩn Tools gần đây" : "Hiện Tools gần đây");
-        FitRows();
+        LimitSize();
         if (IsSearching) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, MarkSelection);
         // Vừa bật hoặc tắt nút gạt trong lúc launcher đang hiện
         if (!_state.Settings.Acrylic) BackdropImage.Source = null;
@@ -529,8 +532,10 @@ public partial class LauncherWindow : Window
 
     private void OnTabClick(object sender, RoutedEventArgs e)
     {
+        // Hàng tab vừa được dựng lại giữa lúc bấm: nút cũ không còn dữ liệu
+        if (((FrameworkElement)sender).DataContext is not TabItemView tab) return;
         int before = SelectedTabIndex;
-        _selectedTabId = ((TabItemView)((FrameworkElement)sender).DataContext).Id;
+        _selectedTabId = tab.Id;
         _recentOpen = false;
         UpdateView();
         ToolScroll.ScrollToTop();
@@ -615,7 +620,7 @@ public partial class LauncherWindow : Window
 
     private async void OnToolClick(object sender, RoutedEventArgs e)
     {
-        var item = (ToolItemView)((FrameworkElement)sender).DataContext;
+        if (((FrameworkElement)sender).DataContext is not ToolItemView item) return;
         await OpenAsync(item.Tool, item.IsOwn);
     }
 
