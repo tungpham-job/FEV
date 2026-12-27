@@ -75,6 +75,12 @@ internal static partial class Program
             Theme.Set(dark);
             string mode = dark ? "dark" : "light";
             Save(new ConfirmDialog("Xóa nhóm?", "Nhóm Bản vẽ và 3 tool trong nhóm sẽ bị gỡ khỏi yêu thích.", "Xóa nhóm", true), Path.Combine(output, $"theme-confirm-{mode}.png"));
+            var rename = new ConfirmDialog("Đổi tên nhóm", "", "Lưu", false);
+            ((FrameworkElement)rename.FindName("BodyScroll")).Visibility = Visibility.Collapsed;
+            ((FrameworkElement)rename.FindName("NameForm")).Visibility = Visibility.Visible;
+            ((Label)rename.FindName("NameLabel")).Content = "Tên nhóm";
+            ((TextBox)rename.FindName("NameBox")).Text = "Bản vẽ";
+            Save(rename, Path.Combine(output, $"theme-name-{mode}.png"));
             var notice = new OpeningNotice();
             ((TextBlock)notice.FindName("NoticeText")).Text = "Đang mở 図面一括印刷…";
             Save(notice, Path.Combine(output, $"theme-notice-{mode}.png"), 30);
@@ -86,5 +92,67 @@ internal static partial class Program
         launcher.Close();
         Check("Windows mode can be read", Theme.WindowsIsDark() == (Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0));
         Theme.Set(before);
+    }
+
+    /// <summary>
+    /// Đo từng dòng chữ đang hiện trong cửa sổ, ở cả hai chế độ. Bắt được chữ quên gán màu, ví dụ Label để mặc định luôn có chữ đen.
+    /// Bỏ qua launcher vì màu của launcher do người dùng chọn, và ký hiệu trong ô icon của tool.
+    /// </summary>
+    private static void CheckReadable(Window window, string name)
+    {
+        if (window is LauncherWindow || !window.Resources.Contains("Ink")) return;
+        bool before = Theme.IsDark;
+        var weak = new List<string>();
+        int measured = 0;
+        foreach (bool dark in new[] { false, true })
+        {
+            Theme.Set(dark);
+            window.UpdateLayout();
+            foreach (DependencyObject d in Descendants(window))
+            {
+                if (IsHiddenPart(d, window)) continue;
+                (string text, Brush[] brushes) = d switch
+                {
+                    TextBlock t when t.Text.Length > 0 && t.Text[0] is < '\uE000' or > '\uF8FF' => (t.Text, t.Inlines.Select(i => i.Foreground).Append(t.Foreground).ToArray()),
+                    TextBox or PasswordBox => (((FrameworkElement)d).Name, new[] { ((Control)d).Foreground }),
+                    _ => ("", Array.Empty<Brush>())
+                };
+                if (brushes.Length == 0) continue;
+                measured++;
+                Color back = BackOf(d is Control ? VisualTreeHelper.GetChild(d, 0) : d, window is OpeningNotice ? Theme.Get("CardBack") : Colors.White);
+                foreach (Color color in brushes.OfType<SolidColorBrush>().Select(b => b.Color).Distinct())
+                    if (ColorMath.Contrast(color, back) < 4.5) weak.Add($"{(dark ? "dark" : "light")} '{text}' {color} on {back}");
+            }
+        }
+        Theme.Set(before);
+        window.UpdateLayout();
+        Check($"every text is readable in {name} {string.Join("; ", weak)}", measured > 0 && weak.Count == 0);
+    }
+
+    /// <summary>Không dùng IsVisible, vì cửa sổ có cửa sổ mẹ đang ẩn thì mọi thứ bên trong đều bị coi là không hiện.</summary>
+    private static bool IsHiddenPart(DependencyObject? d, Window window)
+    {
+        for (; d is not null && d != window; d = VisualTreeHelper.GetParent(d)) if (d is UIElement { Visibility: not Visibility.Visible }) return true;
+        return false;
+    }
+
+    /// <summary>Màu nền thật phía sau, tính cả các lớp bán trong suốt.</summary>
+    private static Color BackOf(DependencyObject? d, Color screen)
+    {
+        var layers = new Stack<Color>();
+        for (; d is not null; d = VisualTreeHelper.GetParent(d))
+        {
+            Brush? brush = d switch { Border b => b.Background, Panel p => p.Background, Window w => w.Background, _ => null };
+            if (brush is not SolidColorBrush { Color.A: > 0 } solid) continue;
+            layers.Push(solid.Color);
+            if (solid.Color.A == 255) break;
+        }
+        Color back = screen;
+        foreach (Color c in layers)
+        {
+            byte Mix(byte over, byte under) => (byte)((over * c.A + under * (255 - c.A)) / 255);
+            back = Color.FromRgb(Mix(c.R, back.R), Mix(c.G, back.G), Mix(c.B, back.B));
+        }
+        return back;
     }
 }

@@ -457,6 +457,7 @@ internal static partial class Program
         window.Show();
         window.UpdateLayout();
         window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        CheckReadable(window, Path.GetFileName(path));
         bool transparent = window.AllowsTransparency;
         // Nền kẻ sọc để thấy độ trong suốt
         var visual = new DrawingVisual();

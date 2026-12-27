@@ -186,6 +186,7 @@ Phạm vi áp dụng:
 - Chữ và viền màu cam trên nền tối dùng `#FFA36B`, vì `#A94F1D` quá tối để đọc.
 - Launcher vẫn theo màu nền chọn ở trang Giao diện. Hộp thoại chọn file, bảng màu và thông báo ở khay do Windows vẽ nên không thuộc phần này.
 - Toàn bộ màu nằm ở `UI/Theme.cs`.
+- Từ 1.27.1: mọi dòng chữ phải đạt tương phản ít nhất 4,5 với nền thật phía sau ở cả hai chế độ; kiểm thử đo từng dòng chữ trên mọi cửa sổ. (1.27.0: nhãn "Mật khẩu" và nhãn ở trang Hệ thống bị chữ đen trên nền tối.)
 
 ### 5.4.1 Tab Giới thiệu
 - Luôn hiện trong cửa sổ thiết lập, là tab cuối cùng.
