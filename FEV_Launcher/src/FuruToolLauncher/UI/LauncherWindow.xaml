@@ -1,6 +1,7 @@
 <Window x:Class="FuruToolLauncher.UI.LauncherWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:FuruToolLauncher.UI"
         Title="FURU Tool Launcher"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="True"
@@ -15,7 +16,7 @@
 
         <Style x:Key="FlatButton" TargetType="Button">
             <Setter Property="Foreground" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
-            <Setter Property="Background" Value="{Binding DataContext.TileBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="FontSize" Value="{Binding DataContext.FontSize, RelativeSource={RelativeSource AncestorType=Window}}" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
@@ -24,31 +25,45 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border CornerRadius="{TemplateBinding Border.CornerRadius}" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
-                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                        <Border x:Name="Face" CornerRadius="{TemplateBinding Border.CornerRadius}" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" RenderTransformOrigin="0.5,0.5">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="Center" />
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <!-- Lún nhẹ khi bấm -->
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Face" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="0.97" ScaleY="0.97" />
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="BorderBrush" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    <Setter Property="Background" Value="{Binding DataContext.HoverBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
                 </Trigger>
                 <Trigger Property="IsKeyboardFocused" Value="True">
-                    <Setter Property="BorderBrush" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.HighlightBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
                 </Trigger>
                 <!-- Ô đang chọn bằng phím mũi tên khi tìm -->
                 <Trigger Property="Tag" Value="Selected">
-                    <Setter Property="BorderBrush" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    <Setter Property="Background" Value="{Binding DataContext.HoverBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.HighlightBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
 
-        <!-- Nút chỉ có chữ, ví dụ "< Tools gần đây" -->
+        <Style x:Key="HeadButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+            <Setter Property="Border.CornerRadius" Value="5" />
+        </Style>
+
+        <!-- Nút chỉ có chữ, ví dụ "< Gần đây" -->
         <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
-            <Setter Property="Background" Value="Transparent" />
             <Setter Property="Padding" Value="5,2" />
             <Setter Property="Border.CornerRadius" Value="4" />
         </Style>
@@ -57,7 +72,7 @@
         <DataTemplate x:Key="TileTemplate">
             <Button x:Name="Tile" Style="{StaticResource FlatButton}" Click="OnToolClick" MouseEnter="OnTileEnter" MouseLeave="OnTileLeave" Margin="4" Padding="9,0"
                     HorizontalContentAlignment="Stretch"
-                    AutomationProperties.Name="{Binding Name}"
+                    AutomationProperties.Name="{Binding Name}" ToolTip="{Binding FullNameTip}"
                     Height="{Binding DataContext.TileHeight, RelativeSource={RelativeSource AncestorType=Window}}">
                 <Button.ContextMenu>
                     <ContextMenu Style="{StaticResource Menu}">
@@ -70,17 +85,30 @@
                     </ContextMenu>
                 </Button.ContextMenu>
                 <DockPanel x:Name="TileContent">
-                    <ContentPresenter Content="{Binding Icon}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ContentPresenter x:Name="IconHost" Content="{Binding Icon}" VerticalAlignment="Center" Margin="0,0,10,0" />
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Note}" Visibility="{Binding NoteVisibility}" TextTrimming="CharacterEllipsis" Opacity="0.75" Margin="0,1,0,0"
-                                   FontSize="{Binding DataContext.NoteFontSize, RelativeSource={RelativeSource AncestorType=Window}}" />
+                        <!-- Tên dài tự xuống 2 dòng; cỡ chữ và số dòng tính trong LauncherView -->
+                        <TextBlock ui:HighlightText.Parts="{Binding NameParts}" FontSize="{Binding NameFontSize}" TextWrapping="{Binding NameWrapping}"
+                                   MaxHeight="{Binding NameMaxHeight}" TextTrimming="CharacterEllipsis" />
+                        <Border x:Name="NoteBox" Visibility="{Binding NoteVisibility}" HorizontalAlignment="Left" Margin="0,1,0,0" CornerRadius="3">
+                            <TextBlock x:Name="NoteText" Text="{Binding Note}" TextTrimming="CharacterEllipsis" Opacity="0.85"
+                                       FontSize="{Binding DataContext.NoteFontSize, RelativeSource={RelativeSource AncestorType=Window}}" />
+                        </Border>
                     </StackPanel>
                 </DockPanel>
             </Button>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsMissing}" Value="True">
-                    <Setter TargetName="TileContent" Property="Opacity" Value="0.45" />
+                    <Setter TargetName="IconHost" Property="Opacity" Value="0.4" />
+                    <Setter TargetName="NoteText" Property="Foreground" Value="{Binding DataContext.WarningBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    <Setter TargetName="NoteText" Property="Opacity" Value="1" />
+                </DataTrigger>
+                <!-- Phím tắt riêng: có viền để nhìn lướt là thấy -->
+                <DataTrigger Binding="{Binding IsKeyNote}" Value="True">
+                    <Setter TargetName="NoteBox" Property="BorderThickness" Value="1" />
+                    <Setter TargetName="NoteBox" Property="Padding" Value="4,0" />
+                    <Setter TargetName="NoteBox" Property="BorderBrush" Value="{Binding DataContext.OutlineBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    <Setter TargetName="NoteText" Property="Opacity" Value="1" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -89,10 +117,32 @@
             <Setter Property="Padding" Value="13,5" />
             <Setter Property="Border.CornerRadius" Value="5" />
             <Setter Property="Margin" Value="0,0,4,4" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border CornerRadius="{TemplateBinding Border.CornerRadius}" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                            <Grid>
+                                <ContentPresenter x:Name="Label" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.85" />
+                                <!-- Gạch chân của tab đang chọn -->
+                                <Border x:Name="Underline" Height="3" CornerRadius="1.5" Margin="12,0" VerticalAlignment="Bottom" Visibility="Hidden"
+                                        Background="{Binding DataContext.HighlightBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Label" Property="Opacity" Value="1" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Label" Property="Opacity" Value="1" />
+                                <Setter TargetName="Underline" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                    <Setter Property="Background" Value="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
-                    <Setter Property="Foreground" Value="{Binding DataContext.SolidBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
                     <Setter Property="FontWeight" Value="SemiBold" />
                 </DataTrigger>
             </Style.Triggers>
@@ -135,16 +185,16 @@
             </Border>
             <DockPanel x:Name="Body" Width="{Binding ContentWidth}">
                 <DockPanel x:Name="TabRow" DockPanel.Dock="Top" Margin="0,0,0,6">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Click="OnSettingsClick" VerticalAlignment="Top"
-                            Padding="8,5" Margin="0,0,0,4" Border.CornerRadius="5" ToolTip="Thiết lập" AutomationProperties.Name="Thiết lập">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource HeadButton}" Click="OnSettingsClick" VerticalAlignment="Top"
+                            Padding="8,5" Margin="0,0,0,4" ToolTip="Thiết lập" AutomationProperties.Name="Thiết lập">
                         <Grid>
                             <!-- Chữ ẩn để nút cao bằng các tab ở mọi cỡ chữ -->
                             <TextBlock Text="設計" Width="0" Visibility="Hidden" />
                             <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
-                    <Button x:Name="SearchButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Click="OnSearchClick" VerticalAlignment="Top"
-                            Padding="8,5" Margin="0,0,4,4" Border.CornerRadius="5" ToolTip="Tìm tool (hoặc gõ luôn tên tool)" AutomationProperties.Name="Tìm tool">
+                    <Button x:Name="SearchButton" DockPanel.Dock="Right" Style="{StaticResource HeadButton}" Click="OnSearchClick" VerticalAlignment="Top"
+                            Padding="8,5" Margin="0,0,4,4" ToolTip="Tìm tool (hoặc gõ luôn tên tool)" AutomationProperties.Name="Tìm tool">
                         <Grid>
                             <TextBlock Text="設計" Width="0" Visibility="Hidden" />
                             <TextBlock x:Name="SearchGlyph" Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" />
@@ -171,14 +221,15 @@
                     </Grid>
                 </DockPanel>
 
-                <Border x:Name="NewsBar" DockPanel.Dock="Top" Visibility="{Binding NewsVisibility}" Background="#FFE9B8" CornerRadius="6"
-                        Padding="12,8,8,8" Margin="0,0,0,10" AutomationProperties.LiveSetting="Polite">
-                    <WrapPanel>
-                        <TextBlock Foreground="#3B2C05" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <Run Text="{Binding NewsText, Mode=OneWay}" FontWeight="SemiBold" /><LineBreak />Hãy đóng các tool đang mở trước khi cập nhật.</TextBlock>
-                        <Button x:Name="UpdateButton" Style="{StaticResource Primary}" Content="{Binding UpdateLabel}" IsEnabled="{Binding CanUpdate}"
-                                Click="OnUpdateClick" VerticalAlignment="Center" Margin="0,2" />
-                    </WrapPanel>
+                <Border x:Name="NewsBar" DockPanel.Dock="Top" Visibility="{Binding NewsVisibility}" Background="{Binding TileBrush}" CornerRadius="8"
+                        Padding="12,7,7,7" Margin="0,0,0,10" AutomationProperties.LiveSetting="Polite">
+                    <DockPanel>
+                        <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{Binding UpdateLabel}" IsEnabled="{Binding CanUpdate}"
+                                Click="OnUpdateClick" VerticalAlignment="Center" Margin="10,0,0,0" MinHeight="30" />
+                        <Ellipse Width="8" Height="8" Fill="{Binding HighlightBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Foreground="{Binding TextBrush}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center">
+                            <Run Text="{Binding NewsText, Mode=OneWay}" FontWeight="SemiBold" /> Hãy đóng tool trước.</TextBlock>
+                    </DockPanel>
                 </Border>
 
                 <TextBlock DockPanel.Dock="Bottom" Text="Đang xem trước bản nháp của admin" Foreground="{Binding TextBrush}"
@@ -187,12 +238,19 @@
                 <Grid DockPanel.Dock="Bottom" Margin="0,6,0,0">
                     <Button x:Name="RecentButton" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-3,0,0,-4"
                             Visibility="{Binding RecentButtonVisibility}" Click="OnRecentClick" Content="&lt; Gần đây" />
+                    <TextBlock x:Name="SearchTip" Text="↑ ↓ chọn, Enter mở, Esc thoát" Visibility="{Binding SearchTipVisibility}" Foreground="{Binding TextBrush}"
+                               FontSize="12" Opacity="0.85" HorizontalAlignment="Right" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
                 </Grid>
 
                 <!-- Cao cố định theo số hàng, đặt trong code. Lề âm bù cho khoảng cách 4 quanh mỗi ô -->
                 <Grid x:Name="ToolArea" Margin="-4">
-                    <TextBlock x:Name="MessageText" Text="{Binding Message}" Foreground="{Binding TextBrush}"
-                               TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="12,4" />
+                    <StackPanel x:Name="MessagePanel" VerticalAlignment="Center" Margin="12,4">
+                        <TextBlock Text="{Binding MessageGlyph}" Visibility="{Binding MessageGlyphVisibility}" Foreground="{Binding TextBrush}" Opacity="0.7"
+                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="32" HorizontalAlignment="Center" Margin="0,0,0,10" />
+                        <TextBlock Text="{Binding MessageTitle}" Visibility="{Binding MessageTitleVisibility}" Foreground="{Binding TextBrush}" FontWeight="SemiBold"
+                                   TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,4" />
+                        <TextBlock x:Name="MessageText" Text="{Binding Message}" Foreground="{Binding TextBrush}" TextWrapping="Wrap" TextAlignment="Center" />
+                    </StackPanel>
                     <ScrollViewer x:Name="ToolScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
                         <ItemsControl x:Name="ToolList" ItemsSource="{Binding Groups}" Focusable="False">
                             <ItemsControl.ItemTemplate>

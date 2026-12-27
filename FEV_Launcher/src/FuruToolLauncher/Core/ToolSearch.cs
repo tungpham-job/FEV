@@ -31,6 +31,40 @@ public static class ToolSearch
     public static bool Matches(string name, string query)
     {
         string target = Normalize(name);
-        return Normalize(query).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).All(target.Contains);
+        return Words(query).All(target.Contains);
+    }
+
+    private static string[] Words(string query) => Normalize(query).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>Tách tên ở những chỗ khớp với câu tìm; ghép các phần lại luôn được đúng tên ban đầu.</summary>
+    public static IReadOnlyList<(string Text, bool IsMatch)> Split(string name, string query)
+    {
+        // Chuẩn hóa từng chữ để biết mỗi ký tự đã chuẩn hóa thuộc chữ nào trong tên
+        var letters = new List<string>();
+        var owner = new List<int>();
+        var target = new StringBuilder();
+        for (TextElementEnumerator e = StringInfo.GetTextElementEnumerator(name); e.MoveNext();)
+        {
+            string normal = Normalize(e.GetTextElement());
+            target.Append(normal);
+            owner.AddRange(Enumerable.Repeat(letters.Count, normal.Length));
+            letters.Add(e.GetTextElement());
+        }
+
+        var hit = new bool[letters.Count];
+        string all = target.ToString();
+        foreach (string word in Words(query))
+        {
+            int at = all.IndexOf(word, StringComparison.Ordinal);
+            for (int i = at; at >= 0 && i < at + word.Length; i++) hit[owner[i]] = true;
+        }
+
+        var parts = new List<(string Text, bool IsMatch)>();
+        for (int i = 0; i < letters.Count; i++)
+        {
+            if (parts.Count > 0 && parts[^1].IsMatch == hit[i]) parts[^1] = (parts[^1].Text + letters[i], hit[i]);
+            else parts.Add((letters[i], hit[i]));
+        }
+        return parts;
     }
 }

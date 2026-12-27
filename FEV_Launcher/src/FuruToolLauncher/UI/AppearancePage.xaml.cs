@@ -19,6 +19,7 @@ public partial class AppearancePage : UserControl, IRefreshable
             [("#1F2937", "Xám đậm"), ("#17413C", "Xanh rêu"), ("#4A2432", "Đỏ rượu"), ("#E9EDF0", "Xám sáng"), ("#F4E8D3", "Kem")]);
         AddChoices(ColumnButtons, [1, 2, 3, 4], "cột", n => _state.Look with { Columns = n });
         AddChoices(RowButtons, Appearance.RowChoices, "hàng", n => _state.Look with { Rows = n });
+        AddSizes();
         ScopeText.Text = state.IsAdmin
             ? "Bạn đang sửa giao diện mặc định của toàn công ty. Thay đổi có hiệu lực sau khi phát hành."
             : "Chỉ áp dụng cho tài khoản của bạn và được lưu ngay.";
@@ -36,13 +37,38 @@ public partial class AppearancePage : UserControl, IRefreshable
         for (int i = 0; i < values.Count; i++)
         {
             int value = values[i];
-            var button = new RadioButton { Content = value, Tag = value, GroupName = unit, Margin = new Thickness(i == 0 ? 0 : -1, 0, 0, 0) };
+            var button = new RadioButton { Content = value, Tag = value, GroupName = unit, Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(i == 0 ? 0 : -1, 0, 0, 0) };
             AutomationProperties.SetName(button, $"{value} {unit}");
             button.SetResourceReference(StyleProperty, "Segment");
             // Chỉ bo góc ở hai đầu dãy nút
             button.SetValue(Border.CornerRadiusProperty, i == 0 ? new CornerRadius(4, 0, 0, 4) : i == values.Count - 1 ? new CornerRadius(0, 4, 4, 0) : new CornerRadius(0));
             button.Checked += (_, _) => { if (!_loading) _state.SetLook(change(value)); };
             panel.Children.Add(button);
+        }
+    }
+
+    /// <summary>Các bộ kích thước ô, chữ và icon hợp nhau; "Vừa" là giá trị mặc định của ứng dụng.</summary>
+    private static readonly (string Name, int Width, int Height, int Font, int Icon)[] Sizes =
+    [
+        ("Gọn", 180, 40, 14, 28),
+        ("Vừa", Appearance.Default.TileWidth, Appearance.Default.TileHeight, Appearance.Default.FontSize, Appearance.Default.IconSize),
+        ("Lớn", 248, 60, 18, 46),
+    ];
+
+    private void AddSizes()
+    {
+        for (int i = 0; i < Sizes.Length; i++)
+        {
+            var size = Sizes[i];
+            var button = new RadioButton { Content = size.Name, GroupName = "cỡ", Margin = new Thickness(i == 0 ? 0 : -1, 0, 0, 0) };
+            AutomationProperties.SetName(button, $"Kích thước {size.Name}");
+            button.SetResourceReference(StyleProperty, "Segment");
+            button.SetValue(Border.CornerRadiusProperty, i == 0 ? new CornerRadius(4, 0, 0, 4) : i == Sizes.Length - 1 ? new CornerRadius(0, 4, 4, 0) : new CornerRadius(0));
+            button.Checked += (_, _) =>
+            {
+                if (!_loading) _state.SetLook(_state.Look with { TileWidth = size.Width, TileHeight = size.Height, FontSize = size.Font, IconSize = size.Icon });
+            };
+            SizeButtons.Children.Add(button);
         }
     }
 
@@ -55,6 +81,10 @@ public partial class AppearancePage : UserControl, IRefreshable
         _loading = true;
         Choose(ColumnButtons, look.Columns);
         Choose(RowButtons, look.Rows);
+        for (int i = 0; i < Sizes.Length; i++)
+            ((RadioButton)SizeButtons.Children[i]).IsChecked = (Sizes[i].Width, Sizes[i].Height, Sizes[i].Font, Sizes[i].Icon) == (look.TileWidth, look.TileHeight, look.FontSize, look.IconSize);
+        FaintWarning.Text = ColorMath.IsTooFaint(ColorMath.Parse(look.BackgroundColor), look.BackgroundOpacity)
+            ? $"Nền quá nhạt: chữ sẽ khó đọc khi phía sau là cửa sổ {(ColorMath.TextOn(ColorMath.Parse(look.BackgroundColor)) == System.Windows.Media.Colors.White ? "sáng" : "tối")}." : "";
         RowHint.Text = _state.FittingRows is { } rows ? $"Màn hình này chỉ đủ chỗ cho {rows} hàng (thay đổi chiều cao ô để tăng giảm số hàng)" : "";
         WidthSlider.Value = look.TileWidth;
         HeightSlider.Value = look.TileHeight;

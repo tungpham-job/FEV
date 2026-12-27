@@ -21,7 +21,16 @@
             <DockPanel>
                 <!-- Đăng nhập khi chưa đăng nhập admin, Đăng xuất khi đã đăng nhập; cùng một chỗ -->
                 <Button x:Name="AccountButton" DockPanel.Dock="Bottom" Content="Đăng nhập" Margin="0,0,0,12" Click="OnAccount" />
-                <ListBox x:Name="Nav" DisplayMemberPath="Name" SelectedValuePath="Page" SelectionChanged="OnNavigate" Style="{StaticResource NavList}" />
+                <ListBox x:Name="Nav" SelectedValuePath="Page" SelectionChanged="OnNavigate" Style="{StaticResource NavList}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" FontWeight="Normal" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </DockPanel>
         </Border>
         <ContentControl x:Name="PageHost" Focusable="False" />

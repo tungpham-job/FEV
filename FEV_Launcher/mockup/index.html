@@ -49,18 +49,24 @@ button{cursor:pointer}
 #launcher.fx .tile{transition:transform .12s cubic-bezier(0,0,0,1)}#launcher.fx .tile:hover{transform:scale(var(--hs))}
 #lhead{display:flex;gap:4px;align-items:center;margin-bottom:10px}
 #ltabs{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0}
-#ltabs button,.lbtn{border:0;background:var(--tile);color:inherit;padding:6px 14px;border-radius:5px;white-space:nowrap}
-#ltabs button[aria-selected=true]{background:var(--fg);color:var(--solid);font-weight:600}
+#ltabs button,.lbtn{border:0;background:none;color:inherit;padding:6px 14px;border-radius:5px;white-space:nowrap}
+#ltabs button{opacity:.85;position:relative}#ltabs button:hover,#ltabs button[aria-selected=true]{opacity:1}#ltabs button[aria-selected=true]{font-weight:600}
+#ltabs button[aria-selected=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:2px;background:var(--hi)}
+.lbtn:hover{background:var(--hv)}
 .lbtn{padding:6px 9px;display:grid;place-items:center;min-width:34px;min-height:32px}
 .lbtn svg{width:18px;height:18px}
 #lsearch{flex:1;min-width:0;min-height:32px;border:1px solid var(--ac);border-radius:5px;padding:4px 9px;background:#fff;color:#22282e;font-size:var(--fs)}
 #grid{margin:-4px;padding:4px;display:grid;gap:8px;scrollbar-width:thin;scrollbar-color:var(--fg) transparent;overflow-y:auto;overflow-x:hidden;align-content:start}
 #ltabs button,.tile{font-size:var(--fs)}
-.tile{display:flex;align-items:center;gap:10px;border:1px solid transparent;border-radius:6px;background:var(--tile);color:inherit;padding:0 10px;text-align:left;min-width:0}
-.tile:hover{border-color:var(--fg)}
+.tile{display:flex;align-items:center;gap:10px;border:1px solid transparent;border-radius:6px;background:none;color:inherit;padding:0 10px;text-align:left;min-width:0}
+.tile:hover{background:var(--hv)}.tile:active,#launcher.fx .tile:active{transform:scale(.97)}.tile:focus-visible{border-color:var(--hi);outline:0}
+.tile .ic{filter:drop-shadow(0 2px 3px #0007)}.tile .ic:not(.pic){background-image:linear-gradient(#ffffff29,#0000001f)}
 .tile .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tile.miss .ic{filter:grayscale(1);opacity:.45}
-.tile.miss .nm{opacity:.6}
+.tile.long .nm{font-size:max(12px,calc(var(--fs)*.82));white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tile mark{background:none;color:var(--hi);font-weight:700}
+.tile.miss .ic{opacity:.4}
+.tile.miss small{color:var(--wn);opacity:1}
+.tile small.kbd{border:1px solid color-mix(in srgb,var(--fg) 45%,transparent);border-radius:3px;padding:0 4px;width:fit-content;opacity:1;margin-top:1px}
 .ic{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;color:#fff;flex:none}
 .ic svg{width:18px;height:18px}
 .ic.pic img{width:100%;height:100%;object-fit:contain}
@@ -71,8 +77,8 @@ button{cursor:pointer}
 .two{display:flex;gap:16px;margin-right:20px}.two>.f{flex:1;min-width:0;margin-bottom:14px}.two select,.two input[type=text]{max-width:none}
 .fav{border-top:1px solid var(--line);padding-top:12px}.tb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .empty{grid-column:1/-1;padding:26px 12px;text-align:center}
-#lnew{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:#ffe9b8;color:#3b2c05;border-radius:6px;padding:8px 8px 8px 12px;margin-bottom:10px;line-height:1.4;font-size:13px}
-#lnew div{flex:1 1 200px}
+#lnew{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--tile);border-radius:8px;padding:7px 7px 7px 12px;margin-bottom:10px;line-height:1.4;font-size:13px}
+#lnew div{flex:1 1 180px}#lnew i{width:8px;height:8px;border-radius:50%;background:var(--hi)}#lnew .b{min-height:30px}
 #lnote{font-size:12px;margin-top:9px}
 /* Tools gần đây (mở ra bên trái), tìm nhanh, phím tắt dưới tên tool */
 #lwrap{display:flex}
@@ -84,10 +90,12 @@ button{cursor:pointer}
 #lrlist .empty{padding:12px 4px;text-align:left;opacity:.8}
 .tile .tx{display:flex;flex-direction:column;min-width:0;line-height:1.2}
 .tile small{font-size:max(11px,calc(var(--fs)*.72));opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile.sel{border-color:var(--fg);box-shadow:0 0 0 1px var(--fg)}
+.tile.sel{border-color:var(--hi);background:var(--hv)}
 #lfoot{height:24px;margin-top:6px;display:flex;align-items:flex-end}
 #lfoot button{border:1px solid transparent;background:none;color:inherit;border-radius:3px;padding:0 4px;font-size:var(--fs);line-height:1.25}
-#lfoot button:hover{border-color:var(--fg)}
+#lfoot button:hover{background:var(--hv)}#lfoot span{margin-left:auto;font-size:12px;opacity:.85;white-space:nowrap}
+.empty svg{display:block;width:32px;height:32px;margin:0 auto 10px;opacity:.7}.empty b{display:block;margin-bottom:4px}
+.spin{display:inline-block;width:14px;height:14px;border:2.5px solid #8886;border-top-color:#ffa36b;border-radius:50%;margin-right:10px;vertical-align:-2px;animation:sp .9s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
 /* Trang Giới thiệu: thông tin ở giữa, sao lưu ở cuối; cạnh dưới ngang nút Đăng nhập */
 #spage.about{display:flex;flex-direction:column;padding-bottom:22px}
 #info{margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;padding:12px 0}
@@ -99,6 +107,9 @@ button{cursor:pointer}
 /* Trang Giao diện: nút khôi phục nằm ở đáy, ngoài vùng cuộn */
 #spage.split{display:flex;flex-direction:column;padding:0;overflow:hidden}
 .pscroll{flex:1;min-height:0;overflow:auto;padding:18px 20px 0}
+.card{border:1px solid var(--line);border-radius:8px;padding:9px 14px;margin-top:10px}.card>.lb{margin-bottom:4px}
+.sl{display:flex;align-items:center;min-height:34px;gap:10px}.sl>label:first-child,.sl>span{flex:1}.sl input[type=range]{width:220px}.sl output{width:46px;text-align:right}
+.card .seg button{padding:6px 14px}.card .swt{margin:8px 0 0}.wn{color:#7a4b00;font-size:12.5px;margin:0 0 4px}.wn:empty,.card .h:empty,.card .err:empty{display:none}
 .pbottom{flex:none;padding:12px 20px 22px}
 /* Bảng chọn phím tắt riêng Ctrl+Alt + chữ hoặc số */
 .kp{display:grid;grid-template-columns:repeat(9,36px);gap:5px}
@@ -117,6 +128,7 @@ button{cursor:pointer}
 #sbody{display:flex;flex:1;min-height:0}
 #snav{width:158px;flex:none;border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:2px;overflow:auto}
 #snav button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:5px}
+#snav button svg{width:16px;height:16px;margin-right:10px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #snav button:hover{background:var(--soft)}
 #snav button[aria-current=page]{background:#f6e6dc;color:var(--ac-d);font-weight:600}
 #snav .end{margin:auto 0 12px;border:1px solid #a7b0b8;border-radius:4px;text-align:center;min-height:34px;padding:5px 13px}
@@ -238,7 +250,7 @@ input[type=search]{border:1px solid #8d98a2;border-radius:4px;padding:6px 9px;wi
       <li><b>Mất kết nối:</b> bấm "Ngắt kết nối ổ E:". Launcher vẫn chạy; Check for Update và Phát hành báo không kết nối được.</li>
       <li><b>Xung đột:</b> sửa ở máy admin, bấm "Giả lập admin khác phát hành", rồi bấm Phát hành.</li>
       <li><b>Quyền ghi:</b> đăng nhập admin trên Máy nhân viên rồi thử phát hành.</li>
-      <li><b>Launcher bản mới:</b> bấm "Giả lập launcher có bản mới", mở lại launcher để xem dải báo bản mới, rồi bấm Cập nhật ngay. Hoặc vào trang Giới thiệu, bấm Check for Update rồi chọn Đồng ý. Chép xong, launcher tự mở lại bằng bản mới.</li>
+      <li><b>Launcher bản mới:</b> bấm "Giả lập launcher có bản mới", mở lại launcher để xem dải báo bản mới, rồi bấm Cập nhật. Hoặc vào trang Giới thiệu, bấm Check for Update rồi chọn Đồng ý. Chép xong, launcher tự mở lại bằng bản mới.</li>
     </ol>
   </div>
 </div>
@@ -314,7 +326,7 @@ const SAMPLE_FILES=[["C:\\Work\\Quote\\Quote.exe",12,"3.4"],["C:\\Work\\Shukei\\
 /* File mẫu trên máy cá nhân; file ở ổ D để thử báo lỗi */
 const FOLDERS=["C:\\Work\\図面","E:\\共有\\テンプレート","E:\\FDIS","\\\\SERVER\\share\\資料"];
 const PC_FILES=["C:\\Program Files\\Notepad++\\notepad++.exe","C:\\Users\\Public\\Desktop\\F-DIS Bricscad UPDATE.lnk","C:\\Work\\backup.bat","C:\\Work\\huong-dan.html","C:\\Work\\clean.ps1","C:\\Work\\portal.url","D:\\Tools\\viewer.exe"];
-const VER="1.22.6";
+const VER="1.23.0";
 const mach=()=>({dir:DIR,src:SRC,upd:"",saved:false,del:[],local:clone(SEED),user:{tab:"design",hotkey:"Ctrl+Shift+Z",groups:[{id:"g1",name:"Chung",tools:[{id:"t2"},{id:"t5"}]},{id:"g2",name:"Của tôi",tools:[{id:"own1",name:"notepad++",path:"C:\\Program Files\\Notepad++\\notepad++.exe",icon:"exe:notepad++.exe"}]}],keys:{t2:"D"},recent:[{id:"t8",at:Date.now()-39*60000},{id:"t2",at:Date.now()-65*60000}]},on:true,search:null,sel:0,recentOpen:false,open:false,view:"design",admin:false,draft:null,base:null,missing:[],offline:false,news:[],ver:VER,settings:false,page:"me"});
 let S,edit=null,seq=100,toastT,modalOk=null;
 const fresh=()=>{S={source:clone(SEED),cur:"staff",ver:VER,m:{staff:mach(),admin:mach()}}};
@@ -359,6 +371,20 @@ const diff=()=>{const m=M(),a=m.base,b=m.draft,o=[];if(!m.admin)return o;
  if(a.pw!==b.pw)o.push("Đổi mật khẩu admin");return o};
 
 /* ---------- Vẽ màn hình ---------- */
+const lumOf=c=>{c=c.map(v=>v/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]},rgbOf=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+const contrast=(a,b)=>{const x=lumOf(a),y=lumOf(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+/* Màu nhấn đổi sang màu chữ nếu khó thấy trên nền do người dùng chọn */
+const readable=(L,onDark,onLight,min)=>{const fg=fgFor(L.bg),c=fg==="#ffffff"?onDark:onLight;return contrast(rgbOf(c),rgbOf(L.bg))>=min?c:fg};
+/* Nền quá trong: tính chữ trên nền khi phía sau là cửa sổ trắng, hoặc đen nếu chữ tối */
+const faint=()=>{const L=look(),fg=fgFor(L.bg),lt=fg==="#ffffff",o=L.op/100;return contrast(rgbOf(fg),rgbOf(L.bg).map(v=>v*o+(lt?255:0)*(1-o)))<4.5?`Nền quá nhạt: chữ sẽ khó đọc khi phía sau là cửa sổ ${lt?"sáng":"tối"}.`:""};
+const SIZES=[["Gọn",180,40,14,28],["Vừa",200,46,16,36],["Lớn",248,60,18,46]];
+/* Tên không vừa một dòng thì thu chữ và xuống 2 dòng */
+const cv=document.createElement("canvas").getContext("2d");
+const isLong=(s,L)=>{cv.font=`${L.fs}px Arial,"BIZ UDPGothic","Meiryo UI",sans-serif`;return cv.measureText(s).width>L.w-L.ic-32};
+/* Tô màu chữ khớp với câu tìm */
+function marked(s,q){const l=[...s.normalize("NFC")],own=[];let all="";l.forEach((c,i)=>{for(const n of norm(c)){all+=n;own.push(i)}});const hit=[];
+ for(const w of norm(q).split(/\s+/).filter(Boolean)){const a=all.indexOf(w);if(a>=0)for(let i=a;i<a+w.length;i++)hit[own[i]]=1}
+ return l.map((c,i)=>hit[i]?`<mark>${esc(c)}</mark>`:esc(c)).join("")}
 function fgFor(hex){const c=[1,3,5].map(i=>parseInt(hex.substr(i,2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);
  return .2126*c[0]+.7152*c[1]+.0722*c[2]>.18?"#14191d":"#ffffff"}
 /* Hiệu ứng của launcher, giống bản chạy thật */
@@ -379,40 +405,41 @@ function drawLauncher(focus){
  const srch=m.search!=null,favTab=m.view==="fav"&&!srch;if(!favTab)m.recentOpen=false;
  const parts=(srch?results(m.search):m.view==="fav"?[["",defTools()],...(m.admin?[]:m.user.groups.map(g=>[g.name,favTools(g)]))]:[["",c.tools.filter(t=>t.tab===m.view)]]).filter(p=>p[1].length);
  const flat=parts.flatMap(p=>p[1]);m.sel=Math.max(0,Math.min(m.sel,flat.length-1));
- const tile=(t,n,x="")=>`<button class="tile ${m.missing.includes(t.id)?"miss":""} ${x}" style="height:${L.h}px" data-a="run" data-v="${t.id}">${icon(t.icon)}<span class="tx"><span class="nm">${esc(t.name)}</span>${n?`<small>${esc(n)}</small>`:""}</span></button>`;
+ const tile=(t,n,x="")=>{const miss=m.missing.includes(t.id),lg=isLong(t.name,L);if(miss)n="Chưa có file trên máy";return `<button class="tile ${miss?"miss":""} ${lg?"long":""} ${x}" style="height:${L.h}px" data-a="run" data-v="${t.id}" ${lg?`title="${esc(t.name)}"`:""}>${icon(t.icon)}<span class="tx"><span class="nm">${srch?marked(t.name,m.search):esc(t.name)}</span>${n?`<small class="${n.startsWith("Ctrl+")?"kbd":""}">${esc(n)}</small>`:""}</span></button>`};
  /* Ở tab ★, phím tắt riêng hiện dưới tên tool */
  const note=t=>favTab&&!m.admin&&keyOf(t.id)?keyText(keyOf(t.id)):"";
  const fg=fgFor(L.bg),top=$("#grid")?.scrollTop||0,typing=document.activeElement?.id==="lsearch";
  const rec=m.recentOpen?m.user.recent.map(r=>[findTool(r.id),r.at]).filter(r=>r[0]):[];
- el.style.cssText=`--hs:${Math.min(1.04,1+8/L.w)};--fg:${fg};--solid:${L.bg};--fs:${L.fs}px;--is:${L.ic}px;--tile:color-mix(in srgb,color-mix(in srgb,${L.bg} 86%,${fg}) ${L.bop}%,transparent);--bg:color-mix(in srgb,${L.bg} ${L.op}%,transparent);width:${L.cols*L.w+(L.cols-1)*8+20+(m.recentOpen?234:0)}px`;
+ el.style.cssText=`--hs:${Math.min(1.04,1+8/L.w)};--fg:${fg};--hi:${readable(L,"#FFA36B","#A94F1D",3)};--wn:${readable(L,"#FFD27A","#7A4B00",4.5)};--hv:color-mix(in srgb,color-mix(in srgb,${L.bg} 78%,${fg}) ${25+.75*L.bop}%,transparent);--fs:${L.fs}px;--is:${L.ic}px;--tile:color-mix(in srgb,color-mix(in srgb,${L.bg} 86%,${fg}) ${L.bop}%,transparent);--bg:color-mix(in srgb,${L.bg} ${L.op}%,transparent);width:${L.cols*L.w+(L.cols-1)*8+20+(m.recentOpen?234:0)}px`;
  let i=0;
  el.innerHTML=`<div id="lwrap">${m.recentOpen?`<div id="lrecent" style="height:0"><div class="rh">Tools gần đây</div><div id="lrlist">${rec.map(([t,at])=>tile(t,ago(at))).join("")||'<div class="empty">Chưa mở tool nào.</div>'}</div></div>`:""}<div id="lmain">
  <div id="lhead">${srch?`<input id="lsearch" type="text" placeholder="Tìm tool ở mọi tab" aria-label="Tìm tool" autocomplete="off" value="${esc(m.search)}"><button class="lbtn" data-a="closeSearch" aria-label="Đóng ô tìm" title="Đóng ô tìm">×</button>`
  :`<div id="ltabs" role="tablist">${[{id:"fav",name:"★"},...c.tabs].map(t=>`<button role="tab" data-a="view" data-v="${t.id}" aria-selected="${t.id===m.view}" ${t.id==="fav"?'aria-label="Yêu thích"':""}>${esc(t.name)}</button>`).join("")}</div><button class="lbtn" data-a="openSearch" aria-label="Tìm tool" title="Tìm tool">${SEARCH}</button>`}
  <button class="lbtn" id="lgear" data-a="openSettings" aria-label="Thiết lập" title="Thiết lập">${GEAR}</button></div>
- ${m.news.length?`<div id="lnew" role="status"><div><b>Có bản cập nhật mới.</b><br>Hãy đóng các tool đang mở trước khi cập nhật.</div><button class="b p" data-a="sync">Cập nhật ngay</button></div>`:""}
- <div id="grid" style="grid-template-columns:repeat(${L.cols},minmax(0,1fr))">${parts.map(([n,l])=>((srch||parts.length>1)&&n?`<div class="gh">${esc(n)}</div>`:"")+l.map(t=>tile(t,note(t),srch&&i++===m.sel?"sel":"")).join("")).join("")||`<div class="empty">${srch?"Không tìm thấy tool phù hợp.":m.view==="fav"?"Chưa có tool yêu thích. Bấm phải vào một tool để ghim,<br>hoặc thêm tool của bạn ở Thiết lập, trang Cá nhân.":"Tab này chưa có tool."}</div>`}</div>
- <div id="lfoot"><button data-a="toggleRecent" style="${favTab?"":"visibility:hidden"}" aria-label="${m.recentOpen?"Ẩn":"Hiện"} Tools gần đây">${m.recentOpen?"&gt; Gần đây":"&lt; Gần đây"}</button></div>
+ ${m.news.length?`<div id="lnew" role="status"><i></i><div><b>Có bản cập nhật mới.</b> Hãy đóng tool trước.</div><button class="b p" data-a="sync">Cập nhật</button></div>`:""}
+ <div id="grid" style="grid-template-columns:repeat(${L.cols},minmax(0,1fr))">${parts.map(([n,l])=>((srch||parts.length>1)&&n?`<div class="gh">${esc(n)}</div>`:"")+l.map(t=>tile(t,note(t),srch&&i++===m.sel?"sel":"")).join("")).join("")||`<div class="empty">${srch?`${SEARCH}<b>Không có tool nào khớp "${esc(m.search.trim())}"</b>Thử gõ ít chữ hơn.`:m.view==="fav"?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3l2.8 5.7 6.2.9-4.500 4.400 1.100 6.200L12 17.300l-5.600 2.900 1.100-6.200L3 9.600l6.200-.9z"/></svg><b>Chưa có tool yêu thích</b>Bấm phải vào một tool, rồi chọn Ghim vào yêu thích.`:"Tab này chưa có tool."}</div>`}</div>
+ <div id="lfoot"><button data-a="toggleRecent" style="${favTab?"":"visibility:hidden"}" aria-label="${m.recentOpen?"Ẩn":"Hiện"} Tools gần đây">${m.recentOpen?"&gt; Gần đây":"&lt; Gần đây"}</button>${srch?"<span>↑ ↓ chọn, Enter mở, Esc thoát</span>":""}</div>
  ${m.admin?`<div id="lnote">Đang xem trước bản nháp của admin</div>`:""}</div></div>`;
  /* Cao đúng số hàng ở mọi tab; màn hình không đủ chỗ thì lấy hết chỗ có thể */
  const gd=$("#grid"),want=L.rows*L.h+(L.rows-1)*8+8;gd.style.height=want+"px";
  const room=$("#stage").clientHeight-58-12-(el.offsetHeight-gd.offsetHeight);if(want>room)gd.style.height=room+"px";
- fitRows=want>room?Math.max(1,Math.floor((room+4)/(L.h+8))):0;const rh=$("#rowhint");if(rh)rh.textContent=rowHint();
+ fitRows=want>room?Math.max(1,Math.floor((room+4)/(L.h+8))):0;const rh=$("#rowhint");if(rh)rh.textContent=rowHint();const fw=$("#faint");if(fw)fw.textContent=faint();document.querySelectorAll("[data-a=size]").forEach((b,i)=>b.setAttribute("aria-pressed",same(SIZES[i].slice(1),[L.w,L.h,L.fs,L.ic])));
  /* Tools gần đây cao bằng phần bên phải, nhiều dòng thì cuộn */
  if(m.recentOpen)$("#lrecent").style.height=$("#lmain").offsetHeight+"px";
  $("#grid").scrollTop=top;$("#grid .sel")?.scrollIntoView({block:"nearest"});
  if(srch&&(focus||typing)){const s=$("#lsearch");s.focus({preventScroll:true});s.setSelectionRange(s.value.length,s.value.length)}
  else if(focus)$("#grid .tile")?.focus({preventScroll:true});
 }
+const NAV_IC={me:'<circle cx="8" cy="5" r="3"/><path d="M2.500 14c0-3 2.500-4.500 5.500-4.500s5.500 1.500 5.500 4.500z"/>',look:'<path d="M8 2a6 6 0 1 0 0 12c1.500 0 1.500-1.500 1-2.200-.6-1 .2-1.800 1.200-1.800H12c1.200 0 2-.9 2-2.200C14 4.500 11.300 2 8 2z"/><path d="M5 7.500h0M7 5h0M10.500 5.500h0"/>',tools:'<path d="M10 2.500a3.500 3.500 0 0 0-3.200 4.800L2.500 11.600l1.900 1.900 4.300-4.300A3.500 3.500 0 0 0 13.500 6l-2 2-2-.5-.5-2 2-2z"/>',sys:'<rect x="2" y="3" width="12" height="8" rx="1"/><path d="M5.500 14h5M8 11v3"/>',about:'<circle cx="8" cy="8" r="6"/><path d="M8 7.500V11M8 5h0"/>'};
 const NAV_USER=[["me","Cá nhân"],["look","Giao diện"]],NAV_ADMIN=[["tools","Tools"],["sys","Hệ thống"]];
 const lookChanged=()=>M().user.fx===false||M().user.acr===false||(M().admin?!same(look(),SEED.look):!!M().user.look);
-const slider=(k,n,min,max,step,u)=>`<div class="f"><label for="l-${k}">${n}</label><input type="range" id="l-${k}" data-i="${k}" min="${min}" max="${max}" step="${step}" value="${look()[k]}"> <output id="o-${k}">${look()[k]} ${u}</output></div>`;
+const slider=(k,n,min,max,step,u)=>`<div class="sl"><label for="l-${k}">${n}</label><input type="range" id="l-${k}" data-i="${k}" min="${min}" max="${max}" step="${step}" value="${look()[k]}"> <output id="o-${k}">${look()[k]} ${u}</output></div>`;
 function drawSettings(){
  const m=M();$("#settings").hidden=!m.settings;$("#settings").classList.toggle("adm",m.admin);if(!m.settings)return;
  if(!m.admin&&!["me","look","about"].includes(m.page))m.page="me";
  const nav=[...NAV_USER,...(m.admin?NAV_ADMIN:[]),["about","Giới thiệu"]];
  /* Nút góc dưới bên trái: Đăng nhập mở popup, đăng nhập xong thành Đăng xuất */
- $("#snav").innerHTML=nav.map(([k,n])=>`<button data-a="page" data-v="${k}" ${k===m.page?'aria-current="page"':""}>${n}</button>`).join("")+`<button class="end" data-a="account">${m.admin?"Đăng xuất":"Đăng nhập"}</button>`;
+ $("#snav").innerHTML=nav.map(([k,n])=>`<button data-a="page" data-v="${k}" ${k===m.page?'aria-current="page"':""}><svg viewBox="0 0 16 16">${NAV_IC[k]}</svg>${n}</button>`).join("")+`<button class="end" data-a="account">${m.admin?"Đăng xuất":"Đăng nhập"}</button>`;
  const sp=$("#spage");sp.className=m.page==="about"?"about":m.page==="look"?"split":"";sp.innerHTML=PAGES[m.page]();drawFoot();
 }
 function drawFoot(){const n=diff().length,f=$("#sfoot");f.hidden=!M().admin;
@@ -438,14 +465,13 @@ const PAGES={
  <button class="b s" data-a="mvTool" data-v="${t.id}" data-d="-1" ${i?"":"disabled"} aria-label="Đưa lên: ${esc(t.name)}">↑</button><button class="b s" data-a="mvTool" data-v="${t.id}" data-d="1" ${i<l.length-1?"":"disabled"} aria-label="Đưa xuống: ${esc(t.name)}">↓</button><button class="b s" data-a="editTool" data-v="${t.id}">Sửa</button><button class="b s" data-a="delTool" data-v="${t.id}">Xóa</button></div>`).join("")||'<div class="h">Tab này chưa có tool.</div>'}</div></div>`},
  look(){const L=look(),m=M();return `<div class="pscroll"><h2>Quản lý Giao diện</h2>
  <div class="h" style="margin:-10px 0 16px">${m.admin?"Bạn đang sửa giao diện mặc định của toàn công ty. Thay đổi có hiệu lực sau khi phát hành.":"Chỉ áp dụng cho tài khoản của bạn và được lưu ngay."}</div>
- <div class="f"><div style="display:flex;gap:32px;flex-wrap:wrap"><div><div class="lb">Số cột</div><div class="seg">${[1,2,3,4].map(n=>`<button data-a="cols" data-v="${n}" aria-pressed="${L.cols===n}" aria-label="${n} cột">${n}</button>`).join("")}</div></div>
- <div><div class="lb">Số hàng</div><div class="seg">${[5,10,15,20].map(n=>`<button data-a="rows" data-v="${n}" aria-pressed="${L.rows===n}" aria-label="${n} hàng">${n}</button>`).join("")}</div></div></div><div class="h" id="rowhint">${rowHint()}</div></div>
- ${slider("w","Chiều rộng ô",120,320,4,"px")}${slider("h","Chiều cao ô",36,88,2,"px")}${slider("fs","Kích thước chữ",11,22,1,"px")}${slider("ic","Kích thước icon",16,80,2,"px")}
- <div class="f"><div class="lb">Màu nền</div><div class="row">${[["#1F2937","Xám đậm"],["#17413C","Xanh rêu"],["#4A2432","Đỏ rượu"],["#E9EDF0","Xám sáng"],["#F4E8D3","Kem"]].map(([h,n])=>`<button class="sw" style="background:${h}" data-a="bg" data-v="${h}" aria-pressed="${h===L.bg}" aria-label="${n}" title="${n}"></button>`).join("")}</div>
- <div class="row" style="margin-top:10px"><label for="lbg">Màu tùy ý</label><input type="color" id="lbg" data-i="bg" value="${L.bg.toLowerCase()}"><input type="text" id="lhex" data-c="hex" value="${L.bg}" maxlength="7" aria-label="Mã màu" style="width:92px"><button class="b i" data-a="pickColor" aria-label="Lấy màu trên màn hình" title="Lấy màu trên màn hình">${EYE}</button></div><div class="err" id="hexerr"></div></div>
- ${slider("op","Độ đậm của nền",20,100,5,"%")}${slider("bop","Độ đậm của nút",0,100,5,"%")}
- <label class="swt"><input type="checkbox" role="switch" data-c="fx" ${m.user.fx!==false?"checked":""}>Hiệu ứng chuyển động${m.admin?" (chỉ cho tài khoản của bạn)":""}</label>
- <label class="swt"><input type="checkbox" role="switch" data-c="acr" ${m.user.acr!==false?"checked":""}>Hiệu ứng mờ nền Acrylic${m.admin?" (chỉ cho tài khoản của bạn)":""}</label>
+  <div class="card"><div class="lb">Bố cục</div><div class="row" style="justify-content:space-between"><div class="row">Số cột <div class="seg">${[1,2,3,4].map(n=>`<button data-a="cols" data-v="${n}" aria-pressed="${L.cols===n}" aria-label="${n} cột">${n}</button>`).join("")}</div></div><div class="row">Số hàng <div class="seg">${[5,10,15,20].map(n=>`<button data-a="rows" data-v="${n}" aria-pressed="${L.rows===n}" aria-label="${n} hàng">${n}</button>`).join("")}</div></div></div><div class="h" id="rowhint">${rowHint()}</div></div>
+  <div class="card"><div class="lb">Kích thước</div><div class="sl"><span>Chọn nhanh</span><div class="seg">${SIZES.map((s,i)=>`<button data-a="size" data-v="${i}" aria-label="Kích thước ${s[0]}" aria-pressed="${same(s.slice(1),[L.w,L.h,L.fs,L.ic])}">${s[0]}</button>`).join("")}</div></div>
+  ${slider("w","Chiều rộng ô",120,320,4,"px")}${slider("h","Chiều cao ô",36,88,2,"px")}${slider("fs","Kích thước chữ",11,22,1,"px")}${slider("ic","Kích thước icon",16,80,2,"px")}</div>
+  <div class="card"><div class="lb">Màu nền</div><div class="row">${[["#1F2937","Xám đậm"],["#17413C","Xanh rêu"],["#4A2432","Đỏ rượu"],["#E9EDF0","Xám sáng"],["#F4E8D3","Kem"]].map(([h,n])=>`<button class="sw" style="background:${h}" data-a="bg" data-v="${h}" aria-pressed="${h===L.bg}" aria-label="${n}" title="${n}"></button>`).join("")}</div>
+  <div class="row" style="margin-top:10px"><label for="lbg">Màu tùy ý</label><input type="color" id="lbg" data-i="bg" value="${L.bg.toLowerCase()}"><input type="text" id="lhex" data-c="hex" value="${L.bg}" maxlength="7" aria-label="Mã màu" style="width:92px"><button class="b i" data-a="pickColor" aria-label="Lấy màu trên màn hình" title="Lấy màu trên màn hình">${EYE}</button></div><div class="err" id="hexerr"></div>
+  ${slider("op","Độ đậm của nền",20,100,5,"%")}<div class="wn" id="faint" role="status">${faint()}</div>${slider("bop","Độ đậm của nút",0,100,5,"%")}</div>
+  <div class="card"><div class="lb">Hiệu ứng</div><label class="swt"><input type="checkbox" role="switch" data-c="fx" ${m.user.fx!==false?"checked":""}>Hiệu ứng chuyển động${m.admin?" (chỉ cho tài khoản của bạn)":""}</label><label class="swt"><input type="checkbox" role="switch" data-c="acr" ${m.user.acr!==false?"checked":""}>Hiệu ứng mờ nền Acrylic${m.admin?" (chỉ cho tài khoản của bạn)":""}</label></div>
  </div><div class="pbottom"><button class="b" id="lookdef" data-a="lookDef" ${lookChanged()?"":"disabled"}>Khôi phục giao diện mặc định</button></div>`},
  sys(){const c=cat();return `<h2>Hệ thống</h2>
  <div class="f"><label for="dir">Thư mục ứng dụng (chỉ lưu trên máy này)</label><div class="fl"><input type="text" id="dir" readonly value="${esc(M().dir)}"><button class="b" data-a="pickDir">Chọn…</button></div><div class="h">Nơi launcher đọc danh mục và chạy tool. Đổi thư mục này sẽ đăng xuất admin.</div></div>
@@ -637,7 +663,7 @@ const A={
  logout(){const m=M();m.admin=false;if(!["me","look","about"].includes(m.page))m.page="about";m.upd="";draw()},
  run(v){const m=M(),own=isOwn(v),t=own?favItem(v):cat().tools.find(x=>x.id===v),p=own||t.dir?t.path:m.dir+"\\"+t.path;
   if(m.missing.includes(v))return confirmBox("Không tìm thấy file",`<p>${esc(t.name)} chưa có trên máy này.\n\nHãy cập nhật để lấy file từ thư mục nguồn. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n${esc(p)}</p>`,"Cập nhật ngay",()=>setTimeout(()=>A.sync()),"p");
-  record(v);if(!m.settings){m.open=false;drawLauncher()}toast(`<b>Đã mở ${esc(t.name)}</b> (mô phỏng)<br>${esc(p)}`)},
+  record(v);if(!m.settings){m.open=false;drawLauncher()}toast(`<span class="spin"></span>Đang mở ${esc(t.name)}…`);clearTimeout(A.opening);A.opening=setTimeout(()=>toast(`<b>Đã mở ${esc(t.name)}</b> (mô phỏng)<br>${esc(p)}`),1500)},
  pin(v){const G=M().user.groups;if(favItem(v))G.forEach(g=>g.tools=g.tools.filter(t=>t.id!==v));else G[0].tools.push({id:v});changed()},
  selGrp(v){M().grp=v;drawSettings()}, addGrp(){grpForm("")}, editGrp(){grpForm(curGroup().id)},
  mvGrp(v){const G=M().user.groups,g=curGroup(),i=G.indexOf(g),j=i+ +v;M().grp=g.id;if(G[j])move(G,i,j);changed()},
@@ -678,7 +704,7 @@ const A={
  selTab(v){M().ttab=v;drawSettings()}, addTab:needAdmin(()=>tabForm("")), editTab:needAdmin(tabForm),
  delTab:needAdmin(v=>{const c=cat();if(c.tabs.length>1&&!c.tools.some(t=>t.tab===v)){const i=c.tabs.findIndex(t=>t.id===v);c.tabs.splice(i,1);M().ttab=c.tabs[Math.min(i,c.tabs.length-1)].id}changed()}),
  mvTab:needAdmin((v,e)=>{const a=cat().tabs,i=a.findIndex(t=>t.id===v),j=i+ +e.dataset.d;if(a[j])move(a,i,j);changed()}),
- cols(v){setLook("cols",+v);changed()}, rows(v){setLook("rows",+v);changed()},
+ size(v){const s=SIZES[v];["w","h","fs","ic"].forEach((k,i)=>setLook(k,s[i+1]));changed()}, cols(v){setLook("cols",+v);changed()}, rows(v){setLook("rows",+v);changed()},
  many(){const m=M(),on=!m.many,all=[S.source,m.local,m.base,m.draft].filter(Boolean),k=["print","swap","list","calc","ruler","box","folder","db"];m.many=on;
   for(const c of all){c.tools=c.tools.filter(t=>!t.id.startsWith("many"));if(on)for(let i=1;i<=53;i++)c.tools.push(T("many"+i,"サンプルツール "+i,c.tabs[0].id,`Sample${i}\\Sample${i}.exe`,k[i%8]))}
   if(on&&m.on){m.open=true;m.view=cat().tabs[0].id}draw()}, bg(v){setLook("bg",v);changed()},

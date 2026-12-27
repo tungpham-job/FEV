@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo nâng cấp launcher</title>
+<style>
+:root{--ac:#a94f1d;--ac-d:#8b3f15;--ink:#1e252b;--mut:#56616b;--line:#d9dee2;--soft:#f3f5f6;
+ font-family:"Segoe UI Variable Text","Segoe UI","BIZ UDPGothic","Meiryo UI",Arial,sans-serif;font-size:16px;line-height:1.5;color:var(--ink);color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.band{padding:36px max(24px,calc((100vw - 1200px)/2))}
+h1{font-size:34px;line-height:1.1;margin:0 0 8px}h2{font-size:24px;line-height:1.2;margin:0 0 14px}
+p{margin:0 0 12px;max-width:72ch}
+.note{color:var(--mut);font-size:14px}
+code{font-family:Consolas,monospace;font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:3px}
+
+/* Thanh chọn */
+#bar{display:flex;flex-wrap:wrap;gap:12px 28px;padding-block:14px;background:#fff;border-block:1px solid var(--line);align-items:center;font-size:14px}
+.opt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.opt>span{color:var(--mut)}
+.seg{display:flex;flex-wrap:wrap;background:#e9edf0;border-radius:7px;padding:3px}
+.seg button{border:0;background:none;border-radius:5px;padding:6px 14px;min-height:34px}
+.seg button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px #0003;font-weight:600}
+
+/* Nền Windows để đặt hai cửa sổ cạnh nhau */
+#stage{background:linear-gradient(160deg,#6f97ad,#a9c0c8 55%,#d3cdbd);padding-block:26px 40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+#stage h3{margin:0 0 12px;font-size:15px;color:#10202a}
+
+@media(max-width:980px){.slot{overflow-x:auto;padding:4px 4px 34px}#stage{grid-template-columns:minmax(0,1fr)}}
+
+/* Launcher: phần chung */
+.L{position:relative;color:var(--fg);background:var(--bg);backdrop-filter:blur(24px);padding:10px;border-radius:8px;box-shadow:0 10px 32px #0006;margin-inline:auto;font-family:Arial,"BIZ UDPGothic","Meiryo UI",sans-serif;line-height:1.3}
+.L button{color:inherit}
+.head{display:flex;gap:4px;margin-bottom:10px}.tabs{display:flex;gap:4px;flex:1}
+.grid{display:grid;gap:8px;align-content:start;overflow:auto;margin:-4px;padding:4px;scrollbar-width:thin}
+.tile{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid transparent;border-radius:6px;padding:0 9px;background:var(--tile);font-size:var(--fs);height:var(--h)}
+.tile .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .tx{flex:1}
+.ic{width:var(--is);height:var(--is);border-radius:20%;display:grid;place-items:center;color:#fff;flex:none}.ic svg{width:64%;height:64%}
+.sq svg{width:18px;height:18px;display:block}
+.gh{grid-column:1/-1;font-size:var(--fs);opacity:.85;margin:2px 2px -3px}
+.foot{height:24px;margin-top:8px;display:flex;align-items:center;justify-content:space-between}
+.foot button{border:1px solid transparent;background:none;border-radius:4px;padding:0 5px;font-size:var(--fs)}
+.empty{grid-column:1/-1;text-align:center;align-self:center;padding:20px 12px}
+.L :focus-visible{outline-color:var(--fg)}
+
+/* Bản hiện tại 1.22.6 */
+.now .tabs button,.now .sq{border:1px solid transparent;border-radius:5px;background:var(--tile);padding:5px 13px;font-size:var(--fs)}
+.now .sq{padding:5px 8px}
+.now .tabs button[aria-pressed=true]{background:var(--fg);color:var(--solid);font-weight:600}
+.now .tile:hover,.now .tabs button:hover,.now .sq:hover,.now .foot button:hover,.now .tile.sel{border-color:var(--fg)}
+.now .tile small{display:block;font-size:11.5px;opacity:.75}
+.now .miss>*{opacity:.45}
+.now .news{background:#ffe9b8;color:#3b2c05;border-radius:6px;padding:8px 8px 8px 12px;margin-bottom:10px;font-size:13px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}.now .news span{flex:1 1 200px}
+.news button{background:var(--ac);color:#fff!important;border:0;border-radius:4px;padding:7px 13px}
+.now .find{flex:1;border:1px solid var(--ac);border-radius:5px;background:#fff;color:#22282e;padding:4px 8px;font-size:var(--fs)}
+
+/* Đề xuất: phần chung của mức 1 và mức 2 */
+.new{border-radius:12px;box-shadow:0 18px 44px #0007,0 2px 6px #0004,inset 0 0 0 1px color-mix(in srgb,var(--fg) 14%,transparent)}
+.new .tabs button{border:0;background:none;border-radius:6px;padding:5px 12px 7px;font-size:var(--fs);position:relative;opacity:.82}
+.new .tabs button:hover{background:var(--tile);opacity:1}
+.new .tabs button[aria-pressed=true]{opacity:1;font-weight:600}
+.new .tabs button[aria-pressed=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:1px;height:3px;border-radius:2px;background:var(--hi)}
+.new .sq{border:0;background:none;border-radius:6px;padding:7px 8px}.new .sq:hover{background:var(--tile)}
+.new .tile{background:none;border-radius:8px;transition:background .12s,transform .08s}
+.new .ic{box-shadow:0 3px 7px #0006,inset 0 1px 0 #ffffff59;background-image:linear-gradient(#ffffff2b,#00000021)}
+.new .tile:hover{background:var(--hov)}.new .tile:active{transform:scale(.98)}
+.new .tile.sel{border-color:var(--hi);background:var(--hov)}.new .tile:focus-visible{outline-color:var(--hi)}
+.new .tile .nm.long{white-space:normal;font-size:calc(var(--fs)*.82);line-height:1.22;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.new .tile small{display:block;font-size:12px}
+.new .tile .key{width:fit-content;margin-top:2px;line-height:1.15;font-size:11.5px;border:1px solid color-mix(in srgb,var(--fg) 38%,transparent);border-radius:4px;padding:1px 5px;white-space:nowrap}
+.new .miss .ic{filter:grayscale(1);opacity:.55}.new .miss small{color:var(--warn)}
+.new mark{background:none;color:var(--hi);font-weight:700}
+.new .news{display:flex;align-items:center;gap:10px;background:var(--tile);border-radius:8px;padding:7px 7px 7px 12px;margin-bottom:10px;font-size:13px}
+.new .news::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--hi);flex:none}.new .news span{flex:1}
+.new .find{flex:1;border:1px solid color-mix(in srgb,var(--fg) 35%,transparent);border-radius:7px;background:var(--tile);color:var(--fg);padding:5px 10px;font-size:var(--fs)}
+.new .find:focus{outline:0;border-color:var(--hi)}.new .find::placeholder{color:var(--fg);opacity:.75}
+.new .tip{font-size:12px;opacity:.85}
+.new .empty svg{width:34px;height:34px;opacity:.7;display:block;margin:0 auto 8px}
+/* Step 2: hiệu ứng 3D */
+.gw{position:relative}.L.cube .gw{perspective:1100px}.gw .old{position:absolute;inset:-4px;margin:0;pointer-events:none}
+.L.lift .ic{transition:transform .16s cubic-bezier(.2,.8,.3,1),box-shadow .16s}
+.L.lift .tile:hover .ic{transform:perspective(220px) translateY(-2px) rotateX(10deg) rotateY(-14deg) scale(1.12);box-shadow:4px 9px 14px #0009,inset 0 1px 0 #ffffff80}
+.L.tilt .tile{transition:background .12s,transform .1s}
+.slow .L .ic,.slow .L .tile{transition-duration:.7s!important}
+.still .L *{transition:none!important}
+#stage.wide{grid-template-columns:minmax(0,1fr)}
+#stage.s2{grid-template-columns:minmax(0,690px) minmax(0,1fr);align-items:start}#stage.s2 .L{margin-right:0}
+#fx{background:#fff;border-radius:10px;padding:18px 20px;box-shadow:0 8px 26px #0003;font-size:15px}
+#fx label{display:grid;grid-template-columns:20px 1fr;gap:2px 10px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}#fx label:first-of-type{border:0}
+#fx input{width:17px;height:17px;margin:3px 0 0;accent-color:var(--ac)}#fx label b{font-weight:600}#fx label i{grid-column:2;font-style:normal;color:var(--mut);font-size:14px}
+#fx .go{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#fx .go button{border:1px solid #a7b0b8;background:#fff;border-radius:5px;padding:7px 13px;min-height:36px}#fx .go button:first-child{background:var(--ac);border-color:var(--ac);color:#fff}
+@media(max-width:980px){#stage.s2{grid-template-columns:minmax(0,1fr)}}
+/* Tools gần đây */
+.lw{display:flex}.lm{flex:1}
+.rec{width:222px;flex:none;padding-right:12px;margin-right:12px;border-right:1px solid color-mix(in srgb,var(--fg) 35%,transparent)}
+.rec b{display:block;font-size:var(--fs);margin:6px 2px 12px}.rec .tile{width:100%;margin-bottom:8px}
+/* Báo đang mở tool */
+#pill{position:fixed;right:24px;bottom:24px;background:#1f2937;color:#fff;border-radius:10px;padding:12px 18px 12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px #0007;z-index:9;font-size:15px}
+#pill::before{content:"";width:18px;height:18px;border-radius:50%;border:2.5px solid #ffffff4d;border-top-color:#ffa36b;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
+.S .warn{color:#7a4b00;font-size:12.5px;padding:0 0 12px}
+
+/* Cửa sổ thiết lập */
+.S{width:746px;zoom:.76;margin-inline:auto;background:#fff;border-radius:8px;box-shadow:0 14px 44px #0006;overflow:hidden;font:14px/1.4 Arial,"BIZ UDPGothic",sans-serif}
+.S .ttl{background:#f3f3f3;padding:9px 12px;font-size:12.5px}
+.S .bd{display:flex;min-height:640px}
+.S nav{width:158px;flex:none;border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+.S nav div{padding:8px 10px;border-radius:5px;display:flex;align-items:center;gap:10px}.S nav .on{background:#f6e6dc;color:var(--ac-d);font-weight:600}
+.S .b{border:1px solid #a7b0b8;background:#fff;border-radius:4px;padding:7px 13px;text-align:center}.S nav .b{margin:auto 0 12px;display:block}
+.S .pg{flex:1;padding:18px 20px 22px}.S h4{font-size:18px;margin:0 0 4px}.S .hint{color:var(--mut);font-size:12.5px;margin-bottom:14px}
+.S .lb{font-weight:600;margin-bottom:5px}.S .f{margin-bottom:15px}
+.S input[type=range]{width:260px;accent-color:var(--ac);vertical-align:middle}
+.S .nums{display:flex}.S .nums button{border:1px solid #a7b0b8;background:#fff;padding:7px 18px;margin-left:-1px}.S .nums button[aria-pressed=true]{background:var(--ac);color:#fff;border-color:var(--ac)}
+.S .sw{display:flex;gap:8px}.S .sw button{width:30px;height:30px;border-radius:4px;border:1px solid #0004}.S .sw button[aria-pressed=true]{outline:2px solid var(--ac);outline-offset:2px}
+.S.nw nav{background:#f7f8f9}.S.nw nav svg{width:18px;height:18px}
+.S.nw .pg{background:#f7f8f9}
+.S.nw .card{background:#fff;border:1px solid #e1e5e8;border-radius:8px;padding:4px 16px;margin-bottom:14px}
+.S.nw .card b{display:block;padding:10px 0 4px;color:var(--mut);font-size:13px}
+.S.nw .r{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;border-top:1px solid #edf0f2}.S.nw .card b+.r{border:0}
+.S.nw input[type=range]{width:200px}.S.nw output{display:inline-block;width:52px;text-align:right}
+.S.nw .pre{display:flex;gap:8px}.S.nw .pre button{flex:1;border:1px solid #cfd6db;background:#fff;border-radius:8px;padding:9px 6px}.S.nw .pre button[aria-pressed=true]{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac);color:var(--ac-d);font-weight:600}
+
+/* Bảng */
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px;min-width:700px}
+th,td{text-align:left;vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid var(--line)}th{font-size:14px;color:var(--mut);font-weight:600}
+td:first-child{width:34px;color:var(--mut)}td:nth-child(2){font-weight:600;width:24%}
+.dark{background:#1f2937;color:#fff}.dark .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:28px}.dark h3{margin:0 0 6px;font-size:18px}.dark ul{margin:0;padding-left:18px}.dark li{margin-bottom:6px}
+
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:20px">
+ <h1>Demo nâng cấp giao diện launcher</h1>
+ <p>Step 1 đặt bản 1.22.6 cạnh bản đề xuất. Step 2 thêm hiệu ứng 3D lên bản của Step 1. Mọi thứ bấm thử được; danh sách tool là dữ liệu mẫu, trang Thiết lập được rút gọn.</p>
+</header>
+<div id="bar" class="band"></div>
+<main id="stage" class="band"></main>
+<section class="band" id="s1">
+ <h2>Step 1: 10 nội dung sẽ làm</h2>
+ <div class="scroll"><table><thead><tr><th></th><th>Phần</th><th>Hiện tại</th><th>Sau khi sửa</th></tr></thead><tbody id="rows"></tbody></table></div>
+ <h2 style="margin-top:40px">Đề xuất thêm, đối chiếu với ui-ux-pro-max</h2>
+ <div class="scroll"><table><thead><tr><th></th><th>Đề xuất</th><th>Vì sao</th><th>Ý kiến</th></tr></thead><tbody id="more"></tbody></table></div>
+</section>
+<section class="band dark" id="s2">
+ <h2>Step 2: chọn hiệu ứng nào?</h2>
+ <div class="cols">
+  <div><h3>Nên dùng</h3><ul><li>Icon bật lên: rõ tool nào sắp được mở.</li><li>Launcher dựng lên từ khay: cho thấy cửa sổ đến từ đâu.</li><li>Gần đây mở như cánh cửa: hợp với việc mở rộng sang trái.</li></ul></div>
+  <div><h3>Không nên dùng hằng ngày</h3><ul><li>Ô nghiêng theo chuột: chữ bị méo đúng lúc đang đọc.</li><li>Xoay khối khi đổi tab: phải chờ xoay xong mới đọc được, dễ mỏi mắt.</li></ul></div>
+  <div><h3>Cần thử trước khi làm thật</h3><ul><li>WPF không có sẵn phép xoay 3D cho nút như trang web, phải dựng qua lớp 3D riêng.</li><li>Chữ có thể hơi nhòe khi đang xoay.</li><li>Cần đo độ mượt trên PC yếu nhất ở 設計 và 開発.</li></ul></div>
+ </div>
+</section>
+<div id="pill" role="status" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const svg=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
+const P={print:"M7 8V3h10v5M5 8h14v8h-3M8 16H5M8 13h8v8H8z",swap:"M4 8h15l-4-4M20 16H5l4 4",list:"M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",calc:"M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01",ruler:"M3 16 16 3l5 5L8 21zM8 11l2 2M12 7l2 2",box:"m12 3 8 4.5v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9",folder:"M3 6h6l2 2h10v11H3z",db:"M4 6c0-4 16-4 16 0s-16 4-16 0v12c0 4 16 4 16 0V6",term:"M4 5h16v14H4zM7 9l3 3-3 3M12 15h4",sync:"M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5",
+ find:"M10.500 4a6.500 6.500 0 1 0 .01 0M15.500 15.500 21 21",gear:"M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4",star:"m12 3 2.700 5.800 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3.100 1.200-6.200L3 9.600l6.300-.8z",user:"M12 4a4 4 0 1 0 .01 0M4 21c0-9 16-9 16 0",look:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",info:"M12 3a9 9 0 1 0 .01 0M12 11v6M12 7.500h.01"};
+const T=[["t1","図面一括印刷","d","print","#2F6D8C"],["t2","DXF変換ツール","d","swap","#7A5195"],["t3","部品表作成","d","list","#3B7A57"],["t4","Tính trọng lượng tủ điện","d","calc","#4A5FA5"],["t5","寸法チェック","d","ruler","#B0622B"],["t6","筐体展開図の自動作成ツール（標準タイプ用）","d","box","#8A5A44"],["t7","図面フォルダ整理","d","folder","#8F6B00"],
+ ["t8","ログ表示","v","list","#3B7A57"],["t9","DBバックアップ","v","db","#A03E4F"],["t10","Đổi tên file hàng loạt","v","swap","#7A5195"],["t11","開発環境セットアップ","v","term","#22282E"],["f1","F-DIS UPDATE","f","sync","#0B5C99"]].map(([id,n,tab,ic,c])=>({id,n,tab,ic,c}));
+const TABS=[["f","★"],["d","設計"],["v","開発"]],FAV=[["",["f1","t1","t4"]],["Chung",["t2","t5"]]],KEY={t2:"D",t5:"S"},byId=i=>T.find(t=>t.id===i);
+const S={step:1,view:"launcher",rec:false,slow:"0",off:"0",fx:{lift:1,open:1,door:1,tilt:0,cube:0},st:"ok",tab:"d",q:null,sel:0,k:{cols:2,rows:5,w:200,h:46,fs:16,ic:36,bg:"#1F2937",op:85,bop:100}};
+const PRE=[["Gọn",{w:180,h:40,fs:14,ic:28}],["Vừa",{w:200,h:46,fs:16,ic:36}],["Lớn",{w:248,h:60,fs:18,ic:46}]];
+/* Tìm không cần dấu; giữ vị trí từng chữ để tô đậm phần khớp */
+const norm=s=>s.normalize("NFKC").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[đĐ]/g,"d").toLowerCase();
+const words=()=>norm(S.q||"").split(/\s+/).filter(Boolean),hit=t=>words().every(w=>norm(t.n).includes(w));
+function marked(n){const cs=[...n],own=[];let s="";cs.forEach((c,i)=>{const x=norm(c);s+=x;for(const _ of x)own.push(i)});const on=new Set();
+ for(const w of words()){const p=s.indexOf(w);if(p>=0)for(let i=p;i<p+w.length;i++)on.add(own[i])}
+ return cs.map((c,i)=>on.has(i)?`<mark>${esc(c)}</mark>`:esc(c)).join("").replaceAll("</mark><mark>","")}
+const lum=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+/* Độ rộng gần đúng: chữ Nhật 1, chữ Latinh 0,55 */
+const long=n=>[...n].reduce((a,c)=>a+(c.charCodeAt(0)>0x2e80?1:.55),0)*S.k.fs>S.k.w-S.k.ic-32;
+function groups(){if(S.st==="empty"&&S.q===null&&S.tab==="f")return [];
+ if(S.q!==null)return [["★ Yêu thích",T.filter(t=>t.tab==="f")],["設計",T.filter(t=>t.tab==="d")],["開発",T.filter(t=>t.tab==="v")]].map(([n,l])=>[n,l.filter(hit)]).filter(g=>g[1].length);
+ return S.tab==="f"?FAV.map(([n,l])=>[n,l.map(byId)]):[["",T.filter(t=>t.tab===S.tab)]]}
+function launcher(nw){
+ const k=S.k,s2=nw&&S.step===2,bg=k.bg,dark=lum(bg)<.18,fg=dark?"#ffffff":"#14191d",srch=S.q!==null,rec=S.rec&&S.tab==="f"&&!srch;let i=0;
+ const tile=(t,ago)=>{const miss=S.st==="miss"&&t.id==="t3",sel=srch&&i++===S.sel,key=S.tab==="f"&&!srch&&typeof ago!=="string"&&KEY[t.id],lg=nw&&long(t.n);
+  return `<button data-run="${t.id}" class="tile ${miss?"miss":""} ${sel?"sel":""}" title="${nw?esc(t.n):""}"><span class="ic" style="background-color:${t.c}">${svg(P[t.ic])}</span><span class="tx"><span class="nm ${lg?"long":""}">${nw&&srch?marked(t.n):esc(t.n)}</span>${key?`<small class="${nw?"key":""}">Ctrl+Alt+${key}</small>`:""}${typeof ago==="string"?`<small>${ago}</small>`:""}${nw&&miss?"<small>Chưa có file trên máy</small>":""}</span></button>`};
+ const g=groups(),side=nw?"new":"now",box=ph=>`<input class="find" id="q-${side}" data-q aria-label="Tìm tool" autocomplete="off" placeholder="${ph}" value="${esc(S.q||"")}">`;
+ const tabs=`<div class="tabs">${TABS.map(([id,n])=>`<button data-tab="${id}" aria-pressed="${!srch&&id===S.tab}">${n}</button>`).join("")}</div>`,gear=`<button class="sq" aria-label="Thiết lập" title="Thiết lập" ${S.step===1?'data-set="view" data-v="settings"':""}>${svg(P.gear)}</button>`;
+ const head=`<div class="head">${srch?box("Tìm tool ở mọi tab")+`<button class="sq" data-find="0" aria-label="Đóng ô tìm">×</button>`:tabs+`<button class="sq" data-find="1" aria-label="Tìm tool" title="Tìm tool">${svg(P.find)}</button>`}${gear}</div>`;
+ const none=srch?(nw?`${svg(P.find)}Không có tool nào khớp "${esc(S.q)}".<br>Thử gõ ít chữ hơn.`:"Không tìm thấy tool phù hợp."):nw?`${svg(P.star)}<b>Chưa có tool yêu thích</b><br>Bấm phải vào một tool rồi chọn Ghim.`:"Chưa có tool yêu thích. Bấm phải vào một tool để ghim,<br>hoặc thêm tool của bạn ở Thiết lập, trang Cá nhân.";
+ const on=s2&&S.off==="0"?Object.keys(S.fx).filter(x=>S.fx[x]).join(" "):"",mix=(p,o)=>`color-mix(in srgb,color-mix(in srgb,${bg} ${p}%,${fg}) ${o}%,transparent)`;
+ return `<div class="L ${side} ${on}" style="--fg:${fg};--solid:${bg};--hi:${dark?"#ffa36b":"#a94f1d"};--warn:${dark?"#ffd27a":"#7a4b00"};--bg:color-mix(in srgb,${bg} ${k.op}%,transparent);--tile:${mix(86,nw?100:k.bop)};--hov:${mix(78,k.bop)};--fs:${k.fs}px;--h:${k.h}px;--is:${k.ic}px;width:${k.cols*k.w+(k.cols-1)*8+20+(rec?234:0)}px"><div class="lw">${rec?`<div class="rec"><b>Tools gần đây</b>${[["t8","39 phút trước"],["t2","1 giờ trước"],["t5","Hôm qua"]].map(([x,a])=>tile(byId(x),a)).join("")}</div>`:""}<div class="lm">${head}
+ ${S.st==="upd"?(nw?`<div class="news"><span><b>Có bản cập nhật.</b> Hãy đóng tool trước.</span><button>Cập nhật</button></div>`:`<div class="news"><span><b>Có bản cập nhật mới.</b><br>Hãy đóng các tool đang mở trước khi cập nhật.</span><button>Cập nhật ngay</button></div>`):""}
+ <div class="gw"><div class="grid" style="grid-template-columns:repeat(${k.cols},minmax(0,1fr));height:${k.rows*k.h+(k.rows-1)*8+8}px">${g.map(([n,l])=>(n?`<div class="gh">${n}</div>`:"")+l.map(t=>tile(t)).join("")).join("")||`<div class="empty">${none}</div>`}</div></div>
+ <div class="foot"><button data-rec style="${S.tab==="f"&&!srch?"":"visibility:hidden"}">${rec?"&gt;":"&lt;"} Gần đây</button>${nw&&srch?'<span class="tip">↑ ↓ chọn, Enter mở, Esc thoát</span>':""}</div></div></div></div>`}
+const SL=[["w","Chiều rộng ô",120,320,4,"px"],["h","Chiều cao ô",36,88,2,"px"],["fs","Kích thước chữ",11,22,1,"px"],["ic","Kích thước icon",16,80,2,"px"]],OP=["op","Độ đậm của nền",20,100,5,"%"],BP=n=>["bop",n,0,100,5,"%"];
+/* Độ tương phản của chữ khi phía sau launcher là cửa sổ trắng (hoặc đen, nếu chữ đen) */
+const weak=()=>{const k=S.k,b=lum(k.bg)<.18?255:0,m="#"+[1,3,5].map(i=>Math.round(parseInt(k.bg.substr(i,2),16)*k.op/100+b*(1-k.op/100)).toString(16).padStart(2,"0")).join(""),l=lum(m);return (b?1.05/(l+.05):(l+.05)/.058)<4.5};
+function settings(nw){const k=S.k,p=nw?"n":"c",rg=([x,n,a,b,s])=>`<input type="range" id="${p}-${x}" data-k="${x}" min="${a}" max="${b}" step="${s}" value="${k[x]}" aria-label="${n}">`,val=a=>`<output data-o="${a[0]}" data-u="${a[5]}">${k[a[0]]} ${a[5]}</output>`;
+ const nums=(x,l)=>`<div class="nums">${l.map(n=>`<button data-num="${x}" data-v="${n}" aria-pressed="${k[x]===n}">${n}</button>`).join("")}</div>`,cl=`<div class="sw">${["#1F2937","#17413C","#4A2432","#E9EDF0","#F4E8D3"].map(c=>`<button style="background:${c}" data-bg="${c}" aria-label="Màu ${c}" aria-pressed="${k.bg===c}"></button>`).join("")}</div>`;
+ const nav=[["user","Cá nhân"],["look","Giao diện"],["info","Giới thiệu"]].map(([i,n])=>`<div class="${i==="look"?"on":""}">${nw?svg(P[i]):""}${n}</div>`).join("")+'<span class="b">Đăng nhập</span>',top='<h4>Quản lý Giao diện</h4><div class="hint">Chỉ áp dụng cho tài khoản của bạn và được lưu ngay.</div>',end='<span class="b" style="display:inline-block">Khôi phục giao diện mặc định</span>';
+ const row=(n,c)=>`<div class="r"><span>${n}</span><span>${c}</span></div>`;
+ const pg=nw?`${top}<div class="card"><b>Chọn nhanh</b><div class="pre" style="padding:4px 0 12px">${PRE.map(([n,v],i)=>`<button data-pre="${i}" aria-pressed="${Object.keys(v).every(x=>k[x]===v[x])}">${n}</button>`).join("")}</div></div>
+  <div class="card"><b>Bố cục</b>${row("Số cột",nums("cols",[1,2,3,4]))}${row("Số hàng",nums("rows",[5,10,15,20]))}</div><div class="card"><b>Kích thước</b>${SL.map(a=>row(a[1],rg(a)+val(a))).join("")}</div><div class="card"><b>Màu sắc</b>${row("Màu nền",cl)}${row(OP[1],rg(OP)+val(OP))}<div class="warn" id="cw" ${weak()?"":"hidden"}>Nền quá nhạt: chữ sẽ khó đọc khi phía sau là cửa sổ sáng.</div>${row("Độ đậm của ô khi rê chuột",rg(BP("Độ đậm của ô khi rê chuột"))+val(BP("")))}</div>${end}`
+ :`${top}<div class="f" style="display:flex;gap:32px"><div><div class="lb">Số cột</div>${nums("cols",[1,2,3,4])}</div><div><div class="lb">Số hàng</div>${nums("rows",[5,10,15,20])}</div></div>${SL.map(a=>`<div class="f"><div class="lb">${a[1]}</div>${rg(a)} ${val(a)}</div>`).join("")}<div class="f"><div class="lb">Màu nền</div>${cl}</div><div class="f"><div class="lb">${OP[1]}</div>${rg(OP)} ${val(OP)}</div><div class="f"><div class="lb">Độ đậm của nút</div>${rg(BP("Độ đậm của nút"))} ${val(BP(""))}</div>${end}`;
+ return `<div class="S ${nw?"nw":""}"><div class="ttl">Thiết lập - FURU Tool Launcher</div><div class="bd"><nav>${nav}</nav><div class="pg">${pg}</div></div></div>`}
+const seg=(k,lb,o)=>`<div class="opt"><span>${lb}</span><div class="seg">${o.map(([v,n])=>`<button data-set="${k}" data-v="${v}" aria-pressed="${String(S[k])===v}">${n}</button>`).join("")}</div></div>`;
+const FX=[["lift","Icon bật lên khi rê chuột","Icon nghiêng nhẹ và nổi khỏi ô, tên tool đứng yên.",1],["open","Launcher dựng lên từ khay","Cửa sổ lật lên từ cạnh dưới khi mở.",1],["door","Gần đây mở như cánh cửa","Bản lề ở giữa, mở sang trái. Thử ở tab ★.",1],["tilt","Ô nghiêng theo chuột","Cả ô xoay theo vị trí con trỏ.",0],["cube","Đổi tab như xoay khối","Danh sách tool xoay như mặt hộp.",0]];
+function draw(focus){const s2=S.step===2,lau=s2||S.view==="launcher";
+ $("#bar").innerHTML=seg("step","Bước",[["1","Step 1: Giao diện"],["2","Step 2: Hiệu ứng 3D"]])+(s2?seg("slow","Tốc độ",[["0","Bình thường"],["1","Chậm để xem kỹ"]])+seg("off","Hiệu ứng trong Windows",[["0","Bật"],["1","Tắt"]]):seg("view","Xem",[["launcher","Launcher"],["settings","Thiết lập"]])+(lau?seg("st","Tình huống",[["ok","Bình thường"],["upd","Có bản mới"],["miss","Thiếu file"],["empty","★ còn trống"]]):""));
+ $("#s1").hidden=s2;$("#s2").hidden=!s2;
+ const f=lau?launcher:settings,st=$("#stage");st.className="band"+(s2?" s2":S.rec&&S.tab==="f"&&lau?" wide":"")+(S.slow==="1"?" slow":"")+(S.off==="1"?" still":"");
+ st.innerHTML=s2?`<section><h3>Bản Step 1 cộng hiệu ứng 3D</h3><div class="slot">${launcher(true)}</div></section><section id="fx">${FX.map(([k,n,d,y])=>`<label><input type="checkbox" data-fx="${k}" id="fx-${k}" ${S.fx[k]?"checked":""}><b>${n}${y?" (đề xuất)":""}</b><i>${d}</i></label>`).join("")}<div class="go"><button data-play="open">Mở lại launcher</button><button data-play="door">Mở, đóng Gần đây</button><button data-play="cube">Đổi tab</button></div>${S.off==="1"?'<p class="note" style="margin:12px 0 0">Windows đang tắt hiệu ứng nên launcher hiện ngay, không chuyển động.</p>':""}</section>`
+ :`<section><h3>Hiện tại, bản 1.22.6</h3><div class="slot">${f(false)}</div></section><section><h3>Sau Step 1</h3><div class="slot">${f(true)}</div></section>`;
+ if(focus){const e=document.getElementById(focus);if(e){e.focus({preventScroll:true});if(e.type!=="checkbox")e.setSelectionRange(e.value.length,e.value.length)}}}
+/* Chuyển động 3D của Step 2 */
+const can=x=>S.step===2&&S.off==="0"&&S.fx[x],ms=n=>S.slow==="1"?n*6:n,EO="cubic-bezier(.16,.84,.3,1)";
+function playOpen(){if(!can("open"))return;const e=$(".new");e.style.transformOrigin="50% 100%";e.animate([{transform:"perspective(1100px) translateY(26px) rotateX(-38deg) scale(.94)",opacity:0},{transform:"none",opacity:1}],{duration:ms(280),easing:EO})}
+function playDoor(){const e=$(".new .rec");if(!e||!can("door"))return;e.style.transformOrigin="100% 50%";e.animate([{transform:"perspective(900px) rotateY(82deg)",opacity:.2},{transform:"perspective(900px) rotateY(0)",opacity:1}],{duration:ms(260),easing:EO})}
+function goTab(id){const o=can("cube")&&S.tab!==id&&S.q===null?$(".new .grid").cloneNode(true):null,ix=x=>TABS.findIndex(a=>a[0]===x),d=ix(id)>ix(S.tab)?1:-1;S.tab=id;S.q=null;S.sel=0;draw();
+ if(!o)return;const g=$(".new .grid"),w=g.offsetWidth/2,face=a=>`translateZ(${-w}px) rotateY(${a}deg) translateZ(${w}px)`,op={duration:ms(340),easing:"cubic-bezier(.4,0,.2,1)"};o.classList.add("old");o.inert=true;g.after(o);
+ g.style.backfaceVisibility=o.style.backfaceVisibility="hidden";g.animate([{transform:face(90*d)},{transform:face(0)}],op);o.animate([{transform:face(0)},{transform:face(-90*d)}],op).onfinish=()=>o.remove()}
+const toggleRec=()=>{S.rec=!S.rec;draw();if(S.rec)playDoor()};
+$("#stage").addEventListener("pointermove",e=>{const b=e.target.closest?.(".tilt .tile");document.querySelectorAll(".tilt .tile[style]").forEach(x=>{if(x!==b)x.removeAttribute("style")});if(!b)return;
+ const q=b.getBoundingClientRect(),x=(e.clientX-q.left)/q.width-.5,y=(e.clientY-q.top)/q.height-.5;b.style.transform=`perspective(500px) rotateX(${-y*16}deg) rotateY(${x*14}deg)`});
+let pt;const pill=n=>{const p=$("#pill");p.textContent=`Đang mở ${n}…`;p.hidden=false;clearTimeout(pt);pt=setTimeout(()=>{p.hidden=true},1800)};
+const CH=[["Tên tool dài","Bị cắt bằng dấu …, rê chuột cũng không xem được đủ","Tự xuống 2 dòng, chữ nhỏ lại một chút; rê chuột hiện tên đầy đủ"],
+["Tab đang chọn","Nền trắng đặc, sáng nhất cửa sổ","Chữ đậm và gạch chân cam"],
+["Rê chuột, chọn","Viền trắng và phóng nhẹ","Nền sáng lên; ô đang chọn khi tìm có viền cam; bấm xuống ô lún nhẹ"],
+["Kết quả tìm","Không cho biết khớp ở chữ nào","Tô màu phần chữ khớp, có gợi ý phím ở dưới"],
+["Phím tắt riêng ở ★","Dòng chữ mờ dưới tên tool","Nhãn có viền, chữ rõ, vẫn ghi đủ Ctrl+Alt"],
+["Tool thiếu file","Chỉ mờ đi, không nói lý do","Ghi \"Chưa có file trên máy\", tên vẫn đọc rõ"],
+["Báo bản mới","Dải vàng, chữ hai đến ba dòng","Một dòng gọn cùng tông launcher, nút cam vẫn nổi"],
+["Tab ★ còn trống","Chỉ có chữ","Có hình, tiêu đề và một việc cần làm"],
+["Trang Giao diện","Các mục xếp dọc một mạch","Chia nhóm, thêm chọn nhanh Gọn, Vừa, Lớn"],
+["Ô tool (từ mức 2)","Ô nào cũng có nền xám","Bỏ nền, chỉ hiện khi rê chuột; icon có bóng đổ và ánh sáng nên nổi hơn"]];
+$("#rows").innerHTML=CH.map((r,i)=>`<tr><td>${i+1}</td>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+const MORE=[["A","Báo \"Đang mở…\" sau khi bấm tool","Hiện launcher ẩn ngay khi bấm; tool nặng thì vài giây không thấy gì, dễ bấm lại lần nữa. Bấm một tool ở bản Step 1 để xem.","Nên làm"],
+["B","Theo cài đặt tắt hiệu ứng của Windows","Launcher chỉ có công tắc riêng, chưa theo Windows. Bắt buộc phải có nếu làm Step 2.","Nên làm"],
+["C","Cảnh báo khi nền quá nhạt","Nền trong suốt nhiều thì chữ chìm vào cửa sổ phía sau. Vào Thiết lập, kéo Độ đậm của nền xuống 50 % để xem.","Nên làm"],
+["D","Đổi nghĩa mục Độ đậm của nút","Ô không còn nền thì thanh trượt này mất tác dụng khi chưa rê chuột. Đổi tên thành Độ đậm của ô khi rê chuột.","Cần làm cùng số 10"],
+["E","Hỗ trợ chế độ tương phản cao của Windows","Màu launcher đang cố định theo thiết lập.","Để sau, khi có người cần"]];
+$("#more").innerHTML=MORE.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.set){S[d.set]=d.set==="step"?+d.v:d.v;if(d.set==="step"){S.q=null;S.st="ok";S.rec=false;S.view="launcher";if(S.step===2)S.tab="f"}if(d.set==="st"){S.q=null;S.tab=d.v==="empty"?"f":d.v==="miss"?"d":S.tab}}
+ else if(d.tab)return goTab(d.tab);else if("rec" in d)return toggleRec();
+ else if(d.run){if(b.closest(".new")&&!b.matches(".miss"))pill(byId(d.run).n);return}
+ else if(d.play){if(d.play==="open"){S.rec=false;draw();return playOpen()}if(d.play==="door"){if(S.tab!=="f"){S.tab="f";S.rec=false}return toggleRec()}return goTab(TABS[(TABS.findIndex(a=>a[0]===S.tab)+1)%3][0])}
+ else if(d.find){S.q=d.find==="1"?"":null;S.sel=0;return draw(d.find==="1"?(b.closest(".new")?"q-new":"q-now"):"")}
+ else if(d.num)S.k[d.num]=+d.v;else if(d.bg)S.k.bg=d.bg;else if(d.pre)Object.assign(S.k,PRE[d.pre][1]);else return;
+ draw();if(d.set==="step"&&S.step===2)playOpen()});
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset.fx){S.fx[t.dataset.fx]=t.checked?1:0;return draw(t.id)}
+ if("q" in t.dataset){if(e.isComposing)return;S.q=t.value;S.sel=0;draw(t.id)}
+ else if(t.dataset.k){const x=t.dataset.k,k=S.k;k[x]=+t.value;if(x==="h")k.ic=Math.min(k.ic,k.h-8);if(x==="ic")k.h=Math.max(k.h,k.ic+8);
+  document.querySelectorAll("[data-k]").forEach(i=>{i.value=k[i.dataset.k]});document.querySelectorAll("[data-o]").forEach(o=>{o.textContent=k[o.dataset.o]+" "+o.dataset.u});
+  $("#cw").hidden=!weak();document.querySelectorAll("[data-pre]").forEach(b=>{const v=PRE[b.dataset.pre][1];b.setAttribute("aria-pressed",Object.keys(v).every(y=>k[y]===v[y]))})}});
+document.addEventListener("compositionend",e=>{if("q" in e.target.dataset){S.q=e.target.value;S.sel=0;draw(e.target.id)}});
+document.addEventListener("keydown",e=>{if(!("q" in e.target.dataset)||e.isComposing)return;const n=groups().flatMap(g=>g[1]).length,c=S.k.cols;
+ if(e.key==="Escape"){S.q=null;draw()}else if(S.q!==null&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();S.sel=Math.max(0,Math.min(n-1,S.sel+(e.key==="ArrowDown"?1:-1)));draw(e.target.id)}});
+draw();
+}
+</script>
+</body>
+</html>

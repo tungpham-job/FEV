@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -22,6 +23,17 @@ public sealed record ToolItemView(CatalogTool Tool, FrameworkElement Icon, bool 
     public string? Note { get; init; }
     public Visibility NoteVisibility => Note is null ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary><see cref="Note"/> là phím tắt riêng, hiện trong khung.</summary>
+    public bool IsKeyNote { get; init; }
+
+    /// <summary>Tên tool, tách ở chỗ khớp với chữ đang tìm để tô màu.</summary>
+    public IReadOnlyList<TextPart> NameParts { get; init; } = [new(Tool.Name, null)];
+    public double NameFontSize { get; init; } = 14;
+    public TextWrapping NameWrapping { get; init; } = TextWrapping.NoWrap;
+    public double NameMaxHeight { get; init; } = double.PositiveInfinity;
+    /// <summary>Tên đầy đủ khi rê chuột; null nếu ô đã hiện đủ ở cỡ chữ thường.</summary>
+    public string? FullNameTip { get; init; }
+
     /// <summary>Có mục Đặt phím tắt trong menu chuột phải; chỉ ở tab ★, không khi đang tìm.</summary>
     public bool CanSetKey { get; init; }
     public Visibility SetKeyVisibility => CanSetKey ? Visibility.Visible : Visibility.Collapsed;
@@ -45,18 +57,28 @@ public sealed class LauncherView
     public const string FavoritesTabId = Catalog.FavoritesTabId;
     public const double Gap = 8;
     private const double MinContentWidth = 240;
+    /// <summary>Ô thấp hơn thì phím tắt riêng không có khung, để không bị cắt.</summary>
+    private const int MinKeyBoxHeight = 42;
 
     public required IReadOnlyList<TabItemView> Tabs { get; init; }
     public required IReadOnlyList<ToolGroupView> Groups { get; init; }
     public IReadOnlyList<ToolItemView> Tools => [.. Groups.SelectMany(g => g.Tools)];
     public string? Message { get; init; }
+    /// <summary>Hình và dòng đậm phía trên <see cref="Message"/>; null thì không có.</summary>
+    public string? MessageGlyph { get; private init; }
+    public string? MessageTitle { get; private init; }
+    public Visibility MessageGlyphVisibility => MessageGlyph is null ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility MessageTitleVisibility => MessageTitle is null ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>Đang mở ô tìm: có dòng gợi ý phím ở dưới.</summary>
+    public Visibility SearchTipVisibility { get; private init; } = Visibility.Collapsed;
     public Visibility PreviewNote { get; private init; }
 
     /// <summary>Dải báo bản mới; null thì không hiện.</summary>
     public string? NewsText { get; private init; }
     public Visibility NewsVisibility => NewsText is null ? Visibility.Collapsed : Visibility.Visible;
     public bool CanUpdate { get; private init; }
-    public string UpdateLabel => CanUpdate ? "Cập nhật ngay" : "Đang cập nhật…";
+    public string UpdateLabel => CanUpdate ? "Cập nhật" : "Đang cập nhật…";
 
     public int Columns { get; private init; }
     public int Rows { get; private init; }
@@ -65,15 +87,47 @@ public sealed class LauncherView
     public double ContentWidth { get; private init; }
     public Brush PanelBrush { get; private init; } = Brushes.Transparent;
     public Brush TileBrush { get; private init; } = Brushes.Transparent;
+    /// <summary>Nền khi rê chuột hoặc đang chọn; ô tool bình thường không có nền.</summary>
+    public Brush HoverBrush { get; private init; } = Brushes.Transparent;
+    /// <summary>Màu cam của công ty, hoặc màu chữ khi nền làm màu cam khó thấy.</summary>
+    public Brush HighlightBrush { get; private init; } = Brushes.White;
+    public Brush WarningBrush { get; private init; } = Brushes.White;
+    public Brush OutlineBrush { get; private init; } = Brushes.White;
     public Brush TextBrush { get; private init; } = Brushes.White;
-    public Brush SolidBrush { get; private init; } = Brushes.Black;
 
     /// <summary>Đang ở tab ★ và không tìm: có nút Tools gần đây.</summary>
     public bool CanShowRecent { get; private init; }
     public Visibility RecentButtonVisibility => CanShowRecent ? Visibility.Visible : Visibility.Hidden;
     public IReadOnlyList<ToolItemView> RecentItems { get; private init; } = [];
     public double RecentWidth { get; private init; }
-    public double NoteFontSize => Math.Max(10, Math.Round(FontSize * 0.78));
+    public double NoteFontSize => NoteSize(FontSize);
+
+    private const string MissingNote = "Chưa có file trên máy";
+    private const double IconGap = 10, TilePadding = 9, TileBorder = 1, NoteLineScale = 1.3;
+    /// <summary>Cỡ chữ so với bình thường khi tên phải xuống 2 dòng.</summary>
+    private const double WrappedScale = 0.82;
+
+    private static double NoteSize(double fontSize) => Math.Max(10, Math.Round(fontSize * 0.78));
+
+    /// <summary>Tên không vừa một dòng thì thu chữ và xuống 2 dòng; ô quá thấp thì giữ một dòng, rê chuột mới thấy đủ.</summary>
+    private static ToolItemView FitName(ToolItemView item, Appearance look, double tileWidth)
+    {
+        var fonts = new FontFamily("Arial, BIZ UDPGothic, Meiryo UI, Yu Gothic UI");
+        double room = tileWidth - look.IconSize - IconGap - 2 * (TilePadding + TileBorder);
+        FormattedText Measure(double size) => new(item.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(fonts, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), size, Brushes.Black, 1);
+        if (Measure(look.FontSize).WidthIncludingTrailingWhitespace <= room) return item with { NameFontSize = look.FontSize };
+
+        double small = Math.Min(look.FontSize, Math.Max(12, Math.Round(look.FontSize * WrappedScale)));
+        FormattedText wrapped = Measure(small);
+        wrapped.MaxTextWidth = Math.Max(1, room);
+        wrapped.MaxLineCount = 2;
+        double note = item.Note is null ? 0 : NoteSize(look.FontSize) * NoteLineScale + (item.IsKeyNote ? 3 : 1);
+        double height = Math.Ceiling(wrapped.Height);
+        return height + note > look.TileHeight - 2 * TileBorder
+            ? item with { NameFontSize = look.FontSize, FullNameTip = item.Name }
+            : item with { NameFontSize = small, NameWrapping = TextWrapping.Wrap, NameMaxHeight = height + 1, FullNameTip = item.Name };
+    }
 
     /// <param name="query">Chữ đang tìm; null hoặc trống khi không tìm.</param>
     public static LauncherView Create(LauncherState state, string? selectedTabId, string? query = null, DateTime? now = null)
@@ -88,7 +142,22 @@ public sealed class LauncherView
             : catalog?.Tabs.FirstOrDefault(t => t.Id == selectedTabId)?.Id ?? catalog?.Tabs[0].Id;
         bool inFavoritesTab = isFavorites && !isSearch;
 
-        ToolItemView CreateItem(CatalogTool t)
+        double contentWidth = Math.Max(MinContentWidth, look.Columns * look.TileWidth + (look.Columns - 1) * Gap);
+        double tileWidth = (contentWidth - (look.Columns - 1) * Gap) / look.Columns;
+        Color background = ColorMath.Parse(look.BackgroundColor);
+        Color text = ColorMath.TextOn(background);
+        bool isDark = text == Colors.White;
+        // Đổi sang màu chữ nếu nền do người dùng chọn làm màu nhấn khó thấy
+        Color Readable(string onDark, string onLight, double contrast)
+        {
+            Color color = ColorMath.Parse(isDark ? onDark : onLight);
+            return ColorMath.Contrast(color, background) >= contrast ? color : text;
+        }
+        Brush highlight = ColorMath.Frozen(Readable("#FFA36B", "#A94F1D", 3));
+
+        ToolItemView CreateItem(CatalogTool t) => FitName(CreateRaw(t), look, tileWidth);
+
+        ToolItemView CreateRaw(CatalogTool t)
         {
             FavoriteItem? favorite = settings.Favorites.Find(t.Id);
             bool isOwn = favorite is { IsOwn: true }, isDefault = catalog!.DefaultTools.Contains(t);
@@ -99,10 +168,14 @@ public sealed class LauncherView
                 : favorite is not null ? "Bỏ ghim khỏi yêu thích" : "Ghim vào yêu thích";
             bool canSetKey = inFavoritesTab && !state.IsAdmin && state.IsFavorite(t.Id);
             // Không kiểm tra thư mục ở đây: ổ mạng mất kết nối sẽ làm cửa sổ hiện chậm. Khi bấm mới kiểm tra
-            return new ToolItemView(t, ToolIcon.Create(t, iconFolders, look.IconSize), !t.IsFolder && !File.Exists(t.FullPath), pinText, state.IsAdmin, isOwn)
+            bool isMissing = !t.IsFolder && !File.Exists(t.FullPath);
+            string? key = canSetKey ? state.ToolKeyOf(t.Id)?.ToString() : null;
+            return new ToolItemView(t, ToolIcon.Raise(ToolIcon.Create(t, iconFolders, look.IconSize)), isMissing, pinText, state.IsAdmin, isOwn)
             {
                 CanSetKey = canSetKey,
-                Note = canSetKey ? state.ToolKeyOf(t.Id)?.ToString() : null,
+                Note = isMissing ? (isOwn ? "Không tìm thấy file" : MissingNote) : key,
+                IsKeyNote = !isMissing && key is not null && look.TileHeight >= MinKeyBoxHeight,
+                NameParts = isSearch ? [.. ToolSearch.Split(t.Name, query!).Select(p => new TextPart(p.Text, p.IsMatch ? highlight : null))] : [new(t.Name, null)],
             };
         }
 
@@ -134,20 +207,21 @@ public sealed class LauncherView
         DateTime time = now ?? DateTime.Now;
         ToolItemView RecentItem((CatalogTool Tool, DateTime At) r)
         {
-            ToolItemView item = CreateItem(r.Tool);
+            ToolItemView item = CreateRaw(r.Tool);
             bool already = item.IsOwn || r.Tool.TabId == FavoritesTabId || (!state.IsAdmin && catalog!.DefaultTools.Contains(r.Tool));
-            return item with
+            return FitName(item with
             {
-                Note = look.TileHeight >= 44 ? Ago(time - r.At) : null,
+                Note = item.IsMissing ? item.Note : look.TileHeight >= 44 ? Ago(time - r.At) : null,
+                IsKeyNote = false,
                 CanSetKey = false,
                 ShowEdit = false,
                 PinText = already && !state.IsAdmin ? "Đã có trong yêu thích" : item.PinText,
                 PinEnabled = !already || state.IsAdmin,
-            };
+            }, look, Math.Max(200, look.TileWidth));
         }
 
-        Color background = ColorMath.Parse(look.BackgroundColor);
-        Color text = ColorMath.TextOn(background);
+        bool emptyFavorites = catalog is not null && groups.Length == 0 && inFavoritesTab && !state.IsAdmin;
+        bool nothingFound = catalog is not null && groups.Length == 0 && isSearch;
         return new LauncherView
         {
             Tabs = catalog is null ? [] : [
@@ -157,10 +231,13 @@ public sealed class LauncherView
             Message = catalog is null
                 ? $"Chưa có danh mục tool trên máy này.\nHãy vào Thiết lập, trang Giới thiệu, bấm Check for Update.\n\n{state.Store.CatalogPath}"
                 : groups.Length > 0 ? null
-                : isSearch ? "Không tìm thấy tool phù hợp."
+                : isSearch ? "Thử gõ ít chữ hơn."
                 : isFavorites && state.IsAdmin ? "Nhóm mặc định chưa có tool. Bấm phải vào một tool để thêm,\nhoặc thêm ở Thiết lập, trang Cá nhân."
-                : isFavorites ? "Chưa có tool yêu thích. Bấm phải vào một tool để ghim,\nhoặc thêm tool của bạn ở Thiết lập, trang Cá nhân."
+                : isFavorites ? "Bấm phải vào một tool, rồi chọn Ghim vào yêu thích."
                 : "Tab này chưa có tool.",
+            MessageGlyph = emptyFavorites ? "\uE734" : nothingFound ? "\uE721" : null,
+            MessageTitle = emptyFavorites ? "Chưa có tool yêu thích" : nothingFound ? $"Không có tool nào khớp \"{query!.Trim()}\"" : null,
+            SearchTipVisibility = query is null ? Visibility.Collapsed : Visibility.Visible,
             PreviewNote = state.IsAdmin ? Visibility.Visible : Visibility.Collapsed,
             NewsText = state.News is null ? null : "Có bản cập nhật mới.",
             CanUpdate = !state.IsUpdating,
@@ -168,15 +245,19 @@ public sealed class LauncherView
             Rows = look.Rows,
             TileHeight = look.TileHeight,
             FontSize = look.FontSize,
-            ContentWidth = Math.Max(MinContentWidth, look.Columns * look.TileWidth + (look.Columns - 1) * Gap),
+            ContentWidth = contentWidth,
             CanShowRecent = inFavoritesTab && catalog is not null,
             RecentItems = inFavoritesTab && catalog is not null ? [.. state.RecentTools().Select(RecentItem)] : [],
             // Một cột ô cùng chiều rộng với ô trên launcher, cộng lề và đường kẻ ngăn
             RecentWidth = Math.Max(200, look.TileWidth) + 11,
             PanelBrush = ColorMath.Frozen(ColorMath.WithOpacity(background, look.BackgroundOpacity)),
             TileBrush = ColorMath.Frozen(ColorMath.WithOpacity(ColorMath.Mix(background, text, 0.14), look.ButtonOpacity)),
+            // Nút đậm 0 % vẫn hiện nhẹ, nếu không rê chuột sẽ không thấy gì
+            HoverBrush = ColorMath.Frozen(ColorMath.WithOpacity(ColorMath.Mix(background, text, 0.22), 0.25 + 0.75 * look.ButtonOpacity)),
+            HighlightBrush = highlight,
+            WarningBrush = ColorMath.Frozen(Readable("#FFD27A", "#7A4B00", 4.5)),
+            OutlineBrush = ColorMath.Frozen(ColorMath.WithOpacity(text, 0.45)),
             TextBrush = ColorMath.Frozen(text),
-            SolidBrush = ColorMath.Frozen(background),
         };
     }
 

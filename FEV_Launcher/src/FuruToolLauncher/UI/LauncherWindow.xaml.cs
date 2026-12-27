@@ -33,6 +33,7 @@ public partial class LauncherWindow : Window
     private double _aroundTools = 54;
     private bool _closing;
     private readonly TranslateTransform _slide = new();
+    private readonly OpeningNotice _notice = new();
 
     public LauncherWindow(LauncherState state)
     {
@@ -137,6 +138,7 @@ public partial class LauncherWindow : Window
 
     public void ShowNearTray()
     {
+        _notice.Finish();
         if (!IsOpen)
         {
             // Luôn dựng lại khi mở, vì file tool có thể vừa được đồng bộ dù danh mục không đổi
@@ -250,7 +252,7 @@ public partial class LauncherWindow : Window
         LauncherView view = LauncherView.Create(_state, _selectedTabId, IsSearching ? SearchBox.Text : null);
         _selectedTabId = view.Tabs.FirstOrDefault(t => t.IsSelected)?.Id ?? _selectedTabId;
         DataContext = view;
-        MessageText.Visibility = view.Message is null ? Visibility.Collapsed : Visibility.Visible;
+        MessagePanel.Visibility = view.Message is null ? Visibility.Collapsed : Visibility.Visible;
         ToolScroll.Visibility = view.Message is null ? Visibility.Visible : Visibility.Collapsed;
         if (!view.CanShowRecent) _recentOpen = false;
         RecentPanel.Visibility = _recentOpen ? Visibility.Visible : Visibility.Collapsed;
@@ -441,7 +443,7 @@ public partial class LauncherWindow : Window
     /// <summary>Nội dung tab mới trượt vào từ phía tab vừa bấm.</summary>
     private void PlayTabChange(int direction)
     {
-        FrameworkElement content = MessageText.IsVisible ? MessageText : ToolList;
+        FrameworkElement content = MessagePanel.IsVisible ? MessagePanel : ToolList;
         var slide = new TranslateTransform();
         content.RenderTransform = slide;
         Motion.Play(slide, TranslateTransform.XProperty, TabSlideDistance * direction, 0, 200);
@@ -537,7 +539,11 @@ public partial class LauncherWindow : Window
         // Cho phép tool vừa mở hiện lên trước các cửa sổ khác
         NativeMethods.AllowSetForegroundWindow(NativeMethods.ASFW_ANY);
         // Admin đang xem trước thì giữ launcher lại để thử tiếp
-        if (!KeepOpen) Dismiss();
+        if (!KeepOpen)
+        {
+            _notice.Start(tool.Name);
+            Dismiss();
+        }
         string? error = await Task.Run(() => ToolRunner.Start(tool));
         if (error is null)
         {
@@ -585,6 +591,9 @@ public partial class LauncherWindow : Window
             _dialogOpen = false;
         }
     }
+
+    /// <summary>Ô báo "Đang mở…" ở góc màn hình.</summary>
+    public OpeningNotice Notice => _notice;
 
     public static ConfirmDialog CreateMissingDialog(CatalogTool tool) => new("Không tìm thấy file",
         $"{tool.Name} chưa có trên máy này.\n\nHãy cập nhật để lấy file từ thư mục nguồn. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n{tool.FullPath}",

@@ -105,7 +105,7 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 - Mỗi người tự đặt phím tắt cho tool **đang có trong tab ★** của mình (tool cá nhân, tool công ty đã ghim, tool của nhóm mặc định). Nhấn phím ở bất kỳ đâu là mở tool, không cần hiện launcher.
 - Phím luôn là `Ctrl+Alt` và một chữ cái hoặc chữ số (36 phím), chọn từ bảng phím. Phím đã dùng bị gạch ngang; bấm vào thì hiện lý do chữ đỏ: đang mở launcher, đang dùng cho tool khác, trùng chức năng quen thuộc (ví dụ `Ctrl+Alt+V` dán đặc biệt của Excel), hoặc Windows hay ứng dụng khác đang chạy đã đăng ký. Chọn được thì hiện chữ xanh lá.
 - Đặt ở hai chỗ: cửa sổ **Thêm tool** / **Sửa tool** ở trang Cá nhân, hoặc bấm phải vào tool trong tab ★ chọn **Đặt phím tắt…** để mở popup đặt nhanh. Bấm phải ở các tab khác, trong kết quả tìm và trong danh sách gần đây không có mục này. Admin đang đăng nhập không đặt phím.
-- Tab ★ hiện phím dưới tên tool, chữ nhỏ và nhạt hơn tên. Trang Cá nhân ghi phím ở đầu dòng phụ của tool.
+- Tab ★ hiện phím dưới tên tool, chữ nhỏ trong khung viền mảnh (ô thấp hơn 42 px thì không có khung). Trang Cá nhân ghi phím ở đầu dòng phụ của tool.
 - Trang Cá nhân có nút **× Xóa phím tắt** (màu đen, trước **＋ Thêm tool**) để xóa phím của mọi tool, hỏi lại kèm danh sách trước khi xóa. Bỏ ghim hoặc xóa tool khỏi tab ★ thì phím của tool đó cũng bị bỏ.
 - Phím mở launcher không được trùng với phím của tool. Lúc khởi động, phím bị ứng dụng khác chiếm thì báo ở khay hệ thống và ghi log.
 
@@ -122,7 +122,9 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 ```
 
 - **Tools gần đây** (từ 1.22.0): dòng chữ `< Gần đây` (từ 1.22.5; trước đó `< Tools gần đây`) ở góc dưới bên trái, chỉ có ở tab ★ (các tab khác vẫn giữ chỗ để cửa sổ cao bằng nhau). Bấm vào thì cửa sổ rộng thêm về bên trái để hiện 10 tool mở gần nhất, mới nhất ở trên, kèm thời điểm mở (ví dụ "10 phút trước"); chiều cao giữ nguyên, nhiều dòng thì cuộn. Dòng chữ đổi thành `> Gần đây` (từ 1.22.4; trước đó `> Tools gần đây`), bấm lần nữa để thu lại. Bấm vào tool để mở; bấm phải có **Mở** và **Ghim vào yêu thích** (tool đã có trong tab ★ thì mục này bị làm mờ). Tool bị xóa khỏi danh mục thì không hiện. Mỗi lần mở launcher, danh sách thu lại.
-- **Tìm nhanh** (từ 1.22.0): bấm kính lúp, hoặc mở launcher rồi gõ luôn tên tool. Ô tìm thay chỗ hàng tab và tìm ở mọi tab, kết quả chia theo tab (tool cá nhân và tool chỉ có trong nhóm mặc định nằm ở nhóm ★ Yêu thích). Không phân biệt hoa thường, không cần gõ dấu tiếng Việt, kana nửa và đủ độ rộng như nhau; nhiều từ thì tên phải có đủ các từ. Phím mũi tên để chọn, Enter để mở, Esc để thoát ô tìm (Esc lần nữa để ẩn launcher).
+- **Tìm nhanh** (từ 1.22.0): bấm kính lúp, hoặc mở launcher rồi gõ luôn tên tool. Ô tìm thay chỗ hàng tab và tìm ở mọi tab, kết quả chia theo tab (tool cá nhân và tool chỉ có trong nhóm mặc định nằm ở nhóm ★ Yêu thích). Không phân biệt hoa thường, không cần gõ dấu tiếng Việt, kana nửa và đủ độ rộng như nhau; nhiều từ thì tên phải có đủ các từ. Phím mũi tên để chọn, Enter để mở, Esc để thoát ô tìm (Esc lần nữa để ẩn launcher). Từ 1.23.0: chữ khớp trong tên được tô cam, ô đang chọn có viền cam, hàng dưới cùng nhắc các phím; không có kết quả thì ghi "Không có tool nào khớp "…"" và "Thử gõ ít chữ hơn."
+- **Tên và nền ô** (từ 1.23.0): tên dài tự thu chữ còn 82 % (không dưới 12 px) và xuống 2 dòng, rê chuột thì hiện tên đầy đủ; ô quá thấp thì giữ một dòng. Ô tool không có nền, chỉ hiện nền khi rê chuột; icon có bóng. Tab đang chọn có chữ đậm và gạch chân cam (đổi sang màu chữ nếu nền do người dùng chọn làm màu cam khó thấy).
+- **Tab ★ trống** (từ 1.23.0): hình ngôi sao, "Chưa có tool yêu thích" và "Bấm phải vào một tool, rồi chọn Ghim vào yêu thích."
 
 - Luôn hiện ở góc dưới bên phải của màn hình chính, kể cả khi máy có nhiều màn hình và đang làm việc ở màn hình khác.
 - Tự ẩn khi mở tool, bấm ra ngoài hoặc nhấn `Esc`. Không tự ẩn khi đang mở màn hình thiết lập.
@@ -141,8 +143,10 @@ Màn hình này mở được cho mọi người. Giá trị gốc của ứng d
   - màu có sẵn trong danh sách;
   - màu tùy ý qua bảng chọn màu hoặc nhập mã `#RRGGBB`;
   - **Lấy màu trên màn hình**: nút chỉ có icon, tên nút hiện khi rê chuột. Bấm nút rồi bấm vào điểm bất kỳ trên màn hình, kể cả ngoài launcher và trên màn hình phụ; `Esc` để hủy.
-- Độ đậm của nền: thanh trượt, 20 đến 100 %.
-- Độ đậm của nút (ô tool và nút tab): thanh trượt, 0 đến 100 %. Chữ và icon luôn đậm.
+- Độ đậm của nền: thanh trượt, 20 đến 100 %. Từ 1.23.0, nền trong đến mức chữ có độ tương phản dưới 4,5 khi phía sau là màu trắng (chữ trắng) hoặc đen (chữ tối) thì hiện cảnh báo "Nền quá nhạt: chữ sẽ khó đọc khi phía sau là cửa sổ sáng." (hoặc "tối"). Chỉ cảnh báo, không chặn.
+- Kích thước chọn nhanh (từ 1.23.0): **Gọn** (ô 180 × 40, chữ 14, icon 28), **Vừa** (200 × 46, 16, 36, là giá trị gốc), **Lớn** (248 × 60, 18, 46). Không đổi số cột, số hàng và màu.
+- Trang chia thành bốn khung: Bố cục, Kích thước, Màu nền, Hiệu ứng.
+- Độ đậm của nút: thanh trượt, 0 đến 100 %; là độ đậm của nền ô tool khi rê chuột và của dải báo cập nhật (từ 1.23.0 ô tool và nút tab bình thường không có nền). Chữ và icon luôn đậm.
 - Màu chữ tự chọn sáng hoặc tối theo màu nền **[Giả định]**.
 - **Hiệu ứng chuyển động**: nút gạt bật tắt, mặc định bật (xem 5.4.0).
 - **Hiệu ứng mờ nền Acrylic**: nút gạt bật tắt, mặc định bật (xem 5.4.0).
@@ -161,7 +165,8 @@ Phạm vi áp dụng:
 | Mở launcher | trượt lên 16 px từ phía khay, kèm hiện dần | 250 ms |
 | Ẩn launcher | trượt xuống 16 px, kèm mờ dần | 167 ms |
 | Chuyển tab | tool của tab mới trượt vào từ phía tab vừa bấm | 200 ms |
-| Rê chuột vào ô tool | ô nở ra 104 %, mỗi bên không quá 4 px | 120 ms |
+| Rê chuột vào ô tool | nền ô sáng lên, ô nở ra 104 %, mỗi bên không quá 4 px | 120 ms |
+| Bấm giữ ô tool | ô lún nhẹ còn 97 % (không theo nút gạt) | ngay |
 
 - Bấm tool thì tool mở ngay, không đợi launcher ẩn xong. Mở lại trong lúc đang ẩn thì launcher hiện lại ngay.
 - Chỉ theo nút gạt trong trang Giao diện, không phụ thuộc cài đặt hiệu ứng của Windows (Settings > Accessibility > Visual effects).
@@ -196,7 +201,8 @@ Build 2026/12/25
 - Shortcut chạy đúng file đích, tham số (ví dụ `RealSync.exe -r`) và thư mục làm việc ghi trong shortcut. Launcher chỉ phát hành file shortcut, không chép file đích; máy nhân viên phải có file đích ở cùng đường dẫn. Thiếu file đích thì báo lỗi kèm đường dẫn.
 - Thư mục làm việc là thư mục chứa tool, để tool dùng đường dẫn tương đối vẫn chạy đúng.
 - Thư mục: bấm vào thì mở bằng Explorer. Thư mục có thể ở ổ `C:\`, ổ mạng (ví dụ `E:\`) hoặc `\\máy chủ`; launcher chỉ lưu đường dẫn, không chép nội dung. Ô không bị mờ khi thiếu thư mục, vì kiểm tra ổ mạng mất kết nối làm launcher hiện chậm; bấm vào mới báo lỗi.
-- Không tìm thấy file (chưa đồng bộ xong): ô bị mờ, bấm vào thì hiện thông báo kèm nút **Cập nhật ngay**.
+- Không tìm thấy file (chưa đồng bộ xong): icon bị mờ, tên vẫn rõ, dưới tên ghi "Chưa có file trên máy" (tool cá nhân: "Không tìm thấy file"); bấm vào thì hiện thông báo kèm nút **Cập nhật ngay**.
+- **Báo đang mở** (từ 1.23.0): launcher ẩn ngay khi bấm, nên tool chưa hiện cửa sổ sau 0,3 giây thì góc dưới bên phải màn hình chính hiện ô "Đang mở <tên tool>…". Ô tự ẩn khi có cửa sổ mới hiện lên trước, hoặc sau 5 giây; không nhận chuột, không lấy focus. Có cả khi mở bằng phím tắt riêng; không có khi đang mở Thiết lập, vì lúc đó launcher không ẩn.
 
 ### 5.6 Tool yêu thích
 - Bấm phải vào ô để ghim hoặc bỏ ghim; tool đã ghim vào nhóm đầu tiên của tab ★.
@@ -272,7 +278,7 @@ Lỗi trước khi ghi danh mục thì dừng, báo lỗi và giữ nháp để 
 - Đọc hai file trong `FuruToolLauncher` của thư mục nguồn `E:\FDIS\__realsync_FDIS\FURU_TOOLS\_SysApps`:
   - `FuruToolLauncher.exe`: so phiên bản với launcher đang chạy. Launcher chạy ở nơi khác, ví dụ từ thư mục build, thì chỉ so danh mục.
   - `catalog.json`: so `revision` với bản trong `C:\tool`. File trên máy bị mất hoặc hỏng thì cũng tính là có bản mới, dù launcher vẫn chạy được bằng bản dự phòng.
-- Có bản mới: hiện dải thông báo trong cửa sổ (phần tool vẫn đủ số hàng đã chọn, cửa sổ cao thêm), ghi "Có bản cập nhật mới.", nhắc đóng các tool đang mở và có nút **Cập nhật ngay**.
+- Có bản mới: hiện dải thông báo trong cửa sổ (phần tool vẫn đủ số hàng đã chọn, cửa sổ cao thêm), ghi "Có bản cập nhật mới.", nhắc đóng tool trước và có nút **Cập nhật**. Từ 1.23.0 dải nằm gọn một dòng, cùng tông màu với launcher, có chấm cam.
 - Không bắt buộc cập nhật: người dùng vẫn mở tool được. Dải thông báo hiện lại ở mỗi lần mở cho đến khi cập nhật xong **[Giả định]**.
 - Không đọc được `E:\` trong 3 giây **[Giả định]**: bỏ qua, không báo lỗi, launcher vẫn dùng bình thường.
 - Icon nằm ở ổ mạng được đọc ngầm: tạm hiện icon mặc định, đọc xong mới thay, nên mất kết nối không làm cửa sổ hiện chậm.

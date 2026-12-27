@@ -24,6 +24,20 @@ public static class ColorMath
     /// <summary>Màu ký hiệu của icon: mặc định trắng, chỉ đổi sang tối khi nền thật sự sáng.</summary>
     public static Color SymbolOn(Color background) => Luminance(background) > 0.3 ? Dark : Colors.White;
 
+    /// <summary>Độ tương phản theo WCAG, từ 1 đến 21; chữ thường cần ít nhất 4,5.</summary>
+    public static double Contrast(Color a, Color b)
+    {
+        double x = Luminance(a), y = Luminance(b);
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+    }
+
+    /// <summary>Nền trong đến mức chữ khó đọc khi phía sau launcher là cửa sổ trắng (chữ trắng) hoặc đen (chữ tối).</summary>
+    public static bool IsTooFaint(Color background, double opacity)
+    {
+        Color text = TextOn(background);
+        return Contrast(text, Mix(text == Dark ? Colors.Black : Colors.White, background, opacity)) < 4.5;
+    }
+
     private static double Luminance(Color c)
     {
         static double Linear(byte v)

@@ -18,7 +18,11 @@ public interface IRefreshable
 /// <summary>Cửa sổ Thiết lập: danh sách trang bên trái, thanh bản nháp ở dưới khi đã đăng nhập admin.</summary>
 public partial class SettingsWindow : Window
 {
-    private sealed record NavItem(SettingsPage Page, string Name);
+    private sealed record NavItem(SettingsPage Page, string Name, string Glyph)
+    {
+        /// <summary>Trình đọc màn hình dùng chuỗi này làm tên của mục.</summary>
+        public override string ToString() => Name;
+    }
 
     private readonly LauncherState _state;
     private readonly Func<Hotkey, bool> _registerHotkey;
@@ -101,12 +105,12 @@ public partial class SettingsWindow : Window
     {
         NavItem[] items =
         [
-            new(SettingsPage.Personal, "Cá nhân"),
-            new(SettingsPage.Appearance, "Giao diện"),
+            new(SettingsPage.Personal, "Cá nhân", "\uE77B"),
+            new(SettingsPage.Appearance, "Giao diện", "\uE790"),
             .. _state.IsAdmin
-                ? new NavItem[] { new(SettingsPage.Tools, "Tools"), new(SettingsPage.System, "Hệ thống") }
+                ? new NavItem[] { new(SettingsPage.Tools, "Tools", "\uE90F"), new(SettingsPage.System, "Hệ thống", "\uE770") }
                 : [],
-            new(SettingsPage.About, "Giới thiệu"),
+            new(SettingsPage.About, "Giới thiệu", "\uE946"),
         ];
         // Bỏ chọn trước, để trang được dựng lại cả khi vẫn ở trang cũ
         Nav.SelectedIndex = -1;

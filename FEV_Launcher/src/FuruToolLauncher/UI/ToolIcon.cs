@@ -79,6 +79,28 @@ public static class ToolIcon
         };
     }
 
+    private static readonly System.Windows.Media.Effects.DropShadowEffect IconShadow = CreateShadow();
+
+    private static System.Windows.Media.Effects.DropShadowEffect CreateShadow()
+    {
+        var shadow = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 7, ShadowDepth = 2, Direction = 270, Opacity = 0.45 };
+        shadow.Freeze();
+        return shadow;
+    }
+
+    /// <summary>Làm icon nổi lên khỏi nền launcher: bóng đổ, và ánh sáng từ trên xuống với icon có sẵn.</summary>
+    public static FrameworkElement Raise(FrameworkElement icon)
+    {
+        icon.Effect = IconShadow;
+        if (icon is Border { Background: SolidColorBrush { Color: var color } } box)
+        {
+            var light = new LinearGradientBrush(ColorMath.Mix(color, Colors.White, 0.16), ColorMath.Mix(color, Colors.Black, 0.12), 90);
+            light.Freeze();
+            box.Background = light;
+        }
+        return icon;
+    }
+
     /// <summary>Chỉ phần nét vẽ, không có ô nền. Không truyền màu thì theo màu chữ xung quanh.</summary>
     public static FrameworkElement CreateSymbol(BuiltinIcon icon, Brush? brush, double size)
     {

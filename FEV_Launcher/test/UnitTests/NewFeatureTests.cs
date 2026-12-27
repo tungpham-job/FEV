@@ -1,8 +1,10 @@
-﻿using System.IO;
+using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using FuruToolLauncher.Core;
 using FuruToolLauncher.UI;
 
@@ -18,6 +20,7 @@ internal static partial class Program
         TransferTests(work);
         ToolKeyServiceTests();
         LauncherFeatureTests(output, work);
+        LookTests(output, work);
         PersonalFeatureTests(output, work);
     }
 
@@ -150,7 +153,7 @@ internal static partial class Program
         window.Show();
         window.UpdateLayout();
         var root = (FrameworkElement)window.Content;
-        Check("key is shown under the name in the star tab", View().Tools.Single(t => t.Tool.Id == "t9") is { Note: "Ctrl+Alt+S", CanSetKey: true, SetKeyVisibility: Visibility.Visible });
+        Check("key is shown under the name in the star tab", View().Tools.Single(t => t.Tool.Id == "t9") is { Note: "Ctrl+Alt+S", IsKeyNote: true, CanSetKey: true, SetKeyVisibility: Visibility.Visible });
 
         Button tile = Descendants(root).OfType<Button>().First(b => b.DataContext is ToolItemView { Tool.Id: "t9" });
         Check("star tab menu offers to set a key", tile.ContextMenu!.Items.OfType<MenuItem>().Any(m => (string)m.Header == "Đặt phím tắt…"));
@@ -186,13 +189,17 @@ internal static partial class Program
         Check("search finds tools in other tabs, with the tab name", View().Groups.Single() is { Title: "開発" } g && g.Tools.Single().Tool.Id == "t9"
             && View().Tools.All(t => !t.CanSetKey && t.Note is null) && recentButton.Visibility == Visibility.Hidden);
         var search = (TextBox)window.FindName("SearchBox");
+        window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Check("search tip is shown and matching letters are coloured", View().SearchTipVisibility == Visibility.Visible
+            && string.Concat(View().Tools[0].NameParts.Where(p => p.Brush is not null).Select(p => p.Text)).Length > 0
+            && string.Concat(View().Tools[0].NameParts.Select(p => p.Text)) == View().Tools[0].Name);
         search.Text = "thu";
         window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         Check("several matches", string.Join(",", View().Tools.Select(t => t.Tool.Id)) == "t1,t2,t3");
         Save(window, Path.Combine(output, "search.png"));
         window.Show();
         search.Text = "không có tool này";
-        Check("no match explains it", View().Message == "Không tìm thấy tool phù hợp.");
+        Check("no match explains it", View() is { MessageTitle: "Không có tool nào khớp \"không có tool này\"", Message: "Thử gõ ít chữ hơn.", MessageGlyph: not null });
         window.CloseSearch();
         Check("closing the search goes back to the tab", !window.IsSearching && View().Tabs.Single(t => t.IsSelected).Id == LauncherView.FavoritesTabId && View().Tools.Count == 2);
 
@@ -208,6 +215,124 @@ internal static partial class Program
         Check("free key is taken", dialog.Picker.Value?.ToString() == "Ctrl+Alt+K" && dialog.Picker.Message.Contains("dùng được"));
         Save(dialog, Path.Combine(output, "toolkey.png"));
         dialog.Close();
+    }
+
+    /// <summary>Phần chữ khớp nằm trong ngoặc vuông.</summary>
+    private static string Marked(string name, string query) => string.Concat(ToolSearch.Split(name, query).Select(p => p.IsMatch ? $"[{p.Text}]" : p.Text));
+
+    private static void LookTests(string output, string work)
+    {
+        Check("matches: Vietnamese without marks", Marked("Tính trọng lượng tủ điện", "tinh dien") == "[Tính] trọng lượng tủ [điện]");
+        Check("matches: half and full width kana", Marked("DXF変換ツール", "ﾂｰﾙ dxf") == "[DXF]変換[ツール]" && Marked("ﾃﾞｰﾀ整理", "データ") == "[ﾃﾞｰﾀ]整理");
+        Check("matches: decomposed and circled letters", Marked("Tu\u0309 ①", "tủ 1") == "[Tu\u0309] [①]");
+        Check("matches: none or empty", Marked("ABC", "x") == "ABC" && Marked("ABC", " ") == "ABC" && Marked("", "a") == "");
+
+        Color Hex(string h) => ColorMath.Parse(h);
+        Check("faint background is detected", !ColorMath.IsTooFaint(Hex("#1F2937"), 0.85) && ColorMath.IsTooFaint(Hex("#1F2937"), 0.4)
+            && !ColorMath.IsTooFaint(Hex("#E9EDF0"), 0.85) && ColorMath.IsTooFaint(Hex("#E9EDF0"), 0.3));
+
+        // Danh mục riêng có tên dài và file bị thiếu
+        string app = Path.Combine(work, "look");
+        Directory.CreateDirectory(Path.Combine(app, Catalog.LauncherFolder));
+        Directory.CreateDirectory(Path.Combine(app, "A"));
+        File.WriteAllText(Path.Combine(app, "A", "a.bat"), "");
+        const string longName = "筐体展開図の自動作成ツール（標準タイプ用）";
+        File.WriteAllText(Path.Combine(app, Catalog.LauncherFolder, "catalog.json"), $$"""
+            {"schemaVersion":1,"revision":1,"tabs":[{"id":"d","name":"設計"}],"tools":[
+            {"id":"s","name":"図面印刷","tabId":"d","path":"A\\a.bat"},
+            {"id":"l","name":"{{longName}}","tabId":"d","path":"A\\a.bat"},
+            {"id":"v","name":"Tính trọng lượng tủ điện","tabId":"d","path":"A\\a.bat"},
+            {"id":"m","name":"部品表作成","tabId":"d","path":"A\\gone.bat"},
+            {"id":"ml","name":"{{longName}}","tabId":"d","path":"A\\gone.bat"}]}
+            """);
+        UserSettings settings = NewSettings(work);
+        var state = NewState(work, app, settings);
+        var window = new LauncherWindow(state);
+        ToolItemView Item(string id) => ((LauncherView)window.DataContext).Tools.Single(t => t.Tool.Id == id);
+        Check("look test catalog is read", ((LauncherView)window.DataContext).Tools.Count == 5);
+        Check("short name stays on one line", Item("s") is { NameWrapping: TextWrapping.NoWrap, FullNameTip: null, NameFontSize: 16, Note: null });
+        Check("long names wrap to two lines, with the full name as a tip", Item("l") is { NameWrapping: TextWrapping.Wrap, NameFontSize: 13, FullNameTip: longName } && Item("v").NameWrapping == TextWrapping.Wrap);
+        Check("missing file says so", Item("m") is { IsMissing: true, Note: "Chưa có file trên máy", IsKeyNote: false });
+        Check("no room for two lines and a note: one line and a tip", Item("ml") is { NameWrapping: TextWrapping.NoWrap, FullNameTip: longName });
+        Save(window, Path.Combine(output, "look-tiles.png"));
+        window.Show();
+        window.UpdateLayout();
+        var root = (FrameworkElement)window.Content;
+        Button[] tiles = [.. Descendants(root).OfType<Button>().Where(b => b.Name == "Tile")];
+        Check("tiles have no background until hovered", tiles.All(b => b.Background is SolidColorBrush { Color.A: 0 }));
+        Check("wrapped names fit inside the tile", tiles.All(b => Descendants(b).OfType<StackPanel>().Single().ActualHeight <= b.ActualHeight - 2));
+        Check("icons are raised", tiles.All(b => ((ToolItemView)b.DataContext).Icon.Effect is not null));
+        foreach (int height in new[] { 36, 40, 44, 60, 88 })
+            foreach (int font in new[] { 11, 16, 22 })
+            {
+                state.SetLook(state.Look.WithTileHeight(height) with { FontSize = font });
+                window.UpdateLayout();
+                double over = Descendants(root).OfType<Button>().Where(b => b.Name == "Tile" && b.DataContext is ToolItemView { NameWrapping: TextWrapping.Wrap })
+                    .Select(b => Descendants(b).OfType<StackPanel>().Single().ActualHeight - (b.ActualHeight - 2)).DefaultIfEmpty(0).Max();
+                Check($"wrapped names fit at height {height}, font {font} ({over:0.0})", over <= 0.5);
+            }
+        state.SetLook(Appearance.Default with { BackgroundColor = "#E9EDF0" });
+        Save(window, Path.Combine(output, "look-light.png"));
+        window.Close();
+
+        // Ảnh cho Manual.html: dải báo cập nhật, tab ★ trống, tìm không thấy
+        string source = Path.Combine(work, "news-source", Catalog.LauncherFolder);
+        Directory.CreateDirectory(source);
+        string sample = FindSample();
+        JsonObject newer = JsonNode.Parse(File.ReadAllText(Path.Combine(sample, Catalog.LauncherFolder, "catalog.json")))!.AsObject();
+        newer["revision"] = 999999;
+        File.WriteAllText(Path.Combine(source, "catalog.json"), newer.ToJsonString());
+        UserSettings plain = NewSettings(work);
+        var news = new LauncherWindow(NewState(work, sample, plain, Path.GetDirectoryName(source))) { ShowActivated = false, KeepOpen = true, Opacity = 0 };
+        // Việc kiểm tra ngầm phải quay lại luồng giao diện như khi launcher chạy thật
+        SynchronizationContext? before = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+        news.ShowNearTray();
+        Pump(900);
+        SynchronizationContext.SetSynchronizationContext(before);
+        Check("update bar is one compact line", ((FrameworkElement)news.FindName("NewsBar")) is { IsVisible: true, ActualHeight: < 50 } && ((LauncherView)news.DataContext).UpdateLabel == "Cập nhật");
+        Save(news, Path.Combine(output, "news-sample.png"));
+        news.Close();
+        plain.DefaultTabId = LauncherView.FavoritesTabId;
+        var empty = new LauncherWindow(NewState(work, sample, plain));
+        Check("empty star tab has a title and an icon", (LauncherView)empty.DataContext is { MessageTitle: "Chưa có tool yêu thích", MessageGlyph: not null });
+        Save(empty, Path.Combine(output, "empty.png"));
+        empty.Show();
+        empty.OpenSearch("xyz");
+        Save(empty, Path.Combine(output, "nomatch.png"));
+        empty.Close();
+
+        NoticeTest(output);
+    }
+
+    private static void NoticeTest(string output)
+    {
+        IntPtr front = IntPtr.Zero;
+        var notice = new OpeningNotice { FrontWindow = () => front };
+        notice.Start("DXF変換ツール");
+        Check("opening notice waits before it shows", notice.IsRunning && !notice.IsVisible);
+        Pump(700);
+        Check("opening notice is shown without taking focus", notice.IsVisible && !notice.IsActive);
+        Point corner = notice.PointToScreen(new Point(notice.ActualWidth, notice.ActualHeight));
+        System.Drawing.Rectangle area = System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea;
+        Check("opening notice is in the corner", Math.Abs(corner.X - area.Right) < 20 && Math.Abs(corner.Y - area.Bottom) < 20);
+        var tool = new Window { Width = 10, Height = 10, Opacity = 0, AllowsTransparency = true, WindowStyle = WindowStyle.None, ShowActivated = false, ShowInTaskbar = false };
+        tool.Show();
+        front = new System.Windows.Interop.WindowInteropHelper(tool).Handle;
+        Pump(300);
+        Check("opening notice ends when a new window comes to the front", !notice.IsVisible && !notice.IsRunning);
+        notice.Start("DXF変換ツール");
+        Pump(700);
+        Check("a window that was already open does not end it", notice.IsVisible);
+        notice.Finish();
+        Check("opening notice can be ended", !notice.IsVisible && !notice.IsRunning);
+        tool.Close();
+        front = IntPtr.Zero;
+        Save(notice, Path.Combine(output, "notice.png"), 30);
+        notice.Start("x");
+        Pump(5600);
+        Check("opening notice goes away by itself", !notice.IsVisible && !notice.IsRunning);
+        notice.Close();
     }
 
     private static void PersonalFeatureTests(string output, string work)

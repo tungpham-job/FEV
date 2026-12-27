@@ -2,6 +2,27 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:FuruToolLauncher.UI">
+    <UserControl.Resources>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,9" />
+            <Setter Property="Margin" Value="0,10,0,0" />
+        </Style>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style x:Key="Row" TargetType="Grid">
+            <Setter Property="MinHeight" Value="34" />
+        </Style>
+        <Style x:Key="RowLabel" TargetType="Label">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        </Style>
+    </UserControl.Resources>
     <!-- Nút Khôi phục nằm ở đáy trang, ngoài vùng cuộn. Lề dưới 22 bằng tổng lề dưới của nút Đăng nhập ở SettingsWindow,
          để hai nút ngang nhau -->
     <DockPanel Margin="0,0,0,22">
@@ -11,57 +32,96 @@
             <TextBlock Text="Quản lý Giao diện" Style="{DynamicResource Title}" Margin="0,0,0,4" />
             <TextBlock x:Name="ScopeText" Style="{DynamicResource Hint}" Margin="0" />
 
-            <StackPanel Orientation="Horizontal">
-                <StackPanel Margin="0,0,32,0">
-                    <Label Content="Số cột" Style="{DynamicResource Field}" />
-                    <StackPanel x:Name="ColumnButtons" Orientation="Horizontal" />
-                </StackPanel>
+            <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <Label Content="Số hàng" Style="{DynamicResource Field}" />
-                    <StackPanel x:Name="RowButtons" Orientation="Horizontal" />
+                    <TextBlock Text="Bố cục" Style="{StaticResource CardTitle}" />
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Orientation="Horizontal">
+                            <Label Content="Số cột" Style="{StaticResource RowLabel}" Margin="0,0,10,0" />
+                            <StackPanel x:Name="ColumnButtons" Orientation="Horizontal" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Label Content="Số hàng" Style="{StaticResource RowLabel}" Margin="0,0,10,0" />
+                            <StackPanel x:Name="RowButtons" Orientation="Horizontal" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="RowHint" Style="{DynamicResource Hint}" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
-            </StackPanel>
-            <TextBlock x:Name="RowHint" Style="{DynamicResource Hint}" AutomationProperties.LiveSetting="Polite" />
-            <Label Content="Chiều rộng ô" Target="{Binding ElementName=WidthSlider}" Style="{DynamicResource Field}" />
-            <StackPanel Orientation="Horizontal">
-                <Slider x:Name="WidthSlider" Width="260" Minimum="120" Maximum="320" TickFrequency="4" SmallChange="4" LargeChange="4"
-                        IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="OnSlider" />
-                <TextBlock x:Name="WidthSliderText" Margin="8,0,0,0" VerticalAlignment="Center" />
-            </StackPanel>
-            <Label Content="Chiều cao ô" Target="{Binding ElementName=HeightSlider}" Style="{DynamicResource Field}" />
-            <StackPanel Orientation="Horizontal">
-                <Slider x:Name="HeightSlider" Width="260" Minimum="36" Maximum="88" TickFrequency="2" SmallChange="2" LargeChange="2"
-                        IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="OnSlider" />
-                <TextBlock x:Name="HeightSliderText" Margin="8,0,0,0" VerticalAlignment="Center" />
-            </StackPanel>
-            <Label Content="Kích thước chữ" Target="{Binding ElementName=FontSlider}" Style="{DynamicResource Field}" />
-            <StackPanel Orientation="Horizontal">
-                <Slider x:Name="FontSlider" Width="260" Minimum="11" Maximum="22" TickFrequency="1" SmallChange="1" LargeChange="1"
-                        IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="OnSlider" />
-                <TextBlock x:Name="FontSliderText" Margin="8,0,0,0" VerticalAlignment="Center" />
-            </StackPanel>
-            <Label Content="Kích thước icon" Target="{Binding ElementName=IconSlider}" Style="{DynamicResource Field}" />
-            <StackPanel Orientation="Horizontal">
-                <Slider x:Name="IconSlider" Width="260" Minimum="16" Maximum="80" TickFrequency="2" SmallChange="2" LargeChange="2"
-                        IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="OnSlider" />
-                <TextBlock x:Name="IconSliderText" Margin="8,0,0,0" VerticalAlignment="Center" />
-            </StackPanel>
-            <Label Content="Màu nền" Style="{DynamicResource Field}" />
-            <ui:ColorEditor x:Name="BackgroundEditor" Label="Màu tùy ý" ColorChanged="OnBackgroundChanged" />
-            <Label Content="Độ đậm của nền" Target="{Binding ElementName=BackgroundSlider}" Style="{DynamicResource Field}" />
-            <StackPanel Orientation="Horizontal">
-                <Slider x:Name="BackgroundSlider" Width="260" Minimum="20" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="5"
-                        IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="OnSlider" />
-                <TextBlock x:Name="BackgroundSliderText" Margin="8,0,0,0" VerticalAlignment="Center" />
-            </StackPanel>
-            <Label Content="Độ đậm của nút" Target="{Binding ElementName=ButtonSlider}" Style="{DynamicResource Field}" />
-            <StackPanel Orientation="Horizontal">
-                <Slider x:Name="ButtonSlider" Width="260" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="5"
-                        IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="OnSlider" />
-                <TextBlock x:Name="ButtonSliderText" Margin="8,0,0,0" VerticalAlignment="Center" />
-            </StackPanel>
-            <CheckBox x:Name="AnimationBox" Style="{DynamicResource Switch}" HorizontalAlignment="Left" Margin="0,18,0,0" Click="OnEffects" />
-            <CheckBox x:Name="AcrylicBox" Style="{DynamicResource Switch}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnEffects" />
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Kích thước" Style="{StaticResource CardTitle}" />
+                    <Grid Style="{StaticResource Row}">
+                        <Label Content="Chọn nhanh" Style="{StaticResource RowLabel}" />
+                        <StackPanel x:Name="SizeButtons" Orientation="Horizontal" HorizontalAlignment="Right" />
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <Label Content="Chiều rộng ô" Target="{Binding ElementName=WidthSlider}" Style="{StaticResource RowLabel}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Slider x:Name="WidthSlider" Width="220" Minimum="120" Maximum="320" TickFrequency="4" SmallChange="4" LargeChange="4"
+                                    IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center" ValueChanged="OnSlider" />
+                            <TextBlock x:Name="WidthSliderText" Width="50" TextAlignment="Right" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <Label Content="Chiều cao ô" Target="{Binding ElementName=HeightSlider}" Style="{StaticResource RowLabel}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Slider x:Name="HeightSlider" Width="220" Minimum="36" Maximum="88" TickFrequency="2" SmallChange="2" LargeChange="2"
+                                    IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center" ValueChanged="OnSlider" />
+                            <TextBlock x:Name="HeightSliderText" Width="50" TextAlignment="Right" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <Label Content="Kích thước chữ" Target="{Binding ElementName=FontSlider}" Style="{StaticResource RowLabel}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Slider x:Name="FontSlider" Width="220" Minimum="11" Maximum="22" TickFrequency="1" SmallChange="1" LargeChange="1"
+                                    IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center" ValueChanged="OnSlider" />
+                            <TextBlock x:Name="FontSliderText" Width="50" TextAlignment="Right" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <Label Content="Kích thước icon" Target="{Binding ElementName=IconSlider}" Style="{StaticResource RowLabel}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Slider x:Name="IconSlider" Width="220" Minimum="16" Maximum="80" TickFrequency="2" SmallChange="2" LargeChange="2"
+                                    IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center" ValueChanged="OnSlider" />
+                            <TextBlock x:Name="IconSliderText" Width="50" TextAlignment="Right" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Màu nền" Style="{StaticResource CardTitle}" Margin="0,0,0,6" />
+                    <ui:ColorEditor x:Name="BackgroundEditor" Label="Màu tùy ý" ColorChanged="OnBackgroundChanged" />
+                    <Grid Style="{StaticResource Row}">
+                        <Label Content="Độ đậm của nền" Target="{Binding ElementName=BackgroundSlider}" Style="{StaticResource RowLabel}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Slider x:Name="BackgroundSlider" Width="220" Minimum="20" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="5"
+                                    IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center" ValueChanged="OnSlider" />
+                            <TextBlock x:Name="BackgroundSliderText" Width="50" TextAlignment="Right" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="FaintWarning" Style="{DynamicResource Hint}" Foreground="#7A4B00" Margin="0,0,0,4" AutomationProperties.LiveSetting="Polite" />
+                    <Grid Style="{StaticResource Row}">
+                        <Label Content="Độ đậm của nút" Target="{Binding ElementName=ButtonSlider}" Style="{StaticResource RowLabel}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Slider x:Name="ButtonSlider" Width="220" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="5"
+                                    IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center" ValueChanged="OnSlider" />
+                            <TextBlock x:Name="ButtonSliderText" Width="50" TextAlignment="Right" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                <StackPanel>
+                    <TextBlock Text="Hiệu ứng" Style="{StaticResource CardTitle}" />
+                    <CheckBox x:Name="AnimationBox" Style="{DynamicResource Switch}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnEffects" />
+                    <CheckBox x:Name="AcrylicBox" Style="{DynamicResource Switch}" HorizontalAlignment="Left" Margin="0,8,0,2" Click="OnEffects" />
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
     </DockPanel>

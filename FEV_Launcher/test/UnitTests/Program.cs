@@ -441,7 +441,7 @@ internal static partial class Program
         Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(root)).Select(i => VisualTreeHelper.GetChild(root, i))
             .SelectMany(c => c is TextBlock t ? [t.Text] : Texts(c));
 
-    internal static void Save(Window window, string path)
+    internal static void Save(Window window, string path, double minHeight = 80)
     {
         var root = (FrameworkElement)window.Content;
         // Hiện thật nhưng vô hình và không lấy focus, để WPF dàn trang giống khi chạy
@@ -469,6 +469,6 @@ internal static partial class Program
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using FileStream file = File.Create(path);
         encoder.Save(file);
-        Check($"rendered {Path.GetFileName(path)} {root.ActualWidth:0}x{root.ActualHeight:0}", root.ActualWidth > 200 && root.ActualHeight > 80);
+        Check($"rendered {Path.GetFileName(path)} {root.ActualWidth:0}x{root.ActualHeight:0}", root.ActualWidth > 200 && root.ActualHeight > minHeight);
     }
 }
