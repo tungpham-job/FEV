@@ -455,6 +455,9 @@ internal static partial class Program
         window.ShowActivated = false;
         window.Opacity = 0;
         window.Show();
+        // Launcher neo sang phải trong cửa sổ rộng hơn; đưa về trái để ảnh chỉ có phần nhìn thấy
+        HorizontalAlignment side = root.HorizontalAlignment;
+        if (side == HorizontalAlignment.Right) root.HorizontalAlignment = HorizontalAlignment.Left;
         window.UpdateLayout();
         window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         CheckReadable(window, Path.GetFileName(path));
@@ -472,6 +475,7 @@ internal static partial class Program
         var bitmap = new RenderTargetBitmap((int)root.ActualWidth + 32, (int)root.ActualHeight + 32, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         bitmap.Render(root);
+        root.HorizontalAlignment = side;
         window.Hide();
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));

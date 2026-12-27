@@ -151,7 +151,8 @@
     </Window.Resources>
 
     <!-- Lề 16 để chừa chỗ cho bóng đổ; phải khớp với ShadowMargin trong code -->
-    <Grid x:Name="Root" Margin="16">
+    <!-- Neo sang phải: cửa sổ luôn chừa sẵn chỗ cho Tools gần đây ở bên trái, xem LimitSize -->
+    <Grid x:Name="Root" Margin="16" HorizontalAlignment="Right">
         <!-- Bóng đổ nằm riêng và bị khoét phần giữa, nếu không sẽ làm tối nền khi nền trong suốt -->
         <Grid x:Name="ShadowHost" IsHitTestVisible="False">
             <Border x:Name="Shadow" CornerRadius="8" Background="Black">

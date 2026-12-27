@@ -271,6 +271,10 @@ public partial class LauncherWindow : Window
     private void LimitSize()
     {
         Body.MaxWidth = AvailableWidth;
+        // Luôn rộng đủ cho cả Tools gần đây, phần thừa trong suốt và bấm xuyên qua được. Nếu để cửa sổ co lại khi thu danh sách,
+        // Windows giữ mép trái rồi mới dời về góc phải, nên có một khung hình bị hụt bên phải
+        double content = ((LauncherView)DataContext).ContentWidth + LauncherView.RecentWidthOf(_state.Look) + RecentGap;
+        MinWidth = Math.Min(content, ScreenArea.Width / Scale - 2 * (ScreenGap + PanelPadding)) + 2 * (PanelPadding + ShadowMargin);
         FitRows();
     }
 
@@ -405,7 +409,7 @@ public partial class LauncherWindow : Window
 
     private void OnRecentClick(object sender, RoutedEventArgs e) => ToggleRecent();
 
-    /// <summary>Mở hoặc thu danh sách gần đây. Launcher nằm ở góc phải nên rộng thêm về bên trái, chiều cao giữ nguyên.</summary>
+    /// <summary>Mở hoặc thu danh sách gần đây. Launcher rộng thêm về bên trái, chiều cao giữ nguyên; cửa sổ không đổi kích thước và vị trí.</summary>
     public void ToggleRecent()
     {
         _recentOpen = !_recentOpen;

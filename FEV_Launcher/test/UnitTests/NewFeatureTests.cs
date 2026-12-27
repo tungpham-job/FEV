@@ -165,12 +165,17 @@ internal static partial class Program
         state.RecordRecent("t8");
         state.RecordRecent("gone");
         state.RecordRecent("t9");
-        double width = window.ActualWidth, height = window.ActualHeight;
+        double width = root.ActualWidth, height = window.ActualHeight;
+        // Cửa sổ đổi kích thước hoặc vị trí khi đang hiện thì phần bên phải bị nháy một khung hình
+        window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        int moves = 0;
+        window.SizeChanged += (_, _) => moves++;
+        window.LocationChanged += (_, _) => moves++;
         window.ToggleRecent();
         window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         window.UpdateLayout();
         Check("recent list shows existing tools, newest first", string.Join(",", View().RecentItems.Select(i => i.Tool.Id)) == "t9,t8" && View().RecentItems[0].Note == "Vừa xong");
-        Check("window grows to the left, same height", window.IsRecentOpen && window.ActualWidth > width + 150 && Math.Abs(window.ActualHeight - height) < 1
+        Check("window grows to the left, same height", window.IsRecentOpen && root.ActualWidth > width + 150 && Math.Abs(window.ActualHeight - height) < 1
             && (string)recentButton.Content == "> Gần đây");
         Point corner = window.PointToScreen(new Point(window.ActualWidth, window.ActualHeight));
         System.Drawing.Rectangle area = System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea;
@@ -182,7 +187,13 @@ internal static partial class Program
         window.Show();
         window.ToggleRecent();
         window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        Check("closing the list gives the width back", Math.Abs(window.ActualWidth - width) < 1);
+        Check("closing the list gives the width back", Math.Abs(root.ActualWidth - width) < 1);
+        Check("the panel stays at the right of the window", Math.Abs(root.TranslatePoint(new Point(root.ActualWidth, 0), window).X - (window.ActualWidth - 16)) < 1);
+        window.ToggleRecent();
+        Click(root, b => b.DataContext is TabItemView { Id: "dev" });
+        Click(root, b => b.DataContext is TabItemView { Id: LauncherView.FavoritesTabId });
+        window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Check($"the window itself does not resize or move ({moves})", moves == 0 && !window.IsRecentOpen);
 
         // Tìm nhanh ở mọi tab
         window.OpenSearch("co so");
@@ -324,8 +335,10 @@ internal static partial class Program
         settings.DefaultTabId = LauncherView.FavoritesTabId;
         var wide = new LauncherWindow(state) { ShowActivated = false, KeepOpen = true, Opacity = 0 };
         wide.ShowNearTray();
+        double closedWidth = wide.ActualWidth;
         wide.ToggleRecent();
         Pump(300);
+        Check("a narrow screen does not resize the window either", Math.Abs(wide.ActualWidth - closedWidth) < 1);
         System.Drawing.Rectangle screen = System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea;
         double right = wide.PointToScreen(new Point(wide.ActualWidth, 0)).X, left = wide.PointToScreen(new Point(0, 0)).X;
         Check($"widest launcher with the recent list stays on the screen ({left:0} to {right:0} of {screen.Width})", wide.IsRecentOpen && left >= screen.Left - 20 && right <= screen.Right + 20);
