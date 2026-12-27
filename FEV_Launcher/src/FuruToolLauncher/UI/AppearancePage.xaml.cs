@@ -28,6 +28,7 @@ public partial class AppearancePage : UserControl, IRefreshable
         AnimationBox.Content = "Hiệu ứng chuyển động" + scope;
         AcrylicBox.Content = "Hiệu ứng mờ nền Acrylic" + scope;
         // Admin: về giá trị gốc của ứng dụng; nhân viên: về giao diện mặc định của công ty
+        foreach (Slider slider in new[] { WidthSlider, HeightSlider, FontSlider, IconSlider }) slider.PreviewMouseLeftButtonDown += (_, _) => _state.PreviewSizes();
         ResetButton.Content = "Khôi phục giao diện mặc định";
         Refresh();
     }
@@ -66,7 +67,9 @@ public partial class AppearancePage : UserControl, IRefreshable
             button.SetValue(Border.CornerRadiusProperty, i == 0 ? new CornerRadius(4, 0, 0, 4) : i == Sizes.Length - 1 ? new CornerRadius(0, 4, 4, 0) : new CornerRadius(0));
             button.Checked += (_, _) =>
             {
-                if (!_loading) _state.SetLook(_state.Look with { TileWidth = size.Width, TileHeight = size.Height, FontSize = size.Font, IconSize = size.Icon });
+                if (_loading) return;
+                _state.SetLook(_state.Look with { TileWidth = size.Width, TileHeight = size.Height, FontSize = size.Font, IconSize = size.Icon });
+                _state.PreviewSizes();
             };
             SizeButtons.Children.Add(button);
         }
@@ -125,6 +128,7 @@ public partial class AppearancePage : UserControl, IRefreshable
             _ when sender == BackgroundSlider => look with { BackgroundOpacity = Math.Round(BackgroundSlider.Value) / 100 },
             _ => look with { ButtonOpacity = Math.Round(ButtonSlider.Value) / 100 },
         });
+        if (sender != BackgroundSlider && sender != ButtonSlider) _state.PreviewSizes();
     }
 
     private void OnBackgroundChanged(object? sender, EventArgs e) =>

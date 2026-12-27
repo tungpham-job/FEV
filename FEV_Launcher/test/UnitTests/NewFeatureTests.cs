@@ -302,7 +302,46 @@ internal static partial class Program
         Save(empty, Path.Combine(output, "nomatch.png"));
         empty.Close();
 
+        GuideTest(output, work);
         NoticeTest(output);
+    }
+
+    private static void GuideTest(string output, string work)
+    {
+        UserSettings settings = NewSettings(work);
+        var state = NewState(work, FindSample(), settings);
+        settings.Favorites.Toggle("t9");
+        var window = new LauncherWindow(state) { ShowActivated = false, KeepOpen = true, Opacity = 0 };
+        var page = new AppearancePage(state);
+        state.Changed += page.Refresh;
+        var guide = (TileGuide)window.FindName("Guide");
+        T Part<T>(string name) => (T)page.FindName(name);
+        window.ShowNearTray();
+        Check("no tile outline in normal use", !guide.IsVisible);
+        Part<Slider>("BackgroundSlider").Value = 70;
+        Check("colour sliders show no outline", !guide.IsVisible);
+        Part<Slider>("WidthSlider").Value = 240;
+        Pump(100);
+        int tools = ((LauncherView)window.DataContext).Tools.Count;
+        Check($"width slider outlines tiles and empty cells ({guide.Used.Count} + {guide.Empty.Count})", guide.IsVisible && guide.Used.Count == tools && guide.Used.Count + guide.Empty.Count == state.Look.Columns * state.Look.Rows);
+        Check("outline follows the tile size", guide.Used.Concat(guide.Empty).All(r => Math.Abs(r.Width - 240) < 1 && r.Height == state.Look.TileHeight));
+        Part<Slider>("HeightSlider").Value = 60;
+        Pump(100);
+        Check("outline follows the height", guide.Used.Concat(guide.Empty).All(r => r.Height == 60) && guide.Used.Count + guide.Empty.Count == state.Look.Columns * state.Look.Rows);
+        Save(window, Path.Combine(output, "guide.png"));
+        Check("hiding the launcher ends the outline", guide.Visibility == Visibility.Collapsed);
+        window.ShowNearTray();
+        ((RadioButton)Part<StackPanel>("SizeButtons").Children[0]).IsChecked = true;
+        Pump(100);
+        Check("presets show the outline", guide.IsVisible);
+        Pump(1300);
+        Check("outline goes away by itself", !guide.IsVisible);
+        Click((FrameworkElement)window.Content, b => b.DataContext is TabItemView { Id: LauncherView.FavoritesTabId });
+        Part<Slider>("FontSlider").Value = 15;
+        Pump(100);
+        Check("star tab: one tile, the rest is empty", guide.IsVisible && guide.Used.Count == 1 && guide.Empty.Count >= 7);
+        Save(window, Path.Combine(output, "guide-star.png"));
+        window.Close();
     }
 
     private static void NoticeTest(string output)

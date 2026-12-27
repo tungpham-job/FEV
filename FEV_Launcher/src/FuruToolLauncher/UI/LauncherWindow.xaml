@@ -271,6 +271,8 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
+                    <!-- Viền các ô, chỉ hiện trong lúc chỉnh kích thước ở trang Giao diện -->
+                    <ui:TileGuide x:Name="Guide" IsHitTestVisible="False" Visibility="Collapsed" />
                 </Grid>
             </DockPanel>
             </DockPanel>

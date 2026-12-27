@@ -297,6 +297,11 @@ public sealed class LauncherState
         SaveLater();
     }
 
+    /// <summary>Người dùng đang chỉnh kích thước ô, chữ hoặc icon: launcher hiện viền các ô một lúc.</summary>
+    public event Action? SizePreview;
+
+    public void PreviewSizes() => SizePreview?.Invoke();
+
     private void SaveLater()
     {
         _saveTimer.Stop();

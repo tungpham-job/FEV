@@ -82,7 +82,8 @@ button{cursor:pointer}
 #lnote{font-size:12px;margin-top:9px}
 /* Tools gần đây (mở ra bên trái), tìm nhanh, phím tắt dưới tên tool */
 #lwrap{display:flex}
-#lmain{flex:1;min-width:0}
+#guide2{position:absolute;pointer-events:none;z-index:1}#guide2 i{position:absolute;border:1px dashed var(--hi);border-radius:6px}#guide2 i.e{border-color:var(--fg);opacity:.4}#guide2 b{position:absolute;background:var(--hi);color:#22160c;font-size:12px;line-height:18px;padding:0 7px;border-radius:4px;white-space:nowrap}
+#lmain{position:relative;flex:1;min-width:0}
 #lrecent{width:222px;flex:none;padding-right:12px;margin-right:12px;border-right:1px solid color-mix(in srgb,var(--fg) 35%,transparent);display:flex;flex-direction:column;overflow:hidden}
 #lrecent .rh{font-size:var(--fs);font-weight:600;margin:6px 2px 12px}
 #lrlist{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:-4px;padding:4px;scrollbar-width:thin;scrollbar-color:var(--fg) transparent}
@@ -326,7 +327,7 @@ const SAMPLE_FILES=[["C:\\Work\\Quote\\Quote.exe",12,"3.4"],["C:\\Work\\Shukei\\
 /* File mẫu trên máy cá nhân; file ở ổ D để thử báo lỗi */
 const FOLDERS=["C:\\Work\\図面","E:\\共有\\テンプレート","E:\\FDIS","\\\\SERVER\\share\\資料"];
 const PC_FILES=["C:\\Program Files\\Notepad++\\notepad++.exe","C:\\Users\\Public\\Desktop\\F-DIS Bricscad UPDATE.lnk","C:\\Work\\backup.bat","C:\\Work\\huong-dan.html","C:\\Work\\clean.ps1","C:\\Work\\portal.url","D:\\Tools\\viewer.exe"];
-const VER="1.23.0";
+const VER="1.24.0";
 const mach=()=>({dir:DIR,src:SRC,upd:"",saved:false,del:[],local:clone(SEED),user:{tab:"design",hotkey:"Ctrl+Shift+Z",groups:[{id:"g1",name:"Chung",tools:[{id:"t2"},{id:"t5"}]},{id:"g2",name:"Của tôi",tools:[{id:"own1",name:"notepad++",path:"C:\\Program Files\\Notepad++\\notepad++.exe",icon:"exe:notepad++.exe"}]}],keys:{t2:"D"},recent:[{id:"t8",at:Date.now()-39*60000},{id:"t2",at:Date.now()-65*60000}]},on:true,search:null,sel:0,recentOpen:false,open:false,view:"design",admin:false,draft:null,base:null,missing:[],offline:false,news:[],ver:VER,settings:false,page:"me"});
 let S,edit=null,seq=100,toastT,modalOk=null;
 const fresh=()=>{S={source:clone(SEED),cur:"staff",ver:VER,m:{staff:mach(),admin:mach()}}};
@@ -370,6 +371,21 @@ const diff=()=>{const m=M(),a=m.base,b=m.draft,o=[];if(!m.admin)return o;
 
  if(a.pw!==b.pw)o.push("Đổi mật khẩu admin");return o};
 
+/* Viền ô khi chỉnh kích thước: ô có tool màu cam, ô trống mờ, nhãn số đo ở ô đầu; thả chuột 1 giây thì mất */
+let gdT=0,gdHeld=false;
+function guide(){const g=$("#grid");if(!g||!M().open)return;clearTimeout(gdT);$("#guide2")?.remove();
+ const L=look(),b=g.getBoundingClientRect(),w=(g.clientWidth-8-(L.cols-1)*8)/L.cols,o=document.createElement("div");o.id="guide2";let h="",last=4,rows={};
+ const box=(x,y,c)=>{if(y>=0&&y+L.h<=g.clientHeight+1)h+=`<i class="${c}" style="left:${x}px;top:${y}px;width:${w}px;height:${L.h}px"></i>`};
+ g.querySelectorAll(".tile").forEach(t=>{const y=Math.round(t.offsetTop-g.offsetTop-g.scrollTop);rows[y]=(rows[y]||0)+1});
+ for(const y of Object.keys(rows).map(Number).sort((a,b)=>a-b)){for(let i=0;i<L.cols;i++)box(4+i*(w+8),y,i<rows[y]?"":"e");last=y+L.h+8}
+ for(;last+L.h<=g.clientHeight+1;last+=L.h+8)for(let i=0;i<L.cols;i++)box(4+i*(w+8),last,"e");
+ o.innerHTML=h+`<b>${L.w} × ${L.h} px</b>`;g.parentNode.append(o);o.style.left=g.offsetLeft+"px";o.style.top=g.offsetTop+"px";
+ const f=o.querySelector("i"),n=o.querySelector("b");if(f){const y=parseFloat(f.style.top);n.style.top=y-8+"px";n.style.left=(y>18?4+w-n.offsetWidth:4)+"px"}else n.remove();
+ if(!gdHeld)gdT=setTimeout(()=>$("#guide2")?.remove(),1000)}
+const SZ=["w","h","fs","ic"];
+document.addEventListener("pointerdown",e=>{if(SZ.includes(e.target.dataset?.i)){gdHeld=true;guide()}});
+for(const n of ["pointerup","pointercancel"])addEventListener(n,()=>{if(gdHeld){gdHeld=false;guide()}});
+addEventListener("input",e=>{if(SZ.includes(e.target.dataset?.i))guide()});
 /* ---------- Vẽ màn hình ---------- */
 const lumOf=c=>{c=c.map(v=>v/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]},rgbOf=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
 const contrast=(a,b)=>{const x=lumOf(a),y=lumOf(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
@@ -704,7 +720,7 @@ const A={
  selTab(v){M().ttab=v;drawSettings()}, addTab:needAdmin(()=>tabForm("")), editTab:needAdmin(tabForm),
  delTab:needAdmin(v=>{const c=cat();if(c.tabs.length>1&&!c.tools.some(t=>t.tab===v)){const i=c.tabs.findIndex(t=>t.id===v);c.tabs.splice(i,1);M().ttab=c.tabs[Math.min(i,c.tabs.length-1)].id}changed()}),
  mvTab:needAdmin((v,e)=>{const a=cat().tabs,i=a.findIndex(t=>t.id===v),j=i+ +e.dataset.d;if(a[j])move(a,i,j);changed()}),
- size(v){const s=SIZES[v];["w","h","fs","ic"].forEach((k,i)=>setLook(k,s[i+1]));changed()}, cols(v){setLook("cols",+v);changed()}, rows(v){setLook("rows",+v);changed()},
+ size(v){const s=SIZES[v];["w","h","fs","ic"].forEach((k,i)=>setLook(k,s[i+1]));changed();guide()}, cols(v){setLook("cols",+v);changed()}, rows(v){setLook("rows",+v);changed()},
  many(){const m=M(),on=!m.many,all=[S.source,m.local,m.base,m.draft].filter(Boolean),k=["print","swap","list","calc","ruler","box","folder","db"];m.many=on;
   for(const c of all){c.tools=c.tools.filter(t=>!t.id.startsWith("many"));if(on)for(let i=1;i<=53;i++)c.tools.push(T("many"+i,"サンプルツール "+i,c.tabs[0].id,`Sample${i}\\Sample${i}.exe`,k[i%8]))}
   if(on&&m.on){m.open=true;m.view=cat().tabs[0].id}draw()}, bg(v){setLook("bg",v);changed()},

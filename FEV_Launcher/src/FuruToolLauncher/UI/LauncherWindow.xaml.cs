@@ -74,6 +74,11 @@ public partial class LauncherWindow : Window
         UpdateView();
         _state.Changed += UpdateView;
         _state.NewsChanged += UpdateView;
+        _state.SizePreview += ShowGuide;
+        _guideTimer.Tick += (_, _) => EndGuide();
+        ToolList.SizeChanged += (_, _) => DrawGuide();
+        ToolArea.SizeChanged += (_, _) => DrawGuide();
+        ToolScroll.ScrollChanged += (_, _) => DrawGuide();
 
         // Đồng bộ có thể chạy xong sau khi launcher khởi động, hoặc chép file trong lúc launcher đang chạy
         _watch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
@@ -125,6 +130,8 @@ public partial class LauncherWindow : Window
         _slide.BeginAnimation(TranslateTransform.YProperty, null);
         Root.BeginAnimation(OpacityProperty, null);
         BackdropImage.Source = null;
+        _guideTimer.Stop();
+        Guide.Visibility = Visibility.Collapsed;
     }
 
     private void StopClosing()
@@ -264,6 +271,7 @@ public partial class LauncherWindow : Window
         // Vừa bật hoặc tắt nút gạt trong lúc launcher đang hiện
         if (!_state.Settings.Acrylic) BackdropImage.Source = null;
         else if (IsOpen && BackdropImage.Source is null) ShowBackdrop();
+        DrawGuide();
     }
 
     private void CutShadowCenter()
@@ -278,6 +286,61 @@ public partial class LauncherWindow : Window
         // Clip phải đặt ở phần tử cha, vì clip trên chính Border được áp dụng trước hiệu ứng bóng
         ShadowHost.Clip = geometry;
     }
+
+    #region Viền ô khi chỉnh kích thước
+
+    /// <summary>Viền còn hiện thêm chừng này sau lần chỉnh cuối.</summary>
+    private readonly DispatcherTimer _guideTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    private void ShowGuide()
+    {
+        if (!IsOpen) return;
+        Guide.BeginAnimation(OpacityProperty, null);
+        Guide.Opacity = 1;
+        Guide.Visibility = Visibility.Visible;
+        DrawGuide();
+        _guideTimer.Stop();
+        _guideTimer.Start();
+    }
+
+    private void EndGuide()
+    {
+        // Còn giữ chuột ở thanh trượt thì vẫn hiện
+        if (Mouse.LeftButton == MouseButtonState.Pressed) return;
+        _guideTimer.Stop();
+        if (!_state.Settings.Animations) Guide.Visibility = Visibility.Collapsed;
+        // Chỉnh tiếp giữa chừng thì đồng hồ đã chạy lại
+        else Motion.Play(Guide, OpacityProperty, null, 0, 300, done: () => { if (!_guideTimer.IsEnabled) Guide.Visibility = Visibility.Collapsed; });
+    }
+
+    private void DrawGuide()
+    {
+        if (Guide.Visibility != Visibility.Visible) return;
+        var view = (LauncherView)DataContext;
+        double width = (ToolScroll.IsVisible ? ToolList.ActualWidth : ToolArea.ActualWidth) / view.Columns, height = view.TileHeight + LauncherView.Gap;
+        const double margin = LauncherView.Gap / 2;
+        Rect Cell(int column, double top) => new(column * width + margin, top, Math.Max(0, width - LauncherView.Gap), view.TileHeight);
+
+        // Gom theo hàng; hàng thiếu tool và các hàng còn lại đến đáy là ô trống
+        var used = new List<Rect>();
+        var empty = new List<Rect>();
+        double next = margin;
+        if (ToolScroll.IsVisible)
+        {
+            foreach (var row in Tiles().Select(t => t.TranslatePoint(new Point(0, 0), ToolList)).GroupBy(p => Math.Round(p.Y)))
+            {
+                double top = row.Key - ToolScroll.VerticalOffset;
+                int count = row.Count();
+                for (int i = 0; i < view.Columns; i++) (i < count ? used : empty).Add(Cell(i, top));
+                next = top + height;
+            }
+        }
+        for (; next + view.TileHeight <= ToolArea.ActualHeight + 1; next += height)
+            for (int i = 0; i < view.Columns; i++) empty.Add(Cell(i, next));
+        Guide.Draw(used, empty, $"{_state.Look.TileWidth} × {_state.Look.TileHeight} px", view);
+    }
+
+    #endregion
 
     #region Tools gần đây, tìm nhanh
 

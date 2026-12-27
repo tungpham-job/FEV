@@ -145,6 +145,7 @@ Màn hình này mở được cho mọi người. Giá trị gốc của ứng d
   - **Lấy màu trên màn hình**: nút chỉ có icon, tên nút hiện khi rê chuột. Bấm nút rồi bấm vào điểm bất kỳ trên màn hình, kể cả ngoài launcher và trên màn hình phụ; `Esc` để hủy.
 - Độ đậm của nền: thanh trượt, 20 đến 100 %. Từ 1.23.0, nền trong đến mức chữ có độ tương phản dưới 4,5 khi phía sau là màu trắng (chữ trắng) hoặc đen (chữ tối) thì hiện cảnh báo "Nền quá nhạt: chữ sẽ khó đọc khi phía sau là cửa sổ sáng." (hoặc "tối"). Chỉ cảnh báo, không chặn.
 - Kích thước chọn nhanh (từ 1.23.0): **Gọn** (ô 180 × 40, chữ 14, icon 28), **Vừa** (200 × 46, 16, 36, là giá trị gốc), **Lớn** (248 × 60, 18, 46). Không đổi số cột, số hàng và màu.
+- **Viền ô khi chỉnh kích thước** (từ 1.24.0): khi kéo một trong bốn thanh trượt kích thước hoặc bấm Gọn, Vừa, Lớn, launcher hiện viền nét đứt màu cam quanh ô có tool, viền mờ ở ô trống, và nhãn rộng × cao (theo thiết lập) ở ô đầu tiên. Giữ chuột thì viền còn hiện; thả ra khoảng 1 giây thì mất. Viền vẽ đè lên, không làm ô đổi kích thước. Không hiện khi chỉnh màu, độ đậm, số cột, số hàng, và không hiện khi dùng bình thường.
 - Trang chia thành bốn khung: Bố cục, Kích thước, Màu nền, Hiệu ứng.
 - Độ đậm của nút: thanh trượt, 0 đến 100 %; là độ đậm của nền ô tool khi rê chuột và của dải báo cập nhật (từ 1.23.0 ô tool và nút tab bình thường không có nền). Chữ và icon luôn đậm.
 - Màu chữ tự chọn sáng hoặc tối theo màu nền **[Giả định]**.
