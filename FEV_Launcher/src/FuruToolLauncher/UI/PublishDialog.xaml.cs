@@ -31,8 +31,7 @@ public partial class PublishDialog : Window
             var text = (TextBlock)StepList.Children[i];
             string mark = i < done ? "✓" : i == done && failed ? "✗" : i == done ? "…" : "   ";
             text.Text = $"{mark}  {text.Tag}";
-            text.Foreground = ColorMath.Frozen(ColorMath.Parse(
-                i == done && failed ? "#B3261E" : i <= done ? "#22282E" : "#8B949C"));
+            text.SetResourceReference(TextBlock.ForegroundProperty, i == done && failed ? "Bad" : i <= done ? "Ink" : "Faint");
             text.FontWeight = i == done && failed ? FontWeights.SemiBold : FontWeights.Normal;
         }
     }

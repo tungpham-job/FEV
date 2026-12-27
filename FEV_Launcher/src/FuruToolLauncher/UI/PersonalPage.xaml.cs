@@ -14,9 +14,8 @@ namespace FuruToolLauncher.UI;
 public partial class PersonalPage : UserControl, IRefreshable
 {
     private const string HotkeyHint = "Bấm vào ô rồi nhấn tổ hợp phím mới, ví dụ Ctrl+Alt+L.";
-    private static readonly Brush Normal = ColorMath.Frozen(ColorMath.Parse("#5D6873"));
-    private static readonly Brush Error = ColorMath.Frozen(ColorMath.Parse("#B3261E"));
-    private static readonly Brush Success = ColorMath.Frozen(ColorMath.Parse("#1E7B34"));
+    // Tên màu trong Theme.cs
+    private const string Normal = "Muted", Error = "Bad", Success = "Good";
 
     private readonly LauncherState _state;
     private readonly Func<Hotkey, bool> _registerHotkey;
@@ -156,13 +155,13 @@ public partial class PersonalPage : UserControl, IRefreshable
         SaveMessage.Text = saved
             ? "Đã lưu. Thiết lập chỉ áp dụng cho tài khoản Windows của bạn."
             : "Không lưu được thiết lập. Thay đổi chỉ có hiệu lực đến khi thoát launcher.";
-        SaveMessage.Foreground = saved ? Normal : Error;
+        SaveMessage.SetResourceReference(TextBlock.ForegroundProperty, saved ? Normal : Error);
     }
 
-    private void ShowHotkeyMessage(string text, Brush color)
+    private void ShowHotkeyMessage(string text, string color)
     {
         HotkeyMessage.Text = text;
-        HotkeyMessage.Foreground = color;
+        HotkeyMessage.SetResourceReference(TextBlock.ForegroundProperty, color);
     }
 
     /// <summary>Lưu rồi cập nhật cả launcher và trang này. Tool vừa bị gỡ khỏi tab ★ thì mất luôn phím tắt riêng.</summary>

@@ -527,9 +527,11 @@ internal static class AdminTests
         var menu = new ContextMenu();
         foreach (string text in new[] { "Mở", "Ghim vào yêu thích", "Sửa…", "Xóa…" }) menu.Items.Add(new MenuItem { Header = text });
         menu.Items.Insert(2, new Separator());
-        var host = new Window { Width = 400, Height = 400, Background = System.Windows.Media.Brushes.White, FontFamily = window.FontFamily, FontSize = 14, Resources = window.Resources };
+        var host = new Window { Width = 400, Height = 400, Background = window.Background, FontFamily = window.FontFamily, FontSize = 14, Resources = window.Resources };
         var panel = new StackPanel { Children = { list } };
         host.Content = panel;
+        // Menu dựng rời, không nằm trong cửa sổ nào, nên phải đưa bộ màu cho nó
+        menu.Resources = window.Resources;
         menu.Style = (Style)window.FindResource("Menu");
         host.ShowActivated = false;
         host.Opacity = 0;

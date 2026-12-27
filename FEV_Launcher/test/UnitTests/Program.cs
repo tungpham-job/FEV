@@ -37,13 +37,20 @@ internal static partial class Program
         Directory.CreateDirectory(work);
         Log.Folder = Path.Combine(work, "log");
 
+        // FURU_SHOT_DARK=1: mọi cửa sổ ở chế độ tối, dùng khi xem ảnh
+        if (Environment.GetEnvironmentVariable("FURU_SHOT_DARK") is not null) Theme.Set(true);
+
         string part = args.Length > 1 ? args[1] : "";
         if (part is "" or "main")
         {
             MainTests(output, work);
             MotionTests(work);
         }
-        if (part is "" or "update") UpdateTests(output, work);
+        if (part is "" or "update")
+        {
+            UpdateTests(output, work);
+            ThemeTests(output, work);
+        }
         if (part is "" or "admin")
         {
             DefaultGroupTests(output, work);
@@ -412,18 +419,18 @@ internal static partial class Program
         tabs.SelectedValue = "dev";
         page.ApplyHotkey(ModifierKeys.Control | ModifierKeys.Alt, Key.L);
         Check("changes apply at once", settings.DefaultTabId == "dev" && settings.Hotkey.ToString() == "Ctrl+Alt+L" && box.Text == "Ctrl+Alt+L");
-        string Color() => ((SolidColorBrush)message.Foreground).Color.ToString();
-        Check("success is green", message.Text == "Đổi thành công. Phím tắt mới là Ctrl+Alt+L." && Color() == "#FF1E7B34");
+        bool Is(string key) => ((SolidColorBrush)message.Foreground).Color == Theme.Get(key);
+        Check("success is green", message.Text == "Đổi thành công. Phím tắt mới là Ctrl+Alt+L." && Is("Good"));
         Save(window, Path.Combine(output, "hotkeyok.png"));
         page.ApplyHotkey(ModifierKeys.Control, Key.F);
-        Check("clash with a known function is red and keeps the old one", Color() == "#FFB3261E" && message.Text.Contains("tìm kiếm") && settings.Hotkey.ToString() == "Ctrl+Alt+L" && box.Text == "Ctrl+Alt+L");
+        Check("clash with a known function is red and keeps the old one", Is("Bad") && message.Text.Contains("tìm kiếm") && settings.Hotkey.ToString() == "Ctrl+Alt+L" && box.Text == "Ctrl+Alt+L");
         Save(window, Path.Combine(output, "hotkeybad.png"));
         page.OnCurrentHotkeyPressed();
-        Check("pressing the current hotkey is neither", Color() == "#FF5D6873");
+        Check("pressing the current hotkey is neither", Is("Muted"));
         Check("delete title follows the kind", ConfirmDialog.DeleteTitle(true) == "Xóa folder?" && ConfirmDialog.DeleteTitle(false) == "Xóa tool?");
         free = false;
         page.ApplyHotkey(ModifierKeys.Control | ModifierKeys.Alt, Key.K);
-        Check("taken hotkey keeps the old one", settings.Hotkey.ToString() == "Ctrl+Alt+L" && box.Text == "Ctrl+Alt+L" && message.Text.Contains("Vẫn giữ Ctrl+Alt+L") && Color() == "#FFB3261E");
+        Check("taken hotkey keeps the old one", settings.Hotkey.ToString() == "Ctrl+Alt+L" && box.Text == "Ctrl+Alt+L" && message.Text.Contains("Vẫn giữ Ctrl+Alt+L") && Is("Bad"));
         Save(window, Path.Combine(output, "settings.png"));
         Check("drop-down shows the tab name", Texts(tabs).SequenceEqual(["開発"]));
         Check("input and drop-down have the same height", box.ActualHeight == tabs.ActualHeight);
@@ -458,7 +465,7 @@ internal static partial class Program
             var size = new Rect(0, 0, root.ActualWidth + 32, root.ActualHeight + 32);
             // FURU_SHOT_PLAIN=1: nền trơn màu màn hình, dùng khi chụp ảnh cho Manual.html
             bool plain = Environment.GetEnvironmentVariable("FURU_SHOT_PLAIN") is not null;
-            dc.DrawRectangle(plain && transparent ? new SolidColorBrush(Color.FromRgb(0x7F, 0x98, 0xA8)) : Brushes.White, null, size);
+            dc.DrawRectangle(plain && transparent ? new SolidColorBrush(Color.FromRgb(0x7F, 0x98, 0xA8)) : window.TryFindResource("Back") as Brush ?? Brushes.White, null, size);
             if (transparent && !plain) for (double y = 0; y < size.Height; y += 24) dc.DrawRectangle(Brushes.SteelBlue, null, new Rect(0, y, size.Width, 6));
         }
         var bitmap = new RenderTargetBitmap((int)root.ActualWidth + 32, (int)root.ActualHeight + 32, 96, 96, PixelFormats.Pbgra32);

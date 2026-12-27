@@ -28,6 +28,7 @@ public partial class OpeningNotice : Window
     {
         InitializeComponent();
         SetResourceReference(FontFamilyProperty, "AppFont");
+        Theme.Attach(this);
         _timer.Tick += (_, _) => OnTick();
     }
 

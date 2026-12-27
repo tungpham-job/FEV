@@ -14,11 +14,8 @@ namespace FuruToolLauncher.UI;
 /// </summary>
 public sealed class ToolKeyPicker : UserControl
 {
-    private static readonly Brush Normal = ColorMath.Frozen(ColorMath.Parse("#5D6873"));
-    private static readonly Brush Error = ColorMath.Frozen(ColorMath.Parse("#B3261E"));
-    private static readonly Brush Success = ColorMath.Frozen(ColorMath.Parse("#1E7B34"));
-    private static readonly Brush Accent = ColorMath.Frozen(ColorMath.Parse("#A94F1D"));
-    private static readonly Brush Locked = ColorMath.Frozen(ColorMath.Parse("#E9ECEF"));
+    // Tên màu trong Theme.cs
+    private const string Normal = "Muted", Error = "Bad", Success = "Good";
     private const string Hint = "Phím gạch ngang là phím đã được dùng. Để trống nếu không cần.";
 
     private readonly Run _current = new("…") { FontWeight = FontWeights.SemiBold };
@@ -104,21 +101,22 @@ public sealed class ToolKeyPicker : UserControl
             text.TextDecorations = used ? TextDecorations.Strikethrough : null;
             if (chosen)
             {
-                button.Background = button.BorderBrush = Accent;
+                button.SetResourceReference(BackgroundProperty, "Accent");
+                button.SetResourceReference(BorderBrushProperty, "Accent");
                 button.Foreground = Brushes.White;
             }
             else if (used)
             {
-                button.Background = Locked;
-                button.Foreground = Normal;
+                button.SetResourceReference(BackgroundProperty, "LockedBack");
+                button.SetResourceReference(ForegroundProperty, Normal);
             }
         }
     }
 
-    private void Show(string text, Brush color)
+    private void Show(string text, string color)
     {
         _message.Text = text;
-        _message.Foreground = color;
+        _message.SetResourceReference(TextBlock.ForegroundProperty, color);
     }
 
     /// <summary>Lời nhắn đang hiện, dùng khi kiểm thử.</summary>

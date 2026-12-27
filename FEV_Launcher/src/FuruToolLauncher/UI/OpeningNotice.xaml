@@ -6,7 +6,7 @@
         SizeToContent="WidthAndHeight" WindowStartupLocation="Manual" UseLayoutRounding="True" FontSize="14">
     <!-- Lề 16 chừa chỗ cho bóng đổ, giống launcher -->
     <Grid Margin="16">
-        <Border CornerRadius="10" Background="#1F2937">
+        <Border CornerRadius="10" Background="{DynamicResource CardBack}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.4" />
             </Border.Effect>
@@ -16,10 +16,10 @@
                 <Grid.RenderTransform>
                     <RotateTransform x:Name="Spin" />
                 </Grid.RenderTransform>
-                <Ellipse Stroke="#4DFFFFFF" StrokeThickness="2.5" />
-                <Path Stroke="#FFA36B" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 9,1.25 A 7.75,7.75 0 0 1 16.75,9" />
+                <Ellipse Stroke="{DynamicResource Line}" StrokeThickness="2.5" />
+                <Path Stroke="{DynamicResource AccentInk}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 9,1.25 A 7.75,7.75 0 0 1 16.75,9" />
             </Grid>
-            <TextBlock x:Name="NoticeText" Foreground="White" VerticalAlignment="Center" MaxWidth="360" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="NoticeText" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" MaxWidth="360" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
     </Grid>
 </Window>

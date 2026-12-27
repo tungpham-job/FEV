@@ -41,6 +41,8 @@ public partial class LauncherWindow : Window
         _state = state;
         _selectedTabId = state.Settings.DefaultTabId;
         InitializeComponent();
+        // Menu chuột phải và chú thích; màu nền launcher vẫn theo thiết lập
+        Theme.Attach(this);
         Root.RenderTransform = _slide;
         _handle = new WindowInteropHelper(this).EnsureHandle();
 

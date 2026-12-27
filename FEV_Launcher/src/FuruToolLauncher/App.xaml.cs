@@ -57,6 +57,7 @@ public partial class App : Application
             args.Handled = true;
         };
 
+        Theme.FollowWindows();
         UserSettings settings = UserSettings.Load(GetPathArgument(args, "--user-file") ?? UserSettings.DefaultPath);
 
         _state = new LauncherState(settings,

@@ -178,6 +178,15 @@ Phạm vi áp dụng:
 - Từ 1.24.1, nền đổi theo phía sau trong suốt lúc launcher hiện (trước đó chỉ chụp khi mở, khi bật nút gạt và khi đóng Thiết lập). Cửa sổ phía sau được mở, đóng, di chuyển thì chụp lại ngay (chậm khoảng 0,1 đến 0,2 giây); nội dung đổi bên trong cửa sổ (video, trang web) thì cập nhật mỗi giây; ảnh không đổi thì không vẽ lại (từ 1.26.0). Lúc đang chụp (dưới 0,1 giây mỗi lần) launcher không có trong ảnh chụp màn hình; cần chụp màn hình có launcher mà bị thiếu thì chụp lại hoặc tắt nút gạt Acrylic. Ảnh thu nhỏ còn 130 dòng, chỉ giữ trong bộ nhớ và bỏ khi launcher ẩn.
 - Không chụp được thì nền chỉ trong suốt như khi tắt nút gạt.
 
+### 5.4.0.1 Sáng tối theo Windows (từ 1.27.0)
+
+- Cửa sổ Thiết lập, mọi hộp thoại, thông báo "Đang mở…", menu chuột phải, chú thích và menu ở khay hệ thống theo chế độ ứng dụng của Windows (Thiết lập > Cá nhân hóa > Màu sắc). Đổi trong Windows thì cửa sổ đang mở đổi theo ngay. Không có nút chọn riêng trong launcher.
+- Chế độ tối dùng tông xám xanh: nền `#1A2330`, khung `#222D3C`, ô nhập và nút `#2A3748`, chữ `#F1F4F8`.
+- Mọi nút có nền cam dùng chung một màu `#A94F1D` ở cả hai chế độ, kể cả nút xóa (trước đó màu đỏ). Với việc không hoàn lại được, phím Enter vẫn không kích hoạt ngay.
+- Chữ và viền màu cam trên nền tối dùng `#FFA36B`, vì `#A94F1D` quá tối để đọc.
+- Launcher vẫn theo màu nền chọn ở trang Giao diện. Hộp thoại chọn file, bảng màu và thông báo ở khay do Windows vẽ nên không thuộc phần này.
+- Toàn bộ màu nằm ở `UI/Theme.cs`.
+
 ### 5.4.1 Tab Giới thiệu
 - Luôn hiện trong cửa sổ thiết lập, là tab cuối cùng.
 - Bố cục từ 1.22.3: thông tin ứng dụng nằm giữa phần trống phía trên mục **Sao lưu thiết lập** (mục 5.6.0, ở cuối trang, không đặt trong khung), căn giữa theo chiều ngang: logo lớn, tên ứng dụng, `Version`, `Build`, rồi hai nút **Mở hướng dẫn sử dụng** và **Check for Update** cạnh nhau. Kết quả kiểm tra cập nhật hiện ngay dưới hai nút. (1.22.2: phiên bản ở đầu trang, đăng nhập ở giữa; trước đó: đăng nhập ở trên, phiên bản sát cạnh dưới.)

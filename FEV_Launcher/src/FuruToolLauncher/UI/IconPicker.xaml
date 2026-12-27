@@ -3,19 +3,19 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:FuruToolLauncher.UI"
         Title="Chọn icon" Width="920" Height="560" MinWidth="720" MinHeight="420" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
-        Background="White" Foreground="#22282E" FontFamily="{DynamicResource AppFont}" FontSize="14"
+        Background="{DynamicResource Back}" Foreground="{DynamicResource Ink}" FontFamily="{DynamicResource AppFont}" FontSize="14"
         UseLayoutRounding="True">
     <Window.Resources>
         <ResourceDictionary Source="pack://application:,,,/FuruToolLauncher;component/UI/Styles.xaml" />
     </Window.Resources>
     <DockPanel>
-        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,10">
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,10">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Content="Hủy" IsCancel="True" MinWidth="80" />
                 <Button Content="Chọn" IsDefault="True" Style="{StaticResource Primary}" MinWidth="80" Margin="8,0,0,0" Click="OnOk" />
             </StackPanel>
         </Border>
-        <Border DockPanel.Dock="Left" Width="168" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" Padding="8,10">
+        <Border DockPanel.Dock="Left" Width="168" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="8,10">
             <ListBox x:Name="GroupList" Style="{StaticResource NavList}" SelectionChanged="OnGroupChanged">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
@@ -27,7 +27,7 @@
                 </ListBox.ItemTemplate>
             </ListBox>
         </Border>
-        <Border DockPanel.Dock="Right" Width="296" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Padding="14">
+        <Border DockPanel.Dock="Right" Width="296" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="14">
             <StackPanel>
                 <TextBlock Text="Xem trước" FontWeight="SemiBold" Margin="0,0,0,6" />
                 <Border x:Name="PreviewPanel" CornerRadius="8" Padding="10">

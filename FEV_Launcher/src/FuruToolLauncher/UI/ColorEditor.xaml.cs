@@ -60,7 +60,7 @@ public partial class ColorEditor : UserControl
 
     private void MarkSelected(Border ring)
     {
-        if ((string)((Button)ring.Child).Tag == _color) ring.SetResourceReference(Border.BorderBrushProperty, "Accent");
+        if ((string)((Button)ring.Child).Tag == _color) ring.SetResourceReference(Border.BorderBrushProperty, "AccentInk");
         else ring.BorderBrush = System.Windows.Media.Brushes.Transparent;
     }
 

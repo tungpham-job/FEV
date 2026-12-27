@@ -16,7 +16,7 @@ public partial class ConfirmDialog : Window
         Heading.Text = title;
         Body.Text = body;
         OkButton.Content = okLabel;
-        OkButton.Style = (Style)FindResource(danger ? "Danger" : "Primary");
+        OkButton.Style = (Style)FindResource("Primary");
         // Việc không hoàn lại được thì Enter không kích hoạt ngay
         if (danger) CancelButton.Focus();
         else OkButton.IsDefault = true;

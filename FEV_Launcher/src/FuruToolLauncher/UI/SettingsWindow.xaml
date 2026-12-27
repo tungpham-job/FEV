@@ -4,20 +4,20 @@
         Title="Thiết lập - FURU Tool Launcher"
         Icon="pack://application:,,,/FuruToolLauncher;component/Assets/app.ico"
         Width="760" Height="762" MinWidth="640" MinHeight="440" WindowStartupLocation="CenterScreen"
-        Background="White" Foreground="#22282E" FontFamily="{DynamicResource AppFont}" FontSize="14"
+        Background="{DynamicResource Back}" Foreground="{DynamicResource Ink}" FontFamily="{DynamicResource AppFont}" FontSize="14"
         UseLayoutRounding="True">
     <Window.Resources>
         <ResourceDictionary Source="pack://application:,,,/FuruToolLauncher;component/UI/Styles.xaml" />
     </Window.Resources>
     <DockPanel>
-        <Border x:Name="Footer" Height="53" DockPanel.Dock="Bottom" Background="{StaticResource Soft}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,9">
+        <Border x:Name="Footer" Height="53" DockPanel.Dock="Bottom" Background="{DynamicResource Bar}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,9">
             <DockPanel>
                 <Button x:Name="PublishButton" DockPanel.Dock="Right" Content="Phát hành…" Style="{StaticResource Primary}" Margin="8,0,0,0" Click="OnPublish" />
                 <Button x:Name="DiscardButton" DockPanel.Dock="Right" Content="Bỏ nháp" Click="OnDiscard" />
                 <TextBlock x:Name="DraftText" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
             </DockPanel>
         </Border>
-        <Border DockPanel.Dock="Left" Width="158" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" Padding="8,10">
+        <Border DockPanel.Dock="Left" Width="158" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="8,10">
             <DockPanel>
                 <!-- Đăng nhập khi chưa đăng nhập admin, Đăng xuất khi đã đăng nhập; cùng một chỗ -->
                 <Button x:Name="AccountButton" DockPanel.Dock="Bottom" Content="Đăng nhập" Margin="0,0,0,12" Click="OnAccount" />
