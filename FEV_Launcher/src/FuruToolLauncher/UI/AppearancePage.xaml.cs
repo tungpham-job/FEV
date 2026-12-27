@@ -94,7 +94,6 @@ public partial class AppearancePage : UserControl, IRefreshable
         FontSlider.Value = look.FontSize;
         IconSlider.Value = look.IconSize;
         BackgroundSlider.Value = Math.Round(look.BackgroundOpacity * 100);
-        ButtonSlider.Value = Math.Round(look.ButtonOpacity * 100);
         if (BackgroundEditor.Color != look.BackgroundColor.ToUpperInvariant()) BackgroundEditor.Color = look.BackgroundColor;
         _loading = false;
         UpdateTexts();
@@ -111,7 +110,6 @@ public partial class AppearancePage : UserControl, IRefreshable
         FontSliderText.Text = $"{FontSlider.Value:0} px";
         IconSliderText.Text = $"{IconSlider.Value:0} px";
         BackgroundSliderText.Text = $"{BackgroundSlider.Value:0} %";
-        ButtonSliderText.Text = $"{ButtonSlider.Value:0} %";
     }
 
     private void OnSlider(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -125,10 +123,9 @@ public partial class AppearancePage : UserControl, IRefreshable
             _ when sender == HeightSlider => look.WithTileHeight((int)HeightSlider.Value),
             _ when sender == FontSlider => look with { FontSize = (int)FontSlider.Value },
             _ when sender == IconSlider => look.WithIconSize((int)IconSlider.Value),
-            _ when sender == BackgroundSlider => look with { BackgroundOpacity = Math.Round(BackgroundSlider.Value) / 100 },
-            _ => look with { ButtonOpacity = Math.Round(ButtonSlider.Value) / 100 },
+            _ => look with { BackgroundOpacity = Math.Round(BackgroundSlider.Value) / 100 },
         });
-        if (sender != BackgroundSlider && sender != ButtonSlider) _state.PreviewSizes();
+        if (sender != BackgroundSlider) _state.PreviewSizes();
     }
 
     private void OnBackgroundChanged(object? sender, EventArgs e) =>

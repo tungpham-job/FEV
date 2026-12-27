@@ -50,7 +50,12 @@ public partial class LauncherWindow : Window
         Deactivated += (_, _) => { if (!_dialogOpen && !KeepOpen) Dismiss(); };
         // Đợi Windows đổi xong kích thước cửa sổ rồi mới đặt lại vị trí
         SizeChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (IsVisible) MoveToCorner(); });
-        IsVisibleChanged += (_, _) => { if (!IsVisible) OnHidden(); };
+        IsVisibleChanged += (_, _) =>
+        {
+            _backdropTimer.IsEnabled = IsVisible;
+            if (!IsVisible) OnHidden();
+        };
+        _backdropTimer.Tick += (_, _) => FollowBackdrop();
         Shadow.SizeChanged += (_, _) => CutShadowCenter();
         PreviewKeyDown += (_, e) =>
         {
@@ -196,6 +201,39 @@ public partial class LauncherWindow : Window
     {
         BackdropImage.Source = Backdrop.Capture(ScreenArea, _handle);
         FitBackdrop();
+    }
+
+    /// <summary>Nhịp xem các cửa sổ phía sau có thay đổi không.</summary>
+    private readonly DispatcherTimer _backdropTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(60) };
+    /// <summary>Nội dung bên trong một cửa sổ (video, trang web) đổi thì không có dấu hiệu nào, nên cứ chừng này lại chụp một lần.
+    /// Không chụp dày hơn, vì trong lúc chụp launcher không có trong ảnh chụp màn hình của người dùng.</summary>
+    private const int ContentInterval = 1000;
+    private int _layoutBehind;
+    private long _capturedAt;
+    private bool _capturing;
+
+    /// <summary>Nền đổi theo những gì đang ở phía sau. Chụp ở luồng khác để launcher và cửa sổ Thiết lập không bị khựng.</summary>
+    private async void FollowBackdrop()
+    {
+        if (_capturing || !IsOpen || !_state.Settings.Acrylic) return;
+        int layout = Backdrop.WindowLayout(_handle);
+        if (layout == _layoutBehind && Environment.TickCount64 - _capturedAt < ContentInterval) return;
+        _capturing = true;
+        try
+        {
+            System.Drawing.Rectangle area = ScreenArea;
+            BitmapSource? image = await Task.Run(() => Backdrop.Capture(area, _handle));
+            _layoutBehind = layout;
+            _capturedAt = Environment.TickCount64;
+            // Trong lúc chụp launcher có thể đã ẩn hoặc hiệu ứng đã bị tắt; chụp không được thì giữ ảnh cũ
+            if (image is null || !IsOpen || !_state.Settings.Acrylic) return;
+            BackdropImage.Source = image;
+            FitBackdrop();
+        }
+        finally
+        {
+            _capturing = false;
+        }
     }
 
     private void FitBackdrop()

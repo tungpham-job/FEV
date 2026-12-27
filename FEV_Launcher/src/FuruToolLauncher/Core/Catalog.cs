@@ -12,9 +12,9 @@ public sealed record CatalogTool(
     string Id, string Name, string TabId, string FullPath, IconSource IconSource, string? Icon, string? IconColor, bool IsFolder = false);
 
 public sealed record Appearance(
-    int Columns, int Rows, int TileWidth, int TileHeight, int FontSize, int IconSize, string BackgroundColor, double BackgroundOpacity, double ButtonOpacity)
+    int Columns, int Rows, int TileWidth, int TileHeight, int FontSize, int IconSize, string BackgroundColor, double BackgroundOpacity)
 {
-    public static readonly Appearance Default = new(2, 5, 200, 46, 16, 36, "#1F2937", 0.85, 1.0);
+    public static readonly Appearance Default = new(2, 5, 200, 46, 16, 36, "#1F2937", 0.85);
 
     /// <summary>Các số hàng chọn được; chiều cao launcher theo số hàng, không theo số tool.</summary>
     public static readonly IReadOnlyList<int> RowChoices = [5, 10, 15, 20];
@@ -37,8 +37,7 @@ public sealed record Appearance(
         Math.Clamp(doc.FontSize ?? fallback.FontSize, 11, 22),
         Math.Clamp(doc.IconSize ?? fallback.IconSize, 16, Math.Clamp(doc.TileHeight ?? fallback.TileHeight, 36, 88) - IconMargin),
         Catalog.IsColor(doc.BackgroundColor) ? doc.BackgroundColor! : fallback.BackgroundColor,
-        Math.Clamp(doc.BackgroundOpacity ?? fallback.BackgroundOpacity, 0.2, 1),
-        Math.Clamp(doc.ButtonOpacity ?? fallback.ButtonOpacity, 0, 1));
+        Math.Clamp(doc.BackgroundOpacity ?? fallback.BackgroundOpacity, 0.2, 1));
 
     public AppearanceDoc ToDoc() => new()
     {
@@ -50,7 +49,6 @@ public sealed record Appearance(
         IconSize = IconSize,
         BackgroundColor = BackgroundColor,
         BackgroundOpacity = BackgroundOpacity,
-        ButtonOpacity = ButtonOpacity,
     };
 }
 

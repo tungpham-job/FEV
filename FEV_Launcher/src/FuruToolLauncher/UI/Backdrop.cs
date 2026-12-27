@@ -8,21 +8,42 @@ using PixelFormats = System.Windows.Media.PixelFormats;
 namespace FuruToolLauncher.UI;
 
 /// <summary>
-/// Ảnh mờ của phần màn hình phía sau launcher, chụp một lần khi mở. Không dùng Acrylic có sẵn của Windows,
+/// Ảnh mờ của phần màn hình phía sau launcher, chụp khi mở và chụp lại khi phía sau thay đổi. Không dùng Acrylic có sẵn của Windows,
 /// vì nó thành màu đặc khi máy tắt Transparency effects, bật tiết kiệm pin hoặc cửa sổ không được chọn.
 /// </summary>
-internal static class Backdrop
+public static class Backdrop
 {
     // Ảnh thu nhỏ còn chừng này dòng: vừa đủ cho ảnh mờ, chỉ tốn khoảng 0,1 MB
     private const int Rows = 130;
     private const int BlurRadius = 2;
     private const int BlurPasses = 3;
+    // Hai lần chụp cùng lúc thì lần xong trước sẽ cho cửa sổ hiện lại trong ảnh của lần kia
+    private static readonly Lock Gate = new();
 
     /// <param name="hidden">Cửa sổ đang hiện cần loại khỏi ảnh chụp; Zero nếu chưa hiện.</param>
     /// <returns>null nếu không chụp được, khi đó nền chỉ trong suốt như bình thường.</returns>
     public static BitmapSource? Capture(Rectangle area, IntPtr hidden)
     {
         if (hidden == IntPtr.Zero) return Capture(area);
+        lock (Gate) return CaptureWithout(area, hidden);
+    }
+
+    /// <summary>Số đại diện cho vị trí và thứ tự các cửa sổ đang hiện; đổi khi có cửa sổ được mở, đóng, di chuyển hoặc đưa lên trước.</summary>
+    public static int WindowLayout(IntPtr except)
+    {
+        var hash = new HashCode();
+        NativeMethods.EnumWindows((handle, _) =>
+        {
+            if (handle == except || !NativeMethods.IsWindowVisible(handle) || !NativeMethods.GetWindowRect(handle, out NativeMethods.RECT rect)) return true;
+            hash.Add(handle);
+            hash.Add(rect);
+            return true;
+        }, IntPtr.Zero);
+        return hash.ToHashCode();
+    }
+
+    private static BitmapSource? CaptureWithout(Rectangle area, IntPtr hidden)
+    {
         if (!NativeMethods.SetWindowDisplayAffinity(hidden, NativeMethods.WDA_EXCLUDEFROMCAPTURE)) return null;
         try
         {

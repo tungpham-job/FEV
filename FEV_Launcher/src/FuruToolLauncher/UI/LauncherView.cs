@@ -251,9 +251,8 @@ public sealed class LauncherView
             // Một cột ô cùng chiều rộng với ô trên launcher, cộng lề và đường kẻ ngăn
             RecentWidth = Math.Max(200, look.TileWidth) + 11,
             PanelBrush = ColorMath.Frozen(ColorMath.WithOpacity(background, look.BackgroundOpacity)),
-            TileBrush = ColorMath.Frozen(ColorMath.WithOpacity(ColorMath.Mix(background, text, 0.14), look.ButtonOpacity)),
-            // Nút đậm 0 % vẫn hiện nhẹ, nếu không rê chuột sẽ không thấy gì
-            HoverBrush = ColorMath.Frozen(ColorMath.WithOpacity(ColorMath.Mix(background, text, 0.22), 0.25 + 0.75 * look.ButtonOpacity)),
+            TileBrush = ColorMath.Frozen(ColorMath.Mix(background, text, 0.14)),
+            HoverBrush = ColorMath.Frozen(ColorMath.Mix(background, text, 0.22)),
             HighlightBrush = highlight,
             WarningBrush = ColorMath.Frozen(Readable("#FFD27A", "#7A4B00", 4.5)),
             OutlineBrush = ColorMath.Frozen(ColorMath.WithOpacity(text, 0.45)),

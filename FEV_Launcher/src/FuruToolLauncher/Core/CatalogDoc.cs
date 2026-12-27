@@ -59,7 +59,6 @@ public sealed class AppearanceDoc
     public int? IconSize { get; set; }
     public string? BackgroundColor { get; set; }
     public double? BackgroundOpacity { get; set; }
-    public double? ButtonOpacity { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 

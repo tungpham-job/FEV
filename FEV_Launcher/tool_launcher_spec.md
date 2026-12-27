@@ -133,7 +133,7 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 - Giao diện tiếng Việt. Tên tool và tên tab nhập được tiếng Việt và tiếng Nhật, kể cả trộn lẫn; chữ Latin và tiếng Việt dùng Arial, tiếng Nhật dùng BIZ UDPGothic (dự phòng Meiryo UI, Yu Gothic UI), thống nhất ở mọi cửa sổ và menu. Rê chuột vào tool không hiện chú thích.
 
 ### 5.4 Quản lý Giao diện
-Màn hình này mở được cho mọi người. Giá trị gốc của ứng dụng (từ 1.22.6): 2 cột, 5 hàng, ô 200 × 46 px, chữ 16 px, icon 36 px, nền `#1F2937`, độ đậm nền 85 %, độ đậm nút 100 %, bật hai hiệu ứng (trước đó: 3 cột, ô cao 48, chữ 14, icon 28). Giá trị gốc dùng khi catalog.json chưa có mục `appearance` hoặc thiếu một trường, và là giá trị nút **Khôi phục giao diện mặc định** đưa về khi đăng nhập admin. Catalog đã phát hành kèm `appearance` thì máy nhân viên dùng giá trị trong catalog. Các mục chỉnh:
+Màn hình này mở được cho mọi người. Giá trị gốc của ứng dụng (từ 1.22.6): 2 cột, 5 hàng, ô 200 × 46 px, chữ 16 px, icon 36 px, nền `#1F2937`, độ đậm nền 85 %, bật hai hiệu ứng (trước đó: 3 cột, ô cao 48, chữ 14, icon 28). Giá trị gốc dùng khi catalog.json chưa có mục `appearance` hoặc thiếu một trường, và là giá trị nút **Khôi phục giao diện mặc định** đưa về khi đăng nhập admin. Catalog đã phát hành kèm `appearance` thì máy nhân viên dùng giá trị trong catalog. Các mục chỉnh:
 - Số cột: 1, 2, 3 hoặc 4. Cửa sổ rộng tối thiểu 260 px để đủ chỗ cho tab và nút thiết lập **[Giả định]**.
 - Số hàng: 5, 10, 15 hoặc 20; mặc định 5. Ở tab ★, tiêu đề nhóm cũng tính vào chiều cao này. Màn hình không đủ chỗ thì launcher cao hết mức có thể, phần còn lại cuộn dọc, và trang Giao diện ghi: "Màn hình này chỉ đủ chỗ cho N hàng (thay đổi chiều cao ô để tăng giảm số hàng)".
 - Chiều rộng và chiều cao ô, tính bằng pixel; cửa sổ tự co giãn theo.
@@ -147,7 +147,7 @@ Màn hình này mở được cho mọi người. Giá trị gốc của ứng d
 - Kích thước chọn nhanh (từ 1.23.0): **Gọn** (ô 180 × 40, chữ 14, icon 28), **Vừa** (200 × 46, 16, 36, là giá trị gốc), **Lớn** (248 × 60, 18, 46). Không đổi số cột, số hàng và màu.
 - **Viền ô khi chỉnh kích thước** (từ 1.24.0): khi kéo một trong bốn thanh trượt kích thước hoặc bấm Gọn, Vừa, Lớn, launcher hiện viền nét đứt màu cam quanh ô có tool, viền mờ ở ô trống, và nhãn rộng × cao (theo thiết lập) ở ô đầu tiên. Giữ chuột thì viền còn hiện; thả ra khoảng 1 giây thì mất. Viền vẽ đè lên, không làm ô đổi kích thước. Không hiện khi chỉnh màu, độ đậm, số cột, số hàng, và không hiện khi dùng bình thường.
 - Trang chia thành bốn khung: Bố cục, Kích thước, Màu nền, Hiệu ứng.
-- Độ đậm của nút: thanh trượt, 0 đến 100 %; là độ đậm của nền ô tool khi rê chuột và của dải báo cập nhật (từ 1.23.0 ô tool và nút tab bình thường không có nền). Chữ và icon luôn đậm.
+- Độ đậm của nút: bỏ từ 1.25.0, cố định 100 %. Giá trị `buttonOpacity` còn trong `catalog.json` hoặc `user.json` cũ bị bỏ qua. Chữ và icon luôn đậm.
 - Màu chữ tự chọn sáng hoặc tối theo màu nền **[Giả định]**.
 - **Hiệu ứng chuyển động**: nút gạt bật tắt, mặc định bật (xem 5.4.0).
 - **Hiệu ứng mờ nền Acrylic**: nút gạt bật tắt, mặc định bật (xem 5.4.0).
@@ -175,7 +175,7 @@ Phạm vi áp dụng:
 **Mờ nền Acrylic**
 - Phần màn hình phía sau launcher được làm mờ, màu nền phủ lên trên. **Độ đậm của nền** càng thấp thì càng thấy rõ.
 - Launcher tự chụp và làm mờ phần màn hình phía sau, không dùng Acrylic có sẵn của Windows, vì loại đó thành màu đặc khi máy tắt Transparency effects hoặc bật tiết kiệm pin.
-- Ảnh chỉ được chụp khi mở launcher, khi bật nút gạt và khi đóng Thiết lập, nên nền không đổi theo nếu phía sau có video hay cửa sổ đang chạy. Ảnh thu nhỏ còn 130 dòng, chỉ giữ trong bộ nhớ và bỏ khi launcher ẩn.
+- Từ 1.24.1, nền đổi theo phía sau trong suốt lúc launcher hiện (trước đó chỉ chụp khi mở, khi bật nút gạt và khi đóng Thiết lập). Cửa sổ phía sau được mở, đóng, di chuyển thì chụp lại ngay (chậm khoảng 0,1 đến 0,2 giây); nội dung đổi bên trong cửa sổ (video, trang web) thì cập nhật mỗi giây. Lúc đang chụp (dưới 0,1 giây mỗi lần) launcher không có trong ảnh chụp màn hình; cần chụp màn hình có launcher mà bị thiếu thì chụp lại hoặc tắt nút gạt Acrylic. Ảnh thu nhỏ còn 130 dòng, chỉ giữ trong bộ nhớ và bỏ khi launcher ẩn.
 - Không chụp được thì nền chỉ trong suốt như khi tắt nút gạt.
 
 ### 5.4.1 Tab Giới thiệu
@@ -279,7 +279,7 @@ Lỗi trước khi ghi danh mục thì dừng, báo lỗi và giữ nháp để 
 - Đọc hai file trong `FuruToolLauncher` của thư mục nguồn `E:\FDIS\__realsync_FDIS\FURU_TOOLS\_SysApps`:
   - `FuruToolLauncher.exe`: so phiên bản với launcher đang chạy. Launcher chạy ở nơi khác, ví dụ từ thư mục build, thì chỉ so danh mục.
   - `catalog.json`: so `revision` với bản trong `C:\tool`. File trên máy bị mất hoặc hỏng thì cũng tính là có bản mới, dù launcher vẫn chạy được bằng bản dự phòng.
-- Có bản mới: hiện dải thông báo trong cửa sổ (phần tool vẫn đủ số hàng đã chọn, cửa sổ cao thêm), ghi "Có bản cập nhật mới.", nhắc đóng tool trước và có nút **Cập nhật**. Từ 1.23.0 dải nằm gọn một dòng, cùng tông màu với launcher, có chấm cam.
+- Có bản mới: hiện dải thông báo trong cửa sổ (phần tool vẫn đủ số hàng đã chọn, cửa sổ cao thêm), ghi "Có bản cập nhật mới.", nhắc đóng tool trước và có nút **Cập nhật**. Từ 1.23.0 dải nằm gọn một dòng, cùng tông màu với launcher, có chấm cam. Từ 1.25.0 nút **Cập nhật** màu cam có viền theo màu chữ, để không chìm khi nền launcher cũng màu cam hoặc đỏ.
 - Không bắt buộc cập nhật: người dùng vẫn mở tool được. Dải thông báo hiện lại ở mỗi lần mở cho đến khi cập nhật xong **[Giả định]**.
 - Không đọc được `E:\` trong 3 giây **[Giả định]**: bỏ qua, không báo lỗi, launcher vẫn dùng bình thường.
 - Icon nằm ở ổ mạng được đọc ngầm: tạm hiện icon mặc định, đọc xong mới thay, nên mất kết nối không làm cửa sổ hiện chậm.
@@ -319,7 +319,6 @@ Phát hành launcher mới:
     "tileHeight": 46,
     "backgroundColor": "#1F2937",
     "backgroundOpacity": 0.85,
-    "buttonOpacity": 1.0,
     "fontSize": 16,
     "iconSize": 36
   },

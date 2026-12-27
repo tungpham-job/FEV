@@ -293,6 +293,19 @@ internal static partial class Program
         Check("update bar is one compact line", ((FrameworkElement)news.FindName("NewsBar")) is { IsVisible: true, ActualHeight: < 50 } && ((LauncherView)news.DataContext).UpdateLabel == "Cập nhật");
         Save(news, Path.Combine(output, "news-sample.png"));
         news.Close();
+        // Nền đỏ cam gần màu nút: nút vẫn phải tách khỏi dải nhờ viền
+        plain.Appearance = (Appearance.Default with { BackgroundColor = "#C03301" }).ToDoc();
+        var red = new LauncherWindow(NewState(work, sample, plain, Path.GetDirectoryName(source))) { ShowActivated = false, KeepOpen = true, Opacity = 0 };
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+        red.ShowNearTray();
+        Pump(900);
+        SynchronizationContext.SetSynchronizationContext(before);
+        var update = (Button)red.FindName("UpdateButton");
+        Check("update button has a border in the text colour", update.IsVisible && update.BorderBrush is SolidColorBrush { Color: var edge } && edge == Colors.White
+            && ((LauncherView)red.DataContext).TileBrush is SolidColorBrush { Color.A: 255 } bar && ColorMath.Contrast(edge, bar.Color) >= 3);
+        Save(red, Path.Combine(output, "news-red.png"));
+        red.Close();
+        plain.Appearance = null;
         plain.DefaultTabId = LauncherView.FavoritesTabId;
         var empty = new LauncherWindow(NewState(work, sample, plain));
         Check("empty star tab has a title and an icon", (LauncherView)empty.DataContext is { MessageTitle: "Chưa có tool yêu thích", MessageGlyph: not null });

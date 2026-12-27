@@ -224,7 +224,8 @@
                 <Border x:Name="NewsBar" DockPanel.Dock="Top" Visibility="{Binding NewsVisibility}" Background="{Binding TileBrush}" CornerRadius="8"
                         Padding="12,7,7,7" Margin="0,0,0,10" AutomationProperties.LiveSetting="Polite">
                     <DockPanel>
-                        <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{Binding UpdateLabel}" IsEnabled="{Binding CanUpdate}"
+                        <!-- Viền theo màu chữ để nút không chìm khi nền launcher cũng là màu cam hoặc đỏ -->
+                        <Button x:Name="UpdateButton" BorderBrush="{Binding TextBrush}" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{Binding UpdateLabel}" IsEnabled="{Binding CanUpdate}"
                                 Click="OnUpdateClick" VerticalAlignment="Center" Margin="10,0,0,0" MinHeight="30" />
                         <Ellipse Width="8" Height="8" Fill="{Binding HighlightBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
                         <TextBlock Foreground="{Binding TextBrush}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center">

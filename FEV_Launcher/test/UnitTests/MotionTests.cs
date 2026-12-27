@@ -91,7 +91,45 @@ internal static partial class Program
         System.Drawing.Rectangle area = System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea;
         Point corner = backdrop.PointToScreen(new Point(backdrop.ActualWidth, backdrop.ActualHeight));
         Check("backdrop lines up with the screen", Math.Abs(corner.X - area.Right) < 2 && Math.Abs(corner.Y - area.Bottom) < 2);
+        // Cửa sổ màu phủ phía sau launcher: nền phải đổi theo khi nó hiện, đổi màu, và biến mất
+        window.Topmost = true;
+        Color Behind()
+        {
+            var image = (System.Windows.Media.Imaging.BitmapSource)backdrop.Source!;
+            var pixel = new byte[4];
+            image.CopyPixels(new Int32Rect(image.PixelWidth - 25, image.PixelHeight - 25, 1, 1), pixel, 4, 0);
+            return Color.FromRgb(pixel[2], pixel[1], pixel[0]);
+        }
+        var cover = new Window { WindowStyle = WindowStyle.None, ShowActivated = false, ShowInTaskbar = false, Topmost = true, Background = Brushes.Red };
+        double dpi = VisualTreeHelper.GetDpi(window).DpiScaleX;
+        (cover.Width, cover.Height) = (700, 600);
+        (cover.Left, cover.Top) = (area.Right / dpi - 700, area.Bottom / dpi - 600);
+        cover.Show();
+        window.Topmost = false;
+        window.Topmost = true;
+        Pump(600);
+        Color seen = Behind();
+        Check($"backdrop follows a window shown behind ({seen})", seen.R > 200 && seen.G < 60 && seen.B < 60);
+        cover.Background = Brushes.Blue;
+        Pump(1700);
+        seen = Behind();
+        Check($"backdrop follows content that changes in place ({seen})", seen.B > 200 && seen.R < 60);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < 10; i++) Backdrop.Capture(area, new System.Windows.Interop.WindowInteropHelper(window).Handle);
+        Console.WriteLine($"INFO capture {clock.ElapsedMilliseconds / 10.0:0} ms, screen {area.Width}x{area.Height}");
+        clock.Restart();
+        for (int i = 0; i < 100; i++) Backdrop.WindowLayout(IntPtr.Zero);
+        Console.WriteLine($"INFO window layout {clock.Elapsed.TotalMilliseconds / 100:0.00} ms");
+        TimeSpan cpu = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
+        Pump(4000);
+        Console.WriteLine($"INFO idle cpu {(System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - cpu).TotalMilliseconds / 40:0.0} % of one core");
+        cover.Close();
+        Pump(500);
+        seen = Behind();
+        Check($"backdrop follows when the window behind closes ({seen})", !(seen.B > 200 && seen.R < 60 && seen.G < 60));
+        window.Topmost = false;
         state.SetEffects(true, false);
+        Pump(300);
         Check("backdrop goes away when switched off", backdrop.Source is null);
         settings.Acrylic = true;
         window.Hide();

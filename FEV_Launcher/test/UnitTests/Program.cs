@@ -89,7 +89,7 @@ internal static partial class Program
         Check("defaults when appearance is missing", c.Appearance == Appearance.Default);
 
         Appearance l = Catalog.Parse(Json("", """{"columns":9,"tileWidth":1,"tileHeight":999,"fontSize":0,"backgroundColor":"red","backgroundOpacity":0,"buttonOpacity":5}"""), root).Appearance;
-        Check("appearance is clamped", l == new Appearance(4, 5, 120, 88, 11, 36, "#1F2937", 0.2, 1));
+        Check("appearance is clamped", l == new Appearance(4, 5, 120, 88, 11, 36, "#1F2937", 0.2));
 
         string?[] bad = [null, "", @"..\x.exe", @"a\..\..\x.exe", @"C:\Windows\notepad.exe", @"\x.exe", @"\\srv\x.exe", "x.txt", "x.exe.txt", @"..\x.lnk", "x", @"..\_SysAppsEvil\x.exe"];
         Check("unsafe tool paths are rejected", bad.All(p => Catalog.ResolveToolPath(root, p) is null));
@@ -238,7 +238,7 @@ internal static partial class Program
         string app = Path.Combine(work, "light");
         Directory.CreateDirectory(Path.Combine(app, Catalog.LauncherFolder));
         File.WriteAllText(Path.Combine(app, Catalog.LauncherFolder, "catalog.json"), File.ReadAllText(store.CatalogPath)
-            .Replace("\"columns\": 3", "\"columns\": 1").Replace("#1F2937", "#F4E8D3").Replace("\"fontSize\": 14", "\"fontSize\": 18").Replace("\"buttonOpacity\": 1.0", "\"buttonOpacity\": 0.3"));
+            .Replace("\"columns\": 3", "\"columns\": 1").Replace("#1F2937", "#F4E8D3").Replace("\"fontSize\": 14", "\"fontSize\": 18"));
         Save(new LauncherWindow(NewState(work, app)), Path.Combine(output, "light.png"));
 
         Save(new LauncherWindow(NewState(work, Path.Combine(work, "nothing"))), Path.Combine(output, "nocatalog.png"));
