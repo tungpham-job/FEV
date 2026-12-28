@@ -56,6 +56,8 @@
     <Geometry x:Key="IconPlay">M7,4 l13,8 l-13,8 Z</Geometry>
     <Geometry x:Key="IconPause">M7,5 h3 v14 h-3 Z M14,5 h3 v14 h-3 Z</Geometry>
     <Geometry x:Key="IconStop">M6,6 h12 v12 H6 Z</Geometry>
+    <Geometry x:Key="IconJoin">M3,7 h7 v10 H3 Z M14,7 h7 v10 h-7 Z M10,12 h4</Geometry>
+    <Geometry x:Key="IconScissors">M4,7 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0 M4,17 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0 M9.4,8.6 L20,18 M9.4,15.4 L20,6</Geometry>
     <Geometry x:Key="IconBook">M12,6 v14 M12,6 c-2,-1.5 -5,-2 -9,-2 v14 c4,0 7,0.5 9,2 c2,-1.5 5,-2 9,-2 V4 c-4,0 -7,0.5 -9,2</Geometry>
     <Geometry x:Key="IconDrop">M14,5 l5,5 M16.5,7.5 l-9,9 H4.5 v-3 l9,-9 M15,6 l2,-2 a1.8,1.8 0 0 1 3,3 l-2,2</Geometry>
     <Geometry x:Key="IconPixel">M4,4 h16 v16 H4 Z M4,9.3 h16 M4,14.7 h16 M9.3,4 v16 M14.7,4 v16</Geometry>

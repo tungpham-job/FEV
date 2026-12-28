@@ -322,11 +322,23 @@
 
                                 </DockPanel>
                             </DockPanel>
-                            <v:ShotToolbar DockPanel.Dock="Top" Margin="0,8" DataContext="{Binding ReportShots.Editor}"/>
+                            <!-- Công cụ vẽ chỉ dùng cho ảnh; đang mở video thì ẩn để dành chỗ cho dòng thời gian -->
+                            <v:ShotToolbar DockPanel.Dock="Top" Margin="0,8" DataContext="{Binding ReportShots.Editor}">
+                                <v:ShotToolbar.Style><Style TargetType="v:ShotToolbar"><Style.Triggers><DataTrigger Binding="{Binding DataContext.ReportShots.IsVideo, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></v:ShotToolbar.Style>
+                            </v:ShotToolbar>
 
                             <!-- Cao bằng phần còn lại của cửa sổ; cửa sổ quá thấp thì cuộn, để ảnh không bị ép mất -->
                             <ScrollViewer x:Name="Detail" VerticalScrollBarVisibility="Auto" Focusable="False">
-                                <Grid Height="{Binding ViewportHeight, ElementName=Detail}" MinHeight="400">
+                                <!-- Đang mở video: cần thêm chỗ cho hàng nút và dòng thời gian -->
+                                <Grid Height="{Binding ViewportHeight, ElementName=Detail}">
+                                    <Grid.Style>
+                                        <Style TargetType="Grid">
+                                            <Setter Property="MinHeight" Value="400"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ReportShots.IsVideo}" Value="True"><Setter Property="MinHeight" Value="560"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Grid.Style>
                                     <Grid.RowDefinitions>
                                         <RowDefinition/>
                                         <RowDefinition Height="Auto"/>
@@ -467,12 +479,18 @@
                         <DockPanel Margin="16,12">
                             <DockPanel DockPanel.Dock="Top">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                    <Button Content="Ghép video" Command="{Binding Queue.JoinCommand}" v:Glyph.Data="{StaticResource IconJoin}"
+                                            Visibility="{Binding Queue.CanJoin, Converter={StaticResource Show}}"
+                                            ToolTip="Nối các video đã đánh dấu thành một video ghép, theo thứ tự trong danh sách. Sửa tiếp rồi bấm Lưu video"/>
                                     <Button Content="Thêm vào mục đã có" Click="AddToExisting" IsEnabled="{Binding HasBugs}" v:Glyph.Data="{StaticResource IconPlus}"/>
                                     <Button Content="{Binding Queue.WriteLabel}" Command="{Binding WriteReportCommand}" v:Glyph.Data="{StaticResource IconEdit}" Style="{StaticResource Primary}"/>
                                 </StackPanel>
                                 <TextBlock Text="{Binding Selected.Name}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             </DockPanel>
-                            <v:ShotToolbar DockPanel.Dock="Top" Margin="0,8" DataContext="{Binding Editor}"/>
+                            <!-- Công cụ vẽ chỉ dùng cho ảnh; đang mở video thì ẩn để dành chỗ cho dòng thời gian -->
+                            <v:ShotToolbar DockPanel.Dock="Top" Margin="0,8" DataContext="{Binding Editor}">
+                                <v:ShotToolbar.Style><Style TargetType="v:ShotToolbar"><Style.Triggers><DataTrigger Binding="{Binding DataContext.Queue.IsVideo, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></v:ShotToolbar.Style>
+                            </v:ShotToolbar>
                             <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                                 <Label Content="Tiêu đề ảnh" Target="{Binding ElementName=ShotTitleBox}" Style="{StaticResource FieldLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                 <TextBox x:Name="ShotTitleBox" Text="{Binding Selected.Title, UpdateSourceTrigger=PropertyChanged}" ToolTip="Có thể bỏ trống"/>

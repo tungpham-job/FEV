@@ -1,0 +1,509 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using Fev.PdfUtility.Models;
+using Fev.PdfUtility.Mvvm;
+using Fev.PdfUtility.Services;
+
+namespace Fev.PdfUtility.ViewModels;
+
+public enum ViewMode { Grid, Strip }
+
+/// <summary>Đổi khổ giấy: A4 / A3 giữ hướng trang, một khổ cụ thể, hoặc về khổ gốc.</summary>
+public enum SizeChange { A4, A3, Exact, Original }
+
+/// <summary>Một file nguồn trên thanh "File nguồn": tên, màu chấm và số trang đang có trong tài liệu.</summary>
+public sealed record SourceFile(string Path, string Name, string Color, int Count)
+{
+    public string Text => $"{Name} · {Count} trang";
+    public string Hint => $"Chọn mọi trang của file này\n{Path}";
+}
+
+/// <summary>
+/// Tài liệu đang sửa: danh sách trang, header/footer, hoàn tác / làm lại và các thao tác trên trang.
+/// Mỗi thao tác chụp lại trạng thái trước đó (trạng thái trang là bất biến nên rất nhẹ).
+/// </summary>
+public sealed class MainViewModel : ObservableObject
+{
+    /// <summary>Độ rộng ảnh thu nhỏ (pixel). Đủ nét cho cỡ thu nhỏ lớn nhất.</summary>
+    public const int ThumbWidth = 320;
+
+    /// <summary>Số ảnh thu nhỏ giữ trong bộ nhớ, quanh chỗ đang xem. Trang A4 tốn khoảng 0,6 MB nên 400 trang là khoảng 230 MB.</summary>
+    public const int ThumbLimit = 400;
+
+    private sealed record Snapshot(PageState[] Pages, HeaderFooter HeaderFooter, int Version);
+
+    private readonly Dictionary<int, PageItem> _items = [];
+    private readonly Dictionary<(string, int), System.Windows.Media.Imaging.BitmapSource> _thumbs = [];
+    /// <summary>Trang vẽ lỗi, không thử lại mãi.</summary>
+    private readonly HashSet<(string, int)> _failed = [];
+    private (int First, int Last) _visible = (0, -1);
+    private int _opened;
+    private readonly Stack<Snapshot> _undo = new();
+    private readonly Stack<Snapshot> _redo = new();
+    private HeaderFooter _headerFooter = HeaderFooter.Default;
+    private IReadOnlyList<PageItem> _selection = [];
+    private PageItem? _current;
+    private ViewMode _view = ViewMode.Grid;
+    private int _thumbSize = 150;
+    private int _nextId = 1;
+    private int _version;
+    private int _lastVersion;
+    private int _savedVersion;
+    private bool _rendering;
+    private string? _documentPath;
+
+    public MainViewModel() => Pages.CollectionChanged += (_, _) => Raise(nameof(HasPages));
+
+    public PdfSource Source { get; } = new();
+    public ObservableCollection<PageItem> Pages { get; } = [];
+    public HeaderFooter HeaderFooter => _headerFooter;
+    public bool HasPages => Pages.Count > 0;
+    public bool CanUndo => _undo.Count > 0;
+    public bool CanRedo => _redo.Count > 0;
+    public bool IsDirty => _version != _savedVersion;
+
+    /// <summary>File đang mở hoặc vừa lưu, dùng để gợi ý thư mục và tên khi lưu.</summary>
+    public string? DocumentPath { get => _documentPath; private set { Set(ref _documentPath, value); Raise(nameof(Title)); } }
+
+    public string Title => (DocumentPath is { } path ? Path.GetFileName(path) + (IsDirty ? " *" : "") + " - " : "") + "FEV PDF Utility";
+
+    public event Action<string>? Notified;
+
+    public void Notify(string text) => Notified?.Invoke(text);
+
+    // ---------- hiển thị ----------
+
+    public ViewMode View
+    {
+        get => _view;
+        set
+        {
+            if (!Set(ref _view, value)) return;
+            Raise(nameof(TileSize));
+        }
+    }
+
+    /// <summary>Cỡ ảnh thu nhỏ ở chế độ Lưới (100–240).</summary>
+    public int ThumbSize
+    {
+        get => _thumbSize;
+        set
+        {
+            if (!Set(ref _thumbSize, Math.Clamp(value, 100, 240))) return;
+            Raise(nameof(TileSize));
+        }
+    }
+
+    /// <summary>Cỡ ô trang đang dùng: chế độ Dải cố định 120.</summary>
+    public int TileSize => _view == ViewMode.Strip ? 120 : _thumbSize;
+
+    /// <summary>Các trang đang chọn, theo thứ tự trong tài liệu. Màn hình cập nhật khi chọn.</summary>
+    public IReadOnlyList<PageItem> Selection
+    {
+        get => _selection;
+        set
+        {
+            var chosen = value.ToHashSet();
+            _selection = Pages.Where(chosen.Contains).ToList();
+            Raise();
+            Raise(nameof(HasSelection));
+            Raise(nameof(StatusText));
+        }
+    }
+
+    public bool HasSelection => _selection.Count > 0;
+
+    /// <summary>Các file nguồn, theo thứ tự xuất hiện. Trống khi tài liệu chỉ từ một file.</summary>
+    public IReadOnlyList<SourceFile> Sources { get; private set; } = [];
+
+    public bool HasSeveralSources => Sources.Count > 0;
+
+    /// <summary>Trang đang xem: trang bấm sau cùng. Chế độ Dải hiện trang này lớn bên phải.</summary>
+    public PageItem? Current { get => _current; set => Set(ref _current, value); }
+
+    public string StatusText =>
+        $"{_selection.Count} trang đang chọn · Tổng {Pages.Count} trang" +
+        (_headerFooter.Enabled ? " · có Header / Footer" : "") + (IsDirty ? " · chưa lưu" : "");
+
+    // ---------- mở / chèn file ----------
+
+    /// <summary>
+    /// Mở các file PDF và chèn trang vào vị trí <paramref name="index"/>. <paramref name="replace"/>: thay cả tài liệu (Mở).
+    /// Trả về các trang đã thêm; file lỗi được báo và bỏ qua.
+    /// </summary>
+    public async Task<IReadOnlyList<PageItem>> AddFilesAsync(IReadOnlyList<string> paths, int index, bool replace)
+    {
+        var added = new List<PageItem>();
+        var errors = new List<string>();
+        foreach (var path in paths)
+        {
+            if (!string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add($"{Path.GetFileName(path)} không phải file PDF.");
+                continue;
+            }
+            try
+            {
+                var full = Path.GetFullPath(path);
+                if (await OpenWithPasswordAsync(full) is not { } sizes) continue;
+                _failed.RemoveWhere(k => string.Equals(k.Item1, full, StringComparison.OrdinalIgnoreCase));
+                for (var i = 0; i < sizes.Count; i++) added.Add(NewItem(new PageState(_nextId, full, i, sizes[i], 0, null)));
+            }
+            catch (PdfOpenException ex)
+            {
+                errors.Add(ex.Message);
+            }
+        }
+        if (errors.Count > 0)
+            Views.MessageWindow.Show(string.Join("\n\n", errors), Views.MessageKind.Warning);
+        if (added.Count == 0) return added;
+
+        if (replace)
+        {
+            Pages.Clear();
+            foreach (var item in added) Pages.Add(item);
+            _undo.Clear();
+            _redo.Clear();
+            _headerFooter = HeaderFooter.Default;
+            _version = _savedVersion = ++_lastVersion;
+            DocumentPath = added[0].State.SourcePath;
+            Refresh();
+        }
+        else
+        {
+            index = Math.Clamp(index, 0, Pages.Count);
+            Change(() =>
+            {
+                for (var i = 0; i < added.Count; i++) Pages.Insert(index + i, added[i]);
+            });
+            DocumentPath ??= added[0].State.SourcePath;
+            Notify(Pages.Count == added.Count ? $"Đã mở {added.Count} trang"
+                : index == 0 ? $"Đã chèn {added.Count} trang vào đầu"
+                : index + added.Count == Pages.Count ? $"Đã chèn {added.Count} trang vào cuối"
+                : $"Đã chèn {added.Count} trang sau trang {index}");
+        }
+        return added;
+    }
+
+    /// <summary>Mở file; có mật khẩu thì hỏi tới khi đúng. Null khi người dùng bấm Huỷ (bỏ qua file đó).</summary>
+    private async Task<IReadOnlyList<Size>?> OpenWithPasswordAsync(string path)
+    {
+        // Đã nhập đúng trong lần chạy này thì không hỏi lại
+        var password = Source.PasswordOf(path);
+        var typed = false;
+        while (true)
+        {
+            try
+            {
+                return await Source.OpenAsync(path, password);
+            }
+            catch (PdfPasswordException)
+            {
+                password = AskPassword(Path.GetFileName(path), typed);
+                if (password is null) return null;
+                typed = true;
+            }
+        }
+    }
+
+    /// <summary>Hỏi mật khẩu: tên file, vừa nhập sai hay không. Null là Huỷ. Bài thử thay bằng câu trả lời có sẵn.</summary>
+    public Func<string, bool, string?> AskPassword { get; set; } = Views.PasswordWindow.Ask;
+
+    /// <summary>Đọc lại file vừa lưu đè lên file nguồn: trang cũ trỏ tới nội dung đã thay đổi nên phải mở lại.</summary>
+    public async Task ReopenAsync(string path)
+    {
+        foreach (var key in _thumbs.Keys.Where(k => string.Equals(k.Item1, path, StringComparison.OrdinalIgnoreCase)).ToList()) _thumbs.Remove(key);
+        _failed.Clear();
+        _opened++;
+        Source.Forget(path);
+        await AddFilesAsync([path], 0, replace: true);
+    }
+
+    private PageItem NewItem(PageState state)
+    {
+        state = state with { Id = _nextId++ };
+        var item = new PageItem(state);
+        _items[state.Id] = item;
+        return item;
+    }
+
+    // ---------- ảnh thu nhỏ ----------
+
+    /// <summary>Màn hình báo các ô đang thấy (số thứ tự từ 0) để vẽ ảnh của chúng trước.</summary>
+    public void SetVisible(int first, int last)
+    {
+        _visible = (first, last);
+        StartThumbnails();
+    }
+
+    private void StartThumbnails()
+    {
+        if (!_rendering) _ = RenderThumbnailsAsync();
+    }
+
+    /// <summary>
+    /// Vẽ lần lượt từng ảnh. Sau mỗi ảnh mới chọn trang kế tiếp, nên cuộn tới đâu là chỗ đó được vẽ ngay,
+    /// không phải chờ hết các trang phía trước.
+    /// </summary>
+    private async Task RenderThumbnailsAsync()
+    {
+        _rendering = true;
+        try
+        {
+            while (Nearest().FirstOrDefault(NeedsThumbnail) is { } item)
+            {
+                var key = (item.State.SourcePath!, item.State.SourceIndex);
+                if (!_thumbs.TryGetValue(key, out var image))
+                {
+                    var opened = _opened;
+                    image = await Source.RenderAsync(key.Item1, key.Item2, ThumbWidth);
+                    // File vừa được mở lại trong lúc vẽ: ảnh này là của nội dung cũ
+                    if (opened != _opened) continue;
+                    if (image is null)
+                    {
+                        _failed.Add(key);
+                        continue;
+                    }
+                    _thumbs[key] = image;
+                    TrimThumbnails();
+                }
+                item.Thumbnail = image;
+            }
+        }
+        finally
+        {
+            _rendering = false;
+        }
+    }
+
+    private bool NeedsThumbnail(PageItem item) =>
+        item.Thumbnail is null && item.State.SourcePath is { } path && !_failed.Contains((path, item.State.SourceIndex));
+
+    /// <summary>Các trang nên có ảnh: các trang đang thấy trước, rồi lan dần ra hai phía, tối đa <see cref="ThumbLimit"/> trang.</summary>
+    private IEnumerable<PageItem> Nearest()
+    {
+        var first = Math.Clamp(_visible.First, 0, Math.Max(0, Pages.Count - 1));
+        var last = Math.Clamp(_visible.Last, first - 1, Pages.Count - 1);
+        var left = ThumbLimit;
+        for (var i = first; i <= last && left > 0; i++, left--) yield return Pages[i];
+        for (int before = first - 1, after = last + 1; left > 0 && (before >= 0 || after < Pages.Count); before--, after++)
+        {
+            if (after < Pages.Count)
+            {
+                left--;
+                yield return Pages[after];
+            }
+            if (before >= 0)
+            {
+                left--;
+                yield return Pages[before];
+            }
+        }
+    }
+
+    /// <summary>File rất nhiều trang: bỏ ảnh của các trang ở xa để không tốn bộ nhớ; cuộn tới thì vẽ lại.</summary>
+    private void TrimThumbnails()
+    {
+        // Để dư một ít rồi mới dọn, không phải dọn sau từng ảnh
+        if (_thumbs.Count <= ThumbLimit * 5 / 4) return;
+        var keep = Nearest().Where(p => !p.State.IsBlank).Select(p => (p.State.SourcePath!, p.State.SourceIndex)).ToHashSet();
+        foreach (var item in _items.Values)
+            if (item.Thumbnail is not null && item.State.SourcePath is { } path && !keep.Contains((path, item.State.SourceIndex))) item.Thumbnail = null;
+        foreach (var key in _thumbs.Keys.Where(k => !keep.Contains(k)).ToList()) _thumbs.Remove(key);
+    }
+
+    // ---------- thao tác trên trang ----------
+
+    /// <summary>Chèn trang trắng cùng khổ (khổ đang thấy) sau trang <paramref name="after"/>.</summary>
+    public PageItem? InsertBlankAfter(PageItem after)
+    {
+        var index = Pages.IndexOf(after);
+        if (index < 0) return null;
+        var layout = PageLayout.Of(after.State);
+        var item = NewItem(new PageState(0, null, 0, layout.Final, 0, null));
+        Change(() => Pages.Insert(index + 1, item));
+        Notify($"Đã chèn trang trắng {Papers.Describe(layout.Final)} sau trang {index + 1}");
+        return item;
+    }
+
+    public void Remove(IReadOnlyList<PageItem> items)
+    {
+        if (items.Count == 0) return;
+        Change(() =>
+        {
+            foreach (var item in items) Pages.Remove(item);
+        });
+        Notify($"Đã xoá {items.Count} trang — Ctrl+Z để hoàn tác");
+    }
+
+    public void Rotate(IReadOnlyList<PageItem> items, int degrees)
+    {
+        if (items.Count == 0) return;
+        Change(() =>
+        {
+            foreach (var item in items) item.State = item.State with { Rotation = ((item.State.Rotation + degrees) % 360 + 360) % 360 };
+        });
+    }
+
+    /// <summary>Chuyển các trang tới khe <paramref name="slot"/> (0 = trước trang đầu, số trang = sau trang cuối).</summary>
+    public void Move(IReadOnlyList<PageItem> items, int slot)
+    {
+        var chosen = items.ToHashSet();
+        var moving = Pages.Where(chosen.Contains).ToList();
+        if (moving.Count == 0) return;
+        var before = Pages.Take(slot).Count(p => !chosen.Contains(p));
+        var rest = Pages.Where(p => !chosen.Contains(p)).ToList();
+        rest.InsertRange(before, moving);
+        if (rest.SequenceEqual(Pages)) return;
+        Change(() =>
+        {
+            Pages.Clear();
+            foreach (var item in rest) Pages.Add(item);
+        });
+        Notify($"Đã chuyển {moving.Count} trang");
+    }
+
+    /// <summary>Đặt vùng in (null = bỏ vùng in, trang về khổ gốc) cho các trang.</summary>
+    public void SetCrop(IReadOnlyList<PageItem> items, CropSpec? crop)
+    {
+        if (items.Count == 0) return;
+        Change(() =>
+        {
+            foreach (var item in items) item.State = item.State with { Crop = crop };
+        });
+    }
+
+    /// <summary>Đổi khổ giấy ra. Trang đã có vùng in thì giữ vùng, chỉ đổi khổ.</summary>
+    public void ChangeSize(IReadOnlyList<PageItem> items, SizeChange change, Paper exact = Paper.A4Portrait)
+    {
+        if (items.Count == 0) return;
+        string? scale = null;
+        Change(() =>
+        {
+            foreach (var item in items)
+            {
+                var state = item.State;
+                if (change == SizeChange.Original)
+                {
+                    item.State = state with { Crop = null };
+                    continue;
+                }
+                var current = state.Crop ?? new CropSpec(new Rect(state.SourceSize), CropSpec.Full, null);
+                var shown = current.Output is { } o ? Papers.SizeOf(o) : current.Area.Size;
+                var paper = change == SizeChange.Exact ? exact : Papers.Pick(change == SizeChange.A3, shown);
+                var crop = current with { Output = paper };
+                // Toàn trang mà khổ ra đúng bằng khổ gốc thì không cần dựng lại trang
+                if (crop.IsFull && Papers.Match(state.SourceSize) == paper) crop = null;
+                item.State = state with { Crop = crop };
+                scale ??= $"{Papers.Name(paper)} · tỉ lệ {Math.Round(PageLayout.Of(item.State).Scale * 100)}%";
+            }
+        });
+        Notify(change == SizeChange.Original ? $"Đã trả {items.Count} trang về khổ gốc" : $"Đã đổi khổ {items.Count} trang → {scale}");
+    }
+
+    public void SetHeaderFooter(HeaderFooter headerFooter) => Change(() => _headerFooter = headerFooter);
+
+    /// <summary>Phần vẽ thêm của trang thứ <paramref name="index"/> theo <paramref name="headerFooter"/>.</summary>
+    public PageOverlay? OverlayFor(HeaderFooter headerFooter, int index, bool showMask = false)
+    {
+        if (!headerFooter.AppliesTo(index) || index < 0 || index >= Pages.Count) return null;
+        return new PageOverlay(headerFooter.TextsFor(index, Pages.Count, Pages[index].FileName),
+            headerFooter.FontSize, headerFooter.MaskTop, headerFooter.MaskBottom, showMask);
+    }
+
+    // ---------- hoàn tác ----------
+
+    private Snapshot Take() => new(Pages.Select(p => p.State).ToArray(), _headerFooter, _version);
+
+    private void Change(Action action)
+    {
+        _undo.Push(Take());
+        _redo.Clear();
+        action();
+        _version = ++_lastVersion;
+        Refresh();
+    }
+
+    public void Undo()
+    {
+        if (!_undo.TryPop(out var snapshot)) return;
+        _redo.Push(Take());
+        Restore(snapshot);
+        Notify("Đã hoàn tác");
+    }
+
+    public void Redo()
+    {
+        if (!_redo.TryPop(out var snapshot)) return;
+        _undo.Push(Take());
+        Restore(snapshot);
+        Notify("Đã làm lại");
+    }
+
+    private void Restore(Snapshot snapshot)
+    {
+        Pages.Clear();
+        foreach (var state in snapshot.Pages)
+        {
+            var item = _items[state.Id];
+            item.State = state;
+            Pages.Add(item);
+        }
+        _headerFooter = snapshot.HeaderFooter;
+        _version = snapshot.Version;
+        Refresh();
+    }
+
+    /// <summary>Đánh số lại, tính lại header/footer từng trang và các dòng trạng thái.</summary>
+    /// <summary>Màu chấm cho từng file nguồn, theo thứ tự file xuất hiện trong tài liệu.</summary>
+    private static readonly string[] SourceColors = ["#64B5F6", "#81C784", "#FFB74D", "#BA68C8", "#E57373", "#4DD0E1", "#F06292", "#AED581"];
+
+    private void Refresh()
+    {
+        // Ghép từ nhiều file thì ghi tên file dưới từng trang để biết trang nào từ file nào
+        var sources = Pages.Select(p => p.State.SourcePath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var several = sources.Count > 1;
+        for (var i = 0; i < Pages.Count; i++)
+        {
+            var page = Pages[i];
+            page.Number = i + 1;
+            page.Overlay = OverlayFor(_headerFooter, i);
+            var source = page.State.SourcePath is { } path ? sources.FindIndex(s => string.Equals(s, path, StringComparison.OrdinalIgnoreCase)) : -1;
+            page.SourceLabel = !several ? "" : source < 0 ? "(trang trắng)" : page.FileName;
+            page.SourceColor = !several || source < 0 ? "#00000000" : SourceColors[source % SourceColors.Length];
+        }
+        Sources = !several ? [] : sources.Select((path, i) => new SourceFile(path, Path.GetFileName(path), SourceColors[i % SourceColors.Length],
+            Pages.Count(p => string.Equals(p.State.SourcePath, path, StringComparison.OrdinalIgnoreCase)))).ToList();
+        Raise(nameof(Sources));
+        Raise(nameof(HasSeveralSources));
+        var present = Pages.ToHashSet();
+        _selection = _selection.Where(present.Contains).ToList();
+        if (_current is not null && !present.Contains(_current)) Current = null;
+        Raise(nameof(Selection));
+        Raise(nameof(HasSelection));
+        Raise(nameof(HeaderFooter));
+        Raise(nameof(CanUndo));
+        Raise(nameof(CanRedo));
+        Raise(nameof(IsDirty));
+        Raise(nameof(Title));
+        Raise(nameof(StatusText));
+        // Thứ tự trang vừa đổi: các ô đang thấy có thể là trang khác, chưa có ảnh
+        StartThumbnails();
+    }
+
+    // ---------- lưu ----------
+
+    public IReadOnlyList<ExportPage> ExportPages(IEnumerable<PageItem> items) =>
+        items.Select(item => new ExportPage(item.State, item.Overlay)).ToList();
+
+    public bool IsSource(string path) =>
+        Pages.Any(p => string.Equals(p.State.SourcePath, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase));
+
+    public void MarkSaved(string path)
+    {
+        _savedVersion = _version;
+        DocumentPath = Path.GetFullPath(path);
+        Refresh();
+    }
+}

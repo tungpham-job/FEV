@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Bản Windows 10.0.19041 để dùng Windows.Data.Pdf (vẽ trang PDF có sẵn trong Windows) -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RootNamespace>Fev.PdfUtility</RootNamespace>
+    <AssemblyName>FEV_PdfUtility</AssemblyName>
+
+    <Company>FurukawaDenki(FEV)</Company>
+    <Product>FEV PDF Utility</Product>
+    <AssemblyTitle>FEV PDF Utility</AssemblyTitle>
+    <Version>0.4.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <!-- Bài thử giao diện cần mở các phần tử có tên (x:Name) -->
+    <InternalsVisibleTo Include="UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Sửa và lưu PDF (giấy phép MIT). Bản WPF dùng font của Windows qua WPF, nên in được chữ Nhật -->
+    <PackageReference Include="PDFsharp-WPF" Version="6.2.0" />
+  </ItemGroup>
+
+</Project>

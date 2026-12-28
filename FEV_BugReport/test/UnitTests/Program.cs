@@ -33,6 +33,7 @@ internal static partial class Program
             .. ListTests,
             .. ExcelTests,
             .. VideoTests,
+            .. VideoEditTests,
             .. SaveTests,
         ];
 

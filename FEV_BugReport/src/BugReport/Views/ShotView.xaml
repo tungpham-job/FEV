@@ -33,7 +33,7 @@
                 </StackPanel>
             </Grid>
         </Border>
-        <v:VideoPlayer Shot="{Binding Selected}" Visibility="{Binding IsVideo, Converter={StaticResource Show}}"/>
+        <v:VideoPlayer Shot="{Binding Selected}" Model="{Binding Video}" Visibility="{Binding IsVideo, Converter={StaticResource Show}}"/>
 
         <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="8" Background="{StaticResource Ink}" CornerRadius="8" Padding="16,6,6,6"
                 Visibility="{Binding HasRemoved, Converter={StaticResource Show}}">

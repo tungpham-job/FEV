@@ -32,7 +32,8 @@ public static class ShotStore
         if (!Directory.Exists(folder)) return [];
         var rank = ReadOrder(folder);
         // OrderBy giữ nguyên thứ tự của các ảnh cùng hạng, nên ảnh chưa xếp vẫn theo thời điểm chụp
-        return [.. Directory.EnumerateFiles(folder, "*.png").Order(StringComparer.OrdinalIgnoreCase)
+        // File đi kèm video (ảnh chèn <tên>.img1.png) có thêm phần đuôi sau dấu chấm, không phải ảnh của danh sách
+        return [.. Directory.EnumerateFiles(folder, "*.png").Where(p => !Path.GetFileNameWithoutExtension(p).Contains('.')).Order(StringComparer.OrdinalIgnoreCase)
             .OrderBy(p => rank.TryGetValue(Path.GetFileName(p), out var i) ? i : int.MaxValue)];
     }
 
@@ -136,7 +137,16 @@ public static class ShotStore
         try
         {
             File.Copy(shot.Path, temp);
-            if (shot.IsVideo) File.Copy(shot.VideoPath, video);
+            if (shot.IsVideo)
+            {
+                File.Copy(shot.VideoPath, video);
+                // Video đã sửa: chép kèm bản gốc và phần sửa để nơi mới vẫn sửa tiếp được
+                foreach (var suffix in Video.VideoEditor.CompanionSuffixes(shot.VideoPath))
+                {
+                    var from = Video.VideoEditor.Companion(shot.VideoPath, suffix);
+                    if (File.Exists(from)) File.Copy(from, Video.VideoEditor.Companion(video, suffix));
+                }
+            }
             // Ghi từ bộ nhớ chứ không chép file, vì file chính có thể hỏng và phần sửa đã được đọc từ bản .bak
             if (!shot.EditUnreadable) shot.SaveEdit(edit);
             else File.WriteAllText(edit, "");
@@ -148,6 +158,7 @@ public static class ShotStore
             TryDelete(temp);
             TryDelete(edit);
             TryDelete(video);
+            foreach (var suffix in Video.VideoEditor.CompanionSuffixes(video)) TryDelete(Video.VideoEditor.Companion(video, suffix));
             throw;
         }
     }
@@ -166,6 +177,9 @@ public static class ShotStore
             try
             {
                 File.Delete(shot.VideoPath);
+                foreach (var suffix in Video.VideoEditor.CompanionSuffixes(shot.VideoPath)) File.Delete(Video.VideoEditor.Companion(shot.VideoPath, suffix));
+                Video.VideoEditor.DeleteEdit(shot.VideoPath);
+                Video.VideoEditor.DeleteDraft(shot.VideoPath);
                 return;
             }
             catch (IOException) when (attempt < 20)

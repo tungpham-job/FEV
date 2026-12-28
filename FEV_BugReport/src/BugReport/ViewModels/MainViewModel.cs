@@ -244,6 +244,13 @@ public sealed partial class MainViewModel : ObservableObject
     public bool MoveToReport(BugItem bug, IReadOnlyList<Shot> shots)
     {
         if (shots.Count == 0) return false;
+        // Video ghép chưa lưu chỉ là bản chép video đầu; phải lưu (nén) trước mới đúng nội dung
+        if (shots.FirstOrDefault(s => s.IsVideo && Video.VideoEditor.IsUnsavedJoin(s.VideoPath)) is { } unsaved)
+        {
+            Message = $"\"{unsaved.Name}\" chưa lưu. Mở video đó, bấm Lưu video rồi mới đưa vào báo cáo";
+            Queue.Selected = unsaved;
+            return false;
+        }
         Queue.Editor.EndTyping(keep: true);
         if (!_shotSaver.Flush())
         {

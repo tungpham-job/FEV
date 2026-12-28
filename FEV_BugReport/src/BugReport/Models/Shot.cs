@@ -72,6 +72,34 @@ public sealed class Shot : ObservableObject
 
     public ShotImage? LoadFull() => Load(0);
 
+    /// <summary>Video có phần sửa chưa lưu (bản nháp): danh sách hiện nhãn "chưa lưu".</summary>
+    public bool HasVideoDraft => IsVideo && File.Exists(Video.VideoEditor.DraftPath(VideoPath));
+
+    /// <summary>Bản nháp phần sửa video vừa được tạo hoặc xoá.</summary>
+    public void DraftChanged() => Raise(nameof(HasVideoDraft));
+
+    /// <summary>
+    /// Video vừa được sửa và lưu: thay ảnh đại diện bằng khung hình đầu mới, cập nhật độ dài, báo giao diện vẽ lại ảnh nhỏ.
+    /// Ảnh đại diện ghi ra file tạm rồi mới thay, nên không có lúc nào thiếu ảnh.
+    /// </summary>
+    public void VideoSaved(BitmapSource firstFrame, TimeSpan length)
+    {
+        var temp = Path + ".tmp";
+        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(firstFrame));
+            encoder.Save(stream);
+        }
+        File.Move(temp, Path, overwrite: true);
+        VideoSeconds = length.TotalSeconds;
+        _thumbnail = null;
+        SaveEdit();
+        Raise(nameof(Thumbnail));
+        Raise(nameof(VideoSeconds));
+        Raise(nameof(VideoLength));
+    }
+
     /// <summary>Đổi trạng thái và nhớ trạng thái cũ để hoàn tác.</summary>
     public void Apply(ShotState next)
     {

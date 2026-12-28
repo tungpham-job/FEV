@@ -8,6 +8,7 @@ using Fev.BugReport.Editing;
 using Fev.BugReport.Models;
 using Fev.BugReport.Mvvm;
 using Fev.BugReport.Services;
+using Fev.BugReport.Video;
 
 namespace Fev.BugReport.ViewModels;
 
@@ -20,7 +21,9 @@ public sealed class ShotListViewModel : ObservableObject
     private readonly DispatcherTimer _undoTimer = new() { Interval = UndoTime };
     private string _folder = "";
     private Shot? _selected;
-    private (Shot Shot, int Index)? _removed;
+    // Các ảnh vừa xoá, chờ hết thời gian hoàn tác mới xoá file (xoá video gốc sau khi ghép có thể là nhiều video)
+    private List<(Shot Shot, int Index)>? _removed;
+    private VideoEditViewModel? _video;
 
     public ShotListViewModel(bool isQueue, AutoSaver<Shot> saver)
     {
@@ -30,6 +33,7 @@ public sealed class ShotListViewModel : ObservableObject
         SaveImageCommand = new RelayCommand(SaveImage, CanExport);
         CopyImageCommand = new RelayCommand(CopyImage, CanExport);
         UndoRemoveCommand = new RelayCommand(UndoRemove);
+        JoinCommand = new RelayCommand(JoinTicked, () => CanJoin);
         _undoTimer.Tick += (_, _) => CommitRemoval();
         Editor.PreviousNumber = LastNumberBefore;
     }
@@ -44,6 +48,12 @@ public sealed class ShotListViewModel : ObservableObject
     public ShotEditorModel Editor { get; } = new();
     public RelayCommand<Shot> RemoveCommand { get; }
     public RelayCommand UndoRemoveCommand { get; }
+
+    /// <summary>Ghép các video đang đánh dấu thành một video ghép (chưa nén), đặt ngay sau video đầu tiên.</summary>
+    public RelayCommand JoinCommand { get; }
+
+    /// <summary>Đánh dấu từ 2 video trở lên thì hiện nút Ghép video.</summary>
+    public bool CanJoin => IsQueue && Items.Count(s => s.IsTicked && s.IsVideo) >= 2;
 
     /// <summary>Lưu ảnh đang mở thành JPG, đã cắt và đã che; hỏi nơi lưu mỗi lần, mặc định Desktop.</summary>
     public RelayCommand SaveImageCommand { get; }
@@ -81,7 +91,9 @@ public sealed class ShotListViewModel : ObservableObject
     public bool HasItems => Items.Count > 0;
     public bool CanReorder => Items.Count > 1;
     public bool HasRemoved => _removed is not null;
-    public string RemovedText => $"Đã xoá {(_removed?.Shot.IsVideo == true ? "video" : "ảnh")} khỏi {(IsQueue ? "Kho media" : "mục")}";
+    public string RemovedText => _removed is { Count: > 1 } many
+        ? $"Đã xoá {many.Count} video gốc khỏi {(IsQueue ? "Kho media" : "mục")}"
+        : $"Đã xoá {(_removed?[0].Shot.IsVideo == true ? "video" : "ảnh")} khỏi {(IsQueue ? "Kho media" : "mục")}";
 
     public string Note
     {
@@ -132,6 +144,7 @@ public sealed class ShotListViewModel : ObservableObject
             if (!Set(ref _selected, value)) return;
             // Video không vẽ hay che được, nên không mở trong phần sửa ảnh
             Editor.Open(value, value is { IsVideo: false } ? value.LoadFull() : null);
+            OpenVideo(value);
             Raise(nameof(IsVideo));
             Raise(nameof(HasSelected));
             Raise(nameof(IsBroken));
@@ -139,6 +152,12 @@ public sealed class ShotListViewModel : ObservableObject
             System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         }
     }
+
+    /// <summary>Phần sửa của video đang mở (dòng thời gian); null khi đang mở ảnh hoặc video không đọc được.</summary>
+    public VideoEditViewModel? Video { get => _video; private set => Set(ref _video, value); }
+
+    /// <summary>Chạy việc dựng video ở luồng nền; kiểm thử thay bằng chạy ngay. Áp dụng cho mọi video mở sau đó.</summary>
+    public Func<Func<object?>, Task<object?>>? RunVideoInBackground { get; set; }
 
     public bool HasSelected => Selected is not null;
     public bool IsVideo => Selected is { IsVideo: true };
@@ -170,13 +189,17 @@ public sealed class ShotListViewModel : ObservableObject
     }
 
     /// <summary>Bỏ ảnh khỏi danh sách; file chỉ bị xoá khi hết thời gian hoàn tác.</summary>
-    public void Remove(Shot shot)
+    public void Remove(Shot shot) => RemoveMany([shot]);
+
+    /// <summary>Bỏ nhiều ảnh khỏi danh sách một lần, hoàn tác được cả nhóm; file chỉ bị xoá khi hết thời gian hoàn tác.</summary>
+    public void RemoveMany(IReadOnlyList<Shot> shots)
     {
-        var index = Items.IndexOf(shot);
-        if (index < 0) return;
+        var present = shots.Where(Items.Contains).ToList();
+        if (present.Count == 0) return;
         CommitRemoval();
-        TakeOut(shot);
-        _removed = (shot, index);
+        var removed = present.Select(s => (Shot: s, Index: Items.IndexOf(s))).OrderBy(x => x.Index).ToList();
+        foreach (var (shot, _) in removed) TakeOut(shot);
+        _removed = removed;
         _undoTimer.Start();
         Raise(nameof(RemovedText));
         Raise(nameof(HasRemoved));
@@ -187,8 +210,8 @@ public sealed class ShotListViewModel : ObservableObject
         if (_removed is not { } removed) return;
         _undoTimer.Stop();
         _removed = null;
-        Insert(Math.Min(removed.Index, Items.Count), removed.Shot);
-        Selected = removed.Shot;
+        foreach (var (shot, index) in removed) Insert(Math.Min(index, Items.Count), shot);
+        Selected = removed[0].Shot;
         CountChanged();
         Raise(nameof(HasRemoved));
     }
@@ -199,7 +222,7 @@ public sealed class ShotListViewModel : ObservableObject
         _undoTimer.Stop();
         _removed = null;
         Raise(nameof(HasRemoved));
-        Erase(removed.Shot);
+        foreach (var (shot, _) in removed) Erase(shot);
     }
 
     /// <summary>Nhận các ảnh vừa được chép vào thư mục này, đặt xuống cuối rồi mở ảnh đầu tiên.</summary>
@@ -220,6 +243,119 @@ public sealed class ShotListViewModel : ObservableObject
         Items.Move(from, index);
         CountChanged();
         Selected = shot;
+        SaveOrder();
+    }
+
+    private void OpenVideo(Shot? shot)
+    {
+        if (Video is { } old)
+        {
+            // Rời video: dọn khung hình tạm đang mở để vẽ
+            old.CloseFrame();
+            old.Told -= Tell;
+            old.SourcesDone -= RemoveSources;
+        }
+        VideoEditViewModel? next = null;
+        if (shot is { IsVideo: true })
+        {
+            try
+            {
+                next = new VideoEditViewModel(shot) { AddVideos = videos => InsertVideos(shot, videos) };
+                next.SourcesDone += RemoveSources;
+                if (RunVideoInBackground is { } run) next.RunInBackground = run;
+                next.Told += Tell;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            {
+                // Video không đọc được: vẫn xem bằng trình phát, chỉ không sửa được
+                next = null;
+            }
+        }
+        Video = next;
+    }
+
+    private void Tell(string text) => Told?.Invoke(text);
+
+    /// <summary>Đã lưu video ghép và chọn xoá video gốc: bỏ các video đó khỏi danh sách, có Hoàn tác.</summary>
+    private void RemoveSources(IReadOnlyList<string> names) =>
+        RemoveMany([.. Items.Where(s => names.Contains(Path.GetFileName(s.Path), StringComparer.OrdinalIgnoreCase))]);
+
+    /// <summary>
+    /// Ghép các video đang đánh dấu (theo thứ tự trong danh sách) thành "Video ghép n", đặt ngay sau video đầu tiên và mở ra.
+    /// Chưa nén gì: mỗi video gốc được chép thành một file đoạn đi kèm, phần sửa (bản nháp) nối các đoạn đó; bấm Lưu video mới dựng file MP4.
+    /// </summary>
+    public void JoinTicked()
+    {
+        var sources = Items.Where(s => s.IsTicked && s.IsVideo).ToList();
+        if (sources.Count < 2) return;
+        if (sources.FirstOrDefault(s => VideoEditor.IsUnsavedJoin(s.VideoPath)) is { } unsaved)
+        {
+            Problem?.Invoke($"{unsaved.Name} là video ghép chưa lưu. Bấm Lưu video cho nó trước khi ghép tiếp");
+            return;
+        }
+        Shot? joined = null;
+        try
+        {
+            var pieces = new List<VideoPiece>();
+            var lengths = new List<TimeSpan>();
+            foreach (var source in sources)
+            {
+                using var reader = new Mp4Reader(source.VideoPath);
+                lengths.Add(reader.Length);
+            }
+            var poster = sources[0].LoadFull()?.Bitmap ?? throw new IOException($"Không đọc được ảnh đại diện của {sources[0].Name}");
+            var total = TimeSpan.FromTicks(lengths.Sum(l => l.Ticks));
+            // File MP4 tạm là bản chép video đầu, cho tới khi bấm Lưu video
+            joined = ShotStore.Add(_folder, poster, Clock(), new RecordedVideo(sources[0].VideoPath, poster, total));
+            for (var i = 0; i < sources.Count; i++)
+            {
+                var part = VideoEditor.PartName(i + 1);
+                File.Copy(sources[i].VideoPath, VideoEditor.SourceOf(joined.VideoPath, part));
+                pieces.Add(new VideoPiece(part, TimeSpan.Zero, lengths[i], sources[i].Name));
+            }
+            VideoEditor.SaveDraft(joined.VideoPath, new VideoEdit(pieces, [.. sources.Select(s => Path.GetFileName(s.Path))]));
+            joined.Title = NextJoinName();
+            joined.SaveEdit();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            if (joined is not null)
+            {
+                try { ShotStore.Delete(joined); } catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { }
+            }
+            Problem?.Invoke($"Không ghép được video: {ex.Message}");
+            return;
+        }
+        foreach (var shot in Items) shot.IsTicked = false;
+        Insert(Items.IndexOf(sources[0]) + 1, joined);
+        CountChanged();
+        SaveOrder();
+        Selected = joined;
+        Told?.Invoke($"Đã tạo \"{joined.Name}\" từ {sources.Count} video (chưa nén). Kéo đổi thứ tự, tách, xoá đoạn rồi bấm Lưu video");
+    }
+
+    /// <summary>"Video ghép n" với n chưa dùng trong danh sách.</summary>
+    private string NextJoinName()
+    {
+        var used = Items.Select(s => s.Title).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var n = 1;
+        while (used.Contains($"Video ghép {n}")) n++;
+        return $"Video ghép {n}";
+    }
+
+    /// <summary>Thêm các video mới (Lưu thành nhiều video) ngay sau <paramref name="after"/>, theo đúng thứ tự.</summary>
+    public void InsertVideos(Shot after, IReadOnlyList<RecordedVideo> videos)
+    {
+        var index = Items.IndexOf(after);
+        if (index < 0) index = Items.Count - 1;
+        var now = Clock();
+        foreach (var video in videos)
+        {
+            var shot = ShotStore.Add(_folder, video.FirstFrame, now, video);
+            now = shot.Taken.AddMilliseconds(1);
+            Insert(++index, shot);
+        }
+        CountChanged();
         SaveOrder();
     }
 
@@ -280,7 +416,8 @@ public sealed class ShotListViewModel : ObservableObject
     {
         var order = Items.ToList();
         // Ảnh đang chờ hoàn tác xoá vẫn còn trên đĩa, giữ chỗ của nó để hoàn tác xong mở lại vẫn đúng
-        if (_removed is { } removed) order.Insert(Math.Min(removed.Index, order.Count), removed.Shot);
+        if (_removed is { } removed)
+            foreach (var (shot, index) in removed) order.Insert(Math.Min(index, order.Count), shot);
         try
         {
             ShotStore.SaveOrder(_folder, order);
@@ -345,6 +482,8 @@ public sealed class ShotListViewModel : ObservableObject
         Raise(nameof(Note));
         Raise(nameof(AllTicked));
         Raise(nameof(WriteLabel));
+        Raise(nameof(CanJoin));
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
     }
 
     private void OnShotChanged(object? sender, PropertyChangedEventArgs e)

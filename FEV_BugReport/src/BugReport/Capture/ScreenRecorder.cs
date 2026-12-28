@@ -30,15 +30,19 @@ public sealed class ScreenRecorder
     private volatile bool _started;
 
     /// <param name="waitForStart">true: chờ gọi <see cref="Begin"/> mới quay; false: quay ngay.</param>
-    public ScreenRecorder(PixelRect area, TimeSpan limit, bool waitForStart = false)
+    /// <param name="settle">Quay ngay thì chờ một chút cho lớp phủ biến mất; quay nối phần sau thì không cần.</param>
+    public ScreenRecorder(PixelRect area, TimeSpan limit, bool waitForStart = false, bool settle = true)
     {
         _area = area;
         _limit = limit;
         // Quay ngay thì chờ lớp phủ biến mất; chờ bấm Bắt đầu thì lớp phủ đã biến mất từ trước
-        _settle = !waitForStart;
+        _settle = settle && !waitForStart;
         if (!waitForStart) Begin();
         Completion = Task.Factory.StartNew(Run, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
+
+    /// <summary>Dừng vì hết giới hạn thời gian, không phải vì người dùng bấm dừng hay huỷ.</summary>
+    public bool ReachedLimit { get; private set; }
 
     /// <summary>Đã bấm Bắt đầu (kể cả đang tạm dừng).</summary>
     public bool HasStarted => _started;
@@ -119,7 +123,11 @@ public sealed class ScreenRecorder
                     }
                     else if (!_clock.IsRunning) _clock.Start();
                     var now = _clock.Elapsed;
-                    if (now >= _limit) break;
+                    if (now >= _limit)
+                    {
+                        ReachedLimit = !_stop.IsSet;
+                        break;
+                    }
                     var grabbed = source.Grab();
                     if (first is null && grabbed) first = source.ToImage();
                     // Mốc thời gian là lúc chụp thật, nên máy chậm thì ít khung hình hơn chứ không sai tốc độ

@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup (bản 3) FEV_PdfUtility: Header/Footer, che số trang cũ</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:24px 28px 80px;font:14px/1.5 'Segoe UI','Yu Gothic UI',sans-serif;color:#20242B;background:#F7F8FA}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:19px;margin:34px 0 8px}h3{font-size:16px;margin:0 0 8px}p{margin:0 0 10px;max-width:1000px}
+.mut{color:#59626E}button,input,select{font:inherit;color:inherit}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.b{height:34px;padding:0 12px;display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid #C3C9D2;border-radius:8px;font-weight:600;cursor:pointer;white-space:nowrap}
+.b:hover{background:#F0F2F5}.b.p{background:#1F4E8C;border-color:#1F4E8C;color:#fff}.b.p:hover{background:#183F73}
+.b:disabled{background:#EDEFF2;color:#8A929C;border-color:#DCE0E6;cursor:default}
+.b.on{background:#E3EBF6;color:#1F4E8C;border-color:#1F4E8C}.b.sm{height:28px;padding:0 9px;font-size:12px}
+.i{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* ---- app ---- */
+.app{width:1260px;max-width:100%;margin-top:12px;background:#4A4D52;border:1px solid #2F3136;border-radius:10px;overflow:hidden;position:relative;display:flex;flex-direction:column;height:740px;user-select:none}
+.tb{background:#fff;display:flex;align-items:center;gap:2px;padding:6px 10px;border-bottom:1px solid #DCE0E6;flex-wrap:wrap}
+.tb .t{height:56px;min-width:58px;padding:2px 6px;border:1px solid transparent;border-radius:6px;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;position:relative}
+.tb .t:hover{background:#F0F2F5;border-color:#DCE0E6}.tb .t:disabled{color:#A9AFB8;cursor:default;background:none;border-color:transparent}
+.tb .t.open{background:#E3EBF6;border-color:#1F4E8C}
+.tb .t .i{width:22px;height:22px}.tb .sep{width:1px;height:42px;background:#DCE0E6;margin:0 5px}
+.tb .t .dd{font-size:9px;line-height:1;margin-top:-1px}
+#main{flex:1;display:flex;min-height:0}
+.grid{flex:1;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;padding:14px 10px}
+.pg{position:relative;padding:8px 8px 4px;border:2px solid transparent;border-radius:6px;cursor:pointer;color:#E6E9ED}
+.pg:hover{background:rgba(255,255,255,.07)}.pg.on{background:rgba(255,255,255,.22);border-color:#C9CED6}
+.pg.ghost{opacity:.3}
+.pv{display:flex;align-items:center;justify-content:center}.pv svg,.prev svg,.mini svg{filter:drop-shadow(0 1px 3px rgba(0,0,0,.45))}
+.cap{text-align:center;font-size:13px;margin-top:4px}
+.bd{text-align:center;font-size:11px;color:#C9CED6;min-height:16px}.bd .c{background:#F2C14E;color:#20242B;border-radius:4px;padding:0 5px;font-weight:700}
+.gap{width:14px;align-self:stretch;position:relative}
+.gap.hot::before{content:"";position:absolute;background:#FFD54F;border-radius:2px;left:5px;top:6px;bottom:6px;width:4px}
+.strip{width:190px;flex:none;overflow-y:auto;display:flex;flex-direction:column;align-items:center;padding:6px 0;background:#3E4146;border-right:1px solid #2F3136}
+.strip .gap{width:100%;height:10px;align-self:auto;flex:none}
+.strip .gap.hot::before{left:12px;right:12px;top:3px;bottom:auto;height:4px;width:auto}
+.big{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px;min-width:0}
+.bigv{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}.bigv svg{filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+.bigbar{display:flex;align-items:center;gap:8px;background:#fff;border-radius:8px;padding:4px 8px;font-size:13px}
+.tb .sp2{flex:1}
+.viewsw{display:inline-flex;border:1px solid #C3C9D2;border-radius:8px;overflow:hidden;height:34px}.viewsw button{border:0;border-right:1px solid #DCE0E6;background:#fff;padding:0 10px;cursor:pointer;font-weight:600;font-size:12px;display:flex;align-items:center;gap:5px}.viewsw button:last-child{border-right:0}.viewsw button.on{background:#1F4E8C;color:#fff}
+.goto{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;margin-left:10px}.goto input{width:56px;height:34px;border:1px solid #8F98A4;border-radius:8px;padding:0 6px;text-align:right}
+.empty{flex:1;margin:24px;border:3px dashed #8F98A4;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#E6E9ED;font-size:16px}
+.app.filedrag::after{content:"Thả file PDF vào đây để chèn (vạch vàng = vị trí chèn)";position:absolute;left:50%;top:80px;transform:translateX(-50%);background:#FFD54F;color:#20242B;font-weight:700;padding:6px 14px;border-radius:8px;pointer-events:none;z-index:5}
+.st{background:#2F3136;color:#C9CED6;font-size:12px;display:flex;align-items:center;gap:16px;padding:4px 12px;height:30px}.st .sp{flex:1}.st input{width:120px;vertical-align:middle}
+.menu{position:absolute;z-index:20;background:#fff;border:1px solid #C3C9D2;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.3);padding:4px;min-width:290px}
+.menu button{display:flex;width:100%;align-items:center;gap:8px;border:0;background:none;padding:7px 10px;border-radius:6px;cursor:pointer;text-align:left}.menu button:hover{background:#E9EFF8}.menu button:disabled{color:#A9AFB8;background:none;cursor:default}
+.menu .hd{font-size:12px;color:#59626E;padding:4px 10px}.menu hr{border:0;border-top:1px solid #DCE0E6;margin:4px 0}
+.toast{position:absolute;left:20px;bottom:42px;background:#20242B;color:#fff;border-radius:8px;padding:10px 16px;z-index:30;max-width:680px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.veil{position:absolute;inset:0;background:rgba(20,22,26,.55);display:flex;align-items:center;justify-content:center;z-index:25}
+.dlg{background:#fff;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.4);display:flex;flex-direction:column;max-height:97%}
+.dh{display:flex;align-items:center;padding:10px 16px;border-bottom:1px solid #DCE0E6}.dh b{flex:1;font-size:16px}
+.x{border:0;background:none;font-size:22px;cursor:pointer;width:32px;height:32px;border-radius:6px}.x:hover{background:#F0F2F5}
+.dbody{display:grid;grid-template-columns:1fr 340px;gap:14px;padding:12px 16px;min-height:0;overflow:auto}
+.dcanvas,.prev{background:#DDE1E7;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center}
+#rsvg{width:100%;height:430px;touch-action:none}
+.dopt label.h{display:block;font-weight:700;font-size:13px;margin:10px 0 4px}.dopt label.h:first-child{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.res{display:flex;gap:10px;align-items:center;background:#F1F3F6;border-radius:8px;padding:8px;font-size:13px}.mini{flex:none;width:110px;display:flex;justify-content:center}
+.warn2{color:#8A4B08;font-weight:600}
+.in{height:30px;border:1px solid #8F98A4;border-radius:6px;padding:0 8px;background:#fff;min-width:0}
+.in.f{border-color:#1F4E8C;box-shadow:0 0 0 2px #C9DAF2}
+.df{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid #DCE0E6}.df .sp{flex:1}
+.radio{display:flex;flex-direction:column;gap:2px;font-size:13px}.radio span{display:flex;gap:6px;align-items:center;cursor:pointer;padding:2px 0}
+.slots{display:grid;grid-template-columns:64px 1fr 1fr 1fr;gap:4px;align-items:center;font-size:12px}.slots .hd{color:#59626E;text-align:center;font-weight:600}
+.mrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;margin:3px 0}
+.note{background:#FFF8E1;border:1px solid #F2D27A;border-radius:6px;padding:6px 8px;font-size:12px;margin-top:6px}
+/* ---- doc ---- */
+.card{background:#fff;border:1px solid #DCE0E6;border-radius:10px;padding:14px 18px;max-width:1260px;margin-top:12px}
+table.t{border-collapse:collapse;width:100%;background:#fff;font-size:13px}table.t th,table.t td{text-align:left;padding:7px 9px;border-bottom:1px solid #DCE0E6;vertical-align:top}table.t th{background:#F1F3F6}
+kbd{background:#EDEFF2;border:1px solid #C3C9D2;border-radius:4px;padding:0 5px;font-size:12px}code{background:#EDEFF2;border-radius:4px;padding:0 4px}
+button:focus-visible,input:focus-visible{outline:2px solid #1F4E8C;outline-offset:1px}
+</style>
+</head>
+<body>
+<h1>FEV_PdfUtility — mockup bản 3</h1>
+<p class="mut">Thay đổi so với bản 2: bỏ <b>Đóng dấu</b>; <b>Số trang</b> đổi thành <b>Header / Footer</b> (số trang, ngày, chữ tự nhập, tên file; 6 vị trí; <b>che nội dung cũ</b> để đánh số lại); <b>Xuất</b> chỉ ra 1 file; <b>Lưu</b> mặc định thành file mới <code>…_編集.pdf</code>. Thêm <b>chế độ xem “Lưới” / “Dải”</b> và ô <b>Đến trang</b> (góc phải thanh công cụ).</p>
+<p class="mut">Thử nhanh: bấm <b>Header / Footer</b> → trang mẫu có số trang cũ ở góc dưới phải → bật <b>Che dải dưới</b> (ô Phải) → số cũ bị che, số mới hiện ở dưới giữa. Các thao tác khác như bản 2: <kbd>Ctrl</kbd>/<kbd>Shift</kbd>+bấm, kéo trang, kéo file PDF vào giữa 2 trang, nhấp đúp = Vùng in, <kbd>Del</kbd> <kbd>Ctrl+Z</kbd> <kbd>Ctrl+Y</kbd> <kbd>Ctrl+A</kbd> <kbd>Ctrl+S</kbd>.</p>
+
+<div class="app" id="app">
+  <div class="tb">
+    <button class="t" data-act="open" title="Mở file PDF (Ctrl+O) — hoặc kéo thả file vào cửa sổ"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>Mở</button>
+    <button class="t" data-act="save" title="Lưu thành file mới (Ctrl+S)"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg>Lưu</button>
+    <span class="sep"></span>
+    <button class="t" data-act="undo" id="bUndo" title="Hoàn tác (Ctrl+Z)"><svg class="i" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>Hoàn tác</button>
+    <button class="t" data-act="redo" id="bRedo" title="Làm lại (Ctrl+Y)"><svg class="i" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg>Làm lại</button>
+    <span class="sep"></span>
+    <button class="t" data-act="mnIns" title="Chèn file PDF / trang trắng"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M12 11v6M9 14h6"/></svg>Chèn<span class="dd">▼</span></button>
+    <button class="t need" data-act="remove" title="Xoá trang đang chọn (Del)"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>Xoá</button>
+    <button class="t need" data-act="extract" title="Xuất trang đang chọn ra 1 file PDF mới"><svg class="i" viewBox="0 0 24 24"><path d="M14 3h7v7M10 14L21 3M21 14v7H3V3h7"/></svg>Xuất</button>
+    <span class="sep"></span>
+    <button class="t" data-act="selall" title="Chọn tất cả (Ctrl+A)"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Chọn hết</button>
+    <button class="t need" data-act="rotL" title="Xoay trái 90°"><svg class="i" viewBox="0 0 24 24"><path d="M1 4v6h6"/><path d="M3.5 15a9 9 0 102.1-9.4L1 10"/></svg>Xoay trái</button>
+    <button class="t need" data-act="rotR" title="Xoay phải 90°"><svg class="i" viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M20.5 15a9 9 0 11-2.1-9.4L23 10"/></svg>Xoay phải</button>
+    <span class="sep"></span>
+    <button class="t need" data-act="region" title="Chọn vùng in (vd: nửa phải A3 → A4 dọc)"><svg class="i" viewBox="0 0 24 24"><path d="M6.1 1L6 16a2 2 0 002 2h15"/><path d="M1 6.1L16 6a2 2 0 012 2v15"/></svg>Vùng in</button>
+    <button class="t need" data-act="mnSize" title="Đổi khổ giấy (A3 ↔ A4), nội dung thu/phóng theo"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="16"/><path d="M15 9h6v12H9v-2"/></svg>Khổ giấy<span class="dd">▼</span></button>
+    <button class="t" data-act="hf" title="Header / Footer: số trang, ngày, chữ; che nội dung cũ"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20"/><path d="M4 6h16M4 18h16M9 20h6"/></svg>Header / Footer</button>
+    <span class="sp2"></span>
+    <div class="viewsw" title="Chế độ xem">
+      <button data-act="view" data-v="grid" id="vGrid" class="on"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Lưới</button>
+      <button data-act="view" data-v="strip" id="vStrip"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="5"/><rect x="3" y="10" width="5" height="5"/><rect x="3" y="17" width="5" height="4"/><rect x="11" y="3" width="10" height="18"/></svg>Dải</button>
+    </div>
+    <label class="goto" title="Nhập số trang rồi Enter để nhảy đến trang đó">Đến trang <input id="goto" type="number" min="1"> <span id="gotoN">/ 0</span></label>
+  </div>
+  <div id="main"></div>
+  <div class="st"><span id="stl"></span><span class="sp"></span><span>Cỡ trang thu nhỏ <input type="range" id="zoom" min="100" max="240" value="150"></span></div>
+  <div id="ov"></div>
+  <div id="menu"></div>
+  <div class="toast" id="toast" hidden></div>
+</div>
+<input type="file" id="fin" accept=".pdf,application/pdf" multiple hidden>
+
+<h2>1. Thanh công cụ</h2>
+<div class="card" style="padding:0;overflow:hidden"><table class="t">
+<tr><th style="width:150px">Nút</th><th>Chức năng</th></tr>
+<tr><td><b>Lưu</b></td><td>Mặc định lưu thành <b>file mới</b> <code>&lt;tên gốc&gt;_編集.pdf</code> cùng thư mục; có tuỳ chọn ghi đè (tự tạo <code>.bak</code>).</td></tr>
+<tr><td><b>Chèn ▼</b></td><td>File PDF vào <b>đầu</b> · vào <b>cuối</b> · <b>sau trang đang chọn</b> · <b>trang trắng sau trang đang chọn</b> (cùng khổ). Kéo thả file vào cửa sổ: chèn tại vạch vàng.</td></tr>
+<tr><td><b>Xoá</b></td><td>Xoá trang đang chọn (<kbd>Del</kbd>), hoàn tác được.</td></tr>
+<tr><td><b>Xuất</b></td><td>Lưu các trang đang chọn thành <b>1 file PDF</b> mới. Không có tuỳ chọn khác.</td></tr>
+<tr><td><b>Xoay trái / phải</b></td><td>Xoay 90° các trang đang chọn.</td></tr>
+<tr><td><b>Vùng in</b></td><td>Toàn trang / Nửa trái / Nửa phải / Nửa trên / Nửa dưới / kéo khung tự do + khổ giấy ra. Khi lưu, trang trong PDF được thay bằng trang mới.</td></tr>
+<tr><td><b>Khổ giấy ▼</b></td><td>A3 → A4 (71%), A4 → A3 (141%), hoặc chọn khổ cụ thể; về khổ gốc.</td></tr>
+<tr><td><b>Chế độ xem</b></td><td><b>Lưới</b>: nhiều trang cùng lúc, hợp để sắp xếp. <b>Dải</b>: dải trang dọc bên trái (cuộn nhanh, kéo thả sắp xếp được), bên phải xem lớn trang đang chọn; hợp với tài liệu nhiều trang. Phím <kbd>↑</kbd> <kbd>↓</kbd> <kbd>PgUp</kbd> <kbd>PgDn</kbd> <kbd>Home</kbd> <kbd>End</kbd> để chuyển trang.</td></tr>
+<tr><td><b>Đến trang</b></td><td>Nhập số trang rồi <kbd>Enter</kbd> → chọn và cuộn đến trang đó (cả 2 chế độ xem). Phím tắt <kbd>Ctrl+G</kbd>.</td></tr>
+<tr><td><b>Header / Footer</b></td><td>6 ô: trên trái / giữa / phải, dưới trái / giữa / phải. Mỗi ô nhập chữ tự do + mã: <code>{P}</code> số trang, <code>{N}</code> tổng trang, <code>{D}</code> ngày, <code>{F}</code> tên file. Cỡ chữ, số bắt đầu, bỏ trang bìa, định dạng ngày. <b>Che nội dung cũ</b>: dải trắng trên / dưới, chọn chiều cao (mm) và phần trái / giữa / phải.</td></tr>
+</table></div>
+<div class="card" style="border-left:4px solid #E0A100"><b>Lưu ý về “che”:</b> che = vẽ hình chữ nhật trắng đè lên. Chữ cũ <b>không bị xoá khỏi file</b>, chỉ bị che khi xem và in (vẫn có thể bị tìm thấy khi tìm kiếm / copy chữ trong PDF). Nếu cần xoá thật thì là tính năng khác (redact), để sau.</div>
+
+<h2>2. Để sau (không làm ở bản đầu)</h2>
+<div class="card">Đóng dấu · Tách A3 → 2 trang A4 · Ghép 2-up · Nén dung lượng · Mở từ chuột phải Explorer · Mật khẩu / metadata · Xuất trang ra ảnh · Chèn ảnh JPG/PNG · Xoá chữ thật (redact)</div>
+
+<h2>3. Kỹ thuật (đã chọn)</h2>
+<div class="card"><ul style="margin:0;padding-left:18px">
+<li>WPF .NET 10 giống <b>FEV_BugReport</b>. Thumbnail: <b>Windows.Data.Pdf</b>. Sửa và lưu: <b>PDFsharp</b> (MIT).</li>
+<li>Vùng in / đổi khổ / header-footer: tạo trang mới, đặt trang gốc vào dưới dạng Form XObject rồi vẽ dải che và chữ lên trên → nét vẽ vẫn là vector.</li>
+<li>Sẽ chỉ bắt đầu viết code sau khi anh xác nhận mockup này.</li>
+</ul></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const SZ={A4P:[210,297],A4L:[297,210],A3P:[297,420],A3L:[420,297]};
+const SZN={A4P:'A4 dọc',A4L:'A4 ngang',A3P:'A3 dọc',A3L:'A3 ngang'};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f0=v=>Math.round(v);
+let pages=[],seq=1,sel=new Set(),anchor=null,hist=[],fut=[],tsize=150,dragIds=null,insAt=0,openMode=false,D=null,HFD=null,tmr=0;
+const SLOTS=['tl','tc','tr','bl','bc','br'];
+let view='grid';
+/* trang đang xem: trang bấm sau cùng nếu còn được chọn, không thì trang chọn đầu tiên, không thì trang 1 */
+function curPage(){if(anchor&&sel.has(anchor)&&byId(anchor))return byId(anchor);return selPages()[0]||pages[0]}
+function goPage(i){
+  if(!pages.length)return;i=clamp(i,0,pages.length-1);const id=pages[i].id;sel=new Set([id]);anchor=id;render();
+  const el=document.querySelector(`.pg[data-id="${id}"]`);if(el)el.scrollIntoView({block:'nearest'});
+}
+const newHF=()=>({on:false,slots:{tl:'',tc:'',tr:'',bl:'',bc:'{P} / {N}',br:''},sz:10,start:1,skip:false,dfmt:'dot',date:'2026-12-28',
+  mask:{t:{on:false,h:12,l:true,c:true,r:true},b:{on:false,h:12,l:false,c:false,r:true}}});
+let HF=newHF();
+const mk=o=>Object.assign({id:seq++,rot:0,crop:null},o);
+const byId=id=>pages.find(p=>p.id===id);
+const selPages=()=>pages.filter(p=>sel.has(p.id));
+const lastSelIdx=()=>{let k=-1;pages.forEach((p,i)=>{if(sel.has(p.id))k=i});return k};
+
+function initDoc(){
+  const f1='20261225_CAD統合PJ_定例ミーティング7.pdf',f2='制御盤図面_A3.pdf';
+  pages=[1,2,3,4,5].map(n=>mk({src:f1,n,size:'A4L',kind:'slide'})).concat([1,2].map(n=>mk({src:f2,n,size:'A3L',kind:'dwg'})));
+}
+
+/* ---------- nội dung trang (mm, khổ gốc). Slide có sẵn số trang cũ ở góc dưới phải ---------- */
+function content(p){
+  const [W,H]=SZ[p.size];let s=`<rect width="${W}" height="${H}" fill="#fff"/>`;
+  if(p.kind==='slide'){
+    const old=`<text x="${W-12}" y="${H-7}" font-size="8" text-anchor="end" fill="${p.n===1||p.n===5?'#C9CED6':'#59626E'}">${p.n} / 5</text>`;
+    if(p.n===1||p.n===5)return s+`<rect width="${W}" height="${H}" fill="#1E2A6B"/><circle cx="${W-20}" cy="25" r="45" fill="#26347F"/><circle cx="${W-10}" cy="${H-5}" r="30" fill="#26347F"/>`+
+      (p.n===1?`<text x="30" y="${H/2}" fill="#fff" font-size="22" font-weight="700">定例ミーティング</text><rect x="30" y="${H/2+10}" width="40" height="2" fill="#fff"/>`
+              :`<text x="${W/2}" y="${H/2}" fill="#fff" font-size="22" font-weight="700" text-anchor="middle">2027年1月15日</text><text x="${W/2}" y="${H/2+20}" fill="#FF6B6B" font-size="9" text-anchor="middle">次回 定例ミーティング</text>`)+old;
+    s+=`<circle cx="22" cy="22" r="7" fill="#1E2A6B"/><text x="22" y="25.5" fill="#fff" font-size="9" font-weight="700" text-anchor="middle">${p.n-1}</text><text x="34" y="26" font-size="12" font-weight="700" fill="#20242B">${['','','作業担当と状況','今後の予定','懸案事項'][p.n]}</text>`;
+    for(let i=0;i<3;i++){const x=20+i*88;s+=`<rect x="${x}" y="45" width="80" height="130" fill="#fff" stroke="#C3C9D2"/><rect x="${x}" y="45" width="80" height="14" fill="#1E2A6B"/>`;
+      for(let j=0;j<3;j++)s+=`<rect x="${x+8}" y="${80+j*14}" width="${40+((i+j)%3)*10}" height="3" fill="#59626E"/>`}
+    return s+old;
+  }
+  if(p.kind==='dwg'){
+    s+=`<rect x="10" y="10" width="${W-20}" height="${H-20}" fill="none" stroke="#20242B" stroke-width="1.5"/><rect x="45" y="40" width="130" height="200" fill="#F1F3F6" stroke="#20242B" stroke-width="1.2"/>`;
+    for(let r=0;r<5;r++)for(let c=0;c<3;c++)s+=`<rect x="${58+c*38}" y="${55+r*34}" width="28" height="22" fill="#fff" stroke="#1F4E8C"/>`;
+    s+=`<text x="110" y="265" font-size="12" text-anchor="middle" font-weight="700">${p.n===1?'正面図':'内部配置図'}</text><text x="315" y="32" font-size="12" text-anchor="middle" font-weight="700">部品表</text>`;
+    for(let r=0;r<11;r++)s+=`<line x1="230" x2="400" y1="${40+r*16}" y2="${40+r*16}" stroke="#8F98A4" stroke-width=".6"/>`;
+    s+=`<line x1="260" x2="260" y1="40" y2="200" stroke="#8F98A4" stroke-width=".6"/><line x1="350" x2="350" y1="40" y2="200" stroke="#8F98A4" stroke-width=".6"/>`;
+    s+=`<rect x="290" y="240" width="120" height="47" fill="none" stroke="#20242B"/><text x="296" y="256" font-size="8">${esc(p.src)}</text><text x="296" y="272" font-size="8">図番 D-00${p.n}　${p.n}/2</text>`;
+    return s;
+  }
+  if(p.kind==='blank')return s;
+  const nm=p.src.length>30?p.src.slice(0,28)+'…':p.src;
+  return s+`<rect x="12" y="12" width="${W-24}" height="${H-24}" fill="#F7F8FA" stroke="#C3C9D2" stroke-dasharray="4 3"/><text x="${W/2}" y="${H/2+8}" font-size="11" text-anchor="middle" fill="#59626E">${esc(nm)}</text><text x="${W/2}" y="${H/2+28}" font-size="16" text-anchor="middle" font-weight="700" fill="#20242B">Trang ${p.n}</text>`;
+}
+function fmtDate(hf){const [y,m,d]=(hf.date||'2026-12-28').split('-');return hf.dfmt==='slash'?`${y}/${m}/${d}`:hf.dfmt==='jp'?`${y}年${+m}月${+d}日`:`${y}.${m}.${d}`}
+function hfText(tpl,idx,p,hf){
+  const n=idx+(hf.skip?0:1)+hf.start-1,N=pages.length-(hf.skip?1:0)+hf.start-1;
+  return tpl.replace(/\{P\}/g,n).replace(/\{N\}/g,N).replace(/\{D\}/g,fmtDate(hf)).replace(/\{F\}/g,p.src.replace(/\.pdf$/i,''));
+}
+/* trang hoàn chỉnh: vùng in + khổ ra → xoay → dải che + header/footer (vẽ trên trang kết quả) */
+function pageSvg(p,maxW,maxH,idx,hf,showMask){
+  hf=hf||HF;
+  const [W,H]=SZ[p.size];const c=p.crop||{x:0,y:0,w:W,h:H};
+  const [pw,ph]=p.crop&&p.crop.out?SZ[p.crop.out]:[c.w,c.h];
+  let ow=pw,oh=ph;if(p.rot%180){ow=ph;oh=pw}
+  const k=Math.min(maxW/ow,maxH/oh),s=Math.min(pw/c.w,ph/c.h),dx=(pw-c.w*s)/2,dy=(ph-c.h*s)/2;
+  let ov='';
+  if(hf.on&&idx!=null&&!(hf.skip&&idx===0)){
+    const boost=maxW<200,fs=Math.max(hf.sz*.353,boost?Math.max(ow,oh)/26:0),m=8;
+    for(const b of ['t','b']){const mm=hf.mask[b];if(!mm.on)continue;const y=b==='t'?0:oh-mm.h;
+      ['l','c','r'].forEach((q,j)=>{if(mm[q])ov+=`<rect x="${j*ow/3}" y="${y}" width="${ow/3+.3}" height="${mm.h}" fill="#fff"${showMask?' stroke="#C62828" stroke-dasharray="2 1.5" stroke-width=".5"':''}/>`})}
+    for(const sl of SLOTS){const tpl=hf.slots[sl];if(!tpl)continue;const tx=hfText(tpl,idx,p,hf);
+      const x=sl[1]==='l'?m:sl[1]==='c'?ow/2:ow-m,y=sl[0]==='t'?m+fs*.8:oh-m+fs*.1,an=sl[1]==='l'?'start':sl[1]==='c'?'middle':'end';
+      ov+=`<text x="${x}" y="${y}" font-size="${fs}" text-anchor="${an}" fill="#20242B">${esc(tx)}</text>`}
+  }
+  return `<svg width="${ow*k}" height="${oh*k}" viewBox="0 0 ${ow} ${oh}"><g transform="translate(${ow/2} ${oh/2}) rotate(${p.rot}) translate(${-pw/2} ${-ph/2})"><rect width="${pw}" height="${ph}" fill="#fff"/><svg x="${dx}" y="${dy}" width="${c.w*s}" height="${c.h*s}" viewBox="${c.x} ${c.y} ${c.w} ${c.h}">${content(p)}</svg></g>${ov}</svg>`;
+}
+const outSize=p=>p.crop&&p.crop.out?p.crop.out:null;
+function badge(p){
+  const o=outSize(p);let s;
+  if(p.crop&&p.crop.name!=='Toàn trang')s=`<span class="c">${esc(p.crop.name)}→${o?SZN[o]:'vùng'}</span>`;
+  else if(o&&o!==p.size)s=`<span class="c">${SZN[p.size].split(' ')[0]}→${SZN[o]}</span>`;
+  else s=SZN[p.size];
+  if(p.rot)s+=` ↻${p.rot}°`;return s;
+}
+
+/* ---------- render ---------- */
+const gapHtml=i=>`<div class="gap" data-gap="${i}"></div>`;
+const cardHtml=(p,i,t)=>`<div class="pg${sel.has(p.id)?' on':''}" draggable="true" data-id="${p.id}" style="width:${t+20}px"><div class="pv" style="height:${t}px">${pageSvg(p,t,t,i)}</div><div class="cap">${i+1}</div><div class="bd">${badge(p)}</div></div>`;
+function render(){
+  const main=$('#main');
+  if(!pages.length)main.innerHTML=`<div class="empty"><svg class="i" style="width:56px;height:56px" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M12 11v6M9 14l3 3 3-3"/></svg><div>Kéo thả file PDF vào đây</div><div style="color:#C9CED6">hoặc</div><button class="b p" data-act="open">Mở file PDF…</button></div>`;
+  else{
+    const old=$('#list'),top=old?old.scrollTop:0,same=old&&old.className===(view==='strip'?'strip':'grid');
+    const t=view==='strip'?120:tsize;let s=gapHtml(0);pages.forEach((p,i)=>{s+=cardHtml(p,i,t)+gapHtml(i+1)});
+    if(view==='strip'){const c=curPage(),ci=pages.indexOf(c);
+      main.innerHTML=`<div class="strip" id="list">${s}</div><div class="big"><div class="bigv">${pageSvg(c,960,540,ci)}</div>
+        <div class="bigbar"><button class="b sm" data-act="pvNav" data-v="-1" ${ci>0?'':'disabled'}>‹ Trước</button><b style="min-width:110px;text-align:center">Trang ${ci+1} / ${pages.length}</b><span class="mut">${badge(c).replace(/<[^>]+>/g,' ')}</span><button class="b sm" data-act="pvNav" data-v="1" ${ci<pages.length-1?'':'disabled'}>Sau ›</button></div></div>`}
+    else main.innerHTML=`<div class="grid" id="list">${s}</div>`;
+    if(same)$('#list').scrollTop=top;
+  }
+  $('#vGrid').classList.toggle('on',view==='grid');$('#vStrip').classList.toggle('on',view==='strip');
+  $('#zoom').parentElement.hidden=view==='strip';
+  $('#gotoN').textContent='/ '+pages.length;$('#goto').max=pages.length;
+  {const c=curPage();if(c&&document.activeElement!==$('#goto'))$('#goto').value=pages.indexOf(c)+1}
+  document.querySelectorAll('.tb .need').forEach(b=>b.disabled=!sel.size);
+  $('#bUndo').disabled=!hist.length;$('#bRedo').disabled=!fut.length;
+  $('#stl').textContent=`${sel.size} trang đang chọn · Tổng ${pages.length} trang`+(HF.on?' · có header/footer':'')+(hist.length?' · chưa lưu':'');
+}
+function toast(m){const t=$('#toast');t.innerHTML=m;t.hidden=false;clearTimeout(tmr);tmr=setTimeout(()=>t.hidden=true,4000)}
+const closeOv=()=>{D=HFD=null;$('#ov').innerHTML=''};
+
+/* ---------- lịch sử ---------- */
+const snap=()=>JSON.stringify({pages,HF});
+function save(){hist.push(snap());fut=[];if(hist.length>100)hist.shift()}
+function load(j){const o=JSON.parse(j);pages=o.pages;HF=o.HF;sel=new Set([...sel].filter(id=>byId(id)))}
+function undo(){if(!hist.length)return;fut.push(snap());load(hist.pop());render();toast('Đã hoàn tác')}
+function redo(){if(!fut.length)return;hist.push(snap());load(fut.pop());render();toast('Đã làm lại')}
+
+/* ---------- thao tác cơ bản ---------- */
+function rotate(d){save();selPages().forEach(p=>p.rot=(p.rot+d+360)%360);render()}
+function removeIds(ids){if(!ids.length)return;save();pages=pages.filter(p=>!ids.includes(p.id));ids.forEach(id=>sel.delete(id));render();toast(`Đã xoá ${ids.length} trang — <b>Ctrl+Z</b> để hoàn tác`)}
+function moveTo(ids,idx){
+  const moving=pages.filter(p=>ids.includes(p.id)),before=pages.slice(0,idx).filter(p=>!ids.includes(p.id)).length,rest=pages.filter(p=>!ids.includes(p.id));
+  rest.splice(before,0,...moving);if(rest.every((p,i)=>p===pages[i]))return render();
+  save();pages=rest;render();toast(`Đã chuyển ${moving.length} trang`);
+}
+function insertBlankAfterSel(){
+  const i=lastSelIdx();if(i<0)return;const ref=pages[i],size=outSize(ref)||ref.size;
+  save();const p=mk({src:'(trang trắng)',n:1,size,kind:'blank'});pages.splice(i+1,0,p);sel=new Set([p.id]);render();toast(`Đã chèn trang trắng ${SZN[size]} sau trang ${i+1}`);
+}
+function changeSize(v){
+  const sp=selPages();if(!sp.length)return;save();let msg='';
+  sp.forEach(p=>{const [W,H]=SZ[p.size];const base=p.crop||{x:0,y:0,w:W,h:H,name:'Toàn trang',out:null};
+    if(v==='orig'){p.crop=null;return}
+    let out=v;if(v==='A4'||v==='A3'){const cur=base.out||p.size;out=v+(SZ[cur][0]>SZ[cur][1]?'L':'P')}
+    p.crop=(base.name==='Toàn trang'&&out===p.size)?null:{...base,out};
+    if(!msg){const [oW,oH]=SZ[out];msg=`${SZN[out]} · tỉ lệ ${Math.round(Math.min(oW/base.w,oH/base.h)*100)}%`}});
+  render();toast(v==='orig'?`Đã trả ${sp.length} trang về khổ gốc (bỏ vùng in)`:`Đã đổi khổ ${sp.length} trang → ${msg}`);
+}
+
+/* ---------- file ---------- */
+async function probe(f){
+  try{const txt=new TextDecoder('latin1').decode(await f.arrayBuffer());
+    const m=txt.match(/\/Type\s*\/Page(?![a-zA-Z])/g);const n=Math.min(Math.max(m?m.length:1,1),300);
+    const b=txt.match(/\/MediaBox\s*\[\s*([\d.\-]+)\s+([\d.\-]+)\s+([\d.\-]+)\s+([\d.\-]+)/);let size='A4P';
+    if(b){const w=(b[3]-b[1])*25.4/72,h=(b[4]-b[2])*25.4/72;size=(Math.max(w,h)>380?'A3':'A4')+(w>h?'L':'P')}
+    return {n,size}}catch(e){return {n:1,size:'A4P'}}
+}
+async function addFiles(files,idx,replace){
+  const add=[];
+  for(const f of files)if(/\.pdf$/i.test(f.name)){const {n,size}=await probe(f);for(let i=1;i<=n;i++)add.push(mk({src:f.name,n:i,size,kind:'imp'}))}
+  if(!add.length){toast('Chỉ nhận file PDF.');return}
+  save();if(replace||!pages.length){pages=[];idx=0}
+  pages.splice(idx,0,...add);sel=new Set(add.map(p=>p.id));render();
+  toast(`${replace?'Đã mở':'Đã chèn'} ${add.length} trang`+(replace?'':idx===0?' vào đầu':idx>=pages.length-add.length?' vào cuối':` sau trang ${idx}`)+' <span style="opacity:.7">(mockup chỉ đọc số trang và khổ giấy)</span>');
+}
+$('#fin').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)addFiles(fs,insAt,openMode)});
+
+/* ---------- menu thả xuống ---------- */
+function showMenu(btn,html){
+  if(btn.classList.contains('open')){closeMenu();return}closeMenu();btn.classList.add('open');
+  const a=$('#app').getBoundingClientRect(),r=btn.getBoundingClientRect();
+  $('#menu').innerHTML=`<div class="menu" style="left:${Math.min(r.left-a.left,a.width-300)}px;top:${r.bottom-a.top+2}px">${html}</div>`;
+}
+function closeMenu(){$('#menu').innerHTML='';document.querySelectorAll('.tb .t.open').forEach(b=>b.classList.remove('open'))}
+function insMenu(){
+  const i=lastSelIdx(),ref=i>=0?pages[i]:null;
+  return `<div class="hd">Chèn file PDF</div>
+  <button data-act="iTop">⤒ Vào đầu tài liệu</button>
+  <button data-act="iEnd">⤓ Vào cuối tài liệu</button>
+  <button data-act="iAfter" ${ref?'':'disabled'}>↳ Sau trang đang chọn${ref?` (trang ${i+1})`:''}</button>
+  <hr><div class="hd">Trang trắng</div>
+  <button data-act="iBlank" ${ref?'':'disabled'}>⬜ Sau trang đang chọn${ref?` (${SZN[outSize(ref)||ref.size]})`:''}</button>
+  <hr><div class="hd" style="font-size:11px">Hoặc kéo thả file PDF vào giữa 2 trang</div>`;
+}
+function sizeMenu(){
+  const p=selPages()[0],[W,H]=SZ[p.size],cur=outSize(p)||p.size,land=SZ[cur][0]>SZ[cur][1];
+  const pct=o=>{const b=p.crop||{w:W,h:H},[oW,oH]=SZ[o];return Math.round(Math.min(oW/b.w,oH/b.h)*100)+'%'};
+  return `<div class="hd">Khổ hiện tại: ${SZN[cur]}${sel.size>1?` · ${sel.size} trang`:''}</div>
+  <button data-act="sz" data-v="A4">→ <b>A4</b> (giữ hướng) <span class="mut" style="margin-left:auto">${pct('A4'+(land?'L':'P'))}</span></button>
+  <button data-act="sz" data-v="A3">→ <b>A3</b> (giữ hướng) <span class="mut" style="margin-left:auto">${pct('A3'+(land?'L':'P'))}</span></button>
+  <hr>${['A4P','A4L','A3P','A3L'].map(o=>`<button data-act="sz" data-v="${o}">${o===cur?'✓':'&nbsp;&nbsp;'} ${SZN[o]} <span class="mut" style="margin-left:auto">${pct(o)}</span></button>`).join('')}
+  <hr><button data-act="sz" data-v="orig">↺ Về khổ gốc (bỏ vùng in)</button>`;
+}
+
+/* ---------- hộp thoại Vùng in ---------- */
+function presetRect(size,v){const [W,H]=SZ[size];return ({full:{x:0,y:0,w:W,h:H,name:'Toàn trang'},left:{x:0,y:0,w:W/2,h:H,name:'Nửa trái'},right:{x:W/2,y:0,w:W/2,h:H,name:'Nửa phải'},top:{x:0,y:0,w:W,h:H/2,name:'Nửa trên'},bottom:{x:0,y:H/2,w:W,h:H/2,name:'Nửa dưới'}})[v]}
+const defOut=(size,r,v)=>v==='full'?null:r.w<=r.h?'A4P':'A4L';
+const presetList=size=>SZ[size][0]>=SZ[size][1]?['full','left','right']:['full','top','bottom'];
+function openRegion(){
+  const sp=selPages();if(!sp.length)return;const p=sp[0],[W,H]=SZ[p.size];const c=p.crop||{x:0,y:0,w:W,h:H,name:'Toàn trang',out:null};
+  D={pid:p.id,W,H,r:{x:c.x,y:c.y,w:c.w,h:c.h},name:c.name,out:c.out||'keep',scope:sp.length>1?'sel':'this',n:sp.length,drag:null};drawDlg();
+}
+function drawDlg(){
+  const p=byId(D.pid),{W,H}=D,i=pages.indexOf(p),hs=Math.max(W,H)/30;
+  $('#ov').innerHTML=`<div class="veil"><div class="dlg" style="width:1080px">
+  <div class="dh"><b>Vùng in — Trang ${i+1} (khổ gốc ${SZN[p.size]})</b><button class="x" data-act="close">×</button></div>
+  <div class="dbody"><div class="dcanvas">
+    <svg id="rsvg" viewBox="-4 -4 ${W+8} ${H+8}">${content(p)}
+      <line x1="${W/2}" x2="${W/2}" y1="0" y2="${H}" stroke="#1F6FEB" stroke-dasharray="3 3" stroke-width=".6" opacity=".6"/><line y1="${H/2}" y2="${H/2}" x1="0" x2="${W}" stroke="#1F6FEB" stroke-dasharray="3 3" stroke-width=".6" opacity=".6"/>
+      <path id="rmask" fill="rgba(20,22,26,.5)" fill-rule="evenodd"/>
+      <rect id="rbox" data-h="move" fill="transparent" stroke="#1F6FEB" stroke-width="2.5" vector-effect="non-scaling-stroke" style="cursor:move"/>
+      <rect id="rh" data-h="rs" width="${hs}" height="${hs}" fill="#1F6FEB" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke" style="cursor:nwse-resize"/>
+      <text id="rlab" font-size="${W/42}" fill="#fff" font-weight="700" style="paint-order:stroke;stroke:#1F6FEB;stroke-width:3px;pointer-events:none"></text>
+    </svg>
+    <div class="mut">Kéo khung xanh để di chuyển · kéo ô ◢ ở góc để đổi cỡ (khoá tỉ lệ theo khổ giấy ra) · tự bắt dính vào đường giữa trang.</div>
+  </div><div class="dopt">
+    <label class="h">Vùng có sẵn</label><div class="chips">${presetList(p.size).map(v=>`<button class="b sm" data-act="dpre" data-v="${v}">${presetRect(p.size,v).name}</button>`).join('')}<button class="b sm" data-act="dpre" data-v="custom" disabled>Tự chọn</button></div>
+    <label class="h">Khổ giấy ra</label><div class="chips">${['A4P','A4L','A3P','A3L','keep'].map(o=>`<button class="b sm${D.out===o?' on':''}" data-act="dout" data-v="${o}">${o==='keep'?'Giữ kích thước vùng':SZN[o]}</button>`).join('')}</div>
+    <label class="h">Kết quả</label><div class="res" id="dres"></div>
+    <label class="h">Áp dụng cho</label><div class="radio">
+      ${[['this','Chỉ trang này'],['sel',`Các trang đang chọn (${D.n})`],['same',`Tất cả trang ${SZN[p.size]} (${pages.filter(q=>q.size===p.size).length})`]].map(([v,t])=>`<span data-act="dscope" data-v="${v}"><input type="radio" name="sc" ${D.scope===v?'checked':''}> ${t}</span>`).join('')}
+    </div>
+  </div></div>
+  <div class="df"><span class="sp"></span><button class="b" data-act="dnone">Bỏ vùng in</button><button class="b" data-act="close">Huỷ</button><button class="b p" data-act="dok">Áp dụng</button></div></div></div>`;
+  updateRect();
+}
+function updateRect(){
+  const {x,y,w,h}=D.r,{W,H}=D,hs=Math.max(W,H)/30,p=byId(D.pid);
+  $('#rmask').setAttribute('d',`M-4 -4H${W+4}V${H+4}H-4Z M${x} ${y}h${w}v${h}h${-w}Z`);
+  const b=$('#rbox');b.setAttribute('x',x);b.setAttribute('y',y);b.setAttribute('width',w);b.setAttribute('height',h);
+  const hd=$('#rh');hd.setAttribute('x',x+w-hs/2);hd.setAttribute('y',y+h-hs/2);
+  const l=$('#rlab');l.setAttribute('x',x+6);l.setAttribute('y',y+W/30);l.textContent=`${D.name} · ${f0(w)}×${f0(h)} mm`;
+  document.querySelectorAll('[data-act="dpre"]').forEach(bt=>bt.classList.toggle('on',bt.dataset.v==='custom'?D.name==='Tự chọn':presetRect(p.size,bt.dataset.v).name===D.name));
+  const out=D.out==='keep'?null:D.out;let t=`Vùng chọn: <b>${f0(w)} × ${f0(h)} mm</b>`;
+  if(out){const [oW,oH]=SZ[out],s=Math.min(oW/w,oH/h),mis=Math.abs((oW/oH)/(w/h)-1)>0.02;
+    t+=`<br>Trang mới: <b>${SZN[out]}</b> · tỉ lệ <b>${Math.round(s*100)}%</b>`+(mis?`<br><span class="warn2">Tỉ lệ vùng khác khổ giấy → có lề trắng</span>`:'')}
+  else t+=`<br>Trang mới: <b>giữ kích thước vùng</b>`;
+  $('#dres').innerHTML=`<div class="mini">${pageSvg({...p,rot:0,crop:{...D.r,out}},110,110,null)}</div><div>${t}</div>`;
+}
+function matchName(){const p=byId(D.pid);for(const v of presetList(p.size)){const r=presetRect(p.size,v);if(['x','y','w','h'].every(k=>Math.abs(r[k]-D.r[k])<.5))return r.name}return 'Tự chọn'}
+function svgPt(e){const s=$('#rsvg'),pt=s.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(s.getScreenCTM().inverse())}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const snapTo=(v,cs)=>{for(const c of cs)if(Math.abs(v-c)<7)return c;return v};
+$('#ov').addEventListener('pointerdown',e=>{const t=e.target.dataset&&e.target.dataset.h;if(!t||!D)return;const pt=svgPt(e);D.drag={t,sx:pt.x,sy:pt.y,r0:{...D.r}};$('#rsvg').setPointerCapture(e.pointerId);e.preventDefault()});
+$('#ov').addEventListener('pointermove',e=>{
+  if(!D||!D.drag)return;const pt=svgPt(e),{t,sx,sy,r0}=D.drag,{W,H}=D,dx=pt.x-sx,dy=pt.y-sy;
+  if(t==='move')D.r={...r0,x:snapTo(clamp(r0.x+dx,0,W-r0.w),[0,W/2,W-r0.w,W/2-r0.w]),y:snapTo(clamp(r0.y+dy,0,H-r0.h),[0,H/2,H-r0.h,H/2-r0.h])};
+  else{const lock=D.out!=='keep',ar=lock?SZ[D.out][0]/SZ[D.out][1]:0;
+    let w=Math.max(20,r0.w+dx),h=lock?w/ar:Math.max(20,r0.h+dy);
+    w=snapTo(r0.x+w,[W/2,W])-r0.x;if(lock)h=w/ar;else h=snapTo(r0.y+h,[H/2,H])-r0.y;
+    if(r0.x+w>W){w=W-r0.x;if(lock)h=w/ar}if(r0.y+h>H){h=H-r0.y;if(lock)w=h*ar}
+    D.r={x:r0.x,y:r0.y,w,h}}
+  D.name=matchName();updateRect();
+});
+$('#ov').addEventListener('pointerup',()=>{if(D)D.drag=null});
+function regionAct(a,el){
+  const p=byId(D.pid);
+  if(a==='dpre'){const r=presetRect(p.size,el.dataset.v);D.r={x:r.x,y:r.y,w:r.w,h:r.h};D.name=r.name;D.out=defOut(p.size,r,el.dataset.v)||'keep';drawDlg();return}
+  if(a==='dout'){D.out=el.dataset.v;
+    if(D.out!=='keep'&&D.name==='Tự chọn'){const [oW,oH]=SZ[D.out],ar=oW/oH;let {x,y,w,h}=D.r;const cx=x+w/2,cy=y+h/2;h=w/ar;if(h>D.H){h=D.H;w=h*ar}if(w>D.W){w=D.W;h=w/ar}
+      D.r={x:clamp(cx-w/2,0,D.W-w),y:clamp(cy-h/2,0,D.H-h),w,h};D.name=matchName()}
+    drawDlg();return}
+  if(a==='dscope'){D.scope=el.dataset.v;drawDlg();return}
+  const ts=D.scope==='this'?[p]:D.scope==='sel'?selPages().filter(q=>q.size===p.size):pages.filter(q=>q.size===p.size);
+  save();
+  if(a==='dnone'){ts.forEach(q=>q.crop=null);toast(`Đã bỏ vùng in của ${ts.length} trang`)}
+  if(a==='dok'){const out=D.out==='keep'?null:D.out;ts.forEach(q=>q.crop=(D.name==='Toàn trang'&&!out)?null:{...D.r,name:D.name,out});toast(`Đã đặt vùng in “${D.name}”${out?' → '+SZN[out]:''} cho ${ts.length} trang`)}
+  closeOv();render();
+}
+
+/* ---------- hộp thoại Header / Footer ---------- */
+const SLN={t:'Trên',b:'Dưới'};
+function openHF(){HFD=JSON.parse(JSON.stringify(HF));HFD.on=true;HFD.focus='bc';HFD.pv=Math.min(1,pages.length-1);drawHF()}
+function drawHF(){
+  const d=HFD,mrow=b=>{const m=d.mask[b];return `<div class="mrow"><span data-act="hfMask" data-v="${b}" style="cursor:pointer;display:flex;gap:6px;align-items:center;width:110px"><input type="checkbox" ${m.on?'checked':''}> Che dải ${SLN[b].toLowerCase()}</span>
+    cao <input class="in" type="number" min="3" max="60" data-mh="${b}" value="${m.h}" style="width:58px" ${m.on?'':'disabled'}> mm
+    ${['l','c','r'].map(q=>`<button class="b sm${m[q]?' on':''}" data-act="hfMq" data-v="${b}${q}" ${m.on?'':'disabled'}>${{l:'Trái',c:'Giữa',r:'Phải'}[q]}</button>`).join('')}</div>`};
+  $('#ov').innerHTML=`<div class="veil"><div class="dlg" style="width:1180px"><div class="dh"><b>Header / Footer (cả tài liệu)</b><button class="x" data-act="close">×</button></div>
+  <div class="dbody" style="grid-template-columns:1fr 520px"><div class="prev"><div id="hfprev"></div>
+    <div class="row"><button class="b sm" data-act="hfPv" data-v="-1">‹</button><span id="hfpvl" style="min-width:110px;text-align:center"></span><button class="b sm" data-act="hfPv" data-v="1">›</button></div>
+    <div class="mut" style="font-size:12px">Đường đỏ chấm = vùng che (chỉ hiện khi xem trước)</div></div>
+  <div class="dopt">
+    <label class="h">Nội dung 6 vị trí <span class="mut" style="font-weight:400">— bấm vào ô rồi chọn mã bên dưới</span></label>
+    <div class="slots"><span></span><span class="hd">Trái</span><span class="hd">Giữa</span><span class="hd">Phải</span>
+      ${['t','b'].map(r=>`<span class="hd" style="text-align:left">${r==='t'?'Header':'Footer'}</span>`+['l','c','r'].map(c=>`<input class="in${d.focus===r+c?' f':''}" data-slot="${r+c}" value="${esc(d.slots[r+c])}" placeholder="(trống)">`).join('')).join('')}
+    </div>
+    <div class="chips" style="margin-top:6px"><span class="mut" style="font-size:12px;align-self:center">Chèn mã:</span>
+      ${[['{P}','Số trang'],['{N}','Tổng trang'],['{D}','Ngày'],['{F}','Tên file']].map(([t,n])=>`<button class="b sm" data-act="hfTok" data-v="${t}">${n} <code>${t}</code></button>`).join('')}</div>
+    <div class="chips" style="margin-top:5px"><span class="mut" style="font-size:12px;align-self:center">Mẫu nhanh:</span>
+      ${['{P}','P.{P}','{P} / {N}','- {P} -','{D}','{F}'].map(t=>`<button class="b sm" data-act="hfTpl" data-v="${t}">${t}</button>`).join('')}<button class="b sm" data-act="hfTpl" data-v="">Xoá ô</button></div>
+    <label class="h">Cỡ chữ</label><div class="chips">${[8,9,10,12,14].map(v=>`<button class="b sm${d.sz===v?' on':''}" data-act="hfSz" data-v="${v}">${v} pt</button>`).join('')}</div>
+    <div class="row" style="margin-top:8px;font-size:13px"><b>Số bắt đầu</b><input class="in" type="number" min="1" id="hfStart" value="${d.start}" style="width:64px">
+      <span data-act="hfSkip" style="cursor:pointer;display:flex;gap:6px;align-items:center;margin-left:10px"><input type="checkbox" ${d.skip?'checked':''}> Bỏ trang 1 (bìa): không in, không đếm</span></div>
+    <div class="row" style="margin-top:6px;font-size:13px"><b>Ngày</b><input class="in" type="date" id="hfDate" value="${d.date}" style="width:140px">
+      ${[['dot','2026.12.28'],['slash','2026/12/28'],['jp','2026年12月28日']].map(([v,t])=>`<button class="b sm${d.dfmt===v?' on':''}" data-act="hfDf" data-v="${v}">${t}</button>`).join('')}</div>
+    <label class="h">Che nội dung cũ (để đánh số lại)</label>
+    ${mrow('t')}${mrow('b')}
+    <div class="note">Che = dải trắng vẽ đè. Chữ cũ vẫn còn trong file (bị che khi xem / in). Header/Footer mới được vẽ lên trên dải che.</div>
+  </div></div>
+  <div class="df"><span class="sp"></span><button class="b" data-act="hfNone" ${HF.on?'':'disabled'}>Bỏ header/footer</button><button class="b" data-act="close">Huỷ</button><button class="b p" data-act="hfOk">Áp dụng</button></div></div></div>`;
+  hfPrev();
+}
+function hfPrev(){const i=HFD.pv,p=pages[i];$('#hfprev').innerHTML=pageSvg(p,600,460,i,HFD,true);$('#hfpvl').textContent=`Trang ${i+1} / ${pages.length}`}
+function hfFocusInput(){return document.querySelector(`[data-slot="${HFD.focus}"]`)}
+
+/* ---------- hộp thoại Xuất (1 file) ---------- */
+function openExtract(){
+  const sp=selPages(),list=sp.map(p=>pages.indexOf(p)+1),base=pages[0].src.replace(/\.pdf$/i,'');
+  $('#ov').innerHTML=`<div class="veil"><div class="dlg" style="width:540px"><div class="dh"><b>Xuất ${sp.length} trang đang chọn</b><button class="x" data-act="close">×</button></div>
+  <div style="padding:14px 16px"><p class="mut">Trang ${list.join(', ')} → 1 file PDF mới. Vùng in, khổ giấy, xoay, header/footer được giữ như trên màn hình. File đang sửa không thay đổi.</p>
+  <label style="font-weight:700;font-size:13px;display:block">Tên file</label><input class="in" style="width:100%;height:34px" value="${esc(base)}_抜粋.pdf"></div>
+  <div class="df"><span class="sp"></span><button class="b" data-act="close">Huỷ</button><button class="b p" data-act="exOk">Xuất</button></div></div></div>`;
+}
+
+/* ---------- Lưu ---------- */
+function showSave(){
+  if(!pages.length)return;const base=pages[0].src.replace(/\.pdf$/i,''),c=k=>pages.filter(k).length;
+  $('#ov').innerHTML=`<div class="veil"><div class="dlg" style="width:560px"><div class="dh"><b>Lưu file PDF</b><button class="x" data-act="close">×</button></div>
+  <div style="padding:14px 16px"><label style="font-weight:700;font-size:13px">Tên file</label><input class="in" style="width:100%;height:34px;margin:4px 0 10px" value="${esc(base)}_編集.pdf">
+  <div class="radio"><span><input type="radio" name="sv" checked> Lưu thành file mới (cùng thư mục với file gốc)</span><span><input type="radio" name="sv"> Ghi đè file gốc (tự tạo bản sao <code>.bak</code>)</span></div>
+  <p class="mut" style="margin-top:10px">${pages.length} trang · ${c(p=>p.crop)} trang đổi vùng in / khổ · ${c(p=>p.rot)} trang xoay · header/footer: ${HF.on?'có':'không'}</p></div>
+  <div class="df"><span class="sp"></span><button class="b" data-act="close">Huỷ</button><button class="b p" data-act="saveOk">Lưu</button></div></div></div>`;
+}
+
+/* ---------- sự kiện ---------- */
+const app=$('#app');
+app.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]');
+  if($('#menu').innerHTML&&!e.target.closest('.menu')&&!(a&&a.classList.contains('open')))closeMenu();
+  if(a){const n=a.dataset.act,v=a.dataset.v;
+    if(D&&/^d(pre|out|scope|none|ok)$/.test(n)){regionAct(n,a);return}
+    switch(n){
+      case 'close':closeOv();break;
+      case 'open':openMode=true;insAt=0;$('#fin').click();break;
+      case 'save':showSave();break;
+      case 'saveOk':closeOv();hist=[];fut=[];render();toast('(Mockup) Đã lưu thành file mới.');break;
+      case 'undo':undo();break;case 'redo':redo();break;
+      case 'selall':sel=new Set(pages.map(p=>p.id));render();break;
+      case 'rotL':rotate(-90);break;case 'rotR':rotate(90);break;
+      case 'remove':removeIds([...sel]);break;
+      case 'mnIns':showMenu(a,insMenu());break;
+      case 'iTop':closeMenu();openMode=false;insAt=0;$('#fin').click();break;
+      case 'iEnd':closeMenu();openMode=false;insAt=pages.length;$('#fin').click();break;
+      case 'iAfter':closeMenu();openMode=false;insAt=lastSelIdx()+1;$('#fin').click();break;
+      case 'iBlank':closeMenu();insertBlankAfterSel();break;
+      case 'mnSize':showMenu(a,sizeMenu());break;
+      case 'sz':closeMenu();changeSize(v);break;
+      case 'region':openRegion();break;
+      case 'extract':openExtract();break;
+      case 'exOk':closeOv();toast(`(Mockup) Đã xuất ${sel.size} trang thành 1 file PDF.`);break;
+      case 'hf':openHF();break;
+      case 'view':view=v;render();{const c=curPage(),el=c&&document.querySelector(`.pg[data-id="${c.id}"]`);if(el)el.scrollIntoView({block:'nearest'})}break;
+      case 'pvNav':goPage(pages.indexOf(curPage())+ +v);break;
+      case 'hfTok':{const inp=hfFocusInput();HFD.slots[HFD.focus]+=(HFD.slots[HFD.focus]&&!/\s$/.test(HFD.slots[HFD.focus])?' ':'')+v;inp.value=HFD.slots[HFD.focus];inp.focus();hfPrev();break}
+      case 'hfTpl':{const inp=hfFocusInput();HFD.slots[HFD.focus]=v;inp.value=v;inp.focus();hfPrev();break}
+      case 'hfSz':HFD.sz=+v;drawHF();break;
+      case 'hfDf':HFD.dfmt=v;drawHF();break;
+      case 'hfSkip':HFD.skip=!HFD.skip;drawHF();break;
+      case 'hfMask':HFD.mask[v].on=!HFD.mask[v].on;drawHF();break;
+      case 'hfMq':HFD.mask[v[0]][v[1]]=!HFD.mask[v[0]][v[1]];drawHF();break;
+      case 'hfPv':HFD.pv=(HFD.pv+ +v+pages.length)%pages.length;hfPrev();break;
+      case 'hfOk':{save();const {focus,pv,...h}=HFD;HF={...h,on:true};closeOv();render();toast('Đã áp dụng header/footer cho cả tài liệu');break}
+      case 'hfNone':save();HF={...HF,on:false};closeOv();render();toast('Đã bỏ header/footer');break;
+    }return}
+  const c=e.target.closest('.pg');
+  if(c){const id=+c.dataset.id;
+    if(e.ctrlKey){sel.has(id)?sel.delete(id):sel.add(id);anchor=id}
+    else if(e.shiftKey&&anchor&&byId(anchor)){const a1=pages.findIndex(p=>p.id===anchor),b1=pages.findIndex(p=>p.id===id);sel=new Set(pages.slice(Math.min(a1,b1),Math.max(a1,b1)+1).map(p=>p.id))}
+    else{sel=new Set([id]);anchor=id}
+    render();return}
+  if(e.target.closest('#list')){sel.clear();render()}
+});
+$('#ov').addEventListener('focusin',e=>{const s=e.target.dataset&&e.target.dataset.slot;if(s&&HFD){HFD.focus=s;document.querySelectorAll('[data-slot]').forEach(x=>x.classList.toggle('f',x===e.target))}});
+$('#ov').addEventListener('input',e=>{
+  if(!HFD)return;const t=e.target;
+  if(t.dataset.slot){HFD.slots[t.dataset.slot]=t.value;hfPrev()}
+  else if(t.dataset.mh){HFD.mask[t.dataset.mh].h=clamp(+t.value||3,3,60);hfPrev()}
+  else if(t.id==='hfStart'){HFD.start=Math.max(1,+t.value||1);hfPrev()}
+  else if(t.id==='hfDate'){HFD.date=t.value||'2026-12-28';hfPrev()}
+});
+app.addEventListener('dblclick',e=>{const c=e.target.closest('.pg');if(c){sel=new Set([+c.dataset.id]);render();openRegion()}});
+/* kéo thả */
+const clearMarks=()=>document.querySelectorAll('.gap.hot').forEach(g=>g.classList.remove('hot'));
+function dropIdx(e){
+  const g=e.target.closest('.gap');if(g)return +g.dataset.gap;
+  const c=e.target.closest('.pg');if(c){const r=c.getBoundingClientRect(),after=view==='strip'?e.clientY>r.top+r.height/2:e.clientX>r.left+r.width/2;return pages.findIndex(p=>p.id===+c.dataset.id)+(after?1:0)}
+  return pages.length;
+}
+app.addEventListener('dragstart',e=>{const c=e.target.closest('.pg');if(!c)return;const id=+c.dataset.id;if(!sel.has(id))sel=new Set([id]);
+  dragIds=pages.filter(p=>sel.has(p.id)).map(p=>p.id);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','fev-page');
+  setTimeout(()=>document.querySelectorAll('.pg').forEach(x=>{if(dragIds&&dragIds.includes(+x.dataset.id))x.classList.add('ghost')}))});
+app.addEventListener('dragover',e=>{
+  const files=e.dataTransfer.types.includes('Files');if(!dragIds&&!files)return;e.preventDefault();
+  clearMarks();const g=document.querySelector(`.gap[data-gap="${dropIdx(e)}"]`);if(g)g.classList.add('hot');
+  app.classList.toggle('filedrag',files&&!dragIds);
+});
+app.addEventListener('dragleave',e=>{if(!app.contains(e.relatedTarget)){clearMarks();app.classList.remove('filedrag')}});
+app.addEventListener('drop',e=>{e.preventDefault();const idx=dropIdx(e);clearMarks();app.classList.remove('filedrag');
+  if(dragIds){const ids=dragIds;dragIds=null;moveTo(ids,idx);return}
+  if(e.dataTransfer.files.length)addFiles([...e.dataTransfer.files],idx,false)});
+app.addEventListener('dragend',()=>{if(dragIds){dragIds=null;clearMarks();render()}});
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>e.preventDefault());
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeMenu();closeOv();return}
+  if(e.target.tagName==='INPUT'&&!['radio','checkbox','range'].includes(e.target.type))return;
+  if($('#ov').innerHTML)return;
+  const k=e.key.toLowerCase();
+  if(e.key==='Delete'&&sel.size){removeIds([...sel]);e.preventDefault()}
+  else if(e.ctrlKey&&k==='z'&&!e.shiftKey){undo();e.preventDefault()}
+  else if(e.ctrlKey&&(k==='y'||(k==='z'&&e.shiftKey))){redo();e.preventDefault()}
+  else if(e.ctrlKey&&k==='a'){sel=new Set(pages.map(p=>p.id));render();e.preventDefault()}
+  else if(e.ctrlKey&&k==='s'){showSave();e.preventDefault()}
+  else if(e.ctrlKey&&k==='g'){$('#goto').focus();$('#goto').select();e.preventDefault()}
+  else if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End'].includes(e.key)&&pages.length&&!e.ctrlKey){
+    const i=pages.indexOf(curPage()),d={ArrowUp:-1,ArrowLeft:-1,PageUp:-1,ArrowDown:1,ArrowRight:1,PageDown:1}[e.key];
+    goPage(e.key==='Home'?0:e.key==='End'?pages.length-1:i+d);e.preventDefault()}
+});
+/* ô Đến trang: Enter để nhảy */
+$('#goto').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){const n=parseInt(e.target.value,10);
+    if(!n||n<1||n>pages.length){toast(`Nhập số trang từ 1 đến ${pages.length}`);return}
+    e.target.blur();goPage(n-1)}   // bỏ focus để phím ↑↓ chuyển trang tiếp
+  else if(e.key==='Escape')e.target.blur();
+});
+$('#goto').addEventListener('focus',e=>e.target.select());
+$('#zoom').addEventListener('input',e=>{tsize=+e.target.value;render()});
+initDoc();render();
+</script>
+</body>
+</html>

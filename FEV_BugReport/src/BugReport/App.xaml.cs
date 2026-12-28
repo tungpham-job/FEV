@@ -78,6 +78,7 @@ public partial class App : Application
         _window.Show();
         RegisterHotkeys();
         ScreenRecorder.CleanUp();
+        ViewModels.VideoEditViewModel.CleanUpFrames();
         ThreadPool.RegisterWaitForSingleObject(_wake, (_, _) => Dispatcher.BeginInvoke(ShowMain), null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
@@ -95,14 +96,15 @@ public partial class App : Application
         _tray!.Notify($"{problem}. Đổi phím trong Cài đặt", warning: true);
     }
 
-    private void OnRecorded(RecordedVideo video)
+    /// <summary>Phần video tự lưu khi hết giới hạn (<paramref name="more"/>) thì không hiện thông báo, để thông báo không lọt vào phần đang quay.</summary>
+    private void OnRecorded(RecordedVideo video, bool more)
     {
-        if (!OnCaptured(video.FirstFrame, video)) return;
+        if (!OnCaptured(video.FirstFrame, video, toast: !more)) return;
         try { File.Delete(video.Path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    private bool OnCaptured(BitmapSource image, RecordedVideo? video = null)
+    private bool OnCaptured(BitmapSource image, RecordedVideo? video = null, bool toast = true)
     {
         _toast?.Close();
         var (text, shot) = _model.AddShot(image, video);
@@ -111,6 +113,7 @@ public partial class App : Application
             _tray!.Notify(text, warning: true);
             return false;
         }
+        if (!toast) return true;
         _toast = new ToastWindow(text, shot.Thumbnail?.Bitmap, video is null ? "Sửa ngay" : "Xem ngay", () =>
         {
             _model.ShowShot(shot);

@@ -1,0 +1,19 @@
+<Window x:Class="Fev.PdfUtility.Views.MessageWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="FEV PDF Utility" Width="480" SizeToContent="Height" MaxHeight="640" ResizeMode="NoResize" ShowInTaskbar="False"
+        FontFamily="{StaticResource UiFont}" FontSize="14" Foreground="{StaticResource Ink}" UseLayoutRounding="True">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,10">
+            <StackPanel x:Name="Choices" Orientation="Horizontal" HorizontalAlignment="Right"/>
+        </Border>
+        <DockPanel Margin="18,18,18,20">
+            <Border x:Name="Badge" DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="16" VerticalAlignment="Top" Margin="0,0,14,0">
+                <TextBlock x:Name="Sign" Foreground="White" FontWeight="SemiBold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" VerticalAlignment="Center">
+                <TextBlock x:Name="Message" TextWrapping="Wrap" LineHeight="21"/>
+            </ScrollViewer>
+        </DockPanel>
+    </DockPanel>
+</Window>

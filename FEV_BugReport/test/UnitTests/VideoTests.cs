@@ -19,6 +19,7 @@ internal static partial class Program
         ("Video: quay thật, mở lại đúng cỡ, đúng chiều, đúng màu", VideoPlays),
         ("Video: tự dừng khi hết giờ, huỷ thì không để lại file", VideoLimits),
         ("Video: chọn vùng, bấm phím lần nữa để dừng", VideoControl),
+        ("Video: hết giới hạn thì tự lưu phần đã quay và quay nối phần sau", VideoContinues),
         ("Video: vào hàng chờ, chuyển sang báo cáo, nhân bản, xoá", VideoStored),
         ("Video: lưu thất bại thì không để lại file dở", VideoStoreFails),
         ("Video: có trong Excel và phần sao chép", VideoExported),
@@ -158,13 +159,49 @@ internal static partial class Program
         Pump(100);
     }
 
+    private static void VideoContinues()
+    {
+        EnsureApp();
+        var limit = CaptureController.VideoLimit;
+        CaptureController.VideoLimit = TimeSpan.FromSeconds(1.2);
+        try
+        {
+            var capture = new CaptureController();
+            var parts = new List<(RecordedVideo Video, bool More)>();
+            capture.Recorded += (v, more) => parts.Add((v, more));
+            capture.Start(CaptureMode.Video);
+            var overlay = capture.Overlays[0];
+            overlay.Mode = CaptureMode.Region;
+            var (x, y) = (overlay.Monitor.X, overlay.Monitor.Y);
+            overlay.PointerDown(x + 100, y + 100);
+            overlay.PointerUp(x + 299, y + 199);
+            PressBar("StartButton");
+            for (var i = 0; i < 60 && parts.Count < 2; i++) Pump(100);
+            True(parts.Count >= 2 && parts.All(p => p.More) && capture.IsRecording, $"hết giờ phải tự lưu và quay tiếp: {parts.Count} phần, đang quay={capture.IsRecording}");
+            var bar = Application.Current.Windows.OfType<RecordingBar>().Single();
+            True(((TextBlock)bar.FindName("Clock")).Text.Contains("phần"), ((TextBlock)bar.FindName("Clock")).Text);
+            capture.Start(CaptureMode.Video);
+            for (var i = 0; i < 50 && capture.IsRecording; i++) Pump(100);
+            True(!capture.IsRecording && !parts[^1].More && !Application.Current.Windows.OfType<RecordingBar>().Any(), "bấm dừng thì lưu phần cuối và đóng thanh quay");
+            foreach (var (video, _) in parts)
+            {
+                True(File.Exists(video.Path) && video.Length.TotalSeconds <= 1.35, $"mỗi phần là một file, dài {video.Length}");
+                File.Delete(video.Path);
+            }
+        }
+        finally
+        {
+            CaptureController.VideoLimit = limit;
+        }
+    }
+
     private static void VideoControl()
     {
         EnsureApp();
         var capture = new CaptureController();
         RecordedVideo? video = null;
         var (images, starting, problem) = (0, 0, "");
-        capture.Recorded += v => video = v;
+        capture.Recorded += (v, _) => video = v;
         capture.Captured += _ => images++;
         capture.RecordingStarting += () => starting++;
         capture.Failed += text => problem = text;

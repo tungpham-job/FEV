@@ -1,0 +1,669 @@
+using System.ComponentModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Fev.PdfUtility.Models;
+using Fev.PdfUtility.Services;
+using Fev.PdfUtility.ViewModels;
+using Microsoft.Win32;
+
+namespace Fev.PdfUtility.Views;
+
+public partial class MainWindow : Window
+{
+    private readonly MainViewModel _model;
+    private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(4) };
+    private int _previewRequest;
+    private bool _closingConfirmed;
+    private int _previewWidth;
+    private double _zoom = 1;
+    private CancellationTokenSource? _busy;
+
+    public MainWindow(MainViewModel model, IReadOnlyList<string> files)
+    {
+        InitializeComponent();
+        _model = model;
+        DataContext = model;
+        List.MoveRequested += OnMoveRequested;
+        List.FilesDropped += OnFilesDropped;
+        List.VisibleChanged += model.SetVisible;
+        model.Notified += ShowToast;
+        model.PropertyChanged += OnModelChanged;
+        _toastTimer.Tick += (_, _) =>
+        {
+            _toastTimer.Stop();
+            Toast.Visibility = Visibility.Collapsed;
+        };
+        PreviewKeyDown += OnWindowKey;
+        Drop += OnWindowDrop;
+        // Danh sách tự xử lý kéo thả trên nó (đánh dấu Handled); tới được đây là chuột đang ở ngoài danh sách
+        DragOver += (_, _) => List.HideDropLine();
+        DragLeave += (_, _) => List.HideDropLine();
+        Closing += OnClosing;
+        Loaded += async (_, _) =>
+        {
+            if (files.Count > 0) await OpenFilesAsync(files, 0, replace: true);
+        };
+        UpdateState();
+    }
+
+    private IReadOnlyList<PageItem> Selected => _model.Selection;
+
+    // ---------- trạng thái màn hình ----------
+
+    private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.HasPages) or nameof(MainViewModel.StatusText) or nameof(MainViewModel.Current)) UpdateState();
+    }
+
+    /// <summary>Ô "Đến trang", gợi ý khi chưa mở file và trang xem lớn của chế độ Dải.</summary>
+    private void UpdateState()
+    {
+        EmptyHint.Visibility = _model.HasPages ? Visibility.Collapsed : Visibility.Visible;
+        GotoTotal.Text = $"/ {_model.Pages.Count}";
+        var current = CurrentPage;
+        if (!GotoBox.IsKeyboardFocused) GotoBox.Text = current is null ? "" : current.Number.ToString();
+        UpdatePreview();
+    }
+
+    /// <summary>Trang đang xem: trang bấm sau cùng, không có thì trang đầu.</summary>
+    private PageItem? CurrentPage => _model.Current ?? Selected.FirstOrDefault() ?? _model.Pages.FirstOrDefault();
+
+    private async void UpdatePreview()
+    {
+        if (_model.View != ViewMode.Strip) return;
+        var page = CurrentPage;
+        PreviewLabel.Text = page is null ? "" : $"Trang {page.Number} / {_model.Pages.Count}";
+        PreviewBadge.Text = page is null ? "" : string.Join(" · ", [page.SizeName, .. page.Changes, .. page.HasSourceLabel ? new[] { page.SourceLabel } : []]);
+        if (Preview.Page != page)
+        {
+            Preview.Page = page;
+            Preview.Image = null;
+            _previewWidth = 0;
+            _previewRequest++;
+            PreviewScroll.ScrollToHome();
+        }
+        ApplyZoom();
+        if (page?.State.SourcePath is not { } path) return;
+        // Vẽ lại nét hơn, đủ cho mức phóng đang xem; bỏ kết quả cũ nếu người dùng đã chuyển sang trang khác
+        var width = PreviewPixels(page);
+        if (width <= _previewWidth) return;
+        _previewWidth = width;
+        var request = ++_previewRequest;
+        var image = await _model.Source.RenderAsync(path, page.State.SourceIndex, width);
+        if (request == _previewRequest && Preview.Page == page && image is not null) Preview.Image = image;
+    }
+
+    // ---------- phóng to trang xem lớn (chế độ Dải) ----------
+
+    private static readonly double[] ZoomSteps = [1, 1.25, 1.5, 2, 3, 4];
+
+    /// <summary>Độ rộng ảnh cần vẽ cho cả trang nguồn. Chia vài mức để không vẽ lại ở mỗi nấc phóng, tối đa 6000 để không tốn bộ nhớ.</summary>
+    private int PreviewPixels(PageItem page)
+    {
+        var layout = PageLayout.Of(page.State);
+        var shown = double.IsNaN(Preview.Width) ? 0 : Preview.Width / layout.Final.Width;
+        var needed = page.State.SourceSize.Width * layout.Scale * shown * System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX;
+        return needed <= 1600 ? 1600 : needed <= 3200 ? 3200 : 6000;
+    }
+
+    /// <summary>Đặt cỡ trang xem lớn: 100% là vừa cả trang trong khung. Giữ nguyên chỗ đang xem ở giữa khung.</summary>
+    private void ApplyZoom()
+    {
+        ZoomText.Text = $"{Math.Round(_zoom * 100)}%";
+        ZoomOutButton.IsEnabled = _zoom > ZoomSteps[0];
+        ZoomInButton.IsEnabled = _zoom < ZoomSteps[^1];
+        // Chừa 2 điểm ảnh để ở mức 100% không bị hiện thanh cuộn do làm tròn
+        double w = PreviewScroll.ActualWidth - 2, h = PreviewScroll.ActualHeight - 2;
+        if (Preview.Page is not { } page || w <= 0 || h <= 0) return;
+        var size = PageLayout.Of(page.State).Final;
+        var fit = Math.Min(w / size.Width, h / size.Height) * _zoom;
+        double width = size.Width * fit, height = size.Height * fit;
+        if (Preview.Width == width && Preview.Height == height) return;
+
+        var s = PreviewScroll;
+        var x = s.ExtentWidth > s.ViewportWidth ? (s.HorizontalOffset + s.ViewportWidth / 2) / s.ExtentWidth : 0.5;
+        var y = s.ExtentHeight > s.ViewportHeight ? (s.VerticalOffset + s.ViewportHeight / 2) / s.ExtentHeight : 0.5;
+        Preview.Width = width;
+        Preview.Height = height;
+        s.UpdateLayout();
+        s.ScrollToHorizontalOffset(x * s.ExtentWidth - s.ViewportWidth / 2);
+        s.ScrollToVerticalOffset(y * s.ExtentHeight - s.ViewportHeight / 2);
+    }
+
+    private void SetZoom(double zoom)
+    {
+        _zoom = zoom;
+        UpdatePreview();
+    }
+
+    private void OnZoomIn(object sender, RoutedEventArgs e) => SetZoom(ZoomSteps.FirstOrDefault(z => z > _zoom, ZoomSteps[^1]));
+    private void OnZoomOut(object sender, RoutedEventArgs e) => SetZoom(ZoomSteps.LastOrDefault(z => z < _zoom, ZoomSteps[0]));
+    private void OnZoomFit(object sender, RoutedEventArgs e) => SetZoom(1);
+    private void OnPreviewSizeChanged(object sender, SizeChangedEventArgs e) => UpdatePreview();
+
+    private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        _model.Selection = List.SelectedItems.Cast<PageItem>().ToList();
+        if (e.AddedItems.Count > 0) _model.Current = (PageItem)e.AddedItems[^1]!;
+        else if (_model.Current is { } current && !List.SelectedItems.Contains(current)) _model.Current = Selected.FirstOrDefault();
+        UpdateState();
+    }
+
+    /// <summary>Chọn các trang trên màn hình (sau khi chèn, chuyển, hoàn tác…) và cuộn tới trang đầu.</summary>
+    private void Select(IEnumerable<PageItem> items)
+    {
+        var present = _model.Pages.ToHashSet();
+        var list = items.Where(present.Contains).ToList();
+        List.SelectOnly(list);
+        if (list.Count == 0) return;
+        _model.Current = list[0];
+        List.ScrollIntoView(list[0]);
+        FocusPage(list[0]);
+    }
+
+    private void FocusPage(PageItem item) =>
+        Dispatcher.BeginInvoke(() => (List.ItemContainerGenerator.ContainerFromItem(item) as ListBoxItem)?.Focus(), DispatcherPriority.Input);
+
+    private void GoTo(int index)
+    {
+        if (_model.Pages.Count == 0) return;
+        var item = _model.Pages[Math.Clamp(index, 0, _model.Pages.Count - 1)];
+        Select([item]);
+    }
+
+    private void ShowToast(string text)
+    {
+        ToastText.Text = text;
+        Toast.Visibility = Visibility.Visible;
+        _toastTimer.Stop();
+        _toastTimer.Start();
+    }
+
+    // ---------- chế độ xem ----------
+
+    private void OnViewChanged(object sender, RoutedEventArgs e)
+    {
+        if (List is null) return;
+        var strip = StripMode.IsChecked == true;
+        _model.View = strip ? ViewMode.Strip : ViewMode.Grid;
+        List.Vertical = strip;
+        List.ItemsPanel = (ItemsPanelTemplate)FindResource(strip ? "StripPanel" : "GridPanel");
+        ListColumn.Width = strip ? new GridLength(196) : new GridLength(1, GridUnitType.Star);
+        PreviewColumn.Width = strip ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        PreviewPane.Visibility = strip ? Visibility.Visible : Visibility.Collapsed;
+        ZoomPanel.Visibility = strip ? Visibility.Collapsed : Visibility.Visible;
+        Preview.Page = null;
+        UpdateState();
+        if (CurrentPage is { } page) Dispatcher.BeginInvoke(() => List.ScrollIntoView(page), DispatcherPriority.Loaded);
+    }
+
+    private void OnPreviewPrevious(object sender, RoutedEventArgs e) => GoTo((CurrentPage?.Number ?? 1) - 2);
+    private void OnPreviewNext(object sender, RoutedEventArgs e) => GoTo(CurrentPage?.Number ?? 0);
+
+    private void OnGotoFocus(object sender, RoutedEventArgs e) => GotoBox.SelectAll();
+
+    private void OnGotoKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            List.Focus();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        if (!int.TryParse(GotoBox.Text.Trim(), out var number) || number < 1 || number > _model.Pages.Count)
+        {
+            ShowToast(_model.Pages.Count == 0 ? "Chưa có trang nào" : $"Nhập số trang từ 1 đến {_model.Pages.Count}");
+            GotoBox.SelectAll();
+            return;
+        }
+        // Rời ô nhập để phím mũi tên chuyển trang tiếp
+        GoTo(number - 1);
+    }
+
+    // ---------- phím tắt ----------
+
+    private void OnWindowKey(object sender, KeyEventArgs e)
+    {
+        if (_busy is not null)
+        {
+            // Đang lưu thì chỉ nút Huỷ nhận phím
+            e.Handled = !BusyCancel.IsKeyboardFocused || e.Key is not (Key.Space or Key.Enter);
+            if (e.Key == Key.Tab) BusyCancel.Focus();
+            return;
+        }
+        if (Keyboard.Modifiers != ModifierKeys.Control && Keyboard.Modifiers != (ModifierKeys.Control | ModifierKeys.Shift)) return;
+        var typing = Keyboard.FocusedElement is TextBox;
+        var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        switch (e.Key)
+        {
+            case Key.O: OnOpen(this, e); break;
+            case Key.S when _model.HasPages: _ = SaveAsync(); break;
+            case Key.G:
+                GotoBox.Focus();
+                GotoBox.SelectAll();
+                break;
+            case Key.Z when !typing && !shift: _model.Undo(); AfterHistory(); break;
+            case Key.Z when !typing && shift:
+            case Key.Y when !typing: _model.Redo(); AfterHistory(); break;
+            case Key.A when !typing: List.SelectAll(); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    private void OnListKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Delete && Selected.Count > 0)
+        {
+            Remove();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && Selected.Count > 0)
+        {
+            OnRegion(sender, e);
+            e.Handled = true;
+        }
+    }
+
+    private void OnListDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(List, source) is ListBoxItem) OnRegion(sender, e);
+    }
+
+    // ---------- mở / chèn ----------
+
+    private async void OnOpen(object sender, RoutedEventArgs e)
+    {
+        if (!ConfirmDiscard()) return;
+        if (PickFiles("Mở file PDF") is { } files) await OpenFilesAsync(files, 0, replace: true);
+    }
+
+    private string[]? PickFiles(string title)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = title,
+            Filter = "PDF (*.pdf)|*.pdf",
+            Multiselect = true,
+            InitialDirectory = _model.DocumentPath is { } path ? Path.GetDirectoryName(path) : "",
+        };
+        return dialog.ShowDialog(this) == true ? dialog.FileNames : null;
+    }
+
+    private async Task OpenFilesAsync(IReadOnlyList<string> files, int index, bool replace)
+    {
+        Mouse.OverrideCursor = Cursors.Wait;
+        try
+        {
+            var added = await _model.AddFilesAsync(files, index, replace);
+            if (added.Count > 0) Select(replace ? [added[0]] : added);
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+        }
+    }
+
+    private void OnInsertMenu(object sender, RoutedEventArgs e)
+    {
+        var after = Selected.LastOrDefault();
+        var number = after?.Number;
+        var menu = new ContextMenu { PlacementTarget = InsertButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        menu.Items.Add(MenuNote("Chèn file PDF"));
+        menu.Items.Add(MenuEntry("Vào đầu tài liệu", true, () => InsertFiles(0), "IconToTop"));
+        menu.Items.Add(MenuEntry("Vào cuối tài liệu", true, () => InsertFiles(_model.Pages.Count), "IconToEnd"));
+        menu.Items.Add(MenuEntry(number is null ? "Sau trang đang chọn" : $"Sau trang đang chọn (trang {number})", after is not null,
+            () => InsertFiles(after!.Number), "IconAfter"));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuEntry("Trang trắng sau trang đang chọn", after is not null, () =>
+        {
+            if (_model.InsertBlankAfter(after!) is { } blank) Select([blank]);
+        }, "IconBlank", after is null ? "" : Papers.Describe(PageLayout.Of(after.State).Final)));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuNote("Hoặc kéo thả file PDF vào giữa 2 trang"));
+        OpenMenu = menu;
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Menu vừa mở, để bài thử giao diện chụp lại.</summary>
+    internal ContextMenu? OpenMenu { get; private set; }
+
+    private MenuItem MenuNote(string text) => new() { Header = text, Style = (Style)FindResource("MenuNote") };
+
+    /// <summary>Một dòng menu: biểu tượng <paramref name="icon"/> bên trái (null thì để trống), chữ phụ <paramref name="note"/> bên phải.</summary>
+    private MenuItem MenuEntry(string text, bool enabled, Action action, string? icon = null, string note = "")
+    {
+        var item = new MenuItem { Header = text, IsEnabled = enabled, InputGestureText = note };
+        if (icon is not null) Glyph.SetData(item, (System.Windows.Media.Geometry)FindResource(icon));
+        item.Click += (_, _) => action();
+        return item;
+    }
+
+    private async void InsertFiles(int index)
+    {
+        if (PickFiles("Chèn file PDF") is { } files) await OpenFilesAsync(files, index, replace: !_model.HasPages);
+    }
+
+    private async void OnFilesDropped(string[] files, int slot) => await OpenFilesAsync(files, slot, replace: !_model.HasPages);
+
+    private async void OnWindowDrop(object sender, DragEventArgs e)
+    {
+        List.HideDropLine();
+        if (e.Handled || _busy is not null || e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
+        e.Handled = true;
+        await OpenFilesAsync(files, _model.Pages.Count, replace: !_model.HasPages);
+    }
+
+    // ---------- thao tác trang ----------
+
+    private void OnUndo(object sender, RoutedEventArgs e)
+    {
+        _model.Undo();
+        AfterHistory();
+    }
+
+    private void OnRedo(object sender, RoutedEventArgs e)
+    {
+        _model.Redo();
+        AfterHistory();
+    }
+
+    /// <summary>Hoàn tác dựng lại danh sách, chọn lại các trang đang chọn nếu còn.</summary>
+    private void AfterHistory()
+    {
+        var keep = Selected.ToList();
+        Select(keep);
+        UpdateState();
+    }
+
+    private void OnRemove(object sender, RoutedEventArgs e) => Remove();
+
+    private void Remove()
+    {
+        var index = Selected.Count > 0 ? Selected[0].Number - 1 : 0;
+        _model.Remove(Selected.ToList());
+        if (_model.Pages.Count > 0) GoTo(Math.Min(index, _model.Pages.Count - 1));
+    }
+
+    private void OnRotateLeft(object sender, RoutedEventArgs e) => _model.Rotate(Selected, -90);
+    private void OnRotateRight(object sender, RoutedEventArgs e) => _model.Rotate(Selected, 90);
+
+    // ---------- chọn trang ----------
+
+    private void OnSelectMenu(object sender, RoutedEventArgs e)
+    {
+        RangeError.Visibility = Visibility.Collapsed;
+        SelectMenu.IsOpen = true;
+    }
+
+    private void OnSelectAll(object sender, RoutedEventArgs e)
+    {
+        SelectMenu.IsOpen = false;
+        List.SelectAll();
+    }
+
+    private void OnSelectOdd(object sender, RoutedEventArgs e) => SelectWhere(p => p.Number % 2 == 1, "Không có trang lẻ");
+    private void OnSelectEven(object sender, RoutedEventArgs e) => SelectWhere(p => p.Number % 2 == 0, "Không có trang chẵn");
+    private void OnSelectA3(object sender, RoutedEventArgs e) =>
+        SelectWhere(p => Papers.Match(PageLayout.Of(p.State).Final) is Paper.A3Portrait or Paper.A3Landscape, "Không có trang khổ A3");
+
+    private void OnSelectInverse(object sender, RoutedEventArgs e)
+    {
+        SelectMenu.IsOpen = false;
+        var selected = Selected.ToHashSet();
+        Select(_model.Pages.Where(p => !selected.Contains(p)).ToList());
+    }
+
+    private void OnSelectRange(object sender, RoutedEventArgs e)
+    {
+        if (PageNumbers.Parse(RangeBox.Text, _model.Pages.Count) is not { } numbers)
+        {
+            RangeError.Text = $"Nhập số từ 1 đến {_model.Pages.Count}, vd: 1-3, 6";
+            RangeError.Visibility = Visibility.Visible;
+            RangeBox.Focus();
+            RangeBox.SelectAll();
+            return;
+        }
+        var set = numbers.ToHashSet();
+        SelectWhere(p => set.Contains(p.Number), "");
+    }
+
+    private void OnSelectSource(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is SourceFile file)
+            SelectWhere(p => string.Equals(p.State.SourcePath, file.Path, StringComparison.OrdinalIgnoreCase), "");
+    }
+
+    /// <summary>Chọn các trang thoả điều kiện thay cho lựa chọn cũ. Không có trang nào thì báo và giữ lựa chọn cũ.</summary>
+    private void SelectWhere(Func<PageItem, bool> match, string none)
+    {
+        SelectMenu.IsOpen = false;
+        var pages = _model.Pages.Where(match).ToList();
+        if (pages.Count > 0) Select(pages);
+        else ShowToast(none);
+    }
+
+    // ---------- đổi thứ tự, khổ giấy, vùng in, header/footer ----------
+
+    private void OnMoveRequested(int slot)
+    {
+        var moving = Selected.ToList();
+        _model.Move(moving, slot);
+        Select(moving);
+    }
+
+    private void OnSizeMenu(object sender, RoutedEventArgs e)
+    {
+        if (Selected.FirstOrDefault() is not { } first) return;
+        var layout = PageLayout.Of(first.State);
+        var current = layout.Paper;
+        string Percent(Paper paper)
+        {
+            var target = Papers.SizeOf(paper);
+            return $"{Math.Round(Math.Min(target.Width / layout.Crop.Width, target.Height / layout.Crop.Height) * 100)}%";
+        }
+
+        var menu = new ContextMenu { PlacementTarget = SizeButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        menu.Items.Add(MenuNote($"Khổ hiện tại: {Papers.Describe(current)}" + (Selected.Count > 1 ? $" · {Selected.Count} trang" : "")));
+        menu.Items.Add(MenuEntry("Đổi sang A4 (giữ hướng trang)", true, () => _model.ChangeSize(Selected, SizeChange.A4), null, Percent(Papers.Pick(false, current))));
+        menu.Items.Add(MenuEntry("Đổi sang A3 (giữ hướng trang)", true, () => _model.ChangeSize(Selected, SizeChange.A3), null, Percent(Papers.Pick(true, current))));
+        menu.Items.Add(new Separator());
+        foreach (var paper in Papers.All)
+            menu.Items.Add(MenuEntry(Papers.Name(paper), true, () => _model.ChangeSize(Selected, SizeChange.Exact, paper),
+                Papers.Match(current) == paper ? "IconCheck" : null, Percent(paper)));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuEntry("Về khổ gốc (bỏ vùng in)", true, () => _model.ChangeSize(Selected, SizeChange.Original), "IconUndo"));
+        OpenMenu = menu;
+        menu.IsOpen = true;
+    }
+
+    private async void OnRegion(object sender, RoutedEventArgs e)
+    {
+        if (Selected.Count == 0) return;
+        var page = _model.Current is { } current && Selected.Contains(current) ? current : Selected[0];
+        var image = page.State.SourcePath is { } path ? await _model.Source.RenderAsync(path, page.State.SourceIndex, 1800) : null;
+        var dialog = new RegionWindow(page, image ?? page.Thumbnail, Selected, _model.Pages) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Targets.Count == 0) return;
+        _model.SetCrop(dialog.Targets, dialog.Result);
+        ShowToast(dialog.Result is null
+            ? $"Đã bỏ vùng in của {dialog.Targets.Count} trang"
+            : $"Đã đặt vùng in “{dialog.Result.Name}”" + (dialog.Result.Output is { } o ? $" → {Papers.Name(o)}" : "") + $" cho {dialog.Targets.Count} trang"
+              + (dialog.Skipped > 0 ? $" (bỏ qua {dialog.Skipped} trang khác khổ)" : ""));
+    }
+
+    private void OnHeaderFooter(object sender, RoutedEventArgs e)
+    {
+        var dialog = new HeaderFooterWindow(_model, CurrentPage) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result is not { } result) return;
+        _model.SetHeaderFooter(result);
+        ShowToast(result.Enabled ? "Đã áp dụng Header / Footer cho cả tài liệu" : "Đã bỏ Header / Footer");
+    }
+
+    // ---------- lưu / xuất ----------
+
+    private async void OnSave(object sender, RoutedEventArgs e) => await SaveAsync();
+
+    private string BaseName()
+    {
+        var name = _model.DocumentPath is { } path ? Path.GetFileNameWithoutExtension(path) : "document";
+        return name.EndsWith("_編集") ? name[..^3] : name;
+    }
+
+    private SaveFileDialog SaveDialog(string title, string fileName) => new()
+    {
+        Title = title,
+        Filter = "PDF (*.pdf)|*.pdf",
+        DefaultExt = ".pdf",
+        AddExtension = true,
+        OverwritePrompt = true,
+        FileName = fileName,
+        InitialDirectory = _model.DocumentPath is { } path ? Path.GetDirectoryName(path) : "",
+    };
+
+    /// <summary>Lưu cả tài liệu. Mặc định thành file mới &lt;tên&gt;_編集.pdf; lưu đè file gốc thì giữ bản cũ .bak và mở lại file vừa lưu.</summary>
+    private async Task<bool> SaveAsync()
+    {
+        if (!_model.HasPages) return false;
+        var dialog = SaveDialog("Lưu file PDF", BaseName() + "_編集.pdf");
+        if (dialog.ShowDialog(this) != true) return false;
+        var target = dialog.FileName;
+        var overwriteSource = _model.IsSource(target);
+        if (overwriteSource && MessageWindow.Ask(
+                $"Bạn đang lưu đè lên file gốc {Path.GetFileName(target)}.\nBản cũ sẽ được giữ thành {Path.GetFileName(target)}.bak.",
+                MessageKind.Question, "Huỷ", "Lưu đè") != 1) return false;
+
+        if (!await ExportAsync(_model.ExportPages(_model.Pages), target, overwriteSource, "Đang lưu")) return false;
+        _model.MarkSaved(target);
+        if (overwriteSource) await _model.ReopenAsync(target);
+        ShowToast($"Đã lưu {Path.GetFileName(target)} ({_model.Pages.Count} trang)");
+        return true;
+    }
+
+    private async void OnExtract(object sender, RoutedEventArgs e)
+    {
+        var pages = Selected.ToList();
+        if (pages.Count == 0) return;
+        var dialog = SaveDialog($"Xuất {pages.Count} trang đang chọn", BaseName() + "_抜粋.pdf");
+        if (dialog.ShowDialog(this) != true) return;
+        if (_model.IsSource(dialog.FileName))
+        {
+            MessageWindow.Show("File này đang được dùng làm nguồn của tài liệu đang sửa. Hãy chọn tên khác.", MessageKind.Warning);
+            return;
+        }
+        if (await ExportAsync(_model.ExportPages(pages), dialog.FileName, backup: false, "Đang xuất"))
+            ShowToast($"Đã xuất {pages.Count} trang thành {Path.GetFileName(dialog.FileName)}");
+    }
+
+    /// <summary>
+    /// Ghi PDF trên một luồng STA riêng (PDFsharp bản WPF dùng font của WPF) để cửa sổ không bị treo.
+    /// Trong lúc ghi, cửa sổ bị chặn; ghi lâu hơn 0,3 giây thì hiện tiến trình và nút Huỷ. Trả về false khi lỗi hoặc bị huỷ.
+    /// </summary>
+    internal async Task<bool> ExportAsync(IReadOnlyList<ExportPage> pages, string target, bool backup, string title)
+    {
+        if (_busy is not null) return false;
+        using var cancel = new CancellationTokenSource();
+        _busy = cancel;
+        BusyTitle.Text = $"{title} {Path.GetFileName(target)}";
+        BusyBar.Maximum = pages.Count;
+        BusyCancel.IsEnabled = true;
+        ShowProgress(0, pages.Count);
+        BusyPanel.Visibility = Visibility.Collapsed;
+        Busy.Visibility = Visibility.Visible;
+        var progress = new Progress<int>(done => ShowProgress(done, pages.Count));
+        var delay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        delay.Tick += (_, _) =>
+        {
+            delay.Stop();
+            BusyPanel.Visibility = Visibility.Visible;
+        };
+        delay.Start();
+        try
+        {
+            var done = new TaskCompletionSource();
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    PdfExport.Save(pages, target, backup, progress, cancel.Token, _model.Source.PasswordOf);
+                    done.SetResult();
+                }
+                catch (Exception ex)
+                {
+                    done.SetException(ex);
+                }
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.IsBackground = true;
+            thread.Start();
+            await done.Task;
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            ShowToast("Đã huỷ, chưa ghi file nào");
+            return false;
+        }
+        catch (Exception ex)
+        {
+            delay.Stop();
+            // Bỏ lớp chặn trước khi báo, không thì bàn phím bị khoá trong lúc hộp đang mở
+            Busy.Visibility = Visibility.Collapsed;
+            MessageWindow.Show($"Không lưu được {Path.GetFileName(target)}.\n\n{ex.Message}", MessageKind.Error);
+            return false;
+        }
+        finally
+        {
+            delay.Stop();
+            _busy = null;
+            Busy.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void ShowProgress(int done, int total)
+    {
+        if (_busy is null || _busy.IsCancellationRequested) return;
+        BusyBar.Value = done;
+        // Dựng xong mọi trang vẫn còn bước ghi ra đĩa
+        BusyText.Text = done < total ? $"Trang {done + 1} / {total}" : "Đang ghi ra file…";
+    }
+
+    private void OnBusyCancel(object sender, RoutedEventArgs e)
+    {
+        _busy?.Cancel();
+        BusyCancel.IsEnabled = false;
+        BusyText.Text = "Đang huỷ…";
+    }
+
+    /// <summary>Có thay đổi chưa lưu thì hỏi: Lưu / Không lưu / Huỷ. Trả về true khi được phép bỏ tài liệu hiện tại.</summary>
+    private bool ConfirmDiscard()
+    {
+        if (!_model.IsDirty) return true;
+        var answer = MessageWindow.Ask("Tài liệu có thay đổi chưa lưu.\nLưu trước khi tiếp tục?", MessageKind.Question, "Huỷ", "Không lưu", "Lưu");
+        if (answer == 0) return false;
+        if (answer == 1) return true;
+        // Lưu chạy bất đồng bộ; chờ xong ngay tại đây để biết có lưu được không
+        var task = SaveAsync();
+        var frame = new DispatcherFrame();
+        task.ContinueWith(_ => frame.Continue = false, TaskScheduler.FromCurrentSynchronizationContext());
+        Dispatcher.PushFrame(frame);
+        return task.Result;
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_closingConfirmed) return;
+        // Đang ghi file thì chưa cho đóng; muốn dừng thì bấm Huỷ
+        if (_busy is not null)
+        {
+            e.Cancel = true;
+            return;
+        }
+        if (!ConfirmDiscard()) e.Cancel = true;
+        else _closingConfirmed = true;
+    }
+}
