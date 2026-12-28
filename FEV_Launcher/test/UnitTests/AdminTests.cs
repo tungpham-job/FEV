@@ -619,8 +619,33 @@ internal static class AdminTests
         var aboutPage = (AboutPage)window.CurrentPage!;
         // Bỏ các file thử còn lại trên máy này, để không có gì khác nguồn và không hiện hộp hỏi cập nhật
         FolderMirror.Run(FolderMirror.Compare(source, app));
-        Wait(aboutPage.CheckUpdateAsync);
-        Check("check for update: up to date", Find<TextBlock>(aboutPage, "UpdateText").Text == "Bạn đang dùng phiên bản mới nhất" && Find<Button>(aboutPage, "UpdateButton").IsEnabled);
+        var progressArea = Find<StackPanel>(aboutPage, "ProgressArea");
+        var progressBar = Find<ProgressBar>(aboutPage, "ProgressBar");
+        Task checking = aboutPage.CheckUpdateAsync();
+        Check("checking shows a running bar in place of the result", progressArea.Visibility == Visibility.Visible && progressBar.IsIndeterminate
+            && Find<TextBlock>(aboutPage, "UpdateText").Visibility == Visibility.Collapsed && !Find<Button>(aboutPage, "UpdateButton").IsEnabled);
+        Wait(() => checking);
+        Check("check for update: up to date", Find<TextBlock>(aboutPage, "UpdateText").Text == "Bạn đang dùng phiên bản mới nhất" && Find<Button>(aboutPage, "UpdateButton").IsEnabled
+            && progressArea.Visibility == Visibility.Collapsed && Find<TextBlock>(aboutPage, "UpdateText").IsVisible);
+        window.UpdateLayout();
+        double ButtonsWidth() => Find<Button>(aboutPage, "UpdateButton").TranslatePoint(new Point(Find<Button>(aboutPage, "UpdateButton").ActualWidth, 0), aboutPage).X
+            - Find<Button>(aboutPage, "ManualButton").TranslatePoint(new Point(0, 0), aboutPage).X;
+        aboutPage.ShowProgress("Đang kiểm tra thư mục nguồn…", null, "Đã so 340 file");
+        window.UpdateLayout();
+        var runner = (FrameworkElement)progressBar.Template.FindName("Runner", progressBar);
+        double Where() => ((TranslateTransform)runner.RenderTransform).X;
+        double first = Where();
+        Wait(async () => await Task.Delay(300));
+        Check($"unknown length: a piece of the bar keeps moving ({first:0} then {Where():0})", runner.IsVisible && Where() != first);
+        Program.Save(window, Path.Combine(output, "update-checking.png"));
+        window.Show();
+        aboutPage.ShowProgress("Đang cập nhật 12/48 file", 0.25, "25 %", @"FEV_BugReport\FEV_BugReport.exe");
+        window.UpdateLayout();
+        Check($"progress bar is as wide as the two buttons ({progressBar.ActualWidth:0}, {ButtonsWidth():0})", Math.Abs(progressBar.ActualWidth - ButtonsWidth()) < 1 && !progressBar.IsIndeterminate);
+        Program.Save(window, Path.Combine(output, "update-copying.png"));
+        window.Show();
+        aboutPage.ShowUpdateResult("Bạn đang dùng phiên bản mới nhất");
+        Check("result hides the bar again", progressArea.Visibility == Visibility.Collapsed);
         window.UpdateLayout();
         double Bottom(FrameworkElement e) => e.TranslatePoint(new Point(0, e.ActualHeight), window).Y;
         double logout = Bottom(Find<Button>(window, "AccountButton"));
@@ -714,7 +739,8 @@ internal static class AdminTests
         Check("update that changes nothing is reported, no reopening", runs == 1 && reopened is null && Find<TextBlock>(staffAbout, "UpdateText").Text.Contains("vẫn chưa có bản mới"));
         sync = true;
         Wait(staffAbout.UpdateAsync);
-        Check("finished update reopens the window with the message", reopened == "Bạn đã cập nhật lên phiên bản mới nhất" && staffState.Store.Current!.Revision == Read(source).Revision);
+        Check("finished update reopens the window with the message", reopened == "Bạn đã cập nhật lên phiên bản mới nhất" && staffState.Store.Current!.Revision == Read(source).Revision
+            && Find<StackPanel>(staffAbout, "ProgressArea").Visibility == Visibility.Collapsed);
         staffWindow.Close();
         var again = new SettingsWindow(staffState, _ => true);
         again.ShowUpdateResult(reopened!);

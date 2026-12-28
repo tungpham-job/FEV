@@ -11,6 +11,12 @@ public sealed record MirrorPlan(string Source, string Target, int Revision, stri
     public int FileCount => Copies.Count + Deletes.Count;
 }
 
+/// <summary>Tiến trình so sánh hoặc sao chép.</summary>
+/// <param name="Done">Số file đã so, hoặc đã chép và xóa.</param>
+/// <param name="Total">Tổng số file phải chép và xóa; 0 khi đang so, vì chưa biết có bao nhiêu file.</param>
+/// <param name="Path">File vừa xử lý, tính từ thư mục ứng dụng; null khi đang so.</param>
+public sealed record MirrorProgress(int Done, int Total, string? Path = null);
+
 /// <param name="Failed">File chưa chép hoặc chưa xóa được, thường vì tool đang mở.</param>
 public sealed record MirrorResult(int Copied, int Deleted, IReadOnlyList<string> Failed);
 
@@ -24,6 +30,7 @@ public static class FolderMirror
     public const string OldSuffix = ".old~";
     private const string TempSuffix = ".tmp~";
     private static readonly string CatalogFile = Path.Combine(Catalog.LauncherFolder, "catalog.json");
+    private const int ScanStep = 25;
     private static readonly string LockFile = Path.Combine(Catalog.LauncherFolder, "publish.lock");
 
     // Lỗi đọc phải dừng cả việc, vì file không đọc được sẽ bị coi là đã xóa ở nguồn
@@ -36,8 +43,9 @@ public static class FolderMirror
 
     /// <summary>So sánh, chưa thay đổi gì. Có thể lâu, không gọi trên luồng giao diện.</summary>
     /// <param name="exePath">File exe của launcher đang chạy.</param>
+    /// <param name="progress">Nhận số file ở nguồn đã so.</param>
     /// <exception cref="UserException">Không đủ an toàn để đồng bộ.</exception>
-    public static MirrorPlan Compare(string source, string target, string? exePath = null)
+    public static MirrorPlan Compare(string source, string target, string? exePath = null, IProgress<MirrorProgress>? progress = null)
     {
         source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(source));
         target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target));
@@ -55,13 +63,17 @@ public static class FolderMirror
             string? running = exePath is not null && ToolImport.IsSameOrInside(exePath, target) ? Path.GetRelativePath(target, exePath) : null;
             var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var copies = new List<string>();
+            int scanned = 0;
             foreach (FileInfo file in new DirectoryInfo(source).EnumerateFiles("*", Everything))
             {
+                // Báo theo từng nhóm file, để không gửi quá nhiều việc vẽ lại cho giao diện
+                if (++scanned % ScanStep == 0) progress?.Report(new MirrorProgress(scanned, 0));
                 string path = Path.GetRelativePath(source, file.FullName);
                 if (Same(path, LockFile) || path.EndsWith(TempSuffix, StringComparison.OrdinalIgnoreCase)) continue;
                 wanted.Add(path);
                 if (!IsSame(file, new FileInfo(Path.Combine(target, path)))) copies.Add(path);
             }
+            progress?.Report(new MirrorProgress(scanned, 0));
             var folders = new HashSet<string>(
                 Directory.EnumerateDirectories(source, "*", Everything).Select(d => Path.GetRelativePath(source, d)), StringComparer.OrdinalIgnoreCase);
 
@@ -88,11 +100,11 @@ public static class FolderMirror
     }
 
     /// <summary>Chép file mới, rồi danh mục, rồi mới xóa. Có file chưa chép được thì không đổi danh mục và không xóa gì.</summary>
-    /// <param name="progress">Nhận số file đã xử lý.</param>
+    /// <param name="progress">Nhận số file đã xử lý trên tổng số file phải chép và xóa.</param>
     /// <exception cref="UserException">Nguồn mất kết nối hoặc thay đổi giữa chừng.</exception>
-    public static MirrorResult Run(MirrorPlan plan, IProgress<int>? progress = null)
+    public static MirrorResult Run(MirrorPlan plan, IProgress<MirrorProgress>? progress = null)
     {
-        int copied = 0, deleted = 0;
+        int copied = 0, deleted = 0, done = 0;
         var failed = new List<string>();
         foreach (string path in plan.Copies.Where(p => !Same(p, CatalogFile) && !Same(p, plan.RunningExe)))
             if (Try(path, () => Copy(plan, path))) copied++;
@@ -122,7 +134,7 @@ public static class FolderMirror
             try
             {
                 action();
-                progress?.Report(copied + deleted + 1);
+                progress?.Report(new MirrorProgress(++done, plan.FileCount, path));
                 return true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

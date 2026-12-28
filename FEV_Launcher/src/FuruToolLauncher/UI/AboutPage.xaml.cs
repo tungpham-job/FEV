@@ -58,25 +58,72 @@ public partial class AboutPage : UserControl
         UpdateButton.IsEnabled = false;
         try
         {
-            UpdateText.Text = "Đang kiểm tra…";
-            UpdateCheck result = await _state.CheckUpdateAsync();
-            UpdateText.Text = Describe(result);
+            ShowProgress("Đang kiểm tra thư mục nguồn…");
+            UpdateCheck result = await _state.CheckUpdateAsync(Follow("Đang kiểm tra thư mục nguồn…"));
+            ShowResult(Describe(result));
             if ((!result.HasNews && result.PendingLauncher is null) || !IsVisible) return;
             ConfirmDialog dialog = CreateUpdateDialog(result);
             dialog.Owner = Window.GetWindow(this)!;
             if (dialog.ShowDialog() != true) return;
             if (result.HasNews) await UpdateAsync();
-            else if (!await InstallAsync(result.PendingLauncher!)) UpdateText.Text = NotInstalled(result.PendingLauncher!);
+            else if (!await InstallAsync(result.PendingLauncher!)) ShowResult(NotInstalled(result.PendingLauncher!));
         }
         catch (UserException ex)
         {
-            UpdateText.Text = ex.Message;
+            ShowResult(ex.Message);
         }
         finally
         {
             UpdateButton.IsEnabled = true;
+
         }
     }
+
+    #region Tiến trình
+
+    // Tăng mỗi khi đổi giai đoạn; báo cáo của giai đoạn cũ đến muộn thì bỏ qua
+    private int _step;
+
+    /// <summary>Hiện thanh tiến trình thay cho dòng kết quả. Không truyền phần đã xong thì thanh chạy qua lại.</summary>
+    public void ShowProgress(string text, double? done = null, string count = "", string file = "")
+    {
+        _step++;
+        Paint(text, done, count, file);
+    }
+
+    private void Paint(string text, double? done, string count, string file)
+    {
+        UpdateText.Text = ProgressText.Text = text;
+        UpdateText.Visibility = Visibility.Collapsed;
+        ProgressArea.Visibility = Visibility.Visible;
+        ProgressBar.IsIndeterminate = done is null;
+        ProgressBar.Value = done ?? 0;
+        ProgressCount.Text = count;
+        ProgressFile.Text = file;
+    }
+
+    /// <summary>Kết quả cuối: thanh tiến trình ẩn đi.</summary>
+    private void ShowResult(string text)
+    {
+        _step++;
+        ProgressArea.Visibility = Visibility.Collapsed;
+        UpdateText.Visibility = Visibility.Visible;
+        UpdateText.Text = text;
+    }
+
+    /// <summary>Nhận tiến trình so sánh và sao chép cho giai đoạn đang hiện.</summary>
+    private Progress<MirrorProgress> Follow(string scanning)
+    {
+        int step = _step;
+        return new Progress<MirrorProgress>(p =>
+        {
+            if (step != _step) return;
+            if (p.Total == 0) Paint(scanning, null, $"Đã so {p.Done} file", "");
+            else Paint($"Đang cập nhật {p.Done}/{p.Total} file", (double)p.Done / p.Total, $"{p.Done * 100 / p.Total} %", p.Path ?? "");
+        });
+    }
+
+    #endregion
 
     public static ConfirmDialog CreateUpdateDialog(UpdateCheck result) => new("Có bản cập nhật mới",
         !result.HasNews
@@ -97,7 +144,7 @@ public partial class AboutPage : UserControl
 
     private async Task<bool> InstallAsync(string version)
     {
-        UpdateText.Text = $"Đang chuẩn bị mở launcher {version}…";
+        ShowProgress($"Đang chuẩn bị mở launcher {version}…");
         return await _state.InstallNewLauncherAsync();
     }
 
@@ -105,30 +152,40 @@ public partial class AboutPage : UserControl
     /// <exception cref="UserException">Không đồng bộ được.</exception>
     public async Task UpdateAsync()
     {
-        UpdateText.Text = "Đang cập nhật…";
-        // Báo cáo cuối có thể đến sau khi đã xong, không để nó che kết quả
-        var progress = new Progress<int>(n => { if (_state.IsUpdating) UpdateText.Text = $"Đang cập nhật… đã xong {n} file"; });
-        if (DescribeFailure(await _state.UpdateDataAsync(progress)) is { } failure)
+        ShowProgress("Đang chuẩn bị cập nhật…");
+        MirrorResult copied;
+        try
         {
-            UpdateText.Text = failure;
+            // Báo cáo cuối có thể đến sau khi đã xong; Follow bỏ qua báo cáo của giai đoạn đã qua
+            copied = await _state.UpdateDataAsync(Follow("Đang chuẩn bị cập nhật…"));
+        }
+        catch (UserException ex)
+        {
+            ShowResult(ex.Message);
+            throw;
+        }
+        if (DescribeFailure(copied) is { } failure)
+        {
+            ShowResult(failure);
             return;
         }
+        ShowProgress("Đang kiểm tra lại…");
         UpdateCheck result = await _state.CheckUpdateAsync();
-        if (!result.SourceReachable) UpdateText.Text = "Đã chép xong, nhưng không kết nối được thư mục nguồn để kiểm tra lại.";
-        else if (result.HasNews) UpdateText.Text = "Đã chép xong nhưng máy này vẫn chưa có bản mới. Hãy thử lại.";
+        if (!result.SourceReachable) ShowResult("Đã chép xong, nhưng không kết nối được thư mục nguồn để kiểm tra lại.");
+        else if (result.HasNews) ShowResult("Đã chép xong nhưng máy này vẫn chưa có bản mới. Hãy thử lại.");
         else if (result.PendingLauncher is { } version)
         {
-            if (!await InstallAsync(version)) UpdateText.Text = NotInstalled(version);
+            if (!await InstallAsync(version)) ShowResult(NotInstalled(version));
         }
         else
         {
-            UpdateText.Text = "Bạn đã cập nhật lên phiên bản mới nhất";
+            ShowResult("Bạn đã cập nhật lên phiên bản mới nhất");
             // Người dùng đã sang trang khác hoặc đang mở hộp thoại thì không đóng cửa sổ của họ
             if (IsLoaded && !ComponentDispatcher.IsThreadModal) Updated?.Invoke(UpdateText.Text);
         }
     }
 
-    public void ShowUpdateResult(string text) => UpdateText.Text = text;
+    public void ShowUpdateResult(string text) => ShowResult(text);
 
     #region Sao lưu thiết lập
 

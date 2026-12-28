@@ -179,13 +179,14 @@ public sealed class LauncherState
 
     /// <summary>So từng file với thư mục nguồn; ổ mạng không phản hồi thì coi như không kết nối được.</summary>
     /// <exception cref="UserException">Danh mục ở nguồn không dùng được, hoặc không đủ an toàn để đồng bộ.</exception>
-    public async Task<UpdateCheck> CheckUpdateAsync()
+    /// <param name="progress">Nhận số file đã so.</param>
+    public async Task<UpdateCheck> CheckUpdateAsync(IProgress<MirrorProgress>? progress = null)
     {
         Refresh();
         try
         {
             UpdateCheck result = await ReadSourceAsync().WaitAsync(SourceTimeout);
-            return result.SourceReachable ? result with { Plan = await CompareAsync() } : result;
+            return result.SourceReachable ? result with { Plan = await CompareAsync(progress) } : result;
         }
         catch (TimeoutException)
         {
@@ -193,12 +194,12 @@ public sealed class LauncherState
         }
     }
 
-    private async Task<MirrorPlan> CompareAsync()
+    private async Task<MirrorPlan> CompareAsync(IProgress<MirrorProgress>? progress = null)
     {
         string source = SourceFolder, app = Store.AppFolder;
         try
         {
-            return await Task.Run(() => FolderMirror.Compare(source, app, ExePath)).WaitAsync(CompareTimeout);
+            return await Task.Run(() => FolderMirror.Compare(source, app, ExePath, progress)).WaitAsync(CompareTimeout);
         }
         catch (TimeoutException)
         {
@@ -244,9 +245,9 @@ public sealed class LauncherState
     }
 
     /// <summary>Sao chép mirror từ thư mục nguồn về thư mục ứng dụng, rồi kiểm tra lại dải thông báo.</summary>
-    /// <param name="progress">Nhận số file đã xử lý.</param>
+    /// <param name="progress">Nhận số file đã so, rồi số file đã chép và xóa.</param>
     /// <exception cref="UserException">Không đồng bộ được, hoặc đang cập nhật rồi.</exception>
-    public async Task<MirrorResult> UpdateDataAsync(IProgress<int>? progress = null)
+    public async Task<MirrorResult> UpdateDataAsync(IProgress<MirrorProgress>? progress = null)
     {
         if (IsUpdating) throw new UserException("Launcher đang cập nhật. Hãy đợi xong.");
         MirrorResult result;
@@ -257,7 +258,7 @@ public sealed class LauncherState
             if (RunUpdater is not null) result = await RunUpdater();
             else
             {
-                MirrorPlan plan = await CompareAsync();
+                MirrorPlan plan = await CompareAsync(progress);
                 result = await Task.Run(() => FolderMirror.Run(plan, progress));
             }
         }

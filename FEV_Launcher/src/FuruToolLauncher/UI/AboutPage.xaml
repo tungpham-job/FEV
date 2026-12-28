@@ -29,6 +29,16 @@
                     <Button x:Name="ManualButton" Content="Mở hướng dẫn sử dụng" MinWidth="190" Click="OnOpenManual" />
                     <Button x:Name="UpdateButton" Content="Check for Update" MinWidth="190" Margin="12,0,0,0" Click="OnCheckUpdate" />
                 </StackPanel>
+                <!-- Thay cho dòng kết quả trong lúc kiểm tra và cập nhật; rộng bằng hai nút ở trên -->
+                <StackPanel x:Name="ProgressArea" Width="392" Margin="0,14,0,0" Visibility="Collapsed">
+                    <ProgressBar x:Name="ProgressBar" Maximum="1" />
+                    <DockPanel Margin="0,6,0,0">
+                        <TextBlock x:Name="ProgressCount" DockPanel.Dock="Right" Style="{DynamicResource Hint}" Margin="12,0,0,0" />
+                        <TextBlock x:Name="ProgressText" Style="{DynamicResource Hint}" Margin="0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.LiveSetting="Polite" />
+                    </DockPanel>
+                    <TextBlock x:Name="ProgressFile" Style="{DynamicResource Hint}" Margin="0,2,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
                 <TextBlock x:Name="UpdateText" Style="{DynamicResource Hint}" Margin="0,12,0,0" MaxWidth="440" TextAlignment="Center" HorizontalAlignment="Center"
                            AutomationProperties.LiveSetting="Polite" />
             </StackPanel>

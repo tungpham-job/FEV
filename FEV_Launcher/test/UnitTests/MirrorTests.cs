@@ -6,6 +6,15 @@ using FuruToolLauncher.UI;
 /// <summary>Kiểm tra sao chép mirror từ thư mục nguồn về thư mục ứng dụng. Mọi file đều nằm trong thư mục thử.</summary>
 internal static partial class Program
 {
+    /// <summary>Nhận báo cáo ngay trên luồng đang chạy, không đợi luồng giao diện.</summary>
+    private sealed class Collect<T>(List<T> list) : IProgress<T>
+    {
+        public void Report(T value)
+        {
+            lock (list) list.Add(value);
+        }
+    }
+
     private static void MirrorTests(string output, string root)
     {
         string exe = Path.Combine(Catalog.LauncherFolder, "FuruToolLauncher.exe");
@@ -136,10 +145,16 @@ internal static partial class Program
         var state = new LauncherState(UserSettings.Load(Path.Combine(root, "user.json")), target, source, Path.Combine(root, "data")) { ExePath = running };
         Check("launcher knows it runs in the app folder", state.LauncherExe == exe);
         UpdateCheck check = null!;
-        Wait(async () => check = await state.CheckUpdateAsync());
+        var scans = new List<MirrorProgress>();
+        Wait(async () => check = await state.CheckUpdateAsync(new Collect<MirrorProgress>(scans)));
         Check("check for update compares the files", check is { NewCatalog: true, Plan.FileCount: 3 });
+        Check($"comparing reports the files seen ({scans.Count})", scans.Count > 0 && scans.All(p => p.Total == 0 && p.Path is null) && scans[^1].Done == Directory.GetFiles(source, "*", SearchOption.AllDirectories).Length);
         Save(AboutPage.CreateUpdateDialog(check), Path.Combine(output, "mirrordialog.png"));
-        Wait(async () => result = await state.UpdateDataAsync());
+        var steps = new List<MirrorProgress>();
+        Wait(async () => result = await state.UpdateDataAsync(new Collect<MirrorProgress>(steps)));
+        var copying = steps.Where(p => p.Total > 0).ToList();
+        Check($"update reports each file out of the total ({string.Join(" ", copying.Select(p => $"{p.Done}/{p.Total}"))})",
+            copying.Select(p => p.Done).SequenceEqual([1, 2, 3]) && copying.All(p => p.Total == 3 && !string.IsNullOrEmpty(p.Path)) && steps.Any(p => p.Total == 0));
         Check("update copies and deletes", result is { Copied: 2, Deleted: 1 } && state.Store.Current!.Revision == 2 && !File.Exists(Path.Combine(target, "extra.txt")));
         Wait(async () => check = await state.CheckUpdateAsync());
         Check("then everything is up to date", !check.HasNews);

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup - Thanh tiến trình khi Check for Update</title>
+<style>
+:root{--pri:#a94f1d;--acc:#ffa36b}
+/* Màu của cửa sổ Thiết lập, theo chế độ sáng tối của Windows */
+.dk{--bg:#1a2330;--card:#222d3c;--ink:#f1f4f8;--mut:#aebac8;--line:#344256;--bl:#566679;--fld:#2a3748;--soft:#344357;--track:#344357;--ai:#ffa36b;--good:#7bd08f;--warn:#f2c063;--bad:#ff9a92;--nav:#3f3534}
+.lt{--bg:#ffffff;--card:#f6f8fa;--ink:#1f2328;--mut:#5b6670;--line:#d5dbe1;--bl:#b9c2cb;--fld:#ffffff;--soft:#eef1f4;--track:#e3e8ed;--ai:#a94f1d;--good:#1f7a3a;--warn:#8a5a00;--bad:#b3261e;--nav:#f7e3d7}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 Arial,"BIZ UDPGothic","Meiryo UI",sans-serif;background:#0d131b;color:#f1f4f8}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{padding:16px 24px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;border-bottom:1px solid #344256}
+h1{font-size:19px;margin:0}
+header p{margin:2px 0 0;color:#aebac8}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-left:auto}
+.seg{display:inline-flex;border:1px solid #566679;border-radius:4px;overflow:hidden}
+.seg button{border:0;background:#2a3748;padding:7px 14px;cursor:pointer;min-height:34px}
+.seg button+button{border-left:1px solid #566679}
+.seg button[aria-pressed=true]{background:var(--pri);color:#fff}
+.play{border:1px solid var(--pri);background:var(--pri);color:#fff;border-radius:4px;padding:7px 16px;cursor:pointer;min-height:34px}
+main{padding:20px 24px 30px;display:flex;flex-wrap:wrap;gap:24px}
+.op{flex:0 1 640px;min-width:0}
+.op h2{font-size:16px;margin:0 0 2px}
+.op>p{margin:0 0 10px;color:#aebac8;max-width:620px}
+.op>p b{color:#f1f4f8}
+/* Cửa sổ Thiết lập thu nhỏ: khung trang rộng 602 px như cửa sổ thật */
+.win{width:100%;max-width:640px;border:1px solid #566679;border-radius:8px;overflow:hidden;background:var(--bg);color:var(--ink);display:flex;height:380px;position:relative}
+.nav{width:132px;flex:none;border-right:1px solid var(--line);padding:10px 8px;font-size:13.5px}
+.nav div{padding:7px 10px;border-radius:5px;margin-bottom:2px}
+.nav .on{background:var(--nav);color:var(--ai);font-weight:700}
+.page{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 18px;text-align:center;min-width:0}
+.logo{width:64px;height:64px;border-radius:12px;background:#a94f1d;display:grid;place-items:center;margin-bottom:12px}
+.ttl{font-size:18px;font-weight:700;margin-bottom:4px}
+.mut{color:var(--mut);font-size:12.5px}
+.btns{display:flex;gap:12px;margin-top:18px}
+.b{min-width:170px;min-height:34px;border:1px solid var(--bl);background:var(--fld);border-radius:4px;padding:0 14px;cursor:default;position:relative;overflow:hidden}
+.b[disabled]{color:var(--mut)}
+.hint{font-size:12.5px;color:var(--mut);margin-top:10px;min-height:19px;max-width:420px}
+.hint.ok{color:var(--good)}.hint.bad{color:var(--bad)}
+/* Thanh tiến trình */
+.bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ai);border-radius:3px;transition:width .25s}
+.bar.run i{width:30%!important;animation:run 1.2s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes run{from{left:-30%}to{left:100%}}
+.pa{width:352px;margin-top:14px}
+.pa .meta{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut);margin-top:6px;gap:12px}
+.pa .meta span:first-child{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Phương án B: tiến trình ở ngay trong nút */
+.b .fill{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--ai) 28%,transparent);transition:width .25s}
+.b .fill.run{width:35%!important;animation:run2 1.2s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes run2{from{left:-35%}to{left:100%}}
+.b span{position:relative}
+.b .ln{position:absolute;left:0;bottom:0;height:3px;background:var(--ai);transition:width .25s}
+/* Phương án C: hộp thoại */
+.veil{position:absolute;inset:0;background:#0007;display:grid;place-items:center}
+.dlg{width:380px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 36px #0008;text-align:left;padding:16px 18px}
+.dlg h3{margin:0 0 10px;font-size:15px}
+.st{display:flex;gap:10px;align-items:flex-start;padding:5px 0}
+.st .ic{width:18px;height:18px;flex:none;border-radius:50%;border:2px solid var(--bl);display:grid;place-items:center;font-size:11px;margin-top:1px}
+.st.done .ic{border-color:var(--good);color:var(--good)}
+.st.now .ic{border-color:var(--ai);border-right-color:transparent;animation:spin .9s linear infinite}
+.st.wait{color:var(--mut)}
+.st .tx{flex:1;min-width:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.dlg .bar{margin:6px 0 2px}
+.dlg .foot{display:flex;justify-content:flex-end;margin-top:12px}
+.dlg .foot .b{min-width:90px}
+.ask .p{background:var(--pri);border-color:var(--pri);color:#fff}
+#notes{padding:4px 24px 34px;color:#aebac8;max-width:1300px}
+#notes h2{color:#f1f4f8;font-size:16px;margin:0 0 4px}
+#notes ul{margin:4px 0 0;padding-left:20px}
+@media (prefers-reduced-motion:reduce){.bar.run i,.b .fill.run,.st.now .ic{animation-duration:3s}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Thanh tiến trình khi Check for Update</h1><p>Trang Giới thiệu trong Thiết lập. Hiện tại chỉ có dòng chữ "Đang kiểm tra…", "Đang cập nhật… đã xong 12 file".</p></div>
+  <div class="ctl">
+    <div class="seg" id="theme"><button data-v="dk" aria-pressed="true">Tối</button><button data-v="lt" aria-pressed="false">Sáng</button></div>
+    <div class="seg" id="stage" aria-label="Giai đoạn"></div>
+    <button class="play" id="play">▶ Chạy thử từ đầu</button>
+  </div>
+</header>
+<main id="ops"></main>
+<section id="notes">
+  <h2>Giống nhau ở cả ba phương án</h2>
+  <ul>
+    <li><b>Kiểm tra</b>: chưa biết có bao nhiêu file nên thanh chạy qua lại, kèm số file đã so (ví dụ "Đã so 340 file"). Ổ mạng chậm vẫn thấy launcher đang làm việc.</li>
+    <li><b>Chép file</b>: đã biết tổng số file nên thanh chạy theo phần trăm: "Đang chép 12/48 file", kèm tên file đang chép.</li>
+    <li><b>Mở lại launcher</b> (khi có launcher mới): thanh chạy qua lại trong lúc chuẩn bị, rồi launcher đóng và tự mở lại như hiện nay.</li>
+    <li>Không có nút Hủy: đang chép mà dừng giữa chừng thì danh mục và file trên máy có thể không khớp nhau.</li>
+    <li>Kết quả cuối vẫn là dòng chữ như hiện nay (xanh khi xong, đỏ khi lỗi); thanh tiến trình ẩn đi.</li>
+    <li>Nút <b>Cập nhật</b> trên dải thông báo của launcher không đổi trong mockup này.</li>
+  </ul>
+</section>
+<script>
+const $=s=>document.querySelector(s);
+const STAGES=[["check","Kiểm tra"],["ask","Hỏi cập nhật"],["copy","Chép file"],["restart","Mở lại"],["done","Xong"],["fail","Lỗi"]];
+const TOTAL=48;
+let S={theme:"dk",stage:"copy",scanned:340,copied:12,file:"FEV_BugReport\\FEV_BugReport.exe"},timer=null;
+const LOGO='<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M17.5 13.5v8M13.5 17.5h8"/></svg>';
+const pct=()=>Math.round(S.copied/TOTAL*100);
+/* Chữ trạng thái chung */
+function status(){switch(S.stage){
+ case "check":return [`Đang kiểm tra thư mục nguồn…`,`Đã so ${S.scanned} file`];
+ case "ask":return ["Có bản cập nhật mới: 48 file, launcher 1.28.2",""];
+ case "copy":return [`Đang chép ${S.copied}/${TOTAL} file`,S.file];
+ case "restart":return ["Đang chuẩn bị mở launcher 1.28.2…",""];
+ case "done":return ["Bạn đã cập nhật lên phiên bản mới nhất",""];
+ case "fail":return ["Chưa cập nhật được 2 file, có thể vì tool đang mở. Hãy đóng các tool rồi thử lại.",""];}}
+const busy=()=>["check","copy","restart"].includes(S.stage)||S.stage==="ask";
+const barOf=()=>S.stage==="copy"?`<div class="bar"><i style="width:${pct()}%"></i></div>`:`<div class="bar run"><i></i></div>`;
+const hintCls=()=>S.stage==="done"?"ok":S.stage==="fail"?"bad":"";
+const askDlg=()=>`<div class="veil"><div class="dlg ask" role="dialog"><h3>Có bản cập nhật mới</h3><div>Bạn có đồng ý cập nhật không? Hãy đóng các tool đang mở trước khi tiếp tục. Cập nhật xong, launcher sẽ đóng rồi tự mở lại bằng bản mới.</div><div class="foot" style="gap:8px"><button class="b" style="min-width:90px">Hủy</button><button class="b p" style="min-width:90px">Đồng ý</button></div></div></div>`;
+function shell(page,extra=""){return `<div class="win"><div class="nav"><div>Cá nhân</div><div>Giao diện</div><div class="on">Giới thiệu</div></div><div class="page"><div class="logo">${LOGO}</div><div class="ttl">FURU Tool Launcher</div><div>Version 1.28.1</div><div class="mut">Build 2026/12/29</div>${page}</div>${extra}</div>`}
+const BTN1='<button class="b" disabled>Mở hướng dẫn sử dụng</button>';
+/* A: thanh ngang dưới hai nút */
+function optA(){const [t,d]=status(),run=["check","copy","restart"].includes(S.stage);
+ return shell(`<div class="btns"><button class="b">Mở hướng dẫn sử dụng</button><button class="b" ${busy()?"disabled":""}>Check for Update</button></div>
+ ${run?`<div class="pa">${barOf()}<div class="meta"><span>${t}${d&&S.stage==="copy"?"":""}</span><span>${S.stage==="copy"?pct()+" %":d}</span></div>${S.stage==="copy"?`<div class="meta"><span>${d}</span></div>`:""}</div>`:`<div class="hint ${hintCls()}">${S.stage==="ask"?"":t}</div>`}`,S.stage==="ask"?askDlg():"")}
+/* B: tiến trình trong nút */
+function optB(){const [t,d]=status(),run=["check","copy","restart"].includes(S.stage);
+ const label=S.stage==="check"?"Đang kiểm tra…":S.stage==="copy"?`Đang chép ${pct()} %`:S.stage==="restart"?"Đang mở lại…":"Check for Update";
+ const fill=run?(S.stage==="copy"?`<i class="fill" style="width:${pct()}%"></i><i class="ln" style="width:${pct()}%"></i>`:`<i class="fill run"></i>`):"";
+ return shell(`<div class="btns"><button class="b">Mở hướng dẫn sử dụng</button><button class="b" ${busy()?"disabled":""} style="color:var(--ink)">${fill}<span>${label}</span></button></div>
+ <div class="hint ${hintCls()}">${S.stage==="ask"?"":run?(S.stage==="copy"?`${S.copied}/${TOTAL} file · ${d}`:d||t):t}</div>`,S.stage==="ask"?askDlg():"")}
+/* C: hộp thoại có các bước */
+function optC(){const order=["check","copy","restart"],i=S.stage==="ask"?0.5:S.stage==="done"?3:order.indexOf(S.stage);
+ if(S.stage==="done"||S.stage==="fail"){const [t]=status();return shell(`<div class="btns"><button class="b">Mở hướng dẫn sử dụng</button><button class="b">Check for Update</button></div><div class="hint ${hintCls()}">${t}</div>`)}
+ if(S.stage==="ask")return shell(`<div class="btns"><button class="b">Mở hướng dẫn sử dụng</button><button class="b" disabled>Check for Update</button></div><div class="hint"></div>`,askDlg());
+ const step=(k,n,sub)=>{const j=order.indexOf(k),c=j<i?"done":j===i?"now":"wait";return `<div class="st ${c}"><span class="ic">${c==="done"?"✓":""}</span><div class="tx">${n}${c==="now"?sub:""}</div></div>`};
+ const [t,d]=status();
+ return shell(`<div class="btns"><button class="b">Mở hướng dẫn sử dụng</button><button class="b" disabled>Check for Update</button></div><div class="hint"></div>`,
+ `<div class="veil"><div class="dlg" role="dialog"><h3>Đang cập nhật</h3>
+ ${step("check","Kiểm tra thư mục nguồn",`<div class="bar run"><i></i></div><div class="mut">${d}</div>`)}
+ ${step("copy",`Chép file về máy${i>1?` (${TOTAL} file)`:""}`,`<div class="bar"><i style="width:${pct()}%"></i></div><div class="mut" style="display:flex;justify-content:space-between;gap:10px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d}</span><span style="white-space:nowrap">${S.copied}/${TOTAL}</span></div>`)}
+ ${step("restart","Mở lại launcher bản mới",`<div class="bar run"><i></i></div>`)}
+ <div class="mut" style="margin-top:8px">Đừng tắt máy hoặc rút dây mạng trong lúc này.</div></div></div>`)}
+const OPS=[["A","Thanh ngang dưới hai nút",optA,"Thanh mỏng rộng bằng hai nút, chữ và số phần trăm ở dưới. <b>Gọn, dễ thấy, đề xuất chọn.</b>"],
+ ["B","Tiến trình nằm trong nút Check for Update",optB,"Nút tự lấp màu cam theo phần trăm, chữ trong nút đổi theo giai đoạn. Ít chiếm chỗ nhất nhưng nút nhỏ nên khó đọc chi tiết."],
+ ["C","Hộp thoại có các bước",optC,"Hộp thoại che trang, liệt kê 3 bước và bước đang làm. Rõ ràng nhất nhưng chặn cửa sổ Thiết lập đến khi xong."]];
+function draw(){document.body.className="";$("#ops").innerHTML=OPS.map(([k,n,f,p])=>`<section class="op"><h2>Phương án ${k}: ${n}</h2><p>${p}</p><div class="${S.theme}">${f()}</div></section>`).join("");
+ $("#stage").innerHTML=STAGES.map(([v,n])=>`<button data-v="${v}" aria-pressed="${v===S.stage}">${n}</button>`).join("")}
+$("#theme").onclick=e=>{const v=e.target.dataset.v;if(!v)return;S.theme=v;$("#theme").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));draw()};
+$("#stage").onclick=e=>{const v=e.target.dataset.v;if(!v)return;clearTimeout(timer);S.stage=v;draw()};
+const FILES=["FuruToolLauncher\\catalog.json","FEV_BugReport\\FEV_BugReport.exe","VbaSync\\VbaSync.exe","FEV_DrawIcon.html","Support\\Support Tools.exe","FuruToolLauncher\\FuruToolLauncher.exe"];
+function play(){clearTimeout(timer);S.stage="check";S.scanned=0;S.copied=0;draw();
+ const tick=()=>{if(S.stage==="check"){S.scanned+=57;if(S.scanned>=620){S.stage="ask";draw();timer=setTimeout(()=>{S.stage="copy";tick()},1400);return}}
+  else if(S.stage==="copy"){S.copied+=2;S.file=FILES[S.copied/2%FILES.length|0];if(S.copied>=TOTAL){S.copied=TOTAL;S.stage="restart";draw();timer=setTimeout(()=>{S.stage="done";draw()},1600);return}}
+  draw();timer=setTimeout(tick,S.stage==="check"?160:130)};tick()}
+$("#play").onclick=play;
+draw();
+</script>
+</body>
+</html>
