@@ -23,6 +23,8 @@ public sealed partial class MainViewModel
 
     private readonly DispatcherTimer _noticeTimer = new();
     private Removed? _removed;
+    // Hoàn tác khác (xoá báo cáo đã lưu)
+    private Action? _undo;
     private string _search = "";
     private StatusFilter _filter = Filters[0];
     private string _notice = "";
@@ -102,7 +104,7 @@ public sealed partial class MainViewModel
     }
 
     public bool HasNotice => Notice.Length > 0;
-    public bool CanUndoRemove => _removed is not null;
+    public bool CanUndoRemove => _removed is not null || _undo is not null;
 
     private bool Matches(object item)
     {
@@ -305,6 +307,12 @@ public sealed partial class MainViewModel
 
     private void UndoRemove()
     {
+        if (_undo is { } undo)
+        {
+            HideNotice();
+            undo();
+            return;
+        }
         if (_removed is not { } removed) return;
         try
         {
@@ -324,13 +332,14 @@ public sealed partial class MainViewModel
         Select(removed.Bug);
     }
 
-    private void Show(string text, Removed? removed = null)
+    private void Show(string text, Removed? removed = null, Action? undo = null)
     {
         _removed = removed;
+        _undo = undo;
         Raise(nameof(CanUndoRemove));
         Notice = text;
         _noticeTimer.Stop();
-        _noticeTimer.Interval = removed is null ? NoticeTime : UndoTime;
+        _noticeTimer.Interval = removed is null && undo is null ? NoticeTime : UndoTime;
         _noticeTimer.Start();
     }
 
@@ -338,6 +347,7 @@ public sealed partial class MainViewModel
     {
         _noticeTimer.Stop();
         _removed = null;
+        _undo = null;
         Raise(nameof(CanUndoRemove));
         Notice = "";
     }

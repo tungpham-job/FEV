@@ -4,11 +4,48 @@
         xmlns:v="clr-namespace:Fev.BugReport.Views"
         Title="Đang quay video" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
         SizeToContent="WidthAndHeight" Background="White" FontFamily="Segoe UI" FontSize="14" Foreground="{StaticResource Ink}" UseLayoutRounding="True">
+    <Window.Resources>
+        <!-- Nút vuông chỉ có biểu tượng, màu dịu; khoá thì xám -->
+        <Style x:Key="Control" TargetType="Button">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="8">
+                            <Path x:Name="Mark" Data="{TemplateBinding Tag}" Fill="{TemplateBinding Foreground}" Width="16" Height="16" Stretch="Uniform"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Box" Property="Background" Value="{StaticResource Off}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Line}"/>
+                                <Setter TargetName="Mark" Property="Fill" Value="#A4ABB5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Border BorderBrush="{StaticResource Edge}" BorderThickness="1" Padding="12,8">
         <StackPanel Orientation="Horizontal">
-            <Ellipse Width="12" Height="12" Fill="{StaticResource Live}" VerticalAlignment="Center"/>
-            <TextBlock x:Name="Clock" MinWidth="150" Margin="8,0,4,0" VerticalAlignment="Center"/>
-            <Button x:Name="StopButton" Content="Dừng quay" v:Glyph.Data="{StaticResource IconStop}" v:Glyph.IsFilled="True" Style="{StaticResource Primary}"/>
+            <Ellipse x:Name="Dot" Width="12" Height="12" Fill="#8F98A4" VerticalAlignment="Center"/>
+            <TextBlock x:Name="Clock" MinWidth="170" Margin="8,0,8,0" VerticalAlignment="Center"/>
+            <Button x:Name="StartButton" Style="{StaticResource Control}" Background="#3B7D57" Tag="{StaticResource IconPlay}"
+                    ToolTip="Bắt đầu quay" AutomationProperties.Name="Bắt đầu quay"/>
+            <Button x:Name="PauseButton" Style="{StaticResource Control}" Background="#B8902E" Tag="{StaticResource IconPause}"
+                    ToolTip="Tạm dừng" AutomationProperties.Name="Tạm dừng" IsEnabled="False"/>
+            <Button x:Name="StopButton" Style="{StaticResource Control}" Background="#A8473F" Tag="{StaticResource IconStop}"
+                    ToolTip="Dừng quay và lưu" AutomationProperties.Name="Dừng quay" IsEnabled="False"/>
             <Button x:Name="CancelButton" Content="Huỷ" ToolTip="Bỏ video này"/>
         </StackPanel>
     </Border>

@@ -8,7 +8,7 @@ using Fev.BugReport.Services;
 
 namespace Fev.BugReport.ViewModels;
 
-/// <summary>Phần Danh sách báo cáo đã lưu: đọc từ thư mục dùng chung, tìm, lọc Ưu tiên, tải báo cáo về để sửa.</summary>
+/// <summary>Phần Danh sách báo cáo đã lưu: đọc từ thư mục dùng chung, tìm, lọc Ưu tiên, sửa báo cáo, xoá báo cáo.</summary>
 public sealed partial class MainViewModel
 {
     private SavedReportRow? _selectedSaved;
@@ -30,6 +30,10 @@ public sealed partial class MainViewModel
 
     public RelayCommand RefreshSavedCommand { get; private set; } = null!;
     public RelayCommand DownloadCommand { get; private set; } = null!;
+    public RelayCommand DeleteSavedCommand { get; private set; } = null!;
+
+    /// <summary>Hỏi lại trước khi xoá báo cáo đã lưu (tiêu đề báo cáo). Kiểm thử thay bằng trả lời sẵn.</summary>
+    public Func<string, bool> AskDeleteSaved { get; set; } = _ => false;
 
     /// <summary>Hỏi nơi lưu file Excel với tên gợi ý; trả về đường dẫn, null khi bấm Huỷ. Kiểm thử thay bằng thư mục tạm.</summary>
     public Func<string, string?> AskExcelPath { get; set; } = AskExcelFile;
@@ -70,7 +74,7 @@ public sealed partial class MainViewModel
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
-    /// <summary>Đang có báo cáo chưa lưu khi bấm Tải báo cáo. Trả về true nếu người dùng muốn mở báo cáo đang sửa.</summary>
+    /// <summary>Đang có báo cáo chưa lưu khi bấm Sửa báo cáo. Trả về true nếu người dùng muốn mở báo cáo đang sửa.</summary>
     public Func<int, bool> AskDraftFirst { get; set; } = _ => false;
 
     public SavedReportRow? SelectedSaved
@@ -96,7 +100,7 @@ public sealed partial class MainViewModel
         set { if (Set(ref _priorityFilter, value ?? AllPriorities)) RefreshSaved(); }
     }
 
-    /// <summary>Lấy lúc nào, từ đâu; hoặc lỗi khi không đọc được.</summary>
+    /// <summary>Cập nhật lúc nào; hoặc lỗi khi không đọc được.</summary>
     public string SavedNote { get => _savedNote; private set => Set(ref _savedNote, value); }
 
     public bool IsLoadingSaved
@@ -115,6 +119,7 @@ public sealed partial class MainViewModel
         SavedView.SortDescriptions.Add(new SortDescription(nameof(SavedReportRow.SavedAt), ListSortDirection.Descending));
         RefreshSavedCommand = new RelayCommand(() => _ = LoadSavedAsync(), () => !IsLoadingSaved);
         DownloadCommand = new RelayCommand(() => _ = DownloadAsync(), () => SelectedSaved is not null && !IsLoadingSaved && !IsSaving);
+        DeleteSavedCommand = new RelayCommand(() => _ = DeleteSavedAsync(), () => SelectedSaved is not null && !IsLoadingSaved && !IsSaving);
     }
 
     /// <summary>Đọc lại danh sách từ thư mục dùng chung (chạy nền). <paramref name="select"/> là mã báo cáo cần chọn sau khi đọc.</summary>
@@ -143,7 +148,7 @@ public sealed partial class MainViewModel
             _savedLoaded = true;
             RefreshSaved();
             SelectedSaved = SavedView.Cast<SavedReportRow>().FirstOrDefault(r => r.Id == keep);
-            SavedNote = $"Lấy lúc {DateTime.Now:HH:mm} từ {shared.Root}" + (broken.Count > 0 ? $". Không đọc được {broken.Count} báo cáo: {string.Join(", ", broken)}" : "");
+            SavedNote = $"Cập nhật lúc {DateTime.Now:HH:mm:ss}" + (broken.Count > 0 ? $". Không đọc được {broken.Count} báo cáo: {string.Join(", ", broken)}" : "");
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
@@ -157,7 +162,7 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// Tải báo cáo đang chọn về Báo cáo đang sửa để sửa tiếp. Chỉ một báo cáo đang sửa, nên phải lưu hoặc huỷ báo cáo dở trước.
+    /// Sửa báo cáo: tải báo cáo đang chọn về Báo cáo đang sửa để sửa tiếp. Chỉ một báo cáo đang sửa, nên phải lưu hoặc huỷ báo cáo dở trước.
     /// Bản trên thư mục dùng chung giữ nguyên; lưu lại thì được hỏi lưu đè hay lưu mới.
     /// </summary>
     public async Task DownloadAsync()
@@ -179,7 +184,7 @@ public sealed partial class MainViewModel
         var now = DateTimeOffset.Now;
         string machine = System.Environment.MachineName, user = System.Environment.UserName;
         IsLoadingSaved = true;
-        Show($"Đang tải \"{row.Title}\" về…");
+        Show($"Đang mở \"{row.Title}\"…");
         try
         {
             var (info, count) = ((SavedReport, int))(await RunInBackground(() => shared.Download(row.Id, store)))!;
@@ -196,17 +201,67 @@ public sealed partial class MainViewModel
             OpenStorage();
             SaveOrder();
             Go(Screen.List);
-            Show($"Đã tải \"{info.Title}\" về Báo cáo đang sửa: {count} mục. Bản trên thư mục dùng chung giữ nguyên" + (logged ? "" : ". Chưa ghi được nhật ký"));
+            Show($"Đã mở \"{info.Title}\" ở Báo cáo đang sửa: {count} mục. Bản trên thư mục dùng chung giữ nguyên cho tới khi lưu" + (logged ? "" : ". Chưa ghi được nhật ký"));
         }
         catch (Exception ex) when (IsStorageProblem(ex) || ex is System.Text.Json.JsonException)
         {
             shared.Log(now, machine, user, "Tải về", row.Id, row.Title, row.ItemCount, $"Lỗi: {ex.Message}");
-            Show($"Không tải được báo cáo: {ex.Message}");
+            Show($"Không mở được báo cáo để sửa: {ex.Message}");
         }
         finally
         {
             IsLoadingSaved = false;
         }
+    }
+
+    /// <summary>
+    /// Xoá báo cáo đang chọn sau khi hỏi lại: chuyển vào thư mục Delete trên thư mục dùng chung, không xoá hẳn.
+    /// Ghi nhật ký; thông báo có Hoàn tác trong 8 giây để chuyển về lại.
+    /// </summary>
+    public async Task DeleteSavedAsync()
+    {
+        if (SelectedSaved is not { } row || !AskDeleteSaved(row.Title)) return;
+        var shared = new SharedReports(SharedReports.DefaultRoot);
+        var now = DateTimeOffset.Now;
+        string machine = System.Environment.MachineName, user = System.Environment.UserName;
+        IsLoadingSaved = true;
+        try
+        {
+            var name = (string)(await RunInBackground(() => shared.Delete(row.Id)))!;
+            var logged = shared.Log(now, machine, user, "Xoá", row.Id, row.Title, row.ItemCount, "Thành công");
+            var index = SavedRows.IndexOf(row);
+            SavedRows.Remove(row);
+            RefreshSaved();
+            Show($"Đã xoá \"{row.Title}\", chuyển vào thư mục Delete" + (logged ? "" : ". Chưa ghi được nhật ký"), undo: () => RestoreSaved(row, index, name));
+        }
+        catch (Exception ex) when (IsStorageProblem(ex))
+        {
+            shared.Log(now, machine, user, "Xoá", row.Id, row.Title, row.ItemCount, $"Lỗi: {ex.Message}");
+            Show($"Không xoá được báo cáo: {ex.Message}");
+        }
+        finally
+        {
+            IsLoadingSaved = false;
+        }
+    }
+
+    private void RestoreSaved(SavedReportRow row, int index, string deletedName)
+    {
+        var shared = new SharedReports(SharedReports.DefaultRoot);
+        try
+        {
+            shared.Restore(deletedName, row.Id);
+        }
+        catch (Exception ex) when (IsStorageProblem(ex))
+        {
+            Show($"Không chuyển \"{row.Title}\" về lại được: {ex.Message}");
+            return;
+        }
+        shared.Log(DateTimeOffset.Now, System.Environment.MachineName, System.Environment.UserName, "Hoàn tác xoá", row.Id, row.Title, row.ItemCount, "Thành công");
+        SavedRows.Insert(Math.Min(index, SavedRows.Count), row);
+        RefreshSaved();
+        SelectedSaved = row;
+        Show($"Đã chuyển \"{row.Title}\" về lại danh sách");
     }
 
     private bool MatchesSaved(object item)

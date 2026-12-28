@@ -28,6 +28,8 @@ internal static partial class Program
         if (model.Bugs.Any(b => b.HasTitle))
         {
             if (model.Report.Title.Trim().Length == 0) model.Report.Title = "Báo cáo thử";
+            if (model.Report.Department.Trim().Length == 0) model.Report.Department = "配";
+            if (model.Report.Proposer.Trim().Length == 0) model.Report.Proposer = "Người thử";
             model.ShowListCommand.Execute(null);
             model.SaveCommand.Execute(null);
         }

@@ -12,7 +12,8 @@ internal static partial class Program
         ("Báo cáo tải về lưu lại: Lưu đè giữ mã, Lưu mới thêm báo cáo, Huỷ không làm gì", SaveOverwrite),
         ("Không vào được thư mục dùng chung thì báo cáo còn nguyên trên máy", SaveUnavailable),
         ("Danh sách đã lưu: đủ cột, Ưu tiên cộng điểm, lọc, tìm, bỏ thư mục tạm và báo cáo hỏng", SavedList),
-        ("Tải báo cáo về sửa, lưu lại được hỏi Lưu đè; đang có báo cáo dở thì không tải", SavedDownload),
+        ("Sửa báo cáo: tải về, lưu lại được hỏi Lưu đè; đang có báo cáo dở thì không mở", SavedDownload),
+        ("Xoá báo cáo đã lưu: hỏi lại, chuyển vào Delete, ghi nhật ký, hoàn tác được", SavedDelete),
         ("Tải về trùng mã với mục đã xoá trên máy thì đặt mã mới", SavedDownloadIdClash),
     ];
 
@@ -74,7 +75,7 @@ internal static partial class Program
 
         // Nhật ký: mỗi máy một file mỗi tháng
         var log = Directory.GetFiles(Path.Combine(SharedRoot, "Log")).Single();
-        Equal($"{DateTime.Now:yyyyMM}_{Environment.MachineName}.csv", Path.GetFileName(log));
+        Equal($"{Environment.MachineName}.csv", Path.GetFileName(log));
         var lines = File.ReadAllLines(log);
         Equal("Thời gian,Máy,Người dùng,Thao tác,Mã báo cáo,Tiêu đề,Số mục,Kết quả", lines[0]);
         True(lines[1].Contains($",Lưu mới,{id},Màn hình đơn hàng,1,Thành công"), lines[1]);
@@ -169,6 +170,7 @@ internal static partial class Program
         model.ShowSavedCommand.Execute(null);
         True(model.IsSaved && model.SavedRows.Count == 4, "đọc đủ 4 báo cáo, bỏ thư mục tạm và báo cáo hỏng");
         True(model.SavedNote.Contains("Không đọc được 1 báo cáo: HONG"), model.SavedNote);
+        True(System.Text.RegularExpressions.Regex.IsMatch(model.SavedNote, @"^Cập nhật lúc \d\d:\d\d:\d\d\. ") && !model.SavedNote.Contains(SharedRoot), model.SavedNote);
         Equal("D,C,B,A", string.Join(",", model.SavedView.Cast<SavedReportRow>().Select(r => r.Id)));
 
         var rows = model.SavedRows.ToDictionary(r => r.Id);
@@ -224,7 +226,7 @@ internal static partial class Program
         model.ShowSavedCommand.Execute(null);
         model.SelectedSaved = model.SavedRows.Single();
         model.DownloadCommand.Execute(null);
-        True(model.IsList && model.Notice.StartsWith("Đã tải \"Lỗi xuất CSV\" về Báo cáo đang sửa: 2 mục"), model.Notice);
+        True(model.IsList && model.Notice.StartsWith("Đã mở \"Lỗi xuất CSV\" ở Báo cáo đang sửa: 2 mục"), model.Notice);
         Equal("BUG-001,SUG-001", string.Join(",", model.Bugs.Select(b => b.Code)));
         Equal(("Mất dấu", BugStatus.Fixed), (model.Bugs[0].Title, model.Bugs[0].Status));
         Equal(1, model.ReportShots.Items.Count);
@@ -244,6 +246,39 @@ internal static partial class Program
         var log = File.ReadAllLines(Directory.GetFiles(Path.Combine(SharedRoot, "Log")).Single());
         Equal("Tải về,Lưu đè", string.Join(",", log.Skip(1).Select(l => l.Split(',')[3])));
         True(log[1].Contains(",Tải về,R1,Lỗi xuất CSV,2,Thành công"), log[1]);
+    }
+
+    private static void SavedDelete()
+    {
+        var day = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.FromHours(7));
+        MakeSaved("R1", "Lỗi xuất CSV", day, (ReportKind.Bug, Severity.Medium, BugStatus.New, "a"));
+        MakeSaved("R2", "Góp ý", day.AddDays(1), (ReportKind.Suggestion, Severity.Minor, BugStatus.New, "b"));
+        var model = Open();
+        model.ShowSavedCommand.Execute(null);
+        True(!model.DeleteSavedCommand.CanExecute(null), "chưa chọn thì không xoá được");
+        model.SelectedSaved = model.SavedRows.Single(r => r.Id == "R1");
+        string? asked = null;
+        model.AskDeleteSaved = title => { asked = title; return false; };
+        model.DeleteSavedCommand.Execute(null);
+        True(asked == "Lỗi xuất CSV" && model.SavedRows.Count == 2 && Directory.Exists(Path.Combine(SharedRoot, "Reports", "R1")), "bấm Huỷ thì không xoá");
+        model.AskDeleteSaved = _ => true;
+        model.DeleteSavedCommand.Execute(null);
+        Equal("R2", string.Join(",", model.SavedRows.Select(r => r.Id)));
+        True(!Directory.Exists(Path.Combine(SharedRoot, "Reports", "R1")) && File.Exists(Path.Combine(SharedRoot, "Delete", "R1", "report.json")), "phải chuyển vào Delete, không xoá hẳn");
+        True(model.CanUndoRemove && model.Notice.StartsWith("Đã xoá \"Lỗi xuất CSV\", chuyển vào thư mục Delete"), model.Notice);
+        model.UndoRemoveCommand.Execute(null);
+        True(Directory.Exists(Path.Combine(SharedRoot, "Reports", "R1")) && !Directory.Exists(Path.Combine(SharedRoot, "Delete", "R1")), "hoàn tác thì chuyển về lại");
+        Equal(("R1,R2", "R1"), (string.Join(",", model.SavedRows.Select(r => r.Id).Order()), model.SelectedSaved?.Id));
+        // Xoá lại: Delete đã có R1 cũ thì đặt R1_2, không đè
+        Directory.CreateDirectory(Path.Combine(SharedRoot, "Delete", "R1"));
+        model.DeleteSavedCommand.Execute(null);
+        True(File.Exists(Path.Combine(SharedRoot, "Delete", "R1_2", "report.json")), "trùng tên trong Delete thì thêm _2");
+        var log = File.ReadAllLines(Path.Combine(SharedRoot, "Log", $"{Environment.MachineName}.csv"));
+        Equal("Xoá,Hoàn tác xoá,Xoá", string.Join(",", log.Skip(1).Select(l => l.Split(',')[3])));
+        Open().ShowSavedCommand.Execute(null);
+        var fresh = Open();
+        fresh.ShowSavedCommand.Execute(null);
+        Equal("R2", string.Join(",", fresh.SavedRows.Select(r => r.Id)));
     }
 
     private static void SavedDownloadIdClash()

@@ -9,7 +9,8 @@ namespace Fev.BugReport.Services;
 public sealed record UploadItem(string Id, string Folder);
 
 /// <summary>
-/// Thư mục dùng chung: Reports\&lt;Id&gt;\ chứa report.json và bugs\ (cùng cấu trúc với báo cáo trên máy), Log\ chứa nhật ký.
+/// Thư mục dùng chung: Reports\&lt;Id&gt;\ chứa report.json và bugs\ (cùng cấu trúc với báo cáo trên máy), Log\ chứa nhật ký,
+/// Delete\ chứa báo cáo đã xoá (chuyển vào, không xoá hẳn).
 /// Báo cáo được chép vào thư mục tạm, kiểm tra đủ file rồi mới đổi tên thành thư mục thật,
 /// nên người khác không bao giờ thấy báo cáo chép dở.
 /// </summary>
@@ -24,6 +25,30 @@ public sealed class SharedReports(string root)
     public string Root => root;
     public string ReportsFolder => Path.Combine(root, "Reports");
     public string LogFolder => Path.Combine(root, "Log");
+    public string DeleteFolder => Path.Combine(root, "Delete");
+
+    /// <summary>
+    /// Xoá báo cáo: chuyển cả thư mục báo cáo vào Delete\, không xoá hẳn. Trùng tên trong Delete thì thêm _2, _3…
+    /// Trả về tên thư mục trong Delete, để hoàn tác.
+    /// </summary>
+    public string Delete(string id)
+    {
+        var folder = Path.Combine(ReportsFolder, id);
+        if (id.Length == 0 || !Directory.Exists(folder)) throw new DirectoryNotFoundException($"Không còn báo cáo {id} trên thư mục dùng chung");
+        Directory.CreateDirectory(DeleteFolder);
+        var name = id;
+        for (var n = 2; Directory.Exists(Path.Combine(DeleteFolder, name)); n++) name = $"{id}_{n}";
+        Directory.Move(folder, Path.Combine(DeleteFolder, name));
+        return name;
+    }
+
+    /// <summary>Hoàn tác xoá: chuyển thư mục từ Delete\ về lại Reports\ với mã cũ.</summary>
+    public void Restore(string deletedName, string id)
+    {
+        var target = Path.Combine(ReportsFolder, id);
+        if (Directory.Exists(target)) throw new IOException($"Đã có báo cáo {id} trên thư mục dùng chung");
+        Directory.Move(Path.Combine(DeleteFolder, deletedName), target);
+    }
 
     public bool Exists(string id) => id.Length > 0 && Directory.Exists(Path.Combine(ReportsFolder, id));
 
@@ -121,7 +146,7 @@ public sealed class SharedReports(string root)
     }
 
     /// <summary>
-    /// Ghi một dòng nhật ký. Mỗi máy một file mỗi tháng, để nhiều máy cùng ghi không giành file.
+    /// Ghi một dòng nhật ký. Mỗi máy một file (Log\&lt;tên máy&gt;.csv) ghi nối tiếp, để nhiều máy cùng ghi không giành file.
     /// CSV có BOM để mở bằng Excel không lỗi chữ. Trả về false khi không ghi được, việc chính vẫn coi là xong.
     /// </summary>
     public bool Log(DateTimeOffset time, string machine, string user, string action, string id, string title, int count, string result)
@@ -129,7 +154,7 @@ public sealed class SharedReports(string root)
         try
         {
             Directory.CreateDirectory(LogFolder);
-            var path = Path.Combine(LogFolder, $"{time:yyyyMM}_{machine}.csv");
+            var path = Path.Combine(LogFolder, $"{machine}.csv");
             var line = string.Join(",", new[]
             {
                 time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), machine, user, action, id, title,

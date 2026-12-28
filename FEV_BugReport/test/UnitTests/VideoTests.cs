@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -121,7 +123,39 @@ internal static partial class Program
         Thread.Sleep(700);
         recorder.Cancel();
         True(recorder.Completion.GetAwaiter().GetResult() is null, "huỷ thì không có video");
+
+        // Chờ Bắt đầu: chưa bấm thì không quay; tạm dừng không tính vào video
+        recorder = new ScreenRecorder(area, TimeSpan.FromSeconds(60), waitForStart: true);
+        Thread.Sleep(500);
+        True(!recorder.HasStarted && recorder.Elapsed == TimeSpan.Zero, "chưa bấm Bắt đầu thì chưa quay");
+        recorder.Begin();
+        Thread.Sleep(400);
+        recorder.Pause();
+        Thread.Sleep(200);
+        var paused = recorder.Elapsed;
+        Thread.Sleep(900);
+        True(recorder.HasStarted && !recorder.IsRunning && recorder.Elapsed == paused, $"tạm dừng thì đồng hồ đứng yên: {paused} / {recorder.Elapsed}");
+        recorder.Begin();
+        Thread.Sleep(400);
+        recorder.Stop();
+        video = recorder.Completion.GetAwaiter().GetResult()!;
+        True(video.Length.TotalSeconds is > 0.6 and < 1.2, $"video chỉ gồm phần đã quay, dài {video.Length}");
+        File.Delete(video.Path);
+        recorder = new ScreenRecorder(area, TimeSpan.FromSeconds(60), waitForStart: true);
+        Thread.Sleep(300);
+        recorder.Stop();
+        True(recorder.Completion.GetAwaiter().GetResult() is null, "chưa bấm Bắt đầu mà dừng thì không có video");
         Equal(before, TempVideos().Length);
+    }
+
+    /// <summary>Bấm một nút của thanh quay video (theo tên), như người dùng bấm.</summary>
+    private static void PressBar(string name)
+    {
+        var bar = Application.Current.Windows.OfType<RecordingBar>().Single();
+        var button = (Button)bar.FindName(name);
+        True(button.IsEnabled, $"nút {name} phải bấm được");
+        button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Pump(100);
     }
 
     private static void VideoControl()
@@ -144,8 +178,18 @@ internal static partial class Program
         True(!capture.IsRecording && capture.Overlays.Count > 0, "vùng quá nhỏ thì cho chọn lại");
         overlay.PointerDown(x + 100, y + 100);
         overlay.PointerUp(x + 399, y + 299);
-        True(capture.IsRecording && starting == 1, "phải bắt đầu quay");
-        Pump(900);
+        True(capture.IsRecording && starting == 1, "chọn xong vùng thì thanh quay hiện ra");
+        var bar = Application.Current.Windows.OfType<RecordingBar>().Single();
+        True(!((Button)bar.FindName("PauseButton")).IsEnabled && !((Button)bar.FindName("StopButton")).IsEnabled, "Sẵn sàng: chỉ bấm được Bắt đầu và Huỷ");
+        capture.Start(CaptureMode.Video);
+        Pump(300);
+        True(capture.IsRecording && video is null, "lúc Sẵn sàng bấm phím quay video thì không làm gì");
+        PressBar("StartButton");
+        Pump(500);
+        PressBar("PauseButton");
+        True(((Button)bar.FindName("StartButton")).IsEnabled && (string)((Button)bar.FindName("StartButton")).ToolTip == "Tiếp tục quay", "tạm dừng thì nút Bắt đầu thành Tiếp tục");
+        PressBar("StartButton");
+        Pump(400);
         capture.Start(CaptureMode.Screen);
         Equal((0, 0), (images, capture.Overlays.Count));
         capture.Start(CaptureMode.Video);
@@ -161,6 +205,8 @@ internal static partial class Program
         overlay.Mode = CaptureMode.Region;
         overlay.PointerDown(x + 100, y + 100);
         overlay.PointerUp(x + 299, y + 199);
+        PressBar("StartButton");
+        Pump(300);
         capture.FinishRecording();
         True(video is not null && !capture.IsRecording, "phải lưu ngay");
         File.Delete(video!.Path);

@@ -313,7 +313,16 @@ internal static partial class Program
         queue.Items[2].Title = "Sai tổng tiền";
         queue.Items[0].IsTicked = queue.Items[2].IsTicked = true;
         Equal("Viết báo cáo (2)", queue.WriteLabel);
-        Equal("Đã đánh dấu 2 ảnh", queue.Note);
+        Equal(("Đã chọn 2/3", (bool?)null), (queue.Note, queue.AllTicked));
+        queue.AllTicked = true;
+        True(queue.Items.All(s => s.IsTicked) && queue.AllTicked == true && queue.Note == "Đã chọn 3/3" && queue.WriteLabel == "Viết báo cáo (3)", "chọn tất cả");
+        queue.AllTicked = false;
+        True(queue.Items.All(s => !s.IsTicked) && queue.AllTicked == false && queue.Note == "Chọn tất cả (3)", "bỏ chọn tất cả");
+        queue.Items[1].IsTicked = true;
+        queue.AllTicked = false;
+        True(queue.Items.All(s => s.IsTicked), "đang chọn một phần mà bấm ô (ô gửi false) thì chọn hết");
+        queue.AllTicked = false;
+        queue.Items[0].IsTicked = queue.Items[2].IsTicked = true;
         var taken = queue.Items[0].Taken;
         model.WriteReportCommand.Execute(null);
         True(model.IsList, "phải mở Báo cáo đang sửa");

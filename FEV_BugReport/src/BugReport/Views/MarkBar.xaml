@@ -44,7 +44,8 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RepeatButton">
-                        <Border x:Name="Box" Background="{StaticResource Page}">
+                        <!-- Tag là CornerRadius phía ngoài, để nền nút không chờm lên góc bo của khung -->
+                        <Border x:Name="Box" Background="{StaticResource Page}" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -147,10 +148,14 @@
             </StackPanel>
             <StackPanel x:Name="StartPart" Margin="0,5,0,0">
                 <TextBlock Text="Bắt đầu" Style="{StaticResource Caption}"/>
-                <Border BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="6" Height="30" ClipToBounds="True">
+                <Border BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="6" Height="30">
                     <DockPanel>
-                        <RepeatButton x:Name="Minus" DockPanel.Dock="Left" Content="−" ToolTip="Giảm số bắt đầu" Click="StepDown" Style="{StaticResource Step}"/>
-                        <RepeatButton x:Name="Plus" DockPanel.Dock="Right" Content="+" ToolTip="Tăng số bắt đầu" Click="StepUp" Style="{StaticResource Step}"/>
+                        <RepeatButton x:Name="Minus" DockPanel.Dock="Left" Content="−" ToolTip="Giảm số bắt đầu" Click="StepDown" Style="{StaticResource Step}">
+                            <RepeatButton.Tag><CornerRadius>5,0,0,5</CornerRadius></RepeatButton.Tag>
+                        </RepeatButton>
+                        <RepeatButton x:Name="Plus" DockPanel.Dock="Right" Content="+" ToolTip="Tăng số bắt đầu" Click="StepUp" Style="{StaticResource Step}">
+                            <RepeatButton.Tag><CornerRadius>0,5,5,0</CornerRadius></RepeatButton.Tag>
+                        </RepeatButton>
                         <TextBlock x:Name="StartText" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </DockPanel>
                 </Border>

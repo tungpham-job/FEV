@@ -162,6 +162,11 @@ public sealed partial class MainViewModel : ObservableObject
     public string Message { get => _message; private set => Set(ref _message, value); }
     /// <summary>Bấm Lưu báo cáo khi chưa có tiêu đề báo cáo.</summary>
     public bool ReportTitleMissing { get => _reportTitleMissing; private set => Set(ref _reportTitleMissing, value); }
+    /// <summary>Bấm Lưu báo cáo khi chưa có bộ phận; ô Bộ phận viền đỏ.</summary>
+    public bool DepartmentMissing { get => _departmentMissing; private set => Set(ref _departmentMissing, value); }
+    /// <summary>Bấm Lưu báo cáo khi chưa có người đề xuất; ô Người đề xuất viền đỏ.</summary>
+    public bool ProposerMissing { get => _proposerMissing; private set => Set(ref _proposerMissing, value); }
+    private bool _departmentMissing, _proposerMissing;
     public string ProjectName => string.IsNullOrWhiteSpace(Report.ToolName) ? "" : $"Tên công cụ: {Report.ToolName}";
 
     /// <summary>Lưu mọi thứ đang dở. False nghĩa là còn nội dung chưa ghi được.</summary>
@@ -411,10 +416,15 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task SaveReportAsync()
     {
         if (IsSaving) return;
+        // Tiêu đề báo cáo, Bộ phận và Người đề xuất là bắt buộc
         ReportTitleMissing = string.IsNullOrWhiteSpace(Report.Title);
-        if (ReportTitleMissing)
+        DepartmentMissing = string.IsNullOrWhiteSpace(Report.Department);
+        ProposerMissing = string.IsNullOrWhiteSpace(Report.Proposer);
+        var missing = new[] { (ReportTitleMissing, "Tiêu đề báo cáo"), (DepartmentMissing, "Bộ phận"), (ProposerMissing, "Người đề xuất") }
+            .Where(x => x.Item1).Select(x => x.Item2).ToList();
+        if (missing.Count > 0)
         {
-            Show("Nhập tiêu đề báo cáo trước khi lưu");
+            Show($"Nhập {string.Join(", ", missing)} trước khi lưu");
             return;
         }
         if (!Flush())
@@ -511,7 +521,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         // Lưu trước khi rời màn hình, không chờ đồng hồ
         Flush();
-        ReportTitleMissing = false;
+        ReportTitleMissing = DepartmentMissing = ProposerMissing = false;
         if (screen != Screen) HideNotice();
         Screen = screen;
         OpenReport();
@@ -561,13 +571,16 @@ public sealed partial class MainViewModel : ObservableObject
         ToolName = Settings.LastToolName,
         ToolCode = Settings.LastToolCode,
         Department = Settings.LastDepartment,
-        Proposer = Settings.LastProposer.Length > 0 ? Settings.LastProposer : System.Environment.UserName,
+        // Lần đầu chưa có ai nhập thì để trống
+        Proposer = Settings.LastProposer,
     };
 
     private void OnReportChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ReportInfo.ToolName)) Raise(nameof(ProjectName));
         if (e.PropertyName == nameof(ReportInfo.Title) && Report.Title.Trim().Length > 0) ReportTitleMissing = false;
+        if (e.PropertyName == nameof(ReportInfo.Department) && Report.Department.Trim().Length > 0) DepartmentMissing = false;
+        if (e.PropertyName == nameof(ReportInfo.Proposer) && Report.Proposer.Trim().Length > 0) ProposerMissing = false;
         _infoSaver?.Touch(Report);
     }
 

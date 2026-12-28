@@ -29,8 +29,11 @@ public partial class MainWindow : Window
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         model.PropertyChanged += OnModelChanged;
         model.AskOverwrite = AskOverwrite;
+        model.AskDeleteSaved = title => new ConfirmWindow($"Xoá báo cáo \"{title}\"?",
+            $"Báo cáo được chuyển vào thư mục {System.IO.Path.Combine(Services.SharedReports.DefaultRoot, "Delete")}, không bị xoá hẳn. Máy khác bấm Làm mới sẽ không thấy báo cáo này nữa.",
+            "Xoá", "Huỷ") { Owner = this }.ShowDialog() == true;
         model.AskDraftFirst = count => new ConfirmWindow("Đang có báo cáo chưa lưu",
-            $"Báo cáo đang sửa có {count} mục. Lưu hoặc huỷ các mục đó trước khi tải báo cáo khác về.",
+            $"Báo cáo đang sửa có {count} mục. Lưu hoặc huỷ các mục đó trước khi sửa báo cáo khác.",
             "Mở báo cáo đang sửa", "Để sau", danger: false) { Owner = this }.ShowDialog() == true;
         // Mục vừa tạo từ Kho media: gõ ngay nội dung báo cáo
         model.WroteItem += () => Dispatcher.BeginInvoke(() => TitleBox.Focus(), System.Windows.Threading.DispatcherPriority.Input);
@@ -63,8 +66,12 @@ public partial class MainWindow : Window
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.ReportTitleMissing) && _model.ReportTitleMissing)
-            Dispatcher.BeginInvoke(() => ReportTitleBox.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+        // Thiếu ô bắt buộc: đưa con trỏ vào ô thiếu đầu tiên
+        if (e.PropertyName is nameof(MainViewModel.ReportTitleMissing) or nameof(MainViewModel.DepartmentMissing) or nameof(MainViewModel.ProposerMissing))
+        {
+            Control? first = _model.ReportTitleMissing ? ReportTitleBox : _model.DepartmentMissing ? DepartmentBox : _model.ProposerMissing ? ProposerBox : null;
+            if (first is not null) Dispatcher.BeginInvoke(() => first.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+        }
     }
 
     private void OpenSettings(object sender, RoutedEventArgs e) => _settings();

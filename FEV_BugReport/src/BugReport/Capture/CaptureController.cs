@@ -35,8 +35,9 @@ public sealed class CaptureController
     {
         if (_recorder is not null)
         {
-            // Bấm lần nữa là dừng. Lệnh chụp ảnh bị bỏ qua, vì lớp phủ sẽ lọt vào video
-            if (mode == CaptureMode.Video) StopRecording();
+            // Bấm lần nữa là dừng và lưu, khi đã bấm Bắt đầu; lúc Sẵn sàng thì không làm gì.
+            // Lệnh chụp ảnh bị bỏ qua, vì lớp phủ sẽ lọt vào video
+            if (mode == CaptureMode.Video && _recorder.HasStarted) StopRecording();
             return;
         }
         if (Suspended || _snapshot is not null) return;
@@ -96,10 +97,13 @@ public sealed class CaptureController
             return;
         }
         RecordingStarting?.Invoke();
-        var recorder = _recorder = new ScreenRecorder(area, VideoLimit);
+        // Chọn xong vùng là Sẵn sàng, bấm Bắt đầu trên thanh mới quay
+        var recorder = _recorder = new ScreenRecorder(area, VideoLimit, waitForStart: true);
         _frame = new RecordingFrame(area);
         _frame.Show();
         _bar = new RecordingBar(area, snapshot.MonitorAt(area.X + area.Width / 2, area.Y + area.Height / 2), recorder, VideoLimit);
+        var frame = _frame;
+        _bar.RecordingChanged += state => frame.Paint(state);
         _bar.Show();
         var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         recorder.Completion.ContinueWith(_ => dispatcher.BeginInvoke(() => EndRecording(recorder)), TaskScheduler.Default);

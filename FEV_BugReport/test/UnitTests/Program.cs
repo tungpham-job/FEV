@@ -24,7 +24,7 @@ internal static partial class Program
             ("Đường dẫn không đầy đủ bị từ chối", RelativePath),
             ("Cài đặt hỏng thì dùng mặc định", BrokenSettings),
             ("Có nội dung là xong, chưa có là nháp; mở lại còn nguyên", DraftSurvives),
-            ("Lưu báo cáo cần tiêu đề báo cáo và mục có nội dung", TitleRequired),
+            ("Lưu báo cáo cần tiêu đề, bộ phận, người đề xuất và mục có nội dung", TitleRequired),
             ("Lưu thất bại thì giữ lại và lưu được sau đó", RetryAfterFailure),
             ("Đổi nơi lưu sai thì giữ nơi cũ", BadStorageKept),
             ("Nơi lưu mất lúc mở thì không sập", MissingStorage),
@@ -175,10 +175,21 @@ internal static partial class Program
     {
         var model = Open();
         NewDraft(model);
+        Equal(("", ""), (model.Report.Department, model.Report.Proposer));
         model.SaveCommand.Execute(null);
-        True(model.ReportTitleMissing && model.Notice == "Nhập tiêu đề báo cáo trước khi lưu", "phải báo thiếu tiêu đề báo cáo");
+        True(model.ReportTitleMissing && model.DepartmentMissing && model.ProposerMissing, "phải đánh dấu cả ba ô thiếu");
+        Equal("Nhập Tiêu đề báo cáo, Bộ phận, Người đề xuất trước khi lưu", model.Notice);
         model.Report.Title = "Màn hình đơn hàng";
-        True(!model.ReportTitleMissing, "gõ tiêu đề thì bỏ báo lỗi");
+        True(!model.ReportTitleMissing && model.DepartmentMissing, "gõ tiêu đề thì chỉ bỏ báo lỗi ô đó");
+        model.SaveCommand.Execute(null);
+        Equal("Nhập Bộ phận, Người đề xuất trước khi lưu", model.Notice);
+        model.Report.Department = "配";
+        True(!model.DepartmentMissing && model.ProposerMissing, "chọn bộ phận thì bỏ báo lỗi ô đó");
+        model.Report.Proposer = "  ";
+        model.SaveCommand.Execute(null);
+        True(model.ProposerMissing && model.Notice == "Nhập Người đề xuất trước khi lưu", "chỉ khoảng trắng vẫn là thiếu người đề xuất");
+        model.Report.Proposer = "Nguyễn An";
+        True(!model.ProposerMissing, "gõ người đề xuất thì bỏ báo lỗi");
         model.SaveCommand.Execute(null);
         Equal("Chưa có mục nào có nội dung báo cáo để lưu", model.Notice);
         model.Selected!.Title = "Tổng tiền sai";
@@ -189,7 +200,7 @@ internal static partial class Program
         Equal(("", 1), (model.Report.Title, model.Bugs.Count));
         model.Report.Title = "  ";
         model.SaveCommand.Execute(null);
-        True(model.ReportTitleMissing, "chỉ có khoảng trắng cũng là thiếu");
+        True(model.ReportTitleMissing && !model.DepartmentMissing && !model.ProposerMissing, "chỉ có khoảng trắng cũng là thiếu; bộ phận, người đề xuất được điền sẵn như lần trước");
     }
 
     private static void RetryAfterFailure()

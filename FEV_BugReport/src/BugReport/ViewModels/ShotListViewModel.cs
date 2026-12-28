@@ -89,7 +89,26 @@ public sealed class ShotListViewModel : ObservableObject
         {
             if (!IsQueue) return "";
             var ticked = Items.Count(s => s.IsTicked);
-            return ticked > 0 ? $"Đã đánh dấu {ticked} ảnh" : "Đánh dấu ảnh hoặc video cần đưa vào báo cáo";
+            return ticked > 0 ? $"Đã chọn {ticked}/{Items.Count}" : $"Chọn tất cả ({Items.Count})";
+        }
+    }
+
+    /// <summary>
+    /// Ô Chọn tất cả của Kho media: true khi đã chọn hết, false khi chưa chọn ảnh nào, null khi chọn một phần.
+    /// Bấm khi đã chọn hết thì bỏ chọn hết, còn lại thì chọn hết.
+    /// </summary>
+    public bool? AllTicked
+    {
+        get
+        {
+            var ticked = Items.Count(s => s.IsTicked);
+            return ticked == 0 ? false : ticked == Items.Count ? true : null;
+        }
+        set
+        {
+            // Ô gửi false khi bấm lúc đang chọn một phần; theo mockup lúc đó là chọn hết
+            var tick = value == true || (value == false && AllTicked is null);
+            foreach (var shot in Items) shot.IsTicked = tick;
         }
     }
 
@@ -324,6 +343,7 @@ public sealed class ShotListViewModel : ObservableObject
     private void TicksChanged()
     {
         Raise(nameof(Note));
+        Raise(nameof(AllTicked));
         Raise(nameof(WriteLabel));
     }
 

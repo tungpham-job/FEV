@@ -639,7 +639,7 @@ internal static partial class Program
     {
         var model = Open();
         var report = model.Report;
-        Equal(("", "", Environment.UserName), (report.Title, report.Department, report.Proposer));
+        Equal(("", "", ""), (report.Title, report.Department, report.Proposer));
         report.Title = "Màn hình đơn hàng";
         report.ToolName = "FEV Order";
         report.ToolCode = "FO";

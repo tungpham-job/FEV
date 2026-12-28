@@ -154,13 +154,33 @@
                             <TextBox x:Name="ToolCodeBox" Text="{Binding Report.ToolCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Có thể bỏ trống"/>
                         </StackPanel>
                         <StackPanel Grid.Column="3" Margin="10,0,0,0">
-                            <Label Content="Bộ phận" Target="{Binding ElementName=DepartmentBox}" Style="{StaticResource Cell}"/>
+                            <Label Target="{Binding ElementName=DepartmentBox}" Style="{StaticResource Cell}">
+                                <TextBlock><Run Text="Bộ phận "/><Run Text="*" Foreground="{StaticResource Danger}"/></TextBlock>
+                            </Label>
                             <ComboBox x:Name="DepartmentBox" IsEditable="True" ItemsSource="{Binding Departments}" Text="{Binding Report.Department, UpdateSourceTrigger=PropertyChanged}"
-                                      ToolTip="Chọn 配, 制分, 開発 hoặc gõ bộ phận khác"/>
+                                      ToolTip="Bắt buộc. Chọn 配, 制分, 開発 hoặc gõ bộ phận khác" AutomationProperties.Name="Bộ phận">
+                                <ComboBox.Style>
+                                    <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DepartmentMissing}" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Danger}"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ComboBox.Style>
+                            </ComboBox>
                         </StackPanel>
                         <StackPanel Grid.Column="4" Margin="10,0,0,0">
-                            <Label Content="Người đề xuất" Target="{Binding ElementName=ProposerBox}" Style="{StaticResource Cell}"/>
-                            <TextBox x:Name="ProposerBox" Text="{Binding Report.Proposer, UpdateSourceTrigger=PropertyChanged}"/>
+                            <Label Target="{Binding ElementName=ProposerBox}" Style="{StaticResource Cell}">
+                                <TextBlock><Run Text="Người đề xuất "/><Run Text="*" Foreground="{StaticResource Danger}"/></TextBlock>
+                            </Label>
+                            <TextBox x:Name="ProposerBox" Text="{Binding Report.Proposer, UpdateSourceTrigger=PropertyChanged}" ToolTip="Bắt buộc. Tên người đề xuất" AutomationProperties.Name="Người đề xuất">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ProposerMissing}" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Danger}"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
                         </StackPanel>
                         <Button Grid.Column="5" Margin="12,0,0,0" VerticalAlignment="Bottom" Content="Lưu báo cáo" Command="{Binding SaveCommand}"
                                 v:Glyph.Data="{StaticResource IconUpload}" Style="{StaticResource Primary}"
@@ -334,12 +354,16 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
                                             <Label Content="Loại báo cáo" Style="{StaticResource Cell}"/>
-                                            <Border BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+                                            <Border BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="8">
                                                 <StackPanel Orientation="Horizontal">
                                                     <RadioButton Content="Cải tiến" Style="{StaticResource Segment}" BorderThickness="0" GroupName="ItemKind"
-                                                                 IsChecked="{Binding Kind, Converter={StaticResource Equals}, ConverterParameter={x:Static mo:ReportKind.Suggestion}}"/>
+                                                                 IsChecked="{Binding Kind, Converter={StaticResource Equals}, ConverterParameter={x:Static mo:ReportKind.Suggestion}}">
+                                                        <RadioButton.Tag><CornerRadius>7,0,0,7</CornerRadius></RadioButton.Tag>
+                                                    </RadioButton>
                                                     <RadioButton Content="Báo lỗi" Style="{StaticResource Segment}" BorderThickness="1,0,0,0" GroupName="ItemKind"
-                                                                 IsChecked="{Binding Kind, Converter={StaticResource Equals}, ConverterParameter={x:Static mo:ReportKind.Bug}}"/>
+                                                                 IsChecked="{Binding Kind, Converter={StaticResource Equals}, ConverterParameter={x:Static mo:ReportKind.Bug}}">
+                                                        <RadioButton.Tag><CornerRadius>0,7,7,0</CornerRadius></RadioButton.Tag>
+                                                    </RadioButton>
                                                 </StackPanel>
                                             </Border>
                                         </StackPanel>
@@ -422,7 +446,13 @@
                     </Grid.ColumnDefinitions>
                     <Border Style="{StaticResource Pane}" Margin="12,12,0,12">
                         <DockPanel Margin="12,10,12,4">
-                            <TextBlock DockPanel.Dock="Top" Text="{Binding Note}" Style="{StaticResource Note}" Margin="0,0,0,8"/>
+                            <!-- Chọn / bỏ chọn tất cả ảnh và video; chọn một phần thì ô hiện gạch ngang -->
+                            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="2,0,0,8" Margin="0,0,0,8"
+                                    Visibility="{Binding HasItems, Converter={StaticResource Show}}">
+                                <CheckBox IsChecked="{Binding AllTicked}" AutomationProperties.Name="Chọn tất cả" ToolTip="Chọn hoặc bỏ chọn tất cả ảnh và video">
+                                    <TextBlock Text="{Binding Note}" FontWeight="SemiBold" FontSize="13"/>
+                                </CheckBox>
+                            </Border>
                             <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,6,0,0" Margin="0,2,0,0"
                                         Visibility="{Binding CanReorder, Converter={StaticResource Show}}">
                                     <DockPanel>
@@ -464,8 +494,18 @@
                                     <TextBlock Text="Xuất Excel" Margin="8,0,0,0"/>
                                 </StackPanel>
                             </Button>
-                            <Button Content="Tải báo cáo" Command="{Binding DownloadCommand}" v:Glyph.Data="{StaticResource IconDownload}"
-                                    ToolTip="Tải báo cáo đang chọn về Báo cáo đang sửa để sửa tiếp. Bản trên thư mục dùng chung giữ nguyên"/>
+                            <Button Content="Sửa báo cáo" Command="{Binding DownloadCommand}" v:Glyph.Data="{StaticResource IconEdit}" Margin="8,0,0,0"
+                                    ToolTip="Mở báo cáo đang chọn ở tab Báo cáo đang sửa để sửa tiếp. Bản trên thư mục dùng chung giữ nguyên cho tới khi lưu"/>
+                            <Button Content="Xoá" Command="{Binding DeleteSavedCommand}" v:Glyph.Data="{StaticResource IconBin}" Margin="8,0,0,0"
+                                    ToolTip="Xoá báo cáo đang chọn: chuyển vào thư mục Delete trên thư mục dùng chung, không xoá hẳn">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Style.Triggers>
+                                            <Trigger Property="IsEnabled" Value="True"><Setter Property="Foreground" Value="{StaticResource Danger}"/></Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
                         </StackPanel>
                         <Grid Width="280">
                             <TextBox x:Name="SavedSearchBox" Text="{Binding SavedSearch, UpdateSourceTrigger=PropertyChanged}" Padding="33,6,6,6" AutomationProperties.Name="Tìm báo cáo"
@@ -503,7 +543,49 @@
                                     <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
                                     <Setter Property="BorderThickness" Value="0,0,1,1"/>
                                     <Setter Property="Cursor" Value="Hand"/>
-                                    <Setter Property="ToolTip" Value="Bấm để sắp xếp"/>
+                                    <Setter Property="ToolTip" Value="Bấm để sắp xếp, bấm lại để đảo chiều"/>
+                                    <!-- Cột đang sắp xếp: nền xanh nhạt và mũi tên ▲ tăng dần, ▼ giảm dần -->
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="DataGridColumnHeader">
+                                                <Grid>
+                                                    <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                                            BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                                                        <DockPanel>
+                                                            <Path x:Name="Arrow" DockPanel.Dock="Right" Width="9" Height="6" Margin="6,0,0,0" Stretch="Fill" VerticalAlignment="Center"
+                                                                  Fill="{StaticResource Accent}" Visibility="Collapsed"/>
+                                                            <ContentPresenter VerticalAlignment="Center"/>
+                                                        </DockPanel>
+                                                    </Border>
+                                                    <Thumb x:Name="PART_LeftHeaderGripper" HorizontalAlignment="Left" Width="6" Cursor="SizeWE">
+                                                        <Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent"/></ControlTemplate></Thumb.Template>
+                                                    </Thumb>
+                                                    <Thumb x:Name="PART_RightHeaderGripper" HorizontalAlignment="Right" Width="6" Cursor="SizeWE">
+                                                        <Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent"/></ControlTemplate></Thumb.Template>
+                                                    </Thumb>
+                                                </Grid>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Box" Property="Background" Value="#E6E9ED"/>
+                                                    </Trigger>
+                                                    <Trigger Property="SortDirection" Value="Ascending">
+                                                        <Setter TargetName="Arrow" Property="Data" Value="M0,6 L4.5,0 L9,6 Z"/>
+                                                        <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>
+                                                        <Setter TargetName="Box" Property="Background" Value="{StaticResource AccentSoft}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                                                        <Setter Property="ToolTip" Value="Đang sắp xếp tăng dần. Bấm để đảo chiều"/>
+                                                    </Trigger>
+                                                    <Trigger Property="SortDirection" Value="Descending">
+                                                        <Setter TargetName="Arrow" Property="Data" Value="M0,0 L9,0 L4.5,6 Z"/>
+                                                        <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>
+                                                        <Setter TargetName="Box" Property="Background" Value="{StaticResource AccentSoft}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                                                        <Setter Property="ToolTip" Value="Đang sắp xếp giảm dần. Bấm để đảo chiều"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
                                 </Style>
                             </DataGrid.ColumnHeaderStyle>
                             <DataGrid.CellStyle>
@@ -528,12 +610,12 @@
                                 </Style>
                             </DataGrid.CellStyle>
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="Tiêu đề báo cáo" Width="2*" MinWidth="160" SortMemberPath="Title">
+                                <DataGridTemplateColumn Header="Tiêu đề báo cáo" Width="2*" MinWidth="130" SortMemberPath="Title">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate><TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/></DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Ưu tiên" Width="104" SortMemberPath="PrioritySort">
+                                <DataGridTemplateColumn Header="Ưu tiên" Width="96" SortMemberPath="PrioritySort">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel HorizontalAlignment="Left" ToolTip="{Binding Detail}">
@@ -559,13 +641,13 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Tên công cụ" Width="1*" MinWidth="90" SortMemberPath="ToolName">
+                                <DataGridTemplateColumn Header="Tên công cụ" Width="1*" MinWidth="104" SortMemberPath="ToolName">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate><TextBlock Text="{Binding ToolName}" TextWrapping="Wrap"/></DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Mã công cụ" Binding="{Binding ToolCode}" Width="100"/>
-                                <DataGridTemplateColumn Header="Nội dung" Width="3*" MinWidth="240" SortMemberPath="ItemCount">
+                                <DataGridTextColumn Header="Mã công cụ" Binding="{Binding ToolCode}" Width="96"/>
+                                <DataGridTemplateColumn Header="Nội dung" Width="3*" MinWidth="150" SortMemberPath="ItemCount">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <ItemsControl ItemsSource="{Binding Items}">
@@ -592,17 +674,17 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Bộ phận" Binding="{Binding Department}" Width="82"/>
-                                <DataGridTemplateColumn Header="Người đề xuất" Width="1*" MinWidth="118" SortMemberPath="Proposer">
+                                <DataGridTextColumn Header="Bộ phận" Binding="{Binding Department}" Width="76"/>
+                                <DataGridTemplateColumn Header="Người đề xuất" Width="1*" MinWidth="108" SortMemberPath="Proposer">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate><TextBlock Text="{Binding Proposer}" TextWrapping="Wrap"/></DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Ngày giờ gửi" Width="146" SortMemberPath="SavedAt" SortDirection="Descending">
+                                <DataGridTemplateColumn Header="Ngày giờ gửi" Width="154" SortMemberPath="SavedAt" SortDirection="Descending">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel>
-                                                <TextBlock Text="{Binding SavedAt, StringFormat={}{0:dd/MM/yyyy HH:mm}}"/>
+                                                <TextBlock Text="{Binding SavedAt, StringFormat={}{0:dd/MM/yyyy HH:mm:ss}}"/>
                                                 <TextBlock Text="{Binding Machine}" FontSize="11" Foreground="{StaticResource Muted}"/>
                                             </StackPanel>
                                         </DataTemplate>

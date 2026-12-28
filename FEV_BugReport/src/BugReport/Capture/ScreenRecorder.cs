@@ -7,7 +7,10 @@ namespace Fev.BugReport.Capture;
 /// <summary>Video vừa quay: file tạm, khung hình đầu để làm ảnh đại diện, và độ dài.</summary>
 public sealed record RecordedVideo(string Path, BitmapSource FirstFrame, TimeSpan Length);
 
-/// <summary>Quay một vùng cố định của màn hình ra file MP4 tạm trên luồng riêng.</summary>
+/// <summary>
+/// Quay một vùng cố định của màn hình ra file MP4 tạm trên luồng riêng. Có thể chờ bấm Bắt đầu, tạm dừng rồi quay tiếp;
+/// lúc tạm dừng không ghi gì và không tính vào giới hạn, video lưu ra là các đoạn đã quay nối liền nhau.
+/// </summary>
 public sealed class ScreenRecorder
 {
     public const int SmallestSide = 64;
@@ -20,14 +23,38 @@ public sealed class ScreenRecorder
     private readonly TimeSpan _limit;
     private readonly Stopwatch _clock = new();
     private readonly ManualResetEventSlim _stop = new();
+    // Đang quay; tắt là đang chờ Bắt đầu hoặc đang tạm dừng
+    private readonly ManualResetEventSlim _running = new();
+    private readonly bool _settle;
     private volatile bool _discard;
+    private volatile bool _started;
 
-    public ScreenRecorder(PixelRect area, TimeSpan limit)
+    /// <param name="waitForStart">true: chờ gọi <see cref="Begin"/> mới quay; false: quay ngay.</param>
+    public ScreenRecorder(PixelRect area, TimeSpan limit, bool waitForStart = false)
     {
         _area = area;
         _limit = limit;
+        // Quay ngay thì chờ lớp phủ biến mất; chờ bấm Bắt đầu thì lớp phủ đã biến mất từ trước
+        _settle = !waitForStart;
+        if (!waitForStart) Begin();
         Completion = Task.Factory.StartNew(Run, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
+
+    /// <summary>Đã bấm Bắt đầu (kể cả đang tạm dừng).</summary>
+    public bool HasStarted => _started;
+
+    /// <summary>Đang quay, không phải đang chờ hay tạm dừng.</summary>
+    public bool IsRunning => _running.IsSet;
+
+    /// <summary>Bắt đầu quay, hoặc quay tiếp sau khi tạm dừng.</summary>
+    public void Begin()
+    {
+        _started = true;
+        _running.Set();
+    }
+
+    /// <summary>Tạm dừng: không ghi khung hình, đồng hồ đứng yên.</summary>
+    public void Pause() => _running.Reset();
 
     public static string TempFolder => System.IO.Path.Combine(System.IO.Path.GetTempPath(), "FEV_BugReport_video");
 
@@ -65,7 +92,7 @@ public sealed class ScreenRecorder
 
     private RecordedVideo? Run()
     {
-        if (_stop.Wait(SettleMilliseconds) && _discard) return null;
+        if (_settle && _stop.Wait(SettleMilliseconds) && _discard) return null;
         Directory.CreateDirectory(TempFolder);
         var path = System.IO.Path.Combine(TempFolder, Guid.NewGuid().ToString("N") + ".mp4");
         try
@@ -80,21 +107,32 @@ public sealed class ScreenRecorder
             using (var writer = new Mp4Writer(path, width, height, FramesPerSecond, bits))
             {
                 var frame = TimeSpan.FromSeconds(1.0 / FramesPerSecond);
-                _clock.Start();
+                var written = false;
                 while (true)
                 {
+                    if (!_running.IsSet)
+                    {
+                        // Chờ Bắt đầu hoặc tạm dừng: đồng hồ đứng yên nên đoạn sau nối liền đoạn trước
+                        _clock.Stop();
+                        if (WaitHandle.WaitAny([_running.WaitHandle, _stop.WaitHandle]) == 1) break;
+                        _clock.Start();
+                    }
+                    else if (!_clock.IsRunning) _clock.Start();
                     var now = _clock.Elapsed;
                     if (now >= _limit) break;
                     var grabbed = source.Grab();
                     if (first is null && grabbed) first = source.ToImage();
                     // Mốc thời gian là lúc chụp thật, nên máy chậm thì ít khung hình hơn chứ không sai tốc độ
                     writer.Write(source.Pixels, source.Bytes, now.Ticks, frame.Ticks);
+                    written = true;
                     length = now + frame;
                     var next = TimeSpan.FromTicks((now.Ticks / frame.Ticks + 1) * frame.Ticks);
                     var rest = next - _clock.Elapsed;
                     if (_stop.Wait(rest > TimeSpan.Zero ? rest : TimeSpan.Zero)) break;
                 }
                 _clock.Stop();
+                // Chưa bấm Bắt đầu mà đã dừng thì không có video
+                if (!written) _discard = true;
                 if (!_discard) writer.Finish();
             }
             if (!_discard) return new RecordedVideo(path, first ?? source.ToImage(), length);

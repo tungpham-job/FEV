@@ -354,16 +354,17 @@
         <Setter Property="Height" Value="40"/>
         <Setter Property="Foreground" Value="{StaticResource Ink}"/>
         <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+        <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
                     <Grid>
-                        <ToggleButton x:Name="Toggle" Focusable="False" ClickMode="Press" Cursor="Hand"
+                        <ToggleButton x:Name="Toggle" Focusable="False" ClickMode="Press" Cursor="Hand" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                                       IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
-                                    <Border x:Name="Box" Background="White" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="8">
+                                    <Border x:Name="Box" Background="White" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
                                         <Path Style="{StaticResource Icon}" Data="{StaticResource IconDown}" HorizontalAlignment="Right" Margin="0,0,12,0"/>
                                     </Border>
                                     <ControlTemplate.Triggers>
@@ -379,9 +380,24 @@
                         </ToggleButton>
                         <ContentPresenter x:Name="Selection" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                           Margin="11,0,30,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
-                        <!-- Ô gõ được khi IsEditable: chọn trong danh sách hoặc gõ giá trị khác -->
-                        <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Margin="1,1,32,1" Height="Auto" BorderThickness="0" Background="Transparent"
-                                 Padding="8,0,0,0" VerticalContentAlignment="Center" IsReadOnly="{TemplateBinding IsReadOnly}"/>
+                        <!-- Ô gõ được khi IsEditable: chọn trong danh sách hoặc gõ giá trị khác.
+                             Kiểu riêng, không theo kiểu ô nhập chung (cao tối thiểu 40, viền xanh khi gõ) để không tràn ra ngoài combobox;
+                             viền xanh khi gõ nằm ở khung ngoài của cả combobox -->
+                        <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Margin="2,2,32,2" Background="Transparent" Foreground="{TemplateBinding Foreground}"
+                                 Padding="8,0,0,0" VerticalContentAlignment="Center" IsReadOnly="{TemplateBinding IsReadOnly}">
+                            <TextBox.Style>
+                                <Style TargetType="TextBox">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="TextBox">
+                                                <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Background="{TemplateBinding Background}"
+                                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </TextBox.Style>
+                        </TextBox>
                         <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True" Focusable="False"
                                IsOpen="{TemplateBinding IsDropDownOpen}">
                             <Border Background="White" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="8" Padding="4"
@@ -400,13 +416,23 @@
                             <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
                             <Setter TargetName="Selection" Property="Visibility" Value="Collapsed"/>
                         </Trigger>
+                        <!-- Đang gõ: viền xanh 2px bao cả combobox, như ô nhập -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsEditable" Value="True"/>
+                                <Condition Property="IsKeyboardFocusWithin" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Toggle" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            <Setter TargetName="Toggle" Property="BorderThickness" Value="2"/>
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
 
-    <!-- Nút chọn dạng ô liền nhau, ví dụ Loại báo cáo: Cải tiến | Báo lỗi -->
+    <!-- Nút chọn dạng ô liền nhau, ví dụ Loại báo cáo: Cải tiến | Báo lỗi.
+         Tag là CornerRadius của nút (bo phía ngoài ở nút đầu và nút cuối), để nền nút không chờm lên góc bo của khung ngoài -->
     <Style x:Key="Segment" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource Ink}"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -416,7 +442,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Box" Background="White" BorderBrush="{StaticResource Edge}" BorderThickness="{TemplateBinding BorderThickness}" Padding="12,0">
+                    <Border x:Name="Box" Background="White" BorderBrush="{StaticResource Edge}" BorderThickness="{TemplateBinding BorderThickness}" Padding="12,0"
+                            CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}">
                         <ContentPresenter VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -473,6 +500,13 @@
                     </DockPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Box" Property="Background" Value="{StaticResource Accent}"/>
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                        </Trigger>
+                        <!-- Chọn một phần (ô Chọn tất cả): gạch ngang -->
+                        <Trigger Property="IsChecked" Value="{x:Null}">
+                            <Setter TargetName="Tick" Property="Data" Value="M4,8 h8"/>
                             <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
                             <Setter TargetName="Box" Property="Background" Value="{StaticResource Accent}"/>
                             <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Accent}"/>

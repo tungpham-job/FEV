@@ -3,5 +3,5 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Vùng đang quay" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
         AllowsTransparency="True" Background="Transparent" IsHitTestVisible="False" Focusable="False">
-    <Border x:Name="Line" BorderBrush="{StaticResource Live}"/>
+    <Rectangle x:Name="Line" Stroke="{StaticResource Accent}" StrokeDashArray="3 2"/>
 </Window>
