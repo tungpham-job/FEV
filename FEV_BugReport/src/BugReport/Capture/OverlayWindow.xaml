@@ -1,0 +1,32 @@
+<Window x:Class="Fev.BugReport.Capture.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:Fev.BugReport.Views"
+        Title="Chụp màn hình" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        Background="Black" Cursor="Cross" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+    <Grid>
+        <Image x:Name="Frozen" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+        <Path x:Name="Dim" Fill="#73000000"/>
+        <Canvas IsHitTestVisible="False">
+            <Rectangle x:Name="Frame" Stroke="#E5482F" StrokeThickness="2" Visibility="Collapsed"/>
+            <Border x:Name="SizeTag" Background="{StaticResource Ink}" CornerRadius="4" Padding="7,3" Visibility="Collapsed">
+                <TextBlock x:Name="SizeText" Foreground="White" FontSize="12"/>
+            </Border>
+        </Canvas>
+
+        <Border x:Name="Bar" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Padding="8" Cursor="Arrow"
+                Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8"
+                MouseLeftButtonDown="IgnoreClick">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="RegionButton" Content="Vùng chọn" v:Glyph.Data="{StaticResource IconRegion}" Click="PickRegion"/>
+                    <Button x:Name="WindowButton" Content="Cửa sổ" v:Glyph.Data="{StaticResource IconWindow}" Click="PickWindow"/>
+                    <Button x:Name="ScreenButton" Content="Toàn màn hình" v:Glyph.Data="{StaticResource IconScreen}" Style="{StaticResource Ghost}" Click="PickScreen"/>
+                    <Rectangle Width="1" Height="28" Fill="{StaticResource Edge}" Margin="8,0,0,0"/>
+                    <Button x:Name="CancelButton" v:Glyph.Data="{StaticResource IconClose}" ToolTip="Esc hoặc bấm chuột phải" Click="CancelClick"/>
+                </StackPanel>
+                <TextBlock x:Name="Hint" Style="{StaticResource Note}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

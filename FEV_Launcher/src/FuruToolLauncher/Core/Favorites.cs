@@ -78,14 +78,15 @@ public sealed class Favorites
         var ids = new HashSet<string>();
         foreach (FavoriteGroupDoc doc in docs.OfType<FavoriteGroupDoc>())
         {
-            var group = new FavoriteGroup(string.IsNullOrWhiteSpace(doc.Name) ? DefaultGroup : doc.Name.Trim());
+            var group = new FavoriteGroup(string.IsNullOrWhiteSpace(doc.Name) ? DefaultGroup : Catalog.CleanName(doc.Name));
             foreach (FavoriteItem item in (doc.Tools ?? []).OfType<FavoriteItem>())
             {
                 if (string.IsNullOrWhiteSpace(item.Id) || (item.IsOwn && ((item.IsFolder ? Catalog.CheckFolder(item.Path) : CheckPath(item.Path)) is null || string.IsNullOrWhiteSpace(item.Name))))
                     Log.Write($"Bỏ qua tool yêu thích không hợp lệ: {item.Id} {item.Name} ({item.Path})");
                 else if (ids.Add(item.Id))
                     // Icon chỉ được là tên file, để không đọc hay xóa nhầm file ở nơi khác
-                    group.List.Add(item.Icon is not null && System.IO.Path.GetFileName(item.Icon) != item.Icon ? item with { Icon = null } : item);
+                    group.List.Add((item.Icon is not null && System.IO.Path.GetFileName(item.Icon) != item.Icon ? item with { Icon = null } : item) is var kept && kept.Name is not null
+                        ? kept with { Name = Catalog.CleanName(kept.Name) } : kept);
             }
             _groups.Add(group);
         }
@@ -128,7 +129,7 @@ public sealed class Favorites
     /// <exception cref="UserException">Tên trống hoặc trùng.</exception>
     public FavoriteGroup SaveGroup(string? id, string name)
     {
-        name = name.Trim();
+        name = Catalog.CleanName(name);
         if (name.Length == 0) throw new UserException("Hãy nhập tên nhóm.");
         if (_groups.Any(g => g.Id != id && g.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) throw new UserException("Đã có nhóm tên này.");
         if (id is not null)

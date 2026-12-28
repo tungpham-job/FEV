@@ -27,7 +27,6 @@ public partial class OpeningNotice : Window
     public OpeningNotice()
     {
         InitializeComponent();
-        SetResourceReference(FontFamilyProperty, "AppFont");
         Theme.Attach(this);
         _timer.Tick += (_, _) => OnTick();
     }
@@ -40,7 +39,7 @@ public partial class OpeningNotice : Window
     /// <summary>Gọi ngay trước khi mở tool.</summary>
     public void Start(string toolName)
     {
-        NoticeText.Text = $"Đang mở {toolName}…";
+        NoticeText.Text = $"Đang mở {Catalog.CleanName(toolName)}…";
         _before = OpenWindows();
         _startedAt = Environment.TickCount64;
         _timer.Start();

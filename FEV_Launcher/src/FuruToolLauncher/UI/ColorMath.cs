@@ -4,7 +4,8 @@ namespace FuruToolLauncher.UI;
 
 public static class ColorMath
 {
-    private static readonly Color Dark = Color.FromRgb(0x22, 0x28, 0x2E);
+    /// <summary>Màu chữ tối của launcher.</summary>
+    public static readonly Color Dark = Color.FromRgb(0x22, 0x28, 0x2E);
 
     public static Color Parse(string hex) => (Color)ColorConverter.ConvertFromString(hex);
 
@@ -31,12 +32,21 @@ public static class ColorMath
         return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
     }
 
-    /// <summary>Nền trong đến mức chữ khó đọc khi phía sau launcher là cửa sổ trắng (chữ trắng) hoặc đen (chữ tối).</summary>
-    public static bool IsTooFaint(Color background, double opacity)
+    /// <summary>Nền trong đến mức chữ khó đọc khi phía sau launcher là cửa sổ trắng hoặc đen.</summary>
+    public static bool IsTooFaint(Color background, double opacity, Color text) => HardOn(background, opacity, text, Colors.White) || HardOn(background, opacity, text, Colors.Black);
+
+    /// <summary>Chữ khó đọc khi phía sau launcher có màu <paramref name="behind"/>.</summary>
+    public static bool HardOn(Color background, double opacity, Color text, Color behind) => Contrast(text, Mix(behind, background, opacity)) < 4.5;
+
+    /// <summary>Nền nổi lên một chút so với <paramref name="surface"/> mà chữ trên đó vẫn đọc được.</summary>
+    public static Color Raise(Color surface, Color text, double amount)
     {
-        Color text = TextOn(background);
-        return Contrast(text, Mix(text == Dark ? Colors.Black : Colors.White, background, opacity)) < 4.5;
+        Color color = Mix(surface, text, amount), away = Luminance(text) > 0.18 ? Colors.Black : Colors.White;
+        for (int i = 0; i < 20 && Contrast(text, color) < 4.5; i++) color = Mix(color, away, 0.1);
+        return color;
     }
+
+    public static bool IsLight(Color color) => Luminance(color) > 0.18;
 
     private static double Luminance(Color c)
     {

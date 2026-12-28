@@ -1,0 +1,16 @@
+<Window x:Class="Fev.BugReport.Views.ConfirmWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Xác nhận" Width="400" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="White" FontFamily="Segoe UI, Yu Gothic UI" FontSize="14"
+        Foreground="{StaticResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <StackPanel Margin="20,16">
+        <TextBlock x:Name="Question" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Detail" Style="{StaticResource Note}" Margin="0,4,0,0"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button x:Name="KeepButton" IsCancel="True" MinWidth="80"/>
+            <Button x:Name="OtherButton" Click="ChooseOther" MinWidth="80" Visibility="Collapsed"/>
+            <Button x:Name="AcceptButton" Click="Accept" MinWidth="80" Style="{StaticResource Destroy}"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -1,0 +1,24 @@
+﻿using Fev.BugReport.Mvvm;
+
+namespace Fev.BugReport.Models;
+
+/// <summary>
+/// Thông tin chung của báo cáo đang sửa, lưu ở report.json của thư mục báo cáo.
+/// SourceId là mã của báo cáo đã lưu được tải về để sửa, trống khi là báo cáo mới.
+/// </summary>
+public sealed class ReportInfo : ObservableObject
+{
+    private string _title = "";
+    private string _toolName = "";
+    private string _toolCode = "";
+    private string _department = "";
+    private string _proposer = "";
+    private string _sourceId = "";
+
+    public string Title { get => _title; set => Set(ref _title, value ?? ""); }
+    public string ToolName { get => _toolName; set => Set(ref _toolName, value ?? ""); }
+    public string ToolCode { get => _toolCode; set => Set(ref _toolCode, value ?? ""); }
+    public string Department { get => _department; set => Set(ref _department, value ?? ""); }
+    public string Proposer { get => _proposer; set => Set(ref _proposer, value ?? ""); }
+    public string SourceId { get => _sourceId; set => Set(ref _sourceId, value ?? ""); }
+}

@@ -207,7 +207,7 @@ public partial class FavoriteDialog : Window
             return Fail(ex.Message);
         }
         string id = _existing?.Id ?? AdminSession.NewId();
-        favorites.Put(new FavoriteItem(id, NameBox.Text.Trim(), _path, source, icon, _isFolder), group);
+        favorites.Put(new FavoriteItem(id, Catalog.CleanName(NameBox.Text), _path, source, icon, _isFolder), group);
         _state.SetToolKey(id, KeyPicker.Value);
         return true;
     }

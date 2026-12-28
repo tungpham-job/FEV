@@ -26,8 +26,67 @@ public partial class ColorEditor : UserControl
             HexBox.Text = _color;
             ErrorText.Text = "";
             Sample.Background = ColorMath.Frozen(ColorMath.Parse(_color));
-            foreach (Border ring in Swatches.Children) MarkSelected(ring);
+            MarkAll();
         }
+    }
+
+    /// <summary>Đang để tự động; <see cref="Color"/> khi đó là màu đang được dùng.</summary>
+    public bool IsAuto { get; private set; }
+
+    /// <summary>Hiện màu đang dùng mà không phát sự kiện. Đang gõ mã màu thì giữ nguyên chữ đang gõ.</summary>
+    public void Show(string color, bool isAuto)
+    {
+        bool same = color.Equals(_color, StringComparison.OrdinalIgnoreCase);
+        if (same && isAuto == IsAuto) return;
+        IsAuto = isAuto;
+        string typed = HexBox.Text;
+        bool typing = HexBox.IsKeyboardFocusWithin && typed != _color;
+        if (!same) Color = color;
+        else MarkAll();
+        if (typing) HexBox.Text = typed;
+    }
+
+    /// <summary>Có nút Tự động đứng đầu.</summary>
+    public bool HasAuto
+    {
+        get => AutoButton.Visibility == Visibility.Visible;
+        set
+        {
+            AutoButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            MarkAll();
+        }
+    }
+
+    /// <summary>Đưa màu tùy ý lên cùng hàng với các màu có sẵn. Đặt trước <see cref="SetPresets"/>.</summary>
+    public bool OneRow
+    {
+        get => Parts.Orientation == Orientation.Horizontal;
+        set
+        {
+            if (!value) return;
+            // Thu gọn vừa đủ để cả hàng, kể cả nút Tự động, nằm trong bề rộng trang Giao diện
+            Parts.Orientation = Orientation.Horizontal;
+            Custom.Margin = new Thickness(5, 0, 0, 0);
+            LabelText.Margin = new Thickness(0, 0, 6, 0);
+            ColorButton.Width = 40;
+            HexBox.Width = 78;
+            HexBox.Margin = PickButton.Margin = new Thickness(6, 0, 0, 0);
+        }
+    }
+
+    private void OnAuto(object sender, RoutedEventArgs e) => ChooseAuto();
+
+    public void ChooseAuto()
+    {
+        IsAuto = true;
+        Color = _color;
+        ColorChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void MarkAll()
+    {
+        AutoButton.SetResourceReference(StyleProperty, IsAuto ? "Primary" : typeof(Button));
+        foreach (Border ring in Swatches.Children) MarkSelected(ring);
     }
 
     /// <summary>Chữ đứng trước ô màu tùy ý; không đặt thì không hiện.</summary>
@@ -45,7 +104,7 @@ public partial class ColorEditor : UserControl
     {
         Swatches.Children.Clear();
         // Viền chọn nằm ngoài ô màu 2 px, nên chừa sẵn chỗ và bù lại bằng lề âm
-        Swatches.Margin = new Thickness(-3, -3, 0, 5);
+        Swatches.Margin = OneRow ? new Thickness(-3) : new Thickness(-3, -3, 0, 5);
         foreach ((string hex, string name) in presets)
         {
             var swatch = new Button { Tag = hex, Width = size, Height = size, Background = ColorMath.Frozen(ColorMath.Parse(hex)), ToolTip = name };
@@ -60,12 +119,13 @@ public partial class ColorEditor : UserControl
 
     private void MarkSelected(Border ring)
     {
-        if ((string)((Button)ring.Child).Tag == _color) ring.SetResourceReference(Border.BorderBrushProperty, "AccentInk");
+        if (!IsAuto && (string)((Button)ring.Child).Tag == _color) ring.SetResourceReference(Border.BorderBrushProperty, "AccentInk");
         else ring.BorderBrush = System.Windows.Media.Brushes.Transparent;
     }
 
     public void Choose(string hex)
     {
+        IsAuto = false;
         Color = hex;
         ColorChanged?.Invoke(this, EventArgs.Empty);
     }

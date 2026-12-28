@@ -231,6 +231,32 @@ internal static partial class Program
     /// <summary>Phần chữ khớp nằm trong ngoặc vuông.</summary>
     private static string Marked(string name, string query) => string.Concat(ToolSearch.Split(name, query).Select(p => p.IsMatch ? $"[{p.Text}]" : p.Text));
 
+    private static void TextLookTests(Func<string, Color> hex)
+    {
+        Color white = Colors.White, dark = ColorMath.Dark;
+        Appearance thin = Appearance.Default with { BackgroundOpacity = 0.2 };
+        Check("solid background decides the text colour", TextLook.Choose(Appearance.Default, [white]).Text == white && TextLook.Choose(Appearance.Default with { BackgroundColor = "#E9EDF0" }, [Colors.Black]).Text == dark);
+        Check("thin background: text follows what is behind", TextLook.Choose(thin, [white]) is { Score: >= TextLook.Readable, Text: var a } && a == dark
+            && TextLook.Choose(thin, [Colors.Black]) is { Score: >= TextLook.Readable, Text: var b } && b == white);
+        Check("thin background, nothing known behind", TextLook.Choose(thin, null) is { Score: null, Text: var c } && c == white);
+        Check("mixed background with an effect: white", TextLook.Choose(thin, [white, white, Colors.Black, Colors.Black]) is { Score: < TextLook.Readable, Text: var d } && d == white);
+        Check("own colour is kept whatever is behind", TextLook.Choose(thin with { TextColor = "#FFE9A8" }, [white]) is { Score: < TextLook.Readable, Text: var e } && e == hex("#FFE9A8"));
+        // Tìm mức xám mà hai màu gần ngang nhau: màu đang dùng phải được giữ, không nhảy qua lại
+        Appearance glass = thin with { TextEffect = TextEffectKind.None };
+        int kept = Enumerable.Range(0, 256).Count(v =>
+        {
+            Color[] gray = [Color.FromRgb((byte)v, (byte)v, (byte)v)];
+            return TextLook.Choose(glass, gray, white).Text == white && TextLook.Choose(glass, gray, dark).Text == dark;
+        });
+        Check($"text colour does not flip back and forth near the limit ({kept} grays)", kept > 0);
+
+        Appearance own = thin with { TextColor = "#FFE9A8", TextEffect = TextEffectKind.Outline };
+        Check("text settings are written and read", Appearance.From(own.ToDoc(), Appearance.Default) == own);
+        Check("automatic wins over the company colour", Appearance.From(thin.ToDoc(), own).TextColor is null);
+        Check("missing or bad text settings use the fallback", Appearance.From(new AppearanceDoc(), Appearance.Default) is { TextColor: null, TextEffect: TextEffectKind.Shadow }
+            && Appearance.From(new AppearanceDoc { TextColor = "red", TextEffect = "glow" }, own) is { TextColor: "#FFE9A8", TextEffect: TextEffectKind.Outline });
+    }
+
     private static void LookTests(string output, string work)
     {
         Check("matches: Vietnamese without marks", Marked("Tính trọng lượng tủ điện", "tinh dien") == "[Tính] trọng lượng tủ [điện]");
@@ -239,8 +265,9 @@ internal static partial class Program
         Check("matches: none or empty", Marked("ABC", "x") == "ABC" && Marked("ABC", " ") == "ABC" && Marked("", "a") == "");
 
         Color Hex(string h) => ColorMath.Parse(h);
-        Check("faint background is detected", !ColorMath.IsTooFaint(Hex("#1F2937"), 0.85) && ColorMath.IsTooFaint(Hex("#1F2937"), 0.4)
-            && !ColorMath.IsTooFaint(Hex("#E9EDF0"), 0.85) && ColorMath.IsTooFaint(Hex("#E9EDF0"), 0.3));
+        bool Faint(string background, double opacity) => ColorMath.IsTooFaint(Hex(background), opacity, ColorMath.TextOn(Hex(background)));
+        Check("faint background is detected", !Faint("#1F2937", 0.85) && Faint("#1F2937", 0.4) && !Faint("#E9EDF0", 0.85) && Faint("#E9EDF0", 0.3));
+        TextLookTests(Hex);
 
         // Danh mục riêng có tên dài và file bị thiếu
         string app = Path.Combine(work, "look");
@@ -284,6 +311,12 @@ internal static partial class Program
             }
         state.SetLook(Appearance.Default with { BackgroundColor = "#E9EDF0" });
         Save(window, Path.Combine(output, "look-light.png"));
+        foreach (TextEffectKind effect in Enum.GetValues<TextEffectKind>())
+            foreach (string color in new[] { "#FFFFFF", "#22282E" })
+            {
+                state.SetLook(Appearance.Default with { BackgroundColor = "#808890", BackgroundOpacity = 1, TextColor = color, TextEffect = effect });
+                Save(window, Path.Combine(output, $"text-{effect}-{(color == "#FFFFFF" ? "light" : "dark")}.png"));
+            }
         window.Close();
 
         // Ảnh cho Manual.html: dải báo cập nhật, tab ★ trống, tìm không thấy
@@ -410,6 +443,12 @@ internal static partial class Program
         tool.Close();
         front = IntPtr.Zero;
         Save(notice, Path.Combine(output, "notice.png"), 30);
+        // "Tạo" gõ bằng Unicode tổ hợp: chữ a và dấu nặng rời
+        notice.Start("Ta\u0323o Report");
+        var text = (TextBlock)notice.FindName("NoticeText");
+        Check("opening notice joins Vietnamese marks", text.Text == "Đang mở Tạo Report…");
+        Save(notice, Path.Combine(output, "notice-vi.png"), 30);
+        notice.Finish();
         notice.Start("x");
         Pump(5600);
         Check("opening notice goes away by itself", !notice.IsVisible && !notice.IsRunning);

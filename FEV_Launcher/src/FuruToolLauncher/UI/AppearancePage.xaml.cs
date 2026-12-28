@@ -15,8 +15,11 @@ public partial class AppearancePage : UserControl, IRefreshable
     {
         _state = state;
         InitializeComponent();
-        BackgroundEditor.SetPresets(30, 8,
+        BackgroundEditor.SetPresets(30, 6,
             [("#1F2937", "Xám đậm"), ("#17413C", "Xanh rêu"), ("#4A2432", "Đỏ rượu"), ("#E9EDF0", "Xám sáng"), ("#F4E8D3", "Kem")]);
+        TextEditor.SetPresets(30, 6,
+            [("#FFFFFF", "Trắng"), ("#FFE9A8", "Vàng nhạt"), ("#BFE3FF", "Xanh nhạt"), ("#22282E", "Đen"), ("#0B2A5B", "Xanh đậm")]);
+        AddTextEffects();
         AddChoices(ColumnButtons, [1, 2, 3, 4, 5], "cột", n => _state.Look with { Columns = n });
         AddChoices(RowButtons, Appearance.RowChoices, "hàng", n => _state.Look with { Rows = n });
         AddSizes();
@@ -31,6 +34,49 @@ public partial class AppearancePage : UserControl, IRefreshable
         foreach (Slider slider in new[] { WidthSlider, HeightSlider, FontSlider, IconSlider }) slider.PreviewMouseLeftButtonDown += (_, _) => _state.PreviewSizes();
         ResetButton.Content = "Khôi phục giao diện mặc định";
         Refresh();
+        // Phía sau launcher thay đổi thì màu chữ tự động và dòng báo dễ đọc đổi theo
+        Loaded += (_, _) => _state.ShownTextChanged += ShowText;
+        Unloaded += (_, _) => _state.ShownTextChanged -= ShowText;
+    }
+
+    private void AddTextEffects()
+    {
+        (TextEffectKind Effect, string Name)[] effects = [(TextEffectKind.None, "Không"), (TextEffectKind.Shadow, "Bóng"), (TextEffectKind.Outline, "Viền")];
+        foreach ((TextEffectKind effect, string name) in effects)
+        {
+            var button = new RadioButton { Content = name, Tag = effect, GroupName = "hiệu ứng chữ", Padding = new Thickness(16, 6, 16, 6), Margin = new Thickness(effect == TextEffectKind.None ? 0 : -1, 0, 0, 0) };
+            AutomationProperties.SetName(button, $"Hiệu ứng chữ: {name}");
+            button.SetResourceReference(StyleProperty, "Segment");
+            button.SetValue(Border.CornerRadiusProperty, effect == TextEffectKind.None ? new CornerRadius(4, 0, 0, 4) : effect == TextEffectKind.Outline ? new CornerRadius(0, 4, 4, 0) : new CornerRadius(0));
+            button.Checked += (_, _) => { if (!_loading) _state.SetLook(_state.Look with { TextEffect = effect }); };
+            TextEffectButtons.Children.Add(button);
+        }
+    }
+
+    private void ShowText()
+    {
+        Appearance look = _state.Look;
+        TextLook shown = _state.ShownText ?? TextLook.Choose(look, null);
+        TextEditor.Show($"#{shown.Text.R:X2}{shown.Text.G:X2}{shown.Text.B:X2}", look.TextColor is null);
+        string helper = look.TextEffect == TextEffectKind.Outline ? "viền" : "bóng";
+        (string text, string color) = shown.Score switch
+        {
+            >= TextLook.Readable => ("Chữ dễ đọc.", "Good"),
+            null when look.TextColor is null => ("Chữ tự đổi trắng hoặc đen theo nền phía sau launcher.", "Muted"),
+            _ when look.TextEffect != TextEffectKind.None => ($"Có chỗ màu chữ gần giống nền; {helper} giúp chữ tách khỏi nền.", "Muted"),
+            null => ($"Nền quá nhạt: chữ sẽ khó đọc khi phía sau là cửa sổ {Hard(look, shown)}.", "Warn"),
+            _ => ("Chữ khó đọc trên nền hiện tại.", "Warn"),
+        };
+        TextStatus.Text = text;
+        TextStatus.SetResourceReference(TextBlock.ForegroundProperty, color);
+    }
+
+    private static string Hard(Appearance look, TextLook shown)
+    {
+        System.Windows.Media.Color background = ColorMath.Parse(look.BackgroundColor);
+        bool light = ColorMath.HardOn(background, look.BackgroundOpacity, shown.Text, System.Windows.Media.Colors.White);
+        bool dark = ColorMath.HardOn(background, look.BackgroundOpacity, shown.Text, System.Windows.Media.Colors.Black);
+        return light && dark ? "sáng hoặc tối" : light ? "sáng" : "tối";
     }
 
     private void AddChoices(StackPanel panel, IReadOnlyList<int> values, string unit, Func<int, Appearance> change)
@@ -86,8 +132,8 @@ public partial class AppearancePage : UserControl, IRefreshable
         Choose(RowButtons, look.Rows);
         for (int i = 0; i < Sizes.Length; i++)
             ((RadioButton)SizeButtons.Children[i]).IsChecked = (Sizes[i].Width, Sizes[i].Height, Sizes[i].Font, Sizes[i].Icon) == (look.TileWidth, look.TileHeight, look.FontSize, look.IconSize);
-        FaintWarning.Text = ColorMath.IsTooFaint(ColorMath.Parse(look.BackgroundColor), look.BackgroundOpacity)
-            ? $"Nền quá nhạt: chữ sẽ khó đọc khi phía sau là cửa sổ {(ColorMath.TextOn(ColorMath.Parse(look.BackgroundColor)) == System.Windows.Media.Colors.White ? "sáng" : "tối")}." : "";
+        TextEffectButtons.Children.OfType<RadioButton>().First(b => (TextEffectKind)b.Tag == look.TextEffect).IsChecked = true;
+        ShowText();
         RowHint.Text = _state.FittingRows is { } rows ? $"Màn hình này chỉ đủ chỗ cho {rows} hàng (thay đổi chiều cao ô để tăng giảm số hàng)" : "";
         WidthSlider.Value = look.TileWidth;
         HeightSlider.Value = look.TileHeight;
@@ -130,6 +176,9 @@ public partial class AppearancePage : UserControl, IRefreshable
 
     private void OnBackgroundChanged(object? sender, EventArgs e) =>
         _state.SetLook(_state.Look with { BackgroundColor = BackgroundEditor.Color });
+
+    private void OnTextColorChanged(object? sender, EventArgs e) =>
+        _state.SetLook(_state.Look with { TextColor = TextEditor.IsAuto ? null : TextEditor.Color });
 
     private void OnEffects(object sender, RoutedEventArgs e)
     {

@@ -137,7 +137,7 @@ public partial class LauncherWindow : Window
         StopClosing();
         _slide.BeginAnimation(TranslateTransform.YProperty, null);
         Root.BeginAnimation(OpacityProperty, null);
-        BackdropImage.Source = null;
+        BackdropImage.Source = _behind = null;
         _guideTimer.Stop();
         Guide.Visibility = Visibility.Collapsed;
     }
@@ -171,7 +171,7 @@ public partial class LauncherWindow : Window
             else ShowInCorner();
         }
         // Vừa đóng cửa sổ Thiết lập: phía sau có thể đã khác
-        else if (_state.Settings.Acrylic) ShowBackdrop();
+        else if (NeedsBehind) ShowBackdrop();
         Activate();
         NativeMethods.SetForegroundWindow(_handle);
         _ = _state.CheckNewsAsync();
@@ -183,7 +183,7 @@ public partial class LauncherWindow : Window
     {
         // Chụp song song trong lúc cửa sổ còn vô hình, để mở không chậm đi và không chụp phải chính launcher
         System.Drawing.Rectangle behind = ScreenArea;
-        Task<BitmapSource?>? capture = _state.Settings.Acrylic ? Task.Run(() => Backdrop.Capture(behind, IntPtr.Zero)) : null;
+        Task<BitmapSource?>? capture = NeedsBehind ? Task.Run(() => Backdrop.Capture(behind, IntPtr.Zero)) : null;
         // Đặt vị trí khi còn vô hình để không thấy cửa sổ nhảy chỗ
         Opacity = 0;
         Show();
@@ -194,7 +194,7 @@ public partial class LauncherWindow : Window
         FitBackdrop();
         UpdateLayout();
         MoveToCorner();
-        BackdropImage.Source = capture?.Result;
+        SetBehind(capture?.Result);
         if (_state.Settings.Animations) PlayOpen(SlideDistance, 0);
         Opacity = 1;
     }
@@ -202,8 +202,58 @@ public partial class LauncherWindow : Window
     /// <summary>Chụp lại khi launcher đang hiện.</summary>
     private void ShowBackdrop()
     {
-        BackdropImage.Source = Backdrop.Capture(ScreenArea, _handle);
+        SetBehind(Backdrop.Capture(ScreenArea, _handle));
         FitBackdrop();
+    }
+
+    /// <summary>Ảnh mờ của màn hình phía sau, dùng làm nền và để chọn màu chữ.</summary>
+    private BitmapSource? _behind;
+
+    /// <summary>Tắt nền mờ thì vẫn phải nhìn phía sau khi nền trong đến mức ảnh hưởng đến màu chữ.</summary>
+    private bool NeedsBehind
+    {
+        get
+        {
+            if (_state.Settings.Acrylic) return true;
+            Appearance look = _state.Look;
+            Color background = ColorMath.Parse(look.BackgroundColor), text = look.TextColor is { } own ? ColorMath.Parse(own) : ColorMath.TextOn(background);
+            // Màu chữ do người dùng chọn thì chỉ cần để trang Giao diện báo chữ có dễ đọc không
+            return (look.TextColor is null || KeepOpen) && ColorMath.IsTooFaint(background, look.BackgroundOpacity, text);
+        }
+    }
+
+    private void SetBehind(BitmapSource? image)
+    {
+        _behind = image;
+        BackdropImage.Source = _state.Settings.Acrylic ? image : null;
+        var view = (LauncherView)DataContext;
+        TextLook colors = ChooseText();
+        _state.ShownText = colors;
+        if (colors.LooksLike(view.Colors)) return;
+        // Chữ khớp với câu tìm mang màu riêng nên phải dựng lại
+        if (IsSearching && colors.Text != view.Colors.Text) UpdateView();
+        else view.Paint(colors);
+    }
+
+    private TextLook ChooseText() => TextLook.Choose(_state.Look, BehindPanel(), (DataContext as LauncherView)?.Colors.Text);
+
+    /// <summary>Các điểm màu nằm ngay phía sau launcher; null khi chưa chụp hoặc chưa biết kích thước.</summary>
+    private List<Color>? BehindPanel()
+    {
+        if (_behind is not { } image || Root.ActualWidth <= 0) return null;
+        // Ảnh phủ cả vùng làm việc, launcher nằm ở góc dưới bên phải
+        double scale = Scale * image.PixelHeight / ScreenArea.Height;
+        int right = image.PixelWidth - (int)(ScreenGap * scale), bottom = image.PixelHeight - (int)(ScreenGap * scale);
+        int left = Math.Max(0, right - (int)(Root.ActualWidth * scale)), top = Math.Max(0, bottom - (int)(Root.ActualHeight * scale));
+        if (right <= left || bottom <= top) return null;
+        int stride = (right - left) * 4;
+        var pixels = new byte[stride * (bottom - top)];
+        image.CopyPixels(new Int32Rect(left, top, right - left, bottom - top), pixels, stride, 0);
+        // Ảnh đã làm mờ nên các điểm sát nhau gần như giống nhau, chừng một nghìn điểm là đủ
+        int step = Math.Max(1, pixels.Length / 4 / 1000);
+        var result = new List<Color>();
+        for (int i = 0; i < pixels.Length; i += 4 * step) result.Add(Color.FromRgb(pixels[i + 2], pixels[i + 1], pixels[i]));
+        return result;
     }
 
     /// <summary>Nhịp xem các cửa sổ phía sau có thay đổi không.</summary>
@@ -218,9 +268,9 @@ public partial class LauncherWindow : Window
     /// <summary>Nền đổi theo những gì đang ở phía sau. Chụp ở luồng khác để launcher và cửa sổ Thiết lập không bị khựng.</summary>
     private async void FollowBackdrop()
     {
-        if (_capturing || !IsOpen || !_state.Settings.Acrylic) return;
+        if (_capturing || !IsOpen || !NeedsBehind) return;
         int layout = Backdrop.WindowLayout(_handle);
-        if (layout == _layoutBehind && Environment.TickCount64 - _capturedAt < ContentInterval) return;
+        if (_behind is not null && layout == _layoutBehind && Environment.TickCount64 - _capturedAt < ContentInterval) return;
         _capturing = true;
         try
         {
@@ -229,8 +279,8 @@ public partial class LauncherWindow : Window
             _layoutBehind = layout;
             _capturedAt = Environment.TickCount64;
             // Trong lúc chụp launcher có thể đã ẩn hoặc hiệu ứng đã bị tắt; chụp không được thì giữ ảnh cũ
-            if (image is null || !IsOpen || !_state.Settings.Acrylic || Backdrop.SamePixels(image, BackdropImage.Source as BitmapSource)) return;
-            BackdropImage.Source = image;
+            if (image is null || !IsOpen || !NeedsBehind || Backdrop.SamePixels(image, _behind)) return;
+            SetBehind(image);
             FitBackdrop();
         }
         finally
@@ -303,9 +353,12 @@ public partial class LauncherWindow : Window
 
     private void UpdateView()
     {
-        LauncherView view = LauncherView.Create(_state, _selectedTabId, IsSearching ? SearchBox.Text : null, maxWidth: AvailableWidth);
+        if (!NeedsBehind) _behind = null;
+        TextLook colors = ChooseText();
+        LauncherView view = LauncherView.Create(_state, _selectedTabId, IsSearching ? SearchBox.Text : null, maxWidth: AvailableWidth, colors: colors);
         _selectedTabId = view.Tabs.FirstOrDefault(t => t.IsSelected)?.Id ?? _selectedTabId;
         DataContext = view;
+        _state.ShownText = colors;
         MessagePanel.Visibility = view.Message is null ? Visibility.Collapsed : Visibility.Visible;
         ToolScroll.Visibility = view.Message is null ? Visibility.Visible : Visibility.Collapsed;
         if (!view.CanShowRecent) _recentOpen = false;
@@ -318,6 +371,7 @@ public partial class LauncherWindow : Window
         // Vừa bật hoặc tắt nút gạt trong lúc launcher đang hiện
         if (!_state.Settings.Acrylic) BackdropImage.Source = null;
         else if (IsOpen && BackdropImage.Source is null) ShowBackdrop();
+        if (!_state.Settings.Acrylic && IsOpen && _behind is null && NeedsBehind) ShowBackdrop();
         DrawGuide();
     }
 

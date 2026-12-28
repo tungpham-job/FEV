@@ -98,6 +98,16 @@ internal static partial class Program
     /// Đo từng dòng chữ đang hiện trong cửa sổ, ở cả hai chế độ. Bắt được chữ quên gán màu, ví dụ Label để mặc định luôn có chữ đen.
     /// Bỏ qua launcher vì màu của launcher do người dùng chọn, và ký hiệu trong ô icon của tool.
     /// </summary>
+    /// <summary>Mọi chữ dùng font chung; font mặc định của Windows tiếng Nhật không vẽ được dấu tiếng Việt rời.</summary>
+    private static void CheckFont(Window window, string name)
+    {
+        string font = window.TryFindResource("AppFont") is FontFamily f ? f.Source : "";
+        var wrong = Descendants(window).OfType<TextBlock>()
+            .Where(t => t.Text.Length > 0 && t.Text[0] is < '\uE000' or > '\uF8FF' && !IsHiddenPart(t, window) && t.FontFamily.Source != font)
+            .Select(t => $"'{t.Text}' {t.FontFamily.Source}").Distinct().ToList();
+        Check($"every text uses the app font in {name} {string.Join("; ", wrong.Take(3))}", font.Length > 0 && wrong.Count == 0);
+    }
+
     private static void CheckReadable(Window window, string name)
     {
         if (window is LauncherWindow || !window.Resources.Contains("Ink")) return;

@@ -1,0 +1,226 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.ComponentModel;
+using System.Windows.Data;
+using Fev.BugReport.Models;
+using Fev.BugReport.Mvvm;
+using Fev.BugReport.Services;
+
+namespace Fev.BugReport.ViewModels;
+
+/// <summary>Phần Danh sách báo cáo đã lưu: đọc từ thư mục dùng chung, tìm, lọc Ưu tiên, tải báo cáo về để sửa.</summary>
+public sealed partial class MainViewModel
+{
+    private SavedReportRow? _selectedSaved;
+    private string _savedSearch = "";
+    private string _priorityFilter = AllPriorities;
+    private string _savedNote = "";
+    private bool _isLoadingSaved;
+    private bool _savedLoaded;
+    private string? _pendingSelect;
+
+    public const string AllPriorities = "Mọi ưu tiên";
+
+    public static string[] PriorityFilters { get; } = [AllPriorities, .. SavedReportRow.Priorities];
+
+    public ObservableCollection<SavedReportRow> SavedRows { get; } = [];
+
+    /// <summary>Bảng đang hiện; bấm tiêu đề cột để sắp xếp, mặc định báo cáo mới lưu nhất ở trên.</summary>
+    public ListCollectionView SavedView { get; private set; } = null!;
+
+    public RelayCommand RefreshSavedCommand { get; private set; } = null!;
+    public RelayCommand DownloadCommand { get; private set; } = null!;
+
+    /// <summary>Hỏi nơi lưu file Excel với tên gợi ý; trả về đường dẫn, null khi bấm Huỷ. Kiểm thử thay bằng thư mục tạm.</summary>
+    public Func<string, string?> AskExcelPath { get; set; } = AskExcelFile;
+
+    public bool HasSelectedSaved => SelectedSaved is not null;
+
+    /// <summary>
+    /// Chuẩn bị xuất Excel cho báo cáo đang chọn: hỏi nơi lưu (mặc định Desktop, tên FEVReport_ngày giờ lưu).
+    /// Null khi chưa chọn báo cáo, bấm Huỷ ở hộp lưu, hoặc không đọc được báo cáo.
+    /// </summary>
+    public ExportViewModel? PrepareExport()
+    {
+        if (SelectedSaved is not { } row) return null;
+        if (AskExcelPath(ExcelExport.FileNameFor(row.SavedAt)) is not { } path) return null;
+        try
+        {
+            return new ExportViewModel(row.Info, Path.Combine(new SharedReports(SharedReports.DefaultRoot).ReportsFolder, row.Id), path);
+        }
+        catch (Exception ex) when (IsStorageProblem(ex))
+        {
+            Show($"Không đọc được báo cáo để xuất: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static string? AskExcelFile(string fileName)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Xuất Excel",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            FileName = fileName,
+            DefaultExt = ".xlsx",
+            Filter = "Excel (*.xlsx)|*.xlsx",
+            AddExtension = true,
+            OverwritePrompt = true,
+        };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    /// <summary>Đang có báo cáo chưa lưu khi bấm Tải báo cáo. Trả về true nếu người dùng muốn mở báo cáo đang sửa.</summary>
+    public Func<int, bool> AskDraftFirst { get; set; } = _ => false;
+
+    public SavedReportRow? SelectedSaved
+    {
+        get => _selectedSaved;
+        set
+        {
+            if (!Set(ref _selectedSaved, value)) return;
+            Raise(nameof(HasSelectedSaved));
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    public string SavedSearch
+    {
+        get => _savedSearch;
+        set { if (Set(ref _savedSearch, value ?? "")) RefreshSaved(); }
+    }
+
+    public string PriorityFilter
+    {
+        get => _priorityFilter;
+        set { if (Set(ref _priorityFilter, value ?? AllPriorities)) RefreshSaved(); }
+    }
+
+    /// <summary>Lấy lúc nào, từ đâu; hoặc lỗi khi không đọc được.</summary>
+    public string SavedNote { get => _savedNote; private set => Set(ref _savedNote, value); }
+
+    public bool IsLoadingSaved
+    {
+        get => _isLoadingSaved;
+        private set { if (Set(ref _isLoadingSaved, value)) System.Windows.Input.CommandManager.InvalidateRequerySuggested(); }
+    }
+
+    public bool HasSavedRows => SavedRows.Count > 0;
+    public bool HasNoSavedMatch => SavedRows.Count > 0 && SavedView.IsEmpty;
+    public bool NoSavedReports => _savedLoaded && SavedRows.Count == 0 && !IsLoadingSaved;
+
+    private void InitSaved()
+    {
+        SavedView = new ListCollectionView(SavedRows) { Filter = MatchesSaved };
+        SavedView.SortDescriptions.Add(new SortDescription(nameof(SavedReportRow.SavedAt), ListSortDirection.Descending));
+        RefreshSavedCommand = new RelayCommand(() => _ = LoadSavedAsync(), () => !IsLoadingSaved);
+        DownloadCommand = new RelayCommand(() => _ = DownloadAsync(), () => SelectedSaved is not null && !IsLoadingSaved && !IsSaving);
+    }
+
+    /// <summary>Đọc lại danh sách từ thư mục dùng chung (chạy nền). <paramref name="select"/> là mã báo cáo cần chọn sau khi đọc.</summary>
+    public async Task LoadSavedAsync(string? select = null)
+    {
+        // Đang đọc dở thì chỉ ghi nhớ báo cáo cần chọn, lần đọc đang chạy sẽ chọn nó
+        if (IsLoadingSaved)
+        {
+            _pendingSelect = select ?? _pendingSelect;
+            return;
+        }
+        IsLoadingSaved = true;
+        var shared = new SharedReports(SharedReports.DefaultRoot);
+        SavedNote = "Đang đọc danh sách…";
+        try
+        {
+            var (rows, broken) = ((List<SavedReportRow>, List<string>))(await RunInBackground(() =>
+            {
+                var list = shared.List(out var bad);
+                return (list, bad);
+            }))!;
+            var keep = select ?? _pendingSelect ?? SelectedSaved?.Id;
+            _pendingSelect = null;
+            SavedRows.Clear();
+            foreach (var row in rows) SavedRows.Add(row);
+            _savedLoaded = true;
+            RefreshSaved();
+            SelectedSaved = SavedView.Cast<SavedReportRow>().FirstOrDefault(r => r.Id == keep);
+            SavedNote = $"Lấy lúc {DateTime.Now:HH:mm} từ {shared.Root}" + (broken.Count > 0 ? $". Không đọc được {broken.Count} báo cáo: {string.Join(", ", broken)}" : "");
+        }
+        catch (Exception ex) when (IsStorageProblem(ex))
+        {
+            SavedNote = $"Không đọc được thư mục dùng chung: {ex.Message}";
+        }
+        finally
+        {
+            IsLoadingSaved = false;
+            Raise(nameof(NoSavedReports));
+        }
+    }
+
+    /// <summary>
+    /// Tải báo cáo đang chọn về Báo cáo đang sửa để sửa tiếp. Chỉ một báo cáo đang sửa, nên phải lưu hoặc huỷ báo cáo dở trước.
+    /// Bản trên thư mục dùng chung giữ nguyên; lưu lại thì được hỏi lưu đè hay lưu mới.
+    /// </summary>
+    public async Task DownloadAsync()
+    {
+        if (SelectedSaved is not { } row || _store is null) return;
+        if (Bugs.Count > 0)
+        {
+            if (AskDraftFirst(Bugs.Count)) Go(Screen.List);
+            return;
+        }
+        if (!Flush())
+        {
+            Show("Còn nội dung chưa lưu được trên máy, hãy thử lại");
+            return;
+        }
+
+        var shared = new SharedReports(SharedReports.DefaultRoot);
+        var store = _store;
+        var now = DateTimeOffset.Now;
+        string machine = System.Environment.MachineName, user = System.Environment.UserName;
+        IsLoadingSaved = true;
+        Show($"Đang tải \"{row.Title}\" về…");
+        try
+        {
+            var (info, count) = ((SavedReport, int))(await RunInBackground(() => shared.Download(row.Id, store)))!;
+            store.SaveInfo(new ReportInfo
+            {
+                Title = info.Title,
+                ToolName = info.ToolName,
+                ToolCode = info.ToolCode,
+                Department = info.Department,
+                Proposer = info.Proposer,
+                SourceId = info.Id,
+            });
+            var logged = shared.Log(now, machine, user, "Tải về", info.Id, info.Title, count, "Thành công");
+            OpenStorage();
+            SaveOrder();
+            Go(Screen.List);
+            Show($"Đã tải \"{info.Title}\" về Báo cáo đang sửa: {count} mục. Bản trên thư mục dùng chung giữ nguyên" + (logged ? "" : ". Chưa ghi được nhật ký"));
+        }
+        catch (Exception ex) when (IsStorageProblem(ex) || ex is System.Text.Json.JsonException)
+        {
+            shared.Log(now, machine, user, "Tải về", row.Id, row.Title, row.ItemCount, $"Lỗi: {ex.Message}");
+            Show($"Không tải được báo cáo: {ex.Message}");
+        }
+        finally
+        {
+            IsLoadingSaved = false;
+        }
+    }
+
+    private bool MatchesSaved(object item)
+    {
+        var row = (SavedReportRow)item;
+        return (PriorityFilter == AllPriorities || row.Priority == PriorityFilter) && Contains(row.SearchText, SavedSearch);
+    }
+
+    private void RefreshSaved()
+    {
+        SavedView.Refresh();
+        Raise(nameof(HasSavedRows));
+        Raise(nameof(HasNoSavedMatch));
+        Raise(nameof(NoSavedReports));
+        if (SelectedSaved is not null && !SavedView.Contains(SelectedSaved)) SelectedSaved = null;
+    }
+}

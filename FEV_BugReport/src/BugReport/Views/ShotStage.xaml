@@ -1,0 +1,61 @@
+<UserControl x:Class="Fev.BugReport.Views.ShotStage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:e="clr-namespace:Fev.BugReport.Editing"
+             xmlns:v="clr-namespace:Fev.BugReport.Views"
+             Focusable="True" FocusVisualStyle="{x:Null}" AutomationProperties.Name="Ảnh đang sửa">
+    <Grid>
+        <!-- Chỗ của thanh sửa luôn được chừa sẵn, để ảnh không bị xê dịch khi chọn hoặc bỏ chọn hình -->
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="86"/>
+            <ColumnDefinition/>
+        </Grid.ColumnDefinitions>
+        <!-- Cửa sổ thấp thì thanh sửa cuộn được, có thanh cuộn mảnh để biết còn phần bên dưới -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" VerticalAlignment="Top" HorizontalAlignment="Left">
+            <ScrollViewer.Resources>
+                <Style TargetType="ScrollBar">
+                    <Setter Property="Width" Value="6"/>
+                    <Setter Property="MinWidth" Value="6"/>
+                    <Setter Property="Margin" Value="2,0,0,0"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                    <Track.Thumb>
+                                        <Thumb>
+                                            <Thumb.Template>
+                                                <ControlTemplate TargetType="Thumb">
+                                                    <Border Background="{StaticResource Edge}" CornerRadius="3"/>
+                                                </ControlTemplate>
+                                            </Thumb.Template>
+                                        </Thumb>
+                                    </Track.Thumb>
+                                </Track>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </ScrollViewer.Resources>
+            <v:MarkBar x:Name="Bar"/>
+        </ScrollViewer>
+        <e:ShotPicture x:Name="Picture" Grid.Column="1"/>
+        <Canvas x:Name="Layer" Grid.Column="1">
+            <!-- Khung cắt kiểu Snipping Tool: phần bị cắt tối đi, tay nắm ở bốn góc và bốn cạnh -->
+            <Path x:Name="CropShade" Fill="#8C14181E" IsHitTestVisible="False"/>
+            <Path x:Name="CropFrame" Stroke="{StaticResource CropGreen}" StrokeThickness="1" SnapsToDevicePixels="True" IsHitTestVisible="False"/>
+            <Path x:Name="CropGrips" Stroke="{StaticResource CropGreen}" StrokeThickness="4" StrokeStartLineCap="Square" StrokeEndLineCap="Square" StrokeLineJoin="Miter" IsHitTestVisible="False"/>
+            <StackPanel x:Name="CropButtons" Orientation="Horizontal" Visibility="Collapsed">
+                <Button x:Name="CropOk" Style="{StaticResource Primary}" v:Glyph.Data="{StaticResource IconCheck}" Width="40" Height="34" Padding="0" Margin="0"
+                        ToolTip="Xác nhận cắt" AutomationProperties.Name="Xác nhận cắt" Click="ConfirmCrop"/>
+                <Button x:Name="CropNo" v:Glyph.Data="{StaticResource IconClose}" Width="40" Height="34" Padding="0" Margin="6,0,0,0"
+                        ToolTip="Huỷ cắt (Esc)" AutomationProperties.Name="Huỷ cắt" Click="CancelCrop"/>
+            </StackPanel>
+            <Path x:Name="Outline" Stroke="{StaticResource Accent}" StrokeThickness="2" StrokeDashArray="4 3" IsHitTestVisible="False"/>
+            <Path x:Name="Grips" Fill="White" Stroke="{StaticResource Accent}" StrokeThickness="2" IsHitTestVisible="False"/>
+            <Button x:Name="DeleteButton" Style="{StaticResource Close}" Click="DeleteMark" ToolTip="Xoá hình này" AutomationProperties.Name="Xoá hình này" Visibility="Collapsed"/>
+            <TextBox x:Name="TypeBox" Width="224" Height="40" BorderBrush="{StaticResource Accent}" BorderThickness="2" Foreground="{StaticResource Danger}" FontWeight="Bold"
+                     AutomationProperties.Name="Chữ trên ảnh" Visibility="Collapsed"
+                     TextChanged="TextTyped" PreviewKeyDown="TypeKey" LostKeyboardFocus="TypeLeft"/>
+        </Canvas>
+    </Grid>
+</UserControl>

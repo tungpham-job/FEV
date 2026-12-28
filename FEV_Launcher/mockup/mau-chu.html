@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup - Màu nền một hàng và Màu chữ</title>
+<style>
+:root{--pri:#a94f1d;--acc:#ffa36b;--bg:#1a2330;--card:#222d3c;--ink:#f1f4f8;--mut:#aebac8;--line:#344256;--bl:#566679;--il:#8091a5;--fld:#2a3748;--soft:#344357;--warn:#f2c063;--good:#7bd08f}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 Arial,"BIZ UDPGothic","Meiryo UI",sans-serif;color:var(--ink);background:#0d131b}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{padding:18px 24px;display:flex;flex-wrap:wrap;gap:14px 32px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0}
+h2{font-size:16px;margin:0 0 3px}
+p{margin:0;color:var(--mut)}
+.seg{display:inline-flex;border:1px solid var(--bl);border-radius:4px;overflow:hidden}
+.seg button{border:0;background:var(--fld);padding:7px 16px;cursor:pointer;min-height:34px}
+.seg button+button{border-left:1px solid var(--bl)}
+.seg button:hover{background:var(--soft)}
+.seg button[aria-pressed=true]{background:var(--pri);color:#fff}
+#now{padding:18px 24px 22px;display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;background:#121a24}
+#now>div:first-child{flex:0 1 544px}
+#now .desk{flex:0 1 546px}
+/* 544 px là bề rộng thật của các khung ở trang Giao diện */
+main{padding:22px 24px 34px}
+.op{display:flex;flex-wrap:wrap;gap:20px 28px;align-items:flex-start}
+.op>div{flex:0 1 544px;min-width:0}
+.op>.desk{flex:0 1 546px;margin-top:0}
+.card{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:11px 14px;margin-bottom:10px}
+.card b{display:block;margin-bottom:8px}
+.row{display:flex;align-items:center;gap:6px;min-height:34px;flex-wrap:wrap}
+.row+.row{margin-top:6px}
+/* Nhãn cùng bề rộng để thanh trượt và các nút hiệu ứng thẳng hàng */
+.lb{width:112px}
+.sw{width:30px;height:30px;border-radius:4px;border:1px solid #fff6;cursor:pointer;padding:0}
+.sw[aria-pressed=true]{outline:2px solid var(--acc);outline-offset:2px}
+.auto{border:1px solid var(--bl);background:var(--fld);border-radius:4px;height:30px;padding:0 8px;cursor:pointer}
+.auto[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:#fff}
+.cus{margin-left:8px}
+input[type=color]{width:40px;height:34px;border:1px solid var(--il);border-radius:4px;background:var(--fld);padding:3px;cursor:pointer}
+input[type=color].on{outline:2px solid var(--acc);outline-offset:1px}
+.hex{width:78px;height:34px;border:1px solid var(--il);border-radius:4px;background:var(--fld);padding:0 8px}
+.pick{width:34px;height:34px;border:1px solid var(--bl);border-radius:4px;background:var(--fld);cursor:pointer;display:grid;place-items:center;padding:0}
+input[type=range]{accent-color:var(--pri);width:220px}
+.val{width:46px}
+.msg{font-size:12.5px;margin-top:6px}
+.desk{border-radius:8px;padding:16px;margin-top:12px;border:1px solid var(--line)}
+.la{border-radius:8px;padding:10px 12px;font-size:16px;box-shadow:0 2px 14px #0007;min-height:190px;display:flex;flex-direction:column}
+.tabs{display:flex;gap:26px;align-items:center;margin-bottom:8px}
+.tabs .s{border-bottom:3px solid var(--hl);padding:0 4px 2px}
+.tabs .r{margin-left:auto}
+.tl{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 8px}
+.tl div{display:flex;align-items:center;gap:10px;min-height:42px}
+.tl i{width:36px;height:36px;border-radius:7px;flex:none;box-shadow:0 1px 3px #0006}
+.tl small{display:inline-block;font-size:12px;border:1px solid;border-radius:3px;padding:0 4px;opacity:.9}
+.gd{margin-top:auto;font-size:14px}
+#same{padding:18px 24px 30px;border-top:1px solid var(--line);color:var(--mut)}
+#same h2{color:var(--ink)}
+#same ul{margin:4px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>Màu nền và Màu chữ, phương án C</h1><p>Bấm thử được: đổi màu nền, màu chữ, độ đậm, hoặc nền phía sau launcher.</p></div>
+ <div>Phía sau launcher: <span class="seg" id="behind"><button data-b="dark">Tối</button><button data-b="light">Sáng</button><button data-b="mix">Nửa tối nửa sáng</button></span></div>
+</header>
+<section id="now"></section>
+<main id="ops"></main>
+<section id="same"><h2>Cách hoạt động</h2><ul>
+<li>Khi để Tự động, ô Màu tùy ý hiện màu chữ đang được dùng. Chọn màu ở đó thì tắt Tự động.</li>
+<li>Bóng hoặc viền tự lấy màu ngược với màu chữ: chữ sáng thì bóng tối, chữ tối thì bóng sáng.</li>
+<li>"Tự động" là mặc định và tính cả độ đậm của nền lẫn màu thật phía sau launcher. Hiện nay launcher chỉ nhìn màu nền bạn chọn, nên nền kem nhạt trên màn hình tối vẫn ra chữ đen.</li>
+<li>Màu chữ áp dụng cho tên tool, tab, nhóm, phím tắt, kính lúp, bánh răng và "Gần đây".</li>
+</ul></section>
+<script>
+const BACK=["#22282E","#1B453C","#4B2233","#E9ECEF","#F4E8D3"], TEXT=["#FFFFFF","#FFE9A8","#BFE3FF","#22282E","#0B2A5B"];
+const OPS=[{id:"C",text:"auto",fx:"shadow"}];
+const S={back:"#F4E8D3",op:20,behind:"dark"};
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const lum=c=>{const[r,g,b]=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
+const con=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+const mix=(over,under,a)=>over.map((v,i)=>v*a+under[i]*(1-a));
+const DARK=[30,30,30],LIGHT=[240,242,244];
+const areas=()=>(S.behind==="dark"?[DARK]:S.behind==="light"?[LIGHT]:[DARK,LIGHT]).map(u=>mix(rgb(S.back),u,S.op/100));
+const worst=t=>Math.min(...areas().map(a=>con(rgb(t),a)));
+const auto=()=>worst("#FFFFFF")>=worst("#22282E")?"#FFFFFF":"#22282E";
+const old=()=>con([255,255,255],rgb(S.back))>=con(rgb("#22282E"),rgb(S.back))?"#FFFFFF":"#22282E";
+// Phía sau lẫn lộn sáng tối và có hiệu ứng: chữ trắng viền đen dễ đọc hơn chữ đen viền trắng
+const colorOf=o=>o.text!=="auto"?o.text:o.fx!=="none"&&worst(auto())<4.5?"#FFFFFF":auto();
+function launcher(color,fx){
+ const inv=lum(rgb(color))>.3?"0,0,0":"255,255,255";
+ const sh=fx==="shadow"?`0 1px 3px rgba(${inv},.95),0 0 5px rgba(${inv},.7)`:fx==="outline"?[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]].map(p=>`${p[0]}px ${p[1]}px 0 rgba(${inv},.8)`).join():"none";
+ const hl=lum(rgb(color))>.3?"#FFA36B":"#A94F1D", c=rgb(S.back);
+ const desk=S.behind==="mix"?"linear-gradient(90deg,#1e1e1e 50%,#f0f2f4 50%)":S.behind==="dark"?"#1e1e1e":"#f0f2f4";
+ return `<div class="desk" style="background:${desk}"><div class="la" style="background:rgba(${c},${S.op/100});color:${color};text-shadow:${sh};--hl:${hl}">
+ <div class="tabs"><span class="s">★</span><span>設計</span><span>開発</span><span class="r">⌕</span><span>⚙</span></div>
+ <div>Chung</div><div class="tl"><div><i style="background:#3f7fa0"></i><span>Vẽ icon<br><small>Ctrl+Alt+I</small></span></div><div><i style="background:#2f7a55"></i>図面一括印刷</div>
+ <div><i style="background:#222"></i>GitHub</div><div><i style="background:#8b3547"></i>Cơ sở dữ liệu</div></div><div class="gd">&lt; Gần đây</div></div></div>`}
+function swatches(list,cur,key){return list.map(c=>`<button class="sw" style="background:${c}" data-k="${key}" data-v="${c}" aria-pressed="${c===cur}" aria-label="Màu ${c}"></button>`).join("")}
+function custom(cur,list,key){return `<span class="cus">Màu tùy ý</span><input type="color" value="${cur}" data-k="${key}" class="${cur!=="auto"&&!list.includes(cur)?"on":""}" aria-label="Màu tùy ý"><input class="hex" value="${cur}" data-k="${key}" maxlength="7" aria-label="Mã màu"><button class="pick" data-pick="${key}" aria-label="Lấy màu trên màn hình" title="Lấy màu trên màn hình"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9M3 21v-3l9-9M15 6l3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button>`}
+function seg(items,cur,key){return `<span class="seg">${items.map(([v,n])=>`<button data-k="${key}" data-v="${v}" aria-pressed="${v===cur}">${n}</button>`).join("")}</span>`}
+function note(o){const c=colorOf(o),w=worst(c);if(w>=4.5)return `<div class="msg" style="color:var(--good)">Chữ dễ đọc.</div>`;
+ return o.fx!=="none"?`<div class="msg" style="color:var(--mut)">Có chỗ màu chữ gần giống nền; ${o.fx==="shadow"?"bóng":"viền"} giúp chữ tách khỏi nền.</div>`:`<div class="msg" style="color:var(--warn)">Chữ khó đọc với nền phía sau hiện tại.</div>`}
+function draw(){
+ document.querySelectorAll("#behind button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.b===S.behind));
+ document.querySelector("#now").innerHTML=`<div><h2>Hiện nay</h2><p>Màu chữ tự chọn theo màu nền ${S.back}, không xét độ đậm ${S.op} % và nền phía sau. ${worst(old())<4.5?"Vì vậy chữ bị chìm.":"Với nền này thì đọc được."}</p></div>${launcher(old(),"none")}`;
+ document.querySelector("#ops").innerHTML=OPS.map((o,i)=>{const c=colorOf(o);
+  return `<section class="op"><div>
+  <div class="card"><b>Màu nền</b><div class="row">${swatches(BACK,S.back,"back")}${custom(S.back,BACK,"back")}</div><div class="row"><span class="lb">Độ đậm của nền</span><input type="range" min="20" max="100" step="5" value="${S.op}" data-k="op" aria-label="Độ đậm của nền"><span class="val">${S.op} %</span></div></div>
+  <div class="card"><b>Màu chữ</b><div class="row"><button class="auto" data-k="text${i}" data-v="auto" aria-pressed="${o.text==="auto"}">Tự động</button>${swatches(TEXT,o.text,"text"+i)}${custom(c,o.text==="auto"?[c]:TEXT,"text"+i)}</div>
+  <div class="row"><span class="lb">Hiệu ứng chữ</span>${seg([["none","Không"],["shadow","Bóng"],["outline","Viền"]],o.fx,"fx"+i)}</div>${note(o)}</div></div>${launcher(c,o.fx)}</section>`}).join("")}
+function set(k,v){
+ if(k==="op")S.op=+v;
+ else if(k.startsWith("fx"))OPS[k.slice(2)].fx=v;
+ else{if(v!=="auto"){v=v.toUpperCase();if(!/^#[0-9A-F]{6}$/.test(v))return draw()}if(k==="back")S.back=v;else OPS[k.slice(4)].text=v}
+ const f=document.activeElement,key=f&&f.dataset?[f.dataset.k,f.dataset.v,f.type]:null,n=[...document.querySelectorAll("[data-k]")].filter(e=>key&&e.dataset.k===key[0]&&e.dataset.v===key[1]&&e.type===key[2]).indexOf(f);
+ draw();
+ if(n>=0)[...document.querySelectorAll("[data-k]")].filter(e=>e.dataset.k===key[0]&&e.dataset.v===key[1]&&e.type===key[2])[n]?.focus()}
+document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.b){S.behind=b.dataset.b;draw()}
+ else if(b.dataset.pick){if(window.EyeDropper)try{set(b.dataset.pick,(await new EyeDropper().open()).sRGBHex)}catch{}}
+ else if(b.dataset.k)set(b.dataset.k,b.dataset.v)});
+document.addEventListener("change",e=>{if(e.target.dataset.k)set(e.target.dataset.k,e.target.value)});
+draw();
+</script>
+</body>
+</html>

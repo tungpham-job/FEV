@@ -86,7 +86,8 @@
                 </Button.ContextMenu>
                 <DockPanel x:Name="TileContent">
                     <ContentPresenter x:Name="IconHost" Content="{Binding Icon}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                    <StackPanel VerticalAlignment="Center">
+                    <ui:TextHalo VerticalAlignment="Center">
+                    <StackPanel>
                         <!-- Tên dài tự xuống 2 dòng; cỡ chữ và số dòng tính trong LauncherView -->
                         <TextBlock ui:HighlightText.Parts="{Binding NameParts}" FontSize="{Binding NameFontSize}" TextWrapping="{Binding NameWrapping}"
                                    MaxHeight="{Binding NameMaxHeight}" TextTrimming="CharacterEllipsis" />
@@ -95,6 +96,7 @@
                                        FontSize="{Binding DataContext.NoteFontSize, RelativeSource={RelativeSource AncestorType=Window}}" />
                         </Border>
                     </StackPanel>
+                    </ui:TextHalo>
                 </DockPanel>
             </Button>
             <DataTemplate.Triggers>
@@ -123,7 +125,9 @@
                         <Border CornerRadius="{TemplateBinding Border.CornerRadius}" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
                             <Grid>
-                                <ContentPresenter x:Name="Label" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.85" />
+                                <ui:TextHalo Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <ContentPresenter x:Name="Label" Opacity="0.85" />
+                                </ui:TextHalo>
                                 <!-- Gạch chân của tab đang chọn -->
                                 <Border x:Name="Underline" Height="3" CornerRadius="1.5" Margin="12,0" VerticalAlignment="Bottom" Visibility="Hidden"
                                         Background="{Binding DataContext.HighlightBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
@@ -152,7 +156,7 @@
 
     <!-- Lề 16 để chừa chỗ cho bóng đổ; phải khớp với ShadowMargin trong code -->
     <!-- Neo sang phải: cửa sổ luôn chừa sẵn chỗ cho Tools gần đây ở bên trái, xem LimitSize -->
-    <Grid x:Name="Root" Margin="16" HorizontalAlignment="Right">
+    <Grid x:Name="Root" Margin="16" HorizontalAlignment="Right" ui:TextHalo.Kind="{Binding TextEffect}" ui:TextHalo.IsLightText="{Binding IsLightText}">
         <!-- Bóng đổ nằm riêng và bị khoét phần giữa, nếu không sẽ làm tối nền khi nền trong suốt -->
         <Grid x:Name="ShadowHost" IsHitTestVisible="False">
             <Border x:Name="Shadow" CornerRadius="8" Background="Black">
@@ -173,13 +177,16 @@
                 <DockPanel>
                     <Rectangle DockPanel.Dock="Right" Width="1" Margin="10,0,0,0" Fill="{Binding TextBrush}" Opacity="0.35" />
                     <Grid x:Name="RecentTitle" DockPanel.Dock="Top" Margin="0,0,0,6">
-                        <TextBlock Text="Tools gần đây" FontWeight="SemiBold" VerticalAlignment="Center" Margin="2,0,0,4"
-                                   Foreground="{Binding TextBrush}" FontSize="{Binding FontSize}" />
+                        <ui:TextHalo VerticalAlignment="Center" Margin="2,0,0,4">
+                            <TextBlock Text="Tools gần đây" FontWeight="SemiBold" Foreground="{Binding TextBrush}" FontSize="{Binding FontSize}" />
+                        </ui:TextHalo>
                     </Grid>
                     <ScrollViewer x:Name="RecentScroll" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-4">
                         <StackPanel>
                             <ItemsControl ItemsSource="{Binding RecentItems}" ItemTemplate="{StaticResource TileTemplate}" Focusable="False" />
-                            <TextBlock x:Name="RecentEmpty" Text="Chưa mở tool nào." Foreground="{Binding TextBrush}" Margin="6,8" Visibility="Collapsed" />
+                            <ui:TextHalo>
+                                <TextBlock x:Name="RecentEmpty" Text="Chưa mở tool nào." Foreground="{Binding TextBrush}" Margin="6,8" Visibility="Collapsed" />
+                            </ui:TextHalo>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
@@ -191,14 +198,18 @@
                         <Grid>
                             <!-- Chữ ẩn để nút cao bằng các tab ở mọi cỡ chữ -->
                             <TextBlock Text="設計" Width="0" Visibility="Hidden" />
-                            <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" />
+                            <ui:TextHalo VerticalAlignment="Center">
+                                <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                            </ui:TextHalo>
                         </Grid>
                     </Button>
                     <Button x:Name="SearchButton" DockPanel.Dock="Right" Style="{StaticResource HeadButton}" Click="OnSearchClick" VerticalAlignment="Top"
                             Padding="8,5" Margin="0,0,4,4" ToolTip="Tìm tool (hoặc gõ luôn tên tool)" AutomationProperties.Name="Tìm tool">
                         <Grid>
                             <TextBlock Text="設計" Width="0" Visibility="Hidden" />
-                            <TextBlock x:Name="SearchGlyph" Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" />
+                            <ui:TextHalo VerticalAlignment="Center">
+                                <TextBlock x:Name="SearchGlyph" Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                            </ui:TextHalo>
                         </Grid>
                     </Button>
                     <Grid>
@@ -234,33 +245,50 @@
                     </DockPanel>
                 </Border>
 
-                <TextBlock DockPanel.Dock="Bottom" Text="Đang xem trước bản nháp của admin" Foreground="{Binding TextBrush}"
-                           FontSize="12" Margin="2,10,0,0" Visibility="{Binding PreviewNote}" />
+                <ui:TextHalo DockPanel.Dock="Bottom" Visibility="{Binding PreviewNote}">
+                    <TextBlock Text="Đang xem trước bản nháp của admin" Foreground="{Binding TextBrush}" FontSize="12" Margin="2,10,0,0" />
+                </ui:TextHalo>
                 <!-- Có ở mọi tab để launcher luôn cao bằng nhau; chỉ hiện chữ ở tab ★ -->
                 <Grid DockPanel.Dock="Bottom" Margin="0,6,0,0">
                     <Button x:Name="RecentButton" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-3,0,0,-4"
-                            Visibility="{Binding RecentButtonVisibility}" Click="OnRecentClick" Content="&lt; Gần đây" />
-                    <TextBlock x:Name="SearchTip" Text="↑ ↓ chọn, Enter mở, Esc thoát" Visibility="{Binding SearchTipVisibility}" Foreground="{Binding TextBrush}"
-                               FontSize="12" Opacity="0.85" HorizontalAlignment="Right" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
+                            Visibility="{Binding RecentButtonVisibility}" Click="OnRecentClick" Content="&lt; Gần đây">
+                        <Button.ContentTemplate>
+                            <DataTemplate>
+                                <ui:TextHalo>
+                                    <TextBlock Text="{Binding}" />
+                                </ui:TextHalo>
+                            </DataTemplate>
+                        </Button.ContentTemplate>
+                    </Button>
+                    <ui:TextHalo HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                        <TextBlock x:Name="SearchTip" Text="↑ ↓ chọn, Enter mở, Esc thoát" Visibility="{Binding SearchTipVisibility}" Foreground="{Binding TextBrush}"
+                                   FontSize="12" Opacity="0.85" TextTrimming="CharacterEllipsis" />
+                    </ui:TextHalo>
                 </Grid>
 
                 <!-- Cao cố định theo số hàng, đặt trong code. Lề âm bù cho khoảng cách 4 quanh mỗi ô -->
                 <Grid x:Name="ToolArea" Margin="-4">
-                    <StackPanel x:Name="MessagePanel" VerticalAlignment="Center" Margin="12,4">
+                    <Grid x:Name="MessagePanel" VerticalAlignment="Center" Margin="12,4">
+                        <ui:TextHalo>
+                        <StackPanel>
                         <TextBlock Text="{Binding MessageGlyph}" Visibility="{Binding MessageGlyphVisibility}" Foreground="{Binding TextBrush}" Opacity="0.7"
                                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="32" HorizontalAlignment="Center" Margin="0,0,0,10" />
                         <TextBlock Text="{Binding MessageTitle}" Visibility="{Binding MessageTitleVisibility}" Foreground="{Binding TextBrush}" FontWeight="SemiBold"
                                    TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,4" />
                         <TextBlock x:Name="MessageText" Text="{Binding Message}" Foreground="{Binding TextBrush}" TextWrapping="Wrap" TextAlignment="Center" />
-                    </StackPanel>
+                        </StackPanel>
+                        </ui:TextHalo>
+                    </Grid>
                     <ScrollViewer x:Name="ToolScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
                         <ItemsControl x:Name="ToolList" ItemsSource="{Binding Groups}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel>
-                                        <TextBlock Text="{Binding Title}" Visibility="{Binding TitleVisibility}" TextTrimming="CharacterEllipsis" Margin="6,6,6,2" Opacity="0.85"
-                                                   Foreground="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                   FontSize="{Binding DataContext.FontSize, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                        <ui:TextHalo Visibility="{Binding TitleVisibility}" Margin="6,6,6,2">
+                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Opacity="0.85"
+                                                       Foreground="{Binding DataContext.TextBrush, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                       FontSize="{Binding DataContext.FontSize, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                        </ui:TextHalo>
                                         <ItemsControl ItemsSource="{Binding Tools}" Focusable="False" ItemTemplate="{StaticResource TileTemplate}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>

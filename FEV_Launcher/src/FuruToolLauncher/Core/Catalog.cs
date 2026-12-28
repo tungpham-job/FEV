@@ -11,9 +11,17 @@ public sealed record CatalogTab(string Id, string Name);
 public sealed record CatalogTool(
     string Id, string Name, string TabId, string FullPath, IconSource IconSource, string? Icon, string? IconColor, bool IsFolder = false);
 
+/// <summary>Phần làm chữ trên launcher tách khỏi nền.</summary>
+public enum TextEffectKind { None, Shadow, Outline }
+
+/// <param name="TextColor">Màu chữ trên launcher; null là tự chọn trắng hoặc đen theo nền.</param>
 public sealed record Appearance(
-    int Columns, int Rows, int TileWidth, int TileHeight, int FontSize, int IconSize, string BackgroundColor, double BackgroundOpacity)
+    int Columns, int Rows, int TileWidth, int TileHeight, int FontSize, int IconSize, string BackgroundColor, double BackgroundOpacity,
+    string? TextColor = null, TextEffectKind TextEffect = TextEffectKind.Shadow)
 {
+    /// <summary>Ghi vào file khi màu chữ là tự động, để khác với "không có mục này".</summary>
+    private const string AutoText = "auto";
+
     public static readonly Appearance Default = new(2, 5, 200, 46, 16, 36, "#1F2937", 0.85);
 
     /// <summary>Các số hàng chọn được; chiều cao launcher theo số hàng, không theo số tool.</summary>
@@ -37,7 +45,9 @@ public sealed record Appearance(
         Math.Clamp(doc.FontSize ?? fallback.FontSize, 11, 22),
         Math.Clamp(doc.IconSize ?? fallback.IconSize, 16, Math.Clamp(doc.TileHeight ?? fallback.TileHeight, 36, 88) - IconMargin),
         Catalog.IsColor(doc.BackgroundColor) ? doc.BackgroundColor! : fallback.BackgroundColor,
-        Math.Clamp(doc.BackgroundOpacity ?? fallback.BackgroundOpacity, 0.2, 1));
+        Math.Clamp(doc.BackgroundOpacity ?? fallback.BackgroundOpacity, 0.2, 1),
+        doc.TextColor == AutoText ? null : Catalog.IsColor(doc.TextColor) ? doc.TextColor : fallback.TextColor,
+        doc.TextEffect switch { "none" => TextEffectKind.None, "shadow" => TextEffectKind.Shadow, "outline" => TextEffectKind.Outline, _ => fallback.TextEffect });
 
     public AppearanceDoc ToDoc() => new()
     {
@@ -49,6 +59,8 @@ public sealed record Appearance(
         IconSize = IconSize,
         BackgroundColor = BackgroundColor,
         BackgroundOpacity = BackgroundOpacity,
+        TextColor = TextColor ?? AutoText,
+        TextEffect = TextEffect.ToString().ToLowerInvariant(),
     };
 }
 
@@ -96,7 +108,7 @@ public sealed partial class Catalog
             if (string.IsNullOrWhiteSpace(tab?.Id) || string.IsNullOrWhiteSpace(tab.Name) || tabs.Any(t => t.Id == tab.Id))
                 warnings.Add($"Bỏ qua tab thiếu thông tin hoặc trùng ID: {tab?.Id} {tab?.Name}");
             else
-                tabs.Add(new CatalogTab(tab.Id, tab.Name.Trim()));
+                tabs.Add(new CatalogTab(tab.Id, CleanName(tab.Name)));
         }
         if (tabs.Count == 0) throw new InvalidDataException("Danh mục không có tab nào.");
 
@@ -114,7 +126,7 @@ public sealed partial class Catalog
             else if (!toolIds.Add(tool.Id))
                 warnings.Add($"Bỏ qua tool trùng ID: {label}");
             else
-                tools.Add(new CatalogTool(tool.Id, tool.Name.Trim(), tool.TabId!, tool.IsFolder == true ? fullPath : locate?.Invoke(tool.Path!) ?? fullPath,
+                tools.Add(new CatalogTool(tool.Id, CleanName(tool.Name), tool.TabId!, tool.IsFolder == true ? fullPath : locate?.Invoke(tool.Path!) ?? fullPath,
                     ParseSource(tool.IconSource), tool.Icon, tool.IconColor, tool.IsFolder == true));
         }
 
@@ -181,6 +193,12 @@ public sealed partial class Catalog
             return null;
         }
     }
+
+    /// <summary>
+    /// Tên để hiện và lưu: bỏ khoảng trắng hai đầu, gộp chữ và dấu tiếng Việt thành một ký tự.
+    /// Bộ gõ để kiểu Unicode tổ hợp lưu "ạ" thành "a" và dấu nặng rời; nhiều font tiếng Nhật không vẽ được dấu rời.
+    /// </summary>
+    public static string CleanName(string name) => name.Trim().Normalize(System.Text.NormalizationForm.FormC);
 
     public static bool IsColor(string? text) => text is not null && ColorPattern().IsMatch(text);
 

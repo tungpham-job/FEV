@@ -94,6 +94,9 @@ internal static partial class Program
         Check("bad tools are skipped with a warning", c.Warnings.Count == 2);
         Check("full path", c.Tools[1].FullPath == root + @"\x\y.BAT");
         Check("defaults when appearance is missing", c.Appearance == Appearance.Default);
+        // Tên gõ bằng Unicode tổ hợp: "Tạo" là chữ a và dấu nặng rời
+        c = Catalog.Parse(Json("""{"id":"1","name":" Ta\u0323o Report ","tabId":"a","path":"z.exe"}"""), root);
+        Check("Vietnamese marks in names are joined", c.Tools[0].Name == "Tạo Report" && c.Tools[0].Name.Length == 10);
 
         Appearance l = Catalog.Parse(Json("", """{"columns":9,"tileWidth":1,"tileHeight":999,"fontSize":0,"backgroundColor":"red","backgroundOpacity":0,"buttonOpacity":5}"""), root).Appearance;
         Check("appearance is clamped", l == new Appearance(5, 5, 120, 88, 11, 36, "#1F2937", 0.2));
@@ -461,6 +464,7 @@ internal static partial class Program
         window.UpdateLayout();
         window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         CheckReadable(window, Path.GetFileName(path));
+        CheckFont(window, Path.GetFileName(path));
         bool transparent = window.AllowsTransparency;
         // Nền kẻ sọc để thấy độ trong suốt
         var visual = new DrawingVisual();

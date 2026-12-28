@@ -246,9 +246,9 @@ public sealed class AdminSession
     public void SaveTab(string? id, string name)
     {
         CheckOpen();
-        name = name.Trim();
+        name = Catalog.CleanName(name);
         if (name.Length == 0) throw new UserException("Hãy nhập tên tab.");
-        if (Tabs.Any(t => t.Id != id && string.Equals(t.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase)))
+        if (Tabs.Any(t => t.Id != id && string.Equals(Catalog.CleanName(t.Name ?? ""), name, StringComparison.OrdinalIgnoreCase)))
             throw new UserException("Đã có tab trùng tên.");
         if (id is null) Draft.Tabs!.Add(new TabDoc { Id = NewId(), Name = name });
         else Tabs.Single(t => t.Id == id).Name = name;
@@ -380,7 +380,7 @@ public sealed class AdminSession
     {
         CheckOpen();
         tool = tool.Clone();
-        tool.Name = tool.Name?.Trim();
+        tool.Name = tool.Name is null ? null : Catalog.CleanName(tool.Name);
         if (string.IsNullOrEmpty(tool.Name)) throw new UserException("Hãy nhập tên hiển thị.");
         if (tool.TabId != Catalog.FavoritesTabId && Tabs.All(t => t.Id != tool.TabId)) throw new UserException("Hãy chọn tab.");
 

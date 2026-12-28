@@ -1,0 +1,17 @@
+<Window x:Class="Fev.BugReport.Views.ToastWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:Fev.BugReport.Views"
+        Title="Bug Report" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
+        Width="360" SizeToContent="Height" Background="White" FontFamily="Segoe UI, Yu Gothic UI" FontSize="14"
+        Foreground="{StaticResource Ink}" UseLayoutRounding="True">
+    <Border BorderBrush="{StaticResource Edge}" BorderThickness="1" Padding="12">
+        <DockPanel>
+            <Image x:Name="Picture" DockPanel.Dock="Left" Width="96" Height="64" Stretch="Uniform" StretchDirection="DownOnly" Margin="0,0,12,0"/>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="Text" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                <Button x:Name="OpenButton" Content="Sửa ngay" Click="Open" Height="34" v:Glyph.Data="{StaticResource IconEdit}" Margin="0,8,0,0" HorizontalAlignment="Left"/>
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</Window>

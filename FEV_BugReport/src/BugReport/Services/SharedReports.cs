@@ -1,0 +1,203 @@
+﻿using System.Globalization;
+using System.IO;
+using System.Text;
+using Fev.BugReport.Models;
+
+namespace Fev.BugReport.Services;
+
+/// <summary>Một mục cần chép lên: mã thư mục và thư mục trên máy.</summary>
+public sealed record UploadItem(string Id, string Folder);
+
+/// <summary>
+/// Thư mục dùng chung: Reports\&lt;Id&gt;\ chứa report.json và bugs\ (cùng cấu trúc với báo cáo trên máy), Log\ chứa nhật ký.
+/// Báo cáo được chép vào thư mục tạm, kiểm tra đủ file rồi mới đổi tên thành thư mục thật,
+/// nên người khác không bao giờ thấy báo cáo chép dở.
+/// </summary>
+public sealed class SharedReports(string root)
+{
+    /// <summary>Đặt biến này để chạy thử với thư mục khác, không đụng tới ổ E: thật.</summary>
+    public const string RootVariable = "FEV_BUGREPORT_SHARED";
+
+    public static string DefaultRoot =>
+        System.Environment.GetEnvironmentVariable(RootVariable) is { Length: > 0 } other ? other : AppSettings.SharedRoot;
+
+    public string Root => root;
+    public string ReportsFolder => Path.Combine(root, "Reports");
+    public string LogFolder => Path.Combine(root, "Log");
+
+    public bool Exists(string id) => id.Length > 0 && Directory.Exists(Path.Combine(ReportsFolder, id));
+
+    /// <summary>
+    /// Đọc mọi báo cáo đã lưu. Thư mục tạm (bắt đầu bằng dấu chấm) được bỏ qua; báo cáo không đọc được ghi vào <paramref name="broken"/>.
+    /// Chưa có thư mục Reports thì danh sách trống; không vào được thư mục dùng chung thì báo lỗi.
+    /// </summary>
+    public List<SavedReportRow> List(out List<string> broken)
+    {
+        broken = [];
+        var rows = new List<SavedReportRow>();
+        if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"Không tìm thấy thư mục dùng chung {root}");
+        if (!Directory.Exists(ReportsFolder)) return rows;
+        foreach (var folder in Directory.EnumerateDirectories(ReportsFolder))
+        {
+            var name = Path.GetFileName(folder);
+            if (name.StartsWith('.')) continue;
+            try
+            {
+                var info = JsonFile.Read<SavedReport>(Path.Combine(folder, "report.json"));
+                rows.Add(new SavedReportRow(info with { Id = name }, new BugStore(folder).LoadAll(out _)));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                broken.Add(name);
+            }
+        }
+        return rows;
+    }
+
+    /// <summary>Chép các mục của một báo cáo đã lưu về báo cáo đang sửa trên máy, giữ thứ tự. Bản trên thư mục dùng chung giữ nguyên.</summary>
+    public (SavedReport Info, int Count) Download(string id, BugStore local)
+    {
+        var folder = Path.Combine(ReportsFolder, id);
+        var info = JsonFile.Read<SavedReport>(Path.Combine(folder, "report.json")) with { Id = id };
+        var shared = new BugStore(folder);
+        var imported = new List<string>();
+        try
+        {
+            foreach (var item in shared.LoadAll(out _)) imported.Add(local.Import(shared.FolderOf(item.Id)));
+        }
+        catch
+        {
+            foreach (var done in imported) TryDelete(local.FolderOf(done));
+            throw;
+        }
+        return (info, imported.Count);
+    }
+
+    /// <summary>
+    /// Chép báo cáo lên. <paramref name="overwriteId"/> khác null là thay báo cáo đó (giữ nguyên mã),
+    /// còn lại tạo báo cáo mới. Trả về mã báo cáo đã lưu. Lỗi thì không để lại gì và báo cáo cũ còn nguyên.
+    /// </summary>
+    public string Upload(SavedReport info, IReadOnlyList<UploadItem> items, string? overwriteId)
+    {
+        Directory.CreateDirectory(ReportsFolder);
+        var temp = Path.Combine(ReportsFolder, $".tmp_{Guid.NewGuid():N}");
+        try
+        {
+            var bugs = Path.Combine(temp, "bugs");
+            Directory.CreateDirectory(bugs);
+            foreach (var item in items) CopyTree(item.Folder, Path.Combine(bugs, item.Id));
+            JsonFile.Write(Path.Combine(bugs, "order.json"), items.Select(i => i.Id).ToArray());
+            foreach (var item in items) Verify(item.Folder, Path.Combine(bugs, item.Id));
+
+            if (overwriteId is not null && Exists(overwriteId))
+            {
+                var final = Path.Combine(ReportsFolder, overwriteId);
+                JsonFile.Write(Path.Combine(temp, "report.json"), info with { Id = overwriteId });
+                var old = Path.Combine(ReportsFolder, $".old_{Guid.NewGuid():N}");
+                Directory.Move(final, old);
+                try
+                {
+                    Directory.Move(temp, final);
+                }
+                catch
+                {
+                    Directory.Move(old, final);
+                    throw;
+                }
+                TryDelete(old);
+                return overwriteId;
+            }
+
+            var id = NewId(info.SavedAt, info.Machine);
+            JsonFile.Write(Path.Combine(temp, "report.json"), info with { Id = id });
+            Directory.Move(temp, Path.Combine(ReportsFolder, id));
+            return id;
+        }
+        catch
+        {
+            TryDelete(temp);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Ghi một dòng nhật ký. Mỗi máy một file mỗi tháng, để nhiều máy cùng ghi không giành file.
+    /// CSV có BOM để mở bằng Excel không lỗi chữ. Trả về false khi không ghi được, việc chính vẫn coi là xong.
+    /// </summary>
+    public bool Log(DateTimeOffset time, string machine, string user, string action, string id, string title, int count, string result)
+    {
+        try
+        {
+            Directory.CreateDirectory(LogFolder);
+            var path = Path.Combine(LogFolder, $"{time:yyyyMM}_{machine}.csv");
+            var line = string.Join(",", new[]
+            {
+                time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), machine, user, action, id, title,
+                count.ToString(CultureInfo.InvariantCulture), result,
+            }.Select(Csv)) + "\r\n";
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    var isNew = !File.Exists(path);
+                    using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read);
+                    var text = isNew ? "Thời gian,Máy,Người dùng,Thao tác,Mã báo cáo,Tiêu đề,Số mục,Kết quả\r\n" + line : line;
+                    var bytes = (isNew ? Encoding.UTF8.GetPreamble() : []).Concat(Encoding.UTF8.GetBytes(text)).ToArray();
+                    stream.Write(bytes);
+                    return true;
+                }
+                catch (IOException) when (attempt < 10)
+                {
+                    Thread.Sleep(50);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private string NewId(DateTimeOffset time, string machine)
+    {
+        var stem = $"{time:yyyyMMdd_HHmmss}_{machine}";
+        var id = stem;
+        for (var n = 2; Exists(id); n++) id = $"{stem}_{n}";
+        return id;
+    }
+
+    /// <summary>Chép cả thư mục, bỏ file tạm đang ghi dở.</summary>
+    public static void CopyTree(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var file in Directory.EnumerateFiles(from).Where(f => !f.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)))
+            File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+        foreach (var folder in Directory.EnumerateDirectories(from)) CopyTree(folder, Path.Combine(to, Path.GetFileName(folder)));
+    }
+
+    /// <summary>Mỗi file trên máy phải có ở nơi chép tới, cùng kích thước. Thiếu thì dừng, không xoá gì trên máy.</summary>
+    private static void Verify(string from, string to)
+    {
+        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories).Where(f => !f.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)))
+        {
+            var copy = Path.Combine(to, Path.GetRelativePath(from, file));
+            if (!File.Exists(copy) || new FileInfo(copy).Length != new FileInfo(file).Length)
+                throw new IOException($"Chép chưa đủ: {Path.GetRelativePath(from, file)}");
+        }
+    }
+
+    private static void TryDelete(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Thư mục tạm bắt đầu bằng dấu chấm, danh sách bỏ qua; lần sau dọn cũng được
+        }
+    }
+
+    private static string Csv(string value) =>
+        value.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? $"\"{value.Replace("\"", "\"\"")}\"" : value;
+}

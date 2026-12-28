@@ -1,0 +1,46 @@
+<UserControl x:Class="Fev.BugReport.Views.ShotView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Fev.BugReport.Views">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Show"/>
+        <v:NotConverter x:Key="Not"/>
+    </UserControl.Resources>
+    <Grid>
+        <Border Background="{StaticResource Stage}" CornerRadius="8" Padding="8">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsVideo}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <v:ShotStage DataContext="{Binding Editor}"/>
+                <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Note}" TextAlignment="Center" Margin="16"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource Show}}"/>
+                <TextBlock Text="Không mở được file ảnh này" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="{Binding IsBroken, Converter={StaticResource Show}}"/>
+                <!-- Lưu và sao chép ảnh đã sửa, chỉ biểu tượng -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
+                            Visibility="{Binding Editor.HasImage, Converter={StaticResource Show}}">
+                    <Button Command="{Binding SaveImageCommand}" v:Glyph.Data="{StaticResource IconSave}" Width="36" Height="34" Padding="0" Margin="0"
+                            ToolTip="Lưu ảnh (JPG)" AutomationProperties.Name="Lưu ảnh"/>
+                    <Button Command="{Binding CopyImageCommand}" v:Glyph.Data="{StaticResource IconCopy}" Width="36" Height="34" Padding="0" Margin="6,0,0,0"
+                            ToolTip="Sao chép ảnh để dán vào chat, Word, Excel" AutomationProperties.Name="Sao chép ảnh"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <v:VideoPlayer Shot="{Binding Selected}" Visibility="{Binding IsVideo, Converter={StaticResource Show}}"/>
+
+        <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="8" Background="{StaticResource Ink}" CornerRadius="8" Padding="16,6,6,6"
+                Visibility="{Binding HasRemoved, Converter={StaticResource Show}}">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding RemovedText}" Foreground="White" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+                <Button Content="Hoàn tác" v:Glyph.Data="{StaticResource IconUndo}" Command="{Binding UndoRemoveCommand}" Height="34" Margin="12,0,0,0"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -52,7 +53,7 @@ public sealed record ToolGroupView(string? Title, IReadOnlyList<ToolItemView> To
 }
 
 /// <summary>Dữ liệu hiển thị của cửa sổ, dựng lại mỗi khi danh mục hoặc tab đang chọn thay đổi.</summary>
-public sealed class LauncherView
+public sealed class LauncherView : INotifyPropertyChanged
 {
     public const string FavoritesTabId = Catalog.FavoritesTabId;
     public const double Gap = 8;
@@ -86,14 +87,42 @@ public sealed class LauncherView
     public double FontSize { get; private init; }
     public double ContentWidth { get; private init; }
     public Brush PanelBrush { get; private init; } = Brushes.Transparent;
-    public Brush TileBrush { get; private init; } = Brushes.Transparent;
+    public Brush TileBrush { get; private set; } = Brushes.Transparent;
     /// <summary>Nền khi rê chuột hoặc đang chọn; ô tool bình thường không có nền.</summary>
-    public Brush HoverBrush { get; private init; } = Brushes.Transparent;
+    public Brush HoverBrush { get; private set; } = Brushes.Transparent;
     /// <summary>Màu cam của công ty, hoặc màu chữ khi nền làm màu cam khó thấy.</summary>
-    public Brush HighlightBrush { get; private init; } = Brushes.White;
-    public Brush WarningBrush { get; private init; } = Brushes.White;
-    public Brush OutlineBrush { get; private init; } = Brushes.White;
-    public Brush TextBrush { get; private init; } = Brushes.White;
+    public Brush HighlightBrush { get; private set; } = Brushes.White;
+    public Brush WarningBrush { get; private set; } = Brushes.White;
+    public Brush OutlineBrush { get; private set; } = Brushes.White;
+    public Brush TextBrush { get; private set; } = Brushes.White;
+    public TextEffectKind TextEffect { get; private init; }
+    public bool IsLightText { get; private set; } = true;
+    public TextLook Colors { get; private set; } = new(System.Windows.Media.Colors.White, System.Windows.Media.Colors.Black, null);
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Đổi màu theo nền phía sau mà không dựng lại các ô, để không mất hiệu ứng rê chuột và chỗ đang cuộn.</summary>
+    public void Paint(TextLook colors)
+    {
+        Color text = colors.Text, surface = colors.Surface;
+        Colors = colors;
+        IsLightText = ColorMath.IsLight(text);
+        TileBrush = ColorMath.Frozen(ColorMath.Raise(surface, text, 0.14));
+        HoverBrush = ColorMath.Frozen(ColorMath.Raise(surface, text, 0.22));
+        HighlightBrush = ColorMath.Frozen(Accent(colors, "#FFA36B", "#A94F1D", 3));
+        WarningBrush = ColorMath.Frozen(Accent(colors, "#FFD27A", "#7A4B00", 4.5));
+        OutlineBrush = ColorMath.Frozen(ColorMath.WithOpacity(text, 0.45));
+        TextBrush = ColorMath.Frozen(text);
+        foreach (string name in new[] { nameof(IsLightText), nameof(TileBrush), nameof(HoverBrush), nameof(HighlightBrush), nameof(WarningBrush), nameof(OutlineBrush), nameof(TextBrush) })
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+
+    /// <summary>Màu nhấn hợp với màu chữ; đổi sang chính màu chữ nếu khó thấy trên nền.</summary>
+    private static Color Accent(TextLook colors, string onDark, string onLight, double contrast)
+    {
+        Color color = ColorMath.Parse(ColorMath.IsLight(colors.Text) ? onDark : onLight);
+        return ColorMath.Contrast(color, colors.Surface) >= contrast ? color : colors.Text;
+    }
 
     /// <summary>Đang ở tab ★ và không tìm: có nút Tools gần đây.</summary>
     public bool CanShowRecent { get; private init; }
@@ -131,7 +160,8 @@ public sealed class LauncherView
     }
 
     /// <param name="query">Chữ đang tìm; null hoặc trống khi không tìm.</param>
-    public static LauncherView Create(LauncherState state, string? selectedTabId, string? query = null, DateTime? now = null, double maxWidth = double.PositiveInfinity)
+    /// <param name="colors">Màu chữ đã chọn theo nền phía sau; null thì chỉ theo màu nền.</param>
+    public static LauncherView Create(LauncherState state, string? selectedTabId, string? query = null, DateTime? now = null, double maxWidth = double.PositiveInfinity, TextLook? colors = null)
     {
         Catalog? catalog = state.Catalog;
         UserSettings settings = state.Settings;
@@ -147,15 +177,8 @@ public sealed class LauncherView
         // Màn hình hẹp hơn launcher thì các ô bị thu lại, tên phải xuống dòng theo chiều rộng thật
         double tileWidth = (Math.Min(contentWidth, maxWidth) - (look.Columns - 1) * Gap) / look.Columns;
         Color background = ColorMath.Parse(look.BackgroundColor);
-        Color text = ColorMath.TextOn(background);
-        bool isDark = text == Colors.White;
-        // Đổi sang màu chữ nếu nền do người dùng chọn làm màu nhấn khó thấy
-        Color Readable(string onDark, string onLight, double contrast)
-        {
-            Color color = ColorMath.Parse(isDark ? onDark : onLight);
-            return ColorMath.Contrast(color, background) >= contrast ? color : text;
-        }
-        Brush highlight = ColorMath.Frozen(Readable("#FFA36B", "#A94F1D", 3));
+        colors ??= TextLook.Choose(look, null);
+        Brush highlight = ColorMath.Frozen(Accent(colors, "#FFA36B", "#A94F1D", 3));
 
         ToolItemView CreateItem(CatalogTool t) => FitName(CreateRaw(t), look, tileWidth);
 
@@ -224,7 +247,7 @@ public sealed class LauncherView
 
         bool emptyFavorites = catalog is not null && groups.Length == 0 && inFavoritesTab && !state.IsAdmin;
         bool nothingFound = catalog is not null && groups.Length == 0 && isSearch;
-        return new LauncherView
+        var view = new LauncherView
         {
             Tabs = catalog is null ? [] : [
                 new TabItemView(FavoritesTabId, "★", isFavorites),
@@ -253,13 +276,10 @@ public sealed class LauncherView
             // Một cột ô cùng chiều rộng với ô trên launcher, cộng lề và đường kẻ ngăn
             RecentWidth = RecentWidthOf(look),
             PanelBrush = ColorMath.Frozen(ColorMath.WithOpacity(background, look.BackgroundOpacity)),
-            TileBrush = ColorMath.Frozen(ColorMath.Mix(background, text, 0.14)),
-            HoverBrush = ColorMath.Frozen(ColorMath.Mix(background, text, 0.22)),
-            HighlightBrush = highlight,
-            WarningBrush = ColorMath.Frozen(Readable("#FFD27A", "#7A4B00", 4.5)),
-            OutlineBrush = ColorMath.Frozen(ColorMath.WithOpacity(text, 0.45)),
-            TextBrush = ColorMath.Frozen(text),
+            TextEffect = look.TextEffect,
         };
+        view.Paint(colors);
+        return view;
     }
 
     /// <summary>Thời gian kể từ lần mở, ví dụ "10 phút trước".</summary>

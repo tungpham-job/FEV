@@ -105,6 +105,7 @@ internal static class AdminTests
 
         s.SaveTab(null, "Mới");
         Check("duplicate tab is refused", ErrorOf(() => s.SaveTab(null, " mới ")) is not null);
+        Check("tab name with loose marks is the same name", ErrorOf(() => s.SaveTab(null, "Mo\u031B\u0301i")) is not null);
         Check("tab with tools cannot be deleted", !s.CanDeleteTab("dev") && s.CanDeleteTab("empty") && ErrorOf(() => s.DeleteTab("dev")) is not null);
         s.MoveTool("t2", -1);
         Check("tool moves inside its tab only", s.Tools.Where(t => t.TabId == "design").Select(t => t.Id).Take(2).SequenceEqual(["t2", "t1"]));
@@ -348,10 +349,29 @@ internal static class AdminTests
         Appearance own = state.Look;
         ((RadioButton)sizes.Children[2]).IsChecked = true;
         Check("large preset sets all sizes, keeps the colour", state.Look is { TileWidth: 248, TileHeight: 60, FontSize: 18, IconSize: 46, BackgroundColor: "#E9EDF0" } && Find<Slider>(look, "FontSlider").Value == 18);
-        TextBlock faint = Find<TextBlock>(look, "FaintWarning");
-        Check("no warning for a solid background", faint.Text == "");
+        TextBlock status = Find<TextBlock>(look, "TextStatus");
+        ColorEditor textColor = Find<ColorEditor>(look, "TextEditor");
+        var effects = Find<StackPanel>(look, "TextEffectButtons").Children.OfType<RadioButton>().ToList();
+        Check("solid background: automatic dark text is readable", status.Text == "Chữ dễ đọc." && textColor.IsAuto && textColor.Color == "#22282E");
+        Check("text effect is a shadow by default", state.Look.TextEffect == TextEffectKind.Shadow && effects.Single(b => b.IsChecked == true).Tag is TextEffectKind.Shadow);
         Find<Slider>(look, "BackgroundSlider").Value = 30;
-        Check("faint background is warned about", faint.Text.Contains("cửa sổ tối") && faint.IsVisible);
+        Check("faint background: automatic text follows what is behind", status.Text.Contains("tự đổi") && status.IsVisible);
+        textColor.Choose("#22282E");
+        Check("own text colour turns automatic off", !textColor.IsAuto && state.Look.TextColor == "#22282E" && status.Text.Contains("bóng giúp"));
+        effects[2].IsChecked = true;
+        Check("outline is chosen", state.Look.TextEffect == TextEffectKind.Outline && status.Text.Contains("viền giúp"));
+        effects[0].IsChecked = true;
+        Check("no effect on a faint background is warned about", state.Look.TextEffect == TextEffectKind.None && status.Text.Contains("cửa sổ tối"));
+        foreach (string editor in new[] { "BackgroundEditor", "TextEditor" })
+        {
+            var row = Find<ColorEditor>(look, editor);
+            window.UpdateLayout();
+            var parts = (FrameworkElement)row.FindName("Parts");
+            double Middle(string part) { var e = (FrameworkElement)row.FindName(part); return e.TranslatePoint(new Point(0, e.ActualHeight / 2), row).Y; }
+            var last = (FrameworkElement)row.FindName("PickButton");
+            Check($"{editor}: own colour is on the same row and fits ({last.TranslatePoint(new Point(last.ActualWidth, 0), row).X:0} of {row.ActualWidth:0})",
+                Math.Abs(Middle("Swatches") - Middle("HexBox")) < 2 && last.TranslatePoint(new Point(last.ActualWidth, 0), row).X <= row.ActualWidth + 0.5);
+        }
         CheckFit("staff with the warning", window);
         Program.Save(window, Path.Combine(output, "look-faint.png"));
         window.Show();
@@ -360,6 +380,7 @@ internal static class AdminTests
         Find<ColorEditor>(look, "BackgroundEditor").CommitHex();
         Check("bad colour code is refused", state.Look.BackgroundColor == "#E9EDF0" && Find<TextBlock>(Find<ColorEditor>(look, "BackgroundEditor"), "ErrorText").Text.Length > 0);
         state.FlushSave();
+        Check("text colour and effect survive restart", Appearance.From(UserSettings.Load(Path.Combine(root, "user.json")).Appearance, Appearance.Default) == state.Look);
         Check("own look survives restart", UserSettings.Load(Path.Combine(root, "user.json")).Appearance!.TileWidth == 160);
         Program.Save(window, Path.Combine(output, "look.png"));
         window.Show();

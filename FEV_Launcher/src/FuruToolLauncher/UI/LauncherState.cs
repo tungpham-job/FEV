@@ -27,6 +27,20 @@ public sealed class LauncherState
     /// <summary>Số hàng launcher hiện được khi màn hình không đủ chỗ cho số hàng đã chọn; null nếu đủ chỗ.</summary>
     public int? FittingRows { get; set; }
 
+    /// <summary>Màu chữ launcher đang dùng, để trang Giao diện báo chữ có dễ đọc không; null khi chưa có launcher.</summary>
+    public TextLook? ShownText
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            ShownTextChanged?.Invoke();
+        }
+    }
+
+    public event Action? ShownTextChanged;
+
     /// <summary>Lần lưu gần nhất của giao diện không thành công.</summary>
     public bool SaveFailed { get; private set; }
 

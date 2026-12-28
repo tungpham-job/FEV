@@ -1,0 +1,66 @@
+<UserControl x:Class="Fev.BugReport.Views.ColorPicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="232" FontFamily="Segoe UI, Yu Gothic UI" FontSize="14" Foreground="{StaticResource Ink}" UseLayoutRounding="True">
+    <UserControl.Resources>
+        <!-- Vòng tròn đánh dấu vị trí đang chọn, thấy được trên cả nền sáng và tối -->
+        <Style x:Key="Spot" TargetType="Border">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Margin" Value="-8,-8,0,0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Ink}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+    </UserControl.Resources>
+    <Border Background="White" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="8" Padding="10">
+        <StackPanel>
+            <Grid x:Name="Shades" Height="120" Cursor="Cross" MouseLeftButtonDown="StartDrag" MouseMove="Drag" MouseLeftButtonUp="StopDrag">
+                <Border x:Name="Base" CornerRadius="6"/>
+                <Border CornerRadius="6">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="White" Offset="0"/>
+                            <GradientStop Color="#00FFFFFF" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <Border CornerRadius="6">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#00000000" Offset="0"/>
+                            <GradientStop Color="Black" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <Canvas>
+                    <Border x:Name="ShadeSpot" Style="{StaticResource Spot}"><Ellipse Stroke="White" StrokeThickness="2"/></Border>
+                </Canvas>
+            </Grid>
+            <Grid x:Name="Hues" Height="16" Margin="0,12" Cursor="Hand" MouseLeftButtonDown="StartDrag" MouseMove="Drag" MouseLeftButtonUp="StopDrag">
+                <Border CornerRadius="8">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="Red" Offset="0"/>
+                            <GradientStop Color="Yellow" Offset="0.1667"/>
+                            <GradientStop Color="Lime" Offset="0.3333"/>
+                            <GradientStop Color="Aqua" Offset="0.5"/>
+                            <GradientStop Color="Blue" Offset="0.6667"/>
+                            <GradientStop Color="Magenta" Offset="0.8333"/>
+                            <GradientStop Color="Red" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <Canvas>
+                    <Border x:Name="HueSpot" Style="{StaticResource Spot}" Canvas.Top="8"><Ellipse Stroke="White" StrokeThickness="2"/></Border>
+                </Canvas>
+            </Grid>
+            <DockPanel>
+                <Ellipse x:Name="Sample" Width="30" Height="30" Stroke="{StaticResource OffText}" StrokeThickness="1"/>
+                <Button DockPanel.Dock="Right" Content="Xong" Click="Finish" Height="36" Style="{StaticResource Primary}"/>
+                <TextBox x:Name="Code" MaxLength="7" MinHeight="36" Margin="8,0,0,0" Padding="6,4" AutomationProperties.Name="Mã màu" TextChanged="CodeTyped"/>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

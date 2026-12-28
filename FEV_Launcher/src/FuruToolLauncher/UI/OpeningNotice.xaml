@@ -3,7 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Đang mở tool" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         ShowInTaskbar="False" ShowActivated="False" Topmost="True" Focusable="False" IsHitTestVisible="False"
-        SizeToContent="WidthAndHeight" WindowStartupLocation="Manual" UseLayoutRounding="True" FontSize="14">
+        SizeToContent="WidthAndHeight" WindowStartupLocation="Manual" UseLayoutRounding="True" FontFamily="{DynamicResource AppFont}" FontSize="14">
+    <Window.Resources>
+        <ResourceDictionary Source="pack://application:,,,/FuruToolLauncher;component/UI/Styles.xaml" />
+    </Window.Resources>
     <!-- Lề 16 chừa chỗ cho bóng đổ, giống launcher -->
     <Grid Margin="16">
         <Border CornerRadius="10" Background="{DynamicResource CardBack}" BorderBrush="{DynamicResource Line}" BorderThickness="1">

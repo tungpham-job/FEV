@@ -141,6 +141,27 @@ internal static partial class Program
         BitmapSource shot = Backdrop.Capture(area, IntPtr.Zero)!;
         Check("same pixels are recognised", Backdrop.SamePixels(shot, shot.Clone()) && !Backdrop.SamePixels(shot, null)
             && !Backdrop.SamePixels(shot, new TransformedBitmap(shot, new ScaleTransform(-1, 1))));
+        // Nền trong: chữ tự đổi trắng hoặc đen theo cửa sổ phía sau, cả khi tắt nền mờ
+        Appearance normal = state.Look;
+        Color TextNow() => ((LauncherView)window.DataContext).TextBrush is SolidColorBrush { Color: var c } ? c : default;
+        state.SetLook(normal with { BackgroundOpacity = 0.2 });
+        foreach (bool blurred in new[] { true, false })
+        {
+            state.SetEffects(true, blurred);
+            foreach ((Brush brush, Color text, string name) in new[] { (Brushes.White, ColorMath.Dark, "white"), (Brushes.Black, Colors.White, "black") })
+            {
+                cover.Background = brush;
+                Pump(1900);
+                Check($"text colour follows a {name} window behind, acrylic {blurred} ({TextNow()})", TextNow() == text && state.ShownText is { Score: >= TextLook.Readable });
+            }
+            Check($"image is only shown with acrylic {blurred}", backdrop.Source is not null == blurred);
+        }
+        object view = window.DataContext;
+        cover.Background = Brushes.White;
+        Pump(1900);
+        Check("changing the text colour does not rebuild the tiles", ReferenceEquals(view, window.DataContext) && TextNow() == ColorMath.Dark);
+        state.SetLook(normal);
+        state.SetEffects(true, true);
         cover.Close();
         Pump(500);
         seen = Behind();

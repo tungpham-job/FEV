@@ -1,0 +1,612 @@
+﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using System.Windows.Data;
+using System.Windows.Media.Imaging;
+using Fev.BugReport.Capture;
+using Fev.BugReport.Models;
+using Fev.BugReport.Mvvm;
+using Fev.BugReport.Services;
+
+namespace Fev.BugReport.ViewModels;
+
+public enum Screen { List, Queue, Saved }
+
+/// <summary>Kết quả chép lên: mã báo cáo đã lưu và đã ghi được nhật ký hay chưa.</summary>
+public sealed record UploadOutcome(string Id, bool Logged);
+
+public sealed partial class MainViewModel : ObservableObject
+{
+    private readonly SettingsStore _settingsStore;
+    private readonly AutoSaver<Shot> _shotSaver = new(shot => shot.SaveEdit());
+    private BugStore? _store;
+    private AutoSaver<BugItem>? _saver;
+    private AutoSaver<ReportInfo>? _infoSaver;
+    private ReportInfo _report = new();
+    private string _reportId = "";
+    private (string? Path, ShotState? State) _cover;
+    // Mở ứng dụng là vào Kho media
+    private Screen _screen = Screen.Queue;
+    private BugItem? _selected;
+    private string _storageError = "";
+    private string _message = "";
+    private bool _reportTitleMissing;
+    private bool _isSaving;
+
+    public MainViewModel(SettingsStore settingsStore)
+    {
+        _settingsStore = settingsStore;
+        Settings = settingsStore.Load();
+
+        ShowListCommand = new RelayCommand(() => Go(Screen.List));
+        ShowQueueCommand = new RelayCommand(() => Go(Screen.Queue));
+        ShowSavedCommand = new RelayCommand(() => Go(Screen.Saved));
+        WriteReportCommand = new RelayCommand(WriteReport, () => _store is not null && Queue!.HasItems);
+        SaveCommand = new RelayCommand(() => _ = SaveReportAsync(), () => _store is not null && HasBugs && !IsSaving);
+
+        DuplicateCommand = new RelayCommand(Duplicate, () => Selected is not null);
+        CopyCommand = new RelayCommand(Copy, () => Selected is not null);
+        RemoveCommand = new RelayCommand(Remove, () => Selected is not null);
+        UndoRemoveCommand = new RelayCommand(UndoRemove);
+        _noticeTimer.Tick += (_, _) => HideNotice();
+        InitSaved();
+        // View riêng, để việc lọc không ảnh hưởng hộp thoại chọn lỗi cũng dùng Bugs
+        BugsView = new ListCollectionView(Bugs) { Filter = Matches };
+
+        Queue = new ShotListViewModel(isQueue: true, _shotSaver);
+        ReportShots = new ShotListViewModel(isQueue: false, _shotSaver);
+        Queue.Problem += Notify;
+        ReportShots.Problem += Notify;
+        Queue.Told += text => Show(text);
+        ReportShots.Told += text => Show(text);
+        Queue.Items.CollectionChanged += (_, _) => { Raise(nameof(QueueTitle)); Raise(nameof(CaptureFirst)); };
+        ReportShots.Items.CollectionChanged += (_, _) => RefreshCover();
+        Bugs.CollectionChanged += (_, _) => BugItem.Number(Bugs);
+        _shotSaver.Saved += error => { ReportSaved(error); RefreshCover(); };
+
+        OpenStorage();
+        OpenQueue();
+    }
+
+    public AppSettings Settings { get; private set; }
+    public ObservableCollection<BugItem> Bugs { get; } = [];
+
+    /// <summary>Thông tin chung của báo cáo đang sửa: tiêu đề, công cụ, bộ phận, người đề xuất.</summary>
+    public ReportInfo Report
+    {
+        get => _report;
+        private set
+        {
+            _report.PropertyChanged -= OnReportChanged;
+            if (Set(ref _report, value)) Raise(nameof(ProjectName));
+            _report.PropertyChanged += OnReportChanged;
+        }
+    }
+    public ShotListViewModel Queue { get; }
+    public ShotListViewModel ReportShots { get; }
+    public string QueueTitle => $"Kho media ({Queue.Items.Count})";
+
+    /// <summary>Gợi ý cho ô Tên công cụ và Bộ phận: những gì đã từng nhập.</summary>
+    public string[] ToolNames => Settings.ToolNames;
+    public string[] Departments => Settings.Departments;
+
+    /// <summary>Vừa tạo mục mới từ Kho media; giao diện đưa con trỏ vào ô Nội dung báo cáo.</summary>
+    public event Action? WroteItem;
+
+    public RelayCommand ShowListCommand { get; }
+    public RelayCommand ShowQueueCommand { get; }
+    public RelayCommand ShowSavedCommand { get; }
+    public RelayCommand WriteReportCommand { get; }
+    /// <summary>Lưu báo cáo: chép các mục có nội dung lên thư mục dùng chung rồi xoá chúng trên máy.</summary>
+    public RelayCommand SaveCommand { get; }
+
+    /// <summary>Đang chép lên thư mục dùng chung; nút Lưu báo cáo tạm khoá.</summary>
+    public bool IsSaving
+    {
+        get => _isSaving;
+        private set { if (Set(ref _isSaving, value)) System.Windows.Input.CommandManager.InvalidateRequerySuggested(); }
+    }
+
+    /// <summary>Hỏi khi báo cáo tải về được lưu lại: lưu đè bản cũ hay lưu thành báo cáo mới. Giao diện gắn hộp hỏi vào đây.</summary>
+    public Func<string, SaveChoice> AskOverwrite { get; set; } = _ => SaveChoice.Cancel;
+
+    /// <summary>Chạy việc chép lên ở luồng nền để cửa sổ không đứng; kiểm thử thay bằng chạy ngay.</summary>
+    public Func<Func<object?>, Task<object?>> RunInBackground { get; set; } = work => Task.Run(work);
+
+    public Screen Screen
+    {
+        get => _screen;
+        private set
+        {
+            if (!Set(ref _screen, value)) return;
+            Raise(nameof(IsList));
+            Raise(nameof(IsQueue));
+            Raise(nameof(IsSaved));
+            Raise(nameof(CaptureFirst));
+        }
+    }
+
+    public bool IsList => Screen == Screen.List;
+    public bool IsQueue => Screen == Screen.Queue;
+    public bool IsSaved => Screen == Screen.Saved;
+
+
+    /// <summary>Chưa có gì để làm tiếp ở màn hình này, nên nút chụp là nút chính.</summary>
+    public bool CaptureFirst => IsList ? IsEmpty : IsQueue && Queue.IsEmpty;
+
+    public BugItem? Selected
+    {
+        get => _selected;
+        set
+        {
+            if (value == _selected) return;
+            LeaveReport();
+            Set(ref _selected, value);
+            Raise(nameof(HasSelected));
+            OpenReport();
+        }
+    }
+
+    public bool HasSelected => Selected is not null;
+    public bool HasBugs => Bugs.Count > 0;
+    public bool IsEmpty => Bugs.Count == 0 && StorageError.Length == 0;
+
+    /// <summary>Khác rỗng khi không mở được nơi lưu; giao diện hiện thanh báo lỗi.</summary>
+    public string StorageError
+    {
+        get => _storageError;
+        private set { if (Set(ref _storageError, value)) Raise(nameof(HasStorageError)); }
+    }
+
+    public bool HasStorageError => StorageError.Length > 0;
+    public string Message { get => _message; private set => Set(ref _message, value); }
+    /// <summary>Bấm Lưu báo cáo khi chưa có tiêu đề báo cáo.</summary>
+    public bool ReportTitleMissing { get => _reportTitleMissing; private set => Set(ref _reportTitleMissing, value); }
+    public string ProjectName => string.IsNullOrWhiteSpace(Report.ToolName) ? "" : $"Tên công cụ: {Report.ToolName}";
+
+    /// <summary>Lưu mọi thứ đang dở. False nghĩa là còn nội dung chưa ghi được.</summary>
+    public bool Flush()
+    {
+        Queue.Editor.EndTyping(keep: true);
+        ReportShots.Editor.EndTyping(keep: true);
+        Queue.CommitRemoval();
+        ReportShots.CommitRemoval();
+        var shots = _shotSaver.Flush();
+        var info = _infoSaver?.Flush() ?? true;
+        return (_saver?.Flush() ?? true) && shots && info;
+    }
+
+    /// <summary>Ghi cài đặt mới. Trả về thông báo lỗi, hoặc null khi xong. Cài đặt cũ giữ nguyên nếu có lỗi.</summary>
+    public string? ApplySettings(AppSettings settings)
+    {
+        var moved = !string.Equals(settings.LocalPath, Settings.LocalPath, StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            if (moved && !Flush()) return "Còn nội dung chưa lưu được ở nơi lưu cũ, chưa thể đổi nơi lưu";
+            if (moved || _store is null) _ = new BugStore(settings.ReportPath);
+            _settingsStore.Save(settings);
+        }
+        catch (Exception ex) when (IsStorageProblem(ex))
+        {
+            return ex.Message;
+        }
+
+        var reopen = moved || _store is null;
+        Settings = settings;
+        if (moved) OpenQueue();
+        if (reopen)
+        {
+            Go(Screen.Queue);
+            OpenStorage();
+        }
+        return null;
+    }
+
+    public void Notify(string text) => Message = text;
+
+    /// <summary>Ảnh và video chụp được luôn vào Kho media; muốn đưa vào mục đang viết thì bấm Thêm vào mục đã có.</summary>
+    public (string Text, Shot? Shot) AddShot(BitmapSource image, RecordedVideo? video = null)
+    {
+        var kind = video is null ? "ảnh" : "video";
+        try
+        {
+            var shot = Queue.Add(image, video);
+            return (Message = $"Đã đưa {kind} vào Kho media", shot);
+        }
+        catch (Exception ex) when (IsStorageProblem(ex))
+        {
+            return (Message = $"{(video is null ? "Không lưu được ảnh vừa chụp" : $"Không lưu được video, file tạm còn ở {video.Path}")}: {ex.Message}", null);
+        }
+    }
+
+    /// <summary>Mở đúng nơi đang chứa ảnh vừa chụp. Tìm theo đường dẫn vì danh sách có thể đã được đọc lại từ đĩa.</summary>
+    public void ShowShot(Shot shot)
+    {
+        if (Queue.Items.FirstOrDefault(s => s.Path == shot.Path) is { } queued)
+        {
+            Go(Screen.Queue);
+            Queue.Selected = queued;
+        }
+        else if (Bugs.FirstOrDefault(b => _store!.ImagesOf(b.Id) == Path.GetDirectoryName(shot.Path)) is { } bug)
+        {
+            Select(bug);
+            Go(Screen.List);
+            ReportShots.Selected = ReportShots.Items.FirstOrDefault(s => s.Path == shot.Path) ?? ReportShots.Selected;
+        }
+    }
+
+    /// <summary>Chuyển các ảnh từ Kho media vào một mục rồi mở mục đó. Có lỗi thì Kho media giữ nguyên.</summary>
+    public bool MoveToReport(BugItem bug, IReadOnlyList<Shot> shots)
+    {
+        if (shots.Count == 0) return false;
+        Queue.Editor.EndTyping(keep: true);
+        if (!_shotSaver.Flush())
+        {
+            Message = "Chưa lưu được phần sửa của ảnh nên chưa chuyển ảnh vào báo cáo";
+            return false;
+        }
+
+        var copies = new List<Shot>();
+        try
+        {
+            foreach (var shot in shots) copies.Add(ShotStore.Copy(shot, _store!.ImagesOf(bug.Id)));
+            ShotStore.Append(_store!.ImagesOf(bug.Id), copies);
+        }
+        catch (Exception ex) when (IsStorageProblem(ex))
+        {
+            foreach (var copy in copies)
+            {
+                try { ShotStore.Delete(copy); }
+                catch (Exception inner) when (IsStorageProblem(inner)) { }
+            }
+            Message = $"Không chuyển được ảnh vào {bug.Code}: {ex.Message}";
+            return false;
+        }
+
+        Message = "";
+        Queue.Release(shots);
+        // Lỗi này có thể đang mở, phải đọc lại để thấy ảnh mới
+        if (_reportId == bug.Id) CloseReport();
+        Select(bug);
+        Go(Screen.List);
+        _cover = default;
+        RefreshCover();
+        ReportShots.Selected = ReportShots.Items.FirstOrDefault(s => s.Path == copies[0].Path) ?? ReportShots.Selected;
+        return true;
+    }
+
+    private void OpenQueue()
+    {
+        try
+        {
+            Queue.Open(Settings.QueuePath);
+        }
+        catch (Exception ex) when (IsStorageProblem(ex))
+        {
+            Message = $"Không đọc được Kho media: {ex.Message}";
+        }
+    }
+
+    /// <summary>Mở ảnh của lỗi đang chọn. Ở màn hình khác thì chờ tới khi quay lại danh sách.</summary>
+    private void OpenReport()
+    {
+        if (!IsList) return;
+        if (Selected is null || _store is null)
+        {
+            CloseReport();
+            return;
+        }
+        if (_reportId == Selected.Id) return;
+        try
+        {
+            ReportShots.Open(_store.ImagesOf(Selected.Id));
+            _reportId = Selected.Id;
+            _cover = Cover;
+        }
+        catch (Exception ex) when (IsStorageProblem(ex))
+        {
+            _reportId = "";
+            Message = $"Không đọc được ảnh của {Selected.Code}: {ex.Message}";
+        }
+    }
+
+    private void CloseReport()
+    {
+        _reportId = "";
+        ReportShots.Open("");
+    }
+
+    /// <summary>Lưu phần sửa ảnh của lỗi đang mở trước khi chọn lỗi khác.</summary>
+    private void LeaveReport()
+    {
+        ReportShots.Editor.EndTyping(keep: true);
+        ReportShots.CommitRemoval();
+        _shotSaver.Flush();
+        RefreshCover();
+    }
+
+    private (string? Path, ShotState? State) Cover => ReportShots.Items.FirstOrDefault() is { } shot ? (shot.Path, shot.State) : default;
+
+    /// <summary>Cập nhật ảnh nhỏ ở danh sách khi ảnh đầu của lỗi đang mở đã đổi.</summary>
+    private void RefreshCover()
+    {
+        if (Selected is null || _reportId != Selected.Id || _cover == Cover) return;
+        _cover = Cover;
+        var shot = ReportShots.Items.FirstOrDefault();
+        var state = shot?.State ?? ShotState.Empty;
+        Selected.PreviewSource = () => shot is null ? new BugPreview(null, state) : BugPreview.Of(shot, state);
+    }
+
+    private void OpenStorage()
+    {
+        foreach (var bug in Bugs) bug.PropertyChanged -= OnBugChanged;
+        Bugs.Clear();
+        Selected = null;
+        HideNotice();
+        ClearFilter();
+        _store = null;
+        _saver = null;
+        _infoSaver = null;
+        StorageError = "";
+        Message = "";
+        try
+        {
+            var store = new BugStore(Settings.ReportPath);
+            var loaded = store.LoadAll(out var broken);
+            var info = ReadInfo(store);
+            _store = store;
+            foreach (var bug in loaded) Add(bug, Bugs.Count);
+            _saver = new AutoSaver<BugItem>(store.Save);
+            _saver.Saved += ReportSaved;
+            _infoSaver = new AutoSaver<ReportInfo>(SaveInfo);
+            _infoSaver.Saved += ReportSaved;
+            Report = info;
+            Selected = Bugs.FirstOrDefault();
+            if (broken.Count > 0) Message = $"Không đọc được {broken.Count} báo cáo: {string.Join(", ", broken)}";
+        }
+        catch (Exception ex) when (IsStorageProblem(ex))
+        {
+            StorageError = $"Không mở được nơi lưu \"{Settings.LocalPath}\". {ex.Message}";
+        }
+        CountChanged();
+    }
+
+    private void ReportSaved(string? error) => Message = error is null
+        ? $"Đã tự lưu lúc {DateTime.Now:HH:mm:ss}"
+        : $"Chưa lưu được, sẽ tự thử lại: {error}";
+
+    private void WriteReport()
+    {
+        var shots = Queue.Picked;
+        if (shots.Count == 0) return;
+        try
+        {
+            var bug = _store!.Create(shots[0].Taken, EnvironmentProbe.Capture());
+            // Mục mới xuống cuối báo cáo, để mã các mục đã có không đổi
+            Add(bug, Bugs.Count);
+            bug.Title = shots.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s.Title))?.Title ?? "";
+            bug.Steps = "1. ";
+            if (!MoveToReport(bug, shots))
+            {
+                bug.PropertyChanged -= OnBugChanged;
+                Bugs.Remove(bug);
+                _saver!.Forget(bug);
+                _store.Discard(bug);
+            }
+            SaveOrder();
+            CountChanged();
+            if (Bugs.Contains(bug)) WroteItem?.Invoke();
+        }
+        catch (Exception ex) when (IsStorageProblem(ex))
+        {
+            Message = $"Không tạo được báo cáo: {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Lưu báo cáo: cần tiêu đề báo cáo và ít nhất một mục có nội dung. Các mục có nội dung được chép lên
+    /// thư mục dùng chung, kiểm tra đủ file, ghi nhật ký, rồi mới xoá hẳn trên máy. Mục chưa có nội dung là nháp, ở lại máy.
+    /// Báo cáo tải về mà lưu lại thì hỏi lưu đè hay lưu thành báo cáo mới.
+    /// </summary>
+    public async Task SaveReportAsync()
+    {
+        if (IsSaving) return;
+        ReportTitleMissing = string.IsNullOrWhiteSpace(Report.Title);
+        if (ReportTitleMissing)
+        {
+            Show("Nhập tiêu đề báo cáo trước khi lưu");
+            return;
+        }
+        if (!Flush())
+        {
+            Show("Còn nội dung chưa lưu được trên máy, hãy thử lại");
+            return;
+        }
+        var ready = Bugs.Where(b => b.HasTitle).ToList();
+        if (ready.Count == 0)
+        {
+            Show("Chưa có mục nào có nội dung báo cáo để lưu");
+            return;
+        }
+
+        var shared = new SharedReports(SharedReports.DefaultRoot);
+        string? overwrite = null;
+        if (shared.Exists(Report.SourceId))
+        {
+            switch (AskOverwrite(Report.Title.Trim()))
+            {
+                case SaveChoice.Cancel:
+                    return;
+                case SaveChoice.Overwrite:
+                    overwrite = Report.SourceId;
+                    break;
+            }
+        }
+
+        var now = DateTimeOffset.Now;
+        string machine = System.Environment.MachineName, user = System.Environment.UserName;
+        var info = new SavedReport("", now, machine, user, Report.Title.Trim(), Report.ToolName.Trim(), Report.ToolCode.Trim(), Report.Department.Trim(), Report.Proposer.Trim());
+        var items = ready.Select(b => new UploadItem(b.Id, _store!.FolderOf(b.Id))).ToList();
+        var action = overwrite is null ? "Lưu mới" : "Lưu đè";
+        IsSaving = true;
+        Show("Đang lưu lên thư mục dùng chung…");
+        UploadOutcome outcome;
+        try
+        {
+            outcome = (UploadOutcome)(await RunInBackground(() =>
+            {
+                var id = shared.Upload(info, items, overwrite);
+                return new UploadOutcome(id, shared.Log(now, machine, user, action, id, info.Title, items.Count, "Thành công"));
+            }))!;
+        }
+        catch (Exception ex) when (IsStorageProblem(ex))
+        {
+            shared.Log(now, machine, user, action, overwrite ?? "", info.Title, items.Count, $"Lỗi: {ex.Message}");
+            Show($"Không lưu được lên thư mục dùng chung: {ex.Message}. Báo cáo vẫn còn nguyên trên máy");
+            return;
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+
+        // Đã chép đủ lên thư mục dùng chung: xoá hẳn trên máy
+        Selected = null;
+        CloseReport();
+        var failed = 0;
+        foreach (var bug in ready)
+        {
+            bug.PropertyChanged -= OnBugChanged;
+            _saver?.Forget(bug);
+            try
+            {
+                _store!.Delete(bug);
+                Bugs.Remove(bug);
+            }
+            catch (Exception ex) when (IsStorageProblem(ex))
+            {
+                bug.PropertyChanged += OnBugChanged;
+                failed++;
+            }
+        }
+        SaveOrder();
+        CountChanged();
+        var kept = Report;
+        Report = new ReportInfo { ToolName = kept.ToolName, ToolCode = kept.ToolCode, Department = kept.Department, Proposer = kept.Proposer };
+        _infoSaver?.Touch(Report);
+        _infoSaver?.Flush();
+        Selected = Bugs.FirstOrDefault();
+
+        var text = $"Đã {(overwrite is null ? "lưu" : "lưu đè")} \"{info.Title}\" lên thư mục dùng chung: {items.Count} mục";
+        text += failed == 0 ? ", đã xoá bản trên máy" : $". Chưa xoá được {failed} mục trên máy";
+        if (Bugs.Count > 0) text += $". {Bugs.Count} mục nháp vẫn ở Báo cáo đang sửa";
+        if (!outcome.Logged) text += ". Chưa ghi được nhật ký";
+        // Sang Danh sách báo cáo đã lưu, đọc lại và chọn báo cáo vừa lưu
+        Go(Screen.Saved);
+        Show(text);
+        await LoadSavedAsync(outcome.Id);
+    }
+
+    private void Go(Screen screen)
+    {
+        // Lưu trước khi rời màn hình, không chờ đồng hồ
+        Flush();
+        ReportTitleMissing = false;
+        if (screen != Screen) HideNotice();
+        Screen = screen;
+        OpenReport();
+        // Lần đầu mở tab thì đọc danh sách
+        if (screen == Screen.Saved && !_savedLoaded && !IsLoadingSaved) _ = LoadSavedAsync();
+    }
+
+    private void Add(BugItem bug, int index)
+    {
+        var folder = _store!.ImagesOf(bug.Id);
+        bug.PreviewSource = () => BugPreview.Load(folder);
+        bug.PropertyChanged += OnBugChanged;
+        Bugs.Insert(index, bug);
+    }
+
+    private void OnBugChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(BugItem.DisplayTitle) or nameof(BugItem.HasTitle) or nameof(BugItem.Preview)) return;
+        if (e.PropertyName == nameof(BugItem.Code)) return;
+        var bug = (BugItem)sender!;
+        // Có nội dung báo cáo là xong, chưa có là nháp
+        if (e.PropertyName == nameof(BugItem.Title))
+        {
+            if (bug.HasTitle && bug.Status == BugStatus.Draft) bug.Status = BugStatus.New;
+            else if (!bug.HasTitle && bug.Status == BugStatus.New) bug.Status = BugStatus.Draft;
+        }
+        if (e.PropertyName == nameof(BugItem.Kind)) BugItem.Number(Bugs);
+        _saver?.Touch((BugItem)sender!);
+    }
+
+    /// <summary>Đọc thông tin báo cáo; chưa có (báo cáo mới) thì điền sẵn như lần trước đã nhập.</summary>
+    private ReportInfo ReadInfo(BugStore store)
+    {
+        try
+        {
+            if (store.LoadInfo() is { } saved) return saved;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            Message = "Không đọc được thông tin báo cáo, đã điền lại như lần trước";
+        }
+        return NewInfo();
+    }
+
+    private ReportInfo NewInfo() => new()
+    {
+        ToolName = Settings.LastToolName,
+        ToolCode = Settings.LastToolCode,
+        Department = Settings.LastDepartment,
+        Proposer = Settings.LastProposer.Length > 0 ? Settings.LastProposer : System.Environment.UserName,
+    };
+
+    private void OnReportChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ReportInfo.ToolName)) Raise(nameof(ProjectName));
+        if (e.PropertyName == nameof(ReportInfo.Title) && Report.Title.Trim().Length > 0) ReportTitleMissing = false;
+        _infoSaver?.Touch(Report);
+    }
+
+    /// <summary>Lưu thông tin báo cáo và nhớ các giá trị đã nhập để lần sau điền sẵn.</summary>
+    private void SaveInfo(ReportInfo info)
+    {
+        _store!.SaveInfo(info);
+        static string[] With(string[] list, string value) =>
+            value.Trim() is { Length: > 0 } item && !list.Contains(item, StringComparer.OrdinalIgnoreCase) ? [.. list, item] : list;
+        var remembered = Settings with
+        {
+            LastToolName = info.ToolName.Trim(),
+            LastToolCode = info.ToolCode.Trim(),
+            LastDepartment = info.Department.Trim(),
+            LastProposer = info.Proposer.Trim(),
+            Departments = With(Settings.Departments, info.Department),
+            ToolNames = With(Settings.ToolNames, info.ToolName),
+        };
+        if (remembered.LastToolName == Settings.LastToolName && remembered.LastToolCode == Settings.LastToolCode
+            && remembered.LastDepartment == Settings.LastDepartment && remembered.LastProposer == Settings.LastProposer
+            && remembered.Departments == Settings.Departments && remembered.ToolNames == Settings.ToolNames) return;
+        _settingsStore.Save(remembered);
+        Settings = remembered;
+        Raise(nameof(ToolNames));
+        Raise(nameof(Departments));
+    }
+
+    private void SaveOrder()
+    {
+        try
+        {
+            _store?.SaveOrder(Bugs);
+        }
+        catch (Exception ex) when (IsStorageProblem(ex))
+        {
+            Message = $"Không lưu được thứ tự các mục: {ex.Message}";
+        }
+    }
+
+    private static bool IsStorageProblem(Exception ex) =>
+        ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
+}

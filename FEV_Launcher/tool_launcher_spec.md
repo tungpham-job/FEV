@@ -143,12 +143,18 @@ Màn hình này mở được cho mọi người. Giá trị gốc của ứng d
   - màu có sẵn trong danh sách;
   - màu tùy ý qua bảng chọn màu hoặc nhập mã `#RRGGBB`;
   - **Lấy màu trên màn hình**: nút chỉ có icon, tên nút hiện khi rê chuột. Bấm nút rồi bấm vào điểm bất kỳ trên màn hình, kể cả ngoài launcher và trên màn hình phụ; `Esc` để hủy.
-- Độ đậm của nền: thanh trượt, 20 đến 100 %. Từ 1.23.0, nền trong đến mức chữ có độ tương phản dưới 4,5 khi phía sau là màu trắng (chữ trắng) hoặc đen (chữ tối) thì hiện cảnh báo "Nền quá nhạt: chữ sẽ khó đọc khi phía sau là cửa sổ sáng." (hoặc "tối"). Chỉ cảnh báo, không chặn.
+- Độ đậm của nền: thanh trượt, 20 đến 100 %. Từ 1.28.0, cảnh báo nền quá nhạt (có từ 1.23.0) chuyển thành dòng báo ở khung Màu chữ.
 - Kích thước chọn nhanh (từ 1.23.0): **Gọn** (ô 180 × 40, chữ 14, icon 28), **Vừa** (200 × 46, 16, 36, là giá trị gốc), **Lớn** (248 × 60, 18, 46). Không đổi số cột, số hàng và màu.
 - **Viền ô khi chỉnh kích thước** (từ 1.24.0): khi kéo một trong bốn thanh trượt kích thước hoặc bấm Gọn, Vừa, Lớn, launcher hiện viền nét đứt màu cam quanh ô có tool, viền mờ ở ô trống, và nhãn rộng × cao (theo thiết lập) ở ô đầu tiên. Giữ chuột thì viền còn hiện; thả ra khoảng 1 giây thì mất. Viền vẽ đè lên, không làm ô đổi kích thước. Không hiện khi chỉnh màu, độ đậm, số cột, số hàng, và không hiện khi dùng bình thường.
-- Trang chia thành bốn khung: Bố cục, Kích thước, Màu nền, Hiệu ứng.
+- Trang chia thành năm khung: Bố cục, Kích thước, Màu nền, Màu chữ (từ 1.28.0), Hiệu ứng.
 - Độ đậm của nút: bỏ từ 1.25.0, cố định 100 %. Giá trị `buttonOpacity` còn trong `catalog.json` hoặc `user.json` cũ bị bỏ qua. Chữ và icon luôn đậm.
-- Màu chữ tự chọn sáng hoặc tối theo màu nền **[Giả định]**.
+- **Màu chữ** (từ 1.28.0): áp dụng cho tên tool, tab, tên nhóm, phím tắt, kính lúp, bánh răng và dòng "Gần đây".
+  - **Tự động** (mặc định): nền đủ đậm thì chọn trắng hoặc `#22282E` theo màu nền. Nền trong đến mức những gì ở phía sau ảnh hưởng đến chữ thì chọn theo màu thật phía sau launcher (đã phủ màu nền), và đổi theo khi phía sau thay đổi, cả khi tắt Acrylic. Màu kia phải dễ đọc hơn rõ rệt mới đổi, để chữ không nhấp nháy.
+  - Màu có sẵn: `#FFFFFF`, `#FFE9A8`, `#BFE3FF`, `#22282E`, `#0B2A5B`; hoặc màu tùy ý, như Màu nền. Chọn một màu thì tắt Tự động.
+  - **Hiệu ứng chữ**: Không, Bóng (mặc định), Viền. Chữ sáng thì bóng, viền tối; chữ tối thì ngược lại. Phía sau lẫn lộn sáng tối và có hiệu ứng thì Tự động dùng chữ trắng.
+  - Dòng báo dưới cùng cho biết chữ có dễ đọc trên nền phía sau hay không. Chỉ báo, không chặn.
+  - Lưu ở `appearance`: `textColor` (`"auto"` hoặc `#RRGGBB`), `textEffect` (`"none"`, `"shadow"`, `"outline"`). Thiếu hoặc sai thì dùng mặc định của công ty, rồi đến Tự động và Bóng. Admin đặt được mặc định cho toàn công ty.
+- Màu tùy ý nằm cùng hàng với các màu có sẵn; thanh trượt Độ đậm của nền nằm ngay cạnh tên (từ 1.28.0).
 - **Hiệu ứng chuyển động**: nút gạt bật tắt, mặc định bật (xem 5.4.0).
 - **Hiệu ứng mờ nền Acrylic**: nút gạt bật tắt, mặc định bật (xem 5.4.0).
 
@@ -214,6 +220,7 @@ Build 2026/12/25
 - Thư mục: bấm vào thì mở bằng Explorer. Thư mục có thể ở ổ `C:\`, ổ mạng (ví dụ `E:\`) hoặc `\\máy chủ`; launcher chỉ lưu đường dẫn, không chép nội dung. Ô không bị mờ khi thiếu thư mục, vì kiểm tra ổ mạng mất kết nối làm launcher hiện chậm; bấm vào mới báo lỗi.
 - Không tìm thấy file (chưa đồng bộ xong): icon bị mờ, tên vẫn rõ, dưới tên ghi "Chưa có file trên máy" (tool cá nhân: "Không tìm thấy file"); bấm vào thì hiện thông báo kèm nút **Cập nhật ngay**.
 - **Báo đang mở** (từ 1.23.0): launcher ẩn ngay khi bấm, nên tool chưa hiện cửa sổ sau 0,3 giây thì góc dưới bên phải màn hình chính hiện ô "Đang mở <tên tool>…". Ô tự ẩn khi có cửa sổ mới hiện lên trước, hoặc sau 5 giây; không nhận chuột, không lấy focus. Có cả khi mở bằng phím tắt riêng; không có khi đang mở Thiết lập, vì lúc đó launcher không ẩn.
+- **Font và dấu tiếng Việt** (từ 1.28.1): mọi cửa sổ, kể cả ô "Đang mở…", dùng font chung Arial (chữ Nhật: BIZ UDPGothic, Meiryo UI, Yu Gothic UI). Tên tool, tab, nhóm và tool yêu thích được gộp chữ với dấu thành một ký tự (Unicode NFC) khi đọc và khi lưu, nên tên gõ bằng bộ gõ kiểu Unicode tổ hợp vẫn hiện đúng. (1.28.0: ô "Đang mở…" dùng font mặc định Yu Gothic UI, dấu rời trong "Tạo" hiện thành ô vuông.)
 
 ### 5.6 Tool yêu thích
 - Bấm phải vào ô để ghim hoặc bỏ ghim; tool đã ghim vào nhóm đầu tiên của tab ★.
@@ -329,6 +336,8 @@ Phát hành launcher mới:
     "tileHeight": 46,
     "backgroundColor": "#1F2937",
     "backgroundOpacity": 0.85,
+    "textColor": "auto",
+    "textEffect": "shadow",
     "fontSize": 16,
     "iconSize": 36
   },
