@@ -64,6 +64,30 @@ public sealed class LauncherState
     /// <summary>Đang sao chép từ thư mục nguồn về máy này.</summary>
     public bool IsUpdating { get; private set; }
 
+    /// <summary>Tiến trình của lần cập nhật đang chạy; null khi chưa có báo cáo hoặc không cập nhật.</summary>
+    public MirrorProgress? UpdateProgress { get; private set; }
+
+    /// <summary>UpdateProgress vừa đổi; launcher và trang Giới thiệu cùng hiện một tiến trình.</summary>
+    public event Action? UpdateProgressChanged;
+
+    /// <summary>Ghi tiến trình của lần cập nhật đang chạy. Không cập nhật thì bỏ qua, vì báo cáo có thể đến sau khi đã xong.</summary>
+    public void ReportUpdate(MirrorProgress progress)
+    {
+        if (!IsUpdating) return;
+        UpdateProgress = progress;
+        UpdateProgressChanged?.Invoke();
+    }
+
+    /// <summary>Gửi một báo cáo cho cả trạng thái chung và người gọi.</summary>
+    private sealed class Both(IProgress<MirrorProgress> first, IProgress<MirrorProgress>? second) : IProgress<MirrorProgress>
+    {
+        public void Report(MirrorProgress value)
+        {
+            first.Report(value);
+            second?.Report(value);
+        }
+    }
+
     /// <summary>News hoặc IsUpdating vừa đổi.</summary>
     public event Action? NewsChanged;
 
@@ -252,19 +276,23 @@ public sealed class LauncherState
         if (IsUpdating) throw new UserException("Launcher đang cập nhật. Hãy đợi xong.");
         MirrorResult result;
         IsUpdating = true;
+        UpdateProgress = null;
         NewsChanged?.Invoke();
+        // Tạo trên luồng giao diện nên báo cáo từ luồng chép file quay về đây
+        var both = new Both(new Progress<MirrorProgress>(ReportUpdate), progress);
         try
         {
             if (RunUpdater is not null) result = await RunUpdater();
             else
             {
-                MirrorPlan plan = await CompareAsync(progress);
-                result = await Task.Run(() => FolderMirror.Run(plan, progress));
+                MirrorPlan plan = await CompareAsync(both);
+                result = await Task.Run(() => FolderMirror.Run(plan, both));
             }
         }
         finally
         {
             IsUpdating = false;
+            UpdateProgress = null;
             NewsChanged?.Invoke();
         }
         // Đọc danh mục mới cả khi thư mục nguồn vừa mất kết nối

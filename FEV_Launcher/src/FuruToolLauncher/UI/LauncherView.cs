@@ -77,9 +77,6 @@ public sealed class LauncherView : INotifyPropertyChanged
 
     /// <summary>Dải báo bản mới; null thì không hiện.</summary>
     public string? NewsText { get; private init; }
-    public Visibility NewsVisibility => NewsText is null ? Visibility.Collapsed : Visibility.Visible;
-    public bool CanUpdate { get; private init; }
-    public string UpdateLabel => CanUpdate ? "Cập nhật" : "Đang cập nhật…";
 
     public int Columns { get; private init; }
     public int Rows { get; private init; }
@@ -94,6 +91,8 @@ public sealed class LauncherView : INotifyPropertyChanged
     public Brush HighlightBrush { get; private set; } = Brushes.White;
     public Brush WarningBrush { get; private set; } = Brushes.White;
     public Brush OutlineBrush { get; private set; } = Brushes.White;
+    /// <summary>Phần chưa chạy của thanh tiến trình.</summary>
+    public Brush TrackBrush { get; private set; } = Brushes.Gray;
     public Brush TextBrush { get; private set; } = Brushes.White;
     public TextEffectKind TextEffect { get; private init; }
     public bool IsLightText { get; private set; } = true;
@@ -112,8 +111,9 @@ public sealed class LauncherView : INotifyPropertyChanged
         HighlightBrush = ColorMath.Frozen(Accent(colors, "#FFA36B", "#A94F1D", 3));
         WarningBrush = ColorMath.Frozen(Accent(colors, "#FFD27A", "#7A4B00", 4.5));
         OutlineBrush = ColorMath.Frozen(ColorMath.WithOpacity(text, 0.45));
+        TrackBrush = ColorMath.Frozen(ColorMath.WithOpacity(text, 0.22));
         TextBrush = ColorMath.Frozen(text);
-        foreach (string name in new[] { nameof(IsLightText), nameof(TileBrush), nameof(HoverBrush), nameof(HighlightBrush), nameof(WarningBrush), nameof(OutlineBrush), nameof(TextBrush) })
+        foreach (string name in new[] { nameof(IsLightText), nameof(TileBrush), nameof(HoverBrush), nameof(HighlightBrush), nameof(WarningBrush), nameof(OutlineBrush), nameof(TrackBrush), nameof(TextBrush) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
@@ -265,8 +265,7 @@ public sealed class LauncherView : INotifyPropertyChanged
             SearchTipVisibility = query is null ? Visibility.Collapsed : Visibility.Visible,
             PreviewNote = state.IsAdmin ? Visibility.Visible : Visibility.Collapsed,
             NewsText = state.News is null ? null : "Có bản cập nhật mới.",
-            CanUpdate = !state.IsUpdating,
-            Columns = look.Columns,
+                Columns = look.Columns,
             Rows = look.Rows,
             TileHeight = look.TileHeight,
             FontSize = look.FontSize,

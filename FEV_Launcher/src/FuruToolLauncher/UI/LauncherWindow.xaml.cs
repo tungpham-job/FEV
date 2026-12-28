@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -82,6 +84,13 @@ public partial class LauncherWindow : Window
         UpdateView();
         _state.Changed += UpdateView;
         _state.NewsChanged += UpdateView;
+        _state.UpdateProgressChanged += PaintNews;
+        _noteTimer.Tick += (_, _) =>
+        {
+            _noteTimer.Stop();
+            _updateNote = null;
+            PaintNews();
+        };
         _state.SizePreview += ShowGuide;
         _guideTimer.Tick += (_, _) => EndGuide();
         ToolList.SizeChanged += (_, _) => DrawGuide();
@@ -372,8 +381,60 @@ public partial class LauncherWindow : Window
         if (!_state.Settings.Acrylic) BackdropImage.Source = null;
         else if (IsOpen && BackdropImage.Source is null) ShowBackdrop();
         if (!_state.Settings.Acrylic && IsOpen && _behind is null && NeedsBehind) ShowBackdrop();
+        PaintNews();
         DrawGuide();
     }
+
+    #region Dải cập nhật
+
+    /// <summary>Kết quả lần cập nhật vừa rồi, hiện trên dải; lỗi thì giữ đến lần thử sau, xong thì tự mất.</summary>
+    private (string Text, bool IsError)? _updateNote;
+    private readonly DispatcherTimer _noteTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private bool _installing;
+
+    /// <summary>Dải một dòng khi báo bản mới hoặc kết quả, thêm dòng thứ hai có thanh tiến trình trong lúc cập nhật.</summary>
+    private void PaintNews()
+    {
+        bool busy = _state.IsUpdating || _installing;
+        if (!busy && _updateNote is null && _state.News is null)
+        {
+            NewsBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+        NewsBar.Visibility = Visibility.Visible;
+        NewsProgress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        UpdateButton.Visibility = busy || _updateNote is { IsError: false } ? Visibility.Collapsed : Visibility.Visible;
+        UpdateButton.Content = _updateNote is { IsError: true } ? "Thử lại" : "Cập nhật";
+        NewsLine.Inlines.Clear();
+        if (busy)
+        {
+            MirrorProgress? p = _state.UpdateProgress;
+            (string line, double? done, string count, string detail) = _installing
+                ? ("Đang chuẩn bị mở launcher bản mới…", (double?)null, "", "Launcher sẽ đóng rồi tự mở lại.")
+                : p is { Total: > 0 }
+                    ? ($"Đang cập nhật {p.Done}/{p.Total} file", (double)p.Done / p.Total, $"{p.Done * 100 / p.Total} %", p.Path ?? "")
+                    : ("Đang kiểm tra thư mục nguồn…", null, p is null ? "" : $"Đã so {p.Done} file", "Hãy đóng tool trước.");
+            NewsLine.Inlines.Add(new Run(line) { FontWeight = FontWeights.SemiBold });
+            NewsProgressBar.IsIndeterminate = done is null;
+            NewsProgressBar.Value = done ?? 0;
+            NewsCount.Text = count;
+            NewsDetail.Text = detail;
+        }
+        else if (_updateNote is { } note)
+        {
+            var run = new Run(note.Text) { FontWeight = FontWeights.SemiBold };
+            // Lỗi dùng màu cảnh báo của launcher, đổi theo nền như các màu khác
+            if (note.IsError) run.SetBinding(TextElement.ForegroundProperty, new Binding(nameof(LauncherView.WarningBrush)));
+            NewsLine.Inlines.Add(run);
+        }
+        else
+        {
+            NewsLine.Inlines.Add(new Run("Có bản cập nhật mới.") { FontWeight = FontWeights.SemiBold });
+            NewsLine.Inlines.Add(new Run(" Hãy đóng tool trước."));
+        }
+    }
+
+    #endregion
 
     private void CutShadowCenter()
     {
@@ -770,17 +831,38 @@ public partial class LauncherWindow : Window
     private async Task RunUpdaterAsync()
     {
         string? error;
+        _noteTimer.Stop();
+        _updateNote = null;
         try
         {
             MirrorResult result = await _state.UpdateDataAsync();
             error = AboutPage.DescribeFailure(result);
-            if (error is null) await _state.InstallNewLauncherAsync();
+            if (error is null)
+            {
+                _installing = true;
+                PaintNews();
+                try
+                {
+                    await _state.InstallNewLauncherAsync();
+                }
+                finally
+                {
+                    _installing = false;
+                }
+            }
         }
         catch (UserException ex)
         {
             error = ex.Message;
         }
-        if (error is null) return;
+        // Dải chỉ có chỗ cho câu đầu; hộp báo lỗi có đủ danh sách file
+        _updateNote = error is null ? ("Đã cập nhật xong.", false) : (error.Split('\n')[0], true);
+        PaintNews();
+        if (error is null)
+        {
+            _noteTimer.Start();
+            return;
+        }
         ShowNearTray();
         ShowError("Chưa cập nhật được", error);
     }

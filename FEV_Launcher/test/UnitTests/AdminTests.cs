@@ -633,10 +633,10 @@ internal static class AdminTests
         aboutPage.ShowProgress("Đang kiểm tra thư mục nguồn…", null, "Đã so 340 file");
         window.UpdateLayout();
         var runner = (FrameworkElement)progressBar.Template.FindName("Runner", progressBar);
-        double Where() => ((TranslateTransform)runner.RenderTransform).X;
+        double Where() => ((TranslateTransform)((Border)runner).Background.RelativeTransform).X;
         double first = Where();
         Wait(async () => await Task.Delay(300));
-        Check($"unknown length: a piece of the bar keeps moving ({first:0} then {Where():0})", runner.IsVisible && Where() != first);
+        Check($"unknown length: a piece of the bar keeps moving ({first:0.00} then {Where():0.00})", runner.IsVisible && Where() != first);
         Program.Save(window, Path.Combine(output, "update-checking.png"));
         window.Show();
         aboutPage.ShowProgress("Đang cập nhật 12/48 file", 0.25, "25 %", @"FEV_BugReport\FEV_BugReport.exe");

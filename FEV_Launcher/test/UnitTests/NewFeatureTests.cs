@@ -334,7 +334,7 @@ internal static partial class Program
         news.ShowNearTray();
         Pump(900);
         SynchronizationContext.SetSynchronizationContext(before);
-        Check("update bar is one compact line", ((FrameworkElement)news.FindName("NewsBar")) is { IsVisible: true, ActualHeight: < 50 } && ((LauncherView)news.DataContext).UpdateLabel == "Cập nhật");
+        Check("update bar is one compact line", ((FrameworkElement)news.FindName("NewsBar")) is { IsVisible: true, ActualHeight: < 50 } && (string)((Button)news.FindName("UpdateButton")).Content == "Cập nhật");
         Save(news, Path.Combine(output, "news-sample.png"));
         news.Close();
         // Nền đỏ cam gần màu nút: nút vẫn phải tách khỏi dải nhờ viền

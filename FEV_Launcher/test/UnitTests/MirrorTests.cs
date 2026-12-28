@@ -151,7 +151,10 @@ internal static partial class Program
         Check($"comparing reports the files seen ({scans.Count})", scans.Count > 0 && scans.All(p => p.Total == 0 && p.Path is null) && scans[^1].Done == Directory.GetFiles(source, "*", SearchOption.AllDirectories).Length);
         Save(AboutPage.CreateUpdateDialog(check), Path.Combine(output, "mirrordialog.png"));
         var steps = new List<MirrorProgress>();
+        MirrorProgress? shared = null;
+        state.UpdateProgressChanged += () => shared = state.UpdateProgress ?? shared;
         Wait(async () => result = await state.UpdateDataAsync(new Collect<MirrorProgress>(steps)));
+        Check($"progress is shared with the launcher ({shared})", shared is { Done: 3, Total: 3 } && state.UpdateProgress is null);
         var copying = steps.Where(p => p.Total > 0).ToList();
         Check($"update reports each file out of the total ({string.Join(" ", copying.Select(p => $"{p.Done}/{p.Total}"))})",
             copying.Select(p => p.Done).SequenceEqual([1, 2, 3]) && copying.All(p => p.Total == 3 && !string.IsNullOrEmpty(p.Path)) && steps.Any(p => p.Total == 0));

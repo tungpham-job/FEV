@@ -190,20 +190,33 @@
         <Setter Property="Padding" Value="0,0,0,5" />
         <Setter Property="Margin" Value="0,16,0,0" />
     </Style>
-    <!-- Thanh tiến trình mỏng. Chưa biết tổng số thì một đoạn chạy qua lại; quãng chạy tính cho thanh rộng đến 400 px -->
+    <!-- Thanh tiến trình mỏng. Chưa biết tổng số thì một đoạn dài 30 % chạy qua lại, tính theo bề rộng thật của thanh -->
     <Style TargetType="ProgressBar">
         <Setter Property="Height" Value="6" />
         <Setter Property="Focusable" Value="False" />
+        <Setter Property="Background" Value="{DynamicResource TrackBack}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource TrackLine}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentInk}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ProgressBar">
                     <Grid ClipToBounds="True">
-                        <Border x:Name="PART_Track" CornerRadius="3" Background="{DynamicResource TrackBack}" BorderBrush="{DynamicResource TrackLine}" BorderThickness="1" />
-                        <Border x:Name="PART_Indicator" CornerRadius="3" Background="{DynamicResource AccentInk}" HorizontalAlignment="Left" />
-                        <Border x:Name="Runner" Width="110" CornerRadius="3" Background="{DynamicResource AccentInk}" HorizontalAlignment="Left" Visibility="Collapsed">
-                            <Border.RenderTransform>
-                                <TranslateTransform X="-110" />
-                            </Border.RenderTransform>
+                        <Border x:Name="PART_Track" CornerRadius="3" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
+                        <Border x:Name="PART_Indicator" CornerRadius="3" Background="{TemplateBinding Foreground}" HorizontalAlignment="Left" />
+                        <!-- Đoạn chạy là phần màu của một dải màu phủ cả thanh; dời dải màu theo tỷ lệ nên thanh rộng hẹp đều chạy hết -->
+                        <Border x:Name="Runner" CornerRadius="3" Visibility="Collapsed">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <LinearGradientBrush.RelativeTransform>
+                                        <TranslateTransform X="-0.3" />
+                                    </LinearGradientBrush.RelativeTransform>
+                                    <GradientStop Offset="0" Color="Transparent" />
+                                    <GradientStop Offset="0" Color="{Binding Foreground.Color, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    <GradientStop Offset="0.3" Color="{Binding Foreground.Color, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    <GradientStop Offset="0.3" Color="Transparent" />
+                                </LinearGradientBrush>
+                            </Border.Background>
                         </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -213,8 +226,8 @@
                             <Trigger.EnterActions>
                                 <BeginStoryboard x:Name="Running">
                                     <Storyboard RepeatBehavior="Forever">
-                                        <DoubleAnimation Storyboard.TargetName="Runner" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                                                         From="-110" To="400" Duration="0:0:1.2">
+                                        <DoubleAnimation Storyboard.TargetName="Runner" Storyboard.TargetProperty="(Border.Background).(Brush.RelativeTransform).(TranslateTransform.X)"
+                                                         From="-0.3" To="1" Duration="0:0:1.2">
                                             <DoubleAnimation.EasingFunction>
                                                 <SineEase EasingMode="EaseInOut" />
                                             </DoubleAnimation.EasingFunction>

@@ -86,19 +86,32 @@ internal static partial class Program
         string exe = Path.Combine(Catalog.LauncherFolder, "FuruToolLauncher.exe");
         int runs = 0, installs = 0;
         string order = "";
-        bool canInstall = true;
+        bool canInstall = true, failNext = false;
         var gate = new TaskCompletionSource();
         var state = new LauncherState(UserSettings.Load(Path.Combine(root, "user.json")), app, source, Path.Combine(root, "data"))
         {
             ExePath = Path.Combine(app, exe),
             InstallLauncher = () => { installs++; order += "install "; return Task.FromResult(canInstall); },
-            RunUpdater = async () => { runs++; await gate.Task; Write(app, 2); order += "sync "; return new MirrorResult(1, 0, []); },
+            RunUpdater = async () =>
+            {
+                runs++;
+                await gate.Task;
+                if (failNext) return new MirrorResult(0, 0, [@"A\a.exe", @"B\b.exe"]);
+                Write(app, 2);
+                order += "sync ";
+                return new MirrorResult(1, 0, []);
+            },
         };
         var window = new LauncherWindow(state) { ShowActivated = false, KeepOpen = true };
         LauncherView View() => (LauncherView)window.DataContext;
         var area = (Grid)window.FindName("ToolArea");
         var bar = (Border)window.FindName("NewsBar");
         var button = (Button)window.FindName("UpdateButton");
+        var line = (TextBlock)window.FindName("NewsLine");
+        var progress = (FrameworkElement)window.FindName("NewsProgress");
+        var progressBar = (ProgressBar)window.FindName("NewsProgressBar");
+        string Line() => new System.Windows.Documents.TextRange(line.ContentStart, line.ContentEnd).Text;
+        string Small(string name) => ((TextBlock)window.FindName(name)).Text;
 
         window.ShowNearTray();
         Pump(500);
@@ -131,14 +144,48 @@ internal static partial class Program
 
         button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Pump(100);
-        Check("news: update starts once and the button waits", runs == 1 && state.IsUpdating && !button.IsEnabled);
+        Check("news: update starts once, the button makes room for a running bar", runs == 1 && state.IsUpdating && !button.IsVisible
+            && progress.IsVisible && progressBar.IsIndeterminate && Line() == "Đang kiểm tra thư mục nguồn…" && Small("NewsDetail") == "Hãy đóng tool trước.");
+        Save(window, Path.Combine(output, "news-checking.png"));
+        window.ShowNearTray();
+        // Đợi hiệu ứng mở xong rồi mới chụp ảnh tiếp theo
+        Pump(400);
+        state.ReportUpdate(new MirrorProgress(340, 0));
+        Check("news: files compared are counted", Small("NewsCount") == "Đã so 340 file" && progressBar.IsIndeterminate);
+        state.ReportUpdate(new MirrorProgress(12, 48, @"FEV_BugReport\FEV_BugReport.exe"));
+        window.UpdateLayout();
+        Check("news: copying shows files, percent and the file name", Line() == "Đang cập nhật 12/48 file" && Small("NewsCount") == "25 %"
+            && Small("NewsDetail") == @"FEV_BugReport\FEV_BugReport.exe" && !progressBar.IsIndeterminate && progressBar.Value == 0.25);
+        Check($"news: the bar is as wide as the strip ({progressBar.ActualWidth:0} of {bar.ActualWidth:0})", progressBar.ActualWidth >= bar.ActualWidth - 12 - 7 - 5 - 1);
+        Check("news: the second line pushes the tools down, the tool area keeps its size", area.ActualHeight == tools && bar.ActualHeight > 50);
+        Save(window, Path.Combine(output, "news-copying.png"));
+        window.ShowNearTray();
         Check("news: second run is refused", Refused());
         // Đồng bộ xong cả danh mục và launcher
         PutLauncher(app);
         gate.SetResult();
         Pump(700);
         Check("news: launcher is installed right after the sync", order == "sync install ");
-        Check("news: bar goes away when everything has arrived", state.News is null && !state.IsUpdating && bar.Visibility == Visibility.Collapsed);
+        Check("news: done is said on the strip for a moment", !state.IsUpdating && bar.IsVisible && Line() == "Đã cập nhật xong." && !button.IsVisible && !progress.IsVisible);
+        Save(window, Path.Combine(output, "news-done.png"));
+        window.ShowNearTray();
+        Pump(3300);
+        Check("news: bar goes away when everything has arrived", state.News is null && bar.Visibility == Visibility.Collapsed);
+
+        // Lỗi: dải giữ lại câu đầu của lỗi, nút thành Thử lại; hộp báo lỗi được đóng giúp
+        failNext = true;
+        var closer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        bool asked = false;
+        closer.Tick += (_, _) => { foreach (Window owned in window.OwnedWindows.Cast<Window>().ToList()) { asked = true; owned.Close(); } };
+        closer.Start();
+        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Pump(900);
+        closer.Stop();
+        Check("news: an error stays on the strip with a retry button", asked && bar.IsVisible && Line().StartsWith("Chưa cập nhật được 2 file") && !Line().Contains('\n')
+            && button.IsVisible && (string)button.Content == "Thử lại" && !progress.IsVisible);
+        Save(window, Path.Combine(output, "news-error.png"));
+        window.ShowNearTray();
+        failNext = false;
         UpdateCheck check = UpdateCheck.Run(source, 2, "1.0.0", app, exe);
         Check("news: launcher waiting to install is not asked again", !check.HasNews && check.PendingLauncher == newer);
         Check("news: without self-update it stays news", UpdateCheck.Run(source, 2, "1.0.0", null, exe) is { HasNews: true, PendingLauncher: null });
