@@ -121,9 +121,58 @@ public partial class MainWindow : Window
         return dialog.OtherChosen ? SaveChoice.New : SaveChoice.Overwrite;
     }
 
+    private DragDropEffects _dropEffect;
+
+    /// <summary>Nút Thêm từ file… ở Kho media.</summary>
+    private void AddFromFiles(object sender, RoutedEventArgs e) => _ = _model.AddFromFilesAsync();
+
+    /// <summary>Các file đang kéo vào (từ Explorer, Desktop); null khi không phải file (ví dụ kéo đổi thứ tự ảnh trong danh sách).</summary>
+    private static string[]? DraggedFiles(DragEventArgs e) =>
+        e.Data.GetDataPresent(DataFormats.FileDrop) ? e.Data.GetData(DataFormats.FileDrop) as string[] : null;
+
+    /// <summary>Kéo file vào bất kỳ đâu trên cửa sổ: hiện khung xanh, ghi số file sẽ nhận. Thả ở tab nào cũng vào Kho media.</summary>
+    private void OnFileDragOver(object sender, DragEventArgs e)
+    {
+        if (DraggedFiles(e) is not { } files) return;
+        e.Handled = true;
+        // Chuột di chuyển thì giữ kết quả lần đầu, không đọc lại thư mục mỗi lần
+        if (e.RoutedEvent != PreviewDragEnterEvent && DropOverlay.IsVisible)
+        {
+            e.Effects = _dropEffect;
+            return;
+        }
+        var accepted = _model.IsImporting ? [] : Services.MediaImport.Collect(files, out _);
+        e.Effects = _dropEffect = accepted.Count > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+        int videos = accepted.Count(Services.MediaImport.IsVideo), images = accepted.Count - videos;
+        var kinds = string.Join(", ", new[] { images > 0 ? $"{images} ảnh" : "", videos > 0 ? $"{videos} video" : "" }.Where(s => s.Length > 0));
+        DropTitle.Text = accepted.Count == 0 ? "Không có ảnh, video để thêm"
+            : accepted.Count == 1 ? "Thả để thêm vào Kho media" : $"Thả để thêm {accepted.Count} file vào Kho media";
+        DropDetail.Text = _model.IsImporting ? "Đang thêm file khác, chờ một chút"
+            : accepted.Count == 0 ? "Chỉ nhận " + Services.MediaImport.Kinds
+            : $"{kinds} · file gốc giữ nguyên" + (_model.IsQueue ? "" : " · sau khi thả sẽ mở tab Kho media");
+        DropOverlay.Visibility = Visibility.Visible;
+    }
+
+    private void OnFileDragLeave(object sender, DragEventArgs e)
+    {
+        if (DraggedFiles(e) is null) return;
+        // Đi qua các phần tử con cũng sinh DragLeave: chỉ ẩn khi chuột ra hẳn khỏi cửa sổ
+        var at = e.GetPosition(this);
+        if (at.X <= 0 || at.Y <= 0 || at.X >= ActualWidth || at.Y >= ActualHeight) DropOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnFileDrop(object sender, DragEventArgs e)
+    {
+        DropOverlay.Visibility = Visibility.Collapsed;
+        if (DraggedFiles(e) is not { } files) return;
+        e.Handled = true;
+        Activate();
+        _ = _model.ImportFilesAsync(files);
+    }
+
     /// <summary>Nút Xem Log: cửa sổ Nhật ký báo cáo gộp mọi máy; nút Mở thư mục trong đó mở thư mục Log ra Explorer.</summary>
     private void OpenLog(object sender, RoutedEventArgs e) =>
-        new LogWindow(_model.ViewLog(), _ => _model.OpenLog()) { Owner = this }.Show();
+        new LogWindow(_model.ViewLog(), _ => _model.OpenLog(), _model.RevealReportFolder) { Owner = this }.Show();
 
     private void ExportSaved(SavedReportRow? row, Window owner)
     {

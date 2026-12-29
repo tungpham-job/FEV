@@ -65,12 +65,20 @@ internal static partial class Program
 
         Button tile = Descendants(root).OfType<Button>().First(b => b.DataContext is ToolItemView);
         void Mouse(RoutedEvent what) => tile.RaiseEvent(new MouseEventArgs(InputManager.Current.PrimaryMouseDevice, 0) { RoutedEvent = what });
+        FrameworkElement grow = LauncherWindow.GrowingPart(tile)!, icon = ((ToolItemView)tile.DataContext).Icon;
+        // Icon có sẵn cũng vẽ bằng chữ; tên tool là dòng chữ nằm ngoài icon
+        TextBlock tileName = Descendants(tile).OfType<TextBlock>().First(t => t.IsVisible && t.ActualWidth > 0 && !t.IsDescendantOf(icon));
+        Matrix NameOnScreen() => ((MatrixTransform)tileName.TransformToAncestor(window)).Matrix;
+        Matrix before = NameOnScreen();
         Mouse(System.Windows.Input.Mouse.MouseEnterEvent);
         Pump(250);
-        Check("hovered tile grows, at most 4 px a side", tile.RenderTransform is ScaleTransform { ScaleX: > 1.01 } big && (big.ScaleX - 1) * tile.ActualWidth <= 8.01);
+        Check("hovered tile background grows, at most 4 px a side", grow.RenderTransform is ScaleTransform { ScaleX: > 1.01 } big && (big.ScaleX - 1) * tile.ActualWidth <= 8.01);
+        Check("the icon grows with it", icon.RenderTransform is ScaleTransform { ScaleX: > 1.01 });
+        // Chữ phóng cùng ô thì bị kéo giãn như ảnh khi có bóng hoặc viền, nên nhòe
+        Check($"the name keeps its size and place, so it stays sharp ({NameOnScreen()})", NameOnScreen() == before && NameOnScreen().M11 == 1);
         Mouse(System.Windows.Input.Mouse.MouseLeaveEvent);
         Pump(250);
-        Check("tile shrinks back", tile.RenderTransform is ScaleTransform { ScaleX: 1, ScaleY: 1 });
+        Check("tile shrinks back", grow.RenderTransform is ScaleTransform { ScaleX: 1, ScaleY: 1 } && icon.RenderTransform is ScaleTransform { ScaleX: 1 });
 
         Button old = Descendants(root).OfType<Button>().First(b => b.DataContext is TabItemView { Id: "dev" });
         state.NotifyChanged();

@@ -40,16 +40,40 @@
         <Border DockPanel.Dock="Bottom" Background="White" Padding="16,10" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="FolderButton" Content="Mở thư mục" Click="OpenFolder" v:Glyph.Data="{StaticResource IconFolder}" IsEnabled="{Binding HasFolder}"
+                    <Button x:Name="ReportFolderButton" Content="Mở thư mục lưu báo cáo" Click="OpenReportFolder" v:Glyph.Data="{StaticResource IconFolder}" IsEnabled="{Binding HasReportFolder}"
+                            ToolTip="Mở Explorer tới thư mục của báo cáo ở dòng đang chọn (thư mục đang lưu, hoặc trong Delete nếu đã xoá)" ToolTipService.ShowOnDisabled="True"/>
+                    <Button x:Name="FolderButton" Content="Mở thư mục Log" Click="OpenFolder" v:Glyph.Data="{StaticResource IconFolder}" IsEnabled="{Binding HasFolder}" Margin="8,0,0,0"
                             ToolTip="Mở thư mục Log ra Explorer: mỗi máy một file CSV, mở được bằng Excel"/>
                     <Button Content="Đóng" Click="CloseWindow" Style="{StaticResource Primary}" MinWidth="90" Margin="8,0,0,0"/>
                 </StackPanel>
                 <TextBlock x:Name="SummaryText" Text="{Binding Summary}" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                <TextBlock Text="{Binding Note}" Style="{StaticResource Note}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Note}"/>
+                <!-- Đã chọn dòng: thư mục sẽ mở; chưa chọn: lúc đọc nhật ký -->
+                <Grid Margin="0,0,12,0">
+                    <TextBlock x:Name="NoteText" Text="{Binding Note}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Note}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Note}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedEntry}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                </Style.Triggers>
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock x:Name="FolderText" Text="{Binding FolderNote}" Foreground="{StaticResource Ink}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding FolderNote}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Note}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedEntry}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
             </DockPanel>
         </Border>
         <Grid Margin="12">
-            <DataGrid x:Name="Grid" ItemsSource="{Binding View}" AutoGenerateColumns="False" IsReadOnly="True"
+            <DataGrid x:Name="Grid" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedEntry}" AutoGenerateColumns="False" IsReadOnly="True"
                       SelectionMode="Single" SelectionUnit="FullRow" CanUserResizeRows="False" CanUserReorderColumns="False" HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource Line}" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1"
                       RowHeaderWidth="0" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Nhật ký báo cáo">

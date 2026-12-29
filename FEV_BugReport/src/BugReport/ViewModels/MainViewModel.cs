@@ -224,6 +224,103 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    private bool _isImporting;
+
+    /// <summary>Đang nhận file vào Kho media: không nhận thêm lần kéo thả khác.</summary>
+    public bool IsImporting
+    {
+        get => _isImporting;
+        private set { if (Set(ref _isImporting, value)) System.Windows.Input.CommandManager.InvalidateRequerySuggested(); }
+    }
+
+    /// <summary>Hỏi các file để thêm (nút Thêm từ file…); null khi bấm Huỷ. Kiểm thử thay bằng danh sách sẵn.</summary>
+    public Func<IReadOnlyList<string>?> AskFiles { get; set; } = AskMediaFiles;
+
+    private static IReadOnlyList<string>? AskMediaFiles()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Thêm ảnh, video vào Kho media",
+            Filter = MediaImport.DialogFilter,
+            Multiselect = true,
+            CheckFileExists = true,
+        };
+        return dialog.ShowDialog() == true ? dialog.FileNames : null;
+    }
+
+    /// <summary>Nút Thêm từ file…: chọn file rồi nhận như kéo thả.</summary>
+    public async Task AddFromFilesAsync()
+    {
+        if (IsImporting || AskFiles() is not { Count: > 0 } files) return;
+        await ImportFilesAsync(files);
+    }
+
+    /// <summary>
+    /// Nhận ảnh, video (kéo thả hoặc chọn file) vào Kho media: chép từng file ở nền, giữ thứ tự tên, file gốc giữ nguyên.
+    /// Tiêu đề ảnh điền sẵn tên file. Xong thì sang Kho media và mở file đầu tiên. File không hỗ trợ hoặc hỏng thì bỏ qua và báo tên.
+    /// </summary>
+    public async Task ImportFilesAsync(IEnumerable<string> dropped)
+    {
+        if (IsImporting) return;
+        var files = MediaImport.Collect(dropped, out var skipped);
+        if (files.Count == 0)
+        {
+            Show(skipped.Count > 0 ? $"Không thêm được: chỉ nhận {MediaImport.Kinds}. Bỏ qua {Names(skipped)}" : "Không có ảnh, video nào để thêm");
+            return;
+        }
+        IsImporting = true;
+        Go(Screen.Queue);
+        var folder = Settings.QueuePath;
+        var added = new List<Shot>();
+        var broken = new List<string>();
+        try
+        {
+            for (var i = 0; i < files.Count; i++)
+            {
+                var file = files[i];
+                var head = MediaImport.NeedsConvert(file)
+                    ? $"Đang đổi video sang MP4 {i + 1}/{files.Count}: {Path.GetFileName(file)}"
+                    : $"Đang thêm {(MediaImport.IsVideo(file) ? "video" : "ảnh")} {i + 1}/{files.Count}: {Path.GetFileName(file)}";
+                Show($"{head}…");
+                // Đổi video có thể lâu: báo phần trăm, gửi về luồng giao diện
+                var context = SynchronizationContext.Current;
+                void Report(double value)
+                {
+                    if (context is null) Show($"{head}… {value:0%}");
+                    else context.Post(_ => { if (IsImporting) Show($"{head}… {value:0%}"); }, null);
+                }
+                try
+                {
+                    var shot = (Shot)(await RunInBackground(() => MediaImport.Store(folder, file, DateTime.Now, Report)))!;
+                    Queue.AddStored(shot);
+                    shot.Title = Path.GetFileNameWithoutExtension(file);
+                    added.Add(shot);
+                }
+                catch (Exception ex) when (MediaImport.IsFileProblem(ex) || ex is InvalidDataException)
+                {
+                    broken.Add(Path.GetFileName(file));
+                }
+            }
+        }
+        finally
+        {
+            IsImporting = false;
+        }
+        if (added.Count > 0) Queue.Selected = added[0];
+        int images = added.Count(s => !s.IsVideo), videos = added.Count - images;
+        var parts = new List<string>();
+        if (images > 0) parts.Add($"{images} ảnh");
+        if (videos > 0) parts.Add($"{videos} video");
+        var text = added.Count > 0 ? $"Đã thêm {string.Join(", ", parts)} vào Kho media" : "Chưa thêm được file nào";
+        if (broken.Count > 0) text += $". Không đọc được {Names(broken)}";
+        if (broken.Any(MediaImport.IsHeic)) text += " (ảnh HEIC cần cài HEVC Video Extensions từ Microsoft Store, hoặc đổi ảnh sang JPG)";
+        else if (broken.Any(MediaImport.NeedsConvert)) text += " (máy có thể thiếu bộ giải mã cho video này)";
+        if (skipped.Count > 0) text += $". Bỏ qua {skipped.Count} file không hỗ trợ: {Names(skipped)}";
+        Show(text);
+    }
+
+    private static string Names(List<string> names) => names.Count <= 3 ? string.Join(", ", names) : $"{string.Join(", ", names.Take(3))} và {names.Count - 3} file khác";
+
     /// <summary>Mở đúng nơi đang chứa ảnh vừa chụp. Tìm theo đường dẫn vì danh sách có thể đã được đọc lại từ đĩa.</summary>
     public void ShowShot(Shot shot)
     {

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mockup – Kéo thả ảnh, video vào Kho media</title>
+<style>
+  :root { --ink:#20242b; --muted:#6b7280; --line:#d9dde3; --accent:#1f4e8c; --page:#eff1f4; }
+  body { font-family:"Segoe UI","Yu Gothic UI",sans-serif; background:#e2e6eb; color:var(--ink); margin:0; padding:24px 32px 60px; font-size:14px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:18px; margin:36px 0 6px; }
+  h3 { font-size:15px; margin:0 0 8px; }
+  p.sub { color:var(--muted); margin:0 0 14px; max-width:1150px; line-height:1.5; }
+  .tag { display:inline-block; background:var(--accent); color:#fff; border-radius:12px; padding:1px 10px; font-weight:700; font-size:13px; margin-right:6px; }
+  .row { display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start; }
+  /* cửa sổ thu nhỏ */
+  .win { width:560px; height:360px; background:var(--page); border:1px solid #9ca3af; border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.12); position:relative; overflow:hidden; font-size:12px; }
+  .tabs { height:40px; background:#fff; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:16px; padding:0 12px; }
+  .tabs b { border-bottom:3px solid var(--accent); padding:11px 0 8px; }
+  .tabs .sp { flex:1; }
+  .tbtn { border:1px solid var(--line); border-radius:5px; padding:3px 8px; background:#fff; }
+  .body { position:absolute; top:48px; left:8px; right:8px; bottom:8px; display:flex; gap:8px; }
+  .list { width:170px; background:#fff; border-radius:6px; padding:6px; position:relative; }
+  .thumb { height:62px; background:#e9ecf0; border:1px solid var(--line); border-radius:5px; margin-bottom:6px; position:relative; }
+  .thumb .n { position:absolute; left:6px; bottom:4px; font-size:11px; }
+  .thumb .len { position:absolute; left:6px; top:4px; background:#cc20242b; color:#fff; font-size:10px; padding:0 4px; border-radius:3px; }
+  .thumb.new { outline:2px solid #f5b400; }
+  .main { flex:1; background:#fff; border-radius:6px; padding:8px; position:relative; }
+  .stage { position:absolute; left:8px; right:8px; top:56px; bottom:8px; background:#dde2e8; border-radius:5px; }
+  .hint { position:absolute; left:6px; right:6px; bottom:6px; border:1.5px dashed #b6bdc7; border-radius:6px; color:var(--muted); text-align:center; padding:6px 4px; font-size:11px; }
+  .hint.new { background:#fff7d6; }
+  .over { position:absolute; inset:0; background:rgba(31,78,140,.10); border:3px dashed var(--accent); border-radius:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--accent); font-weight:700; font-size:15px; gap:4px; }
+  .over small { font-weight:400; color:#334; font-size:12px; }
+  .ghost { position:absolute; background:#fff; border:1px solid #9ca3af; border-radius:4px; padding:3px 7px; font-size:11px; box-shadow:0 2px 6px rgba(0,0,0,.2); }
+  .ghost:before { content:"+ "; color:#1b6b42; font-weight:700; }
+  .status { position:absolute; left:0; right:0; bottom:0; height:22px; background:#fff; border-top:1px solid var(--line); padding:3px 10px; font-size:11px; color:var(--muted); }
+  .status.new { background:#fff7d6; color:var(--ink); }
+  .cap { font-size:12.5px; color:var(--muted); margin-top:6px; max-width:560px; line-height:1.45; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  table { border-collapse:collapse; font-size:13px; background:#fff; }
+  th, td { border:1px solid #d1d5db; padding:6px 10px; text-align:left; vertical-align:top; }
+  th { background:#e8f0e8; }
+  .pro { color:#1b6b42; } .con { color:#b3261e; }
+</style>
+</head>
+<body>
+<h1>Kéo thả ảnh, video vào Kho media</h1>
+<p class="sub">Kéo file ảnh hoặc video từ Explorer, Desktop (hoặc ảnh từ trình duyệt) thả vào Bug Report. File được <b>chép</b> vào Kho media, file gốc giữ nguyên. Sau đó sửa, che, viết báo cáo như ảnh vừa chụp. Không thêm phím tắt. Chọn một trong ba phương án về <b>chỗ thả</b>; phần quy tắc chung ở cuối áp dụng cho cả ba.</p>
+
+<h2><span class="tag">A</span>Chỉ thả vào tab Kho media</h2>
+<p class="sub">Đang ở tab Kho media thì thả vào chỗ nào trong tab cũng được. Ở hai tab kia thì con trỏ hiện dấu cấm, không nhận.</p>
+<div class="row">
+  <div>
+    <div class="win">
+      <div class="tabs"><b>Kho media 2</b><span>Báo cáo đang sửa</span><span>Danh sách đã lưu</span><span class="sp"></span><span class="tbtn">Quay video</span><span class="tbtn">Chụp màn hình</span></div>
+      <div class="body">
+        <div class="list"><div class="thumb"><span class="n">Ảnh 1</span></div><div class="thumb"><span class="len">0:12</span><span class="n">Video 2</span></div>
+          <div class="hint new">Kéo thả ảnh, video vào đây để thêm</div></div>
+        <div class="main"><b>Ảnh 1</b><div class="stage"></div></div>
+      </div>
+    </div>
+    <div class="cap">Bình thường: cuối danh sách có dòng nhắc nét đứt "Kéo thả ảnh, video vào đây để thêm". Kho media trống thì dòng nhắc nằm giữa danh sách, to hơn.</div>
+  </div>
+  <div>
+    <div class="win">
+      <div class="tabs"><b>Kho media 2</b><span>Báo cáo đang sửa</span><span>Danh sách đã lưu</span><span class="sp"></span><span class="tbtn">Quay video</span><span class="tbtn">Chụp màn hình</span></div>
+      <div class="body">
+        <div class="list"><div class="thumb"><span class="n">Ảnh 1</span></div><div class="thumb"><span class="len">0:12</span><span class="n">Video 2</span></div></div>
+        <div class="main"><b>Ảnh 1</b><div class="stage"></div></div>
+        <div class="over">Thả để thêm 3 file vào Kho media<small>2 ảnh, 1 video · file gốc giữ nguyên</small></div>
+      </div>
+      <div class="ghost" style="left:350px;top:262px">3 mục</div>
+    </div>
+    <div class="cap">Đang kéo vào: cả vùng tab phủ khung xanh nét đứt, ghi số file sẽ nhận. Kéo ra ngoài thì khung biến mất.</div>
+  </div>
+</div>
+
+<h2><span class="tag">B</span>Thả vào bất kỳ đâu trên cửa sổ (đề xuất)</h2>
+<p class="sub">Thả ở tab nào cũng được: ảnh, video luôn vào Kho media (giống ảnh chụp bằng phím tắt) và cửa sổ chuyển sang tab Kho media, mở file đầu tiên vừa thả. Người dùng không phải nhớ chuyển tab trước.</p>
+<div class="row">
+  <div>
+    <div class="win">
+      <div class="tabs"><span>Kho media 2</span><b>Báo cáo đang sửa 3</b><span>Danh sách đã lưu</span><span class="sp"></span><span class="tbtn">Quay video</span><span class="tbtn">Chụp màn hình</span></div>
+      <div class="body">
+        <div class="list"></div><div class="main"></div>
+        <div class="over">Thả để thêm vào Kho media<small>1 ảnh · sau khi thả sẽ mở tab Kho media</small></div>
+      </div>
+      <div class="ghost" style="left:330px;top:262px">loi-tong-tien.png</div>
+    </div>
+    <div class="cap">Đang ở tab Báo cáo đang sửa mà kéo ảnh vào: khung xanh phủ cả cửa sổ, ghi rõ ảnh sẽ vào Kho media.</div>
+  </div>
+  <div>
+    <div class="win">
+      <div class="tabs"><b>Kho media 3</b><span>Báo cáo đang sửa 3</span><span>Danh sách đã lưu</span><span class="sp"></span><span class="tbtn">Quay video</span><span class="tbtn">Chụp màn hình</span></div>
+      <div class="body">
+        <div class="list"><div class="thumb"><span class="n">Ảnh 1</span></div><div class="thumb"><span class="len">0:12</span><span class="n">Video 2</span></div><div class="thumb new" style="outline-offset:1px"><span class="n">loi-tong-tien</span></div></div>
+        <div class="main"><b>loi-tong-tien</b><div class="stage"></div></div>
+      </div>
+      <div class="status new">Đã thêm 1 ảnh vào Kho media</div>
+    </div>
+    <div class="cap">Thả xong: chuyển sang Kho media, file mới ở cuối danh sách và đang mở để sửa ngay. Ô Tiêu đề ảnh điền sẵn tên file (sửa được).</div>
+  </div>
+</div>
+
+<h2><span class="tag">C</span>Như B, thêm nút "Thêm từ file…"</h2>
+<p class="sub">Ngoài kéo thả, thêm một nút ở đầu danh sách Kho media mở hộp chọn file (chọn được nhiều file). Hữu ích khi cửa sổ Bug Report đang che Explorer hoặc khi dùng chuột khó kéo.</p>
+<div class="row">
+  <div>
+    <div class="win">
+      <div class="tabs"><b>Kho media 2</b><span>Báo cáo đang sửa</span><span>Danh sách đã lưu</span><span class="sp"></span><span class="tbtn">Quay video</span><span class="tbtn">Chụp màn hình</span></div>
+      <div class="body">
+        <div class="list"><div style="border:1px solid var(--line);border-radius:5px;padding:4px 6px;margin-bottom:6px;background:#fff7d6;outline:2px solid #f5b400">📁 Thêm từ file…</div>
+          <div class="thumb"><span class="n">Ảnh 1</span></div><div class="thumb"><span class="len">0:12</span><span class="n">Video 2</span></div>
+          <div class="hint">hoặc kéo thả ảnh, video vào cửa sổ</div></div>
+        <div class="main"><b>Ảnh 1</b><div class="stage"></div></div>
+      </div>
+    </div>
+    <div class="cap">Nút "Thêm từ file…" nằm trên cùng danh sách Kho media, cạnh ô Chọn tất cả.</div>
+  </div>
+  <div class="card" style="width:520px">
+    <h3>So sánh</h3>
+    <table>
+      <tr><th></th><th>A</th><th>B</th><th>C</th></tr>
+      <tr><td>Thả ở tab khác</td><td class="con">Không nhận</td><td class="pro">Nhận, tự chuyển tab</td><td class="pro">Nhận, tự chuyển tab</td></tr>
+      <tr><td>Dễ hiểu</td><td>Rõ chỗ thả</td><td>Rõ, khung phủ cả cửa sổ</td><td>Rõ nhất (có nút)</td></tr>
+      <tr><td>Thêm nút trên giao diện</td><td>Không</td><td>Không</td><td>Có 1 nút</td></tr>
+      <tr><td>Khi Explorer bị che</td><td class="con">Phải kéo cửa sổ ra</td><td class="con">Phải kéo cửa sổ ra</td><td class="pro">Dùng nút</td></tr>
+    </table>
+  </div>
+</div>
+
+<h2>Quy tắc chung (cả ba phương án)</h2>
+<table>
+  <tr><th>Trường hợp</th><th>Cách xử lý</th></tr>
+  <tr><td>Ảnh nhận được</td><td>PNG, JPG/JPEG, BMP, GIF (lấy khung đầu), TIFF. Ảnh từ trình duyệt kéo sang cũng nhận nếu trình duyệt gửi kèm ảnh</td></tr>
+  <tr><td>Video nhận được</td><td>MP4. Video dài hơn 1 phút vẫn nhận, sửa, tách được như video quay</td></tr>
+  <tr><td>Nhiều file một lần</td><td>Nhận hết, giữ thứ tự tên file như Explorer. Mở file đầu tiên</td></tr>
+  <tr><td>Thả cả thư mục</td><td>Lấy ảnh, video nằm ngay trong thư mục đó (không lấy thư mục con)</td></tr>
+  <tr><td>File không hỗ trợ (PDF, Excel, MOV…)</td><td>Bỏ qua, thông báo: "Đã thêm 2 ảnh. Bỏ qua 1 file không phải ảnh, video MP4: bao-cao.pdf"</td></tr>
+  <tr><td>File hỏng, không đọc được</td><td>Bỏ qua file đó, báo tên file; các file khác vẫn thêm</td></tr>
+  <tr><td>File lớn (video dài)</td><td>Chép ở nền, dòng thông báo "Đang thêm video 1/2…"; cửa sổ không bị đứng</td></tr>
+  <tr><td>Tiêu đề ảnh</td><td>Điền sẵn tên file (bỏ đuôi), ví dụ "loi-tong-tien"; để trống được</td></tr>
+  <tr><td>File gốc</td><td>Không đổi, không xoá. Ảnh trong Kho media là bản chép; vẽ, che chỉ trên bản chép</td></tr>
+  <tr><td>Đang quay video, đang chọn vùng chụp</td><td>Không nhận thả, để không lẫn vào phần đang quay</td></tr>
+</table>
+</body>
+</html>

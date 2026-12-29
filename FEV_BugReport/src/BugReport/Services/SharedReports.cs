@@ -184,6 +184,42 @@ public sealed class SharedReports(string root)
         }
     }
 
+    /// <summary>
+    /// Thư mục của báo cáo ở một dòng nhật ký, ở chỗ nó đang nằm bây giờ: Reports\&lt;mã&gt;; không có thì thư mục trong Delete
+    /// ghi ở Chi tiết (dòng Xoá); không có nữa thì Delete\&lt;mã&gt;, &lt;mã&gt;_2… lấy bản sửa gần nhất. Không thấy thì null.
+    /// Chỉ kiểm tra thư mục có hay không, không đọc gì trong đó.
+    /// </summary>
+    public (string Path, bool Deleted)? FolderOf(LogEntry entry)
+    {
+        var id = entry.ReportId.Trim();
+        if (id.Length == 0 || id.StartsWith('(') || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id is "." or "..") return null;
+        try
+        {
+            var live = Path.Combine(ReportsFolder, id);
+            if (Directory.Exists(live)) return (live, false);
+            const string marker = "Delete\\";
+            var at = entry.Detail.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (at >= 0)
+            {
+                var name = entry.Detail[(at + marker.Length)..].Trim();
+                if (name.Length > 0 && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name is not ("." or "..")
+                    && Directory.Exists(Path.Combine(DeleteFolder, name)))
+                    return (Path.Combine(DeleteFolder, name), true);
+            }
+            if (!Directory.Exists(DeleteFolder)) return null;
+            var deleted = Directory.EnumerateDirectories(DeleteFolder)
+                .Where(d => Path.GetFileName(d) is var n && (n.Equals(id, StringComparison.OrdinalIgnoreCase)
+                    || (n.StartsWith(id + "_", StringComparison.OrdinalIgnoreCase) && int.TryParse(n.AsSpan(id.Length + 1), out _))))
+                .OrderByDescending(Directory.GetLastWriteTimeUtc)
+                .FirstOrDefault();
+            return deleted is null ? null : (deleted, true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
     public const string LogHeader = "Thời gian,Máy,Người dùng,Thao tác,Mã báo cáo,Tiêu đề,Số mục,Kết quả,Chi tiết";
 
     /// <summary>

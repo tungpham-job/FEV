@@ -172,7 +172,7 @@ Phạm vi áp dụng:
 | Mở launcher | trượt lên 16 px từ phía khay, kèm hiện dần | 250 ms |
 | Ẩn launcher | trượt xuống 16 px, kèm mờ dần | 167 ms |
 | Chuyển tab | tool của tab mới trượt vào từ phía tab vừa bấm | 200 ms |
-| Rê chuột vào ô tool | nền ô sáng lên, ô nở ra 104 %, mỗi bên không quá 4 px | 120 ms |
+| Rê chuột vào ô tool | nền ô sáng lên, nền ô và icon nở ra 104 %, mỗi bên không quá 4 px; chữ đứng yên (từ 1.28.4, trước đó cả ô nở nên chữ có bóng hoặc viền bị nhòe) | 120 ms |
 | Bấm giữ ô tool | ô lún nhẹ còn 97 % (không theo nút gạt) | ngay |
 
 - Bấm tool thì tool mở ngay, không đợi launcher ẩn xong. Mở lại trong lúc đang ẩn thì launcher hiện lại ngay.

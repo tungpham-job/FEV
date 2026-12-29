@@ -25,11 +25,17 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Face" CornerRadius="{TemplateBinding Border.CornerRadius}" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
-                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" RenderTransformOrigin="0.5,0.5">
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="Center" />
-                        </Border>
+                        <!-- Nền nằm riêng dưới chữ: rê chuột thì chỉ nền nở ra (Grow), chữ không bị phóng nên luôn nét.
+                             Chữ có bóng hoặc viền mà bị phóng thì WPF kéo giãn nó như một ảnh, chữ nhòe đi -->
+                        <Grid>
+                            <Decorator x:Name="Grow" RenderTransformOrigin="0.5,0.5">
+                                <Border x:Name="Face" CornerRadius="{TemplateBinding Border.CornerRadius}" Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" RenderTransformOrigin="0.5,0.5" />
+                            </Decorator>
+                            <Border Padding="{TemplateBinding Padding}" BorderThickness="{TemplateBinding BorderThickness}">
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <!-- Lún nhẹ khi bấm -->
                             <Trigger Property="IsPressed" Value="True">

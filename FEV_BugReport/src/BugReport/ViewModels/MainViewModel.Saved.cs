@@ -78,7 +78,28 @@ public sealed partial class MainViewModel
     /// <summary>Nút Xem Log: đọc nhật ký của mọi máy (chỉ đọc) cho cửa sổ Nhật ký báo cáo.</summary>
     public LogViewModel ViewLog() => new(SharedReports.DefaultRoot);
 
-    /// <summary>Mở thư mục ra Explorer (nút Mở thư mục trong cửa sổ Nhật ký); kiểm thử thay bằng ghi lại đường dẫn.</summary>
+    /// <summary>Mở Explorer chọn sẵn một thư mục (nút Mở thư mục lưu báo cáo); kiểm thử thay bằng ghi lại đường dẫn.</summary>
+    public Action<string> RevealFolder { get; set; } = folder => System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{folder}\"")?.Dispose();
+
+    /// <summary>Nút Mở thư mục lưu báo cáo trong cửa sổ Nhật ký. Thư mục vừa bị máy khác chuyển đi thì báo.</summary>
+    public void RevealReportFolder(string folder)
+    {
+        try
+        {
+            if (!Directory.Exists(folder))
+            {
+                Show($"Không còn thư mục {folder}. Bấm Làm mới trong cửa sổ Nhật ký rồi chọn lại dòng");
+                return;
+            }
+            RevealFolder(folder);
+        }
+        catch (Exception ex) when (IsStorageProblem(ex) || ex is System.ComponentModel.Win32Exception)
+        {
+            Show($"Không mở được thư mục báo cáo: {ex.Message}");
+        }
+    }
+
+    /// <summary>Mở thư mục ra Explorer (nút Mở thư mục Log trong cửa sổ Nhật ký); kiểm thử thay bằng ghi lại đường dẫn.</summary>
     public Action<string> OpenFolder { get; set; } = folder => System.Diagnostics.Process.Start("explorer.exe", $"\"{folder}\"")?.Dispose();
 
     /// <summary>

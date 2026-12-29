@@ -57,10 +57,40 @@ public sealed class LogViewModel : ObservableObject
 
     public bool IsEmpty => View.IsEmpty;
 
+    private LogEntry? _selectedEntry;
+    private string? _reportFolder;
+    private string _folderNote = "";
+
+    /// <summary>Dòng đang chọn; chọn dòng thì tìm thư mục của báo cáo đó để nút Mở thư mục lưu báo cáo dùng.</summary>
+    public LogEntry? SelectedEntry
+    {
+        get => _selectedEntry;
+        set
+        {
+            if (!Set(ref _selectedEntry, value)) return;
+            var found = value is null ? null : new SharedReports(_root).FolderOf(value);
+            _reportFolder = found?.Path;
+            FolderNote = value is null ? ""
+                : found is { } f ? $"Thư mục: {f.Path}" + (f.Deleted ? " (đã xoá)" : "")
+                : "Không còn thư mục của báo cáo này trên thư mục dùng chung";
+            Raise(nameof(ReportFolder));
+            Raise(nameof(HasReportFolder));
+        }
+    }
+
+    /// <summary>Thư mục của báo cáo ở dòng đang chọn (Reports hoặc Delete), null khi không có.</summary>
+    public string? ReportFolder => _reportFolder;
+
+    public bool HasReportFolder => _reportFolder is not null;
+
+    /// <summary>Dòng ghi dưới cùng: thư mục sẽ mở, hoặc báo không còn thư mục.</summary>
+    public string FolderNote { get => _folderNote; private set => Set(ref _folderNote, value); }
+
     /// <summary>Đọc lại mọi file nhật ký. Giữ nguyên ô tìm và các bộ lọc.</summary>
     public void Reload()
     {
         var shared = new SharedReports(_root);
+        SelectedEntry = null;
         Entries.Clear();
         try
         {

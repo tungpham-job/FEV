@@ -47,7 +47,6 @@ internal static partial class Program
             ("Che: xoá chữ, tô nền, lấy nền, màu", MaskMethods),
             ("Che: đúng chỗ khi xoay, vùng in, đổi khổ", MaskFollowsPage),
             ("Che: xem trước đã xoá chữ, đếm chữ, comment", MaskPreview),
-            ("Che: tìm số trang cũ", FindOldNumbers),
             ("Lề Header/Footer: file lưu và xem trước khớp nhau", OverlayMargins),
         ];
 

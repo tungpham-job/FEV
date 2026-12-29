@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:Fev.BugReport.Views"
         xmlns:m="clr-namespace:Fev.BugReport.ViewModels"
+        AllowDrop="True" PreviewDragEnter="OnFileDragOver" PreviewDragOver="OnFileDragOver" PreviewDragLeave="OnFileDragLeave" PreviewDrop="OnFileDrop"
         xmlns:e="clr-namespace:Fev.BugReport.Editing"
         xmlns:mo="clr-namespace:Fev.BugReport.Models"
         Title="Bug Report" Width="1180" Height="740" MinWidth="980" MinHeight="520"
@@ -452,7 +453,11 @@
             <Grid DataContext="{Binding Queue}" Visibility="{Binding DataContext.IsQueue, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Show}}">
                 <Border Style="{StaticResource Pane}" Visibility="{Binding IsEmpty, Converter={StaticResource Show}}">
                     <Grid>
-                        <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Note}" TextAlignment="Center" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
+                            <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Note}" TextAlignment="Center" TextWrapping="Wrap"/>
+                            <Button Content="Thêm từ file…" Click="AddFromFiles" v:Glyph.Data="{StaticResource IconFolder}" HorizontalAlignment="Center" Margin="0,12,0,0"
+                                    ToolTip="Chọn ảnh (PNG, JPG, BMP, GIF, TIFF, WEBP, HEIC) hoặc video (MP4, MOV, AVI, WMV, MKV) để thêm vào Kho media"/>
+                        </StackPanel>
                         <!-- Xoá ảnh cuối cùng vẫn phải hoàn tác được -->
                         <Button Content="Hoàn tác xoá" v:Glyph.Data="{StaticResource IconUndo}" Command="{Binding UndoRemoveCommand}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16"
                                 Visibility="{Binding HasRemoved, Converter={StaticResource Show}}"/>
@@ -468,9 +473,13 @@
                             <!-- Chọn / bỏ chọn tất cả ảnh và video; chọn một phần thì ô hiện gạch ngang -->
                             <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="2,0,0,8" Margin="0,0,0,8"
                                     Visibility="{Binding HasItems, Converter={StaticResource Show}}">
-                                <CheckBox IsChecked="{Binding AllTicked}" AutomationProperties.Name="Chọn tất cả" ToolTip="Chọn hoặc bỏ chọn tất cả ảnh và video">
-                                    <TextBlock Text="{Binding Note}" FontWeight="SemiBold" FontSize="13"/>
-                                </CheckBox>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Thêm từ file…" Click="AddFromFiles" v:Glyph.Data="{StaticResource IconFolder}" Margin="8,0,0,0" Padding="8,0" Height="28"
+                                            ToolTip="Chọn ảnh (PNG, JPG, BMP, GIF, TIFF, WEBP, HEIC) hoặc video (MP4, MOV, AVI, WMV, MKV) để thêm vào Kho media. Hoặc kéo thả file vào cửa sổ"/>
+                                    <CheckBox IsChecked="{Binding AllTicked}" AutomationProperties.Name="Chọn tất cả" ToolTip="Chọn hoặc bỏ chọn tất cả ảnh và video" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Note}" FontWeight="SemiBold" FontSize="13"/>
+                                    </CheckBox>
+                                </DockPanel>
                             </Border>
                             <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,6,0,0" Margin="0,2,0,0"
                                         Visibility="{Binding CanReorder, Converter={StaticResource Show}}">
@@ -479,6 +488,7 @@
                                         <TextBlock Text="Kéo thả để đổi thứ tự ảnh" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                     </DockPanel>
                                 </Border>
+                            <TextBlock DockPanel.Dock="Bottom" Text="Kéo thả ảnh, video từ Explorer vào cửa sổ để thêm" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,2"/>
                             <v:ShotStrip PictureHeight="126"/>
                         </DockPanel>
                     </Border>
@@ -739,6 +749,20 @@
                                    Visibility="{Binding HasNoSavedMatch, Converter={StaticResource Show}}"/>
                     </Grid>
                 </DockPanel>
+            </Border>
+
+            <!-- Đang kéo file ảnh, video vào cửa sổ: khung xanh phủ cả vùng, thả thì vào Kho media -->
+            <Border x:Name="DropOverlay" Visibility="Collapsed" IsHitTestVisible="False" Margin="8" CornerRadius="10" Background="#1A1F4E8C"
+                    BorderBrush="{StaticResource Accent}" BorderThickness="3">
+                <Border.Resources>
+                    <Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Center"/><Setter Property="TextAlignment" Value="Center"/></Style>
+                </Border.Resources>
+                <Border Background="White" CornerRadius="10" Padding="28,18" HorizontalAlignment="Center" VerticalAlignment="Center" BorderBrush="{StaticResource Line}" BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock x:Name="DropTitle" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
+                        <TextBlock x:Name="DropDetail" Style="{StaticResource Note}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
             </Border>
 
             <!-- Ở góc trái dưới để không che phần đang nhập -->

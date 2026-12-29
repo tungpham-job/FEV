@@ -19,7 +19,58 @@ internal static partial class Program
         ("Nhật ký Lưu sửa: cột Chi tiết ghi tiêu đề đổi, mục thêm, bớt, sửa, đổi thứ tự; không sửa gì thì ghi Không đổi nội dung", LogEditDetail),
         ("Nhật ký: Lưu thành báo cáo mới, Xoá, Hoàn tác xoá (cả khi lỗi) có Chi tiết", LogOtherDetail),
         ("Cửa sổ Nhật ký: gộp mọi máy, đọc file bản cũ 8 cột, lọc thao tác, máy, dòng lỗi, tìm; chỉ đọc", LogWindowModel),
+        ("Nhật ký: Mở thư mục lưu báo cáo tìm đúng chỗ báo cáo đang nằm (Reports, Delete), không có thì nút mờ", LogReportFolder),
     ];
+
+    private static void LogReportFolder()
+    {
+        var day = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.FromHours(7));
+        MakeSaved("R1", "Còn", day, (ReportKind.Bug, Severity.Medium, BugStatus.New, "a"));
+        MakeSaved("R2", "Đã xoá", day, (ReportKind.Bug, Severity.Medium, BugStatus.New, "b"));
+        var model = Open();
+        model.ShowSavedCommand.Execute(null);
+        model.AskDeleteSaved = _ => true;
+        model.SelectedSaved = model.SavedRows.Single(r => r.Id == "R2");
+        model.DeleteSavedCommand.Execute(null);
+        var shared = new SharedReports(SharedRoot);
+        shared.Log(day, "MAY", "u", LogActions.SaveNew, "R1", "Còn", 1, "Thành công", "BUG 1");
+        shared.Log(day, "MAY", "u", LogActions.SaveNew, "R2", "Đã xoá", 1, "Thành công", "BUG 1");
+        shared.Log(day, "MAY", "u", LogActions.SaveNew, "(chưa cấp mã)", "Lỗi", 1, "Lỗi: mất mạng", "BUG 1");
+        shared.Log(day, "MAY", "u", LogActions.SaveNew, "R9", "Mất", 1, "Thành công", "BUG 1");
+        shared.Log(day, "MAY", "u", LogActions.Delete, "..", "Lạ", 1, "Thành công", "Chuyển vào Delete\\..");
+
+        var log = model.ViewLog();
+        LogEntry Row(string id, string action) => log.Entries.First(e => e.ReportId == id && e.Action == action);
+        True(!log.HasReportFolder && log.FolderNote == "", "chưa chọn dòng: nút mờ");
+        log.SelectedEntry = Row("R1", LogActions.SaveNew);
+        True(log.HasReportFolder && log.ReportFolder == Path.Combine(SharedRoot, "Reports", "R1") && log.FolderNote == $"Thư mục: {log.ReportFolder}", log.FolderNote);
+        // Dòng Xoá: đúng thư mục ghi ở Chi tiết
+        log.SelectedEntry = Row("R2", LogActions.Delete);
+        True(log.ReportFolder == Path.Combine(SharedRoot, "Delete", "R2") && log.FolderNote.EndsWith(" (đã xoá)"), log.FolderNote);
+        // Dòng Lưu mới của báo cáo đã xoá: chỗ đang nằm bây giờ
+        log.SelectedEntry = Row("R2", LogActions.SaveNew);
+        Equal(Path.Combine(SharedRoot, "Delete", "R2"), log.ReportFolder);
+        // Không có mã, không còn thư mục, mã lạ: nút mờ
+        foreach (var (id, action) in new[] { ("(chưa cấp mã)", LogActions.SaveNew), ("R9", LogActions.SaveNew), ("..", LogActions.Delete) })
+        {
+            log.SelectedEntry = Row(id, action);
+            True(!log.HasReportFolder && log.FolderNote == "Không còn thư mục của báo cáo này trên thư mục dùng chung", $"{id}: {log.FolderNote}");
+        }
+        // Hoàn tác xoá: báo cáo về lại Reports, nút mở tới đó
+        model.UndoRemoveCommand.Execute(null);
+        log.SelectedEntry = null;
+        log.SelectedEntry = Row("R2", LogActions.SaveNew);
+        Equal(Path.Combine(SharedRoot, "Reports", "R2"), log.ReportFolder);
+
+        // Bấm nút: mở Explorer chọn sẵn thư mục; thư mục vừa bị chuyển đi thì báo, không mở
+        string? revealed = null;
+        model.RevealFolder = f => revealed = f;
+        model.RevealReportFolder(log.ReportFolder!);
+        Equal(Path.Combine(SharedRoot, "Reports", "R2"), revealed);
+        revealed = null;
+        model.RevealReportFolder(Path.Combine(SharedRoot, "Reports", "R9"));
+        True(revealed is null && model.Notice.StartsWith("Không còn thư mục"), model.Notice);
+    }
 
     private static List<LogEntry> ReadLog() => new SharedReports(SharedRoot).ReadLog(out _);
 

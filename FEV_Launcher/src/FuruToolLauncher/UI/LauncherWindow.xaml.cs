@@ -681,23 +681,32 @@ public partial class LauncherWindow : Window
     {
         if (!_state.Settings.Animations) return;
         var tile = (Button)sender;
-        if (tile.RenderTransform is not ScaleTransform)
-        {
-            tile.RenderTransformOrigin = new Point(0.5, 0.5);
-            tile.RenderTransform = new ScaleTransform();
-        }
         // Mỗi bên chỉ nở tối đa 4 px, bằng lề của ô, để ô rộng không bị cắt ở mép
-        Zoom(tile, Math.Min(1.04, 1 + 8 / tile.ActualWidth));
+        Zoom(tile, Math.Min(1.04, 1 + 8 / tile.ActualWidth), create: true);
     }
 
-    private void OnTileLeave(object sender, MouseEventArgs e) => Zoom((Button)sender, 1);
+    private void OnTileLeave(object sender, MouseEventArgs e) => Zoom((Button)sender, 1, create: false);
 
-    private static void Zoom(Button tile, double scale)
+    /// <summary>Nền ô và icon nở ra; chữ đứng yên để luôn nét.</summary>
+    private static void Zoom(Button tile, double scale, bool create)
     {
-        if (tile.RenderTransform is not ScaleTransform transform) return;
-        Motion.Play(transform, ScaleTransform.ScaleXProperty, null, scale, 120);
-        Motion.Play(transform, ScaleTransform.ScaleYProperty, null, scale, 120);
+        FrameworkElement?[] parts = [tile.Template?.FindName("Grow", tile) as FrameworkElement, (tile.DataContext as ToolItemView)?.Icon];
+        foreach (FrameworkElement? part in parts)
+        {
+            if (part is null) continue;
+            if (part.RenderTransform is not ScaleTransform transform)
+            {
+                if (!create) continue;
+                part.RenderTransformOrigin = new Point(0.5, 0.5);
+                part.RenderTransform = transform = new ScaleTransform();
+            }
+            Motion.Play(transform, ScaleTransform.ScaleXProperty, null, scale, 120);
+            Motion.Play(transform, ScaleTransform.ScaleYProperty, null, scale, 120);
+        }
     }
+
+    /// <summary>Phần nền nở ra khi rê chuột, để kiểm thử.</summary>
+    public static FrameworkElement? GrowingPart(Button tile) => tile.Template?.FindName("Grow", tile) as FrameworkElement;
 
     private void OnSettingsClick(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 

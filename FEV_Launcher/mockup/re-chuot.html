@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup - Chữ luôn rõ nét khi rê chuột vào ô tool</title>
+<style>
+:root{--pri:#a94f1d;--acc:#ffa36b}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 Arial,"BIZ UDPGothic","Meiryo UI",sans-serif;background:#0d131b;color:#f1f4f8}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{padding:16px 24px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;border-bottom:1px solid #344256}
+h1{font-size:19px;margin:0}
+header p{margin:2px 0 0;color:#aebac8;max-width:760px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-left:auto}
+.ctl label{color:#aebac8}
+.seg{display:inline-flex;border:1px solid #566679;border-radius:4px;overflow:hidden}
+.seg button{border:0;background:#2a3748;padding:7px 13px;cursor:pointer;min-height:34px}
+.seg button+button{border-left:1px solid #566679}
+.seg button[aria-pressed=true]{background:var(--pri);color:#fff}
+main{padding:20px 24px 30px;display:grid;grid-template-columns:repeat(auto-fill,minmax(470px,1fr));gap:24px}
+.op h2{font-size:16px;margin:0 0 2px}
+.op>p{margin:0 0 10px;color:#aebac8;min-height:40px}
+.op>p b{color:#f1f4f8}
+.op.now h2{color:#ff9a92}
+/* Màn hình phía sau và launcher: 2 cột, ô 200 x 46, chữ 16, icon 36 */
+.desk{border-radius:8px;padding:14px;background:radial-gradient(circle at 25% 30%,#e0631d,#7a1d0b 45%,#3a0d07 80%);border:1px solid #344256;overflow:hidden}
+.zoom .desk{zoom:2}
+.la{width:440px;border-radius:8px;padding:10px 12px 12px;background:#1f2937d9;backdrop-filter:blur(18px);box-shadow:0 10px 32px #0008;color:#fff;font-size:16px}
+.tabs{display:flex;gap:22px;padding:2px 8px 8px;--sh:var(--halo)}
+.tabs span{text-shadow:var(--halo)}
+.tabs .s{border-bottom:3px solid #ffa36b;padding:0 4px 2px}
+.gh{padding:6px 4px 2px;opacity:.9;text-shadow:var(--halo)}
+.grid{display:grid;grid-template-columns:200px 200px;gap:8px;padding:0 0 0 4px}
+/* Ô tool */
+.tile{position:relative;height:46px;border-radius:6px;display:flex;align-items:center;gap:10px;padding:0 9px;cursor:pointer;transition:transform .12s cubic-bezier(0,0,0,1)}
+.tile .bg{position:absolute;inset:0;border-radius:6px;background:transparent;transition:background .12s,transform .12s cubic-bezier(0,0,0,1)}
+.tile:hover .bg{background:#ffffff21}
+.ic{position:relative;width:36px;height:36px;border-radius:7px;flex:none;box-shadow:0 1px 3px #0009;display:grid;place-items:center;transition:transform .12s cubic-bezier(0,0,0,1)}
+.ic svg{width:22px;height:22px}
+.nm{position:relative;white-space:nowrap;text-shadow:var(--halo);transition:text-shadow .12s}
+canvas.nm{display:block}
+/* Hiện tại: cả ô phóng 104 %; chữ có bóng được vẽ thành ảnh rồi kéo giãn như WPF */
+.cur .tile:hover{transform:scale(1.04)}
+/* A: chỉ nền ô và icon nở, chữ đứng yên */
+.a .tile:hover .bg{transform:scale(1.04)}
+.a .tile:hover .ic{transform:scale(1.04)}
+/* B: không nở, chỉ sáng nền */
+/* C: cả ô nở, bóng chữ tắt trong lúc rê chuột */
+.c .tile:hover{transform:scale(1.04)}
+.c .tile:hover .nm{text-shadow:none}
+#notes{padding:0 24px 34px;color:#aebac8;max-width:1100px}
+#notes h2{color:#f1f4f8;font-size:16px;margin:0 0 4px}
+#notes ul{margin:4px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Chữ luôn rõ nét khi rê chuột vào ô tool</h1><p>Rê chuột vào từng ô để so. Bật "Phóng to 200 %" để nhìn rõ nét chữ. Ô đầu tiên mô phỏng cách hiện tại: chữ có bóng được vẽ thành ảnh rồi kéo giãn, nên nhòe như trên launcher thật.</p></div>
+  <div class="ctl">
+    <label>Hiệu ứng chữ</label><div class="seg" id="fx"><button data-v="none" aria-pressed="false">Không</button><button data-v="shadow" aria-pressed="true">Bóng</button><button data-v="outline" aria-pressed="false">Viền</button></div>
+    <div class="seg" id="zm"><button data-v="1" aria-pressed="true">Cỡ thật</button><button data-v="2" aria-pressed="false">Phóng to 200 %</button></div>
+  </div>
+</header>
+<main id="ops"></main>
+<section id="notes">
+  <h2>Ghi chú</h2>
+  <ul>
+    <li>Trình duyệt vẽ chữ khác WPF một chút. Ô "Hiện tại" cố ý vẽ chữ thành ảnh rồi kéo giãn để giống lỗi trên launcher; các ô A, B, C vẽ chữ như launcher sau khi sửa.</li>
+    <li>A, B, C đều giữ nền ô sáng lên khi rê chuột và giữ thời gian 120 ms.</li>
+    <li>Tắt "Hiệu ứng chuyển động" trong Thiết lập thì cả bốn cách đều không nở, chỉ sáng nền (như hiện nay).</li>
+  </ul>
+</section>
+<script>
+const $=s=>document.querySelector(s);
+let FX="shadow";
+const HALO={none:"none",shadow:"0 1px 3px #000,0 0 5px #0009",outline:"1px 0 0 #000c,-1px 0 0 #000c,0 1px 0 #000c,0 -1px 0 #000c"};
+const ICON=(bg,path,fg="#fff")=>`<span class="ic" style="background:${bg}"><svg viewBox="0 0 24 24" fill="none" stroke="${fg}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span>`;
+const TOOLS=[["Support Tools",ICON("#1f6fb5",'<path d="M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 1-2 5 0 6v12"/>')],
+ ["Ghi nhật ký",ICON("#3f8a5f",'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h0M4.5 12h0M4.5 18h0"/>')],
+ ["Tạo Report",ICON("#26313d",'<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.2" fill="#e53935" stroke="none"/><path d="M9 7l1.5-2.5h3L15 7"/>')],
+ ["Cắt ghép PDF",ICON("#ffffff",'<path d="M6 3h9l4 4v14H6z"/><rect x="3" y="11" width="11" height="6" fill="#d32f2f" stroke="none"/>',"#d32f2f")],
+ ["GitHub",ICON("#26313d",'<path d="M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5a3 3 0 0 0-.8-2.3c2.8-.3 5.8-1.4 5.8-6.2a4.8 4.8 0 0 0-1.3-3.3 4.5 4.5 0 0 0-.1-3.3s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6.2 0C6.4 2.1 5.4 2.4 5.4 2.4a4.5 4.5 0 0 0-.1 3.3A4.8 4.8 0 0 0 4 9c0 4.8 3 5.9 5.8 6.2a3 3 0 0 0-.8 2.3V21"/>')]];
+/* Chữ vẽ sẵn thành ảnh ở cỡ thường, như WPF làm với chữ có hiệu ứng */
+function baked(name){const dpr=window.devicePixelRatio||1,c=document.createElement("canvas"),x=c.getContext("2d");x.font='16px Arial,"BIZ UDPGothic",sans-serif';
+ const w=Math.ceil(x.measureText(name).width)+8,h=26;c.width=w*dpr;c.height=h*dpr;c.style.width=w+"px";c.style.height=h+"px";c.className="nm";
+ x.scale(dpr,dpr);x.font='16px Arial,"BIZ UDPGothic",sans-serif';x.textBaseline="middle";x.fillStyle="#fff";
+ if(FX==="shadow"){x.shadowColor="#000";x.shadowOffsetY=1;x.shadowBlur=3;x.fillText(name,4,h/2);x.shadowColor="#0009";x.shadowOffsetY=0;x.shadowBlur=5}
+ if(FX==="outline"){x.fillStyle="#000c";for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])x.fillText(name,4+dx,h/2+dy);x.fillStyle="#fff"}
+ x.fillText(name,4,h/2);return c}
+function tile(name,ic,bake){return `<div class="tile" tabindex="0"><span class="bg"></span>${ic}${bake?`<span data-bake="${name}"></span>`:`<span class="nm">${name}</span>`}</div>`}
+function launcher(bake){const t=TOOLS.map(([n,i])=>tile(n,i,bake));
+ return `<div class="desk"><div class="la" style="--halo:${HALO[FX]}"><div class="tabs"><span class="s">★</span><span>設計</span><span>開発</span></div>
+ <div class="grid">${t[0]}${t[1]}</div><div class="gh">Chung</div><div class="grid">${t[2]}${t[3]}</div><div class="gh">QA</div><div class="grid">${t[4]}</div></div></div>`}
+const OPS=[["cur now","Hiện tại (để so sánh)","Cả ô phóng 104 %. Chữ có bóng hoặc viền bị kéo giãn như ảnh nên nhòe. Chọn \"Không\" ở Hiệu ứng chữ thì ô này cũng nét.",true],
+ ["a","A: Nền ô và icon nở, chữ đứng yên","Ô vẫn nảy lên nhờ nền và icon; chữ không bao giờ bị kéo giãn nên luôn nét, vẫn giữ bóng. <b>Đề xuất.</b>",false],
+ ["b","B: Không nở, chỉ sáng nền","Đơn giản nhất, chữ và icon luôn nét. Mất cảm giác nảy lên.",false],
+ ["c","C: Cả ô nở, tắt bóng chữ khi rê chuột","Chữ nét khi nở nhưng mất bóng; nền nhạt thì chữ có thể khó đọc đúng lúc rê chuột.",false]];
+function draw(){$("#ops").innerHTML=OPS.map(([k,n,p,b])=>`<section class="op ${k}"><h2>${n}</h2><p>${p}</p>${launcher(b)}</section>`).join("");
+ document.querySelectorAll("[data-bake]").forEach(s=>s.replaceWith(baked(s.dataset.bake)))}
+function seg(id,f){$(id).onclick=e=>{const v=e.target.dataset.v;if(!v)return;$(id).querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b===e.target));f(v)}}
+seg("#fx",v=>{FX=v;draw()});
+seg("#zm",v=>{document.body.classList.toggle("zoom",v==="2")});
+draw();
+</script>
+</body>
+</html>

@@ -205,56 +205,6 @@ public sealed class PdfSource
             return null;
         }
     }
-
-    /// <summary>Có nhận dạng chữ được không (Windows cần có gói nhận dạng của một ngôn ngữ đã cài).</summary>
-    public static bool CanRecognize => OcrEngine() is not null;
-
-    private static Windows.Media.Ocr.OcrEngine? OcrEngine() =>
-        Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages()
-        ?? Windows.Media.Ocr.OcrEngine.AvailableRecognizerLanguages.Select(Windows.Media.Ocr.OcrEngine.TryCreateFromLanguage).FirstOrDefault(e => e is not null);
-
-    /// <summary>
-    /// Nhận dạng chữ trên phần <paramref name="area"/> của trang (cả trang là ảnh scan cũng được).
-    /// Trả về từng dòng: các từ và chỗ của từng từ (point, trang như khi xem). Rỗng khi không nhận dạng được.
-    /// </summary>
-    public async Task<IReadOnlyList<IReadOnlyList<(string Text, Rect Box)>>> RecognizeAsync(string path, int index, Rect area, double scale)
-    {
-        var lines = new List<IReadOnlyList<(string, Rect)>>();
-        if (OcrEngine() is not { } engine || !_documents.TryGetValue(path, out var document) || index < 0 || index >= document.PageCount) return lines;
-        // Ảnh quá lớn thì Windows không nhận dạng
-        scale = Math.Min(scale, Windows.Media.Ocr.OcrEngine.MaxImageDimension / Math.Max(area.Width, area.Height));
-        const double dip = 96.0 / 72;
-        await _gate.WaitAsync();
-        try
-        {
-            using var page = document.GetPage((uint)index);
-            using var stream = new InMemoryRandomAccessStream();
-            await page.RenderToStreamAsync(stream, new WinPdf.PdfPageRenderOptions
-            {
-                SourceRect = new Windows.Foundation.Rect(area.X * dip, area.Y * dip, area.Width * dip, area.Height * dip),
-                DestinationWidth = (uint)Math.Max(1, Math.Round(area.Width * scale)),
-                DestinationHeight = (uint)Math.Max(1, Math.Round(area.Height * scale)),
-                BackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255),
-            });
-            stream.Seek(0);
-            var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
-            using var bitmap = await decoder.GetSoftwareBitmapAsync(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied);
-            var result = await engine.RecognizeAsync(bitmap);
-            double kx = area.Width / bitmap.PixelWidth, ky = area.Height / bitmap.PixelHeight;
-            foreach (var line in result.Lines)
-                lines.Add(line.Words.Select(w => (w.Text, new Rect(area.X + w.BoundingRect.X * kx, area.Y + w.BoundingRect.Y * ky,
-                    w.BoundingRect.Width * kx, w.BoundingRect.Height * ky))).ToList());
-        }
-        catch (Exception)
-        {
-            lines.Clear();
-        }
-        finally
-        {
-            _gate.Release();
-        }
-        return lines;
-    }
 }
 
 public class PdfOpenException(string message) : Exception(message);

@@ -84,7 +84,7 @@ public sealed class ShotListViewModel : ObservableObject
     public Action<System.Windows.DataObject> PutOnClipboard { get; set; } = data => System.Windows.Clipboard.SetDataObject(data, copy: true);
 
     public string EmptyText => IsQueue
-        ? "Kho media trống. Bấm Chụp màn hình, Quay video hoặc phím tắt, ảnh và video sẽ tự vào đây"
+        ? "Kho media trống. Bấm Chụp màn hình, Quay video hoặc phím tắt, ảnh và video sẽ tự vào đây. Cũng có thể kéo thả ảnh, video từ Explorer vào cửa sổ"
         : "Mục này chưa có ảnh. Chụp màn hình rồi bấm Thêm vào mục đã có trong Kho media";
 
     public bool IsEmpty => Items.Count == 0;
@@ -187,6 +187,16 @@ public sealed class ShotListViewModel : ObservableObject
         CountChanged();
         return shot;
     }
+
+    /// <summary>Thêm vào cuối danh sách một ảnh, video đã ghi sẵn vào thư mục này (nhận từ file ở nền).</summary>
+    public void AddStored(Shot shot)
+    {
+        Insert(Items.Count, shot);
+        CountChanged();
+    }
+
+    /// <summary>Thư mục của danh sách (Kho media hoặc mục đang mở).</summary>
+    public string Folder => _folder;
 
     /// <summary>Bỏ ảnh khỏi danh sách; file chỉ bị xoá khi hết thời gian hoàn tác.</summary>
     public void Remove(Shot shot) => RemoveMany([shot]);

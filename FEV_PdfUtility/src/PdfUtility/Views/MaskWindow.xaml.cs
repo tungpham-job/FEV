@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -108,7 +107,7 @@ public partial class MaskWindow : Window
     /// <summary>Câu báo các trang có vùng "Xoá chữ" mà không có chữ để xoá; rỗng khi không có.</summary>
     public string Missing { get; private set; } = "";
 
-    /// <summary>Đang dò số trang cũ hay đang kiểm tra vùng (để bài thử biết khi nào xong).</summary>
+    /// <summary>Đang kiểm tra vùng (để bài thử biết khi nào xong).</summary>
     internal bool IsWorking { get; private set; }
 
     internal int RegionCount => _regions.Count;
@@ -188,14 +187,17 @@ public partial class MaskWindow : Window
         _preview.State = state;
         DrawMarks();
 
-        var pages = NavigationPages();
-        var at = pages.IndexOf(_index);
-        PreviousButton.IsEnabled = NextButton.IsEnabled = pages.Count > 1 || pages.Count == 1 && at < 0;
+        PreviousButton.IsEnabled = NextButton.IsEnabled = _pages.Count > 1;
         PageLabel.Text = $"Trang {_index + 1} / {_pages.Count}";
-        var note = _current is not { } region ? $"Chưa chọn vùng: ‹ › chạy qua cả {_pages.Count} trang"
-            : region.Scope == MaskScope.ThisPage && at >= 0 ? $"{NameOf(region)} chỉ che trang này"
-            : at < 0 ? $"{NameOf(region)} không che trang này"
-            : $"{at + 1} / {pages.Count} trang mà {NameOf(region)} che";
+        var note = "Chưa chọn vùng";
+        if (_current is { } region)
+        {
+            var pages = PagesOf(region);
+            var at = pages.IndexOf(_index);
+            note = at < 0 ? $"{NameOf(region)} không che trang này"
+                : region.Scope == MaskScope.ThisPage ? $"{NameOf(region)} chỉ che trang này"
+                : $"{at + 1} / {pages.Count} trang mà {NameOf(region)} che";
+        }
         PageNote.Text = $"{(page.State.IsBlank ? "(trang trắng)" : page.FileName)} · {note}";
 
         UpdateApply();
@@ -236,14 +238,10 @@ public partial class MaskWindow : Window
         if (request == _imageRequest) Preview.Image = image;
     }
 
-    private List<int> NavigationPages() => _current is { } region ? PagesOf(region) : Enumerable.Range(0, _pages.Count).ToList();
-
+    /// <summary>‹ › luôn chạy qua mọi trang, dù đang chọn vùng nào; vùng đang chọn vẫn giữ nguyên.</summary>
     private void Step(int direction)
     {
-        var pages = NavigationPages();
-        if (pages.Count == 0) return;
-        var at = pages.IndexOf(_index);
-        _index = pages[at < 0 ? 0 : (at + direction + pages.Count) % pages.Count];
+        _index = (_index + direction + _pages.Count) % _pages.Count;
         RefreshPage();
     }
 
@@ -493,7 +491,7 @@ public partial class MaskWindow : Window
         _sizeText = _rangeNote = null;
         if (_regions.Count == 0)
         {
-            var empty = Text("Chưa có vùng che.\nKéo chuột trên trang bên trái để thêm vùng, hoặc bấm Tìm số trang cũ.", 13);
+            var empty = Text("Chưa có vùng che.\nKéo chuột trên trang bên trái để thêm vùng.", 13);
             empty.TextAlignment = TextAlignment.Center;
             Cards.Children.Add(new Border { BorderBrush = (Brush)FindResource("Edge"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16), Child = empty });
             return;
@@ -763,74 +761,6 @@ public partial class MaskWindow : Window
             _warning.Visibility = icon.Visibility;
             ((TextBlock)_warning.Child).Text = text;
         }
-    }
-
-    // ---------- tìm số trang cũ ----------
-
-    private async void OnFind(object sender, RoutedEventArgs e) => await FindAsync();
-
-    internal async Task FindAsync()
-    {
-        FoundBox.Visibility = Visibility.Visible;
-        FoundText.Inlines.Clear();
-        if (!PdfSource.CanRecognize)
-        {
-            FoundText.Text = "Windows trên máy này chưa có gói nhận dạng chữ, nên không tự tìm được. Hãy kéo khung quanh số trang cũ.";
-            return;
-        }
-        FindButton.IsEnabled = false;
-        try
-        {
-            Region? first = null;
-            var files = Files();
-            for (var k = 0; k < files.Count; k++)
-            {
-                var (path, pages) = files[k];
-                var name = System.IO.Path.GetFileName(path);
-                var range = PageNumbers.Format(pages.Select(i => i + 1));
-                var waiting = new Run($"Đang tìm trong {name}… ({k + 1} / {files.Count})");
-                FoundText.Inlines.Add(waiting);
-                var found = await MaskWork.FindNumberAsync(_model.Source, pages.Select(i => _pages[i].State).ToList(), _model.Render.CountTextAsync);
-                if (!IsLoaded) return;
-                FoundText.Inlines.Remove(waiting);
-                if (k > 0) FoundText.Inlines.Add(new LineBreak());
-                if (found is null)
-                {
-                    FoundText.Inlines.Add(new Run($"✕ {name}") { FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Danger") });
-                    FoundText.Inlines.Add(new Run($" (trang {range}): không tìm thấy. Nếu có số trang cũ, hãy kéo khung quanh số đó."));
-                    continue;
-                }
-                var already = _regions.Any(r => pages.All(PagesOf(r).Contains) && FinalArea(r, pages[0]).IntersectsWith(found.Area));
-                FoundText.Inlines.Add(new Run($"✓ {name}") { FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(0x1E, 0x7A, 0x43)) });
-                FoundText.Inlines.Add(new Run($" (trang {range}): thấy “{found.Sample}” ở {Place(found)}{(found.IsText ? "" : ", số nằm trong ảnh")}{(already ? ", đã có vùng che" : "")}."));
-                if (already) continue;
-                var region = new Region(_nextGroup++)
-                {
-                    Area = found.Area,
-                    Reference = found.Reference,
-                    Method = found.IsText ? MaskMethod.EraseText : MaskMethod.FillAround,
-                    Scope = MaskScope.Pages,
-                    Range = range,
-                    Page = pages[0],
-                };
-                _regions.Add(region);
-                first ??= region;
-            }
-            if (first is null) return;
-            _current = first;
-            Changed(first);
-        }
-        finally
-        {
-            FindButton.IsEnabled = true;
-        }
-    }
-
-    private static string Place(FoundNumber found)
-    {
-        double x = (found.Area.X + found.Area.Width / 2) / found.Reference.Width, y = (found.Area.Y + found.Area.Height / 2) / found.Reference.Height;
-        var row = y < 0.5 ? "trên" : "dưới";
-        return x < 0.35 ? $"góc {row} trái" : x > 0.65 ? $"góc {row} phải" : $"giữa phía {row}";
     }
 
     // ---------- kết thúc ----------

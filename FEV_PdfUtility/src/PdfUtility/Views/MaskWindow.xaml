@@ -42,16 +42,9 @@
             </Border>
 
             <DockPanel Grid.Column="1" Margin="16,0,0,0">
-                <DockPanel DockPanel.Dock="Top" LastChildFill="False">
-                    <TextBlock Text="Vùng che" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <Button x:Name="FindButton" DockPanel.Dock="Right" Content="Tìm số trang cũ" Click="OnFind"
-                            ToolTip="Dò số trang cũ trong từng file và thêm vùng che cho file đó"/>
-                </DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Vùng che" FontWeight="Bold"/>
                 <TextBlock DockPanel.Dock="Top" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,8"
                            Text="Kéo chuột trên trang để thêm vùng. Bấm vào vùng để chọn, kéo để dời, kéo góc để đổi cỡ."/>
-                <Border x:Name="FoundBox" DockPanel.Dock="Top" Background="#F0F2F5" CornerRadius="6" Padding="8,6" Margin="0,0,0,8" Visibility="Collapsed">
-                    <TextBlock x:Name="FoundText" FontSize="12" TextWrapping="Wrap"/>
-                </Border>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="Cards" Margin="0,0,4,0"/>
                 </ScrollViewer>

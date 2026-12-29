@@ -7,7 +7,7 @@ using Fev.PdfUtility.Services;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 
-/// <summary>Bài thử của chức năng Che: xoá chữ, tô nền, lấy nền bên cạnh, màu phẳng, tìm số trang cũ và hộp thoại.</summary>
+/// <summary>Bài thử của chức năng Che: xoá chữ, tô nền, lấy nền bên cạnh, màu phẳng và hộp thoại.</summary>
 internal static partial class Program
 {
     /// <summary>Chỗ in số trang trên trang A4 dọc của <see cref="MakeNumbered"/> (trang như khi xem, point).</summary>
@@ -271,36 +271,6 @@ internal static partial class Program
         render.Clear();
     }
 
-    private static void FindOldNumbers()
-    {
-        if (!PdfSource.CanRecognize)
-        {
-            Console.WriteLine("      (Windows chưa có gói nhận dạng chữ, bỏ qua)");
-            return;
-        }
-        var source = MakeNumbered("so.pdf");
-        var scan = MakeScan(source, "scan.pdf");
-        var layered = MakeScan(source, "scan_ocr.pdf", hiddenText: true);
-        var reader = new PdfSource();
-        var render = new PageRender(reader);
-        foreach (var path in new[] { source, scan, layered })
-        {
-            var sizes = Wait(reader.OpenAsync(path));
-            var states = sizes.Select((s, i) => new PageState(i + 1, path, i, s, 0, null)).ToList();
-            var found = Wait(MaskWork.FindNumberAsync(reader, states, render.CountTextAsync)) ?? throw new Exception($"{Path.GetFileName(path)}: không tìm thấy số trang. Đọc được: " + string.Join(" || ", states.Select(s => string.Join(" ¦ ", Wait(reader.RecognizeAsync(path, s.SourceIndex, new Rect(s.SourceSize), 2.6)).Select(l => string.Join(" ", l.Select(w => w.Text)))))));
-            var center = new Point(found.Area.X + found.Area.Width / 2, found.Area.Y + found.Area.Height / 2);
-            Check(NumberArea.Contains(center), $"{Path.GetFileName(path)}: tìm sai chỗ {found.Area} “{found.Sample}”");
-            Check(found.IsText == (path == source), $"{Path.GetFileName(path)}: chữ thật = {found.IsText}");
-            // Vùng tìm được phải che hết số trên mọi trang
-            var masked = SaveMasked(reader, "o.pdf", states.Select(s => s with { Masks = [Mask(found.Area, found.IsText ? MaskMethod.EraseText : MaskMethod.FillAround)] }).ToArray());
-            for (var i = 0; i < 4; i++) Check(Shot.Of(masked, i).Dark(NumberArea) == 0, $"{Path.GetFileName(path)} trang {i + 1}: số vẫn còn");
-        }
-        // File không có số trang (chữ TOP of P2, ngày…) thì không được đoán bừa
-        var none = MakeCutSource();
-        var size = Wait(reader.OpenAsync(none))[0];
-        Check(Wait(MaskWork.FindNumberAsync(reader, [new PageState(1, none, 0, size, 0, null)], render.CountTextAsync)) is null, "file không có số trang mà vẫn báo tìm thấy");
-    }
-
     /// <summary>Tham số "mask-file=đường dẫn": thử Che trên một file PDF thật (chỉ đọc file đó, kết quả ghi vào thư mục tạm).</summary>
     private static int MaskRealFile(string path)
     {
@@ -311,10 +281,9 @@ internal static partial class Program
         var render = new PageRender(reader);
         var sizes = Wait(reader.OpenAsync(path));
         var states = sizes.Select((s, i) => new PageState(i + 1, path, i, s, 0, null)).ToList();
-        var found = Wait(MaskWork.FindNumberAsync(reader, states, render.CountTextAsync));
-        Console.WriteLine($"{sizes.Count} trang; số trang cũ: {(found is null ? "không thấy" : $"“{found.Sample}” {found.Area}, chữ thật: {found.IsText}")}");
-        // Không có số trang thì thử trên vùng cuối trang
-        var area = found?.Area ?? new Rect(sizes[0].Width * 0.7, sizes[0].Height * 0.9, sizes[0].Width * 0.3, sizes[0].Height * 0.1);
+        // Góc dưới phải, chỗ thường có số trang
+        var area = new Rect(sizes[0].Width * 0.7, sizes[0].Height * 0.9, sizes[0].Width * 0.3, sizes[0].Height * 0.1);
+        Console.WriteLine($"{sizes.Count} trang, vùng thử {area}");
         var failed = 0;
         foreach (var method in Enum.GetValues<MaskMethod>())
         {
@@ -428,14 +397,16 @@ internal static partial class Program
         Check(masks.Values.All(m => m.Single().Method == MaskMethod.FillAround && (m.Single().Area.TopLeft - NumberArea.TopLeft).Length < 0.01), "vùng mới sai chỗ");
         Snap(dialog, "2_fill.png");
 
-        // ‹ › chỉ chạy trong các trang của vùng
+        // ‹ › chạy qua mọi trang dù đang chọn vùng, vòng lại khi hết; vùng vẫn được chọn
         var visited = new List<string>();
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 9; i++)
         {
             Click(dialog.NextButton);
             visited.Add(dialog.PageLabel.Text);
+            var covered = dialog.PageLabel.Text is "Trang 5 / 9" or "Trang 6 / 9" or "Trang 7 / 9";
+            Check(dialog.PageNote.Text.Contains("Vùng 1 không che trang này") != covered, dialog.PageLabel.Text + ": " + dialog.PageNote.Text);
         }
-        Check(string.Join("|", visited) == "Trang 6 / 9|Trang 7 / 9|Trang 5 / 9", string.Join("|", visited));
+        Check(string.Join("|", visited) == string.Join("|", new[] { 6, 7, 8, 9, 1, 2, 3, 4, 5 }.Select(n => $"Trang {n} / 9")), string.Join("|", visited));
 
         // Xoá chữ trên trang scan: phải cảnh báo
         System.Windows.Controls.RadioButton Method(MaskMethod m) => Find<System.Windows.Controls.RadioButton>(dialog.Cards).Single(r => r.Tag is MaskMethod x && x == m);
@@ -459,7 +430,14 @@ internal static partial class Program
         Click(Radio("Tất cả trang"));
         Check(dialog.Build().Count == 8, $"tất cả trang: {dialog.Build().Count}");
         Click(Radio("Chỉ trang này"));
-        Check(dialog.Build().Keys.Single() == model.Pages[4].Id && !dialog.NextButton.IsEnabled, "chỉ trang này");
+        Check(dialog.Build().Keys.Single() == model.Pages[4].Id, "chỉ trang này");
+        // Từng bị: vùng chỉ che một trang thì hai nút bị khoá
+        Check(dialog.PreviousButton.IsEnabled && dialog.NextButton.IsEnabled, "vùng chỉ che một trang vẫn phải chuyển trang được");
+        Click(dialog.PreviousButton);
+        Check(dialog.PageLabel.Text == "Trang 4 / 9" && dialog.PageNote.Text.Contains("Vùng 1 không che trang này"), "trang trước: " + dialog.PageLabel.Text + dialog.PageNote.Text);
+        Snap(dialog, "4b_other_page.png");
+        Click(dialog.NextButton);
+        Check(dialog.PageLabel.Text == "Trang 5 / 9" && dialog.Build().Keys.Single() == model.Pages[4].Id, "chuyển trang không được đổi vùng");
         Click(Radio("Các trang đang chọn"));
         var box = Find<System.Windows.Controls.TextBox>(dialog.Cards).Single();
         box.Text = "5-99";
@@ -485,23 +463,8 @@ internal static partial class Program
         Click(dialog.ClearButton);
         Check(dialog.RegionCount == 0 && dialog.Build().Count == 0, "bỏ hết vùng che");
 
-        // Tìm số trang cũ: file chữ → xoá chữ, file scan → tô nền
-        if (PdfSource.CanRecognize)
+        // Hai vùng: file chữ → xoá chữ, file scan → tô nền
         {
-            var find = dialog.FindAsync();
-            Until(() => find.IsCompleted, "tìm số trang cũ");
-            Settle(dialog);
-            find.GetAwaiter().GetResult();
-            Check(dialog.RegionCount == 2 && dialog.Build().Count == 8, $"tìm thấy {dialog.RegionCount} vùng: {dialog.FoundText.Text}");
-            Check(dialog.PageLabel.Text == "Trang 1 / 9", "phải nhảy tới trang đầu của vùng vừa tìm");
-            Snap(dialog, "5_found.png");
-            find = dialog.FindAsync();
-            Until(() => find.IsCompleted, "tìm lại");
-            Check(dialog.RegionCount == 2, "tìm lần nữa không được thêm vùng trùng");
-        }
-        else
-        {
-            Console.WriteLine("(Windows chưa có gói nhận dạng chữ: thêm vùng bằng tay)");
             foreach (var (text, method) in new[] { ("Bao_cao.pdf", MaskMethod.EraseText), ("Scan.pdf", MaskMethod.FillAround) })
             {
                 dialog.PointerDown(new Point(200, 500));
@@ -515,6 +478,8 @@ internal static partial class Program
                 Click(Find<System.Windows.Controls.Button>(dialog.Cards).Single(b => b.Content as string == text));
             }
             Settle(dialog);
+            Check(dialog.RegionCount == 2 && dialog.Build().Count == 8, $"{dialog.RegionCount} vùng, {dialog.Build().Count} trang");
+            Snap(dialog, "5_two.png");
         }
 
         // Xem trước, bản gốc
