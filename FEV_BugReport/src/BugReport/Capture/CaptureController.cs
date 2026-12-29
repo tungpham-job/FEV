@@ -30,6 +30,10 @@ public sealed class CaptureController
     public static TimeSpan VideoLimit { get; set; } = TimeSpan.FromSeconds(60);
     public bool IsRecording => _recorder is not null;
 
+    /// <summary>Cách vẽ chuột vào video (Cài đặt, Khi quay video), hỏi lúc bắt đầu quay; các phần nối sau dùng như phần đầu.</summary>
+    public Func<Models.RecordLook> Look { get; set; } = () => default;
+    private Models.RecordLook _look;
+
     /// <summary>Tạm không nhận lệnh chụp, dùng khi đang mở hộp cài đặt.</summary>
     public bool Suspended { get; set; }
 
@@ -102,7 +106,8 @@ public sealed class CaptureController
         }
         RecordingStarting?.Invoke();
         // Chọn xong vùng là Sẵn sàng, bấm Bắt đầu trên thanh mới quay
-        var recorder = _recorder = new ScreenRecorder(area, VideoLimit, waitForStart: true);
+        _look = Look();
+        var recorder = _recorder = new ScreenRecorder(area, VideoLimit, waitForStart: true, look: _look);
         _area = area;
         _part = 1;
         _frame = new RecordingFrame(area);
@@ -143,7 +148,7 @@ public sealed class CaptureController
         // Hết giới hạn mà người dùng chưa bấm dừng: lưu phần này, quay nối ngay phần sau trên cùng vùng
         if (recorder.Completion.Exception is null && recorder.ReachedLimit && recorder.Completion.Result is { } part && _bar is { } bar)
         {
-            var next = _recorder = new ScreenRecorder(_area, VideoLimit, settle: false);
+            var next = _recorder = new ScreenRecorder(_area, VideoLimit, settle: false, look: _look);
             _part++;
             bar.Continue(next, _part);
             Watch(next);

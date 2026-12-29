@@ -24,15 +24,18 @@ internal static partial class Program
         ("Dòng thời gian: tách tại vạch đỏ, chọn, xoá đoạn, kéo đổi thứ tự, hoàn tác, làm lại", VideoTimelineEdits),
         ("Dòng thời gian: phần sửa chưa lưu thành bản nháp, mở lại vẫn còn", VideoTimelineDraft),
         ("Lưu video từ dòng thời gian: thay video, ảnh đại diện, độ dài; giữ bản gốc", VideoTimelineSave),
-        ("Lưu thành nhiều video: mỗi đoạn một video, đặt ngay sau video đang sửa", VideoTimelineSaveMany),
         ("Ghép video: đánh dấu từ 2 video thì Ghép được; tạo Video ghép chưa lưu ngay sau video đầu", VideoJoinCreates),
         ("Ghép video: sửa tiếp, lưu ra một file theo thứ tự đoạn; video gốc giữ nguyên", VideoJoinSaves),
         ("Ghép video: chọn xoá video gốc sau khi lưu, hoàn tác lấy lại được cả nhóm", VideoJoinDeletesSources),
-        ("Ghép video: chưa lưu thì không đưa vào báo cáo được; lưu rồi thì chuyển được, kèm file đoạn", VideoJoinToReport),
+        ("Ghép video: chưa lưu vẫn đưa vào báo cáo được (kèm file đoạn); Lưu báo cáo thì tự lưu video ghép", VideoJoinToReport),
+        ("Lưu báo cáo khi còn video chưa lưu: tự Lưu video trước, video trên thư mục dùng chung có chỗ sửa", VideoAutoSaveOnReport),
+        ("Lưu báo cáo: lưu video lỗi thì dừng, không lưu báo cáo, video còn bản nháp", VideoAutoSaveFails),
         ("Chú thích: dựng vào video đúng từ A đến B (che tô màu, khung, che điểm ảnh)", VideoNotesRender),
         ("Chú thích: vẽ trên khung hình đang dừng thành chú thích 5 giây, sửa, đặt giờ, xoá, hoàn tác", VideoNotesDraw),
         ("Chú thích: lưu bản nháp, lưu video có chú thích, mở lại sửa tiếp", VideoNotesSave),
         ("Chú thích: chèn ảnh (không thành ảnh thừa trong danh sách), chép video kèm ảnh chèn, dựng ảnh vào video", VideoNotesImage),
+        ("Chọn: mỗi lần một đối tượng (đoạn, chú thích, hình), Esc bỏ chọn, chèn ảnh xong chuyển sang Chọn", VideoNotesPick),
+        ("Chú thích: hiện dần, mờ dần (mặc định 0,3 giây, chọn 0,1/0,3/0,5; ngắn thì nửa khoảng hiện), cả vùng che", VideoNotesFade),
         ("Chú thích: đọc giờ gõ vào ô Từ, đến", VideoNotesParseTime),
     ];
 
@@ -343,30 +346,6 @@ internal static partial class Program
         Equal(3.0, Math.Round(new Shot(shot.Path).VideoSeconds, 1));
     }
 
-    private static void VideoTimelineSaveMany()
-    {
-        var (model, video) = WithTestVideo();
-        var shot = video.Shot;
-        model.AddShot(Fake().Image);
-        Equal(2, model.Queue.Items.Count);
-        model.Queue.Selected = shot;
-        video = model.Queue.Video!;
-        True(!video.SaveManyCommand.CanExecute(null), "một đoạn thì không lưu thành nhiều video");
-        video.Position = TimeSpan.FromSeconds(1);
-        video.Split();
-        video.Position = TimeSpan.FromSeconds(3);
-        video.Split();
-        True(video.SaveManyAsync().GetAwaiter().GetResult(), "phải lưu được");
-        var items = model.Queue.Items.ToList();
-        Equal(5, items.Count);
-        True(items[0] == shot && items[1].IsVideo && items[2].IsVideo && items[3].IsVideo && !items[4].IsVideo, "3 video mới nằm ngay sau video đang sửa, ảnh vẫn ở cuối");
-        Equal("1,2,1", string.Join(",", items.Skip(1).Take(3).Select(s => Math.Round(s.VideoSeconds).ToString())));
-        True(Near(ReadAll(items[2].VideoPath).Frames[0].Color, SecondColor(1)), "video thứ hai bắt đầu từ giây thứ 2");
-        True(!VideoEditor.IsEdited(shot.VideoPath) && video.IsDirty, "video đang sửa giữ nguyên, phần sửa vẫn còn");
-        Equal(0, Directory.Exists(ScreenRecorder.TempFolder) ? Directory.GetFiles(ScreenRecorder.TempFolder).Count(f => File.GetCreationTime(f) > DateTime.Now.AddMinutes(-1)) : 0);
-        Equal(string.Join(",", items.Select(s => Path.GetFileName(s.Path))), string.Join(",", ShotStore.List(Path.GetDirectoryName(shot.Path)!).Select(s => Path.GetFileName(s.Path))));
-    }
-
     /// <summary>Kho media: Video 1 (4 giây, 320x180), Ảnh 2, Video 3 (2 giây, 200x120, khác cỡ). Đã đánh dấu hai video.</summary>
     private static MainViewModel WithTwoVideos()
     {
@@ -460,17 +439,82 @@ internal static partial class Program
     private static void VideoJoinToReport()
     {
         var model = WithTwoVideos();
+        model.RunVideoWork = work => Task.FromResult(work());
         model.Queue.JoinTicked();
         var joined = model.Queue.Selected!;
-        model.WriteReportCommand.Execute(null);
-        True(model.Bugs.Count == 0 && model.Message.Contains("chưa lưu") && model.Queue.Selected == joined, model.Message);
-        model.Queue.Video!.SaveAsync().GetAwaiter().GetResult();
-        model.Queue.Selected = joined;
+        // Chưa lưu vẫn đưa vào báo cáo được, kèm file đoạn và bản nháp
         model.WriteReportCommand.Execute(null);
         Equal(1, model.Bugs.Count);
         var copy = model.ReportShots.Items.Single();
-        True(copy.IsVideo && File.Exists(VideoEditor.SourceOf(copy.VideoPath, "part1")) && File.Exists(VideoEditor.SourceOf(copy.VideoPath, "part2")) && File.Exists(VideoEditor.EditPath(copy.VideoPath)), "chuyển kèm file đoạn và phần sửa");
-        True(Math.Abs(copy.VideoSeconds - 6) < 0.2 && copy.Name == "Video ghép 1", $"{copy.Name} {copy.VideoSeconds}");
+        True(copy.IsVideo && File.Exists(VideoEditor.SourceOf(copy.VideoPath, "part1")) && File.Exists(VideoEditor.SourceOf(copy.VideoPath, "part2")) && VideoEditor.IsUnsavedJoin(copy.VideoPath), "chuyển kèm file đoạn, vẫn là video ghép chưa lưu");
+        // Lưu báo cáo: tự lưu (nén) video ghép trước
+        FillReport(model, "Ghép");
+        model.SaveCommand.Execute(null);
+        True(model.Notice.Contains(", đã lưu 1 video có chỗ sửa"), model.Notice);
+        var folder = Path.Combine(SharedRoot, "Reports", SharedIds().Single());
+        var video = Directory.GetFiles(folder, "*.mp4", SearchOption.AllDirectories).Single(f => !f.Contains(".part") && !f.Contains(".orig"));
+        True(Math.Abs(ReadAll(video).Frames.Count / 15.0 - 6) < 0.2 && File.Exists(VideoEditor.EditPath(video)), "video trên thư mục dùng chung là video ghép thật, 6 giây");
+        True(!Directory.GetFiles(folder, "*.video.draft.json", SearchOption.AllDirectories).Any(), "không còn bản nháp");
+    }
+
+    /// <summary>Điền thông tin báo cáo và nội dung các mục, để Lưu báo cáo được.</summary>
+    private static void FillReport(MainViewModel model, string title)
+    {
+        foreach (var bug in model.Bugs) if (!bug.HasTitle) bug.Title = $"{title} – mục";
+        model.ShowListCommand.Execute(null);
+        model.Report.Title = title;
+        model.Report.Department = "配";
+        model.Report.Proposer = "Nguyễn An";
+    }
+
+    private static void VideoAutoSaveOnReport()
+    {
+        var (model, video) = WithTestVideo();
+        model.RunVideoWork = work => Task.FromResult(work());
+        var shot = video.Shot;
+        // Sửa: bỏ 2 giây đầu, chưa bấm Lưu video
+        video.Position = TimeSpan.FromSeconds(2);
+        video.Split();
+        video.SelectedIndex = 0;
+        video.DeleteSelected();
+        model.Queue.Selected = shot;
+        model.WriteReportCommand.Execute(null);
+        var copy = model.ReportShots.Items.Single();
+        True(copy.HasVideoDraft && !VideoEditor.IsEdited(copy.VideoPath), "trong báo cáo: video còn nhãn chưa lưu");
+        FillReport(model, "Tự lưu video");
+        model.SaveCommand.Execute(null);
+        True(model.Notice.Contains(": 1 mục, đã lưu 1 video có chỗ sửa, đã xoá bản trên máy"), model.Notice);
+        var folder = Path.Combine(SharedRoot, "Reports", SharedIds().Single());
+        var uploaded = Directory.GetFiles(folder, "*.mp4", SearchOption.AllDirectories).Single(f => !f.Contains(".orig"));
+        var frames = ReadAll(uploaded).Frames;
+        True(Math.Abs(frames.Count / 15.0 - 2) < 0.2 && Near(frames[0].Color, SecondColor(2)), $"video đã lưu có chỗ sửa: {frames.Count} khung");
+        True(File.Exists(VideoEditor.OriginalPath(uploaded)) && !File.Exists(VideoEditor.DraftPath(uploaded)), "giữ bản gốc, không còn bản nháp");
+
+        // Không có video chưa lưu thì lưu như cũ, không nhắc tới video
+        NewDraft(model);
+        FillReport(model, "Chỉ ảnh");
+        model.SaveCommand.Execute(null);
+        True(!model.Notice.Contains("video"), model.Notice);
+    }
+
+    private static void VideoAutoSaveFails()
+    {
+        var (model, video) = WithTestVideo();
+        video.Position = TimeSpan.FromSeconds(2);
+        video.Split();
+        model.Queue.Selected = video.Shot;
+        model.WriteReportCommand.Execute(null);
+        var bug = model.Bugs.Single();
+        FillReport(model, "Lỗi lưu video");
+        model.Selected = bug;
+        model.RunVideoWork = _ => Task.FromException<object?>(new IOException("hết chỗ trống trên ổ đĩa"));
+        model.SaveCommand.Execute(null);
+        True(model.Notice.StartsWith("Không lưu được video") && model.Notice.Contains("của BUG-001: hết chỗ trống trên ổ đĩa. Báo cáo chưa được lưu, vẫn còn nguyên trên máy"), model.Notice);
+        True(SharedIds().Length == 0 && model.Bugs.Count == 1 && model.ReportShots.Items.Single().HasVideoDraft, "không lưu báo cáo, video còn bản nháp");
+        True(!model.IsSaving && model.Selected == bug && model.SaveCommand.CanExecute(null), "mở lại mục đang sửa, lưu lại được");
+        model.RunVideoWork = work => Task.FromResult(work());
+        model.SaveCommand.Execute(null);
+        Equal(1, SharedIds().Length);
     }
 
     private static (byte B, byte G, byte R) Black => (0, 0, 0);
@@ -488,18 +532,27 @@ internal static partial class Program
         VideoRenderer.Render([new RenderPiece(source, TimeSpan.Zero, TimeSpan.FromSeconds(3))], output, notes: notes);
         using var reader = new Mp4Reader(output);
         var checks = new List<string>();
+        var fadeIn = new List<byte>();
+        var fadeOut = new List<byte>();
         var index = 0;
         while (reader.Read(out var time))
         {
             var masked = Near(PixelAt(reader.Pixels, 320, 180, 50, 130), Black);
-            var inRange = time >= TimeSpan.FromSeconds(1.05) && time < TimeSpan.FromSeconds(1.95);
+            var inRange = time >= TimeSpan.FromSeconds(1.32) && time < TimeSpan.FromSeconds(1.68);
             var outRange = time < TimeSpan.FromSeconds(0.95) || time >= TimeSpan.FromSeconds(2.05);
             if (inRange && !masked) checks.Add($"khung {index} ({time}) thiếu vùng che");
             if (outRange && masked) checks.Add($"khung {index} ({time}) thừa vùng che");
-            if (!Near(PixelAt(reader.Pixels, 320, 180, 200, 135), (0, 255, 255))) checks.Add($"khung {index} thiếu viền khung vàng");
+            // Khung hiện dần trong 0,5 giây đầu, mờ dần trong 0,5 giây cuối; vùng che thì không (đã kiểm ở trên: đủ từ đầu tới cuối)
+            var edge = PixelAt(reader.Pixels, 320, 180, 200, 135);
+            if (time >= TimeSpan.FromSeconds(0.55) && time < TimeSpan.FromSeconds(2.45) && !Near(edge, (0, 255, 255))) checks.Add($"khung {index} ({time}) thiếu viền khung vàng");
+            if (index == 0 && Near(edge, (0, 255, 255))) checks.Add("khung đầu đã đậm hẳn, chưa hiện dần");
+            if (time > TimeSpan.FromSeconds(0.04) && time < TimeSpan.FromSeconds(0.25)) fadeIn.Add(edge.G);
+            if (time > TimeSpan.FromSeconds(2.75) && time < TimeSpan.FromSeconds(2.96)) fadeOut.Add(edge.G);
             index++;
         }
         True(checks.Count == 0, string.Join("; ", checks.Take(3)));
+        True(fadeIn.Count > 0 && fadeIn.All(g => g is > 50 and < 235) && fadeOut.Count > 0 && fadeOut.All(g => g is > 50 and < 235),
+            $"khung nửa đậm lúc đang hiện dần, mờ dần: {string.Join(",", fadeIn)} / {string.Join(",", fadeOut)}");
         True(index >= 44, $"{index} khung");
     }
 
@@ -521,7 +574,8 @@ internal static partial class Program
         Equal((40.0, 40.0), (moved.Mark.X1, moved.Mark.Y1));
         // Đặt giờ bằng ô Từ, đến
         video.SelectedNoteId = note.Id;
-        Equal(("0:01", "Xoá chú thích"), (video.NoteFromText, video.DeleteLabel));
+        Equal("0:01", video.NoteFromText);
+        True(video.DeleteTip.StartsWith("Xoá chú thích"), video.DeleteTip);
         video.NoteFromText = "0:02";
         video.NoteToText = "3.5";
         Equal(("0:02", "0:03.5"), (video.NoteFromText, video.NoteToText));
@@ -570,7 +624,7 @@ internal static partial class Program
         True(video.SaveAsync().GetAwaiter().GetResult(), "phải lưu được");
         var gray = (VideoRenderer.Background.B, VideoRenderer.Background.G, VideoRenderer.Background.R);
         var masked = ReadAll(shot.VideoPath, 160, 135).Frames.Select(f => (f.Time, Masked: Near(f.Color, (0x8A, 0x91, 0x9B)) || Near(f.Color, (155, 145, 138)))).ToList();
-        True(masked.Where(f => f.Time > TimeSpan.FromSeconds(1.1) && f.Time < TimeSpan.FromSeconds(1.9)).All(f => f.Masked), "vùng che có trong video từ giây 1 tới giây 2");
+        True(masked.Where(f => f.Time > TimeSpan.FromSeconds(1.32) && f.Time < TimeSpan.FromSeconds(1.68)).All(f => f.Masked), "vùng che có trong video từ giây 1 tới giây 2 (hiện dần 0,3 giây ở hai đầu)");
         True(masked.Where(f => f.Time < TimeSpan.FromSeconds(0.9) || f.Time > TimeSpan.FromSeconds(2.1)).All(f => !f.Masked), "ngoài khoảng đó không che");
         model.Queue.Selected = null;
         model.Queue.Selected = shot;
@@ -601,10 +655,96 @@ internal static partial class Program
         video.SetNoteRange(note.Id, TimeSpan.Zero, TimeSpan.FromSeconds(2));
         True(video.SaveAsync().GetAwaiter().GetResult(), "phải lưu được");
         var center = ReadAll(shot.VideoPath, 160, 90).Frames;
-        True(Near(center[5].Color, (255, 0, 255)) && !Near(center[^1].Color, (255, 0, 255)), $"ảnh có trong video 2 giây đầu, sau đó không: {center[5].Color} {center[^1].Color}");
+        // Ảnh hiện dần trong 0,5 giây đầu (khung 0 chưa thấy), đậm hẳn ở giây 0,5–1,5
+        True(Near(center[10].Color, (255, 0, 255)) && !Near(center[0].Color, (255, 0, 255)) && !Near(center[^1].Color, (255, 0, 255)),
+            $"ảnh hiện dần, có trong video 2 giây đầu, sau đó không: {center[0].Color} {center[10].Color} {center[^1].Color}");
         var copy = ShotStore.Copy(shot, Path.Combine(_root, "copy-img"));
         True(File.Exists(VideoEditor.ImagePath(copy.VideoPath, note.Image)), "chép video kèm ảnh chèn");
         _ = model;
+    }
+
+    private static void VideoNotesPick()
+    {
+        var (_, video) = WithTestVideo();
+        video.Position = TimeSpan.FromSeconds(1);
+        video.OpenFrame();
+        Drag(video.FrameEditor, Tool.Rect, 20, 20, 120, 80);
+        var note = video.NoteBars.Single();
+        video.PickNone();
+        video.SelectedNoteId = note.Id;
+        True(video.FrameEditor.SelectedMarks.Length == 1 && video.FrameEditor.Tool == Tool.Pick, "chọn thanh chú thích thì chọn đúng hình đó trên khung hình");
+        video.Split();
+        True(video.SelectedIndex == 1 && video.SelectedNoteId is null && video.FrameEditor.SelectedMarks.Length == 0,
+            $"chọn đoạn thì bỏ chọn chú thích và hình: đoạn {video.SelectedIndex}, chú thích {video.SelectedNoteId}, hình {video.FrameEditor.SelectedMarks.Length}");
+        video.SelectedNoteId = note.Id;
+        True(video.SelectedIndex == -1 && video.FrameEditor.SelectedMarks.Length == 1, "chọn chú thích thì bỏ chọn đoạn");
+        // Bấm chỗ trống trên khung hình: bỏ chọn cả thanh
+        video.FrameEditor.Down(new System.Windows.Point(300, 170));
+        video.FrameEditor.Up(new System.Windows.Point(300, 170));
+        True(video.SelectedNoteId is null, "bấm chỗ trống trên khung hình thì bỏ chọn chú thích");
+        // Esc: bỏ chọn tất cả
+        video.SelectedIndex = 0;
+        video.PickNone();
+        True(video.SelectedNoteId is null && video.SelectedIndex == -1 && video.FrameEditor.SelectedMarks.Length == 0, "Esc bỏ chọn tất cả");
+        // Chèn ảnh xong: chuyển sang Chọn, ảnh đang được chọn để sửa ngay
+        var file = Path.Combine(_root, "chen-chon.png");
+        var pixels = Enumerable.Repeat(new byte[] { 0, 255, 0, 255 }, 20 * 20).SelectMany(p => p).ToArray();
+        using (var stream = File.Create(file))
+        {
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(20, 20, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, pixels, 80)));
+            encoder.Save(stream);
+        }
+        video.FrameEditor.Tool = Tool.Arrow;
+        video.AddImage(file);
+        True(video.FrameEditor.Tool == Tool.Pick && video.FrameEditor.SelectedMarks.Length == 1 && video.SelectedNote?.Label == "Ảnh",
+            $"chèn ảnh xong chuyển sang Chọn, ảnh đang chọn: công cụ {video.FrameEditor.Tool}, {video.FrameEditor.SelectedMarks.Length} hình, {video.SelectedNote?.Label}");
+        File.Delete(file);
+        video.CloseFrame();
+    }
+
+    private static void VideoNotesFade()
+    {
+        static TimeSpan S(double s) => TimeSpan.FromSeconds(s);
+        var box = new VideoNote("k", new Mark(MarkKind.Rect, 0, 0, 10, 10), S(2), S(6), FadeSeconds: 0.5);
+        Equal("0,0,0.5,1,0.5,0", string.Join(",", new[] { 1.9, 2, 2.25, 4, 5.75, 6 }.Select(t => Math.Round(box.OpacityAt(S(t)), 2).ToString(System.Globalization.CultureInfo.InvariantCulture))));
+        // Ngắn hơn 1 giây: mỗi đầu nửa khoảng hiện
+        var shortNote = box with { Start = S(2), End = S(2.6) };
+        Equal(1.0, Math.Round(shortNote.OpacityAt(S(2.3)), 2));
+        Equal(0.5, Math.Round(shortNote.OpacityAt(S(2.15)), 2));
+        // Vùng che (tô màu và điểm ảnh) không hiện dần
+        var mask = new VideoNote("c", new Mark(MarkKind.Mask, 0, 0, 10, 10, IsPixel: true), S(2), S(6));
+        True(mask.OpacityAt(S(2)) == 0 && mask.OpacityAt(S(4)) == 1 && Math.Abs(mask.OpacityAt(S(2.15)) - 0.5) < 0.01, "vùng che cũng hiện dần, mờ dần");
+        Equal(0.5, Math.Round(new VideoNote("a", new Mark(MarkKind.Rect, 0, 0, 10, 10), S(0), S(4), "img1").OpacityAt(S(0.15)), 2));
+        // Mặc định 0,3 giây; phần sửa cũ (chưa có FadeSeconds) đọc ra cũng 0,3 giây
+        Equal(0.3, new VideoNote("m", new Mark(MarkKind.Rect, 0, 0, 10, 10), S(2), S(6)).FadeSeconds);
+        var oldJson = Path.Combine(_root, "old-edit.json");
+        JsonFile.Write(oldJson, new VideoEdit([new VideoPiece("", S(0), S(4), "")], null, [new VideoNote("x", new Mark(MarkKind.Rect, 0, 0, 10, 10), S(1), S(3), FadeSeconds: 0.1)]));
+        var text = File.ReadAllText(oldJson);
+        var stripped = System.Text.RegularExpressions.Regex.Replace(text, @",?\s*""FadeSeconds""\s*:\s*[0-9.]+", "");
+        True(text != stripped && !stripped.Contains("FadeSeconds"), "bỏ được FadeSeconds khỏi bản cũ giả");
+        File.WriteAllText(oldJson, stripped);
+        var old = JsonFile.Read<VideoEdit>(oldJson)!;
+        Equal(0.3, old.AllNotes.Single().FadeSeconds);
+        // Ô Hiệu ứng: đổi thời gian của chú thích đang chọn, có Hoàn tác; vùng che thì ẩn ô
+        var (_, video) = WithTestVideo();
+        video.Position = S(1);
+        video.OpenFrame();
+        Drag(video.FrameEditor, Tool.Rect, 20, 20, 120, 80);
+        var id = video.Edit.AllNotes.Single().Id;
+        video.SelectedNoteId = id;
+        True(video.NoteFadeText == "0,3 giây" && string.Join("|", VideoEditViewModel.FadeTexts) == "0,1 giây|0,3 giây|0,5 giây", $"ô Hiệu ứng: {video.NoteFadeText}, {string.Join("|", VideoEditViewModel.FadeTexts)}");
+        video.NoteFadeText = "0,5 giây";
+        True(video.Edit.AllNotes.Single().FadeSeconds == 0.5 && video.NoteFadeText == "0,5 giây", "chọn 0,5 giây");
+        Drag(video.FrameEditor, Tool.Pick, 20, 50, 40, 70);
+        Equal(0.5, video.Edit.AllNotes.Single(n => n.Id == id).FadeSeconds);
+        video.Undo();
+        video.Undo();
+        Equal(0.3, video.Edit.AllNotes.Single().FadeSeconds);
+        Drag(video.FrameEditor, Tool.Mask, 150, 20, 250, 60);
+        video.SelectedNoteId = video.Edit.AllNotes.Single(n => n.Lane == NoteLane.Mask).Id;
+        Equal("0,3 giây", video.NoteFadeText);
+        video.CloseFrame();
     }
 
     private static void VideoNotesParseTime()

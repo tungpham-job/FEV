@@ -3,50 +3,36 @@ namespace Fev.PdfUtility.Models;
 public enum DateStyle { Dot, Slash, Japanese }
 
 /// <summary>
-/// Dải che nội dung cũ ở mép trên hoặc mép dưới, chia 3 phần trái / giữa / phải.
-/// <see cref="Color"/> dạng #RRGGBB, mặc định trắng; hút màu nền trang để dải che không lộ trên trang có màu.
-/// </summary>
-public sealed record MaskBand(bool On, double HeightMm, bool Left, bool Center, bool Right, string Color = MaskBand.White)
-{
-    public const string White = "#FFFFFF";
-
-    /// <summary>Màu dạng (đỏ, xanh lá, xanh dương); mã sai thì là trắng.</summary>
-    public (byte R, byte G, byte B) Rgb =>
-        Color.Length == 7 && Color[0] == '#' && int.TryParse(Color[1..], System.Globalization.NumberStyles.HexNumber, null, out var v)
-            ? ((byte)(v >> 16), (byte)(v >> 8), (byte)v)
-            : ((byte)255, (byte)255, (byte)255);
-
-    public bool Part(int third) => third switch { 0 => Left, 1 => Center, _ => Right };
-}
-
-/// <summary>
 /// Header / Footer cho cả tài liệu. 6 ô: 0-2 là trên trái / giữa / phải, 3-5 là dưới trái / giữa / phải.
 /// Trong ô có thể dùng mã {P} số trang, {N} tổng số trang, {D} ngày, {F} tên file nguồn.
+/// SkipHeader / SkipFooter: vị trí trang (từ 1, tăng dần) không in và không đếm header / footer. Hai bên bỏ trang và đếm số riêng nhau.
+/// Che số trang cũ là chức năng riêng (<see cref="PageMask"/>), không nằm ở đây.
 /// </summary>
 public sealed record HeaderFooter(
     bool Enabled,
     string[] Slots,
     double FontSize,
     int StartNumber,
-    bool SkipFirst,
+    int[] SkipHeader,
+    int[] SkipFooter,
     DateStyle DateStyle,
     DateTime Date,
-    MaskBand MaskTop,
-    MaskBand MaskBottom)
+    PageMargins Margins)
 {
     /// <summary>Font chính, đủ chữ tiếng Việt. Chữ Nhật dùng font sau trong <see cref="Services.TextRuns.Families"/>.</summary>
     public const string FontFamily = "Segoe UI";
 
-    /// <summary>Khoảng cách chữ tới mép giấy.</summary>
-    public const double MarginMm = 8;
+    public static readonly string[] SlotNames = ["Header trái", "Header giữa", "Header phải", "Footer trái", "Footer giữa", "Footer phải"];
 
-    public static readonly string[] SlotNames = ["Trên trái", "Trên giữa", "Trên phải", "Dưới trái", "Dưới giữa", "Dưới phải"];
+    public static HeaderFooter Default => new(false, ["", "", "", "", "{P} / {N}", ""], 12, 1, [], [], DateStyle.Dot, DateTime.Today, PageMargins.Default);
 
-    public static HeaderFooter Default => new(false, ["", "", "", "", "{P} / {N}", ""], 12, 1, false, DateStyle.Dot, DateTime.Today,
-        new MaskBand(false, 12, true, true, true), new MaskBand(false, 12, false, false, true));
+    /// <summary>Trang thứ <paramref name="index"/> (từ 0) có header hoặc footer không.</summary>
+    public bool AppliesTo(int index) => Enabled && !(Skips(false, index) && Skips(true, index));
 
-    /// <summary>Trang thứ <paramref name="index"/> (từ 0) có header/footer không. Trang bìa bỏ qua thì không in và không đếm.</summary>
-    public bool AppliesTo(int index) => Enabled && !(SkipFirst && index == 0);
+    /// <summary>Trang thứ <paramref name="index"/> (từ 0) có bị bỏ header (hoặc <paramref name="footer"/>) không.</summary>
+    public bool Skips(bool footer, int index) => Array.BinarySearch(SkipOf(footer), index + 1) >= 0;
+
+    private int[] SkipOf(bool footer) => footer ? SkipFooter : SkipHeader;
 
     public string DateText => DateStyle switch
     {
@@ -55,18 +41,44 @@ public sealed record HeaderFooter(
         _ => Date.ToString("yyyy.MM.dd"),
     };
 
-    /// <summary>Chữ của 6 ô cho trang thứ <paramref name="index"/> trong <paramref name="count"/> trang.</summary>
+    /// <summary>Chữ của 6 ô cho trang thứ <paramref name="index"/> trong <paramref name="count"/> trang. Hàng bị bỏ ở trang này thì để trống.</summary>
     public string[] TextsFor(int index, int count, string fileName)
     {
-        var number = index + (SkipFirst ? 0 : 1) + StartNumber - 1;
-        var total = count - (SkipFirst ? 1 : 0) + StartNumber - 1;
-        return Slots.Select(slot => slot
-            .Replace("{P}", number.ToString())
-            .Replace("{N}", total.ToString())
-            .Replace("{D}", DateText)
-            .Replace("{F}", fileName)).ToArray();
+        return [.. Row(false), .. Row(true)];
+
+        IEnumerable<string> Row(bool footer)
+        {
+            var slots = Slots.Skip(footer ? 3 : 0).Take(3);
+            if (Skips(footer, index)) return slots.Select(_ => "");
+            var skip = SkipOf(footer);
+            var number = index + StartNumber - skip.Count(p => p <= index);
+            var total = count + StartNumber - 1 - skip.Count(p => p <= count);
+            return slots.Select(slot => slot
+                .Replace("{P}", number.ToString())
+                .Replace("{N}", total.ToString())
+                .Replace("{D}", DateText)
+                .Replace("{F}", fileName));
+        }
     }
 }
 
-/// <summary>Những gì vẽ thêm lên một trang: chữ 6 ô và dải che. <see cref="ShowMask"/> viền đỏ dải che, chỉ dùng khi xem trước.</summary>
-public sealed record PageOverlay(string[] Texts, double FontSize, MaskBand Top, MaskBand Bottom, bool ShowMask = false);
+/// <summary>Chữ 6 ô của header/footer vẽ thêm lên một trang.</summary>
+public sealed record PageOverlay(string[] Texts, double FontSize, PageMargins Margins);
+
+/// <summary>Khoảng cách (mm) từ mép giấy tới chữ header/footer, tính trên trang kết quả.</summary>
+public sealed record PageMargins(double Top, double Bottom, double Left, double Right)
+{
+    public const double Max = 50;
+
+    /// <summary>Cạnh trái rộng hơn để chừa chỗ đóng gáy, bấm lỗ.</summary>
+    public static readonly PageMargins Default = new(8, 8, 20, 8);
+
+    /// <summary>Số mm gõ trong ô (nhận dấu phẩy thập phân và chữ số toàn góc), hoặc null khi sai hoặc ngoài 0–<see cref="Max"/>.</summary>
+    public static double? Parse(string text)
+    {
+        text = text.Normalize(System.Text.NormalizationForm.FormKC).Trim().Replace(',', '.');
+        return double.TryParse(text, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var mm) && mm <= Max ? mm : null;
+    }
+
+    public static string Format(double mm) => mm.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}

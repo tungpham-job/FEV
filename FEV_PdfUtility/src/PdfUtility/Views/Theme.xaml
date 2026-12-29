@@ -23,6 +23,7 @@
     <SolidColorBrush x:Key="AccentHover" Color="#183F73"/>
     <SolidColorBrush x:Key="AccentSoft" Color="#E3EBF6"/>
     <SolidColorBrush x:Key="Danger" Color="#B3261E"/>
+    <SolidColorBrush x:Key="Unsaved" Color="#E07B00"/>
     <SolidColorBrush x:Key="Desk" Color="#4A4D52"/>
     <SolidColorBrush x:Key="DeskDark" Color="#3E4146"/>
     <SolidColorBrush x:Key="DeskText" Color="#E6E9ED"/>
@@ -46,6 +47,7 @@
     <Geometry x:Key="IconCrop">M7,2 v15 h15 M2,7 h15 v15</Geometry>
     <Geometry x:Key="IconPaper">M3,3 h12 v16 H3 Z M15,9 h6 v12 H9 v-2</Geometry>
     <Geometry x:Key="IconHeader">M4,2 h16 v20 H4 Z M4,6 h16 M4,18 h16 M9,20 h6</Geometry>
+    <Geometry x:Key="IconMask">M4,2 h16 v20 H4 Z M8,14 h9 v5 H8 Z M8,17 l3,-3 M10,19 l5,-5 M14,19 l3,-3 M8,6 h8 M8,10 h5</Geometry>
     <Geometry x:Key="IconGrid">M3,3 h7 v7 H3 Z M14,3 h7 v7 h-7 Z M3,14 h7 v7 H3 Z M14,14 h7 v7 h-7 Z</Geometry>
     <Geometry x:Key="IconStrip">M3,3 h5 v5 H3 Z M3,10 h5 v5 H3 Z M3,17 h5 v4 H3 Z M11,3 h10 v18 H11 Z</Geometry>
     <Geometry x:Key="IconDrop">M14,5 l5,5 M16.5,7.5 l-9,9 H4.5 v-3 l9,-9 M15,6 l2,-2 a1.8,1.8 0 0 1 3,3 l-2,2</Geometry>
@@ -96,16 +98,24 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                        <StackPanel VerticalAlignment="Center">
-                            <Path Style="{StaticResource Icon}" Data="{TemplateBinding v:Glyph.Data}" HorizontalAlignment="Center"/>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
-                                <ContentPresenter/>
-                                <Path x:Name="Arrow" Data="M0,0 l3.5,3.5 l3.5,-3.5" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" Margin="5,1,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <StackPanel VerticalAlignment="Center">
+                                <Path Style="{StaticResource Icon}" Data="{TemplateBinding v:Glyph.Data}" HorizontalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
+                                    <ContentPresenter/>
+                                    <Path x:Name="Arrow" Data="M0,0 l3.5,3.5 l3.5,-3.5" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" Margin="5,1,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                </StackPanel>
                             </StackPanel>
-                        </StackPanel>
-                    </Border>
+                        </Border>
+                        <!-- Chấm báo, nằm ở góc trên-phải của biểu tượng -->
+                        <Ellipse x:Name="Badge" Width="10" Height="10" Fill="{StaticResource Unsaved}" Stroke="White" StrokeThickness="2"
+                                 HorizontalAlignment="Center" VerticalAlignment="Top" Margin="22,4,0,0" Visibility="Collapsed" IsHitTestVisible="False"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="v:Glyph.Badge" Value="True">
+                            <Setter TargetName="Badge" Property="Visibility" Value="Visible"/>
+                        </Trigger>
                         <Trigger Property="v:Glyph.Menu" Value="True">
                             <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>
                         </Trigger>
@@ -123,6 +133,14 @@
                 <Setter Property="Background" Value="Transparent"/>
             </Trigger>
         </Style.Triggers>
+    </Style>
+
+    <!-- Tên nhóm nút dưới thanh công cụ -->
+    <Style x:Key="ToolGroupLabel" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{StaticResource OffText}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="0,1,0,0"/>
     </Style>
 
     <Style x:Key="ToolSeparator" TargetType="Border">
@@ -315,6 +333,7 @@
     </Style>
 
     <!-- Ô nhập chữ -->
+    <!-- Tag: chữ gợi ý mờ khi ô trống -->
     <Style x:Key="Field" TargetType="TextBox">
         <Setter Property="Foreground" Value="{StaticResource Ink}"/>
         <Setter Property="Background" Value="White"/>
@@ -329,9 +348,13 @@
                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6">
                             <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Focusable="False"/>
                         </Border>
+                        <TextBlock x:Name="Hint" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource OffText}" Margin="12,0,4,0" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed"/>
                         <Border x:Name="Ring" BorderBrush="{StaticResource Accent}" BorderThickness="2" CornerRadius="6" Visibility="Collapsed" IsHitTestVisible="False"/>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter TargetName="Hint" Property="Visibility" Value="Visible"/>
+                        </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
                         </Trigger>
@@ -408,13 +431,13 @@
                 <ControlTemplate TargetType="ComboBox">
                     <Grid>
                         <Border x:Name="Box" Background="White" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="6"/>
-                        <TextBox x:Name="PART_EditableTextBox" Template="{StaticResource BareText}" Foreground="{TemplateBinding Foreground}" Padding="5,0" Margin="1,1,26,1"/>
-                        <ToggleButton HorizontalAlignment="Right" Width="26" Focusable="False" ClickMode="Press" Cursor="Hand"
+                        <TextBox x:Name="PART_EditableTextBox" Template="{StaticResource BareText}" Foreground="{TemplateBinding Foreground}" Padding="5,0" Margin="1,1,26,1" IsReadOnly="{TemplateBinding IsReadOnly}"/>
+                        <ToggleButton x:Name="Opener" HorizontalAlignment="Right" Width="26" Focusable="False" ClickMode="Press" Cursor="Hand"
                                       IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
                                     <Border Background="Transparent">
-                                        <Path Data="M0,0 l4,4 l4,-4" Stroke="{StaticResource Ink}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Path Data="M0,0 l4,4 l4,-4" Stroke="{StaticResource Ink}" StrokeThickness="1.5" HorizontalAlignment="Right" Margin="0,0,9,0" VerticalAlignment="Center"/>
                                     </Border>
                                 </ControlTemplate>
                             </ToggleButton.Template>
@@ -430,6 +453,11 @@
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <!-- Chỉ chọn, không gõ: bấm chỗ nào cũng mở danh sách -->
+                        <Trigger Property="IsReadOnly" Value="True">
+                            <Setter TargetName="Opener" Property="HorizontalAlignment" Value="Stretch"/>
+                            <Setter TargetName="Opener" Property="Width" Value="Auto"/>
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Box" Property="BorderBrush" Value="#8F98A4"/>
                         </Trigger>

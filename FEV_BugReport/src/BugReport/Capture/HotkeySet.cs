@@ -48,6 +48,9 @@ public sealed class HotkeySet : IDisposable
         return problems.Count == 0 ? null : string.Join(". ", problems);
     }
 
+    /// <summary>Phím của chế độ này đã đăng ký được với Windows (bấm được) trong lần <see cref="Register"/> gần nhất.</summary>
+    public bool IsActive(CaptureMode mode) => _registered.Contains((int)mode);
+
     public void Clear()
     {
         foreach (var id in _registered) UnregisterHotKey(_source.Handle, id);

@@ -134,15 +134,16 @@ public static class VideoRenderer
                         }
                         // Hết khung nguồn thì dừng ở cuối khung cuối, không kéo dài hình đứng yên
                         if (!more && next >= last.Ticks + frameTicks) break;
-                        var shown = notes.Count == 0 ? [] : notes.Where(n => n.IsShownAt(TimeSpan.FromTicks(written * TimeSpan.TicksPerSecond / FramesPerSecond))).ToList();
+                        var at = TimeSpan.FromTicks(written * TimeSpan.TicksPerSecond / FramesPerSecond);
+                        var shown = notes.Count == 0 ? [] : notes.Where(n => n.IsShownAt(at)).ToList();
                         if (shown.Count == 0) Emit(writer, handle, canvas, ref written, frameTicks, ref first, width, height);
                         else
                         {
-                            // Nhóm chú thích đổi thì mới vẽ lại lớp phủ
-                            var key = string.Join("|", shown.Select(n => n.Id));
+                            // Nhóm chú thích hay độ đậm (lúc hiện dần, mờ dần) đổi thì mới vẽ lại lớp phủ
+                            var key = NoteOverlay.KeyAt(shown, at);
                             if (key != layerKey || layer is null)
                             {
-                                layer = NoteOverlay.Build(shown, width, height, Image);
+                                layer = NoteOverlay.Build(shown, width, height, Image, at);
                                 layerKey = key;
                             }
                             Buffer.BlockCopy(canvas, 0, marked, 0, canvas.Length);

@@ -39,7 +39,7 @@ internal static partial class Program
         ("Khung cắt: chỉnh góc, cạnh, dời, huỷ, cắt cả ảnh là bỏ cắt", CropFrame),
         ("Đổi lớp: lên, xuống, trên cùng, dưới cùng; số không đổi; vùng che an toàn", LayerOrder),
         ("Ảnh bản cũ: vùng che đưa xuống đáy, vẽ y như cũ", OldLayers),
-        ("Lưu ảnh JPG (hỏi nơi lưu) và sao chép ảnh, đã cắt và che", SaveAndCopyImage),
+        ("Xuất ảnh JPG (hỏi nơi lưu) và sao chép ảnh, đã cắt và che", SaveAndCopyImage),
     ];
 
     private static void NewDraft(MainViewModel model)
@@ -869,7 +869,7 @@ internal static partial class Program
         queue.SaveImageCommand.Execute(null);
         Equal("Cột_ đơn_giá__20261228_140509.jpg", asked);
         Equal("Cột_ đơn_giá__20261228_140509.jpg", Path.GetFileName(Directory.GetFiles(desktop).Single()));
-        Equal("Đã lưu ảnh: Cột_ đơn_giá__20261228_140509.jpg", model.Notice);
+        Equal("Đã xuất ảnh: Cột_ đơn_giá__20261228_140509.jpg", model.Notice);
         True(queue.Selected.State.Marks.Any(m => m.Text == "chưa chốt"), "chữ đang gõ được chốt trước khi lưu");
         var jpg = BitmapFrame.Create(new Uri(Directory.GetFiles(desktop).Single()), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         Equal((100, 60), (jpg.PixelWidth, jpg.PixelHeight));
@@ -903,7 +903,7 @@ internal static partial class Program
         Equal("Ảnh 2_20261228_140509.jpg", Fev.BugReport.Services.ShotExport.FileName(queue.Selected!.Name, queue.Clock()));
         queue.AskSavePath = name => Path.Combine(_root, "không có", "desktop", name);
         queue.SaveImageCommand.Execute(null);
-        True(model.Notice.StartsWith("Không lưu được ảnh:"), "báo khi không lưu được");
+        True(model.Notice.StartsWith("Không xuất được ảnh:"), "báo khi không xuất được");
         Equal("Ảnh_20261228_140509.jpg", Fev.BugReport.Services.ShotExport.FileName(" .. ", queue.Clock()));
     }
 }

@@ -1,0 +1,246 @@
+<Window x:Class="Fev.BugReport.Views.ReportViewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:Fev.BugReport.Views"
+        xmlns:e="clr-namespace:Fev.BugReport.Editing"
+        Width="1240" Height="820" MinWidth="900" MinHeight="600"
+        WindowStartupLocation="CenterOwner" Background="#EFF1F4" FontFamily="Segoe UI, Yu Gothic UI" FontSize="14"
+        Foreground="{StaticResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Show"/>
+        <!-- Ô chỉ đọc: chọn, chép được chữ nhưng không sửa -->
+        <Style x:Key="ReadOnlyBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="IsReadOnlyCaretVisible" Value="False"/>
+            <Setter Property="Background" Value="#F7F8FA"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+        </Style>
+        <Style x:Key="Head" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+        </Style>
+        <!-- Nhãn mã BUG đỏ, SUG xanh lá -->
+        <DataTemplate x:Key="CodeChip">
+            <Border x:Name="Chip" CornerRadius="4" Padding="5,0" Background="#FCE8E6" HorizontalAlignment="Left" VerticalAlignment="Top">
+                <TextBlock x:Name="Text" Text="{Binding Code}" FontSize="11" FontWeight="Bold" Foreground="#B3261E"/>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Kind}" Value="Suggestion">
+                    <Setter TargetName="Chip" Property="Background" Value="#E3F1E8"/>
+                    <Setter TargetName="Text" Property="Foreground" Value="#1B6B42"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+    <DockPanel>
+        <!-- Thông tin báo cáo -->
+        <Border DockPanel.Dock="Top" Background="White" Padding="18,12" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+            <WrapPanel>
+                <WrapPanel.Resources>
+                    <Style TargetType="StackPanel"><Setter Property="Margin" Value="0,0,26,4"/><Setter Property="MinWidth" Value="100"/></Style>
+                </WrapPanel.Resources>
+                <StackPanel MinWidth="260" MaxWidth="460">
+                    <TextBlock Text="Tiêu đề báo cáo" Style="{StaticResource Head}"/>
+                    <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"/>
+                </StackPanel>
+                <StackPanel ToolTip="{Binding PriorityDetail}">
+                    <TextBlock Text="Ưu tiên" Style="{StaticResource Head}"/>
+                    <Border x:Name="Chip" CornerRadius="10" Padding="9,1" HorizontalAlignment="Left" Margin="0,3,0,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#EDEFF2"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Priority}" Value="Cao"><Setter Property="Background" Value="#FCE8E6"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Priority}" Value="Trung bình"><Setter Property="Background" Value="#FFF3C4"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Priority}" Value="Thấp"><Setter Property="Background" Value="#E3F1E8"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Priority}" FontSize="12" FontWeight="Bold">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Priority}" Value="Cao"><Setter Property="Foreground" Value="#B3261E"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding Priority}" Value="Trung bình"><Setter Property="Foreground" Value="#7A5A00"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding Priority}" Value="Thấp"><Setter Property="Foreground" Value="#1B6B42"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Border>
+                </StackPanel>
+                <StackPanel><TextBlock Text="Tên công cụ" Style="{StaticResource Head}"/><TextBlock Text="{Binding ToolName}" TextWrapping="Wrap" MaxWidth="220"/></StackPanel>
+                <StackPanel><TextBlock Text="Mã công cụ" Style="{StaticResource Head}"/><TextBlock Text="{Binding ToolCode}"/></StackPanel>
+                <StackPanel><TextBlock Text="Bộ phận" Style="{StaticResource Head}"/><TextBlock Text="{Binding Department}"/></StackPanel>
+                <StackPanel><TextBlock Text="Người đề xuất" Style="{StaticResource Head}"/><TextBlock Text="{Binding Proposer}"/></StackPanel>
+                <StackPanel><TextBlock Text="Ngày giờ gửi" Style="{StaticResource Head}"/><TextBlock Text="{Binding SavedAt}"/></StackPanel>
+            </WrapPanel>
+        </Border>
+        <!-- Nút dưới cùng -->
+        <Border DockPanel.Dock="Bottom" Background="White" Padding="16,10" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Click="Export" AutomationProperties.Name="Xuất Excel" ToolTip="Xuất báo cáo này ra file Excel, hỏi nơi lưu (mặc định Desktop)">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconTable}" Stroke="{StaticResource ExcelGreen}"/>
+                            <TextBlock Text="Xuất Excel" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Content="Sửa" Click="Edit" v:Glyph.Data="{StaticResource IconEdit}" Margin="8,0,0,0"
+                            ToolTip="Đóng cửa sổ này và mở báo cáo ở tab Báo cáo đang sửa để sửa tiếp"/>
+                    <Button Content="Đóng" Click="CloseWindow" Style="{StaticResource Primary}" MinWidth="90" Margin="8,0,0,0"/>
+                </StackPanel>
+                <Button Content="Làm mới" Click="Refresh" v:Glyph.Data="{StaticResource IconRefresh}" Margin="0,0,12,0"
+                        ToolTip="Đọc lại báo cáo từ thư mục dùng chung (khi máy khác vừa lưu đè)"/>
+                <TextBlock Text="{Binding Note}" Style="{StaticResource Note}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Note}"/>
+            </DockPanel>
+        </Border>
+        <Border Background="White" CornerRadius="8" Margin="12">
+            <DockPanel>
+                <!-- Danh sách mục -->
+                <Border DockPanel.Dock="Left" Width="280" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+                    <ListBox x:Name="ItemList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" BorderThickness="0" Padding="8"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Các mục của báo cáo">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Margin" Value="0,0,0,4"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Box" Padding="8" CornerRadius="8" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Background" Value="{StaticResource Hover}"/></Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Box" Property="Background" Value="#E9EFF8"/>
+                                                    <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Left" Width="72" Height="44" Background="{StaticResource Stage}" CornerRadius="4" Margin="0,0,10,0" ClipToBounds="True">
+                                        <e:ShotPicture Image="{Binding Cover.Thumbnail, IsAsync=True}" State="{Binding Cover.State}"/>
+                                    </Border>
+                                    <StackPanel>
+                                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CodeChip}"/>
+                                        <TextBlock Text="{Binding Title}" FontSize="13" TextWrapping="Wrap" MaxHeight="38" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+                <!-- Mục đang xem -->
+                <Grid Margin="16,12" DataContext="{Binding}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*" MinHeight="220"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <Run Text="{Binding SelectedItem.KindText, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding SelectedItem.Status, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding SelectedItem.Severity, Mode=OneWay}"/>
+                        </TextBlock>
+                        <ContentPresenter Content="{Binding SelectedItem}" ContentTemplate="{StaticResource CodeChip}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding SelectedItem.Title}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <!-- Ảnh kèm các hình đã vẽ, hoặc video chỉ để xem (Phát, Tạm dừng) -->
+                    <Border Grid.Row="1" Background="{StaticResource Stage}" CornerRadius="8" Padding="8" Visibility="{Binding ShowsImage, Converter={StaticResource Show}}">
+                        <Grid>
+                            <e:ShotPicture x:Name="Picture" Image="{Binding Image}" State="{Binding SelectedShot.State}"/>
+                            <Button Click="FullScreenImage" HorizontalAlignment="Right" VerticalAlignment="Top" Width="36" Height="34" Padding="0" Margin="0"
+                                    v:Glyph.Data="{StaticResource IconScreen}" ToolTip="Xem toàn màn hình (Esc để thoát)" AutomationProperties.Name="Xem toàn màn hình"/>
+                        </Grid>
+                    </Border>
+                    <v:VideoPlayer x:Name="Player" Grid.Row="1" ShowsNote="False" Shot="{Binding SelectedShot}" FullScreenRequested="FullScreenVideo" Visibility="{Binding ShowsVideo, Converter={StaticResource Show}}"/>
+                    <TextBlock Grid.Row="1" Text="Mục này không có ảnh hay video" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Note}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedShot}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <!-- Mục có nhiều ảnh, video: chọn ở đây -->
+                    <ListBox Grid.Row="2" ItemsSource="{Binding SelectedItem.Shots}" SelectedItem="{Binding SelectedShot}" Margin="0,8,0,0" BorderThickness="0"
+                             Visibility="{Binding HasManyShots, Converter={StaticResource Show}}" ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Ảnh, video của mục">
+                        <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Margin" Value="0,0,6,0"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="ToolTip" Value="{Binding Name}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Box" BorderThickness="2" BorderBrush="Transparent" CornerRadius="6" Padding="1">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsSelected" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Width="96" Height="56">
+                                    <Border Background="{StaticResource Stage}" CornerRadius="4" ClipToBounds="True">
+                                        <e:ShotPicture Image="{Binding Thumbnail, IsAsync=True}" State="{Binding State}"/>
+                                    </Border>
+                                    <Border Background="#CC20242B" CornerRadius="3" Padding="4,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="3"
+                                            Visibility="{Binding IsVideo, Converter={StaticResource Show}}">
+                                        <TextBlock Text="{Binding VideoLength}" Foreground="White" FontSize="11"/>
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <!-- Nội dung mục, chỉ đọc -->
+                    <Grid Grid.Row="3" Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.ColumnSpan="5" Text="Nội dung báo cáo" Style="{StaticResource Head}"/>
+                        <TextBox Grid.Row="1" Grid.ColumnSpan="5" Text="{Binding SelectedItem.Bug.Title, Mode=OneWay}" Style="{StaticResource ReadOnlyBox}" MinHeight="36" Margin="0,3,0,8"
+                                 AutomationProperties.Name="Nội dung báo cáo"/>
+                        <TextBlock Grid.Row="2" Text="Bước tái hiện" Style="{StaticResource Head}"/>
+                        <TextBlock Grid.Row="2" Grid.Column="2" Text="Kết quả thực tế" Style="{StaticResource Head}"/>
+                        <TextBlock Grid.Row="2" Grid.Column="4" Text="Kết quả mong đợi" Style="{StaticResource Head}"/>
+                        <TextBox Grid.Row="3" Text="{Binding SelectedItem.Bug.Steps, Mode=OneWay}" Style="{StaticResource ReadOnlyBox}" Height="110" Margin="0,3,0,0" AutomationProperties.Name="Bước tái hiện"/>
+                        <TextBox Grid.Row="3" Grid.Column="2" Text="{Binding SelectedItem.Bug.Actual, Mode=OneWay}" Style="{StaticResource ReadOnlyBox}" Height="110" Margin="0,3,0,0" AutomationProperties.Name="Kết quả thực tế"/>
+                        <TextBox Grid.Row="3" Grid.Column="4" Text="{Binding SelectedItem.Bug.Expected, Mode=OneWay}" Style="{StaticResource ReadOnlyBox}" Height="110" Margin="0,3,0,0" AutomationProperties.Name="Kết quả mong đợi"/>
+                    </Grid>
+                </Grid>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</Window>

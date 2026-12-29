@@ -11,6 +11,9 @@ namespace Fev.BugReport.Views;
 /// <summary>Vùng sửa ảnh: chuyển chuột và phím thành lệnh cho ShotEditorModel, rồi đặt khung chọn, nút ✕ và ô chữ lên ảnh.</summary>
 public partial class ShotStage : UserControl
 {
+    /// <summary>Bề rộng cột chừa sẵn cho thanh Màu, Nét bên trái ảnh (cột đầu trong ShotStage.xaml).</summary>
+    public const double BarWidth = 86;
+
     private ShotEditorModel? _model;
     private bool _typing;
 
@@ -78,6 +81,14 @@ public partial class ShotStage : UserControl
     }
 
     private void TakeFocus() => Focus();
+
+    /// <summary>Phím Delete khi khung ảnh không giữ tiêu điểm: có hình đang chọn thì hỏi lại rồi xoá.</summary>
+    public bool TryDelete()
+    {
+        if (_model is null || _model.Typing is not null || !_model.CanDeleteMark) return false;
+        AskDelete();
+        return true;
+    }
 
     /// <summary>Hỏi lại rồi mới xoá, vì có thể đang chọn nhiều hình.</summary>
     private void AskDelete()

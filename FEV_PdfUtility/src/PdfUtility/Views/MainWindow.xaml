@@ -14,47 +14,69 @@
         </Grid.RowDefinitions>
 
         <!-- Thanh công cụ -->
-        <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="8,5">
+        <Border x:Name="ToolBarBox" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="8,4">
             <DockPanel LastChildFill="False">
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                    <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconOpen}" Content="Mở" Click="OnOpen" ToolTip="Mở file PDF (Ctrl+O) — hoặc kéo thả file vào cửa sổ"/>
-                    <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconSave}" Content="Lưu" Click="OnSave" IsEnabled="{Binding HasPages}" ToolTip="Lưu thành file mới (Ctrl+S)"/>
-                    <Border Style="{StaticResource ToolSeparator}"/>
-                    <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconUndo}" Content="Hoàn tác" Click="OnUndo" IsEnabled="{Binding CanUndo}" ToolTip="Hoàn tác (Ctrl+Z)"/>
-                    <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconRedo}" Content="Làm lại" Click="OnRedo" IsEnabled="{Binding CanRedo}" ToolTip="Làm lại (Ctrl+Y)"/>
-                    <Border Style="{StaticResource ToolSeparator}"/>
-                    <Button x:Name="InsertButton" Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconInsert}" Content="Chèn" v:Glyph.Menu="True" Click="OnInsertMenu" ToolTip="Chèn file PDF / trang trắng"/>
-                    <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconBin}" Content="Xoá" Click="OnRemove" IsEnabled="{Binding HasSelection}" ToolTip="Xoá trang đang chọn (Del)"/>
-                    <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconExport}" Content="Xuất" Click="OnExtract" IsEnabled="{Binding HasSelection}" ToolTip="Xuất trang đang chọn ra 1 file PDF mới"/>
-                    <Border Style="{StaticResource ToolSeparator}"/>
-                    <Button x:Name="SelectButton" Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconSelectAll}" Content="Chọn" v:Glyph.Menu="True" Click="OnSelectMenu" IsEnabled="{Binding HasPages}" ToolTip="Chọn tất cả, trang lẻ / chẵn, khổ A3 hoặc theo số trang"/>
-                    <Popup x:Name="SelectMenu" PlacementTarget="{Binding ElementName=SelectButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
-                        <Border Background="White" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="8" Padding="5" Width="250">
-                            <StackPanel>
-                                <Button Style="{StaticResource PopupItem}" Content="Tất cả (Ctrl+A)" Click="OnSelectAll"/>
-                                <Button Style="{StaticResource PopupItem}" Content="Trang lẻ" Click="OnSelectOdd"/>
-                                <Button Style="{StaticResource PopupItem}" Content="Trang chẵn" Click="OnSelectEven"/>
-                                <Button Style="{StaticResource PopupItem}" Content="Các trang khổ A3" Click="OnSelectA3"/>
-                                <Button Style="{StaticResource PopupItem}" Content="Đảo lựa chọn" Click="OnSelectInverse"/>
-                                <Border Height="1" Background="{StaticResource Line}" Margin="0,4"/>
-                                <TextBlock Text="Theo số trang, vd: 1-3, 6" FontSize="12" Foreground="{StaticResource Muted}" Margin="10,4,10,4"/>
-                                <DockPanel Margin="10,0,10,6">
-                                    <Button DockPanel.Dock="Right" Content="Chọn" Margin="6,0,0,0" Click="OnSelectRange"/>
-                                    <TextBox x:Name="RangeBox" Style="{StaticResource Field}" AutomationProperties.Name="Số trang cần chọn"/>
-                                </DockPanel>
-                                <TextBlock x:Name="RangeError" Foreground="{StaticResource Danger}" FontSize="12" TextWrapping="Wrap" Margin="10,0,10,6" Visibility="Collapsed"/>
-                            </StackPanel>
-                        </Border>
-                    </Popup>
-                    <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconRotateLeft}" Content="Xoay trái" Click="OnRotateLeft" IsEnabled="{Binding HasSelection}" ToolTip="Xoay trái 90°"/>
-                    <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconRotateRight}" Content="Xoay phải" Click="OnRotateRight" IsEnabled="{Binding HasSelection}" ToolTip="Xoay phải 90°"/>
-                    <Border Style="{StaticResource ToolSeparator}"/>
-                    <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconCrop}" Content="Vùng in" Click="OnRegion" IsEnabled="{Binding HasSelection}" ToolTip="Chọn vùng in, vd: nửa phải A3 → A4 dọc (nhấp đúp trang)"/>
-                    <Button x:Name="SizeButton" Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconPaper}" Content="Khổ giấy" v:Glyph.Menu="True" Click="OnSizeMenu" IsEnabled="{Binding HasSelection}" ToolTip="Đổi khổ giấy (A3 ↔ A4), nội dung thu / phóng theo"/>
-                    <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconHeader}" Content="Header / Footer" Click="OnHeaderFooter" IsEnabled="{Binding HasPages}" ToolTip="Số trang, ngày, chữ ở đầu / cuối trang; che nội dung cũ"/>
+                <!-- Ba nhóm nút có tên: Tài liệu · Cả tài liệu · Trang đang chọn. Chưa mở file thì chỉ còn Mở và Chèn -->
+                <StackPanel x:Name="ToolLeft" DockPanel.Dock="Left" Orientation="Horizontal">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconOpen}" Content="Mở" Click="OnOpen" ToolTip="Mở file PDF (Ctrl+O) — hoặc kéo thả file vào cửa sổ"/>
+                            <Button x:Name="SaveButton" Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconSave}" Content="Lưu" Click="OnSave"
+                                    v:Glyph.Badge="{Binding IsDirty}" Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Lưu thành file mới (Ctrl+S). Chấm cam: còn thay đổi chưa lưu"/>
+                            <!-- Chữ trống để biểu tượng thẳng hàng với các nút có chữ -->
+                            <Button Style="{StaticResource ToolButton}" MinWidth="40" v:Glyph.Data="{StaticResource IconUndo}" Content=" " Click="OnUndo" IsEnabled="{Binding CanUndo}"
+                                    Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Hoàn tác (Ctrl+Z)" AutomationProperties.Name="Hoàn tác"/>
+                            <Button Style="{StaticResource ToolButton}" MinWidth="40" v:Glyph.Data="{StaticResource IconRedo}" Content=" " Click="OnRedo" IsEnabled="{Binding CanRedo}"
+                                    Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Làm lại (Ctrl+Y)" AutomationProperties.Name="Làm lại"/>
+                        </StackPanel>
+                        <TextBlock Text="Tài liệu" Style="{StaticResource ToolGroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolSeparator}" Height="62"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="InsertButton" Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconInsert}" Content="Chèn" v:Glyph.Menu="True" Click="OnInsertMenu" ToolTip="Chèn file PDF / trang trắng"/>
+                            <Button x:Name="SelectButton" Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconSelectAll}" Content="Chọn" v:Glyph.Menu="True" Click="OnSelectMenu"
+                                    Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Chọn tất cả, trang lẻ / chẵn, khổ A3 hoặc theo số trang"/>
+                            <Popup x:Name="SelectMenu" PlacementTarget="{Binding ElementName=SelectButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                                <Border Background="White" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="8" Padding="5" Width="250">
+                                    <StackPanel>
+                                        <Button Style="{StaticResource PopupItem}" Content="Tất cả (Ctrl+A)" Click="OnSelectAll"/>
+                                        <Button Style="{StaticResource PopupItem}" Content="Trang lẻ" Click="OnSelectOdd"/>
+                                        <Button Style="{StaticResource PopupItem}" Content="Trang chẵn" Click="OnSelectEven"/>
+                                        <Button Style="{StaticResource PopupItem}" Content="Các trang khổ A3" Click="OnSelectA3"/>
+                                        <Button Style="{StaticResource PopupItem}" Content="Đảo lựa chọn" Click="OnSelectInverse"/>
+                                        <Border Height="1" Background="{StaticResource Line}" Margin="0,4"/>
+                                        <TextBlock Text="Theo số trang, vd: 1-3, 6" FontSize="12" Foreground="{StaticResource Muted}" Margin="10,4,10,4"/>
+                                        <DockPanel Margin="10,0,10,6">
+                                            <Button DockPanel.Dock="Right" Content="Chọn" Margin="6,0,0,0" Click="OnSelectRange"/>
+                                            <TextBox x:Name="RangeBox" Style="{StaticResource Field}" AutomationProperties.Name="Số trang cần chọn"/>
+                                        </DockPanel>
+                                        <TextBlock x:Name="RangeError" Foreground="{StaticResource Danger}" FontSize="12" TextWrapping="Wrap" Margin="10,0,10,6" Visibility="Collapsed"/>
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
+                            <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconHeader}" Content="Header / Footer" Click="OnHeaderFooter"
+                                    Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Số trang, ngày, chữ ở đầu / cuối trang"/>
+                            <Button x:Name="MaskButton" Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconMask}" Content="Che" Click="OnMask"
+                                    Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Che hoặc xoá nội dung cũ, vd: số trang cũ trước khi đánh số lại"/>
+                        </StackPanel>
+                        <TextBlock Text="Cả tài liệu" Style="{StaticResource ToolGroupLabel}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolSeparator}" Height="62" Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}"/>
+                    <StackPanel x:Name="PageTools" Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconRotateLeft}" Content="Xoay trái" Click="OnRotateLeft" IsEnabled="{Binding HasSelection}" ToolTip="Xoay trái 90°"/>
+                            <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconRotateRight}" Content="Xoay phải" Click="OnRotateRight" IsEnabled="{Binding HasSelection}" ToolTip="Xoay phải 90°"/>
+                            <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconCrop}" Content="Vùng in" Click="OnRegion" IsEnabled="{Binding HasSelection}" ToolTip="Chọn vùng in, vd: nửa phải A3 → A4 dọc (nhấp đúp trang)"/>
+                            <Button x:Name="SizeButton" Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconPaper}" Content="Khổ giấy" v:Glyph.Menu="True" Click="OnSizeMenu" IsEnabled="{Binding HasSelection}" ToolTip="Đổi khổ giấy (A3 ↔ A4), nội dung thu / phóng theo"/>
+                            <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconExport}" Content="Xuất" Click="OnExtract" IsEnabled="{Binding HasSelection}" ToolTip="Xuất trang đang chọn ra 1 file PDF mới"/>
+                            <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconBin}" Content="Xoá" Click="OnRemove" IsEnabled="{Binding HasSelection}" ToolTip="Xoá trang đang chọn (Del)"/>
+                        </StackPanel>
+                        <TextBlock Text="Trang đang chọn" Style="{StaticResource ToolGroupLabel}"/>
+                    </StackPanel>
                 </StackPanel>
 
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="ToolRight" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}">
                     <!-- ClipToBounds chỉ cắt theo hình chữ nhật, nên từng nút phải tự bo góc: 6 của khung trừ 1 viền -->
                     <Border BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="6">
                         <StackPanel Orientation="Horizontal">

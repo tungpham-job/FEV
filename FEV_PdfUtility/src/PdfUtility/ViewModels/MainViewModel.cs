@@ -34,9 +34,9 @@ public sealed class MainViewModel : ObservableObject
     private sealed record Snapshot(PageState[] Pages, HeaderFooter HeaderFooter, int Version);
 
     private readonly Dictionary<int, PageItem> _items = [];
-    private readonly Dictionary<(string, int), System.Windows.Media.Imaging.BitmapSource> _thumbs = [];
+    private readonly Dictionary<(string, int, string), System.Windows.Media.Imaging.BitmapSource> _thumbs = [];
     /// <summary>Trang vẽ lỗi, không thử lại mãi.</summary>
-    private readonly HashSet<(string, int)> _failed = [];
+    private readonly HashSet<(string, int, string)> _failed = [];
     private (int First, int Last) _visible = (0, -1);
     private int _opened;
     private readonly Stack<Snapshot> _undo = new();
@@ -53,9 +53,16 @@ public sealed class MainViewModel : ObservableObject
     private bool _rendering;
     private string? _documentPath;
 
-    public MainViewModel() => Pages.CollectionChanged += (_, _) => Raise(nameof(HasPages));
+    public MainViewModel()
+    {
+        Render = new PageRender(Source);
+        Pages.CollectionChanged += (_, _) => Raise(nameof(HasPages));
+    }
 
     public PdfSource Source { get; } = new();
+
+    /// <summary>Vẽ trang nguồn, đã xoá chữ ở các vùng che "Xoá chữ".</summary>
+    public PageRender Render { get; }
     public ObservableCollection<PageItem> Pages { get; } = [];
     public HeaderFooter HeaderFooter => _headerFooter;
     public bool HasPages => Pages.Count > 0;
@@ -124,7 +131,8 @@ public sealed class MainViewModel : ObservableObject
 
     public string StatusText =>
         $"{_selection.Count} trang đang chọn · Tổng {Pages.Count} trang" +
-        (_headerFooter.Enabled ? " · có Header / Footer" : "") + (IsDirty ? " · chưa lưu" : "");
+        (_headerFooter.Enabled ? " · có Header / Footer" : "") +
+        (Pages.Count(p => p.State.HasMasks) is var masked and > 0 ? $" · che {masked} trang" : "") + (IsDirty ? " · chưa lưu" : "");
 
     // ---------- mở / chèn file ----------
 
@@ -136,6 +144,9 @@ public sealed class MainViewModel : ObservableObject
     {
         var added = new List<PageItem>();
         var errors = new List<string>();
+        // Mỗi file chỉ có mặt một lần trong tài liệu: chèn lại file đã có (hay chọn trùng trong cùng lần) thì bỏ qua và báo.
+        // Mở (thay cả tài liệu) thì không tính các trang đang có, vì chúng sẽ bị thay.
+        var present = new HashSet<string>(replace ? [] : Pages.Select(p => p.State.SourcePath).OfType<string>(), StringComparer.OrdinalIgnoreCase);
         foreach (var path in paths)
         {
             if (!string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase))
@@ -146,7 +157,14 @@ public sealed class MainViewModel : ObservableObject
             try
             {
                 var full = Path.GetFullPath(path);
+                if (!present.Add(full))
+                {
+                    errors.Add($"{Path.GetFileName(path)} đã có trong tài liệu, không chèn thêm.");
+                    continue;
+                }
                 if (await OpenWithPasswordAsync(full) is not { } sizes) continue;
+                // File có thể đã đổi nội dung từ lần mở trước
+                Render.Clear();
                 _failed.RemoveWhere(k => string.Equals(k.Item1, full, StringComparison.OrdinalIgnoreCase));
                 for (var i = 0; i < sizes.Count; i++) added.Add(NewItem(new PageState(_nextId, full, i, sizes[i], 0, null)));
             }
@@ -156,7 +174,7 @@ public sealed class MainViewModel : ObservableObject
             }
         }
         if (errors.Count > 0)
-            Views.MessageWindow.Show(string.Join("\n\n", errors), Views.MessageKind.Warning);
+            ShowWarning(string.Join("\n\n", errors));
         if (added.Count == 0) return added;
 
         if (replace)
@@ -210,6 +228,9 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Hỏi mật khẩu: tên file, vừa nhập sai hay không. Null là Huỷ. Bài thử thay bằng câu trả lời có sẵn.</summary>
     public Func<string, bool, string?> AskPassword { get; set; } = Views.PasswordWindow.Ask;
 
+    /// <summary>Báo lỗi khi mở / chèn file. Bài thử thay bằng cách ghi lại câu báo.</summary>
+    public Action<string> ShowWarning { get; set; } = text => Views.MessageWindow.Show(text, Views.MessageKind.Warning);
+
     /// <summary>Đọc lại file vừa lưu đè lên file nguồn: trang cũ trỏ tới nội dung đã thay đổi nên phải mở lại.</summary>
     public async Task ReopenAsync(string path)
     {
@@ -253,11 +274,12 @@ public sealed class MainViewModel : ObservableObject
         {
             while (Nearest().FirstOrDefault(NeedsThumbnail) is { } item)
             {
-                var key = (item.State.SourcePath!, item.State.SourceIndex);
+                var state = item.State;
+                var key = KeyOf(state);
                 if (!_thumbs.TryGetValue(key, out var image))
                 {
                     var opened = _opened;
-                    image = await Source.RenderAsync(key.Item1, key.Item2, ThumbWidth);
+                    image = await Render.SourceAsync(state, ThumbWidth);
                     // File vừa được mở lại trong lúc vẽ: ảnh này là của nội dung cũ
                     if (opened != _opened) continue;
                     if (image is null)
@@ -268,6 +290,7 @@ public sealed class MainViewModel : ObservableObject
                     _thumbs[key] = image;
                     TrimThumbnails();
                 }
+                item.ThumbnailKey = key.Item3;
                 item.Thumbnail = image;
             }
         }
@@ -278,7 +301,9 @@ public sealed class MainViewModel : ObservableObject
     }
 
     private bool NeedsThumbnail(PageItem item) =>
-        item.Thumbnail is null && item.State.SourcePath is { } path && !_failed.Contains((path, item.State.SourceIndex));
+        !item.State.IsBlank && (item.Thumbnail is null || item.ThumbnailKey != item.State.EraseKey) && !_failed.Contains(KeyOf(item.State));
+
+    private static (string, int, string) KeyOf(PageState state) => (state.SourcePath!, state.SourceIndex, state.EraseKey);
 
     /// <summary>Các trang nên có ảnh: các trang đang thấy trước, rồi lan dần ra hai phía, tối đa <see cref="ThumbLimit"/> trang.</summary>
     private IEnumerable<PageItem> Nearest()
@@ -307,9 +332,9 @@ public sealed class MainViewModel : ObservableObject
     {
         // Để dư một ít rồi mới dọn, không phải dọn sau từng ảnh
         if (_thumbs.Count <= ThumbLimit * 5 / 4) return;
-        var keep = Nearest().Where(p => !p.State.IsBlank).Select(p => (p.State.SourcePath!, p.State.SourceIndex)).ToHashSet();
+        var keep = Nearest().Where(p => !p.State.IsBlank).Select(p => KeyOf(p.State)).ToHashSet();
         foreach (var item in _items.Values)
-            if (item.Thumbnail is not null && item.State.SourcePath is { } path && !keep.Contains((path, item.State.SourceIndex))) item.Thumbnail = null;
+            if (item.Thumbnail is not null && !item.State.IsBlank && !keep.Contains(KeyOf(item.State))) item.Thumbnail = null;
         foreach (var key in _thumbs.Keys.Where(k => !keep.Contains(k)).ToList()) _thumbs.Remove(key);
     }
 
@@ -364,17 +389,17 @@ public sealed class MainViewModel : ObservableObject
         Notify($"Đã chuyển {moving.Count} trang");
     }
 
-    /// <summary>Đặt vùng in (null = bỏ vùng in, trang về khổ gốc) cho các trang.</summary>
-    public void SetCrop(IReadOnlyList<PageItem> items, CropSpec? crop)
+    /// <summary>Đặt vùng in cho các trang; <paramref name="cropOf"/> cho vùng của từng trang, null = bỏ vùng in, trang về khổ gốc.</summary>
+    public void SetCrop(IReadOnlyList<PageItem> items, Func<PageItem, CropSpec?> cropOf)
     {
         if (items.Count == 0) return;
         Change(() =>
         {
-            foreach (var item in items) item.State = item.State with { Crop = crop };
+            foreach (var item in items) item.State = item.State with { Crop = cropOf(item) };
         });
     }
 
-    /// <summary>Đổi khổ giấy ra. Trang đã có vùng in thì giữ vùng, chỉ đổi khổ.</summary>
+    /// <summary>Đổi khổ giấy ra. Trang đã có vùng in thì giữ vùng, chỉ đổi khổ. <paramref name="exact"/> là khổ theo chiều đang thấy của từng trang.</summary>
     public void ChangeSize(IReadOnlyList<PageItem> items, SizeChange change, Paper exact = Paper.A4Portrait)
     {
         if (items.Count == 0) return;
@@ -391,12 +416,12 @@ public sealed class MainViewModel : ObservableObject
                 }
                 var current = state.Crop ?? new CropSpec(new Rect(state.SourceSize), CropSpec.Full, null);
                 var shown = current.Output is { } o ? Papers.SizeOf(o) : current.Area.Size;
-                var paper = change == SizeChange.Exact ? exact : Papers.Pick(change == SizeChange.A3, shown);
+                var paper = change == SizeChange.Exact ? Papers.Turned(exact, state.Rotation) : Papers.Pick(change == SizeChange.A3, shown);
                 var crop = current with { Output = paper };
                 // Toàn trang mà khổ ra đúng bằng khổ gốc thì không cần dựng lại trang
                 if (crop.IsFull && Papers.Match(state.SourceSize) == paper) crop = null;
                 item.State = state with { Crop = crop };
-                scale ??= $"{Papers.Name(paper)} · tỉ lệ {Math.Round(PageLayout.Of(item.State).Scale * 100)}%";
+                scale ??= $"{Papers.Name(Papers.Turned(paper, state.Rotation))} · tỉ lệ {Math.Round(PageLayout.Of(item.State).Scale * 100)}%";
             }
         });
         Notify(change == SizeChange.Original ? $"Đã trả {items.Count} trang về khổ gốc" : $"Đã đổi khổ {items.Count} trang → {scale}");
@@ -405,12 +430,28 @@ public sealed class MainViewModel : ObservableObject
     public void SetHeaderFooter(HeaderFooter headerFooter) => Change(() => _headerFooter = headerFooter);
 
     /// <summary>Phần vẽ thêm của trang thứ <paramref name="index"/> theo <paramref name="headerFooter"/>.</summary>
-    public PageOverlay? OverlayFor(HeaderFooter headerFooter, int index, bool showMask = false)
+    public PageOverlay? OverlayFor(HeaderFooter headerFooter, int index)
     {
         if (!headerFooter.AppliesTo(index) || index < 0 || index >= Pages.Count) return null;
-        return new PageOverlay(headerFooter.TextsFor(index, Pages.Count, Pages[index].FileName),
-            headerFooter.FontSize, headerFooter.MaskTop, headerFooter.MaskBottom, showMask);
+        return new PageOverlay(headerFooter.TextsFor(index, Pages.Count, Pages[index].FileName), headerFooter.FontSize, headerFooter.Margins);
     }
+
+    /// <summary>Đặt vùng che cho từng trang (theo Id trang); trang không có trong <paramref name="masks"/> thì bỏ che. Hoàn tác được.</summary>
+    public void SetMasks(IReadOnlyDictionary<int, IReadOnlyList<PageMask>> masks)
+    {
+        var changes = Pages.Select(p => (Page: p, Masks: masks.TryGetValue(p.Id, out var m) && m.Count > 0 ? m : null))
+            .Where(x => !SameMasks(x.Page.State.Masks, x.Masks)).ToList();
+        if (changes.Count == 0) return;
+        Change(() =>
+        {
+            foreach (var (page, list) in changes) page.State = page.State with { Masks = list };
+        });
+        var count = Pages.Count(p => p.State.HasMasks);
+        Notify(count == 0 ? "Đã bỏ hết vùng che — Ctrl+Z để hoàn tác" : $"Đã che {count} trang — Ctrl+Z để hoàn tác");
+    }
+
+    private static bool SameMasks(IReadOnlyList<PageMask>? a, IReadOnlyList<PageMask>? b) =>
+        (a is null || a.Count == 0) && (b is null || b.Count == 0) || a is not null && b is not null && a.SequenceEqual(b);
 
     // ---------- hoàn tác ----------
 

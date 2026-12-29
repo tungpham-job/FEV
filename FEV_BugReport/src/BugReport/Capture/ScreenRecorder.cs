@@ -26,14 +26,17 @@ public sealed class ScreenRecorder
     // Đang quay; tắt là đang chờ Bắt đầu hoặc đang tạm dừng
     private readonly ManualResetEventSlim _running = new();
     private readonly bool _settle;
+    private readonly Models.RecordLook _look;
     private volatile bool _discard;
     private volatile bool _started;
 
     /// <param name="waitForStart">true: chờ gọi <see cref="Begin"/> mới quay; false: quay ngay.</param>
     /// <param name="settle">Quay ngay thì chờ một chút cho lớp phủ biến mất; quay nối phần sau thì không cần.</param>
-    public ScreenRecorder(PixelRect area, TimeSpan limit, bool waitForStart = false, bool settle = true)
+    /// <param name="look">Cách vẽ chuột vào video (con trỏ, vòng click), lấy từ Cài đặt.</param>
+    public ScreenRecorder(PixelRect area, TimeSpan limit, bool waitForStart = false, bool settle = true, Models.RecordLook look = default)
     {
         _area = area;
+        _look = look;
         _limit = limit;
         // Quay ngay thì chờ lớp phủ biến mất; chờ bấm Bắt đầu thì lớp phủ đã biến mất từ trước
         _settle = settle && !waitForStart;
@@ -105,7 +108,9 @@ public sealed class ScreenRecorder
             // Lẻ một điểm thì bỏ điểm đó thay vì co cả khung hình
             var area = width == (_area.Width & ~1) && height == (_area.Height & ~1) ? _area with { Width = width, Height = height } : _area;
             var bits = Math.Clamp((int)(width * (long)height * FramesPerSecond / 8), 1_000_000, 6_000_000);
-            using var source = new FrameSource(area, width, height);
+            // Theo dõi click trên luồng riêng suốt lúc quay, chỉ khi Cài đặt bật vòng click
+            using var clicks = _look.ShowClicks ? new ClickWatcher() : null;
+            using var source = new FrameSource(area, width, height, _look, clicks);
             BitmapSource? first = null;
             var length = TimeSpan.Zero;
             using (var writer = new Mp4Writer(path, width, height, FramesPerSecond, bits))

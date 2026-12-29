@@ -18,12 +18,16 @@ public partial class MainWindow : Window
     private int _previewRequest;
     private bool _closingConfirmed;
     private int _previewWidth;
+    private string _previewKey = "";
     private double _zoom = 1;
     private CancellationTokenSource? _busy;
 
     public MainWindow(MainViewModel model, IReadOnlyList<string> files)
     {
         InitializeComponent();
+        WindowIcon.Attach(this);
+        // Không cho kéo cửa sổ hẹp tới mức thanh công cụ bị che (xem FitToolbar)
+        LayoutUpdated += (_, _) => FitToolbar();
         _model = model;
         DataContext = model;
         List.MoveRequested += OnMoveRequested;
@@ -51,6 +55,25 @@ public partial class MainWindow : Window
 
     private IReadOnlyList<PageItem> Selected => _model.Selection;
 
+    /// <summary>Khoảng trống tối thiểu giữa nhóm nút bên trái và Lưới / Dải bên phải.</summary>
+    private const double ToolbarGap = 16;
+
+    /// <summary>
+    /// Độ rộng tối thiểu của cửa sổ = độ rộng thật của thanh công cụ (đủ mọi nút) + khung cửa sổ.
+    /// Tính từ cỡ từng nút nên đúng với mọi font và tỉ lệ màn hình. Chỉ tăng, không giảm: lúc chưa mở file
+    /// thanh công cụ ngắn hơn, nhưng mở file xong phải còn đủ chỗ, nên giữ mức lớn nhất đã gặp.
+    /// </summary>
+    private void FitToolbar()
+    {
+        static double Natural(Panel panel) =>
+            panel.Visibility == Visibility.Visible ? panel.Children.OfType<UIElement>().Sum(child => child.DesiredSize.Width) : 0;
+        if (Content is not FrameworkElement content || content.ActualWidth <= 0) return;
+        var frame = ActualWidth - content.ActualWidth;
+        var padding = ToolBarBox.Padding.Left + ToolBarBox.Padding.Right + ToolBarBox.BorderThickness.Left + ToolBarBox.BorderThickness.Right;
+        var needed = Math.Ceiling(Natural(ToolLeft) + Natural(ToolRight) + ToolbarGap + padding + frame);
+        if (needed > MinWidth) MinWidth = needed;
+    }
+
     // ---------- trạng thái màn hình ----------
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
@@ -77,8 +100,11 @@ public partial class MainWindow : Window
         var page = CurrentPage;
         PreviewLabel.Text = page is null ? "" : $"Trang {page.Number} / {_model.Pages.Count}";
         PreviewBadge.Text = page is null ? "" : string.Join(" · ", [page.SizeName, .. page.Changes, .. page.HasSourceLabel ? new[] { page.SourceLabel } : []]);
-        if (Preview.Page != page)
+        // Vùng "Xoá chữ" đổi thì ảnh của trang cũng đổi, phải vẽ lại
+        var key = page?.State.EraseKey ?? "";
+        if (Preview.Page != page || key != _previewKey)
         {
+            _previewKey = key;
             Preview.Page = page;
             Preview.Image = null;
             _previewWidth = 0;
@@ -86,13 +112,13 @@ public partial class MainWindow : Window
             PreviewScroll.ScrollToHome();
         }
         ApplyZoom();
-        if (page?.State.SourcePath is not { } path) return;
+        if (page is null || page.State.IsBlank) return;
         // Vẽ lại nét hơn, đủ cho mức phóng đang xem; bỏ kết quả cũ nếu người dùng đã chuyển sang trang khác
         var width = PreviewPixels(page);
         if (width <= _previewWidth) return;
         _previewWidth = width;
         var request = ++_previewRequest;
-        var image = await _model.Source.RenderAsync(path, page.State.SourceIndex, width);
+        var image = await _model.Render.SourceAsync(page.State, width);
         if (request == _previewRequest && Preview.Page == page && image is not null) Preview.Image = image;
     }
 
@@ -461,10 +487,11 @@ public partial class MainWindow : Window
     {
         if (Selected.FirstOrDefault() is not { } first) return;
         var layout = PageLayout.Of(first.State);
-        var current = layout.Paper;
+        // Tên khổ trong menu theo chiều đang thấy, kể cả khi trang đã xoay
+        var current = layout.Final;
         string Percent(Paper paper)
         {
-            var target = Papers.SizeOf(paper);
+            var target = Papers.SizeOf(Papers.Turned(paper, first.State.Rotation));
             return $"{Math.Round(Math.Min(target.Width / layout.Crop.Width, target.Height / layout.Crop.Height) * 100)}%";
         }
 
@@ -486,14 +513,14 @@ public partial class MainWindow : Window
     {
         if (Selected.Count == 0) return;
         var page = _model.Current is { } current && Selected.Contains(current) ? current : Selected[0];
-        var image = page.State.SourcePath is { } path ? await _model.Source.RenderAsync(path, page.State.SourceIndex, 1800) : null;
+        var image = page.State.IsBlank ? null : await _model.Render.SourceAsync(page.State, 1800);
         var dialog = new RegionWindow(page, image ?? page.Thumbnail, Selected, _model.Pages) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Targets.Count == 0) return;
-        _model.SetCrop(dialog.Targets, dialog.Result);
+        _model.SetCrop(dialog.Targets, dialog.CropOf);
         ShowToast(dialog.Result is null
             ? $"Đã bỏ vùng in của {dialog.Targets.Count} trang"
             : $"Đã đặt vùng in “{dialog.Result.Name}”" + (dialog.Result.Output is { } o ? $" → {Papers.Name(o)}" : "") + $" cho {dialog.Targets.Count} trang"
-              + (dialog.Skipped > 0 ? $" (bỏ qua {dialog.Skipped} trang khác khổ)" : ""));
+              + (dialog.Skipped > 0 ? $" (bỏ qua {dialog.Skipped} trang khác khổ hoặc khác chiều)" : ""));
     }
 
     private void OnHeaderFooter(object sender, RoutedEventArgs e)
@@ -502,6 +529,15 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() != true || dialog.Result is not { } result) return;
         _model.SetHeaderFooter(result);
         ShowToast(result.Enabled ? "Đã áp dụng Header / Footer cho cả tài liệu" : "Đã bỏ Header / Footer");
+    }
+
+    private void OnMask(object sender, RoutedEventArgs e)
+    {
+        if (!_model.HasPages) return;
+        var dialog = new MaskWindow(_model, CurrentPage) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result is not { } result) return;
+        _model.SetMasks(result);
+        if (dialog.Missing.Length > 0) ShowToast(dialog.Missing);
     }
 
     // ---------- lưu / xuất ----------
@@ -584,6 +620,7 @@ public partial class MainWindow : Window
         delay.Start();
         try
         {
+            pages = await MaskWork.WithImagesAsync(_model.Source, pages, count => BusyText.Text = $"Lấy nền vùng che: trang {count} / {pages.Count}", cancel.Token);
             var done = new TaskCompletionSource();
             var thread = new Thread(() =>
             {

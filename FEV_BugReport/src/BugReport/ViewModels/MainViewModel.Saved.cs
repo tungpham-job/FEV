@@ -44,9 +44,9 @@ public sealed partial class MainViewModel
     /// Chuẩn bị xuất Excel cho báo cáo đang chọn: hỏi nơi lưu (mặc định Desktop, tên FEVReport_ngày giờ lưu).
     /// Null khi chưa chọn báo cáo, bấm Huỷ ở hộp lưu, hoặc không đọc được báo cáo.
     /// </summary>
-    public ExportViewModel? PrepareExport()
+    public ExportViewModel? PrepareExport(SavedReportRow? report = null)
     {
-        if (SelectedSaved is not { } row) return null;
+        if ((report ?? SelectedSaved) is not { } row) return null;
         if (AskExcelPath(ExcelExport.FileNameFor(row.SavedAt)) is not { } path) return null;
         try
         {
@@ -57,6 +57,64 @@ public sealed partial class MainViewModel
             Show($"Không đọc được báo cáo để xuất: {ex.Message}");
             return null;
         }
+    }
+
+    /// <summary>
+    /// Nút Xem trên một dòng: chọn dòng đó và đọc báo cáo để mở cửa sổ chỉ xem. Đọc thẳng từ thư mục dùng chung,
+    /// không tải về và không đổi gì trên đó. Null khi không đọc được (đã báo lỗi).
+    /// </summary>
+    public ReportViewModel? ViewSaved(SavedReportRow row)
+    {
+        SelectedSaved = row;
+        var view = new ReportViewModel(row, Path.Combine(new SharedReports(SharedReports.DefaultRoot).ReportsFolder, row.Id));
+        if (view.Items.Count == 0 && view.Note.StartsWith("Không đọc được", StringComparison.Ordinal))
+        {
+            Show(view.Note);
+            return null;
+        }
+        return view;
+    }
+
+    /// <summary>Nút Xem Log: đọc nhật ký của mọi máy (chỉ đọc) cho cửa sổ Nhật ký báo cáo.</summary>
+    public LogViewModel ViewLog() => new(SharedReports.DefaultRoot);
+
+    /// <summary>Mở thư mục ra Explorer (nút Mở thư mục trong cửa sổ Nhật ký); kiểm thử thay bằng ghi lại đường dẫn.</summary>
+    public Action<string> OpenFolder { get; set; } = folder => System.Diagnostics.Process.Start("explorer.exe", $"\"{folder}\"")?.Dispose();
+
+    /// <summary>
+    /// Nút Xem Log: mở thư mục Log trên thư mục dùng chung (mỗi máy một file CSV). Không đọc hay ghi gì trong đó.
+    /// Chưa có thư mục Log (chưa ai lưu báo cáo) hoặc không vào được thư mục dùng chung thì báo.
+    /// </summary>
+    public void OpenLog()
+    {
+        var folder = new SharedReports(SharedReports.DefaultRoot).LogFolder;
+        try
+        {
+            if (!Directory.Exists(folder))
+            {
+                Show($"Chưa có nhật ký: không thấy thư mục {folder}");
+                return;
+            }
+            OpenFolder(folder);
+        }
+        catch (Exception ex) when (IsStorageProblem(ex) || ex is System.ComponentModel.Win32Exception)
+        {
+            Show($"Không mở được thư mục nhật ký: {ex.Message}");
+        }
+    }
+
+    /// <summary>Nút Sửa (trên dòng hoặc trong cửa sổ Xem): như Sửa báo cáo cho đúng báo cáo đó.</summary>
+    public Task EditSavedAsync(SavedReportRow row)
+    {
+        SelectedSaved = SavedRows.FirstOrDefault(r => r.Id == row.Id) ?? row;
+        return DownloadCommand.CanExecute(null) ? DownloadAsync() : Task.CompletedTask;
+    }
+
+    /// <summary>Nút Xoá trên dòng: hỏi lại rồi chuyển báo cáo đó vào thư mục Delete.</summary>
+    public Task DeleteSavedAsync(SavedReportRow row)
+    {
+        SelectedSaved = row;
+        return DeleteSavedCommand.CanExecute(null) ? DeleteSavedAsync() : Task.CompletedTask;
     }
 
     private static string? AskExcelFile(string fileName)
@@ -187,7 +245,21 @@ public sealed partial class MainViewModel
         Show($"Đang mở \"{row.Title}\"…");
         try
         {
-            var (info, count) = ((SavedReport, int))(await RunInBackground(() => shared.Download(row.Id, store)))!;
+            var (info, count, source) = ((SavedReport, int, ReportSource?))(await RunInBackground(() =>
+            {
+                var (got, total) = shared.Download(row.Id, store);
+                // Chụp lại lúc tải về để khi Lưu sửa, nhật ký ghi được đã đổi gì; không chụp được thì chỉ thiếu phần Chi tiết
+                ReportSource? snapshot;
+                try
+                {
+                    snapshot = ReportChanges.Snapshot(got, store);
+                }
+                catch (Exception ex) when (IsStorageProblem(ex) || ex is System.Text.Json.JsonException)
+                {
+                    snapshot = null;
+                }
+                return (got, total, snapshot);
+            }))!;
             store.SaveInfo(new ReportInfo
             {
                 Title = info.Title,
@@ -196,8 +268,9 @@ public sealed partial class MainViewModel
                 Department = info.Department,
                 Proposer = info.Proposer,
                 SourceId = info.Id,
+                Source = source,
             });
-            var logged = shared.Log(now, machine, user, "Tải về", info.Id, info.Title, count, "Thành công");
+            var logged = shared.Log(now, machine, user, LogActions.OpenToEdit, info.Id, info.Title, count, "Thành công");
             OpenStorage();
             SaveOrder();
             Go(Screen.List);
@@ -205,7 +278,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex) when (IsStorageProblem(ex) || ex is System.Text.Json.JsonException)
         {
-            shared.Log(now, machine, user, "Tải về", row.Id, row.Title, row.ItemCount, $"Lỗi: {ex.Message}");
+            shared.Log(now, machine, user, LogActions.OpenToEdit, row.Id, row.Title, row.ItemCount, $"Lỗi: {ex.Message}");
             Show($"Không mở được báo cáo để sửa: {ex.Message}");
         }
         finally
@@ -228,7 +301,7 @@ public sealed partial class MainViewModel
         try
         {
             var name = (string)(await RunInBackground(() => shared.Delete(row.Id)))!;
-            var logged = shared.Log(now, machine, user, "Xoá", row.Id, row.Title, row.ItemCount, "Thành công");
+            var logged = shared.Log(now, machine, user, LogActions.Delete, row.Id, row.Title, row.ItemCount, "Thành công", $"Chuyển vào Delete\\{name}");
             var index = SavedRows.IndexOf(row);
             SavedRows.Remove(row);
             RefreshSaved();
@@ -236,7 +309,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
-            shared.Log(now, machine, user, "Xoá", row.Id, row.Title, row.ItemCount, $"Lỗi: {ex.Message}");
+            shared.Log(now, machine, user, LogActions.Delete, row.Id, row.Title, row.ItemCount, $"Lỗi: {ex.Message}");
             Show($"Không xoá được báo cáo: {ex.Message}");
         }
         finally
@@ -248,16 +321,19 @@ public sealed partial class MainViewModel
     private void RestoreSaved(SavedReportRow row, int index, string deletedName)
     {
         var shared = new SharedReports(SharedReports.DefaultRoot);
+        var now = DateTimeOffset.Now;
+        string machine = System.Environment.MachineName, user = System.Environment.UserName;
         try
         {
             shared.Restore(deletedName, row.Id);
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
+            shared.Log(now, machine, user, LogActions.UndoDelete, row.Id, row.Title, row.ItemCount, $"Lỗi: {ex.Message}", $"Delete\\{deletedName}");
             Show($"Không chuyển \"{row.Title}\" về lại được: {ex.Message}");
             return;
         }
-        shared.Log(DateTimeOffset.Now, System.Environment.MachineName, System.Environment.UserName, "Hoàn tác xoá", row.Id, row.Title, row.ItemCount, "Thành công");
+        shared.Log(now, machine, user, LogActions.UndoDelete, row.Id, row.Title, row.ItemCount, "Thành công", "Chuyển về lại Reports");
         SavedRows.Insert(Math.Min(index, SavedRows.Count), row);
         RefreshSaved();
         SelectedSaved = row;

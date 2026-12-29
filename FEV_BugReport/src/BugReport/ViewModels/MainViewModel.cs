@@ -244,13 +244,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool MoveToReport(BugItem bug, IReadOnlyList<Shot> shots)
     {
         if (shots.Count == 0) return false;
-        // Video ghép chưa lưu chỉ là bản chép video đầu; phải lưu (nén) trước mới đúng nội dung
-        if (shots.FirstOrDefault(s => s.IsVideo && Video.VideoEditor.IsUnsavedJoin(s.VideoPath)) is { } unsaved)
-        {
-            Message = $"\"{unsaved.Name}\" chưa lưu. Mở video đó, bấm Lưu video rồi mới đưa vào báo cáo";
-            Queue.Selected = unsaved;
-            return false;
-        }
+        // Video ghép chưa lưu đưa vào được: khi Lưu báo cáo, tool tự lưu (nén) nó cùng các video còn chỗ sửa chưa lưu
         Queue.Editor.EndTyping(keep: true);
         if (!_shotSaver.Flush())
         {
@@ -460,25 +454,49 @@ public sealed partial class MainViewModel : ObservableObject
             }
         }
 
+        // Video còn chỗ sửa chưa lưu (hoặc video ghép chưa lưu): tự Lưu video trước, để báo cáo có đúng video đã sửa.
+        // Lưu video lỗi thì dừng, không lưu báo cáo
+        var savedVideos = await SaveVideosAsync(ready);
+        if (savedVideos < 0) return;
+
         var now = DateTimeOffset.Now;
         string machine = System.Environment.MachineName, user = System.Environment.UserName;
         var info = new SavedReport("", now, machine, user, Report.Title.Trim(), Report.ToolName.Trim(), Report.ToolCode.Trim(), Report.Department.Trim(), Report.Proposer.Trim());
         var items = ready.Select(b => new UploadItem(b.Id, _store!.FolderOf(b.Id))).ToList();
-        var action = overwrite is null ? "Lưu mới" : "Lưu đè";
+        // Nhật ký: báo cáo tải về để sửa mà lưu đè là Lưu sửa, lưu riêng là Lưu thành báo cáo mới
+        var sourceId = Report.SourceId;
+        var source = Report.Source;
+        var action = overwrite is not null ? LogActions.SaveEdit : sourceId.Length > 0 ? LogActions.SaveAsNew : LogActions.SaveNew;
+        var store = _store!;
         IsSaving = true;
         Show("Đang lưu lên thư mục dùng chung…");
         UploadOutcome outcome;
+        var detail = "";
         try
         {
             outcome = (UploadOutcome)(await RunInBackground(() =>
             {
+                try
+                {
+                    detail = action switch
+                    {
+                        LogActions.SaveEdit => ReportChanges.Describe(source, info, ready, store),
+                        LogActions.SaveAsNew => $"Sửa từ báo cáo {sourceId}" + (shared.Exists(sourceId) ? "" : " (bản cũ không còn trên thư mục dùng chung)"),
+                        _ => ReportChanges.KindCounts(ready.Select(b => b.Kind)),
+                    };
+                }
+                catch (Exception ex) when (IsStorageProblem(ex))
+                {
+                    // Chỉ là phần ghi chú của nhật ký, không chặn việc lưu
+                    detail = "";
+                }
                 var id = shared.Upload(info, items, overwrite);
-                return new UploadOutcome(id, shared.Log(now, machine, user, action, id, info.Title, items.Count, "Thành công"));
+                return new UploadOutcome(id, shared.Log(now, machine, user, action, id, info.Title, items.Count, "Thành công", detail));
             }))!;
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
-            shared.Log(now, machine, user, action, overwrite ?? "", info.Title, items.Count, $"Lỗi: {ex.Message}");
+            shared.Log(now, machine, user, action, overwrite ?? "(chưa cấp mã)", info.Title, items.Count, $"Lỗi: {ex.Message}", detail);
             Show($"Không lưu được lên thư mục dùng chung: {ex.Message}. Báo cáo vẫn còn nguyên trên máy");
             return;
         }
@@ -515,6 +533,7 @@ public sealed partial class MainViewModel : ObservableObject
         Selected = Bugs.FirstOrDefault();
 
         var text = $"Đã {(overwrite is null ? "lưu" : "lưu đè")} \"{info.Title}\" lên thư mục dùng chung: {items.Count} mục";
+        if (savedVideos > 0) text += $", đã lưu {savedVideos} video có chỗ sửa";
         text += failed == 0 ? ", đã xoá bản trên máy" : $". Chưa xoá được {failed} mục trên máy";
         if (Bugs.Count > 0) text += $". {Bugs.Count} mục nháp vẫn ở Báo cáo đang sửa";
         if (!outcome.Logged) text += ". Chưa ghi được nhật ký";
@@ -522,6 +541,62 @@ public sealed partial class MainViewModel : ObservableObject
         Go(Screen.Saved);
         Show(text);
         await LoadSavedAsync(outcome.Id);
+    }
+
+    /// <summary>Dựng video (có vẽ chú thích, WPF) trên luồng STA riêng; kiểm thử thay bằng chạy ngay.</summary>
+    public Func<Func<object?>, Task<object?>> RunVideoWork { get; set; } = VideoEditViewModel.RunOnSta;
+
+    /// <summary>
+    /// Lưu video giống bấm Lưu video, cho mọi video còn chỗ sửa chưa lưu (nhãn "chưa lưu") hoặc video ghép chưa lưu
+    /// trong các mục sắp lưu. Trả về số video đã lưu, hoặc -1 khi một video lưu lỗi (đã báo; video lưu xong trước đó vẫn giữ).
+    /// </summary>
+    private async Task<int> SaveVideosAsync(IReadOnlyList<BugItem> ready)
+    {
+        var pending = ready
+            .SelectMany(bug => ShotStore.List(_store!.ImagesOf(bug.Id))
+                .Where(s => s.IsVideo && (s.HasVideoDraft || Video.VideoEditor.IsUnsavedJoin(s.VideoPath)))
+                .Select(shot => (Bug: bug, Shot: shot)))
+            .ToList();
+        if (pending.Count == 0) return 0;
+
+        // Đóng khung sửa đang mở để nó không giữ phần sửa cũ; lỗi thì mở lại đúng mục đó
+        var keep = Selected;
+        Selected = null;
+        IsSaving = true;
+        var context = SynchronizationContext.Current;
+        try
+        {
+            for (var i = 0; i < pending.Count; i++)
+            {
+                var (bug, shot) = pending[i];
+                var head = $"Đang lưu video {i + 1}/{pending.Count} của {bug.Code}: {shot.Name}";
+                Show($"{head}… 0%");
+                void Report(double value)
+                {
+                    if (context is null) Show($"{head}… {value:0%}");
+                    else context.Post(_ => { if (IsSaving) Show($"{head}… {value:0%}"); }, null);
+                }
+                try
+                {
+                    var path = shot.VideoPath;
+                    var result = (Video.RenderedVideo)(await RunVideoWork(() =>
+                        Video.VideoEditor.Save(path, Video.VideoEditor.LoadWorking(path).Edit, Report)))!;
+                    shot.VideoSaved(result.FirstFrame, result.Length);
+                }
+                catch (Exception ex) when (VideoEditViewModel.IsVideoProblem(ex))
+                {
+                    Show($"Không lưu được video \"{shot.Name}\" của {bug.Code}: {ex.Message}. Báo cáo chưa được lưu, vẫn còn nguyên trên máy");
+                    Selected = keep;
+                    return -1;
+                }
+            }
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+        Selected = keep;
+        return pending.Count;
     }
 
     private void Go(Screen screen)

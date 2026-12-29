@@ -20,7 +20,7 @@ public sealed class ExportViewModel : ObservableObject
     public ExportViewModel(SavedReport info, string folder, string path)
     {
         _info = info;
-        _store = new BugStore(folder);
+        _store = new BugStore(folder, readOnly: true);
         FilePath = path;
         var all = _store.LoadAll(out var broken);
         BugItem.Number(all);

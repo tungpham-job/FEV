@@ -30,6 +30,9 @@ public sealed class PageItem(PageState state) : ObservableObject
     /// <summary>Ảnh trang nguồn như khi xem (chưa cắt, chưa xoay thêm). Null khi chưa vẽ xong hoặc là trang trắng.</summary>
     public BitmapSource? Thumbnail { get => _thumbnail; set => Set(ref _thumbnail, value); }
 
+    /// <summary><see cref="PageState.EraseKey"/> lúc vẽ <see cref="Thumbnail"/>, để biết ảnh còn đúng không.</summary>
+    public string ThumbnailKey { get; set; } = "";
+
     public int Number { get => _number; set => Set(ref _number, value); }
 
     public PageOverlay? Overlay { get => _overlay; set => Set(ref _overlay, value); }
@@ -53,6 +56,7 @@ public sealed class PageItem(PageState state) : ObservableObject
                 else if (crop.IsFull) list.Add("Đổi khổ");
             }
             if (_state.Rotation != 0) list.Add($"↻ {_state.Rotation}°");
+            if (_state.HasMasks) list.Add("Che");
             return list;
         }
     }

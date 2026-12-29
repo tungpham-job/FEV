@@ -53,15 +53,37 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Esc cũng ẩn cửa sổ. Ô chọn đang mở hoặc chữ đang gõ trên ảnh tự nhận Esc trước nên không tới đây;
-    /// giữ phím thì bỏ qua, để một lần nhấn không vừa bỏ việc dở vừa ẩn cửa sổ.
+    /// Esc bỏ chọn mọi đối tượng đang chọn (hình trên ảnh, chú thích, đoạn video); không đóng cửa sổ.
+    /// Delete xoá đối tượng đang chọn: hình vẽ thì hỏi lại như trên khung ảnh, đoạn hay chú thích trên dòng thời gian thì xoá ngay (có Hoàn tác).
+    /// Ô chọn đang mở, ô chữ, chữ đang gõ trên ảnh tự nhận phím trước nên không tới đây.
     /// </summary>
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Handled || e.Key != Key.Escape || e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None) return;
-        e.Handled = true;
-        _close();
+        if (e.Handled || e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None) return;
+        if (Keyboard.FocusedElement is TextBoxBase or PasswordBox or ComboBox { IsEditable: true }) return;
+        if (e.Key == Key.Escape)
+        {
+            _model.Queue.PickNone();
+            _model.ReportShots.PickNone();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Delete)
+        {
+            e.Handled = Visible<ShotStage>().Any(s => s.TryDelete()) || Visible<VideoPlayer>().Any(p => p.DeleteSelection());
+        }
+    }
+
+    private IEnumerable<T> Visible<T>() where T : UIElement => Descendants<T>(this).Where(e => e.IsVisible).ToList();
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is T hit) yield return hit;
+            foreach (var deeper in Descendants<T>(child)) yield return deeper;
+        }
     }
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
@@ -99,9 +121,34 @@ public partial class MainWindow : Window
         return dialog.OtherChosen ? SaveChoice.New : SaveChoice.Overwrite;
     }
 
-    private void ExportExcel(object sender, RoutedEventArgs e)
+    /// <summary>Nút Xem Log: cửa sổ Nhật ký báo cáo gộp mọi máy; nút Mở thư mục trong đó mở thư mục Log ra Explorer.</summary>
+    private void OpenLog(object sender, RoutedEventArgs e) =>
+        new LogWindow(_model.ViewLog(), _ => _model.OpenLog()) { Owner = this }.Show();
+
+    private void ExportSaved(SavedReportRow? row, Window owner)
     {
-        if (_model.PrepareExport() is { } export) new ExportWindow(export) { Owner = this }.ShowDialog();
+        if (_model.PrepareExport(row) is { } export) new ExportWindow(export) { Owner = owner }.ShowDialog();
+    }
+
+    private static SavedReportRow? RowOf(object sender) => (sender as FrameworkElement)?.DataContext as SavedReportRow;
+
+    /// <summary>Nút Xem trên dòng: mở cửa sổ chỉ xem (mở được nhiều cửa sổ cùng lúc).</summary>
+    private void ViewSaved(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is not { } row || _model.ViewSaved(row) is not { } view) return;
+        ReportViewWindow? window = null;
+        window = new ReportViewWindow(view, edit => _ = _model.EditSavedAsync(edit), export => ExportSaved(export, window!)) { Owner = this };
+        window.Show();
+    }
+
+    private void EditSaved(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is { } row) _ = _model.EditSavedAsync(row);
+    }
+
+    private void DeleteSaved(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is { } row) _ = _model.DeleteSavedAsync(row);
     }
 
     private void CancelReport(object sender, RoutedEventArgs e)

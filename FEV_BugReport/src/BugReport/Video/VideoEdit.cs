@@ -20,9 +20,16 @@ public enum NoteLane { Mask, Shape, Label }
 /// <summary>
 /// Một chú thích trên video: một hình vẽ (khung, mũi tên, chữ, số, che) hiện từ Start đến End, tính trên video đã sửa.
 /// Toạ độ theo điểm ảnh của khung video lưu ra. Image khác rỗng là ảnh chèn (file đi kèm &lt;tên&gt;.&lt;Image&gt;.png), vẽ vào khung của Mark.
+/// FadeSeconds là thời gian hiện dần ở đầu và mờ dần ở cuối (giây); phần sửa cũ chưa có thì lấy mặc định.
 /// </summary>
-public sealed record VideoNote(string Id, Mark Mark, TimeSpan Start, TimeSpan End, string Image = "")
+public sealed record VideoNote(string Id, Mark Mark, TimeSpan Start, TimeSpan End, string Image = "", double FadeSeconds = VideoNote.DefaultFade)
 {
+    /// <summary>Thời gian hiện dần, mờ dần mặc định của chú thích mới.</summary>
+    public const double DefaultFade = 0.3;
+
+    /// <summary>Các thời gian hiệu ứng chọn được.</summary>
+    public static readonly double[] FadeChoices = [0.1, 0.3, 0.5];
+
     public bool IsImage => Image.Length > 0;
 
     public NoteLane Lane => IsImage ? NoteLane.Label : Mark.Kind switch
@@ -33,6 +40,19 @@ public sealed record VideoNote(string Id, Mark Mark, TimeSpan Start, TimeSpan En
     };
 
     public bool IsShownAt(TimeSpan time) => time >= Start && time < End;
+
+    /// <summary>
+    /// Độ đậm tại thời điểm <paramref name="time"/>: tăng từ 0 lên 1 trong FadeSeconds đầu, giảm về 0 trong FadeSeconds cuối.
+    /// Chú thích ngắn hơn hai lần FadeSeconds thì mỗi đầu chiếm nửa khoảng hiện. Ngoài khoảng hiện là 0. Áp dụng cho mọi chú thích, kể cả vùng che.
+    /// </summary>
+    public double OpacityAt(TimeSpan time)
+    {
+        if (!IsShownAt(time)) return 0;
+        var fade = Math.Min(FadeSeconds, (End - Start).TotalSeconds / 2);
+        if (fade <= 0) return 1;
+        var edge = Math.Min((time - Start).TotalSeconds, (End - time).TotalSeconds);
+        return Math.Clamp(edge / fade, 0, 1);
+    }
 }
 
 /// <summary>

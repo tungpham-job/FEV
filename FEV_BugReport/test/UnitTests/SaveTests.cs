@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using Fev.BugReport.Editing;
 using Fev.BugReport.Models;
 using Fev.BugReport.Services;
@@ -15,7 +15,205 @@ internal static partial class Program
         ("Sửa báo cáo: tải về, lưu lại được hỏi Lưu đè; đang có báo cáo dở thì không mở", SavedDownload),
         ("Xoá báo cáo đã lưu: hỏi lại, chuyển vào Delete, ghi nhật ký, hoàn tác được", SavedDelete),
         ("Tải về trùng mã với mục đã xoá trên máy thì đặt mã mới", SavedDownloadIdClash),
+        ("Xem báo cáo đã lưu: đủ thông tin, mục, ảnh; không tải về, không đổi gì; Làm mới; nút Sửa, Xoá trên dòng", SavedView),
+        ("Nhật ký Lưu sửa: cột Chi tiết ghi tiêu đề đổi, mục thêm, bớt, sửa, đổi thứ tự; không sửa gì thì ghi Không đổi nội dung", LogEditDetail),
+        ("Nhật ký: Lưu thành báo cáo mới, Xoá, Hoàn tác xoá (cả khi lỗi) có Chi tiết", LogOtherDetail),
+        ("Cửa sổ Nhật ký: gộp mọi máy, đọc file bản cũ 8 cột, lọc thao tác, máy, dòng lỗi, tìm; chỉ đọc", LogWindowModel),
     ];
+
+    private static List<LogEntry> ReadLog() => new SharedReports(SharedRoot).ReadLog(out _);
+
+    private static void LogEditDetail()
+    {
+        var day = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.FromHours(7));
+        MakeSaved("R1", "Lỗi xuất CSV", day, (ReportKind.Bug, Severity.Medium, BugStatus.New, "Mất dấu"),
+            (ReportKind.Suggestion, Severity.Minor, BugStatus.New, "Thêm nút"), (ReportKind.Bug, Severity.Minor, BugStatus.New, "Chữ nhỏ"));
+        var model = Open();
+        model.AskOverwrite = _ => SaveChoice.Overwrite;
+        void Download()
+        {
+            model.ShowSavedCommand.Execute(null);
+            model.SelectedSaved = model.SavedRows.Single();
+            model.DownloadCommand.Execute(null);
+        }
+
+        // Mở để sửa rồi lưu ngay (có ảnh): không đổi gì
+        Download();
+        True(model.Report.Source is { Items.Count: 3 }, "tải về thì chụp lại báo cáo");
+        Equal("BUG-001,SUG-001,BUG-002", string.Join(",", model.Report.Source!.Items.Select(i => i.Code)));
+        True(Open().Report.Source is { Items.Count: 3 }, "mở lại tool vẫn còn ảnh chụp");
+        model.SaveCommand.Execute(null);
+        Equal(("Lưu sửa", "Không đổi nội dung"), (ReadLog().Last().Action, ReadLog().Last().Detail));
+
+        // Đổi tiêu đề, công cụ; sửa nội dung BUG-001; bớt SUG-001; thêm một mục; BUG-002 giữ nguyên
+        Download();
+        model.Report.Title = "Lỗi xuất CSV (2)";
+        model.Report.ToolName = "FEV Kho";
+        model.Bugs[0].Title = "Mất dấu chấm";
+        model.Selected = model.Bugs[1];
+        model.RemoveCommand.Execute(null);
+        NewDraft(model);
+        model.Selected!.Title = "Mục mới";
+        model.ShowListCommand.Execute(null);
+        var added = model.Bugs.Single(b => b.Title == "Mục mới").Code;
+        var edited = model.Bugs.Single(b => b.Title == "Mất dấu chấm").Code;
+        model.SaveCommand.Execute(null);
+        var line = ReadLog().Last();
+        Equal(("Lưu sửa", "R1", "Lỗi xuất CSV (2)", 3), (line.Action, line.ReportId, line.Title, line.Count));
+        Equal($"Tiêu đề: \"Lỗi xuất CSV\" → \"Lỗi xuất CSV (2)\"; Tên công cụ: \"FEV Order\" → \"FEV Kho\"; thêm 1 mục ({added}); bớt 1 mục (SUG-001); sửa 1 mục ({edited})", line.Detail);
+
+        // Sửa ảnh (vẽ thêm vùng che) cũng là sửa mục; kéo đổi thứ tự thì ghi đổi thứ tự
+        Download();
+        var first = model.Bugs.First(b => b.Title == "Mất dấu chấm");
+        model.Selected = first;
+        model.ShowListCommand.Execute(null);
+        Drag(model.ReportShots.Editor, Tool.Mask, 10, 10, 40, 40);
+        model.Flush();
+        model.Selected = null;
+        model.MoveBug(model.Bugs.Single(b => b.Title == "Chữ nhỏ"), 0);
+        model.SaveCommand.Execute(null);
+        line = ReadLog().Last();
+        True(line.Detail.StartsWith("sửa 1 mục (") && line.Detail.EndsWith("; đổi thứ tự mục"), line.Detail);
+        True(!line.Detail.Contains("thêm") && !line.Detail.Contains("bớt"), line.Detail);
+    }
+
+    private static void LogOtherDetail()
+    {
+        var day = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.FromHours(7));
+        MakeSaved("R1", "Lỗi xuất CSV", day, (ReportKind.Bug, Severity.Medium, BugStatus.New, "a"), (ReportKind.Suggestion, Severity.Minor, BugStatus.New, "b"));
+        var model = Open();
+        model.ShowSavedCommand.Execute(null);
+        model.SelectedSaved = model.SavedRows.Single();
+        model.DownloadCommand.Execute(null);
+        model.AskOverwrite = _ => SaveChoice.New;
+        model.SaveCommand.Execute(null);
+        var line = ReadLog().Last();
+        True(line.Action == "Lưu thành báo cáo mới" && line.ReportId != "R1" && line.Detail == "Sửa từ báo cáo R1", $"{line.Action} {line.ReportId} {line.Detail}");
+
+        model.ShowSavedCommand.Execute(null);
+        model.SelectedSaved = model.SavedRows.Single(r => r.Id == "R1");
+        model.AskDeleteSaved = _ => true;
+        model.DeleteSavedCommand.Execute(null);
+        Equal(("Xoá", "R1", "Chuyển vào Delete\\R1"), (ReadLog().Last().Action, ReadLog().Last().ReportId, ReadLog().Last().Detail));
+        model.UndoRemoveCommand.Execute(null);
+        Equal(("Hoàn tác xoá", "Thành công", "Chuyển về lại Reports"), (ReadLog().Last().Action, ReadLog().Last().Result, ReadLog().Last().Detail));
+
+        // Hoàn tác không được (đã có báo cáo cùng mã) cũng ghi
+        model.SelectedSaved = model.SavedRows.Single(r => r.Id == "R1");
+        model.DeleteSavedCommand.Execute(null);
+        Directory.CreateDirectory(Path.Combine(SharedRoot, "Reports", "R1"));
+        model.UndoRemoveCommand.Execute(null);
+        line = ReadLog().Last();
+        True(line is { Action: "Hoàn tác xoá", IsError: true, Detail: "Delete\\R1" }, $"{line.Action} {line.Result} {line.Detail}");
+    }
+
+    private static void LogWindowModel()
+    {
+        var empty = new LogViewModel(SharedRoot);
+        Directory.CreateDirectory(SharedRoot);
+        empty.Reload();
+        True(!empty.HasFolder && empty.Entries.Count == 0 && empty.Note == "Chưa có nhật ký nào trên thư mục dùng chung", empty.Note);
+
+        var shared = new SharedReports(SharedRoot);
+        Directory.CreateDirectory(shared.LogFolder);
+        // File của bản cũ: tiêu đề 8 cột, dòng cũ 8 cột, rồi bản mới ghi tiếp dòng 9 cột
+        File.WriteAllText(Path.Combine(shared.LogFolder, "MAY-CU.csv"),
+            "Thời gian,Máy,Người dùng,Thao tác,Mã báo cáo,Tiêu đề,Số mục,Kết quả\r\n2026-12-01 08:00:00,MAY-CU,an,Tải về,R0,Cũ,1,Thành công\r\nhỏng\r\n",
+            new System.Text.UTF8Encoding(true));
+        var at = new DateTimeOffset(2026, 12, 2, 9, 0, 0, TimeSpan.FromHours(7));
+        True(shared.Log(at, "MAY-CU", "an", "Xoá", "R0", "Cũ", 1, "Thành công", "Chuyển vào Delete\\R0"), "ghi tiếp file cũ");
+        shared.Log(at.AddHours(1), "MAY-MOI", "binh", "Lưu sửa", "R5", "Có, dấu \"phẩy\"", 2, "Thành công", "Tiêu đề: \"a\" → \"b\"; thêm 1 mục (BUG-002)");
+        shared.Log(at.AddHours(2), "MAY-MOI", "binh", "Lưu mới", "(chưa cấp mã)", "Mất mạng", 1, "Lỗi: Không vào được\r\nthư mục", "BUG 1");
+
+        string Snapshot() => string.Join("|", Directory.GetFiles(SharedRoot, "*", SearchOption.AllDirectories).Order()
+            .Select(f => $"{f}:{new FileInfo(f).Length}:{File.GetLastWriteTimeUtc(f).Ticks}")
+            .Concat(Directory.GetDirectories(SharedRoot, "*", SearchOption.AllDirectories).Select(d => $"{d}:{Directory.GetLastWriteTimeUtc(d).Ticks}")));
+        System.Threading.Thread.Sleep(50);
+        var before = Snapshot();
+        var model = new LogViewModel(SharedRoot);
+        Equal(before, Snapshot());
+        True(model.HasFolder && model.Note.StartsWith("Cập nhật lúc"), model.Note);
+        Equal("Lưu mới,Lưu sửa,Xoá,Tải về", string.Join(",", model.View.Cast<LogEntry>().Select(e => e.Action)));
+        Equal("4 dòng · 2 máy", model.Summary);
+        var edit = model.Entries.Single(e => e.Action == "Lưu sửa");
+        Equal(("Có, dấu \"phẩy\"", "Tiêu đề: \"a\" → \"b\"; thêm 1 mục (BUG-002)"), (edit.Title, edit.Detail));
+        Equal(("", "Lỗi: Không vào được\r\nthư mục"), (model.Entries.Single(e => e.Action == "Tải về").Detail, model.Entries.Single(e => e.IsError).Result));
+        True(model.Actions.Take(7).SequenceEqual([LogViewModel.AllActions, .. LogActions.All]) && model.Actions.Contains("Tải về"), string.Join(",", model.Actions));
+        Equal($"{LogViewModel.AllMachines},MAY-CU,MAY-MOI", string.Join(",", model.Machines));
+
+        model.ActionFilter = "Xoá";
+        Equal("1 dòng · 1 máy", model.Summary);
+        model.ActionFilter = LogViewModel.AllActions;
+        model.MachineFilter = "MAY-MOI";
+        Equal(2, model.View.Count);
+        model.OnlyErrors = true;
+        Equal("Mất mạng", model.View.Cast<LogEntry>().Single().Title);
+        model.OnlyErrors = false;
+        model.MachineFilter = LogViewModel.AllMachines;
+        model.Search = "bug-002";
+        Equal("R5", model.View.Cast<LogEntry>().Single().ReportId);
+        model.Search = "không có";
+        True(model.IsEmpty && model.Summary == "0 dòng · 0 máy", model.Summary);
+        model.Search = "";
+
+        // Máy khác vừa ghi: Làm mới thì thấy, bộ lọc giữ nguyên
+        model.MachineFilter = "MAY-CU";
+        shared.Log(at.AddHours(3), "MAY-CU", "an", "Mở để sửa", "R0", "Cũ", 1, "Thành công");
+        model.Reload();
+        Equal(("MAY-CU", 3), (model.MachineFilter, model.View.Count));
+    }
+
+    private static void SavedView()
+    {
+        var day = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.FromHours(7));
+        MakeSaved("R1", "Lỗi xuất CSV", day, (ReportKind.Bug, Severity.Critical, BugStatus.New, "Mất dấu"), (ReportKind.Suggestion, Severity.Minor, BugStatus.New, "Thêm nút"));
+        MakeSaved("R2", "Góp ý", day.AddDays(1), (ReportKind.Suggestion, Severity.Minor, BugStatus.New, "b"));
+        var model = Open();
+        model.ShowSavedCommand.Execute(null);
+        // Cả file lẫn thư mục: tạo rồi xoá file tạm (thử quyền ghi) cũng làm đổi giờ sửa của thư mục
+        string Snapshot() => string.Join("|", Directory.GetFiles(SharedRoot, "*", SearchOption.AllDirectories).Order()
+            .Select(f => $"{Path.GetRelativePath(SharedRoot, f)}:{new FileInfo(f).Length}:{File.GetLastWriteTimeUtc(f).Ticks}")
+            .Concat(Directory.GetDirectories(SharedRoot, "*", SearchOption.AllDirectories).Order().Select(d => $"{Path.GetRelativePath(SharedRoot, d)}:{Directory.GetLastWriteTimeUtc(d).Ticks}")));
+        System.Threading.Thread.Sleep(50);
+        model.RefreshSavedCommand.Execute(null);
+        var before = Snapshot();
+        model.RefreshSavedCommand.Execute(null);
+        Equal(before, Snapshot());
+
+        var row = model.SavedRows.Single(r => r.Id == "R1");
+        var view = model.ViewSaved(row)!;
+        True(view is not null && model.SelectedSaved == row, "bấm Xem thì chọn dòng đó và mở được");
+        Equal(("Lỗi xuất CSV", "FEV Order", "Cao"), (view!.Title, view.ToolName, view.Priority));
+        Equal("BUG-001,SUG-001", string.Join(",", view.Items.Select(i => i.Code)));
+        Equal(("Mất dấu", "Báo lỗi", "Mới", "Nghiêm trọng"), (view.SelectedItem!.Title, view.SelectedItem.KindText, view.SelectedItem.Status, view.SelectedItem.Severity));
+        True(view.SelectedShot is { IsVideo: false } && view.ShowsImage && !view.ShowsVideo && view.Image is not null, "mục đầu có ảnh: hiện ảnh đầy đủ");
+        view.SelectedItem = view.Items[1];
+        Equal(("Thêm nút", "Cải tiến"), (view.SelectedItem.Title, view.SelectedItem.KindText));
+        True(view.Note.StartsWith("2 mục"), view.Note);
+
+        // Chỉ xem: không tải về máy, không ghi gì lên thư mục dùng chung (kể cả nhật ký)
+        Equal(0, model.Bugs.Count);
+        Equal(before, Snapshot());
+
+        // Làm mới: giữ mục đang xem; báo cáo bị máy khác xoá thì báo lỗi, không đổ
+        view.Reload();
+        Equal("SUG-001", view.SelectedItem!.Code);
+        Directory.Move(Path.Combine(SharedRoot, "Reports", "R2"), Path.Combine(_root, "R2-di-cho-khac"));
+        var gone = new ReportViewModel(model.SavedRows.Single(r => r.Id == "R2"), Path.Combine(SharedRoot, "Reports", "R2"));
+        True(gone.Items.Count == 0 && gone.Note.StartsWith("Không đọc được báo cáo"), gone.Note);
+        True(model.ViewSaved(model.SavedRows.Single(r => r.Id == "R2")) is null && model.Notice.StartsWith("Không đọc được báo cáo"), model.Notice);
+        Directory.Move(Path.Combine(_root, "R2-di-cho-khac"), Path.Combine(SharedRoot, "Reports", "R2"));
+
+        // Nút Xoá trên dòng: xoá đúng báo cáo của dòng đó, kể cả khi đang chọn dòng khác
+        model.SelectedSaved = model.SavedRows.Single(r => r.Id == "R1");
+        string? asked = null;
+        model.AskDeleteSaved = title => { asked = title; return false; };
+        model.DeleteSavedAsync(model.SavedRows.Single(r => r.Id == "R2")).GetAwaiter().GetResult();
+        Equal("Góp ý", asked);
+        // Nút Sửa trên dòng (hoặc trong cửa sổ Xem): mở đúng báo cáo đó ở Báo cáo đang sửa
+        model.EditSavedAsync(row).GetAwaiter().GetResult();
+        True(model.IsList && model.Report.SourceId == "R1" && model.Bugs.Count == 2, model.Notice);
+    }
 
     private static string SharedRoot => Path.Combine(_root, "shared");
 
@@ -77,8 +275,8 @@ internal static partial class Program
         var log = Directory.GetFiles(Path.Combine(SharedRoot, "Log")).Single();
         Equal($"{Environment.MachineName}.csv", Path.GetFileName(log));
         var lines = File.ReadAllLines(log);
-        Equal("Thời gian,Máy,Người dùng,Thao tác,Mã báo cáo,Tiêu đề,Số mục,Kết quả", lines[0]);
-        True(lines[1].Contains($",Lưu mới,{id},Màn hình đơn hàng,1,Thành công"), lines[1]);
+        Equal(SharedReports.LogHeader, lines[0]);
+        True(lines[1].EndsWith($",Lưu mới,{id},Màn hình đơn hàng,1,Thành công,SUG 1"), lines[1]);
         True(File.ReadAllBytes(log)[0] == 0xEF, "có BOM để Excel đọc đúng chữ");
     }
 
@@ -117,7 +315,7 @@ internal static partial class Program
         Equal(2, SharedIds().Length);
         Equal("Thiếu nút in", store.LoadAll(out _).Single().Title);
         var log = File.ReadAllLines(Directory.GetFiles(Path.Combine(SharedRoot, "Log")).Single());
-        Equal("Lưu mới,Lưu đè,Lưu mới", string.Join(",", log.Skip(1).Select(l => l.Split(',')[3])));
+        Equal("Lưu mới,Lưu sửa,Lưu thành báo cáo mới", string.Join(",", log.Skip(1).Select(l => l.Split(',')[3])));
     }
 
     private static void SaveUnavailable()
@@ -244,8 +442,8 @@ internal static partial class Program
         Equal((BugStatus.Closed.ToString(), "Đóng"), (BugStatus.Closed.ToString(), row.Items[0].Status));
         Equal(("Cao", 5), (row.Priority, row.Score));
         var log = File.ReadAllLines(Directory.GetFiles(Path.Combine(SharedRoot, "Log")).Single());
-        Equal("Tải về,Lưu đè", string.Join(",", log.Skip(1).Select(l => l.Split(',')[3])));
-        True(log[1].Contains(",Tải về,R1,Lỗi xuất CSV,2,Thành công"), log[1]);
+        Equal("Mở để sửa,Lưu sửa", string.Join(",", log.Skip(1).Select(l => l.Split(',')[3])));
+        True(log[1].Contains(",Mở để sửa,R1,Lỗi xuất CSV,2,Thành công"), log[1]);
     }
 
     private static void SavedDelete()

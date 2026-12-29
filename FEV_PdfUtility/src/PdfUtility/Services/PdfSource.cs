@@ -131,27 +131,34 @@ public sealed class PdfSource
     }
 
     /// <summary>Vẽ trang thành ảnh rộng <paramref name="width"/> pixel. Null khi file chưa mở hoặc vẽ lỗi.</summary>
-    public async Task<BitmapSource?> RenderAsync(string path, int index, int width)
+    public Task<BitmapSource?> RenderAsync(string path, int index, int width) =>
+        RenderAsync(path, index, new WinPdf.PdfPageRenderOptions { DestinationWidth = (uint)width });
+
+    /// <summary>
+    /// Vẽ riêng phần <paramref name="area"/> của trang (point, trang như khi xem), <paramref name="scale"/> điểm ảnh mỗi point.
+    /// Dùng để lấy nền quanh vùng che ở độ phân giải cao mà không phải vẽ cả trang.
+    /// </summary>
+    public Task<BitmapSource?> RenderAreaAsync(string path, int index, Rect area, double scale) =>
+        area.Width <= 0 || area.Height <= 0 ? Task.FromResult<BitmapSource?>(null) : RenderAsync(path, index, AreaOptions(area, scale));
+
+    private static WinPdf.PdfPageRenderOptions AreaOptions(Rect area, double scale)
+    {
+        const double dip = 96.0 / 72;
+        return new WinPdf.PdfPageRenderOptions
+        {
+            SourceRect = new Windows.Foundation.Rect(area.X * dip, area.Y * dip, area.Width * dip, area.Height * dip),
+            DestinationWidth = (uint)Math.Max(1, Math.Round(area.Width * scale)),
+            DestinationHeight = (uint)Math.Max(1, Math.Round(area.Height * scale)),
+        };
+    }
+
+    private async Task<BitmapSource?> RenderAsync(string path, int index, WinPdf.PdfPageRenderOptions options)
     {
         if (!_documents.TryGetValue(path, out var document) || index < 0 || index >= document.PageCount) return null;
         await _gate.WaitAsync();
         try
         {
-            using var page = document.GetPage((uint)index);
-            using var stream = new InMemoryRandomAccessStream();
-            await page.RenderToStreamAsync(stream, new WinPdf.PdfPageRenderOptions
-            {
-                DestinationWidth = (uint)width,
-                BackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255),
-            });
-            stream.Seek(0);
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.StreamSource = stream.AsStreamForRead();
-            image.EndInit();
-            image.Freeze();
-            return image;
+            return await RenderPageAsync(document, index, options);
         }
         catch (Exception)
         {
@@ -161,6 +168,92 @@ public sealed class PdfSource
         {
             _gate.Release();
         }
+    }
+
+    private static async Task<BitmapSource> RenderPageAsync(WinPdf.PdfDocument document, int index, WinPdf.PdfPageRenderOptions options)
+    {
+        options.BackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255);
+        using var page = document.GetPage((uint)index);
+        using var stream = new InMemoryRandomAccessStream();
+        await page.RenderToStreamAsync(stream, options);
+        stream.Seek(0);
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.StreamSource = stream.AsStreamForRead();
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
+    /// <summary>Vẽ trang đầu của một file PDF nằm trong bộ nhớ (trang kết quả dựng để xem trước). Null khi lỗi.</summary>
+    public static Task<BitmapSource?> RenderBytesAsync(byte[] pdf, int width) =>
+        RenderBytesAsync(pdf, new WinPdf.PdfPageRenderOptions { DestinationWidth = (uint)width });
+
+    /// <summary>Như <see cref="RenderAreaAsync"/> nhưng cho trang đầu của file nằm trong bộ nhớ.</summary>
+    public static Task<BitmapSource?> RenderBytesAsync(byte[] pdf, Rect area, double scale) => RenderBytesAsync(pdf, AreaOptions(area, scale));
+
+    private static async Task<BitmapSource?> RenderBytesAsync(byte[] pdf, WinPdf.PdfPageRenderOptions options)
+    {
+        try
+        {
+            var document = await LoadAsync(pdf, null);
+            return document.PageCount == 0 ? null : await RenderPageAsync(document, 0, options);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Có nhận dạng chữ được không (Windows cần có gói nhận dạng của một ngôn ngữ đã cài).</summary>
+    public static bool CanRecognize => OcrEngine() is not null;
+
+    private static Windows.Media.Ocr.OcrEngine? OcrEngine() =>
+        Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages()
+        ?? Windows.Media.Ocr.OcrEngine.AvailableRecognizerLanguages.Select(Windows.Media.Ocr.OcrEngine.TryCreateFromLanguage).FirstOrDefault(e => e is not null);
+
+    /// <summary>
+    /// Nhận dạng chữ trên phần <paramref name="area"/> của trang (cả trang là ảnh scan cũng được).
+    /// Trả về từng dòng: các từ và chỗ của từng từ (point, trang như khi xem). Rỗng khi không nhận dạng được.
+    /// </summary>
+    public async Task<IReadOnlyList<IReadOnlyList<(string Text, Rect Box)>>> RecognizeAsync(string path, int index, Rect area, double scale)
+    {
+        var lines = new List<IReadOnlyList<(string, Rect)>>();
+        if (OcrEngine() is not { } engine || !_documents.TryGetValue(path, out var document) || index < 0 || index >= document.PageCount) return lines;
+        // Ảnh quá lớn thì Windows không nhận dạng
+        scale = Math.Min(scale, Windows.Media.Ocr.OcrEngine.MaxImageDimension / Math.Max(area.Width, area.Height));
+        const double dip = 96.0 / 72;
+        await _gate.WaitAsync();
+        try
+        {
+            using var page = document.GetPage((uint)index);
+            using var stream = new InMemoryRandomAccessStream();
+            await page.RenderToStreamAsync(stream, new WinPdf.PdfPageRenderOptions
+            {
+                SourceRect = new Windows.Foundation.Rect(area.X * dip, area.Y * dip, area.Width * dip, area.Height * dip),
+                DestinationWidth = (uint)Math.Max(1, Math.Round(area.Width * scale)),
+                DestinationHeight = (uint)Math.Max(1, Math.Round(area.Height * scale)),
+                BackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255),
+            });
+            stream.Seek(0);
+            var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
+            using var bitmap = await decoder.GetSoftwareBitmapAsync(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied);
+            var result = await engine.RecognizeAsync(bitmap);
+            double kx = area.Width / bitmap.PixelWidth, ky = area.Height / bitmap.PixelHeight;
+            foreach (var line in result.Lines)
+                lines.Add(line.Words.Select(w => (w.Text, new Rect(area.X + w.BoundingRect.X * kx, area.Y + w.BoundingRect.Y * ky,
+                    w.BoundingRect.Width * kx, w.BoundingRect.Height * ky))).ToList());
+        }
+        catch (Exception)
+        {
+            lines.Clear();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+        return lines;
     }
 }
 

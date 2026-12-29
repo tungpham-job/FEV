@@ -5,7 +5,8 @@
              xmlns:v="clr-namespace:Fev.BugReport.Views"
              Focusable="True" FocusVisualStyle="{x:Null}" AutomationProperties.Name="Ảnh đang sửa">
     <Grid>
-        <!-- Chỗ của thanh sửa luôn được chừa sẵn, để ảnh không bị xê dịch khi chọn hoặc bỏ chọn hình -->
+        <!-- Chỗ của thanh sửa luôn được chừa sẵn, để ảnh không bị xê dịch khi chọn hoặc bỏ chọn hình.
+             Đổi bề rộng thì đổi cả ShotStage.BarWidth (khung video lúc phát dùng để đứng đúng chỗ) -->
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="86"/>
             <ColumnDefinition/>

@@ -50,6 +50,7 @@ public partial class App : Application
         _tray = new TrayIcon(ShowMain, CaptureFromTray, ExitApp);
         _hotkeys = new HotkeySet();
         _hotkeys.Pressed += _capture.Start;
+        _capture.Look = () => _model.Settings.RecordLook;
         _capture.Captured += image => OnCaptured(image);
         _capture.Recorded += OnRecorded;
         _capture.RecordingStarting += () =>
@@ -91,7 +92,10 @@ public partial class App : Application
 
     private void RegisterHotkeys()
     {
-        if (_hotkeys!.Register(_model.Settings) is not { } problem) return;
+        var problem = _hotkeys!.Register(_model.Settings);
+        // Menu khay hiện phím tắt đang dùng; phím không đăng ký được thì ghi "(không dùng được)"
+        _tray!.ShowHotkeys(_model.Settings, _hotkeys.IsActive);
+        if (problem is null) return;
         _model.Notify($"{problem}. Đổi phím trong Cài đặt");
         _tray!.Notify($"{problem}. Đổi phím trong Cài đặt", warning: true);
     }

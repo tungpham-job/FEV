@@ -1,0 +1,134 @@
+<Window x:Class="Fev.BugReport.Views.LogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:Fev.BugReport.Views"
+        Title="Nhật ký báo cáo" Width="1180" Height="700" MinWidth="820" MinHeight="420"
+        WindowStartupLocation="CenterOwner" Background="#EFF1F4" FontFamily="Segoe UI, Yu Gothic UI" FontSize="14"
+        Foreground="{StaticResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="LogShow"/>
+    </Window.Resources>
+    <DockPanel>
+        <!-- Tìm, lọc -->
+        <Border DockPanel.Dock="Top" Background="White" Padding="16,10" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Làm mới" Click="Refresh" v:Glyph.Data="{StaticResource IconRefresh}"
+                        ToolTip="Đọc lại nhật ký của mọi máy từ thư mục dùng chung"/>
+                <WrapPanel>
+                    <Grid Width="280" Margin="0,0,8,0">
+                        <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Padding="33,6,6,6" AutomationProperties.Name="Tìm trong nhật ký"
+                                 ToolTip="Tìm theo mã báo cáo, tiêu đề, người dùng, máy, kết quả hoặc chi tiết"/>
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource IconFind}" Stroke="{StaticResource Muted}" HorizontalAlignment="Left" Margin="11,0,0,0"/>
+                        <TextBlock Text="Tìm mã, tiêu đề, người dùng…" Foreground="{StaticResource Muted}" Margin="36,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                    <ComboBox x:Name="ActionBox" Width="200" Margin="0,0,8,0" ItemsSource="{Binding Actions}" SelectedItem="{Binding ActionFilter}" AutomationProperties.Name="Lọc theo thao tác"/>
+                    <ComboBox x:Name="MachineBox" Width="150" Margin="0,0,12,0" ItemsSource="{Binding Machines}" SelectedItem="{Binding MachineFilter}" AutomationProperties.Name="Lọc theo máy"/>
+                    <CheckBox x:Name="ErrorsBox" Content="Chỉ dòng lỗi" IsChecked="{Binding OnlyErrors}" VerticalAlignment="Center"/>
+                </WrapPanel>
+            </DockPanel>
+        </Border>
+        <!-- Nút dưới cùng -->
+        <Border DockPanel.Dock="Bottom" Background="White" Padding="16,10" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="FolderButton" Content="Mở thư mục" Click="OpenFolder" v:Glyph.Data="{StaticResource IconFolder}" IsEnabled="{Binding HasFolder}"
+                            ToolTip="Mở thư mục Log ra Explorer: mỗi máy một file CSV, mở được bằng Excel"/>
+                    <Button Content="Đóng" Click="CloseWindow" Style="{StaticResource Primary}" MinWidth="90" Margin="8,0,0,0"/>
+                </StackPanel>
+                <TextBlock x:Name="SummaryText" Text="{Binding Summary}" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <TextBlock Text="{Binding Note}" Style="{StaticResource Note}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Note}"/>
+            </DockPanel>
+        </Border>
+        <Grid Margin="12">
+            <DataGrid x:Name="Grid" ItemsSource="{Binding View}" AutoGenerateColumns="False" IsReadOnly="True"
+                      SelectionMode="Single" SelectionUnit="FullRow" CanUserResizeRows="False" CanUserReorderColumns="False" HeadersVisibility="Column"
+                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource Line}" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                      RowHeaderWidth="0" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Nhật ký báo cáo">
+                <DataGrid.ColumnHeaderStyle>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="#F1F3F6"/>
+                        <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="Padding" Value="9,8"/>
+                        <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+                        <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="ToolTip" Value="Bấm để sắp xếp, bấm lại để đảo chiều"/>
+                    </Style>
+                </DataGrid.ColumnHeaderStyle>
+                <DataGrid.CellStyle>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="DataGridCell">
+                                    <Border Background="{TemplateBinding Background}" Padding="9,6">
+                                        <ContentPresenter VerticalAlignment="Top"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#E9EFF8"/>
+                                <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                                <Setter Property="BorderBrush" Value="Transparent"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.CellStyle>
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Thời gian" Width="160" SortMemberPath="Time" SortDirection="Descending">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate><TextBlock Text="{Binding TimeText}" FontFamily="Consolas" FontSize="13"/></DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Máy" Binding="{Binding Machine}" Width="90"/>
+                    <DataGridTextColumn Header="Người dùng" Binding="{Binding User}" Width="110"/>
+                    <DataGridTemplateColumn Header="Thao tác" Width="170" SortMemberPath="Action">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Action}" FontWeight="SemiBold" TextWrapping="Wrap"/></DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Tiêu đề" Width="1.2*" MinWidth="120" SortMemberPath="Title">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Title}" TextWrapping="Wrap" ToolTip="{Binding ReportId, StringFormat=Mã báo cáo: {0}}"/></DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Số mục" Binding="{Binding Count}" Width="72"/>
+                    <DataGridTemplateColumn Header="Kết quả" Width="1*" MinWidth="100" SortMemberPath="Result">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Result}" TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsError}" Value="True"><Setter Property="Foreground" Value="#B3261E"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Chi tiết" Width="2*" MinWidth="160" SortMemberPath="Detail">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Detail}" TextWrapping="Wrap"/></DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Text="Không có dòng nào" Style="{StaticResource Note}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40,0,0"
+                       Visibility="{Binding IsEmpty, Converter={StaticResource LogShow}}"/>
+        </Grid>
+    </DockPanel>
+</Window>

@@ -69,7 +69,7 @@ public sealed class SharedReports(string root)
             try
             {
                 var info = JsonFile.Read<SavedReport>(Path.Combine(folder, "report.json"));
-                rows.Add(new SavedReportRow(info with { Id = name }, new BugStore(folder).LoadAll(out _)));
+                rows.Add(new SavedReportRow(info with { Id = name }, new BugStore(folder, readOnly: true).LoadAll(out _)));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
             {
@@ -84,7 +84,7 @@ public sealed class SharedReports(string root)
     {
         var folder = Path.Combine(ReportsFolder, id);
         var info = JsonFile.Read<SavedReport>(Path.Combine(folder, "report.json")) with { Id = id };
-        var shared = new BugStore(folder);
+        var shared = new BugStore(folder, readOnly: true);
         var imported = new List<string>();
         try
         {
@@ -148,8 +148,9 @@ public sealed class SharedReports(string root)
     /// <summary>
     /// Ghi một dòng nhật ký. Mỗi máy một file (Log\&lt;tên máy&gt;.csv) ghi nối tiếp, để nhiều máy cùng ghi không giành file.
     /// CSV có BOM để mở bằng Excel không lỗi chữ. Trả về false khi không ghi được, việc chính vẫn coi là xong.
+    /// <paramref name="detail"/> là cột Chi tiết (cột thứ 9); file của bản cũ có tiêu đề 8 cột vẫn được ghi tiếp.
     /// </summary>
-    public bool Log(DateTimeOffset time, string machine, string user, string action, string id, string title, int count, string result)
+    public bool Log(DateTimeOffset time, string machine, string user, string action, string id, string title, int count, string result, string detail = "")
     {
         try
         {
@@ -158,7 +159,7 @@ public sealed class SharedReports(string root)
             var line = string.Join(",", new[]
             {
                 time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), machine, user, action, id, title,
-                count.ToString(CultureInfo.InvariantCulture), result,
+                count.ToString(CultureInfo.InvariantCulture), result, detail,
             }.Select(Csv)) + "\r\n";
             for (var attempt = 1; ; attempt++)
             {
@@ -166,7 +167,7 @@ public sealed class SharedReports(string root)
                 {
                     var isNew = !File.Exists(path);
                     using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read);
-                    var text = isNew ? "Thời gian,Máy,Người dùng,Thao tác,Mã báo cáo,Tiêu đề,Số mục,Kết quả\r\n" + line : line;
+                    var text = isNew ? LogHeader + "\r\n" + line : line;
                     var bytes = (isNew ? Encoding.UTF8.GetPreamble() : []).Concat(Encoding.UTF8.GetBytes(text)).ToArray();
                     stream.Write(bytes);
                     return true;
@@ -181,6 +182,80 @@ public sealed class SharedReports(string root)
         {
             return false;
         }
+    }
+
+    public const string LogHeader = "Thời gian,Máy,Người dùng,Thao tác,Mã báo cáo,Tiêu đề,Số mục,Kết quả,Chi tiết";
+
+    /// <summary>
+    /// Đọc nhật ký của mọi máy (mọi file CSV trong Log\), gộp lại. Chỉ đọc: mở file cho phép máy khác ghi tiếp cùng lúc,
+    /// không tạo thư mục hay file nào. Chưa có thư mục Log thì trống; file không đọc được ghi vào <paramref name="broken"/>,
+    /// dòng hỏng (không đủ cột, sai ngày giờ) bỏ qua.
+    /// </summary>
+    public List<LogEntry> ReadLog(out List<string> broken)
+    {
+        broken = [];
+        var entries = new List<LogEntry>();
+        if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"Không tìm thấy thư mục dùng chung {root}");
+        if (!Directory.Exists(LogFolder)) return entries;
+        foreach (var path in Directory.EnumerateFiles(LogFolder, "*.csv"))
+        {
+            string text;
+            try
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                text = reader.ReadToEnd();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                broken.Add(Path.GetFileName(path));
+                continue;
+            }
+            foreach (var fields in ParseCsv(text))
+            {
+                if (fields.Count < 8 || fields[0] == "Thời gian") continue;
+                if (!DateTime.TryParseExact(fields[0], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)) continue;
+                _ = int.TryParse(fields[6], NumberStyles.Integer, CultureInfo.InvariantCulture, out var count);
+                entries.Add(new LogEntry(time, fields[1], fields[2], fields[3], fields[4], fields[5], count, fields[7], fields.Count > 8 ? fields[8] : ""));
+            }
+        }
+        return entries;
+    }
+
+    /// <summary>Tách CSV thành từng dòng, từng ô; ô trong ngoặc kép có thể chứa dấu phẩy, ngoặc kép đôi, xuống dòng.</summary>
+    public static List<List<string>> ParseCsv(string text)
+    {
+        var rows = new List<List<string>>();
+        var row = new List<string>();
+        var cell = new StringBuilder();
+        var quoted = false;
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (quoted)
+            {
+                if (c != '"') cell.Append(c);
+                else if (i + 1 < text.Length && text[i + 1] == '"') { cell.Append('"'); i++; }
+                else quoted = false;
+            }
+            else if (c == '"') quoted = true;
+            else if (c == ',') { row.Add(cell.ToString()); cell.Clear(); }
+            else if (c is '\r' or '\n')
+            {
+                if (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
+                row.Add(cell.ToString());
+                cell.Clear();
+                if (row.Count > 1 || row[0].Length > 0) rows.Add(row);
+                row = [];
+            }
+            else cell.Append(c);
+        }
+        if (cell.Length > 0 || row.Count > 0)
+        {
+            row.Add(cell.ToString());
+            rows.Add(row);
+        }
+        return rows;
     }
 
     private string NewId(DateTimeOffset time, string machine)

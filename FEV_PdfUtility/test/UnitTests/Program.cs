@@ -12,7 +12,7 @@ using PdfSharp.Pdf.IO;
 /// Kiểm tra phần hình học và phần ghi PDF. Chạy: run_test.bat.
 /// Tham số "keep": giữ thư mục thử và ảnh PNG của từng trang kết quả để xem bằng mắt.
 /// </summary>
-internal static class Program
+internal static partial class Program
 {
     private static string _root = "";
 
@@ -25,6 +25,9 @@ internal static class Program
         if (args.Contains("ui")) return UiSnapshots();
         if (args.Contains("ui-many")) return UiManyPages();
         if (args.Contains("ui-lock")) return UiLockedFile();
+        if (args.Contains("ui-mask")) return UiMask();
+        if (args.FirstOrDefault(a => a.StartsWith("comment-at=")) is { } at) return CommentAtRealFile(at[11..]);
+        if (args.FirstOrDefault(a => a.StartsWith("mask-file=")) is { } real) return MaskRealFile(real[10..]);
         (string Name, Action Run)[] tests =
         [
             ("Nửa phải A3 ngang → A4 dọc 100%", HalfA3),
@@ -38,7 +41,22 @@ internal static class Program
             ("Huỷ khi đang lưu: file cũ giữ nguyên", CancelSave),
             ("Lưu đè file nguồn giữ bản .bak", OverwriteBackup),
             ("File có mật khẩu: hỏi, mở, lưu lại", PasswordFile),
+            ("Comment: giữ nguyên, dời và xoay theo trang", Comments),
+            ("Giữ mục lục, link, tiêu đề, form, lớp", KeepDocumentParts),
+            ("Vùng in: xoá thật phần ngoài, khung còn lại vẫn rời", CutOutside),
+            ("Che: xoá chữ, tô nền, lấy nền, màu", MaskMethods),
+            ("Che: đúng chỗ khi xoay, vùng in, đổi khổ", MaskFollowsPage),
+            ("Che: xem trước đã xoá chữ, đếm chữ, comment", MaskPreview),
+            ("Che: tìm số trang cũ", FindOldNumbers),
+            ("Lề Header/Footer: file lưu và xem trước khớp nhau", OverlayMargins),
         ];
+
+        // "part=2/3": chỉ chạy các bài thứ 2, 5, 8…, để chia ra chạy song song
+        if (args.FirstOrDefault(a => a.StartsWith("part=")) is { } part)
+        {
+            var ends = part[5..].Split('/').Select(int.Parse).ToArray();
+            tests = tests.Where((_, i) => i % ends[1] == ends[0] - 1).ToArray();
+        }
 
         var failed = 0;
         foreach (var (name, run) in tests)
@@ -54,6 +72,8 @@ internal static class Program
             {
                 failed++;
                 Console.WriteLine($"FAIL  {name}: {ex.Message}");
+                // Lỗi không phải do Check: in chỗ hỏng để sửa
+                if (ex.GetType() != typeof(Exception)) Console.WriteLine("      " + ex.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("Fev.") || l.Contains("Program"))?.Trim());
             }
             finally
             {
@@ -186,9 +206,19 @@ internal static class Program
         var hf = HeaderFooter.Default with { Enabled = true, Slots = ["{F}", "", "{D}", "", "{P} / {N}", "P.{P}"], Date = new DateTime(2026, 12, 28) };
         var texts = hf.TextsFor(2, 5, "abc");
         Check(texts[4] == "3 / 5" && texts[5] == "P.3" && texts[0] == "abc" && texts[2] == "2026.12.28", "chữ ô: " + string.Join("|", texts));
-        var skip = hf with { SkipFirst = true, StartNumber = 1 };
+        var skip = hf with { SkipHeader = [1], SkipFooter = [1] };
         Check(!skip.AppliesTo(0) && skip.AppliesTo(1), "bỏ trang bìa");
         Check(skip.TextsFor(1, 5, "")[4] == "1 / 4", "đếm khi bỏ bìa: " + skip.TextsFor(1, 5, "")[4]);
+
+        // Footer bỏ 1-5, 7 trong 11 trang, Header chỉ bỏ trang 1: hai bên bỏ và đếm riêng
+        var own = hf with { Slots = ["{P} / {N}", "", "", "", "{P} / {N}", ""], SkipHeader = [1], SkipFooter = [1, 2, 3, 4, 5, 7] };
+        string Row(HeaderFooter h, int slot) => string.Join(",", Enumerable.Range(0, 11).Select(i => h.TextsFor(i, 11, "")[slot].Replace(" ", "")));
+        Check(Row(own, 4) == ",,,,,1/5,,2/5,3/5,4/5,5/5", "footer không đếm: " + Row(own, 4));
+        Check(Row(own, 0) == ",1/10,2/10,3/10,4/10,5/10,6/10,7/10,8/10,9/10,10/10", "header không đếm: " + Row(own, 0));
+        Check(!own.AppliesTo(0) && own.AppliesTo(1), "trang 2 chỉ bỏ footer, vẫn có header");
+        var later = own with { StartNumber = 3 };
+        Check(Row(later, 4) == ",,,,,3/7,,4/7,5/7,6/7,7/7", "footer bắt đầu từ 3: " + Row(later, 4));
+        Check((own with { SkipFooter = [1, 99] }).TextsFor(1, 5, "")[4] == "1 / 4", "số trang bỏ vượt quá tài liệu không được trừ vào tổng");
         Check((hf with { DateStyle = DateStyle.Japanese }).DateText == "2026年12月28日", "ngày kiểu Nhật");
     }
 
@@ -239,9 +269,8 @@ internal static class Program
         {
             Enabled = true,
             Slots = ["{F} 日本語", "", "{D}", "Đã duyệt bản vẽ", "{P} / {N}", ""],
-            MaskBottom = new MaskBand(true, 15, false, false, true, "#FFE8A0"),
         };
-        PageOverlay Overlay(int i, int n) => new(hf.TextsFor(i, n, "source"), hf.FontSize, hf.MaskTop, hf.MaskBottom);
+        PageOverlay Overlay(int i, int n) => new(hf.TextsFor(i, n, "source"), hf.FontSize, hf.Margins);
         var half = new CropSpec(new Rect(sizes[0].Width / 2, 0, sizes[0].Width / 2, sizes[0].Height), "Nửa phải", Paper.A4Portrait);
         PageState[] states =
         [
@@ -309,7 +338,12 @@ internal static class Program
         window.Show();
         Pump(3);
         model.ChangeSize([model.Pages[0]], Fev.PdfUtility.ViewModels.SizeChange.A4);
-        model.SetHeaderFooter(HeaderFooter.Default with { Enabled = true, MaskBottom = new MaskBand(true, 12, false, false, true, "#FFE8A0") });
+        model.SetHeaderFooter(HeaderFooter.Default with { Enabled = true });
+        // Icon cửa sổ đúng cỡ taskbar / tiêu đề theo tỉ lệ màn hình, không để Windows co giãn ảnh 32 px
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        var scale = System.Windows.Media.VisualTreeHelper.GetDpi(window).DpiScaleX;
+        Check(IconSize(SendMessage(hwnd, 0x7F, 1, 0)) == (int)Math.Round(24 * scale), $"icon taskbar {IconSize(SendMessage(hwnd, 0x7F, 1, 0))} px");
+        Check(IconSize(SendMessage(hwnd, 0x7F, 0, 0)) == (int)Math.Round(16 * scale), $"icon tiêu đề {IconSize(SendMessage(hwnd, 0x7F, 0, 0))} px");
         window.List.SelectedItems.Add(model.Pages[1]);
         Pump(1);
         Snap(window, "1_grid.png");
@@ -411,11 +445,25 @@ internal static class Program
         Pump(0.2);
         Check(!CustomChip(custom).IsVisible, "chip Tự chọn phải ẩn sau khi chọn vùng có sẵn");
         custom.Close();
+        RegionTurned(page);
 
         var hf = new Fev.PdfUtility.Views.HeaderFooterWindow(model, model.Pages[1]);
         hf.Show();
         Pump(1);
         Snap(hf, "4_headerfooter.png");
+        Check(hf.SkipHeaderBox.Text == "" && hf.SkipFooterBox.Text == "", "mặc định: in mọi trang");
+        hf.SkipFooterBox.Text = "1-99";
+        Check(!hf.ApplyButton.IsEnabled && hf.NoteText.Text.StartsWith("Footer"), "gõ sai số trang bỏ phải báo và khoá Áp dụng: " + hf.NoteText.Text);
+        Pump(0.2);
+        Snap(hf, "4d_skip_wrong.png");
+        hf.Slot0.Text = "{F}";
+        hf.SkipHeaderBox.Text = "1";
+        hf.SkipFooterBox.Text = "１－２、";
+        Check(hf.ApplyButton.IsEnabled && hf.NoteText.Text == "Footer: không in trang này", "trạng thái trang 2: " + hf.NoteText.Text);
+        Pump(0.2);
+        Snap(hf, "4e_skip.png");
+        MarginLines(hf);
+        ContentPicks(hf);
         hf.FontSizeBox.IsDropDownOpen = true;
         Pump(0.4);
         var list = (System.Windows.Controls.Primitives.Popup)hf.FontSizeBox.Template.FindName("PART_Popup", hf.FontSizeBox);
@@ -436,8 +484,30 @@ internal static class Program
         Pump(0.3);
         Check(hf.DateBox.Text.Contains("05") || hf.DateBox.Text.Contains('5'), "ngày: " + hf.DateBox.Text);
         hf.Close();
+        // Kéo cửa sổ hẹp hết cỡ: không được hẹp hơn thanh công cụ, nút cuối (Xoá) không chạm Lưới / Dải, số trang không bị cắt
+        window.StripMode.IsChecked = false;
+        window.GridMode.IsChecked = true;
+        window.Width = 500;
+        Pump(0.6);
+        var bar = (FrameworkElement)window.Content;
+        double Left(FrameworkElement e) => e.TranslatePoint(new Point(0, 0), bar).X;
+        var remove = Find<System.Windows.Controls.Button>(window).First(b => b.Content as string == "Xoá");
+        Check(window.ActualWidth >= window.MinWidth - 1 && window.MinWidth > 900, $"cửa sổ {window.ActualWidth} / tối thiểu {window.MinWidth}");
+        Check(Left(remove) + remove.ActualWidth + 8 <= Left(window.GridMode), $"nút Xoá ({Left(remove) + remove.ActualWidth:0}) đè lên Lưới / Dải ({Left(window.GridMode):0})");
+        Check(Left(window.GotoTotal) + window.GotoTotal.ActualWidth <= bar.ActualWidth, "số trang bị cắt ở mép phải");
+        Snap(window, "5_narrow.png");
+        Console.WriteLine($"hẹp nhất: {window.ActualWidth:0} px");
+        window.Width = 1280;
+        Pump(0.4);
+
+        SizeMenuTurned(window, model);
+
+        // Chấm cam trên nút Lưu theo trạng thái chưa lưu
+        Check(Fev.PdfUtility.Views.Glyph.GetBadge(window.SaveButton), "nút Lưu phải có chấm khi còn thay đổi chưa lưu");
         // Không để hộp thoại "Lưu trước khi đóng?" chặn bài thử
         model.MarkSaved(source);
+        Pump(0.2);
+        Check(!Fev.PdfUtility.Views.Glyph.GetBadge(window.SaveButton), "đã lưu thì nút Lưu không còn chấm");
         window.Close();
         Console.WriteLine(_root);
         return 0;
@@ -544,11 +614,18 @@ internal static class Program
             // Phím mũi tên và cuộn: ô đang có con trỏ phải còn sau khi cuộn đi xa
             Pump(0.3);
             var focused = System.Windows.Input.Keyboard.FocusedElement as System.Windows.Controls.ListBoxItem;
+            // Chạy song song với bài thử khác, cửa sổ có thể mất con trỏ bàn phím giữa chừng: khi đó bỏ qua phần phím
             if (focused is not null)
+            try
             {
                 void Press(System.Windows.Input.Key key)
                 {
-                    ((UIElement)System.Windows.Input.Keyboard.FocusedElement).RaiseEvent(
+                    // Có người đang giữ Ctrl / Shift trên máy thì phím thử mang nghĩa khác (Ctrl+Home chỉ dời con trỏ): đợi nhả ra
+                    var held = System.Diagnostics.Stopwatch.StartNew();
+                    while (System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.None && held.Elapsed.TotalSeconds < 5) Pump(0.05);
+                    if (System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.None) throw new OperationCanceledException();
+                    if (System.Windows.Input.Keyboard.FocusedElement is not UIElement target) throw new OperationCanceledException();
+                    target.RaiseEvent(
                         new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, key) { RoutedEvent = UIElement.KeyDownEvent });
                     Pump(0.1);
                 }
@@ -559,10 +636,14 @@ internal static class Program
                 Press(System.Windows.Input.Key.End);
                 Check(model.Selection.Single().Number == total, "End: " + model.Selection.Single().Number);
                 Press(System.Windows.Input.Key.Home);
-                Check(model.Selection.Single().Number == 1, "Home: " + model.Selection.Single().Number);
+                Check(model.Selection.Single().Number == 1, $"Home: {model.Selection.Single().Number}, con trỏ ở {System.Windows.Input.Keyboard.FocusedElement}, phím đang giữ {System.Windows.Input.Keyboard.Modifiers}, cửa sổ đang dùng {window.IsActive}");
                 Press(System.Windows.Input.Key.PageDown);
                 Check(model.Selection.Single().Number > 1, "PageDown không chạy");
                 Console.WriteLine($"           phím: Down x12 {before} → {after}, End, Home, PageDown → {model.Selection.Single().Number}");
+            }
+            catch (OperationCanceledException)
+            {
+                Console.WriteLine("           (mất con trỏ bàn phím hoặc có phím đang giữ, bỏ qua phần phím)");
             }
             else Console.WriteLine("           (cửa sổ không có con trỏ bàn phím, bỏ qua phần phím)");
         }
@@ -623,6 +704,11 @@ internal static class Program
             for (var i = 0; i < 1000 && !done(); i++) Pump(0.02);
             Check(done(), "quá lâu: " + what);
         }
+        // Chưa mở file: thanh công cụ chỉ còn Mở và Chèn
+        Pump(0.5);
+        var shown = Find<System.Windows.Controls.Button>(window).Where(b => b.IsVisible && b.Style == window.FindResource("ToolButton")).Select(b => b.Content as string).ToList();
+        Check(shown.SequenceEqual(["Mở", "Chèn"]), "chưa mở file mà còn nút: " + string.Join(", ", shown));
+        Snap(window, "empty.png");
 
         // File có mật khẩu: nhập sai một lần rồi đúng; lần sau không hỏi lại; bấm Huỷ thì bỏ qua file
         var locked = MakeLocked("図面_khoá.pdf", "matkhau1", true);
@@ -638,8 +724,20 @@ internal static class Program
             Until(() => task.IsCompleted, "mở file có mật khẩu");
             return task.Result;
         }
+        var warnings = new List<string>();
+        model.ShowWarning = warnings.Add;
         Check(Add(locked).Count == 3 && asked.SequenceEqual([false, true]), "hỏi mật khẩu: " + string.Join(" ", asked));
-        Check(Add(locked).Count == 3 && asked.Count == 2, "không được hỏi lại");
+        // Chèn lại file đã có: bị chặn, có báo, không hỏi mật khẩu lần nữa
+        Check(Add(locked).Count == 0 && model.Pages.Count == 3 && asked.Count == 2, "chèn lại cùng file phải bị chặn");
+        Check(warnings.Count == 1 && warnings[0].Contains("đã có trong tài liệu"), "phải báo file đã có: " + string.Join(" | ", warnings));
+        // Chọn trùng một file trong cùng một lần: chỉ chèn một lần
+        var plain = MakeSource("thuong.pdf");
+        var both = model.AddFilesAsync([plain, plain], 0, replace: false);
+        Until(() => both.IsCompleted, "chèn file trùng trong cùng lần");
+        Check(both.Result.Count == 3 && model.Pages.Count == 6 && warnings.Count == 2, $"chọn trùng trong cùng lần: thêm {both.Result.Count} trang");
+        // Xoá hết trang của file rồi chèn lại thì được (và không hỏi lại mật khẩu)
+        model.Remove(model.Pages.Where(p => string.Equals(p.State.SourcePath, Path.GetFullPath(locked), StringComparison.OrdinalIgnoreCase)).ToList());
+        Check(Add(locked).Count == 3 && asked.Count == 2 && model.Pages.Count == 6, "xoá hết trang rồi chèn lại phải được, không hỏi lại mật khẩu");
         model.AskPassword = (_, _) => null;
         Check(Add(MakeLocked("khac.pdf", "x", false)).Count == 0 && model.Pages.Count == 6, "bấm Huỷ thì bỏ qua file");
         Until(() => model.Pages.All(p => p.Thumbnail is not null), "ảnh file có mật khẩu");
@@ -681,6 +779,373 @@ internal static class Program
         return path;
     }
 
+    /// <summary>
+    /// File thử A3 ngang có comment như Acrobat thêm vào: tô sáng ở nửa phải (hình chỉ tô nửa trái của ô, để biết có xoay đúng),
+    /// nét vẽ tay ở nửa trái kèm popup.
+    /// </summary>
+    private static string MakeCommented()
+    {
+        var path = Path.Combine(_root, "comment.pdf");
+        using var doc = new PdfDocument();
+        var page = doc.AddPage();
+        page.MediaBox = new PdfRectangle(new XRect(0, 0, A3L.Width, A3L.Height));
+        using (var g = XGraphics.FromPdfPage(page))
+            g.DrawString("RIGHT", new XFont("Arial", 60), XBrushes.Blue, new XRect(A3L.Width / 2, 0, A3L.Width / 2, A3L.Height), XStringFormats.Center);
+        PdfDictionary Form(string drawing, double x1, double y1, double x2, double y2)
+        {
+            var form = new PdfDictionary(doc);
+            form.Elements.SetName("/Type", "/XObject");
+            form.Elements.SetName("/Subtype", "/Form");
+            form.Elements["/BBox"] = new PdfRectangle(new XPoint(x1, y1), new XPoint(x2, y2));
+            form.CreateStream(Encoding.ASCII.GetBytes(drawing));
+            doc.Internals.AddObject(form);
+            return form;
+        }
+        PdfArray Numbers(params double[] values) => new(doc, values.Select(v => (PdfItem)new PdfReal(v)).ToArray());
+        PdfDictionary Annot(string subtype, double x1, double y1, double x2, double y2)
+        {
+            var annot = new PdfDictionary(doc);
+            annot.Elements.SetName("/Type", "/Annot");
+            annot.Elements.SetName("/Subtype", subtype);
+            annot.Elements["/Rect"] = new PdfRectangle(new XPoint(x1, y1), new XPoint(x2, y2));
+            annot.Elements["/T"] = new PdfString("WKSTN596");
+            annot.Elements["/NM"] = new PdfString(Guid.NewGuid().ToString());
+            annot.Elements.SetInteger("/F", 4);
+            annot.Elements["/P"] = page.Reference!;
+            doc.Internals.AddObject(annot);
+            return annot;
+        }
+        var highlight = Annot("/Highlight", 700, 400, 900, 440);
+        highlight.Elements["/Contents"] = new PdfString("Kiểm tra lại số này");
+        highlight.Elements["/QuadPoints"] = Numbers(700, 440, 900, 440, 700, 400, 900, 400);
+        var ap = new PdfDictionary(doc);
+        ap.Elements["/N"] = Form("1 1 0 rg 700 400 100 40 re f", 700, 400, 900, 440).Reference!;
+        highlight.Elements["/AP"] = ap;
+        var ink = Annot("/Ink", 100, 100, 300, 300);
+        ink.Elements["/InkList"] = new PdfArray(doc, Numbers(100, 100, 300, 300));
+        var inkAp = new PdfDictionary(doc);
+        inkAp.Elements["/N"] = Form("1 0 0 RG 3 w 100 100 m 300 300 l S", 100, 100, 300, 300).Reference!;
+        ink.Elements["/AP"] = inkAp;
+        var popup = Annot("/Popup", 1200, 600, 1380, 720);
+        popup.Elements["/Parent"] = ink.Reference!;
+        ink.Elements["/Popup"] = popup.Reference!;
+        page.Elements["/Annots"] = new PdfArray(doc, highlight.Reference!, ink.Reference!, popup.Reference!);
+        doc.Save(path);
+        return path;
+    }
+
+    private static void Comments()
+    {
+        var source = MakeCommented();
+        var reader = new PdfSource();
+        var size = reader.OpenAsync(source).GetAwaiter().GetResult()[0];
+        var right = new CropSpec(new Rect(size.Width / 2, 0, size.Width / 2, size.Height), "Nửa phải", Paper.A4Portrait);
+        var hf = HeaderFooter.Default with { Enabled = true, Slots = ["", "", "", "", "{P}", ""] };
+        PageState[] states =
+        [
+            new(1, source, 0, size, 0, null),
+            new(2, source, 0, size, 0, null),
+            new(3, source, 0, size, 0, right),
+            new(4, source, 0, size, 90, null),
+        ];
+        var target = Path.Combine(_root, "out.pdf");
+        PdfExport.Save(states.Select((s, i) => new ExportPage(s, i == 3 ? new PageOverlay(hf.TextsFor(i, 4, ""), 12, hf.Margins) : null)).ToList(), target, false);
+
+        var check = new PdfSource();
+        check.OpenAsync(target).GetAwaiter().GetResult();
+        Check(Pixels(reader, source, 0).SequenceEqual(Pixels(check, target, 0)), "trang giữ nguyên phải giống hệt từng điểm ảnh");
+        using var saved = PdfReader.Open(target, PdfDocumentOpenMode.Import);
+        List<PdfDictionary> Annots(int page) => saved.Pages[page].Elements.GetArray("/Annots")!.Elements
+            .Select(e => (PdfDictionary)((PdfSharp.Pdf.Advanced.PdfReference)e).Value).ToList();
+        PdfDictionary Find(int page, string subtype) => Annots(page).Single(a => a.Elements.GetName("/Subtype") == subtype);
+        var seen = new HashSet<PdfDictionary>();
+        for (var p = 0; p < 4; p++)
+            foreach (var annot in Annots(p))
+            {
+                Check(seen.Add(annot), $"trang {p + 1}: comment dùng chung với trang khác");
+                Check(annot.Elements.GetReference("/P")?.Value == saved.Pages[p], $"trang {p + 1}: /P trỏ sai trang");
+                if (annot.Elements.GetReference("/Popup")?.Value is PdfDictionary popup)
+                    Check(Annots(p).Contains(popup) && popup.Elements.GetReference("/Parent")?.Value == annot, $"trang {p + 1}: popup nối sai");
+            }
+        Check(Annots(0).Count == 3 && Annots(1).Count == 3, "trang giữ nguyên phải còn đủ 3 comment");
+        Check(Find(1, "/Highlight").Elements.GetString("/Contents") == "Kiểm tra lại số này" && Find(1, "/Highlight").Elements.GetString("/T") == "WKSTN596", "mất nội dung / tác giả comment");
+        Check(Annots(2).Count == 1, $"nửa phải: còn {Annots(2).Count} comment, nét vẽ ở nửa trái phải bỏ cùng popup");
+        Check(Annots(3).Count == 3, "xoay: phải còn đủ comment");
+
+        // Tô sáng sau khi dựng lại: điểm và ô theo trang mới, hình vẽ nằm đúng chỗ (nửa trái của ô có màu vàng, nửa phải không)
+        foreach (var p in new[] { 2, 3 })
+        {
+            var mark = Find(p, "/Highlight");
+            var rect = mark.Elements.GetRectangle("/Rect");
+            var quad = mark.Elements.GetArray("/QuadPoints")!;
+            for (var i = 0; i < 8; i += 2)
+                Check(quad.Elements.GetReal(i) >= rect.X1 - 0.5 && quad.Elements.GetReal(i) <= rect.X2 + 0.5 && quad.Elements.GetReal(i + 1) >= rect.Y1 - 0.5 && quad.Elements.GetReal(i + 1) <= rect.Y2 + 0.5,
+                    $"trang {p + 1}: QuadPoints nằm ngoài ô");
+            var layout = PageLayout.Of(states[p]);
+            var image = new FormatConvertedBitmap(check.RenderAsync(target, p, 1000).GetAwaiter().GetResult()!, System.Windows.Media.PixelFormats.Bgr24, null, 0);
+            (byte B, byte G, byte R) At(double x, double y)
+            {
+                var q = layout.Map(new Point(x, size.Height - y));
+                var k = image.PixelWidth / layout.Final.Width;
+                var pixel = new byte[3];
+                image.CopyPixels(new Int32Rect((int)(q.X * k), (int)(q.Y * k), 1, 1), pixel, 3, 0);
+                return (pixel[0], pixel[1], pixel[2]);
+            }
+            var yellow = At(750, 420);
+            var plain = At(850, 420);
+            Check(yellow.R > 200 && yellow.G > 200 && yellow.B < 80, $"trang {p + 1}: chỗ tô vàng không có màu vàng ({yellow})");
+            Check(plain.B > 200, $"trang {p + 1}: hình tô sáng bị kéo giãn / không xoay theo trang ({plain})");
+        }
+    }
+
+    private static PdfDocument Load(string path) => PdfReader.Open(path, PdfDocumentOpenMode.Import);
+    private static PdfDictionary Deref(PdfItem item) => (PdfDictionary)(item is PdfSharp.Pdf.Advanced.PdfReference r ? r.Value : item);
+
+    private static void KeepDocumentParts()
+    {
+        var plain = MakeSource("plain.pdf");
+        var source = Path.Combine(_root, "src.pdf");
+        using (var doc = PdfReader.Open(plain, PdfDocumentOpenMode.Modify))
+        {
+            doc.Info.Title = "Bản vẽ thử";
+            doc.Info.Author = "FEV";
+            var o1 = doc.Outlines.Add("Chương 1", doc.Pages[0]);
+            o1.Outlines.Add("Mục 1.1", doc.Pages[1]);
+            doc.Outlines.Add("Chương 2", doc.Pages[2]);
+            doc.Pages[0].AddDocumentLink(new PdfRectangle(new XRect(50, 50, 100, 30)), 3);
+            doc.Pages[0].AddDocumentLink(new PdfRectangle(new XRect(50, 90, 100, 30)), 2);
+            doc.Pages[0].AddWebLink(new PdfRectangle(new XRect(50, 130, 100, 30)), "https://example.com");
+            // Ô nhập liệu có ô cha (tên đầy đủ "BanVe.So"), ô con nằm trên trang 1
+            var parent = new PdfDictionary(doc);
+            parent.Elements["/T"] = new PdfString("BanVe");
+            doc.Internals.AddObject(parent);
+            var field = new PdfDictionary(doc);
+            field.Elements.SetName("/Type", "/Annot");
+            field.Elements.SetName("/Subtype", "/Widget");
+            field.Elements.SetName("/FT", "/Tx");
+            field.Elements["/T"] = new PdfString("So");
+            field.Elements["/V"] = new PdfString("ABC-01");
+            field.Elements["/Rect"] = new PdfRectangle(new XRect(50, 200, 150, 20));
+            field.Elements["/P"] = doc.Pages[0].Reference!;
+            field.Elements["/Parent"] = parent.Reference!;
+            doc.Internals.AddObject(field);
+            parent.Elements["/Kids"] = new PdfArray(doc, field.Reference!);
+            doc.Pages[0].Elements.GetArray("/Annots")!.Elements.Add(field.Reference!);
+            var form = new PdfDictionary(doc);
+            form.Elements["/Fields"] = new PdfArray(doc, parent.Reference!);
+            form.Elements["/DA"] = new PdfString("/Helv 0 Tf 0 g");
+            doc.Internals.Catalog.Elements["/AcroForm"] = form;
+            // Lớp (layer) "Kích thước", mặc định ẩn
+            var layer = new PdfDictionary(doc);
+            layer.Elements.SetName("/Type", "/OCG");
+            layer.Elements["/Name"] = new PdfString("Kích thước");
+            doc.Internals.AddObject(layer);
+            var config = new PdfDictionary(doc);
+            config.Elements["/Order"] = new PdfArray(doc, layer.Reference!);
+            config.Elements["/OFF"] = new PdfArray(doc, layer.Reference!);
+            var layers = new PdfDictionary(doc);
+            layers.Elements["/OCGs"] = new PdfArray(doc, layer.Reference!);
+            layers.Elements["/D"] = config;
+            doc.Internals.Catalog.Elements["/OCProperties"] = layers;
+            doc.Save(source);
+        }
+        var reader = new PdfSource();
+        var sizes = reader.OpenAsync(source).GetAwaiter().GetResult();
+        foreach (var (name, picked) in new[] { ("full", new[] { 0, 1, 2 }), ("drop2", new[] { 0, 2 }) })
+        {
+            var target = Path.Combine(_root, name + ".pdf");
+            PdfExport.Save(picked.Select((i, k) => new ExportPage(new PageState(k + 1, source, i, sizes[i], 0, null), null)).ToList(), target, false);
+            using var o = Load(target);
+            Check(o.Info.Title == "Bản vẽ thử" && o.Info.Author == "FEV", $"{name}: mất tiêu đề / tác giả");
+            var titles = o.Outlines.Select(x => x.Title + "(" + string.Join(",", x.Outlines.Select(c => c.Title)) + ")").ToList();
+            var expected = name == "full" ? "Chương 1(Mục 1.1)|Chương 2()" : "Chương 1()|Chương 2()";
+            Check(string.Join("|", titles) == expected, $"{name}: mục lục {string.Join("|", titles)}");
+            var pages = o.Pages.Cast<PdfPage>().ToList();
+            Check(pages.IndexOf(o.Outlines[1].DestinationPage!) == picked.Length - 1, $"{name}: mục Chương 2 trỏ sai trang");
+            var annots = o.Pages[0].Elements.GetArray("/Annots")!.Elements.Select(Deref).ToList();
+            var targets = annots.Where(a => a.Elements.GetName("/Subtype") == "/Link" && a.Elements.ContainsKey("/Dest"))
+                .Select(a => pages.IndexOf((PdfPage)((PdfSharp.Pdf.Advanced.PdfReference)a.Elements.GetArray("/Dest")!.Elements[0]).Value) + 1).ToList();
+            // Link tới trang 3 (giờ là trang cuối); link tới trang 2: còn khi đủ trang, bị bỏ khi trang 2 đã xoá
+            var want = name == "full" ? "3,2" : "2";
+            Check(string.Join(",", targets) == want, $"{name}: link nhảy tới trang [{string.Join(",", targets)}] thay vì [{want}]");
+            Check(annots.Count(a => a.Elements.GetName("/Subtype") == "/Link" && a.Elements.ContainsKey("/A")) == 1, $"{name}: mất link web");
+            var acro = Deref(o.Internals.Catalog.Elements["/AcroForm"] ?? throw new Exception($"{name}: mất form"));
+            var root = Deref(acro.Elements.GetArray("/Fields")!.Elements.Single());
+            var kid = Deref(root.Elements.GetArray("/Kids")!.Elements.Single());
+            Check(root.Elements.GetString("/T") == "BanVe" && kid.Elements.GetString("/V") == "ABC-01" && annots.Contains(kid), $"{name}: ô nhập liệu không còn nối với form");
+            Check(acro.Elements.GetString("/DA").Contains("Helv"), $"{name}: mất kiểu chữ mặc định của form");
+            var ocp = Deref(o.Internals.Catalog.Elements["/OCProperties"] ?? throw new Exception($"{name}: mất lớp"));
+            var off = Deref(ocp.Elements["/D"]!).Elements.GetArray("/OFF")!;
+            Check(Deref(off.Elements.Single()).Elements.GetString("/Name") == "Kích thước", $"{name}: mất lớp hoặc trạng thái ẩn của lớp");
+            foreach (var page in pages)
+                Check(!page.Elements.Keys.Any(k => k.StartsWith("/Fev")) && !Deref(page.Elements["/Resources"]!).Elements.Keys.Any(k => k.StartsWith("/Fev")), $"{name}: còn khoá tạm trong trang");
+        }
+    }
+
+    /// <summary>
+    /// Trang A3 ngang có nội dung tự viết (biết rõ toạ độ): khung vắt qua giữa trang, đường ở nửa trái, chữ LEFT / RIGHT,
+    /// hình tô màu vắt qua giữa, đường cong vắt qua giữa; comment: khung (Square), nét vẽ tay, tô sáng vắt qua giữa, chữ ở nửa trái.
+    /// </summary>
+    private static string MakeCutSource()
+    {
+        var path = Path.Combine(_root, "cut.pdf");
+        using var doc = new PdfDocument();
+        var page = doc.AddPage();
+        page.MediaBox = new PdfRectangle(new XRect(0, 0, A3L.Width, A3L.Height));
+        var font = new PdfDictionary(doc);
+        font.Elements.SetName("/Type", "/Font");
+        font.Elements.SetName("/Subtype", "/Type1");
+        font.Elements.SetName("/BaseFont", "/Helvetica");
+        doc.Internals.AddObject(font);
+        var fonts = new PdfDictionary(doc);
+        fonts.Elements["/F1"] = font.Reference!;
+        var resources = new PdfDictionary(doc);
+        resources.Elements["/Font"] = fonts;
+        page.Elements["/Resources"] = resources;
+        const string content = """
+            q 0 0 1 RG 3 w 100 100 980 600 re S Q
+            q 0 g 2 w 200 200 m 400 400 l S Q
+            BT /F1 40 Tf 150 450 Td (LEFT) Tj ET
+            BT /F1 40 Tf 800 450 Td (RIGHT) Tj ET
+            q 1 0 0 rg 300 750 600 60 re f Q
+            q 0 0.6 0 RG 4 w 450 300 m 550 100 650 500 750 300 c S Q
+            """;
+        var stream = new PdfDictionary(doc);
+        stream.CreateStream(Encoding.ASCII.GetBytes(content));
+        doc.Internals.AddObject(stream);
+        page.Elements["/Contents"] = stream.Reference!;
+
+        PdfArray Numbers(params double[] values) => new(doc, values.Select(v => (PdfItem)new PdfReal(v)).ToArray());
+        PdfDictionary Annot(string subtype, double x1, double y1, double x2, double y2)
+        {
+            var annot = new PdfDictionary(doc);
+            annot.Elements.SetName("/Type", "/Annot");
+            annot.Elements.SetName("/Subtype", subtype);
+            annot.Elements["/Rect"] = new PdfRectangle(new XPoint(x1, y1), new XPoint(x2, y2));
+            annot.Elements["/C"] = Numbers(1, 0, 0);
+            annot.Elements.SetInteger("/F", 4);
+            doc.Internals.AddObject(annot);
+            return annot;
+        }
+        var square = Annot("/Square", 150, 150, 1000, 650);
+        var bs = new PdfDictionary(doc);
+        bs.Elements["/W"] = new PdfReal(2);
+        square.Elements["/BS"] = bs;
+        var ink = Annot("/Ink", 300, 495, 900, 505);
+        ink.Elements["/InkList"] = new PdfArray(doc, Numbers(300, 500, 600, 500, 900, 500));
+        var mark = Annot("/Highlight", 500, 560, 700, 590);
+        mark.Elements["/QuadPoints"] = Numbers(500, 590, 700, 590, 500, 560, 700, 560);
+        var text = Annot("/FreeText", 120, 600, 300, 630);
+        text.Elements["/Contents"] = new PdfString("ghi chú bên trái");
+        // Khung kiểu mây vắt qua giữa trang: phải giữ nguyên cả khung
+        var cloud = Annot("/Square", 400, 300, 800, 420);
+        var effect = new PdfDictionary(doc);
+        effect.Elements.SetName("/S", "/C");
+        effect.Elements.SetInteger("/I", 1);
+        cloud.Elements["/BE"] = effect;
+        page.Elements["/Annots"] = new PdfArray(doc, square.Reference!, ink.Reference!, mark.Reference!, text.Reference!, cloud.Reference!);
+        doc.Save(path);
+        return path;
+    }
+
+    private static void CutOutside()
+    {
+        var source = MakeCutSource();
+        var reader = new PdfSource();
+        var size = reader.OpenAsync(source).GetAwaiter().GetResult()[0];
+        var half = size.Width / 2;
+        var right = new CropSpec(new Rect(half, 0, half, size.Height), "Nửa phải", Paper.A4Portrait);
+        var state = new PageState(1, source, 0, size, 0, right);
+        var cut = Path.Combine(_root, "cut_out.pdf");
+        var masked = Path.Combine(_root, "mask_out.pdf");
+        PdfExport.Save([new ExportPage(state, null)], cut, false);
+        PdfExport.CutContent = false;
+        try { PdfExport.Save([new ExportPage(state, null)], masked, false); }
+        finally { PdfExport.CutContent = true; }
+
+        using var o = Load(cut);
+        var page = o.Pages[0];
+        var parts = page.Elements.GetArray("/Contents")!.Elements.Select(Deref).ToList();
+        Check(parts.Count == 3, "nội dung trang phải gồm: đầu, phần đã cắt, cuối");
+        var body = Encoding.Latin1.GetString(parts[1].Stream.UnfilteredValue);
+        Check(!body.Contains("(LEFT)") && body.Contains("(RIGHT)"), "chữ ở nửa trái phải bị xoá, chữ nửa phải còn: " + body);
+        Check(!body.Contains("200 200 m"), "đường ở nửa trái phải bị xoá");
+        // Mọi toạ độ dựng hình còn lại phải nằm trong nửa phải (toạ độ trang nguồn, nội dung tự viết không có cm)
+        var tokens = body.Split([' ', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
+        var numbers = new List<double>();
+        foreach (var token in tokens)
+        {
+            if (double.TryParse(token, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)) { numbers.Add(v); continue; }
+            var xs = token switch
+            {
+                "m" or "l" => new[] { numbers[^2] },
+                "c" => new[] { numbers[^6], numbers[^4], numbers[^2] },
+                "re" => new[] { numbers[^4], numbers[^4] + numbers[^2] },
+                _ => [],
+            };
+            foreach (var x in xs) Check(x >= half - 0.01, $"còn toạ độ x = {x} ngoài vùng ({token})");
+            numbers.Clear();
+        }
+        // Khung bị cắt: còn một nét gấp khúc riêng (không phải hình chữ nhật), đi qua 2 góc bên phải
+        Check(body.Contains("1080 100 l") && body.Contains("1080 700 l") && !body.Contains("100 100 980 600 re"), "khung còn lại không đúng: " + body);
+        Check(body.Contains(" c\n"), "đường cong phải còn là đường cong");
+        // Hình trang giống hệt cách chỉ che
+        var a = new PdfSource();
+        var b = new PdfSource();
+        a.OpenAsync(cut).GetAwaiter().GetResult();
+        b.OpenAsync(masked).GetAwaiter().GetResult();
+        var pa = Pixels(a, cut, 0);
+        var pb = Pixels(b, masked, 0);
+        var diff = 0;
+        // So từng điểm ảnh: chỉ tính điểm đổi hẳn màu (thiếu / thừa nét), không tính độ đậm nhạt ở mép nét — Windows vẽ khung
+        // "re" khớp hẳn vào điểm ảnh còn đường gấp khúc (khung sau khi cắt) thì khử răng cưa. Cho lệch 1 điểm ảnh, bỏ 2 cột sát mép cắt.
+        const int w = 300;
+        var h = pa.Length / 3 / w;
+        int At(byte[] p, int x, int y) => p[(y * w + x) * 3] + p[(y * w + x) * 3 + 1] + p[(y * w + x) * 3 + 2];
+        for (var y = 1; y < h - 1; y++)
+            for (var x = 2; x < w - 1; x++)
+            {
+                var v = At(pa, x, y);
+                var near = false;
+                for (var dy = -1; dy <= 1 && !near; dy++)
+                    for (var dx = -1; dx <= 1 && !near; dx++) near = Math.Abs(v - At(pb, x + dx, y + dy)) <= 300;
+                if (!near) diff++;
+            }
+        foreach (var (src, file, png) in new[] { (a, cut, "cut.png"), (b, masked, "mask.png") })
+        {
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(src.RenderAsync(file, 0, 600).GetAwaiter().GetResult()!));
+            using var stream = File.Create(Path.Combine(_root, png));
+            encoder.Save(stream);
+        }
+        Check(diff == 0, $"hình trang khác cách chỉ che: {diff} điểm");
+
+        // Comment: khung → đường gấp khúc trong trang, nét vẽ tay rút ngắn, tô sáng cắt theo mép, chữ ở nửa trái bị bỏ
+        var annots = page.Elements.GetArray("/Annots")!.Elements.Select(Deref).ToList();
+        var media = page.Elements.GetRectangle("/MediaBox");
+        bool InPage(double x, double y) => x >= -0.01 && x <= media.Width + 0.01 && y >= -0.01 && y <= media.Height + 0.01;
+        Check(annots.All(x => x.Elements.GetName("/Subtype") != "/FreeText"), "chữ comment ở nửa trái phải bị bỏ");
+        var squares = annots.Where(x => x.Elements.GetName("/Subtype") == "/Square").ToList();
+        Check(squares.Count == 1 && squares[0].Elements.ContainsKey("/BE"), "khung thường phải thành đường gấp khúc, khung mây phải giữ nguyên");
+        var cloudRect = squares[0].Elements.GetRectangle("/Rect");
+        Check(Math.Abs(cloudRect.Width - 400) < 1 && cloudRect.X1 < -150, $"khung mây bị cắt: rộng {cloudRect.Width:0}, trái {cloudRect.X1:0}");
+        var lines = annots.Where(x => x.Elements.GetName("/Subtype") == "/PolyLine").ToList();
+        Check(lines.Count == 1 && lines[0].Elements.GetArray("/Vertices")!.Elements.Count == 8, $"khung comment: {lines.Count} đoạn");
+        foreach (var x in annots.Where(x => !x.Elements.ContainsKey("/BE")))
+        {
+            Check(x.Elements.ContainsKey("/AP"), $"{x.Elements.GetName("/Subtype")}: thiếu hình vẽ sẵn");
+            foreach (var key in new[] { "/Vertices", "/QuadPoints" })
+                if (x.Elements.GetArray(key) is { } pts)
+                    for (var i = 0; i + 1 < pts.Elements.Count; i += 2)
+                        Check(InPage(pts.Elements.GetReal(i), pts.Elements.GetReal(i + 1)), $"{x.Elements.GetName("/Subtype")}: điểm ngoài trang");
+            if (x.Elements.GetArray("/InkList") is { } inkList)
+                foreach (var stroke in inkList.Elements.OfType<PdfArray>())
+                    for (var i = 0; i + 1 < stroke.Elements.Count; i += 2)
+                        Check(InPage(stroke.Elements.GetReal(i), stroke.Elements.GetReal(i + 1)), "nét vẽ tay ngoài trang");
+        }
+        Check(annots.Count(x => x.Elements.GetName("/Subtype") == "/Ink") == 1 && annots.Count(x => x.Elements.GetName("/Subtype") == "/Highlight") == 1, "mất nét vẽ tay hoặc tô sáng");
+    }
+
     private static void PasswordFile()
     {
         foreach (var aes in new[] { false, true })
@@ -719,6 +1184,25 @@ internal static class Program
         var data = new byte[converted.PixelWidth * 3 * converted.PixelHeight];
         converted.CopyPixels(data, converted.PixelWidth * 3, 0);
         return data;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr window, int message, int wParam, int lParam);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetIconInfo(IntPtr icon, out IconInfo info);
+
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+    private static extern int GetObject(IntPtr bitmap, int size, out BitmapInfo info);
+
+    private struct IconInfo { public bool IsIcon; public int X; public int Y; public IntPtr Mask; public IntPtr Color; }
+    private struct BitmapInfo { public int Type; public int Width; public int Height; public int Stride; public short Planes; public short Bits; public IntPtr Data; }
+
+    private static int IconSize(IntPtr icon)
+    {
+        if (icon == IntPtr.Zero || !GetIconInfo(icon, out var info)) return 0;
+        GetObject(info.Color != IntPtr.Zero ? info.Color : info.Mask, System.Runtime.InteropServices.Marshal.SizeOf<BitmapInfo>(), out var bitmap);
+        return bitmap.Width;
     }
 
     private static void Pump(double seconds)

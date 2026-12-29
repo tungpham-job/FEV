@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup (bản 14) FEV_PdfUtility: bố cục hộp thoại Header / Footer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px 24px 60px;font:14px/1.4 'Segoe UI','Yu Gothic UI',sans-serif;color:#20242B;background:#F7F8FA}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:36px 0 2px}p{margin:0 0 10px;max-width:1150px}
+button,input{font:inherit;color:inherit}
+.mut{color:#59626E}.sm{font-size:12px;color:#59626E}
+.rec{font-size:12px;background:#2E9E5B;color:#fff;border-radius:4px;padding:1px 7px;font-weight:600;margin-left:6px;vertical-align:2px}
+table.cmp{border-collapse:collapse;background:#fff;max-width:1186px;margin:8px 0}
+.cmp th,.cmp td{border:1px solid #DCE0E6;padding:6px 10px;text-align:left;vertical-align:top}.cmp th{background:#EDEFF2}
+.dlg{width:1186px;height:733px;display:flex;flex-direction:column;background:#fff;border:1px solid #9AA1AB;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12);margin-top:8px}
+.title{height:31px;flex:none;display:flex;align-items:center;padding:0 12px;font-size:13px;border-bottom:1px solid #DCE0E6}
+.body{flex:1;min-height:0;display:grid;gap:14px;padding:14px 16px}
+.foot{flex:none;display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid #DCE0E6}
+.foot .note{flex:1;margin:0 8px}
+.stage{background:#DDE1E7;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.hold{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.page{background:#fff;border:1px solid #20242B;position:relative;user-select:none;flex:none}
+.page .c{position:absolute;left:14%;right:11%;top:20%}.page .bar{height:8px;background:#E2E4E8;border-radius:2px;margin:9px 0}
+.zone{position:absolute;border-radius:3px;cursor:pointer}.zone:hover{background:#1F6FEB14}.zone.on{background:#1F6FEB1F;outline:1px solid #1F6FEB66}
+.slot{position:absolute;white-space:nowrap;line-height:1.2;pointer-events:none}
+.h{position:absolute;touch-action:none;z-index:2}.h::before,.h::after{content:'';position:absolute}.h::after{background:#1F6FEB;border-radius:3px}
+.h.v{cursor:ns-resize;left:0;right:0;height:14px}.h.v::before{left:0;right:0;top:6px;border-top:1px dashed #1F6FEB}.h.v::after{left:calc(50% - 18px);width:36px;top:0;height:5px}
+.h.z{cursor:ew-resize;top:0;bottom:0;width:14px}.h.z::before{top:0;bottom:0;left:6px;border-left:1px dashed #1F6FEB}.h.z::after{top:calc(50% - 18px);height:36px;left:0;width:5px}
+.h[data-h=b]::after{top:8px}.h[data-h=r]::after{left:8px}
+.area{position:absolute;background:#1F6FEB1A;pointer-events:none}
+.tip{position:absolute;z-index:3;font-size:11px;font-weight:600;background:#1F6FEB;color:#fff;border-radius:3px;padding:0 5px;pointer-events:none;white-space:nowrap}
+.nav{display:flex;align-items:center;justify-content:center;gap:12px}.nav b{min-width:150px;text-align:center}
+.b{height:32px;padding:0 10px;background:#fff;border:1px solid #C3C9D2;border-radius:6px;font-weight:600;cursor:pointer;font-size:12.5px;white-space:nowrap}
+.b:hover{background:#F0F2F5}.b.on{background:#E3EBF6;border-color:#1F4E8C;color:#1F4E8C}
+.b.p{background:#1F4E8C;border-color:#1F4E8C;color:#fff;font-size:14px;padding:0 14px}.b:disabled{background:#EDEFF2;color:#8A929C;border-color:#DCE0E6;cursor:default}
+.in{height:32px;width:100%;min-width:0;border:1px solid #C3C9D2;border-radius:6px;padding:0 10px;background:#fff}
+.in:focus{outline:2px solid #1F4E8C;outline-offset:-1px}.in.sel{border-color:#1F6FEB;box-shadow:0 0 0 1px #1F6FEB}.in.bad{border-color:#B3261E;outline-color:#B3261E}
+.in.n{width:50px;text-align:right;padding:0 8px}.in.hot{border-color:#1F6FEB;background:#EEF4FE}.in.skip{background:#FFF8E1}
+.lab{font-weight:600}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.f{display:flex;align-items:center;gap:5px;font-size:12px;color:#59626E;white-space:nowrap}
+.card{border:1px solid #DCE0E6;border-radius:8px;padding:10px 12px;display:grid;gap:8px;align-content:start}
+.card>h3{font-size:14px;margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px}.card>h3 .sm{font-weight:400}
+.side{display:grid;gap:10px;align-content:start;overflow:auto;min-height:0}
+.g{display:grid;gap:4px;align-items:center;grid-template-columns:50px 1fr 1fr 1fr 110px}
+.g .hh{font-size:12px;color:#59626E;text-align:center}.g .r{font-size:12px;font-weight:600;color:#59626E}.amber{color:#8A4B00!important;font-weight:600}
+.chips{display:flex;gap:4px;flex-wrap:wrap}.chips .b{height:28px;padding:0 8px}
+.off{opacity:.45}
+.cross{display:grid;grid-template-columns:auto 64px auto;gap:5px;align-items:center;justify-items:center;justify-content:center}
+.cross .paper{width:64px;height:44px;border:1px solid #59626E;border-radius:2px;padding:7px}.cross .paper i{display:block;height:100%;border:1px dashed #1F6FEB}
+.note{font-size:12px;color:#59626E}.note.bad{color:#B3261E;font-weight:600}.note.warn{color:#8A4B00}
+/* B: ô chữ nằm đúng phía trên / dưới trang */
+.edge{display:grid;grid-template-columns:52px 1fr 1fr 1fr 170px;gap:6px;align-items:center}.edge .r{font-weight:600}
+.edge input[data-slot="1"],.edge input[data-slot="4"]{text-align:center}.edge input[data-slot="2"],.edge input[data-slot="5"]{text-align:right}
+/* C: dải thiết lập trên đầu */
+.band{display:flex;border:1px solid #DCE0E6;border-radius:8px;padding:8px 0}
+.band>div{padding:0 12px;border-right:1px solid #DCE0E6;display:flex;flex-direction:column;gap:6px}.band>div:last-child{border:0}
+.band .cap{font-size:12px;color:#59626E;text-align:center;margin-top:auto}
+</style>
+</head>
+<body>
+<h1>FEV_PdfUtility — mockup bản 14: bố cục hộp thoại Header / Footer</h1>
+<p class="mut">Ba cách sắp xếp, cùng chức năng và cùng cỡ cửa sổ hiện nay (1186 × 733). Cả ba đều gõ, bấm, kéo vạch thử được; tài liệu mẫu 11 trang gồm trang trình chiếu, A4 dọc và A3 ngang.</p>
+<table class="cmp">
+<tr><th></th><th>A. Chia nhóm có tiêu đề</th><th>B. Ô chữ nằm quanh trang<span class="rec">Đề xuất</span></th><th>C. Dải thiết lập trên đầu</th></tr>
+<tr><th>Ý tưởng</th><td>Giữ hai cột như nay, gom cột phải thành 4 nhóm: Nội dung, Số trang, Lề, Ngày</td><td>3 ô Header nằm trên trang, 3 ô Footer nằm dưới trang, đúng chỗ chữ sẽ in. Cột phải chỉ còn thiết lập</td><td>Mọi thiết lập nằm một dải ngang theo nhóm, giống thanh công cụ ở cửa sổ chính. Trang ở dưới</td></tr>
+<tr><th>Hình trang 16:9 (nay 588 × 331)</th><td id="sA"></td><td id="sB"></td><td id="sC"></td></tr>
+<tr><th>Hình trang A4 dọc</th><td id="tA"></td><td id="tB"></td><td id="tC"></td></tr>
+<tr><th>Điểm mạnh</th><td>Ít thay đổi thói quen nhất</td><td>Nhìn ô là biết chữ in ở đâu; trang ngang lớn hơn nhiều</td><td>Thấy hết thiết lập một lượt, cùng kiểu với cửa sổ chính</td></tr>
+<tr><th>Điểm yếu</th><td>Hình trang không lớn hơn</td><td>Vị trí các ô đổi so với bản đang dùng; trang dọc nhỏ hơn A</td><td>Mắt phải đi lại giữa dải trên và trang; trang dọc bị nhỏ</td></tr>
+</table>
+<h2 style="margin-top:20px">Cải tiến có ở cả ba phương án</h2>
+<table class="cmp">
+<tr><th>Bấm thẳng lên trang</th><td>Bấm vào 1 trong 6 vị trí trên hình là chọn ô đó. Ô đang chọn sáng lên ở cả hai nơi.</td></tr>
+<tr><th>Mẫu nhanh dễ hiểu</th><td>Nút ghi sẵn kết quả của trang đang xem, ví dụ “3 / 11”, “Tên file”, thay cho mã {P} / {N}. Mã vẫn gõ được, rê chuột vào nút để xem.</td></tr>
+<tr><th>Bớt chữ hướng dẫn</th><td>Các dòng hướng dẫn chuyển thành chữ mờ trong ô hoặc chú thích khi rê chuột. Lỗi và cảnh báo gom về một chỗ, cạnh nút Áp dụng.</td></tr>
+<tr><th>Ngày mờ đi khi không dùng</th><td>Chưa ô nào có ngày thì nhóm Ngày mờ đi; vẫn bấm được.</td></tr>
+</table>
+<div id="root"></div>
+
+<script>
+const KINDS = [['Trang chiếu 16:9', 338.7, 190.5], ['A4 dọc', 210, 297], ['A3 ngang', 420, 297]], N = 11;
+const SIDES = [['t', 'Trên', 'top'], ['b', 'Dưới', 'bottom'], ['l', 'Trái', 'left'], ['r', 'Phải', 'right']], DEF = { t: 8, b: 8, l: 20, r: 8 }, MAX = 50;
+const HF = ['Header', 'Footer'], COL = ['trái', 'giữa', 'phải'], DATES = ['2026.12.29', '2026/12/29', '2026年12月29日'], FILE = 'F-DIS 印刷方式の見直し';
+const TPL = [['{P} / {N}'], ['{P}'], ['- {P} -'], ['P.{P}'], ['{D}', 'Ngày'], ['{F}', 'Tên file'], ['', 'Xoá ô']];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num = s => { s = s.normalize('NFKC').trim().replace(',', '.'); return /^\d+(\.\d+)?$/.test(s) && +s <= MAX ? +s : null; };
+const pen = document.createElement('canvas').getContext('2d');
+function parse(s) {
+  const out = new Set();
+  for (const part of s.normalize('NFKC').replace(/、/g, ',').split(',').map(x => x.trim()).filter(Boolean)) {
+    const m = part.match(/^(\d+)(?:\s*-\s*(\d+))?$/); if (!m) return null;
+    const a = Math.min(+m[1], +(m[2] || m[1])), b = Math.max(+m[1], +(m[2] || m[1]));
+    if (a < 1 || b > N) return null;
+    for (let p = a; p <= b; p++) out.add(p);
+  }
+  return [...out];
+}
+// Các mảnh dùng chung, mỗi phương án chỉ khác chỗ đặt
+const slot = i => `<input class="in" data-slot="${i}" aria-label="${HF[i / 3 | 0]} ${COL[i % 3]}" placeholder="${COL[i % 3]}">`;
+const skip = r => `<input class="in skip" data-skip="${r}" placeholder="vd 1-5, 7" title="Trang không in và không đếm. Để trống là in mọi trang" aria-label="${HF[r]}: bỏ trên trang">`;
+const chips = `<div class="chips">${TPL.map(([t, name]) => `<button class="b" data-tpl="${t}" title="${t ? 'Mã: ' + t : 'Để trống ô đang chọn'}">${name || ''}</button>`).join('')}</div>`;
+const size = '<label class="f">Cỡ chữ <input class="in n" data-size value="12"> pt</label>';
+const start = '<label class="f">Bắt đầu từ số <input class="in n" data-start value="1"></label>';
+const box = k => `<input class="in n" data-m="${k}" aria-label="Lề ${SIDES.find(s => s[0] === k)[1]}, mm">`;
+const reset = '<button class="b" data-reset title="Trái 20 mm, ba cạnh còn lại 8 mm">Về mặc định</button>';
+const date = `<input class="in" style="width:112px" value="2026/12/29" aria-label="Ngày">`;
+const styles = `<div class="chips">${DATES.map((d, i) => `<button class="b" data-date="${i}">${d}</button>`).join('')}</div>`;
+const table = `<div class="g"><span></span><span class="hh">Trái</span><span class="hh">Giữa</span><span class="hh">Phải</span><span class="hh amber">Bỏ trên trang</span>${[0, 1].map(r => `<span class="r">${HF[r]}</span>${[0, 1, 2].map(c => slot(r * 3 + c)).join('')}${skip(r)}`).join('')}</div>`;
+const nav = '<div class="nav"><button class="b" data-go="-1" aria-label="Trang trước">‹</button><b data-label></b><button class="b" data-go="1" aria-label="Trang sau">›</button></div>';
+const view = '<div class="hold"><div class="page"></div></div>';
+const cross = `<div class="cross"><span></span><label class="f">Trên ${box('t')}</label><span></span><label class="f">Trái ${box('l')}</label><div class="paper"><i></i></div><label class="f">${box('r')} Phải</label><span></span><label class="f">Dưới ${box('b')}</label><span></span></div>`;
+
+const PLANS = {
+  A: ['A. Chia nhóm có tiêu đề', 'Hai cột như hiện nay; cột phải gom thành nhóm, đọc từ trên xuống theo thứ tự hay làm.',
+    `<div class="body" style="grid-template-columns:1fr 540px"><div class="stage">${view}${nav}</div><div class="side">
+      <div class="card"><h3>Nội dung <span class="sm">Đang chọn: <b data-now></b></span></h3>${table}${chips}</div>
+      <div class="card"><h3>Chữ và số trang</h3><div class="row" style="gap:20px">${size}${start}</div></div>
+      <div class="card"><h3>Lề <span class="sm">mm, từ mép giấy tới chữ</span></h3><div class="row">${SIDES.map(([k, t]) => `<label class="f">${t} ${box(k)}</label>`).join('')}${reset}</div></div>
+      <div class="card" data-datebox><h3>Ngày</h3><div class="row">${date}${styles}</div></div></div></div>`],
+  B: ['B. Ô chữ nằm quanh trang', 'Gõ ở đâu thì chữ in ra ở đó. Cột phải chỉ còn mẫu nhanh và thiết lập.',
+    `<div class="body" style="grid-template-columns:1fr 286px"><div class="stage">
+      <div class="edge"><span class="r">Header</span>${slot(0)}${slot(1)}${slot(2)}<label class="f amber">Bỏ trang ${skip(0)}</label></div>${view}
+      <div class="edge"><span class="r">Footer</span>${slot(3)}${slot(4)}${slot(5)}<label class="f amber">Bỏ trang ${skip(1)}</label></div>${nav}</div>
+      <div class="side"><div class="card"><h3>Mẫu nhanh</h3><span class="sm">Đưa vào ô: <b data-now></b></span>${chips}</div>
+      <div class="card"><h3>Chữ và số trang</h3>${size.replace('class="f"', 'class="f" style="justify-content:space-between"').replace('Cỡ chữ ', '<span style="flex:1">Cỡ chữ</span>')}${start.replace('Bắt đầu từ số ', '<span style="flex:1">Bắt đầu từ số</span>').replace('value="1">', 'value="1"><span style="visibility:hidden">pt</span>')}</div>
+      <div class="card"><h3>Lề (mm) ${reset}</h3>${cross}</div>
+      <div class="card" data-datebox><h3>Ngày ${date}</h3>${styles}</div></div></div>`],
+  C: ['C. Dải thiết lập trên đầu', 'Các nhóm xếp ngang như thanh công cụ ở cửa sổ chính, trang chiếm cả chiều rộng bên dưới.',
+    `<div class="body" style="grid-template-rows:auto 1fr"><div class="band">
+      <div style="flex:1">${table}${chips}<span class="cap">Nội dung · đang chọn: <b data-now></b></span></div>
+      <div>${size}${start}<span class="cap">Chữ và số trang</span></div>
+      <div><div style="display:grid;grid-template-columns:auto auto;gap:6px 10px;justify-items:end">${SIDES.map(([k, t]) => `<label class="f">${t} ${box(k)}</label>`).join('')}</div>${reset}<span class="cap">Lề (mm)</span></div>
+      <div data-datebox>${date}<div style="width:112px">${styles.replace('class="chips"', 'class="chips" style="display:grid"')}</div><span class="cap">Ngày</span></div></div>
+      <div class="stage">${view}${nav}</div></div>`],
+};
+
+function make(kind) {
+  const S = { slots: ['{F}', '', '{D}', '', '{P} / {N}', ''], skip: ['', ''], m: { ...DEF }, text: {}, size: 12, start: 1, page: 2, date: 0, sel: 4, drag: null };
+  const setText = () => SIDES.forEach(([k]) => S.text[k] = String(S.m[k])); setText();
+  const el = document.createElement('section'); document.getElementById('root').append(el);
+  const q = s => el.querySelector(s), qa = s => [...el.querySelectorAll(s)];
+  el.innerHTML = `<h2>${PLANS[kind][0]}${kind === 'B' ? '<span class="rec">Đề xuất</span>' : ''}</h2><p class="mut">${PLANS[kind][1]}</p><div class="dlg"><div class="title">Header / Footer (cả tài liệu)</div>${PLANS[kind][2]}
+    <div class="foot"><button class="b">Bỏ Header / Footer</button><span class="note" role="status"></span><button class="b">Huỷ</button><button class="b p" data-apply>Áp dụng</button></div></div>`;
+  S.slots.forEach((s, i) => q(`[data-slot="${i}"]`).value = s);
+  let scale = 1;
+  const kindOf = p => KINDS[p < 5 ? 0 : p < 8 ? 1 : 2];
+  function fill(s, r, page) {
+    const list = parse(S.skip[r]) || [];
+    return s.replaceAll('{P}', page + S.start - list.filter(p => p <= page).length).replaceAll('{N}', N + S.start - 1 - list.length).replaceAll('{D}', DATES[S.date]).replaceAll('{F}', FILE);
+  }
+  function draw() {
+    const [name, W, H] = kindOf(S.page), m = S.m, page = q('.page'), hold = q('.hold');
+    page.style.width = page.style.height = 0;
+    scale = Math.min((hold.clientWidth - 4) / W, (hold.clientHeight - 4) / H);
+    page.style.width = W * scale + 'px'; page.style.height = H * scale + 'px';
+    const px = S.size * 25.4 / 72 * scale, skips = S.skip.map(parse), out = r => skips[r]?.includes(S.page + 1);
+    pen.font = `${px}px 'Segoe UI','Yu Gothic UI',sans-serif`;
+    const texts = S.slots.map((s, i) => out(i / 3 | 0) ? '' : fill(s, i / 3 | 0, S.page));
+    const inner = (W - m.l - m.r) * scale, third = inner / 3, zh = Math.max(20, px * 1.5);
+    const x = i => [`left:${m.l * scale}px`, `left:${m.l * scale + inner / 2}px;transform:translateX(-50%)`, `right:${m.r * scale}px`][i % 3];
+    const y = i => i < 3 ? `top:${m.t * scale}px` : `bottom:${m.b * scale}px`;
+    const shade = { t: `left:0;right:0;top:0;height:${m.t * scale}px`, b: `left:0;right:0;bottom:0;height:${m.b * scale}px`, l: `top:0;bottom:0;left:0;width:${m.l * scale}px`, r: `top:0;bottom:0;right:0;width:${m.r * scale}px` };
+    page.innerHTML = `<div class="c">${[92, 84, 88, 60, 78, 70].map(w => `<div class="bar" style="width:${w}%"></div>`).join('')}</div>` + (S.drag ? `<div class="area" style="${shade[S.drag]}"></div>` : '') +
+      texts.map((t, i) => `<div class="zone ${i === S.sel ? 'on' : ''}" data-zone="${i}" title="${HF[i / 3 | 0]} ${COL[i % 3]}" style="left:${m.l * scale + third * (i % 3)}px;width:${third}px;height:${zh}px;${y(i)}"></div><span class="slot" style="font-size:${px}px;${x(i)};${y(i)}">${esc(t)}</span>`).join('') +
+      SIDES.map(([k, t, side]) => { const v = 'tb'.includes(k); return `<div class="h ${v ? 'v' : 'z'}" data-h="${k}" title="Kéo để đổi lề ${t}" style="${side}:${m[k] * scale - 7}px"></div>` + (S.drag === k ? `<span class="tip" style="${side}:${m[k] * scale + 9}px;${v ? 'left:calc(50% + 24px)' : 'top:calc(50% + 24px)'}">${t} ${m[k]} mm</span>` : ''); }).join('');
+    q('[data-label]').textContent = `Trang ${S.page + 1} / ${N} · ${name}`;
+    qa('[data-now]').forEach(e => e.textContent = `${HF[S.sel / 3 | 0]} ${COL[S.sel % 3]}`);
+    qa('[data-slot]').forEach(i => i.classList.toggle('sel', +i.dataset.slot === S.sel));
+    qa('[data-tpl]').forEach((b, i) => { if (!TPL[i][1]) b.textContent = fill(b.dataset.tpl, S.sel / 3 | 0, out(S.sel / 3 | 0) ? 0 : S.page); });
+    qa('[data-date]').forEach(b => b.classList.toggle('on', +b.dataset.date === S.date));
+    q('[data-datebox]').classList.toggle('off', !S.slots.some(s => s.includes('{D}')));
+    const bad = SIDES.filter(([k]) => num(S.text[k]) === null), badSkip = [0, 1].filter(r => !skips[r]);
+    qa('[data-m]').forEach(i => { const k = i.dataset.m; i.classList.toggle('bad', num(S.text[k]) === null); i.classList.toggle('hot', S.drag === k); if (document.activeElement !== i) i.value = S.text[k]; });
+    qa('[data-skip]').forEach(i => i.classList.toggle('bad', !skips[i.dataset.skip]));
+    q('[data-reset]').disabled = !bad.length && SIDES.every(([k]) => m[k] === DEF[k]);
+    q('[data-apply]').disabled = bad.length + badSkip.length > 0;
+    const long = [0, 1].filter(r => { const w = [0, 1, 2].map(c => pen.measureText(texts[r * 3 + c]).width); return w[1] > 0 ? w[1] / 2 + Math.max(w[0], w[2]) > inner / 2 : w[0] + w[2] > inner; });
+    const wrong = bad.length ? `Lề ${bad.map(b => b[1]).join(', ')}: gõ số từ 0 đến ${MAX}` : badSkip.length ? `${badSkip.map(r => HF[r]).join(' và ')}: số trang bỏ không đúng (1–${N}), vd 1-5, 7` : '';
+    const none = [0, 1].filter(out), note = q('.note');
+    note.className = 'note' + (wrong ? ' bad' : long.length ? ' warn' : '');
+    note.textContent = wrong || (long.length ? `⚠ ${long.map(r => HF[r]).join(' và ')}: chữ dài hơn phạm vi ở trang này` : none.length ? `${none.map(r => HF[r]).join(' và ')}: không in trang này` : 'Bấm vào vị trí trên trang để chọn ô, kéo vạch xanh để đổi lề.');
+  }
+  el.addEventListener('focusin', e => { if (e.target.dataset.slot) { S.sel = +e.target.dataset.slot; draw(); } });
+  el.addEventListener('input', e => {
+    const d = e.target.dataset, v = e.target.value;
+    if (d.m) { S.text[d.m] = v; const n = num(v); if (n !== null) S.m[d.m] = n; }
+    else if (d.slot) S.slots[d.slot] = v; else if (d.skip) S.skip[d.skip] = v;
+    else if ('size' in d) S.size = Math.min(72, Math.max(5, parseFloat(v) || 12)); else if ('start' in d) S.start = Math.max(1, parseInt(v) || 1);
+    draw();
+  });
+  el.addEventListener('click', e => {
+    const d = e.target.dataset;
+    if (d.go) S.page = (S.page + +d.go + N) % N;
+    else if ('tpl' in d) { S.slots[S.sel] = d.tpl; q(`[data-slot="${S.sel}"]`).value = d.tpl; }
+    else if (d.zone) S.sel = +d.zone, q(`[data-slot="${d.zone}"]`).focus({ preventScroll: true });
+    else if (d.date) S.date = +d.date;
+    else if ('reset' in d) { S.m = { ...DEF }; setText(); }
+    else return;
+    draw();
+  });
+  el.addEventListener('pointerdown', e => { const k = e.target.dataset.h; if (!k) return; e.preventDefault(); document.activeElement?.blur(); S.drag = k; S.text[k] = String(S.m[k]); draw(); });
+  window.addEventListener('pointermove', e => {
+    if (!S.drag) return;
+    const r = q('.page').getBoundingClientRect(), k = S.drag;
+    const v = { t: e.clientY - r.top, b: r.bottom - e.clientY, l: e.clientX - r.left, r: r.right - e.clientX }[k] / scale;
+    S.m[k] = Math.min(MAX, Math.max(0, Math.round(v))); S.text[k] = String(S.m[k]); draw();
+  });
+  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, () => { if (S.drag) { S.drag = null; draw(); } });
+  draw();
+  const p = q('.page'), put = id => document.getElementById(id + kind).textContent = `${p.offsetWidth} × ${p.offsetHeight}`;
+  put('s'); S.page = 5; draw(); put('t'); S.page = 2; draw();
+}
+['A', 'B', 'C'].forEach(make);
+</script>
+</body>
+</html>

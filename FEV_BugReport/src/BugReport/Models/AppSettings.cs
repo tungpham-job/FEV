@@ -22,6 +22,13 @@ public sealed record AppSettings
     public string HotkeyScreen { get; init; } = "Ctrl+Shift+3";
     public string HotkeyVideo { get; init; } = "Ctrl+Shift+4";
 
+    /// <summary>Khi quay video: con trỏ chuột (hiện, làm nổi, ẩn) và có vẽ vòng tròn khi click không.</summary>
+    public RecordCursor RecordCursor { get; init; } = RecordCursor.Normal;
+    public bool RecordClicks { get; init; }
+
+    [JsonIgnore]
+    public RecordLook RecordLook => new(RecordCursor, RecordClicks);
+
     /// <summary>Thông tin báo cáo lần trước đã nhập, để điền sẵn cho báo cáo mới.</summary>
     public string LastToolName { get; init; } = "";
     public string LastToolCode { get; init; } = "";

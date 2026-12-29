@@ -41,20 +41,16 @@ public sealed partial class VideoEditViewModel : ObservableObject
         UndoCommand = new RelayCommand(Undo, () => CanEdit && _history.Count > 0);
         RedoCommand = new RelayCommand(Redo, () => CanEdit && _redo.Count > 0);
         SaveCommand = new RelayCommand(() => _ = SaveAsync(), () => CanEdit);
-        SaveManyCommand = new RelayCommand(() => _ = SaveManyAsync(), () => CanEdit && Edit.Pieces.Count > 1);
         CancelSaveCommand = new RelayCommand(() => _cancel?.Cancel(), () => IsSaving);
     }
 
     public Shot Shot { get; }
 
-    /// <summary>Đặt các video mới (Lưu thành nhiều video) vào danh sách ngay sau video đang sửa. Danh sách ảnh gán khi tạo.</summary>
-    public Action<IReadOnlyList<RecordedVideo>>? AddVideos { get; set; }
-
     /// <summary>Chạy việc dựng video ở luồng nền để cửa sổ không đứng; kiểm thử thay bằng chạy ngay.</summary>
     /// <summary>Dựng video có vẽ chú thích (WPF) nên chạy trên một luồng STA riêng.</summary>
     public Func<Func<object?>, Task<object?>> RunInBackground { get; set; } = RunOnSta;
 
-    private static Task<object?> RunOnSta(Func<object?> work)
+    internal static Task<object?> RunOnSta(Func<object?> work)
     {
         var done = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -78,7 +74,6 @@ public sealed partial class VideoEditViewModel : ObservableObject
     public RelayCommand UndoCommand { get; }
     public RelayCommand RedoCommand { get; }
     public RelayCommand SaveCommand { get; }
-    public RelayCommand SaveManyCommand { get; }
     public RelayCommand CancelSaveCommand { get; }
 
     public VideoEdit Edit => _edit;
@@ -123,6 +118,8 @@ public sealed partial class VideoEditViewModel : ObservableObject
         set
         {
             if (!Set(ref _selectedIndex, value >= 0 && value < Edit.Pieces.Count ? value : -1)) return;
+            // Mỗi lần chỉ chọn một đối tượng: chọn đoạn thì bỏ chọn chú thích
+            if (_selectedIndex >= 0) SelectedNoteId = null;
             Requery();
         }
     }
@@ -293,44 +290,6 @@ public sealed partial class VideoEditViewModel : ObservableObject
         return false;
     }
 
-    /// <summary>Lưu mỗi đoạn trên hàng Video thành một video riêng, đặt ngay sau video đang sửa. Video đang sửa giữ nguyên.</summary>
-    public async Task<bool> SaveManyAsync()
-    {
-        if (IsSaving || Edit.Pieces.Count < 2) return false;
-        var pieces = Edit.Pieces.Select(p => new RenderPiece(VideoEditor.SourceOf(Shot.VideoPath, p.Source), p.Start, p.End)).ToList();
-        var (cancel, report) = BeginSave();
-        var made = new List<RecordedVideo>();
-        try
-        {
-            Directory.CreateDirectory(ScreenRecorder.TempFolder);
-            for (var i = 0; i < pieces.Count; i++)
-            {
-                var at = i;
-                var output = Path.Combine(ScreenRecorder.TempFolder, Guid.NewGuid().ToString("N") + ".mp4");
-                var result = (RenderedVideo)(await RunInBackground(() => VideoRenderer.Render([pieces[at]], output,
-                    p => report((at + p) / pieces.Count), cancel.Token)))!;
-                made.Add(new RecordedVideo(output, result.FirstFrame, result.Length));
-            }
-            AddVideos?.Invoke(made);
-            Told?.Invoke($"Đã lưu {made.Count} video riêng, đặt ngay sau video này");
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            Told?.Invoke("Đã dừng, chưa thêm video nào");
-        }
-        catch (Exception ex) when (IsVideoProblem(ex))
-        {
-            Told?.Invoke($"Không lưu được video: {ex.Message}");
-        }
-        finally
-        {
-            foreach (var video in made) TryDelete(video.Path);
-            EndSave(cancel);
-        }
-        return false;
-    }
-
     private (CancellationTokenSource Cancel, Action<double> Report) BeginSave()
     {
         var cancel = _cancel = new CancellationTokenSource();
@@ -386,7 +345,7 @@ public sealed partial class VideoEditViewModel : ObservableObject
 
     private static void Requery() => System.Windows.Input.CommandManager.InvalidateRequerySuggested();
 
-    private static bool IsVideoProblem(Exception ex) =>
+    internal static bool IsVideoProblem(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or COMException or InvalidOperationException or ArgumentException;
 
     private static void TryDelete(string path)

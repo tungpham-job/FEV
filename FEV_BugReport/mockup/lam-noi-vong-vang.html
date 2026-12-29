@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mockup – Vòng viền vàng tô nhạt dần vào trong</title>
+<style>
+  :root { --ink:#20242b; --muted:#6b7280; --line:#d9dde3; --accent:#1f4e8c; }
+  body { font-family:"Segoe UI","Yu Gothic UI",sans-serif; background:#e9ecf0; color:var(--ink); margin:0; padding:24px 32px 60px; font-size:14px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:17px; margin:30px 0 10px; }
+  p.sub { color:var(--muted); margin:0 0 18px; max-width:1100px; line-height:1.5; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:16px; max-width:1400px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px 12px 12px; }
+  .head { display:flex; gap:8px; align-items:center; font-weight:700; margin-bottom:8px; }
+  .no { background:var(--accent); color:#fff; border-radius:12px; padding:0 9px; height:24px; display:flex; align-items:center; font-size:13px; flex:none; }
+  .desc { color:var(--muted); font-size:12.5px; margin-top:8px; line-height:1.45; }
+  .both { display:flex; gap:8px; }
+  .scr { flex:1; height:140px; border-radius:6px; position:relative; overflow:hidden; background:#fff; border:1px solid var(--line); font-size:12px; }
+  .scr.dark { background:#2b2f36; border-color:#2b2f36; color:#e5e7eb; }
+  .scr .txt { position:absolute; left:10px; right:10px; top:10px; line-height:1.5; }
+  .scr .btn { position:absolute; left:calc(50% - 36px); top:72px; width:72px; height:26px; background:#1f4e8c; color:#fff; border-radius:5px; display:flex; align-items:center; justify-content:center; }
+  svg.cur { position:absolute; left:calc(50% + 4px); top:80px; width:16px; height:22px; z-index:5; }
+  .fx { position:absolute; border-radius:50%; z-index:4; pointer-events:none; left:calc(50% + 5px); top:81px; transform:translate(-50%,-50%); width:40px; height:40px; box-sizing:border-box; }
+  /* 1 = viền đặc, không tô (kiểu 2 cũ) */
+  .k2 { border:3px solid #f5b400; }
+  /* các mức tô nhạt dần vào trong: trong suốt ở giữa, vàng sát viền */
+  .a { border:3px solid #f5b400; background:radial-gradient(circle, rgba(255,214,0,0) 55%, rgba(255,214,0,.35) 100%); }
+  .b { border:3px solid #f5b400; background:radial-gradient(circle, rgba(255,214,0,0) 40%, rgba(255,214,0,.45) 100%); }
+  .c { border:3px solid #f5b400; background:radial-gradient(circle, rgba(255,214,0,0) 20%, rgba(255,214,0,.55) 100%); }
+  .d { border:2px solid #f5b400; background:radial-gradient(circle, rgba(255,214,0,0) 45%, rgba(255,214,0,.4) 100%); outline:1px solid rgba(0,0,0,.35); outline-offset:0; }
+  .k1 { background:rgba(255,214,0,.45); border:2px solid rgba(240,180,0,.7); }
+  /* phóng to để soi */
+  .zoom { display:flex; gap:22px; flex-wrap:wrap; align-items:flex-end; }
+  .zbox { text-align:center; font-size:12.5px; color:var(--muted); }
+  .zscr { width:170px; height:170px; border-radius:8px; position:relative; overflow:hidden; background:#fff; border:1px solid var(--line); }
+  .zscr .w { position:absolute; left:8px; right:8px; top:50px; font-size:26px; font-weight:600; color:#20242b; text-align:center; line-height:1.2; }
+  .zscr .fx { width:120px; height:120px; left:50%; top:50%; }
+  .zscr .k2, .zscr .a, .zscr .b, .zscr .c, .zscr .k1 { border-width:6px; }
+  .zscr .d { border-width:5px; outline-width:2px; }
+  table { border-collapse:collapse; font-size:13px; background:#fff; }
+  th, td { border:1px solid #d1d5db; padding:6px 10px; text-align:left; vertical-align:top; }
+  th { background:#e8f0e8; }
+</style>
+</head>
+<body>
+
+<h1>Làm nổi con trỏ: kết hợp kiểu 1 và 2</h1>
+<p class="sub">Viền vàng rõ như kiểu 2, phía trong tô vàng nhạt dần từ viền vào tâm; vùng giữa (chỗ con trỏ chỉ vào) để trong suốt nên chữ và nút bên dưới vẫn đọc được. Bốn mức A–D khác nhau ở chỗ tô vào sâu bao nhiêu. Hai ô ngoài cùng là kiểu 1 và 2 cũ để so.</p>
+
+<h2>1. Trên màn hình thật (cỡ như trong video)</h2>
+<div class="grid">
+
+  <div class="card">
+    <div class="head"><span class="no">Kiểu 2 cũ</span>Chỉ viền, không tô</div>
+    <div class="both">
+      <div class="scr"><div class="txt">Mã đơn: DH-2026-118<br>Khách hàng: Công ty An Phát</div><div class="btn">Lưu đơn</div><div class="fx k2"></div><svg class="cur" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>
+      <div class="scr dark"><div class="txt">Mã đơn: DH-2026-118<br>Khách hàng: Công ty An Phát</div><div class="btn">Lưu đơn</div><div class="fx k2"></div><svg class="cur" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head"><span class="no">A</span>Tô mỏng sát viền</div>
+    <div class="both">
+      <div class="scr"><div class="txt">Mã đơn: DH-2026-118<br>Khách hàng: Công ty An Phát</div><div class="btn">Lưu đơn</div><div class="fx a"></div><svg class="cur" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>
+      <div class="scr dark"><div class="txt">Mã đơn: DH-2026-118<br>Khách hàng: Công ty An Phát</div><div class="btn">Lưu đơn</div><div class="fx a"></div><svg class="cur" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>
+    </div>
+    <div class="desc">Tô vàng nhạt khoảng 1/2 phía ngoài của bán kính, phía trong trong suốt. Gần với kiểu 2, chỉ "dày" viền hơn một chút.</div>
+  </div>
+
+  <div class="card">
+    <div class="head"><span class="no">B</span>Tô vừa (đề xuất)</div>
+    <div class="both">
+      <div class="scr"><div class="txt">Mã đơn: DH-2026-118<br>Khách hàng: Công ty An Phát</div><div class="btn">Lưu đơn</div><div class="fx b"></div><svg class="cur" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>
+      <div class="scr dark"><div class="txt">Mã đơn: DH-2026-118<br>Khách hàng: Công ty An Phát</div><div class="btn">Lưu đơn</div><div class="fx b"></div><svg class="cur" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>
+    </div>
+    <div class="desc">Tô từ viền vào khoảng 60% bán kính, đậm nhất ở viền rồi nhạt dần. Vùng giữa trong suốt. Dễ thấy hơn A, vẫn đọc được chữ dưới con trỏ.</div>
+  </div>
+
+  <div class="card">
+    <div class="head"><span class="no">C</span>Tô sâu</div>
+    <div class="both">
+      <div class="scr"><div class="txt">Mã đơn: DH-2026-118<br>Khách hàng: Công ty An Phát</div><div class="btn">Lưu đơn</div><div class="fx c"></div><svg class="cur" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>
+      <div class="scr dark"><div class="txt">Mã đơn: DH-2026-118<br>Khách hàng: Công ty An Phát</div><div class="btn">Lưu đơn</div><div class="fx c"></div><svg class="cur" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>
+    </div>
+    <div class="desc">Tô gần tới tâm, chỉ chừa một chấm nhỏ trong suốt. Gần với kiểu 1, chữ dưới con trỏ hơi ngả vàng.</div>
+  </div>
+
+  <div class="card">
+    <div class="head"><span class="no">D</span>Như B, thêm viền tối mảnh</div>
+    <div class="both">
+      <div class="scr"><div class="txt">Mã đơn: DH-2026-118<br>Khách hàng: Công ty An Phát</div><div class="btn">Lưu đơn</div><div class="fx d"></div><svg class="cur" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>
+      <div class="scr dark"><div class="txt">Mã đơn: DH-2026-118<br>Khách hàng: Công ty An Phát</div><div class="btn">Lưu đơn</div><div class="fx d"></div><svg class="cur" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>
+    </div>
+    <div class="desc">Viền vàng có thêm một nét tối mảnh bên ngoài, để vòng vẫn rõ khi màn hình nền trắng sáng hoặc nền vàng.</div>
+  </div>
+
+  <div class="card">
+    <div class="head"><span class="no">Kiểu 1 cũ</span>Tô hết</div>
+    <div class="both">
+      <div class="scr"><div class="txt">Mã đơn: DH-2026-118<br>Khách hàng: Công ty An Phát</div><div class="btn">Lưu đơn</div><div class="fx k1"></div><svg class="cur" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>
+      <div class="scr dark"><div class="txt">Mã đơn: DH-2026-118<br>Khách hàng: Công ty An Phát</div><div class="btn">Lưu đơn</div><div class="fx k1"></div><svg class="cur" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>
+    </div>
+  </div>
+</div>
+
+<h2>2. Phóng to 3 lần để soi chữ bên dưới</h2>
+<div class="zoom">
+  <div class="zbox"><div class="zscr"><div class="w">Lưu<br>đơn</div><div class="fx k2"></div></div>Kiểu 2 cũ</div>
+  <div class="zbox"><div class="zscr"><div class="w">Lưu<br>đơn</div><div class="fx a"></div></div>A</div>
+  <div class="zbox"><div class="zscr"><div class="w">Lưu<br>đơn</div><div class="fx b"></div></div>B (đề xuất)</div>
+  <div class="zbox"><div class="zscr"><div class="w">Lưu<br>đơn</div><div class="fx c"></div></div>C</div>
+  <div class="zbox"><div class="zscr"><div class="w">Lưu<br>đơn</div><div class="fx d"></div></div>D</div>
+  <div class="zbox"><div class="zscr"><div class="w">Lưu<br>đơn</div><div class="fx k1"></div></div>Kiểu 1 cũ</div>
+</div>
+
+<h2>3. Ghi chú</h2>
+<table>
+  <tr><th>Mục</th><th>Nội dung</th></tr>
+  <tr><td>Kích thước</td><td>Đường kính khoảng 2,5 lần con trỏ, theo cỡ con trỏ của Windows; video thu nhỏ thì vòng thu nhỏ theo.</td></tr>
+  <tr><td>Máy nặng hơn</td><td>Chỉ vẽ một vùng nhỏ quanh con trỏ mỗi khung hình, gần như không đổi.</td></tr>
+  <tr><td>Trong Cài đặt</td><td>Ô "Con trỏ chuột" vẫn là: Hiện bình thường / Làm nổi (vòng vàng) / Ẩn. Kiểu được chọn ở đây là hình của mục "Làm nổi".</td></tr>
+</table>
+
+</body>
+</html>

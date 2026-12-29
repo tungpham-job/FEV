@@ -99,7 +99,7 @@ public sealed class TilePanel : VirtualizingPanel, IScrollInfo
     private Size Realize(int first, int last)
     {
         var room = Room();
-        double width = 0, height = 0;
+        var sizes = new List<Size>();
         var generator = ItemContainerGenerator;
         var start = generator.GeneratorPositionFromIndex(first);
         var at = start.Offset == 0 ? start.Index : start.Index + 1;
@@ -115,11 +115,21 @@ public sealed class TilePanel : VirtualizingPanel, IScrollInfo
                     generator.PrepareItemContainer(child);
                 }
                 child.Measure(room);
-                width = Math.Max(width, child.DesiredSize.Width);
-                height = Math.Max(height, child.DesiredSize.Height);
+                sizes.Add(child.DesiredSize);
             }
         }
-        return new Size(OneColumn ? room.Width : width, height);
+        // Ô vừa dựng chưa nhận được cỡ trang thu nhỏ (WPF gán sau lần đo đầu) nên đo ra to bằng cả trang giấy. Tính cả ô đó thì
+        // cỡ ô nhảy qua lại giữa hai số và lưới có thể dừng lúc mới dựng 2 ô. Bỏ qua nó: nhận được cỡ rồi thì ô tự báo đo lại.
+        return new Size(OneColumn ? room.Width : Common(sizes.Select(s => s.Width)), Common(sizes.Select(s => s.Height)));
+    }
+
+    /// <summary>Số lớn nhất trong các số gần bằng nhau, không tính những số lớn hẳn.</summary>
+    private static double Common(IEnumerable<double> values)
+    {
+        var list = values.ToList();
+        if (list.Count == 0) return 0;
+        var limit = list.Min() * 1.25;
+        return list.Where(v => v <= limit).Max();
     }
 
     private Size Room() => new(OneColumn ? Math.Max(0, _viewport.Width - Inset.Left - Inset.Right) : double.PositiveInfinity, double.PositiveInfinity);

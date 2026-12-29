@@ -323,9 +323,7 @@
                                 </DockPanel>
                             </DockPanel>
                             <!-- Công cụ vẽ chỉ dùng cho ảnh; đang mở video thì ẩn để dành chỗ cho dòng thời gian -->
-                            <v:ShotToolbar DockPanel.Dock="Top" Margin="0,8" DataContext="{Binding ReportShots.Editor}">
-                                <v:ShotToolbar.Style><Style TargetType="v:ShotToolbar"><Style.Triggers><DataTrigger Binding="{Binding DataContext.ReportShots.IsVideo, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></v:ShotToolbar.Style>
-                            </v:ShotToolbar>
+                            <v:ImageToolsRow DockPanel.Dock="Top" DataContext="{Binding ReportShots}"/>
 
                             <!-- Cao bằng phần còn lại của cửa sổ; cửa sổ quá thấp thì cuộn, để ảnh không bị ép mất -->
                             <ScrollViewer x:Name="Detail" VerticalScrollBarVisibility="Auto" Focusable="False">
@@ -345,7 +343,16 @@
                                         <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
                                     <DockPanel DataContext="{Binding ReportShots}">
-                                        <DockPanel DockPanel.Dock="Right" Width="142" Margin="10,0,0,0" Visibility="{Binding HasItems, Converter={StaticResource Show}}">
+                                        <!-- Đang mở video: hàng công cụ nằm trong khung video nên danh sách sát ngay dưới nút Huỷ; chừa khoảng cách cho thẳng hàng công cụ -->
+                                        <DockPanel DockPanel.Dock="Right" Width="142" Visibility="{Binding HasItems, Converter={StaticResource Show}}">
+                                            <DockPanel.Style>
+                                                <Style TargetType="DockPanel">
+                                                    <Setter Property="Margin" Value="10,0,0,0"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsVideo}" Value="True"><Setter Property="Margin" Value="10,16,0,0"/></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </DockPanel.Style>
                                             <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,6,0,0" Margin="0,2,0,0"
                                                     Visibility="{Binding CanReorder, Converter={StaticResource Show}}">
                                                 <DockPanel>
@@ -488,11 +495,19 @@
                                 <TextBlock Text="{Binding Selected.Name}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             </DockPanel>
                             <!-- Công cụ vẽ chỉ dùng cho ảnh; đang mở video thì ẩn để dành chỗ cho dòng thời gian -->
-                            <v:ShotToolbar DockPanel.Dock="Top" Margin="0,8" DataContext="{Binding Editor}">
-                                <v:ShotToolbar.Style><Style TargetType="v:ShotToolbar"><Style.Triggers><DataTrigger Binding="{Binding DataContext.Queue.IsVideo, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></v:ShotToolbar.Style>
-                            </v:ShotToolbar>
+                            <v:ImageToolsRow DockPanel.Dock="Top"/>
                             <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                                <Label Content="Tiêu đề ảnh" Target="{Binding ElementName=ShotTitleBox}" Style="{StaticResource FieldLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <!-- Đang mở video thì gọi là Tiêu đề video -->
+                                <Label Target="{Binding ElementName=ShotTitleBox}" Margin="0,0,10,0" VerticalAlignment="Center">
+                                    <Label.Style>
+                                        <Style TargetType="Label" BasedOn="{StaticResource FieldLabel}">
+                                            <Setter Property="Content" Value="Tiêu đề ảnh"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsVideo}" Value="True"><Setter Property="Content" Value="Tiêu đề video"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Label.Style>
+                                </Label>
                                 <TextBox x:Name="ShotTitleBox" Text="{Binding Selected.Title, UpdateSourceTrigger=PropertyChanged}" ToolTip="Có thể bỏ trống"/>
                             </DockPanel>
                             <v:ShotView/>
@@ -506,24 +521,9 @@
                 <DockPanel Margin="12">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button Click="ExportExcel" IsEnabled="{Binding HasSelectedSaved}" AutomationProperties.Name="Xuất Excel" ToolTip="Xuất báo cáo đang chọn ra file Excel, hỏi nơi lưu (mặc định Desktop)">
-                                <StackPanel Orientation="Horizontal">
-                                    <Path Style="{StaticResource Icon}" Data="{StaticResource IconTable}" Stroke="{StaticResource ExcelGreen}"/>
-                                    <TextBlock Text="Xuất Excel" Margin="8,0,0,0"/>
-                                </StackPanel>
-                            </Button>
-                            <Button Content="Sửa báo cáo" Command="{Binding DownloadCommand}" v:Glyph.Data="{StaticResource IconEdit}" Margin="8,0,0,0"
-                                    ToolTip="Mở báo cáo đang chọn ở tab Báo cáo đang sửa để sửa tiếp. Bản trên thư mục dùng chung giữ nguyên cho tới khi lưu"/>
-                            <Button Content="Xoá" Command="{Binding DeleteSavedCommand}" v:Glyph.Data="{StaticResource IconBin}" Margin="8,0,0,0"
-                                    ToolTip="Xoá báo cáo đang chọn: chuyển vào thư mục Delete trên thư mục dùng chung, không xoá hẳn">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                        <Style.Triggers>
-                                            <Trigger Property="IsEnabled" Value="True"><Setter Property="Foreground" Value="{StaticResource Danger}"/></Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
+                            <!-- Xuất Excel nằm trong cửa sổ Xem; ở đây xem nhật ký -->
+                            <Button Content="Xem Log" Click="OpenLog" v:Glyph.Data="{StaticResource IconTable}"
+                                    ToolTip="Xem nhật ký Lưu, Sửa, Xoá báo cáo của mọi máy, lọc được theo thao tác, máy, dòng lỗi"/>
                         </StackPanel>
                         <Grid Width="280">
                             <TextBox x:Name="SavedSearchBox" Text="{Binding SavedSearch, UpdateSourceTrigger=PropertyChanged}" Padding="33,6,6,6" AutomationProperties.Name="Tìm báo cáo"
@@ -628,7 +628,7 @@
                                 </Style>
                             </DataGrid.CellStyle>
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="Tiêu đề báo cáo" Width="2*" MinWidth="130" SortMemberPath="Title">
+                                <DataGridTemplateColumn Header="Tiêu đề báo cáo" Width="2*" MinWidth="120" SortMemberPath="Title">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate><TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/></DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
@@ -659,13 +659,13 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Tên công cụ" Width="1*" MinWidth="104" SortMemberPath="ToolName">
+                                <DataGridTemplateColumn Header="Tên công cụ" Width="1*" MinWidth="96" SortMemberPath="ToolName">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate><TextBlock Text="{Binding ToolName}" TextWrapping="Wrap"/></DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Mã công cụ" Binding="{Binding ToolCode}" Width="96"/>
-                                <DataGridTemplateColumn Header="Nội dung" Width="3*" MinWidth="150" SortMemberPath="ItemCount">
+                                <DataGridTemplateColumn Header="Nội dung" Width="3*" MinWidth="140" SortMemberPath="ItemCount">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <ItemsControl ItemsSource="{Binding Items}">
@@ -693,7 +693,7 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Bộ phận" Binding="{Binding Department}" Width="76"/>
-                                <DataGridTemplateColumn Header="Người đề xuất" Width="1*" MinWidth="108" SortMemberPath="Proposer">
+                                <DataGridTemplateColumn Header="Người đề xuất" Width="1*" MinWidth="100" SortMemberPath="Proposer">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate><TextBlock Text="{Binding Proposer}" TextWrapping="Wrap"/></DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
@@ -704,6 +704,29 @@
                                             <StackPanel>
                                                 <TextBlock Text="{Binding SavedAt, StringFormat={}{0:dd/MM/yyyy HH:mm:ss}}"/>
                                                 <TextBlock Text="{Binding Machine}" FontSize="11" Foreground="{StaticResource Muted}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <!-- Mỗi dòng: Xem (cửa sổ chỉ xem), Sửa (mở ở Báo cáo đang sửa), Xoá (chuyển vào thư mục Delete) -->
+                                <DataGridTemplateColumn Header="Thao tác" Width="232" MinWidth="232" CanUserSort="False" CanUserResize="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <StackPanel.Resources>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                        <Setter Property="Height" Value="30"/>
+                                                        <Setter Property="Padding" Value="6,0"/>
+                                                        <Setter Property="Margin" Value="0,0,4,0"/>
+                                                        <Setter Property="FontSize" Value="13"/>
+                                                    </Style>
+                                                </StackPanel.Resources>
+                                                <Button Content="Xem" Click="ViewSaved" v:Glyph.Data="{StaticResource IconEye}"
+                                                        ToolTip="Mở cửa sổ xem báo cáo này (chỉ xem, không sửa, không tải về)"/>
+                                                <Button Content="Sửa" Click="EditSaved" v:Glyph.Data="{StaticResource IconEdit}"
+                                                        ToolTip="Mở báo cáo này ở tab Báo cáo đang sửa để sửa tiếp. Bản trên thư mục dùng chung giữ nguyên cho tới khi lưu"/>
+                                                <Button Content="Xoá" Click="DeleteSaved" v:Glyph.Data="{StaticResource IconBin}" Foreground="{StaticResource Danger}" Margin="0"
+                                                        ToolTip="Xoá báo cáo này: chuyển vào thư mục Delete trên thư mục dùng chung, không xoá hẳn"/>
                                             </StackPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>

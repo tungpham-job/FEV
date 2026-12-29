@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup: Hiệu ứng hiện, tắt chú thích trong video</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:24px 28px 80px;font:14px/1.5 'Segoe UI','Yu Gothic UI',sans-serif;color:#20242B;background:#F7F8FA}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:19px;margin:30px 0 8px}p{margin:0 0 10px;max-width:1000px}
+.mut{color:#59626E}
+.b{height:40px;padding:0 13px;display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #C3C9D2;border-radius:8px;font:600 14px 'Segoe UI',sans-serif;color:#20242B;cursor:pointer;white-space:nowrap}
+.b:hover{background:#F0F2F5}.b.p{background:#1F4E8C;border-color:#1F4E8C;color:#fff}
+.b.sm{height:32px;padding:0 10px;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;max-width:1300px}
+.card{background:#fff;border:1px solid #DCE0E6;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.card.pick{outline:3px solid #2E9E5B;outline-offset:-1px}
+.card h3{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.card .tag{font-size:11px;font-weight:600;border-radius:9px;padding:0 8px;background:#E3F1E8;color:#1B6B42}
+.card .tag.w{background:#FFF3C4;color:#7A5A00}
+.scr{position:relative;height:170px;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#3B4A5C,#6B7785)}
+.scr .ui{position:absolute;inset:10px;background:#fff;border-radius:4px}
+.scr .ui i{position:absolute;left:12px;right:12px;height:8px;background:#E3E7EC;border-radius:4px}
+.obj{position:absolute;opacity:0}
+.box{left:120px;top:58px;width:130px;height:56px;border:3px solid #C42B1C;border-radius:3px}
+.box svg{position:absolute;inset:-3px;width:calc(100% + 6px);height:calc(100% + 6px);overflow:visible}
+.arrow{left:40px;top:100px;width:90px;height:40px}
+.txt{left:24px;top:24px;background:#C42B1C;color:#fff;font-weight:700;padding:3px 9px;border-radius:4px;font-size:13px;white-space:nowrap}
+.num{left:262px;top:44px;width:26px;height:26px;border-radius:50%;background:#C42B1C;color:#fff;font:700 14px/26px 'Segoe UI';text-align:center}
+.bar{height:6px;background:#E6E9ED;border-radius:3px;position:relative}
+.bar b{position:absolute;top:0;bottom:0;width:2px;background:#C42B1C;left:0}
+.note{font-size:12px;color:#59626E}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 4px}
+.panel{background:#fff;border:1px solid #C3C9D2;border-radius:10px;padding:12px;max-width:1300px}
+.row{display:flex;align-items:center;gap:8px}
+.sp{flex:1}
+.in{height:32px;border:1px solid #8F98A4;border-radius:8px;padding:0 6px;font:14px 'Segoe UI';background:#fff}
+.lbl{font-weight:600}
+.tl{border:1px solid #DCE0E6;border-radius:8px;padding:6px;margin-top:8px}
+.lane{display:flex;align-items:center;gap:6px;height:30px}
+.lab{width:110px;font-size:12px;color:#59626E}
+.track{flex:1;height:22px;position:relative;background:#F1F3F6;border-radius:4px}
+.nb{position:absolute;top:0;bottom:0;border-radius:4px;background:#C42B1C;color:#fff;font-size:12px;padding-left:8px;line-height:22px;box-shadow:0 0 0 2px #E0A100;overflow:hidden}
+.nb .in-r,.nb .out-r{position:absolute;top:0;bottom:0;width:18px}
+.nb .in-r{left:0;background:linear-gradient(90deg,rgba(255,255,255,.65),rgba(255,255,255,0))}
+.nb .out-r{right:0;background:linear-gradient(270deg,rgba(255,255,255,.65),rgba(255,255,255,0))}
+table.t{border-collapse:collapse;background:#fff;font-size:13px;max-width:1300px;width:100%}
+table.t th,table.t td{text-align:left;padding:7px 9px;border-bottom:1px solid #DCE0E6;vertical-align:top}
+table.t th{background:#F1F3F6}
+.box2{background:#fff;border:1px solid #DCE0E6;border-radius:10px;padding:12px 16px;max-width:1300px;margin-top:10px}
+.box2 ol{margin:4px 0 0;padding-left:22px}.box2 li{margin:4px 0}
+</style>
+</head>
+<body>
+<h1>Mockup: Hiệu ứng hiện, tắt chú thích trong video</h1>
+<p class="mut">Mỗi ô bên dưới là một hiệu ứng hay dùng, đang chạy lặp lại trên một khung giả: chú thích hiện ra, đứng yên, rồi tắt. Bấm vào ô để đánh dấu những hiệu ứng bạn muốn có. Phần 2 là chỗ đặt hiệu ứng trong khung video. Chưa sửa code.</p>
+
+<div class="ctl">
+ <span class="lbl">Thời gian hiệu ứng</span>
+ <select class="in" id="dur"><option value="0.3">0,3 giây</option><option value="0.5" selected>0,5 giây</option><option value="1">1 giây</option></select>
+ <button class="b sm" id="replay">↻ Chạy lại tất cả</button>
+ <span class="note" id="picked">Chưa đánh dấu hiệu ứng nào</span>
+</div>
+
+<h2>1. Các hiệu ứng hay dùng</h2>
+<div class="grid" id="grid"></div>
+
+<h2>2. Đặt hiệu ứng ở đâu</h2>
+<p class="mut">Khi chọn một chú thích, hàng nút dưới khung video có thêm hai ô chọn <b>Hiện</b> và <b>Tắt</b>, đặt ngay sau ô "Hiện từ … đến …". Trên dòng thời gian, đầu thanh nào có hiệu ứng thì có một dải sáng nhỏ ở đầu đó.</p>
+<div class="panel">
+ <div class="row">
+  <button class="b">▶ Phát</button><button class="b">✂ Tách tại 0:03</button><button class="b">🗑 Xoá</button>
+  <span class="sp"></span>
+  <span class="lbl">Khung</span>Hiện từ <input class="in" value="0:03" style="width:62px"> đến <input class="in" value="0:08" style="width:62px">
+  <span style="width:10px"></span>
+  Hiện <select class="in" id="selIn"></select>
+  Tắt <select class="in" id="selOut"></select>
+  <span class="sp"></span>
+  <span>0:03 / 0:12</span><input type="range" style="width:80px"><button class="b">Thu gọn</button>
+ </div>
+ <div class="tl">
+  <div class="lane"><span class="lab">Video</span><div class="track"><div class="nb" style="left:0;right:0;background:#1F4E8C;box-shadow:none">Đoạn 1 · 0:12</div></div></div>
+  <div class="lane"><span class="lab">Khung, mũi tên</span><div class="track"><div class="nb" id="selBar" style="left:25%;width:42%">Khung<span class="in-r" id="rIn"></span><span class="out-r" id="rOut"></span></div></div></div>
+ </div>
+ <p class="note" style="margin:8px 0 0">Mặc định của chú thích mới là <b>Không</b> (hiện, tắt ngay như bây giờ). Hiệu ứng nằm trong 0,5 giây đầu và cuối của khoảng hiện, không làm chú thích dài thêm.</p>
+</div>
+
+<h2>3. So sánh</h2>
+<table class="t">
+ <tr><th>Hiệu ứng</th><th>Dùng cho</th><th>Hợp khi</th><th>Lưu ý</th></tr>
+ <tr><td>Hiện dần / Mờ dần</td><td>Mọi chú thích</td><td>Muốn nhẹ nhàng, không gây giật mắt. Hay dùng nhất.</td><td>—</td></tr>
+ <tr><td>Phóng to</td><td>Khung, số, chữ, ảnh</td><td>Muốn người xem để ý ngay chỗ vừa hiện.</td><td>—</td></tr>
+ <tr><td>Trượt vào / ra</td><td>Chữ, ảnh</td><td>Chú thích dạng nhãn nằm sát mép.</td><td>Trượt từ cạnh gần nhất của khung video.</td></tr>
+ <tr><td>Nhấp nháy</td><td>Khung, mũi tên, số</td><td>Nhấn mạnh chỗ lỗi.</td><td>Nháy 3 lần rồi đứng yên, để không gây khó chịu.</td></tr>
+ <tr><td>Vẽ dần</td><td>Khung, mũi tên</td><td>Giống người đang khoanh, chỉ vào chỗ lỗi.</td><td>Chỉ có cho Hiện.</td></tr>
+ <tr><td>Gõ từng chữ</td><td>Chữ</td><td>Chú thích dài, muốn đọc theo nhịp.</td><td>Chỉ có cho Hiện.</td></tr>
+ <tr><td>Vùng che</td><td>Che (tô màu, điểm ảnh)</td><td colspan="2">Luôn hiện, tắt ngay, không có hiệu ứng, để thông tin cần che không lộ ra dù một khung hình.</td></tr>
+</table>
+
+<div class="box2">
+ <b>Ghi chú</b>
+ <ol>
+  <li>Hiệu ứng có cả khi xem phát trong tool và trong video lưu ra.</li>
+  <li>Hiệu ứng chỉ tốn sức máy trong 0,5 giây lúc chú thích hiện hoặc tắt. Lúc lưu video, mỗi khung hình trong khoảng đó được vẽ lại chú thích, chậm hơn không đáng kể.</li>
+  <li>Không thêm phím tắt.</li>
+ </ol>
+</div>
+
+<script>
+const FX=[
+ {id:'fade',name:'Hiện dần / Mờ dần',on:'Khung',tag:'Hay dùng nhất',out:true},
+ {id:'zoom',name:'Phóng to',on:'Số',out:true},
+ {id:'slide',name:'Trượt vào / ra',on:'Chữ',out:true},
+ {id:'blink',name:'Nhấp nháy',on:'Khung',out:false},
+ {id:'draw',name:'Vẽ dần',on:'Khung + mũi tên',tag:'Chỉ khi hiện',warn:true,out:false},
+ {id:'type',name:'Gõ từng chữ',on:'Chữ',tag:'Chỉ khi hiện',warn:true,out:false},
+];
+const grid=document.getElementById('grid');
+const picked=new Set();
+function obj(kind){
+ if(kind==='Khung')return `<div class="obj box"></div>`;
+ if(kind==='Số')return `<div class="obj num">1</div>`;
+ if(kind==='Chữ')return `<div class="obj txt">Lỗi: tổng tiền sai</div>`;
+ return `<div class="obj box"><svg viewBox="0 0 136 62"><rect x="1.5" y="1.5" width="133" height="59" fill="none" stroke="#C42B1C" stroke-width="3" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg></div>
+  <svg class="obj arrow" viewBox="0 0 90 40"><path d="M4 36 L80 6 M64 4 L82 5 L76 21" fill="none" stroke="#C42B1C" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg>`;
+}
+FX.forEach(f=>{
+ const c=document.createElement('div');c.className='card';c.dataset.id=f.id;
+ c.innerHTML=`<h3>${f.name}${f.tag?`<span class="tag ${f.warn?'w':''}">${f.tag}</span>`:''}</h3>
+  <div class="scr"><div class="ui"><i style="top:14px;width:40%"></i><i style="top:34px"></i><i style="top:54px;right:40%"></i><i style="top:120px"></i><i style="top:140px;right:30%"></i></div>${obj(f.on)}</div>
+  <div class="bar"><b></b></div><div class="note">Ví dụ trên: ${f.on}. ${f.out?'Có cả hiệu ứng khi tắt.':'Khi tắt: tắt ngay hoặc mờ dần.'}</div>`;
+ c.onclick=()=>{c.classList.toggle('pick');c.classList.contains('pick')?picked.add(f.name):picked.delete(f.name);
+  document.getElementById('picked').textContent=picked.size?'Đã đánh dấu: '+[...picked].join(', '):'Chưa đánh dấu hiệu ứng nào';};
+ grid.appendChild(c);
+});
+// Một vòng 4 giây: 0–d hiện, đứng yên, (4-d)–4 tắt
+const T=4000;let start=performance.now();
+function ease(x){return x<0?0:x>1?1:1-Math.pow(1-x,3);}
+function frame(now){
+ const d=parseFloat(document.getElementById('dur').value)*1000;
+ const t=(now-start)%T;
+ const pin=ease(t/d), pout=ease((T-t)/d); // pout: 1 khi còn xa lúc tắt, về 0 khi tắt
+ document.querySelectorAll('.card').forEach(c=>{
+  const id=c.dataset.id, f=FX.find(x=>x.id===id);
+  c.querySelector('.bar b').style.left=(t/T*100)+'%';
+  const k=Math.min(pin,pout), objs=c.querySelectorAll('.obj');
+  objs.forEach(o=>{o.style.opacity=1;o.style.transform='';o.style.clipPath='';});
+  if(id==='fade')objs.forEach(o=>o.style.opacity=k);
+  if(id==='zoom')objs.forEach(o=>{o.style.opacity=Math.min(1,k*1.5);o.style.transform=`scale(${0.4+0.6*k+(pin<1?0.12*Math.sin(Math.PI*pin):0)})`;});
+  if(id==='slide')objs.forEach(o=>{o.style.transform=`translateX(${-(1-k)*170}px)`;});
+  if(id==='blink'){const on=t<d*3?Math.floor(t/(d/2))%2===0:true;objs.forEach(o=>o.style.opacity=(t>T-d)?pout:(on?1:0.1));}
+  if(id==='draw'){const p=Math.min(1,t/(d*1.6));c.querySelectorAll('[pathLength]').forEach(s=>s.style.strokeDashoffset=100-100*p);
+   const box=c.querySelector('.obj.box');box.style.border='none';objs.forEach(o=>o.style.opacity=t>T-d?pout:1);}
+  if(id==='type'){const txt='Lỗi: tổng tiền sai',n=Math.round(Math.min(1,t/(d*3))*txt.length);const o=c.querySelector('.txt');o.textContent=txt.slice(0,Math.max(1,n));o.style.opacity=t>T-d?pout:1;}
+ });
+ // Phần 2: dải sáng đầu thanh
+ document.getElementById('rIn').hidden=document.getElementById('selIn').value==='Không';
+ document.getElementById('rOut').hidden=document.getElementById('selOut').value==='Không';
+ requestAnimationFrame(frame);
+}
+const ins=['Không','Hiện dần','Phóng to','Trượt vào','Nhấp nháy','Vẽ dần'], outs=['Không','Mờ dần','Thu nhỏ','Trượt ra'];
+document.getElementById('selIn').innerHTML=ins.map((x,i)=>`<option${i===1?' selected':''}>${x}</option>`).join('');
+document.getElementById('selOut').innerHTML=outs.map((x,i)=>`<option${i===1?' selected':''}>${x}</option>`).join('');
+document.getElementById('replay').onclick=()=>start=performance.now();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

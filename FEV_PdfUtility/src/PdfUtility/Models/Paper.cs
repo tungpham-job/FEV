@@ -28,6 +28,18 @@ public static class Papers
         _ => "A3 ngang",
     };
 
+    /// <summary>
+    /// Khổ giấy của trang tính trước khi xoay, nên trang xoay 90° / 270° thì khổ đang thấy là hướng kia (A4 dọc ↔ A4 ngang).
+    /// Đổi khổ trước khi xoay → khổ đang thấy và ngược lại đều dùng hàm này.
+    /// </summary>
+    public static Paper Turned(Paper paper, int rotation) => rotation % 180 == 0 ? paper : paper switch
+    {
+        Paper.A4Portrait => Paper.A4Landscape,
+        Paper.A4Landscape => Paper.A4Portrait,
+        Paper.A3Portrait => Paper.A3Landscape,
+        _ => Paper.A3Portrait,
+    };
+
     /// <summary>Khổ A4 hoặc A3 cùng hướng với kích thước đã cho (rộng hơn cao là ngang).</summary>
     public static Paper Pick(bool a3, Size like) =>
         like.Width > like.Height ? (a3 ? Paper.A3Landscape : Paper.A4Landscape) : (a3 ? Paper.A3Portrait : Paper.A4Portrait);

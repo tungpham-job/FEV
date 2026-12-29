@@ -22,7 +22,8 @@
                                Text="Kéo khung xanh để di chuyển · kéo ô vuông ở góc dưới phải để đổi cỡ (khoá tỉ lệ theo khổ giấy ra) · khung tự bắt dính vào đường giữa trang."/>
                     <Viewbox>
                         <Canvas x:Name="Board" Background="White" ClipToBounds="False">
-                            <Image x:Name="Picture" Stretch="Fill"/>
+                            <!-- Trang như sau khi che, chưa cắt và chưa xoay -->
+                            <v:PageView x:Name="Picture" Framed="False" IsHitTestVisible="False"/>
                             <Line x:Name="GuideV" Stroke="#1F6FEB" StrokeDashArray="3 3" Opacity="0.6" IsHitTestVisible="False"/>
                             <Line x:Name="GuideH" Stroke="#1F6FEB" StrokeDashArray="3 3" Opacity="0.6" IsHitTestVisible="False"/>
                             <Path x:Name="Shade" Fill="#80141619" IsHitTestVisible="False"/>

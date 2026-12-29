@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mockup – Menu khay hệ thống có phím tắt</title>
+<style>
+  body { font-family: "Segoe UI", "Yu Gothic UI", sans-serif; background:#f3f4f6; color:#1f2937; margin:0; padding:24px 32px 60px; font-size:14px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  p.sub { color:#6b7280; margin:0 0 22px; }
+  .row { display:flex; gap:28px; flex-wrap:wrap; align-items:flex-start; }
+  .card { background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:16px 18px; }
+  .note { color:#6b7280; font-size:12.5px; margin-top:12px; max-width:360px; line-height:1.5; }
+  /* menu kiểu Windows (ContextMenuStrip) */
+  .desk { background:#dfe6ee; padding:18px 18px 0; border-radius:6px; width:330px; }
+  .menu { background:#fff; border:1px solid #a0a0a0; box-shadow:2px 2px 4px rgba(0,0,0,.25); padding:2px; font-size:13px; font-family:"Segoe UI","Yu Gothic UI",sans-serif; margin-left:30px; width:280px; }
+  .item { display:flex; justify-content:space-between; padding:4px 10px 4px 30px; gap:24px; }
+  .item:hover, .item.hot { background:#cce8ff; outline:1px solid #99d1ff; }
+  .key { color:#6d6d6d; white-space:nowrap; }
+  .sep { height:1px; background:#d7d7d7; margin:3px 2px 3px 30px; }
+  .new { background:#fff7d6; }
+  .item.new:hover { background:#cce8ff; }
+  .bar { margin-top:14px; height:40px; background:#e8ecf0; border-top:1px solid #c9ced4; display:flex; justify-content:flex-end; align-items:center; gap:10px; padding-right:16px; margin-left:-18px; margin-right:-18px; border-radius:0 0 6px 6px; }
+  .ico { width:18px; height:18px; border-radius:3px; background:#d0342c; }
+  .ico.o { background:#f59e0b; }
+  table { border-collapse:collapse; font-size:13px; }
+  th, td { border:1px solid #d1d5db; padding:5px 10px; text-align:left; }
+  th { background:#e8f0e8; }
+  .old { color:#9ca3af; text-decoration:line-through; }
+</style>
+</head>
+<body>
+
+<h1>Menu khi bấm chuột phải vào biểu tượng Bug Report ở khay hệ thống</h1>
+<p class="sub">Phím tắt hiện ở bên phải từng mục, chữ xám, như menu chuẩn của Windows. Lấy theo phím đang đặt trong <b>Cài đặt</b>, đổi trong Cài đặt thì menu đổi theo. Ô tô vàng là phần đổi.</p>
+
+<div class="row">
+  <div class="card">
+    <h2>Mặc định</h2>
+    <div class="desk">
+      <div class="menu">
+        <div class="item new"><span>Chụp vùng</span><span class="key">Ctrl+Shift+1</span></div>
+        <div class="item new hot"><span>Chụp cửa sổ</span><span class="key">Ctrl+Shift+2</span></div>
+        <div class="item new"><span>Chụp toàn màn hình</span><span class="key">Ctrl+Shift+3</span></div>
+        <div class="item new"><span>Quay/Dừng quay</span><span class="key">Ctrl+Shift+4</span></div>
+        <div class="sep"></div>
+        <div class="item"><span>Mở Bug Report</span><span></span></div>
+        <div class="item"><span>Thoát</span><span></span></div>
+      </div>
+      <div class="bar"><span>^</span><span class="ico o"></span><span class="ico"></span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Khi đổi hoặc tắt phím trong Cài đặt</h2>
+    <div class="desk">
+      <div class="menu">
+        <div class="item new"><span>Chụp vùng</span><span class="key">Ctrl+Alt+R</span></div>
+        <div class="item new"><span>Chụp cửa sổ</span><span class="key">Ctrl+Shift+2</span></div>
+        <div class="item new"><span>Chụp toàn màn hình</span><span class="key"></span></div>
+        <div class="item new"><span>Quay/Dừng quay</span><span class="key">Ctrl+Shift+4 (không dùng được)</span></div>
+        <div class="sep"></div>
+        <div class="item"><span>Mở Bug Report</span><span></span></div>
+        <div class="item"><span>Thoát</span><span></span></div>
+      </div>
+      <div class="bar"><span>^</span><span class="ico o"></span><span class="ico"></span></div>
+    </div>
+    <div class="note">
+      • Đổi phím Chụp vùng thành Ctrl+Alt+R: menu hiện phím mới ngay sau khi bấm Lưu trong Cài đặt.<br>
+      • Ô phím để trống (tắt phím): không hiện gì bên phải.<br>
+      • Phím đang bị ứng dụng khác dùng, Windows không cho đăng ký: hiện kèm <b>(không dùng được)</b>, để người dùng biết vì sao bấm phím không chạy. Bấm vào mục trong menu vẫn chụp được bình thường.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Đổi chữ</h2>
+    <table>
+      <tr><th>Hiện nay</th><th>Đề xuất</th></tr>
+      <tr><td class="old">Quay video hoặc dừng quay</td><td>Quay/Dừng quay</td></tr>
+    </table>
+    <div class="note">Các mục khác giữ nguyên chữ. Không thêm phím tắt mới nào: chỉ hiện các phím đã có (Ctrl+Shift+1 → 4).</div>
+  </div>
+</div>
+
+</body>
+</html>

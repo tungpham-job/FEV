@@ -9,7 +9,8 @@ namespace Fev.PdfUtility.Views;
 
 /// <summary>
 /// Chọn vùng in cho trang: vùng có sẵn (toàn trang, nửa trái / phải / trên / dưới) hoặc kéo khung tự do, và khổ giấy ra.
-/// Toạ độ khung là point trên trang nguồn như khi xem (chưa xoay thêm).
+/// Trang hiện đúng chiều đang xoay, nên khung, tên vùng và khổ giấy trong cửa sổ đều theo chiều đang thấy;
+/// khi áp dụng, <see cref="CropOf"/> đổi về trang nguồn (chưa xoay thêm) theo góc xoay của từng trang.
 /// </summary>
 public partial class RegionWindow : Window
 {
@@ -32,17 +33,20 @@ public partial class RegionWindow : Window
         _page = page;
         _selection = selection;
         _all = all;
-        _size = page.State.SourceSize;
+        var view = ViewOf(page);
+        _size = view.Final;
         _snap = Math.Max(_size.Width, _size.Height) * 0.015;
         var crop = page.State.Crop;
-        _area = crop?.Area ?? new Rect(_size);
-        _name = crop?.Name ?? CropSpec.Full;
-        _output = crop?.Output;
+        _area = crop is null ? new Rect(_size) : MaskGeometry.ToFinal(view, crop.Area);
+        // Tên lưu theo trang nguồn; trang có thể đã xoay từ lần trước nên đặt tên lại theo chiều đang thấy
+        _name = NameOf(_area, _size);
+        _output = crop?.Output is { } saved ? Papers.Turned(saved, page.State.Rotation) : null;
 
-        Title = $"Vùng in — Trang {page.Number} (khổ gốc {Papers.Describe(_size)})";
+        Title = $"Vùng in — Trang {page.Number} ({(page.State.Rotation == 0 ? "khổ gốc " : "")}{Papers.Describe(_size)}{(page.State.Rotation == 0 ? "" : $", đang xoay {page.State.Rotation}°")})";
         Board.Width = _size.Width;
         Board.Height = _size.Height;
-        Picture.Source = image;
+        Picture.Page = new PageItem(page.State with { Crop = null }) { Thumbnail = page.Thumbnail };
+        Picture.Image = image;
         Picture.Width = _size.Width;
         Picture.Height = _size.Height;
         // Nét vẽ khung không phụ thuộc mức thu phóng của trang
@@ -61,7 +65,7 @@ public partial class RegionWindow : Window
         _mini = new PageItem(page.State) { Thumbnail = page.Thumbnail ?? image };
         Mini.Page = _mini;
 
-        foreach (var (key, name) in PresetNames())
+        foreach (var (key, name) in PresetNames(_size))
             Presets.Children.Add(Chip(name, "preset", () => UsePreset(key)));
         // Chỉ hiện khi khung đã được kéo khác các vùng có sẵn (xem Refresh)
         Presets.Children.Add(Chip(Custom, "preset", () => { }));
@@ -87,32 +91,47 @@ public partial class RegionWindow : Window
         Refresh();
     }
 
-    /// <summary>Vùng được chọn; null là bỏ vùng in (toàn trang, giữ khổ gốc).</summary>
+    /// <summary>Vùng được chọn, theo chiều đang thấy; null là bỏ vùng in (toàn trang, giữ khổ gốc).</summary>
     public CropSpec? Result { get; private set; }
 
-    /// <summary>Các trang sẽ nhận vùng in (cùng khổ gốc với trang đang sửa).</summary>
+    /// <summary>Vùng in của <paramref name="page"/> trên trang nguồn, để trang đó hiện ra đúng vùng và khổ đã chọn.</summary>
+    public CropSpec? CropOf(PageItem page) => ToSource(Result, page);
+
+    private static CropSpec? ToSource(CropSpec? seen, PageItem page)
+    {
+        if (seen is null) return null;
+        var size = page.State.SourceSize;
+        var area = page.State.Rotation == 0 ? seen.Area : Rect.Intersect(MaskGeometry.ToSource(ViewOf(page), seen.Area), new Rect(size));
+        return new CropSpec(area, NameOf(area, size), seen.Output is { } paper ? Papers.Turned(paper, page.State.Rotation) : null);
+    }
+
+    /// <summary>Cả trang, chưa cắt, theo chiều đang xoay.</summary>
+    private static PageLayout ViewOf(PageItem page) => PageLayout.Of(page.State with { Crop = null });
+
+    /// <summary>Các trang sẽ nhận vùng in (cùng khổ và chiều đang thấy với trang đang sửa).</summary>
     public IReadOnlyList<PageItem> Targets { get; private set; } = [];
 
-    /// <summary>Số trang đang chọn bị bỏ qua vì khác khổ.</summary>
+    /// <summary>Số trang đang chọn bị bỏ qua vì khác khổ hoặc khác chiều.</summary>
     public int Skipped { get; private set; }
 
-    private bool Landscape => _size.Width >= _size.Height;
-
-    private IEnumerable<(string Key, string Name)> PresetNames() => Landscape
+    private static IEnumerable<(string Key, string Name)> PresetNames(Size size) => size.Width >= size.Height
         ? [("full", CropSpec.Full), ("left", "Nửa trái"), ("right", "Nửa phải")]
         : [("full", CropSpec.Full), ("top", "Nửa trên"), ("bottom", "Nửa dưới")];
 
-    private Rect PresetArea(string key) => key switch
+    private static Rect PresetArea(string key, Size size) => key switch
     {
-        "left" => new Rect(0, 0, _size.Width / 2, _size.Height),
-        "right" => new Rect(_size.Width / 2, 0, _size.Width / 2, _size.Height),
-        "top" => new Rect(0, 0, _size.Width, _size.Height / 2),
-        "bottom" => new Rect(0, _size.Height / 2, _size.Width, _size.Height / 2),
-        _ => new Rect(_size),
+        "left" => new Rect(0, 0, size.Width / 2, size.Height),
+        "right" => new Rect(size.Width / 2, 0, size.Width / 2, size.Height),
+        "top" => new Rect(0, 0, size.Width, size.Height / 2),
+        "bottom" => new Rect(0, size.Height / 2, size.Width, size.Height / 2),
+        _ => new Rect(size),
     };
 
-    private bool SameSize(PageItem page) =>
-        Math.Abs(page.State.SourceSize.Width - _size.Width) < 1 && Math.Abs(page.State.SourceSize.Height - _size.Height) < 1;
+    private bool SameSize(PageItem page)
+    {
+        var size = ViewOf(page).Final;
+        return Math.Abs(size.Width - _size.Width) < 1 && Math.Abs(size.Height - _size.Height) < 1;
+    }
 
     private RadioButton Chip(string text, string group, Action action)
     {
@@ -126,8 +145,8 @@ public partial class RegionWindow : Window
 
     private void UsePreset(string key)
     {
-        _area = PresetArea(key);
-        _name = PresetNames().First(p => p.Key == key).Name;
+        _area = PresetArea(key, _size);
+        _name = NameOf(_area, _size);
         // Nửa trang: in ra A4 cùng hướng với nửa đó (nửa A3 ngang → A4 dọc 100%). Toàn trang: giữ khổ
         _output = key == "full" ? null : (_area.Width <= _area.Height ? Paper.A4Portrait : Paper.A4Landscape);
         Refresh();
@@ -145,17 +164,18 @@ public partial class RegionWindow : Window
             if (h > _size.Height) { h = _size.Height; w = h * ratio; }
             if (w > _size.Width) { w = _size.Width; h = w / ratio; }
             _area = new Rect(Math.Clamp(center.X - w / 2, 0, _size.Width - w), Math.Clamp(center.Y - h / 2, 0, _size.Height - h), w, h);
-            _name = MatchName();
+            _name = NameOf(_area, _size);
         }
         Refresh();
     }
 
-    private string MatchName()
+    /// <summary>Tên vùng có sẵn trùng với <paramref name="area"/> trên trang khổ <paramref name="size"/>, hoặc "Tự chọn".</summary>
+    private static string NameOf(Rect area, Size size)
     {
-        foreach (var (key, name) in PresetNames())
+        foreach (var (key, name) in PresetNames(size))
         {
-            var r = PresetArea(key);
-            if (Math.Abs(r.X - _area.X) < 0.5 && Math.Abs(r.Y - _area.Y) < 0.5 && Math.Abs(r.Width - _area.Width) < 0.5 && Math.Abs(r.Height - _area.Height) < 0.5)
+            var r = PresetArea(key, size);
+            if (Math.Abs(r.X - area.X) < 0.5 && Math.Abs(r.Y - area.Y) < 0.5 && Math.Abs(r.Width - area.Width) < 0.5 && Math.Abs(r.Height - area.Height) < 0.5)
                 return name;
         }
         return Custom;
@@ -198,7 +218,7 @@ public partial class RegionWindow : Window
             if (from.Y + h > H) { h = H - from.Y; if (ratio is { } r2) w = h * r2; }
             _area = new Rect(from.X, from.Y, w, h);
         }
-        _name = MatchName();
+        _name = NameOf(_area, _size);
         Refresh();
     }
 
@@ -233,7 +253,7 @@ public partial class RegionWindow : Window
         }
         else text += "\nTrang mới: giữ kích thước vùng";
         ResultText.Text = text;
-        _mini.State = _page.State with { Rotation = 0, Crop = BuildCrop() };
+        _mini.State = _page.State with { Crop = ToSource(BuildCrop(), _page) };
     }
 
     private static void Place(FrameworkElement element, Rect area)
@@ -245,9 +265,10 @@ public partial class RegionWindow : Window
     }
 
     /// <summary>Toàn trang và giữ khổ thì không cần vùng in.</summary>
-    private CropSpec? BuildCrop() => _name == CropSpec.Full && _output is null ? null : new CropSpec(_area, _name, _output);
+    internal CropSpec? BuildCrop() => _name == CropSpec.Full && _output is null ? null : new CropSpec(_area, _name, _output);
 
-    private void Finish(CropSpec? result)
+    /// <summary>Ghi nhận vùng và các trang áp dụng.</summary>
+    internal void Choose(CropSpec? result)
     {
         Result = result;
         if (ScopeSame.IsChecked == true) Targets = _all.Where(SameSize).ToList();
@@ -257,6 +278,11 @@ public partial class RegionWindow : Window
             Skipped = _selection.Count - Targets.Count;
         }
         else Targets = [_page];
+    }
+
+    private void Finish(CropSpec? result)
+    {
+        Choose(result);
         DialogResult = true;
     }
 

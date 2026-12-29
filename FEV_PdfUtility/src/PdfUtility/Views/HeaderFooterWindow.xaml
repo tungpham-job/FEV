@@ -12,10 +12,55 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Margin" Value="0,0,6,5"/>
         </Style>
-        <Style x:Key="Token" TargetType="Button" BasedOn="{StaticResource Chip}">
-            <Setter Property="Focusable" Value="False"/>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
         </Style>
-    </Window.Resources>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="KindLabel" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- Nút đưa nội dung vào ô: dấu + tròn, rồi đúng chữ sẽ in ở trang đang xem -->
+        <Style x:Key="AddChip" TargetType="Button" BasedOn="{StaticResource Chip}">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="15" Height="15" CornerRadius="7.5" Background="{StaticResource AccentSoft}" Margin="0,0,6,0" VerticalAlignment="Center">
+                                <Path Data="M0,3.5 h7 M3.5,0 v7" Stroke="{StaticResource Accent}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="{Binding}" MaxWidth="330" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ClearChip" TargetType="Button" BasedOn="{StaticResource Chip}">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Foreground" Value="{StaticResource Danger}"/>
+            <Setter Property="BorderBrush" Value="#E3A9A5"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#FDECEA"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="{StaticResource Off}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+                    <Setter Property="Foreground" Value="#C9A3A0"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>    </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
@@ -24,122 +69,140 @@
         <Grid Margin="16,14">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="540"/>
+                <ColumnDefinition Width="556"/>
             </Grid.ColumnDefinitions>
 
             <Border Background="#DDE1E7" CornerRadius="8" Padding="12">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <Button Style="{StaticResource Chip}" Margin="0" Content="‹" Width="34" Click="OnPrevious"/>
-                            <TextBlock x:Name="PreviewLabel" MinWidth="120" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                            <Button Style="{StaticResource Chip}" Margin="0" Content="›" Width="34" Click="OnNext"/>
-                        </StackPanel>
-                        <TextBlock Text="Đường đỏ chấm = vùng che (chỉ hiện khi xem trước)" FontSize="12" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
-                    </StackPanel>
-                    <v:PageView x:Name="Preview"/>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+                        <Button Style="{StaticResource Chip}" Margin="0" Content="‹" Width="34" ToolTip="Trang trước" Click="OnPrevious"/>
+                        <TextBlock x:Name="PreviewLabel" MinWidth="120" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" Margin="10,0"/>
+                        <Button Style="{StaticResource Chip}" Margin="0" Content="›" Width="34" ToolTip="Trang sau" Click="OnNext"/>
+                    </StackPanel>                    <Grid x:Name="PreviewHost">
+                        <v:PageView x:Name="Preview"/>
+                        <!-- 6 vị trí để bấm chọn ô và vạch lề, dựng trong mã; không in ra file -->
+                        <Canvas x:Name="MarginLayer"/>
+                    </Grid>
                 </DockPanel>
             </Border>
 
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="16,0,0,0">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Label}" Margin="0,0,0,5">
-                        <Run Text="Nội dung 6 vị trí"/>
-                        <Run Text=" — gõ chữ, hoặc bấm ô rồi chọn mẫu nhanh" FontWeight="Normal" FontSize="12" Foreground="{StaticResource Muted}"/>
-                    </TextBlock>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="64"/>
-                            <ColumnDefinition/>
-                            <ColumnDefinition/>
-                            <ColumnDefinition/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <TextBlock Grid.Column="1" Text="Trái" Style="{StaticResource SmallLabel}" HorizontalAlignment="Center"/>
-                        <TextBlock Grid.Column="2" Text="Giữa" Style="{StaticResource SmallLabel}" HorizontalAlignment="Center"/>
-                        <TextBlock Grid.Column="3" Text="Phải" Style="{StaticResource SmallLabel}" HorizontalAlignment="Center"/>
-                        <TextBlock Grid.Row="1" Text="Header" Style="{StaticResource SmallLabel}" FontWeight="SemiBold"/>
-                        <TextBlock Grid.Row="2" Text="Footer" Style="{StaticResource SmallLabel}" FontWeight="SemiBold"/>
-                        <TextBox x:Name="Slot0" Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}" Margin="0,0,4,4"/>
-                        <TextBox x:Name="Slot1" Grid.Row="1" Grid.Column="2" Style="{StaticResource Field}" Margin="0,0,4,4"/>
-                        <TextBox x:Name="Slot2" Grid.Row="1" Grid.Column="3" Style="{StaticResource Field}" Margin="0,0,0,4"/>
-                        <TextBox x:Name="Slot3" Grid.Row="2" Grid.Column="1" Style="{StaticResource Field}" Margin="0,0,4,4"/>
-                        <TextBox x:Name="Slot4" Grid.Row="2" Grid.Column="2" Style="{StaticResource Field}" Margin="0,0,4,4"/>
-                        <TextBox x:Name="Slot5" Grid.Row="2" Grid.Column="3" Style="{StaticResource Field}" Margin="0,0,0,4"/>
-                    </Grid>
-                    <WrapPanel Margin="0,6,0,0">
-                        <TextBlock Text="Mẫu nhanh:" Style="{StaticResource SmallLabel}"/>
-                        <Button Style="{StaticResource Token}" Content="{}{P}" Tag="{}{P}" Click="OnTemplate"/>
-                        <Button Style="{StaticResource Token}" Content="P.{P}" Tag="P.{P}" Click="OnTemplate"/>
-                        <Button Style="{StaticResource Token}" Content="{}{P} / {N}" Tag="{}{P} / {N}" Click="OnTemplate"/>
-                        <Button Style="{StaticResource Token}" Content="- {P} -" Tag="- {P} -" Click="OnTemplate"/>
-                        <Button Style="{StaticResource Token}" Content="{}{D}" Tag="{}{D}" Click="OnTemplate"/>
-                        <Button Style="{StaticResource Token}" Content="{}{F}" Tag="{}{F}" Click="OnTemplate"/>
-                        <Button Style="{StaticResource Token}" Content="Xoá ô" Tag="" Click="OnTemplate"/>
-                    </WrapPanel>
-                    <TextBlock FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap">
-                        <Run Text="Mã:"/> <Run Text="{}{P}" FontWeight="SemiBold"/> <Run Text="số trang ·"/> <Run Text="{}{N}" FontWeight="SemiBold"/> <Run Text="tổng trang ·"/>
-                        <Run Text="{}{D}" FontWeight="SemiBold"/> <Run Text="ngày ·"/> <Run Text="{}{F}" FontWeight="SemiBold"/> <Run Text="tên file (gõ thẳng vào ô cũng được)"/>
-                    </TextBlock>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Nội dung"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="54"/>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="112"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Column="1" Text="Trái" Style="{StaticResource SmallLabel}" HorizontalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="Giữa" Style="{StaticResource SmallLabel}" HorizontalAlignment="Center"/>
+                                <TextBlock Grid.Column="3" Text="Phải" Style="{StaticResource SmallLabel}" HorizontalAlignment="Center"/>
+                                <TextBlock Grid.Column="4" Text="Bỏ trên trang" Style="{StaticResource SmallLabel}" Foreground="#8A4B00" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                <TextBlock Grid.Row="1" Text="Header" Style="{StaticResource SmallLabel}" FontWeight="SemiBold"/>
+                                <TextBlock Grid.Row="2" Text="Footer" Style="{StaticResource SmallLabel}" FontWeight="SemiBold"/>
+                                <TextBox x:Name="Slot0" Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}" Tag="trái" Margin="0,0,4,4"/>
+                                <TextBox x:Name="Slot1" Grid.Row="1" Grid.Column="2" Style="{StaticResource Field}" Tag="giữa" Margin="0,0,4,4"/>
+                                <TextBox x:Name="Slot2" Grid.Row="1" Grid.Column="3" Style="{StaticResource Field}" Tag="phải" Margin="0,0,4,4"/>
+                                <TextBox x:Name="SkipHeaderBox" Grid.Row="1" Grid.Column="4" Style="{StaticResource Field}" Tag="vd 1-5, 7" Background="{StaticResource Note}" Margin="0,0,0,4" ToolTip="Trang không in và không đếm Header. Để trống: in mọi trang"/>
+                                <TextBox x:Name="Slot3" Grid.Row="2" Grid.Column="1" Style="{StaticResource Field}" Tag="trái" Margin="0,0,4,4"/>
+                                <TextBox x:Name="Slot4" Grid.Row="2" Grid.Column="2" Style="{StaticResource Field}" Tag="giữa" Margin="0,0,4,4"/>
+                                <TextBox x:Name="Slot5" Grid.Row="2" Grid.Column="3" Style="{StaticResource Field}" Tag="phải" Margin="0,0,4,4"/>
+                                <TextBox x:Name="SkipFooterBox" Grid.Row="2" Grid.Column="4" Style="{StaticResource Field}" Tag="vd 1-5, 7" Background="{StaticResource Note}" Margin="0,0,0,4" ToolTip="Trang không in và không đếm Footer. Để trống: in mọi trang"/>
+                            </Grid>
 
-                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                        <TextBlock Text="Cỡ chữ" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <ComboBox x:Name="FontSizeBox" IsEditable="True" Width="70"/>
-                        <TextBlock Text="pt" VerticalAlignment="Center" Margin="6,0,20,0"/>
-                        <TextBlock Text="Số bắt đầu" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBox x:Name="StartBox" Style="{StaticResource Field}" Width="60" TextAlignment="Right"/>
-                    </StackPanel>
-                    <CheckBox x:Name="SkipFirstBox" Content="Bỏ trang 1 (bìa): không in, không đếm" Margin="0,10,0,0"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                        <TextBlock Text="Ngày" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <DatePicker x:Name="DateBox" Width="130" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <WrapPanel x:Name="DateStyles" VerticalAlignment="Center" Margin="0,5,0,0"/>
-                    </StackPanel>
+                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="0,8,0,0">
+                                <DockPanel LastChildFill="False">
+                                    <TextBlock Style="{StaticResource SmallLabel}" Margin="0"><Run Text="Đưa vào ô "/><Run x:Name="SelectedName" FontWeight="SemiBold" Foreground="{StaticResource Accent}"/></TextBlock>
+                                    <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{StaticResource ClearChip}" Content="Xoá ô" ToolTip="Để trống ô đang chọn" Tag="" Click="OnTemplate"/>
+                                </DockPanel>
+                            </Border>
 
-                    <TextBlock Style="{StaticResource Label}" Text="Che nội dung cũ (để đánh số lại)"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
-                        <CheckBox x:Name="MaskTopOn" Content="Dải trên" Width="86" VerticalAlignment="Center"/>
-                        <TextBlock Text="cao" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBox x:Name="MaskTopHeight" Style="{StaticResource Field}" Width="46" TextAlignment="Right"/>
-                        <TextBlock Text="mm" VerticalAlignment="Center" Margin="6,0,10,0"/>
-                        <ToggleButton x:Name="MaskTopL" Style="{StaticResource ChipToggle}" Content="Trái" Margin="0,0,4,0"/>
-                        <ToggleButton x:Name="MaskTopC" Style="{StaticResource ChipToggle}" Content="Giữa" Margin="0,0,4,0"/>
-                        <ToggleButton x:Name="MaskTopR" Style="{StaticResource ChipToggle}" Content="Phải" Margin="0,0,12,0"/>
-                        <Border x:Name="MaskTopSwatch" Width="32" Height="32" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="6" Margin="0,0,4,0"/>
-                        <Button x:Name="MaskTopPick" Style="{StaticResource IconChip}" v:Glyph.Data="{StaticResource IconDrop}" Margin="0,0,4,0"
-                                ToolTip="Hút màu: bấm rồi bấm vào chỗ bất kỳ trên màn hình để lấy màu cho dải che"/>
-                        <Button x:Name="MaskTopWhite" Style="{StaticResource Chip}" Content="Trắng" Margin="0" ToolTip="Dải che màu trắng"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <CheckBox x:Name="MaskBottomOn" Content="Dải dưới" Width="86" VerticalAlignment="Center"/>
-                        <TextBlock Text="cao" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBox x:Name="MaskBottomHeight" Style="{StaticResource Field}" Width="46" TextAlignment="Right"/>
-                        <TextBlock Text="mm" VerticalAlignment="Center" Margin="6,0,10,0"/>
-                        <ToggleButton x:Name="MaskBottomL" Style="{StaticResource ChipToggle}" Content="Trái" Margin="0,0,4,0"/>
-                        <ToggleButton x:Name="MaskBottomC" Style="{StaticResource ChipToggle}" Content="Giữa" Margin="0,0,4,0"/>
-                        <ToggleButton x:Name="MaskBottomR" Style="{StaticResource ChipToggle}" Content="Phải" Margin="0,0,12,0"/>
-                        <Border x:Name="MaskBottomSwatch" Width="32" Height="32" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="6" Margin="0,0,4,0"/>
-                        <Button x:Name="MaskBottomPick" Style="{StaticResource IconChip}" v:Glyph.Data="{StaticResource IconDrop}" Margin="0,0,4,0"
-                                ToolTip="Hút màu: bấm rồi bấm vào chỗ bất kỳ trên màn hình để lấy màu cho dải che"/>
-                        <Button x:Name="MaskBottomWhite" Style="{StaticResource Chip}" Content="Trắng" Margin="0" ToolTip="Dải che màu trắng"/>
-                    </StackPanel>
-                    <Border Background="{StaticResource Note}" BorderBrush="#F2D27A" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,10,0,0">
-                        <TextBlock FontSize="12" TextWrapping="Wrap"
-                                   Text="Che = dải màu vẽ đè (mặc định trắng). Bấm nút ống hút rồi bấm vào chỗ bất kỳ trên màn hình để lấy đúng màu nền trang (trang màu kem, slide có nền…); Esc để thôi. Chữ cũ vẫn còn trong file, chỉ bị che khi xem và in. Header / Footer mới được vẽ lên trên dải che."/>
+                            <Grid Margin="0,2,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="68"/>
+                                    <ColumnDefinition/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="38"/>
+                                    <RowDefinition Height="38"/>
+                                    <RowDefinition Height="38"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Style="{StaticResource KindLabel}" Text="Số trang"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="AddPageTotal" Style="{StaticResource AddChip}" Tag="{}{P} / {N}" Click="OnTemplate"/>
+                                    <Button x:Name="AddPage" Style="{StaticResource AddChip}" Tag="{}{P}" Click="OnTemplate"/>
+                                    <Button x:Name="AddDash" Style="{StaticResource AddChip}" Tag="- {P} -" Click="OnTemplate"/>
+                                    <Button x:Name="AddP" Style="{StaticResource AddChip}" Tag="P.{P}" Click="OnTemplate"/>
+                                </StackPanel>
+                                <TextBlock Grid.Row="1" Style="{StaticResource KindLabel}" Text="Ngày"/>
+                                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="AddDate" Style="{StaticResource AddChip}" Tag="{}{D}" Click="OnTemplate"/>
+                                    <!-- Ngày và kiểu dùng chung cho mọi ô có {D} -->
+                                    <StackPanel x:Name="DateSet" Orientation="Horizontal">
+                                        <Border Width="1" Height="22" Background="{StaticResource Line}" Margin="2,0,8,0"/>
+                                        <DatePicker x:Name="DateBox" Width="116" FontSize="12" ToolTip="Ngày dùng cho mọi ô có ngày"/>
+                                        <TextBlock Text="Kiểu" Style="{StaticResource SmallLabel}" Margin="8,0,5,0"/>
+                                        <ComboBox x:Name="DateStyleBox" IsReadOnly="True" IsTabStop="False" Width="144" FontSize="12" ToolTip="Kiểu hiện ngày cho mọi ô có ngày"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock Grid.Row="2" Style="{StaticResource KindLabel}" Text="Tên file"/>
+                                <Button x:Name="AddFile" Grid.Row="2" Grid.Column="1" Style="{StaticResource AddChip}" Tag="{}{F}" HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnTemplate"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Cỡ chữ và số bắt đầu"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Cỡ chữ" Style="{StaticResource SmallLabel}" Margin="0,0,6,0"/>
+                                <ComboBox x:Name="FontSizeBox" IsEditable="True" Width="70"/>
+                                <TextBlock Text="pt" Style="{StaticResource SmallLabel}" Margin="6,0,24,0"/>
+                                <TextBlock Text="Bắt đầu từ số" Style="{StaticResource SmallLabel}" Margin="0,0,6,0"/>
+                                <TextBox x:Name="StartBox" Style="{StaticResource Field}" Width="60" TextAlignment="Right"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Margin="0">
+                        <StackPanel>
+                            <DockPanel LastChildFill="False">
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Lề"/>
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource SmallLabel}" Margin="0,0,0,8" Text="mm, từ mép giấy tới chữ Header / Footer"/>
+                            </DockPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Trên" Style="{StaticResource SmallLabel}" Margin="0,0,4,0"/>
+                                <TextBox x:Name="TopBox" Style="{StaticResource Field}" Width="50" TextAlignment="Right" Margin="0,0,10,0"/>
+                                <TextBlock Text="Dưới" Style="{StaticResource SmallLabel}" Margin="0,0,4,0"/>
+                                <TextBox x:Name="BottomBox" Style="{StaticResource Field}" Width="50" TextAlignment="Right" Margin="0,0,10,0"/>
+                                <TextBlock Text="Trái" Style="{StaticResource SmallLabel}" Margin="0,0,4,0"/>
+                                <TextBox x:Name="LeftBox" Style="{StaticResource Field}" Width="50" TextAlignment="Right" Margin="0,0,10,0"/>
+                                <TextBlock Text="Phải" Style="{StaticResource SmallLabel}" Margin="0,0,4,0"/>
+                                <TextBox x:Name="RightBox" Style="{StaticResource Field}" Width="50" TextAlignment="Right" Margin="0,0,10,0"/>
+                                <Button x:Name="DefaultMarginsButton" Style="{StaticResource Chip}" Margin="0" Content="Về mặc định" Click="OnDefaultMargins"/>
+                            </StackPanel>
+                        </StackPanel>
                     </Border>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
 
         <Border Grid.Row="1" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,10">
-            <DockPanel LastChildFill="False">
+            <DockPanel>
                 <Button x:Name="RemoveButton" DockPanel.Dock="Left" Content="Bỏ Header / Footer" Click="OnRemove"/>
-                <Button DockPanel.Dock="Right" Content="Áp dụng" Style="{StaticResource PrimaryButton}" Click="OnApply"/>
+                <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="Áp dụng" Style="{StaticResource PrimaryButton}" Click="OnApply"/>
                 <Button DockPanel.Dock="Right" Content="Huỷ" IsCancel="True" Margin="0,0,8,0"/>
+                <TextBlock x:Name="NoteText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="14,0"/>
             </DockPanel>
         </Border>
     </Grid>

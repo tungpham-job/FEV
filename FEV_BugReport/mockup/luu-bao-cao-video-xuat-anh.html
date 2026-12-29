@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mockup – Tự lưu video khi lưu báo cáo, nút Xuất ảnh, toàn màn hình chỉ phát video đã lưu</title>
+<style>
+  :root { --ink:#20242b; --muted:#6b7280; --line:#d9dde3; --accent:#1f4e8c; --page:#eff1f4; }
+  body { font-family:"Segoe UI","Yu Gothic UI",sans-serif; background:#e9ecf0; color:var(--ink); margin:0; padding:24px 32px 60px; font-size:14px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:18px; margin:38px 0 6px; }
+  h3 { font-size:15px; margin:0 0 8px; }
+  p.sub { color:var(--muted); margin:0 0 14px; max-width:1100px; line-height:1.5; }
+  .row { display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  .note { color:var(--muted); font-size:12.5px; margin-top:8px; line-height:1.5; max-width:520px; }
+  .new { background:#fff7d6; }
+  .old { color:#9ca3af; text-decoration:line-through; }
+  /* luồng */
+  .flow { display:flex; gap:10px; align-items:stretch; flex-wrap:wrap; }
+  .step { background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px 12px; width:250px; font-size:13px; line-height:1.45; }
+  .step b.n { display:inline-flex; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; align-items:center; justify-content:center; font-size:12px; margin-right:6px; }
+  .arrow { align-self:center; color:var(--muted); font-size:22px; }
+  /* thanh trạng thái */
+  .status { display:flex; align-items:center; gap:10px; background:#fff; border:1px solid var(--line); border-radius:6px; padding:8px 12px; font-size:13px; width:640px; }
+  .spin { width:14px; height:14px; border:2px solid #c7d2e3; border-top-color:var(--accent); border-radius:50%; flex:none; }
+  .bar { flex:1; height:6px; background:#e5e7eb; border-radius:3px; overflow:hidden; max-width:140px; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .ok { color:#1b6b42; font-weight:600; }
+  .err { color:#b3261e; font-weight:600; }
+  /* danh sách ảnh video */
+  .strip { display:flex; gap:8px; }
+  .thumb { width:110px; height:66px; border-radius:6px; background:#2b2f36; position:relative; border:2px solid transparent; }
+  .thumb .t { position:absolute; left:4px; bottom:4px; background:#cc20242b; color:#fff; font-size:11px; padding:0 4px; border-radius:3px; }
+  .chip { position:absolute; right:4px; top:4px; background:#fff3c4; color:#7a5a00; font-size:11px; font-weight:600; padding:0 5px; border-radius:3px; }
+  .chip.done { background:#e3f1e8; color:#1b6b42; }
+  /* hàng công cụ ảnh */
+  .tools { display:flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px 12px; width:820px; border-top:1px solid var(--line); }
+  .tb { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:6px; padding:5px 10px; background:#fff; font-size:13px; white-space:nowrap; }
+  .tb.sel { background:#e9eff8; border-color:var(--accent); }
+  .tb svg { width:18px; height:18px; fill:none; stroke:#20242b; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; }
+  .tb.mark { outline:3px solid #f5b400; outline-offset:1px; }
+  .sp { flex:1; }
+  .icons { display:flex; gap:18px; }
+  .ic { text-align:center; font-size:12.5px; color:var(--muted); }
+  .ic .tb { padding:8px 14px; font-size:14px; color:var(--ink); }
+  .ic.on .tb { outline:3px solid var(--accent); }
+  /* toàn màn hình */
+  .fs { width:430px; height:250px; background:#111; border-radius:8px; position:relative; color:#ddd; font-size:12px; overflow:hidden; }
+  .fs .top { position:absolute; left:10px; right:10px; top:8px; display:flex; justify-content:space-between; }
+  .fs .vid { position:absolute; left:55px; right:55px; top:36px; bottom:46px; background:#3a3f48; border-radius:4px; }
+  .fs .label { position:absolute; right:66px; top:48px; background:#fff; color:#b3261e; font-weight:700; padding:2px 8px; border-radius:4px; border:2px solid #e53935; font-size:12px; }
+  .fs .ctl { position:absolute; left:55px; right:55px; bottom:12px; display:flex; gap:8px; align-items:center; }
+  .fs .seek { flex:1; height:4px; background:#555; border-radius:2px; } .fs .seek i { display:block; width:35%; height:100%; background:#8fb3ff; }
+  .cross { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:110px; color:rgba(229,57,53,.55); font-weight:300; pointer-events:none; }
+  table { border-collapse:collapse; font-size:13px; background:#fff; }
+  th, td { border:1px solid #d1d5db; padding:6px 10px; text-align:left; vertical-align:top; }
+  th { background:#e8f0e8; }
+</style>
+</head>
+<body>
+
+<h1>Lưu báo cáo có video chưa lưu · Nút Xuất ảnh · Toàn màn hình chỉ phát video đã lưu</h1>
+<p class="sub">Ba thay đổi theo yêu cầu. Phần tô vàng là phần mới. Không thêm phím tắt nào.</p>
+
+<!-- ============ 1 ============ -->
+<h2>1. Bấm Lưu báo cáo khi còn video "chưa lưu": tự Lưu video rồi lưu báo cáo</h2>
+<p class="sub">Không hỏi lại. Tool lưu lần lượt từng video còn nhãn "chưa lưu" (giống bấm Lưu video trong khung sửa), xong hết mới chép báo cáo lên thư mục dùng chung. Chỉ xét video trong các mục có nội dung (các mục sẽ được lưu); mục nháp chưa có nội dung ở lại máy như cũ, không đụng tới.</p>
+
+<div class="flow">
+  <div class="step"><b class="n">1</b>Bấm <b>Lưu báo cáo</b>. Mục BUG-001 có 2 video, 1 video còn nhãn <span style="background:#fff3c4;color:#7a5a00;font-weight:600;padding:0 4px;border-radius:3px">chưa lưu</span>.</div>
+  <div class="arrow">→</div>
+  <div class="step new"><b class="n">2</b>Dòng thông báo: <i>"Đang lưu video 1/1 của BUG-001: Màn hình nhập đơn…"</i> kèm thanh tiến độ. Nút Lưu báo cáo tạm khoá.</div>
+  <div class="arrow">→</div>
+  <div class="step"><b class="n">3</b>Video lưu xong: nhãn "chưa lưu" mất, file MP4 đã có chỗ sửa. Tiếp tục chép báo cáo lên thư mục dùng chung như hiện nay.</div>
+  <div class="arrow">→</div>
+  <div class="step"><b class="n">4</b>Sang tab Danh sách báo cáo đã lưu. Thông báo: <i>"Đã lưu "…" lên thư mục dùng chung: 3 mục, <span class="new">đã lưu 1 video có chỗ sửa</span>, đã xoá bản trên máy"</i>.</div>
+</div>
+
+<div class="row" style="margin-top:16px">
+  <div class="card">
+    <h3>Dòng thông báo khi đang lưu video</h3>
+    <div class="strip" style="margin-bottom:10px">
+      <div class="thumb"><span class="t">0:12</span></div>
+      <div class="thumb" style="border-color:#1f4e8c"><span class="t">0:31</span><span class="chip">chưa lưu</span></div>
+    </div>
+    <div class="status new"><span class="spin"></span>Đang lưu video 1/1 của BUG-001: Màn hình nhập đơn <span class="bar"><i style="width:45%"></i></span> 45%</div>
+    <div class="status" style="margin-top:8px"><span class="spin"></span>Đang lưu lên thư mục dùng chung…</div>
+    <div class="note">Nhiều video "chưa lưu" thì đếm 1/3, 2/3, 3/3.<br><b>Đề xuất thêm (có thể bỏ):</b> video ghép chưa lưu hiện bị chặn khi đưa vào báo cáo. Có thể cho đưa vào luôn và tự lưu (nén) theo cách này khi Lưu báo cáo.</div>
+  </div>
+
+  <div class="card">
+    <h3>Lưu video bị lỗi</h3>
+    <div class="status"><span class="err">✕</span>Không lưu được video "Màn hình nhập đơn" của BUG-001: hết chỗ trống trên ổ đĩa. Báo cáo chưa được lưu, vẫn còn nguyên trên máy</div>
+    <div class="note">Dừng lại, <b>không</b> lưu báo cáo, để không đưa lên bản video thiếu chỗ sửa. Video nào đã lưu xong trước đó thì giữ (đã thành MP4 có chỗ sửa), video lỗi vẫn còn nhãn "chưa lưu" và bản nháp. Sửa nguyên nhân rồi bấm Lưu báo cáo lại.</div>
+  </div>
+</div>
+
+<!-- ============ 2 ============ -->
+<h2>2. Nút "Lưu ảnh" đổi thành "Xuất ảnh", đổi icon</h2>
+<p class="sub">Việc nút làm không đổi: xuất bản JPG đã vẽ, che, cắt ra nơi chọn (mặc định Desktop). Chỗ sửa trên ảnh vẫn tự lưu vào báo cáo như hiện nay. Chú thích khi rê chuột: "Xuất ảnh đã vẽ, che, cắt ra file JPG (hỏi nơi lưu, mặc định Desktop)".</p>
+
+<div class="card" style="display:inline-block">
+  <h3>Hàng công cụ ảnh (Kho media và Báo cáo đang sửa)</h3>
+  <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Hiện nay</div>
+  <div class="tools">
+    <span class="tb sel">Chọn</span><span class="tb">Khung</span><span class="tb">Mũi tên</span><span class="tb">Chữ</span><span class="tb">Số</span><span class="tb">Che</span><span class="tb">Cắt</span><span class="sp"></span>
+    <span class="tb"><svg viewBox="0 0 24 24"><path d="M8,8 h12 v12 H8 Z M16,8 V4 H4 v12 h4"/></svg>Sao chép ảnh</span>
+    <span class="tb"><svg viewBox="0 0 24 24"><path d="M5,4 h11 l3,3 v13 H5 Z M8,4 v5 h7 V4 M8,20 v-6 h8 v6"/></svg><span class="old" style="color:inherit">Lưu ảnh</span></span>
+  </div>
+  <div style="font-size:12px;color:var(--muted);margin:12px 0 4px">Đề xuất</div>
+  <div class="tools">
+    <span class="tb sel">Chọn</span><span class="tb">Khung</span><span class="tb">Mũi tên</span><span class="tb">Chữ</span><span class="tb">Số</span><span class="tb">Che</span><span class="tb">Cắt</span><span class="sp"></span>
+    <span class="tb"><svg viewBox="0 0 24 24"><path d="M8,8 h12 v12 H8 Z M16,8 V4 H4 v12 h4"/></svg>Sao chép ảnh</span>
+    <span class="tb new mark"><svg viewBox="0 0 24 24"><path d="M12,15 V3 M7.5,7.5 L12,3 L16.5,7.5 M5,12 v8 h14 v-8"/></svg>Xuất ảnh</span>
+  </div>
+  <div class="note">Khung hẹp thì chỉ còn icon, như hiện nay. Thông báo sau khi xuất: "Đã xuất ảnh: Màn hình nhập đơn_20261229_1530.jpg".</div>
+</div>
+
+<div class="card" style="margin-top:14px; display:inline-block">
+  <h3>Chọn icon Xuất (mặc định chọn X1)</h3>
+  <div class="icons">
+    <div class="ic on"><span class="tb"><svg viewBox="0 0 24 24"><path d="M12,15 V3 M7.5,7.5 L12,3 L16.5,7.5 M5,12 v8 h14 v-8"/></svg>Xuất ảnh</span><br>X1 · Mũi tên đi lên khỏi khay</div>
+    <div class="ic"><span class="tb"><svg viewBox="0 0 24 24"><path d="M13,4 h7 v7 M20,4 L11,13 M18,14 v6 H4 V6 h6"/></svg>Xuất ảnh</span><br>X2 · Mũi tên ra khỏi khung</div>
+    <div class="ic"><span class="tb"><svg viewBox="0 0 24 24"><path d="M4,4 h10 l4,4 v4 M4,4 v16 h8 M14,4 v4 h4 M13,17 h9 M18.5,13.5 L22,17 L18.5,20.5"/></svg>Xuất ảnh</span><br>X3 · Tờ giấy có mũi tên ra</div>
+  </div>
+</div>
+
+<!-- ============ 3 ============ -->
+<h2>3. Toàn màn hình khi xem báo cáo đã lưu: chỉ phát file MP4 đã lưu</h2>
+<p class="sub">Áp dụng cho nút ⛶ trong cửa sổ <b>Xem</b> (tab Danh sách báo cáo đã lưu). Phát đúng file MP4 như cửa sổ Xem và file Excel, không đọc bản nháp đi kèm. Ở Kho media và Báo cáo đang sửa (video còn trên máy, đang sửa dở) giữ như hiện nay: toàn màn hình xem được cả chỗ sửa chưa lưu.</p>
+
+<div class="row">
+  <div class="card">
+    <h3>Hiện nay (lỗi)</h3>
+    <div class="fs">
+      <div class="top"><span>BUG-001 · Tổng tiền sai · 1 / 2</span><span>‹ › Thoát (Esc)</span></div>
+      <div class="vid"></div>
+      <div class="label">Chú thích chưa lưu</div>
+      <div class="ctl"><span>▶</span><span class="seek"><i></i></span><span>0:05 / 0:31</span></div>
+    </div>
+    <div class="note">Cửa sổ Xem phát MP4 (không có chú thích), nhưng bấm ⛶ lại thấy chú thích từ bản nháp chưa lưu. Hai chỗ xem cho hai nội dung khác nhau.</div>
+  </div>
+  <div class="card new">
+    <h3>Đề xuất</h3>
+    <div class="fs">
+      <div class="top"><span>BUG-001 · Tổng tiền sai · 1 / 2</span><span>‹ › Thoát (Esc)</span></div>
+      <div class="vid"></div>
+      <div class="ctl"><span>▶</span><span class="seek"><i></i></span><span>0:05 / 0:31</span></div>
+    </div>
+    <div class="note">Giống hệt cửa sổ Xem và Excel: chỉ có những gì đã bấm Lưu video. Vẫn có Phát/Tạm dừng, kéo thanh thời gian, ‹ ›, Esc.</div>
+  </div>
+</div>
+
+<h2>Tóm tắt</h2>
+<table>
+  <tr><th>Chỗ</th><th>Hiện nay</th><th>Sau khi sửa</th></tr>
+  <tr><td>Lưu báo cáo có video "chưa lưu"</td><td>Đưa lên MP4 cũ (thiếu chỗ sửa), không báo</td><td class="new">Tự Lưu video trước, xong mới lưu báo cáo; lỗi thì dừng, không lưu báo cáo</td></tr>
+  <tr><td>Video ghép chưa lưu (đề xuất thêm, có thể bỏ)</td><td>Báo lỗi khi đưa vào báo cáo, bắt mở ra lưu</td><td class="new">Đưa vào được; khi Lưu báo cáo thì tự lưu (nén) như trên</td></tr>
+  <tr><td>Nút Lưu ảnh</td><td>"Lưu ảnh", icon đĩa mềm</td><td class="new">"Xuất ảnh", icon Xuất; việc làm không đổi</td></tr>
+  <tr><td>⛶ trong cửa sổ Xem</td><td>Đọc bản nháp, khác cửa sổ Xem</td><td class="new">Chỉ phát MP4 đã lưu</td></tr>
+</table>
+
+</body>
+</html>

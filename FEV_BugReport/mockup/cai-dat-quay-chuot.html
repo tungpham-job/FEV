@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mockup – Cài đặt khi quay: con trỏ và click chuột</title>
+<style>
+  :root { --ink:#20242b; --muted:#6b7280; --line:#d9dde3; --accent:#1f4e8c; --page:#f4f5f7; }
+  body { font-family:"Segoe UI","Yu Gothic UI",sans-serif; background:#e9ecf0; color:var(--ink); margin:0; padding:24px 32px 60px; font-size:14px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:17px; margin:36px 0 10px; }
+  h3 { font-size:15px; margin:0 0 8px; }
+  p.sub { color:var(--muted); margin:0 0 6px; max-width:1100px; line-height:1.5; }
+  .row { display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start; }
+  .tag { display:inline-block; background:var(--accent); color:#fff; border-radius:12px; padding:1px 10px; font-weight:700; font-size:13px; margin-right:6px; }
+  /* cửa sổ cài đặt */
+  .win { width:560px; background:#fff; border:1px solid #9ca3af; border-radius:6px; box-shadow:0 8px 24px rgba(0,0,0,.14); overflow:hidden; }
+  .title { padding:8px 12px; font-size:13px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; }
+  .body { padding:6px 20px 18px; }
+  .lbl { font-weight:600; font-size:13px; margin:12px 0 4px; display:block; }
+  .box { border:1px solid var(--line); border-radius:6px; padding:7px 10px; background:#fff; font-size:14px; }
+  .box.ro { background:var(--page); color:var(--muted); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
+  .note { color:var(--muted); font-size:12.5px; margin-top:4px; line-height:1.45; }
+  .dim { opacity:.45; }
+  .new { background:#fff7d6; margin:14px -20px 0; padding:2px 20px 12px; border-top:1px dashed #e0c860; border-bottom:1px dashed #e0c860; }
+  .sec { font-weight:700; font-size:14px; margin:12px 0 2px; }
+  select.box { width:100%; appearance:none; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23666'/%3E%3C/svg%3E") no-repeat right 10px center; font:inherit; }
+  .btns { display:flex; justify-content:space-between; margin-top:18px; }
+  .btn { border:1px solid var(--line); background:#fff; border-radius:6px; padding:6px 14px; font:inherit; }
+  .btn.pri { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  /* lựa chọn có hình */
+  .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .cards.two { grid-template-columns:repeat(2,1fr); }
+  .opt { border:1px solid var(--line); border-radius:8px; padding:6px; text-align:center; font-size:12.5px; cursor:default; }
+  .opt.on { border:2px solid var(--accent); background:#eef3fa; padding:5px; font-weight:600; }
+  .pv { height:58px; background:#f1f3f6; border-radius:5px; margin-bottom:5px; position:relative; overflow:hidden; }
+  .radio { display:flex; gap:18px; margin:4px 0 2px; flex-wrap:wrap; }
+  .radio label { display:flex; gap:6px; align-items:center; }
+  .chk { display:flex; gap:8px; align-items:flex-start; margin:8px 0 0; }
+  .chk input { margin-top:3px; }
+  /* hình minh hoạ trong video */
+  .shot { width:300px; height:180px; background:#fafbfc; border:1px solid var(--line); border-radius:6px; position:relative; overflow:hidden; }
+  .shot .fake { position:absolute; left:20px; top:20px; right:20px; height:14px; background:#e3e7ec; border-radius:3px; }
+  .shot .fake.b { top:46px; right:120px; }
+  .shot .fake.c { top:72px; right:60px; }
+  .shot .button { position:absolute; left:150px; top:110px; width:96px; height:30px; background:#1f4e8c; color:#fff; border-radius:5px; font-size:12px; display:flex; align-items:center; justify-content:center; }
+  .cap { font-size:12.5px; color:var(--muted); margin-top:6px; max-width:300px; }
+  .halo { position:absolute; border-radius:50%; background:rgba(255,214,0,.45); border:2px solid rgba(240,180,0,.7); }
+  .ring { position:absolute; border-radius:50%; border:3px solid #e53935; }
+  .ring.r { border-color:#1e88e5; }
+  .ring.f1 { opacity:.9 } .ring.f2 { opacity:.5 } .ring.f3 { opacity:.2 }
+  svg.cur { position:absolute; width:16px; height:22px; }
+  table { border-collapse:collapse; font-size:13px; background:#fff; }
+  th, td { border:1px solid #d1d5db; padding:6px 10px; text-align:left; vertical-align:top; }
+  th { background:#e8f0e8; }
+</style>
+</head>
+<body>
+
+<h1>Cài đặt khi quay video: con trỏ chuột và click chuột</h1>
+<p class="sub">Thêm mục <b>Khi quay video</b> vào cửa sổ Cài đặt, ngay dưới các ô phím tắt. Mặc định giữ đúng như hiện nay: con trỏ hiện bình thường, không đánh dấu click. Thiết lập chỉ áp dụng cho video quay sau khi bấm Lưu cài đặt, không đổi video đã quay. Ảnh chụp không bị ảnh hưởng.</p>
+<p class="sub">Có 3 cách bố trí, cùng một chức năng. Phần tô vàng là phần mới.</p>
+
+<h2>1. Hình dạng trong video</h2>
+<div class="row">
+  <div>
+    <div class="shot"><div class="fake"></div><div class="fake b"></div><div class="fake c"></div><div class="button">Lưu đơn</div>
+      <svg class="cur" style="left:196px;top:120px" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg>
+    </div>
+    <div class="cap"><b>Hiện bình thường</b> (như hiện nay): con trỏ nhỏ, khó thấy khi video thu nhỏ.</div>
+  </div>
+  <div>
+    <div class="shot"><div class="fake"></div><div class="fake b"></div><div class="fake c"></div><div class="button">Lưu đơn</div>
+      <div class="halo" style="left:178px;top:102px;width:36px;height:36px"></div>
+      <svg class="cur" style="left:196px;top:120px" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg>
+    </div>
+    <div class="cap"><b>Làm nổi</b>: một vòng tròn vàng mờ đi theo con trỏ, dễ nhìn theo.</div>
+  </div>
+  <div>
+    <div class="shot"><div class="fake"></div><div class="fake b"></div><div class="fake c"></div><div class="button">Lưu đơn</div></div>
+    <div class="cap"><b>Ẩn</b>: video không có con trỏ. Hợp khi chỉ muốn quay màn hình thay đổi.</div>
+  </div>
+  <div>
+    <div class="shot"><div class="fake"></div><div class="fake b"></div><div class="fake c"></div><div class="button">Lưu đơn</div>
+      <div class="ring f3" style="left:174px;top:98px;width:44px;height:44px"></div>
+      <div class="ring f2" style="left:182px;top:106px;width:28px;height:28px"></div>
+      <div class="ring f1" style="left:189px;top:113px;width:14px;height:14px"></div>
+      <svg class="cur" style="left:196px;top:120px" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg>
+    </div>
+    <div class="cap"><b>Nhận dạng click</b>: mỗi lần click có một vòng tròn loang ra rồi mờ đi trong khoảng 0,5 giây. Click trái màu <b style="color:#e53935">đỏ</b>, click phải màu <b style="color:#1e88e5">xanh</b>.</div>
+  </div>
+</div>
+
+<h2>2. Cách bố trí trong Cài đặt – chọn một</h2>
+<div class="row">
+
+  <!-- A -->
+  <div>
+    <h3><span class="tag">A</span>Hai ô chọn (gọn nhất)</h3>
+    <div class="win">
+      <div class="title"><span>Cài đặt</span><span>✕</span></div>
+      <div class="body">
+        <div class="dim">
+          <span class="lbl">Nơi lưu báo cáo và ảnh trên máy cá nhân:</span><div class="box">C:\Users\…\Documents\BugReport</div>
+          <span class="lbl">Thư mục dùng chung:</span><div class="box ro">E:\_社内作業\_BugReport</div>
+          <div class="grid2">
+            <div><span class="lbl">Phím chụp vùng</span><div class="box">Ctrl+Shift+1</div></div>
+            <div><span class="lbl">Phím chụp cửa sổ</span><div class="box">Ctrl+Shift+2</div></div>
+            <div><span class="lbl">Phím chụp toàn màn hình</span><div class="box">Ctrl+Shift+3</div></div>
+            <div><span class="lbl">Phím quay video, bấm lại để dừng</span><div class="box">Ctrl+Shift+4</div></div>
+          </div>
+        </div>
+        <div class="new">
+          <div class="sec">Khi quay video</div>
+          <div class="grid2">
+            <div><span class="lbl">Con trỏ chuột</span>
+              <select class="box"><option>Hiện bình thường</option><option selected>Làm nổi (vòng vàng)</option><option>Ẩn</option></select></div>
+            <div><span class="lbl">Click chuột</span>
+              <select class="box"><option>Không hiện</option><option selected>Hiện vòng tròn khi click</option></select></div>
+          </div>
+          <div class="note">Click trái vòng đỏ, click phải vòng xanh. Không đổi video đã quay, không ảnh hưởng ảnh chụp.</div>
+        </div>
+        <div class="btns"><button class="btn">Hướng dẫn</button><span><button class="btn">Huỷ</button> <button class="btn pri">Lưu cài đặt</button></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- B -->
+  <div>
+    <h3><span class="tag">B</span>Ô chọn có hình minh hoạ (dễ hiểu nhất)</h3>
+    <div class="win">
+      <div class="title"><span>Cài đặt</span><span>✕</span></div>
+      <div class="body">
+        <div class="dim">
+          <span class="lbl">… (nơi lưu, thư mục dùng chung, phím tắt như cũ) …</span>
+        </div>
+        <div class="new">
+          <div class="sec">Khi quay video</div>
+          <span class="lbl">Con trỏ chuột</span>
+          <div class="cards">
+            <div class="opt"><div class="pv"><svg class="cur" style="left:calc(50% - 6px);top:18px" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>Hiện bình thường</div>
+            <div class="opt on"><div class="pv"><div class="halo" style="left:calc(50% - 24px);top:3px;width:36px;height:36px"></div><svg class="cur" style="left:calc(50% - 6px);top:18px" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>Làm nổi</div>
+            <div class="opt"><div class="pv"></div>Ẩn</div>
+          </div>
+          <span class="lbl">Click chuột</span>
+          <div class="cards two">
+            <div class="opt"><div class="pv"><svg class="cur" style="left:calc(50% - 6px);top:18px" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>Không hiện</div>
+            <div class="opt on"><div class="pv">
+              <div class="ring f2" style="left:calc(50% - 21px);top:7px;width:28px;height:28px"></div><div class="ring f1" style="left:calc(50% - 13px);top:15px;width:12px;height:12px"></div>
+              <div class="ring r f2" style="left:calc(50% + 24px);top:22px;width:22px;height:22px"></div>
+              <svg class="cur" style="left:calc(50% - 6px);top:18px" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4 3 7 3-1.3-3-7H15z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg></div>Hiện vòng tròn khi click</div>
+          </div>
+          <div class="note">Click trái vòng đỏ, click phải vòng xanh. Không đổi video đã quay, không ảnh hưởng ảnh chụp.</div>
+        </div>
+        <div class="btns"><button class="btn">Hướng dẫn</button><span><button class="btn">Huỷ</button> <button class="btn pri">Lưu cài đặt</button></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div>
+    <h3><span class="tag">C</span>Nút chọn tròn + ô đánh dấu</h3>
+    <div class="win">
+      <div class="title"><span>Cài đặt</span><span>✕</span></div>
+      <div class="body">
+        <div class="dim">
+          <span class="lbl">… (nơi lưu, thư mục dùng chung, phím tắt như cũ) …</span>
+        </div>
+        <div class="new">
+          <div class="sec">Khi quay video</div>
+          <span class="lbl">Con trỏ chuột</span>
+          <div class="radio">
+            <label><input type="radio" name="c"> Hiện bình thường</label>
+            <label><input type="radio" name="c" checked> Làm nổi (vòng vàng)</label>
+            <label><input type="radio" name="c"> Ẩn</label>
+          </div>
+          <div class="chk"><input type="checkbox" checked><div><b>Hiện vòng tròn khi click chuột</b><div class="note" style="margin:0">Click trái vòng đỏ, click phải vòng xanh.</div></div></div>
+          <div class="note">Không đổi video đã quay, không ảnh hưởng ảnh chụp.</div>
+        </div>
+        <div class="btns"><button class="btn">Hướng dẫn</button><span><button class="btn">Huỷ</button> <button class="btn pri">Lưu cài đặt</button></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>3. Ghi chú</h2>
+<table>
+  <tr><th>Mục</th><th>Cách làm</th></tr>
+  <tr><td>Con trỏ, vòng vàng, vòng click</td><td>Vẽ thẳng vào từng khung hình lúc quay (tool đang tự vẽ con trỏ vào video như vậy), nên đúng vị trí, không cần cài thêm gì.</td></tr>
+  <tr><td>Nhận dạng click</td><td>Mỗi khung hình hỏi Windows nút chuột có đang/vừa được bấm không. Không cài "móc chuột" toàn hệ thống, để phần mềm diệt virus không chặn. Click rất nhanh giữa hai khung hình vẫn bắt được.</td></tr>
+  <tr><td>Ẩn + nhận dạng click</td><td>Dùng cùng lúc được: video không có con trỏ nhưng vẫn thấy chỗ click.</td></tr>
+  <tr><td>Phím tắt</td><td>Không thêm phím tắt nào.</td></tr>
+</table>
+
+</body>
+</html>

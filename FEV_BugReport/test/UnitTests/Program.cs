@@ -35,6 +35,7 @@ internal static partial class Program
             .. VideoTests,
             .. VideoEditTests,
             .. SaveTests,
+            .. RecordLookTests,
         ];
 
         var failed = 0;

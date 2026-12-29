@@ -15,14 +15,19 @@ public sealed class BugStore
     private readonly string _bugs;
     private readonly string _deleted;
 
-    /// <summary>Mở kho và thử ghi ngay, để báo lỗi sớm khi đường dẫn sai hoặc không có quyền.</summary>
-    public BugStore(string root)
+    /// <summary>
+    /// Mở kho và thử ghi ngay, để báo lỗi sớm khi đường dẫn sai hoặc không có quyền.
+    /// <paramref name="readOnly"/>: chỉ đọc (báo cáo trên thư mục dùng chung khi liệt kê, xem, xuất Excel, tải về):
+    /// không tạo thư mục, không thử ghi, nên không đổi gì trên đó và người chỉ có quyền đọc vẫn đọc được.
+    /// </summary>
+    public BugStore(string root, bool readOnly = false)
     {
         if (!Path.IsPathFullyQualified(root))
             throw new IOException("Đường dẫn phải đầy đủ, ví dụ D:\\BugReport hoặc \\\\server\\QA\\BugReport");
         _root = root;
         _bugs = Path.Combine(root, "bugs");
         _deleted = Path.Combine(root, "deleted");
+        if (readOnly) return;
         Directory.CreateDirectory(_bugs);
         using var probe = new FileStream(Path.Combine(_bugs, $".probe-{Guid.NewGuid():N}"), FileMode.CreateNew,
             FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
@@ -39,6 +44,8 @@ public sealed class BugStore
     {
         var items = new List<BugItem>();
         broken = [];
+        // Kho chỉ đọc có thể chưa có thư mục bugs (báo cáo không có mục nào)
+        if (!Directory.Exists(_bugs)) return items;
         foreach (var folder in Directory.EnumerateDirectories(_bugs, Prefix + "*"))
         {
             try

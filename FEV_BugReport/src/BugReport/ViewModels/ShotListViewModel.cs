@@ -55,7 +55,7 @@ public sealed class ShotListViewModel : ObservableObject
     /// <summary>Đánh dấu từ 2 video trở lên thì hiện nút Ghép video.</summary>
     public bool CanJoin => IsQueue && Items.Count(s => s.IsTicked && s.IsVideo) >= 2;
 
-    /// <summary>Lưu ảnh đang mở thành JPG, đã cắt và đã che; hỏi nơi lưu mỗi lần, mặc định Desktop.</summary>
+    /// <summary>Xuất ảnh đang mở ra file JPG, đã cắt và đã che; hỏi nơi lưu mỗi lần, mặc định Desktop.</summary>
     public RelayCommand SaveImageCommand { get; }
 
     /// <summary>Chép ảnh đang mở vào bộ nhớ tạm để dán vào chat, Word, Excel.</summary>
@@ -68,7 +68,7 @@ public sealed class ShotListViewModel : ObservableObject
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Title = "Lưu ảnh",
+            Title = "Xuất ảnh",
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
             FileName = fileName,
             DefaultExt = ".jpg",
@@ -260,7 +260,7 @@ public sealed class ShotListViewModel : ObservableObject
         {
             try
             {
-                next = new VideoEditViewModel(shot) { AddVideos = videos => InsertVideos(shot, videos) };
+                next = new VideoEditViewModel(shot);
                 next.SourcesDone += RemoveSources;
                 if (RunVideoInBackground is { } run) next.RunInBackground = run;
                 next.Told += Tell;
@@ -275,6 +275,13 @@ public sealed class ShotListViewModel : ObservableObject
     }
 
     private void Tell(string text) => Told?.Invoke(text);
+
+    /// <summary>Bỏ chọn mọi hình trên ảnh đang mở, hoặc mọi thứ đang chọn trên video đang mở (phím Esc).</summary>
+    public void PickNone()
+    {
+        Editor.PickNone();
+        Video?.PickNone();
+    }
 
     /// <summary>Đã lưu video ghép và chọn xoá video gốc: bỏ các video đó khỏi danh sách, có Hoàn tác.</summary>
     private void RemoveSources(IReadOnlyList<string> names) =>
@@ -343,22 +350,6 @@ public sealed class ShotListViewModel : ObservableObject
         return $"Video ghép {n}";
     }
 
-    /// <summary>Thêm các video mới (Lưu thành nhiều video) ngay sau <paramref name="after"/>, theo đúng thứ tự.</summary>
-    public void InsertVideos(Shot after, IReadOnlyList<RecordedVideo> videos)
-    {
-        var index = Items.IndexOf(after);
-        if (index < 0) index = Items.Count - 1;
-        var now = Clock();
-        foreach (var video in videos)
-        {
-            var shot = ShotStore.Add(_folder, video.FirstFrame, now, video);
-            now = shot.Taken.AddMilliseconds(1);
-            Insert(++index, shot);
-        }
-        CountChanged();
-        SaveOrder();
-    }
-
     /// <summary>Số cuối của ảnh gần nhất phía trước có số, để ảnh đang mở nối tiếp. Null khi không có.</summary>
     private int? LastNumberBefore()
     {
@@ -390,11 +381,11 @@ public sealed class ShotListViewModel : ObservableObject
         try
         {
             ShotExport.SaveJpeg(image, path);
-            Told?.Invoke($"Đã lưu ảnh: {Path.GetFileName(path)}");
+            Told?.Invoke($"Đã xuất ảnh: {Path.GetFileName(path)}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
-            Told?.Invoke($"Không lưu được ảnh: {ex.Message}");
+            Told?.Invoke($"Không xuất được ảnh: {ex.Message}");
         }
     }
 

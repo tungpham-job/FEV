@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup: Xem toàn màn hình, chỉnh tab 3 và cửa sổ Xem</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:24px 28px 80px;font:14px/1.5 'Segoe UI','Yu Gothic UI',sans-serif;color:#20242B;background:#F7F8FA}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:19px;margin:30px 0 8px}p{margin:0 0 10px;max-width:1100px}
+.mut{color:#59626E}
+.b{height:40px;padding:0 13px;display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #C3C9D2;border-radius:8px;font:600 14px 'Segoe UI',sans-serif;color:#20242B;cursor:pointer;white-space:nowrap}
+.b:hover{background:#F0F2F5}.b.p{background:#1F4E8C;border-color:#1F4E8C;color:#fff}.b.sm{height:30px;padding:0 8px;font-size:13px}.b.d{color:#B3261E}.b.xl{color:#1D6F42}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sp{flex:1}
+.frame{background:#fff;border:1px solid #C3C9D2;border-radius:10px;padding:12px;max-width:1300px;margin-top:8px}
+.in{height:38px;border:1px solid #8F98A4;border-radius:8px;padding:0 10px;font:14px 'Segoe UI';background:#fff}
+.removed{outline:2px dashed #C42B1C;outline-offset:2px;opacity:.5;position:relative}
+.removed::after{content:"bỏ";position:absolute;top:-10px;right:-8px;background:#C42B1C;color:#fff;font-size:11px;border-radius:8px;padding:0 6px}
+.new{outline:2px dashed #2E9E5B;outline-offset:2px;position:relative}
+.new::after{content:attr(data-tag);position:absolute;top:-11px;right:-8px;background:#2E9E5B;color:#fff;font-size:11px;border-radius:8px;padding:0 6px;white-space:nowrap}
+table.t{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px;border:1px solid #DCE0E6}
+table.t th,table.t td{text-align:left;padding:7px 9px;border-bottom:1px solid #DCE0E6}table.t th{background:#F1F3F6}
+.stage{background:#DDE1E7;border-radius:8px;height:300px;position:relative;display:flex;align-items:center;justify-content:center}
+.shot{width:460px;height:258px;background:#fff;position:relative;overflow:hidden}
+.shot i{position:absolute;left:14px;right:14px;height:8px;background:#E3E7EC;border-radius:4px}
+.shot .mk{position:absolute;border:3px solid #C42B1C;left:250px;top:150px;width:160px;height:52px}
+.shot .hd{position:absolute;left:0;right:0;top:0;height:30px;background:#6B7785;color:#fff;font-size:12px;padding:6px 10px}
+.vid{width:460px;height:258px;background:linear-gradient(135deg,#1F4E8C,#7FA6D8);position:relative;display:flex;align-items:center;justify-content:center;color:#fff;font-size:42px}
+.corner{position:absolute;top:10px;right:10px;display:flex;gap:6px}
+.cb{width:36px;height:36px;border-radius:8px;border:1px solid #C3C9D2;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px}
+.cb:hover{background:#F0F2F5}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:1300px}
+.box{background:#fff;border:1px solid #DCE0E6;border-radius:10px;padding:12px 16px;max-width:1300px;margin-top:10px}
+.box ul{margin:4px 0 0;padding-left:22px}.box li{margin:3px 0}
+.kbd{border:1px solid #C3C9D2;border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:12px;background:#fff}
+/* Toàn màn hình */
+.fs{position:fixed;inset:0;background:#0E1116;z-index:50;display:flex;flex-direction:column;color:#fff}
+.fs .bar{height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;background:rgba(255,255,255,.06)}
+.fs .bar .t{font-weight:600}.fs .bar .c{color:#AEB6C1;font-size:13px}
+.fs .fb{height:36px;padding:0 12px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:600 14px 'Segoe UI';cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.fs .fb:hover{background:rgba(255,255,255,.18)}.fs .fb:disabled{opacity:.35;cursor:default}
+.fs .main{flex:1;display:flex;align-items:center;justify-content:center;position:relative;min-height:0}
+.fs .big{width:min(86vw,150vh);aspect-ratio:16/9;max-height:calc(100vh - 140px)}
+.fs .big.shot{background:#fff}.fs .big .mk{left:54%;top:58%;width:30%;height:16%;border-width:4px}.fs .big i{height:2%}
+.fs .nav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:72px;border-radius:10px;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:28px;cursor:pointer}
+.fs .nav:hover{background:rgba(255,255,255,.22)}.fs .nav:disabled{opacity:.2}
+.fs .ctl{height:56px;display:flex;align-items:center;gap:12px;padding:0 18px;background:rgba(255,255,255,.06)}
+.fs .tr{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.2);position:relative;cursor:pointer}.fs .tr b{position:absolute;left:0;top:0;bottom:0;background:#7FA6D8;border-radius:3px}
+.fs .hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:12px;color:#AEB6C1;background:rgba(0,0,0,.4);padding:3px 10px;border-radius:10px}
+</style>
+</head>
+<body>
+<h1>Mockup: Xem toàn màn hình, chỉnh tab 3 và cửa sổ Xem</h1>
+<p class="mut">Viền xanh lá là phần thêm, viền đỏ là phần bỏ. Bấm nút <b>⛶</b> trên các khung để mở thử chế độ toàn màn hình; trong đó bấm <span class="kbd">Esc</span> hoặc nút Thoát để ra. Chưa sửa code.</p>
+
+<h2>1. Nút Toàn màn hình ⛶</h2>
+<p class="mut">Nằm ở góc trên bên phải khung ảnh, video. Có ở cửa sổ Xem, tab Kho media và tab Báo cáo đang sửa.</p>
+<div class="cols">
+ <div class="frame">
+  <b>Cửa sổ Xem: ảnh</b>
+  <div class="stage" style="margin-top:8px"><div class="shot"><div class="hd">Đơn hàng</div><i style="top:46px;width:40%"></i><i style="top:70px"></i><i style="top:94px;right:40%"></i><div class="mk"></div></div>
+   <div class="corner"><span class="cb new" data-tag="mới" title="Xem toàn màn hình" data-fs="img">⛶</span></div></div>
+ </div>
+ <div class="frame">
+  <b>Cửa sổ Xem: video</b>
+  <div class="stage" style="margin-top:8px"><div class="vid">▶</div>
+   <div class="corner"><span class="cb new" data-tag="mới" title="Xem toàn màn hình" data-fs="vid">⛶</span></div></div>
+  <div class="row" style="margin-top:8px"><button class="b sm">▶ Phát</button><span class="sp"></span><span class="mut">0:04 / 0:12</span></div>
+ </div>
+ <div class="frame">
+  <b>Kho media, Báo cáo đang sửa: ảnh</b> <span class="mut" style="font-size:13px">(hai nút Lưu, Sao chép nhỏ trong khung dời ra hàng công cụ, xem phần 2)</span>
+  <div class="stage" style="margin-top:8px"><div class="shot"><div class="hd">Đơn hàng</div><i style="top:46px;width:40%"></i><i style="top:70px"></i><div class="mk"></div></div>
+   <div class="corner"><span class="cb new" data-tag="mới" title="Xem toàn màn hình" data-fs="img">⛶</span><span class="cb removed" title="Lưu ảnh (JPG)">💾</span><span class="cb removed" title="Sao chép ảnh">⧉</span></div></div>
+ </div>
+ <div class="frame">
+  <b>Kho media, Báo cáo đang sửa: video</b> <span class="mut" style="font-size:13px">(khung đang dừng để vẽ chú thích)</span>
+  <div class="stage" style="margin-top:8px"><div class="vid">▶</div>
+   <div class="corner"><span class="cb new" data-tag="mới" title="Xem toàn màn hình" data-fs="vid">⛶</span></div></div>
+ </div>
+</div>
+
+<h2>2. Sửa ảnh: Sao chép ảnh, Lưu ảnh ra hàng công cụ (giống sửa video)</h2>
+<p class="mut">Hai nút biểu tượng nhỏ trong khung ảnh dời ra cuối hàng công cụ, có chữ, cùng chỗ với "Mở thư mục video", "Lưu video" khi sửa video. Sao chép ảnh nằm trước, Lưu ảnh nằm sau. Việc hai nút làm giữ như bây giờ.</p>
+<div class="frame">
+ <b>Sửa ảnh (đề xuất)</b>
+ <div class="row" style="margin-top:8px;border-top:1px solid #DCE0E6;padding-top:10px">
+  <button class="b" style="background:#E3EBF6;color:#1F4E8C;border-color:transparent">↖ Chọn</button><button class="b" style="border-color:transparent">▭ Khung</button><button class="b" style="border-color:transparent">↗ Mũi tên</button><button class="b" style="border-color:transparent">T Chữ</button><button class="b" style="border-color:transparent">① Số</button><button class="b" style="border-color:transparent">■ Che</button><button class="b" style="border-color:transparent">⛶ Cắt</button>
+  <span style="width:1px;height:26px;background:#DCE0E6"></span><button class="b" style="border-color:transparent">↶</button><button class="b" style="border-color:transparent">↷</button>
+  <span class="sp"></span>
+  <button class="b new" data-tag="dời ra" title="Sao chép ảnh để dán vào chat, Word, Excel">⧉ Sao chép ảnh</button><button class="b new" data-tag="dời ra" title="Lưu ảnh (JPG), hỏi nơi lưu">💾 Lưu ảnh</button>
+ </div>
+</div>
+<div class="frame">
+ <b>Sửa video (đang có, để so sánh)</b>
+ <div class="row" style="margin-top:8px;border-top:1px solid #DCE0E6;padding-top:10px">
+  <button class="b" style="background:#E3EBF6;color:#1F4E8C;border-color:transparent">↖ Chọn</button><button class="b" style="border-color:transparent">▭ Khung</button><button class="b" style="border-color:transparent">↗ Mũi tên</button><button class="b" style="border-color:transparent">T Chữ</button><button class="b" style="border-color:transparent">① Số</button><button class="b" style="border-color:transparent">■ Che</button><button class="b" style="border-color:transparent">🖼 Ảnh</button>
+  <span style="width:1px;height:26px;background:#DCE0E6"></span><button class="b" style="border-color:transparent">↶</button><button class="b" style="border-color:transparent">↷</button>
+  <span class="sp"></span>
+  <button class="b">📁 Mở thư mục video</button><button class="b p">💾 Lưu video</button>
+ </div>
+</div>
+<p class="mut" style="margin-top:6px">Hàng công cụ ảnh có cả ở tab Kho media và tab Báo cáo đang sửa. Khung hẹp thì hai nút chỉ còn biểu tượng (tên hiện khi rê chuột), giống bên video, để hàng công cụ không bị khuất.</p>
+
+<h2>3. Chế độ toàn màn hình</h2>
+<div class="row"><button class="b p" data-fs="img">Mở thử với ảnh</button><button class="b p" data-fs="vid">Mở thử với video</button></div>
+<div class="box">
+ <ul>
+  <li>Phủ kín cả màn hình, nền tối. Ảnh hoặc video phóng vừa màn hình, giữ đúng tỉ lệ.</li>
+  <li>Ảnh hiện kèm các hình đã vẽ (khung, chữ, số, vùng che). Video hiện kèm chú thích, có hiện dần, mờ dần, giống video lưu ra.</li>
+  <li>Hàng trên: tên ảnh, vị trí (ví dụ 1 / 2), nút <b>‹ ›</b> để sang ảnh, video khác của cùng mục, và nút <b>Thoát (Esc)</b>.</li>
+  <li>Video có <b>Phát / Tạm dừng</b>, thanh thời gian bấm để nhảy tới, và giờ. Mở ra từ khung đang phát thì phát tiếp đúng chỗ đó.</li>
+  <li><b>Chỉ để xem</b>, kể cả khi mở từ Kho media hay Báo cáo đang sửa: không vẽ, không tách, không xoá được. Thoát ra thì về đúng khung cũ.</li>
+  <li>Phím: chỉ có <span class="kbd">Esc</span> để thoát. Không thêm phím tắt khác (← → hay phím cách).</li>
+ </ul>
+</div>
+
+<h2>4. Tab Danh sách báo cáo đã lưu: Xuất Excel thay bằng Xem Log</h2>
+<div class="frame">
+ <div class="row"><input class="in" placeholder="Tìm" style="width:280px"><select class="in" style="width:150px"><option>Mọi ưu tiên</option></select><button class="b">↻ Làm mới</button><span class="mut" style="font-size:13px">Cập nhật lúc 10:46:19</span><span class="sp"></span><button class="b xl removed">▦ Xuất Excel</button><button class="b new" data-tag="mới" title="Mở thư mục Log trên thư mục dùng chung (mỗi máy một file CSV)" onclick="alert('Mở Explorer ở E:\\_社内作業\\_BugReport\\Log')">📁 Xem Log</button></div>
+ <table class="t"><tr><th>Tiêu đề báo cáo</th><th>Ưu tiên</th><th>Tên công cụ</th><th>Nội dung</th><th>Ngày giờ gửi</th><th>Thao tác</th></tr>
+  <tr><td><b>Màn hình đơn hàng</b></td><td>Cao</td><td>Quản lý đơn hàng</td><td>BUG-001 Tổng tiền không cộng phí ship</td><td>29/12/2026 10:46:19</td><td><div class="row" style="gap:4px"><button class="b sm">👁 Xem</button><button class="b sm">✎ Sửa</button><button class="b sm d">🗑 Xoá</button></div></td></tr></table>
+ <p class="mut" style="margin:8px 0 0">Xuất Excel làm trong cửa sổ Xem (bấm Xem → Xuất Excel). <b>Xem Log</b> mở Explorer ở thư mục <code>E:\_社内作業\_BugReport\Log</code> (mỗi máy một file CSV ghi Lưu mới, Tải về, Lưu đè, Xoá…). Chưa có thư mục Log hoặc không vào được thư mục dùng chung thì báo lỗi ở dòng thông báo.</p>
+</div>
+
+<h2>5. Cửa sổ Xem: nút dưới cùng, phím Esc</h2>
+<div class="frame">
+ <div class="row"><button class="b">↻ Làm mới</button><span class="mut" style="font-size:13px">1 mục · Đọc lúc 11:10:22</span><span class="sp"></span>
+  <button class="b xl">▦ Xuất Excel</button><button class="b removed">✎ Sửa báo cáo</button><button class="b new" data-tag="đổi tên">✎ Sửa</button><button class="b p">Đóng</button></div>
+ <ul class="mut" style="margin:10px 0 0">
+  <li>Bấm <span class="kbd">Esc</span> trong cửa sổ Xem thì đóng cửa sổ (như bấm Đóng).</li>
+  <li>Đang ở chế độ toàn màn hình thì <span class="kbd">Esc</span> chỉ thoát toàn màn hình; bấm thêm lần nữa mới đóng cửa sổ Xem.</li>
+  <li>Đang chọn chữ trong ô nội dung thì <span class="kbd">Esc</span> vẫn đóng cửa sổ (ô chỉ đọc, không mất gì).</li>
+ </ul>
+</div>
+
+<div class="fs" id="fs" hidden>
+ <div class="bar"><span class="t" id="fsName">Ảnh 1</span><span class="c" id="fsPos">1 / 2</span><span class="c">· BUG-001 · Tổng tiền không cộng phí ship</span><span class="sp"></span><button class="fb" id="fsExit">✕ Thoát (Esc)</button></div>
+ <div class="main">
+  <button class="nav" id="prev" style="left:18px">‹</button>
+  <div id="fsBody"></div>
+  <button class="nav" id="next" style="right:18px">›</button>
+  <span class="hint">Chỉ để xem · Esc để thoát</span>
+ </div>
+ <div class="ctl" id="fsCtl"><button class="fb" id="fsPlay">▶ Phát</button><div class="tr" id="fsTr"><b id="fsProg" style="width:30%"></b></div><span class="c" id="fsTime">0:04 / 0:12</span></div>
+</div>
+
+<script>
+const items=[{k:'img',n:'Ảnh 1'},{k:'vid',n:'Video 1'}];let cur=0,playing=false,t=4,timer=null;
+function show(i){cur=i;const it=items[i];
+ document.getElementById('fsName').textContent=it.n;document.getElementById('fsPos').textContent=`${i+1} / ${items.length}`;
+ document.getElementById('fsBody').innerHTML=it.k==='img'
+  ?'<div class="big shot"><div class="hd" style="height:9%;font-size:16px;padding:1.2% 2%">Đơn hàng</div><i style="top:16%;width:40%"></i><i style="top:24%"></i><i style="top:32%;right:40%"></i><i style="top:70%"></i><div class="mk"></div></div>'
+  :'<div class="big vid" style="font-size:80px">'+(playing?'':'▶')+'</div>';
+ document.getElementById('fsCtl').hidden=it.k!=='vid';
+ document.getElementById('prev').disabled=i===0;document.getElementById('next').disabled=i===items.length-1;}
+function open(k){document.getElementById('fs').hidden=false;show(k==='vid'?1:0);}
+function close(){document.getElementById('fs').hidden=true;stop();}
+function stop(){playing=false;clearInterval(timer);document.getElementById('fsPlay').textContent='▶ Phát';}
+function tick(){t=(t+0.1)%12;document.getElementById('fsProg').style.width=(t/12*100)+'%';const s=Math.floor(t);document.getElementById('fsTime').textContent=`0:${String(s).padStart(2,'0')} / 0:12`;}
+document.querySelectorAll('[data-fs]').forEach(e=>e.onclick=()=>open(e.dataset.fs));
+document.getElementById('fsExit').onclick=close;
+document.getElementById('prev').onclick=()=>{stop();show(cur-1)};document.getElementById('next').onclick=()=>{stop();show(cur+1)};
+document.getElementById('fsPlay').onclick=()=>{if(playing){stop();show(cur);return;}playing=true;document.getElementById('fsPlay').textContent='❚❚ Tạm dừng';show(cur);timer=setInterval(tick,100);};
+document.getElementById('fsTr').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();t=(e.clientX-r.left)/r.width*12;tick();};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('fs').hidden)close();});
+</script>
+</body>
+</html>

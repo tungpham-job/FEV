@@ -1,0 +1,23 @@
+<UserControl x:Class="Fev.BugReport.Views.ImageToolsRow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Fev.BugReport.Views">
+    <!-- Đang mở video thì ẩn: video có hàng công cụ riêng trong khung video -->
+    <UserControl.Style>
+        <Style TargetType="UserControl">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsVideo}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Style>
+    <!-- Hàng công cụ sửa ảnh: công cụ vẽ bên trái; Sao chép ảnh, Xuất ảnh ở cuối hàng (cùng chỗ Mở thư mục video, Lưu video khi sửa video) -->
+    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,6,0,8">
+        <DockPanel x:Name="Row" SizeChanged="RowSized">
+            <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Xuất ảnh" Command="{Binding SaveImageCommand}" v:Glyph.Data="{StaticResource IconExport}"
+                    Margin="12,0,0,0" VerticalAlignment="Top" ToolTip="Xuất ảnh đã vẽ, che, cắt ra file JPG (hỏi nơi lưu, mặc định Desktop)"/>
+            <Button x:Name="CopyButton" DockPanel.Dock="Right" Content="Sao chép ảnh" Command="{Binding CopyImageCommand}" v:Glyph.Data="{StaticResource IconCopy}"
+                    Margin="12,0,0,0" VerticalAlignment="Top" ToolTip="Sao chép ảnh đã sửa để dán vào chat, Word, Excel"/>
+            <v:ShotToolbar DataContext="{Binding Editor}"/>
+        </DockPanel>
+    </Border>
+</UserControl>

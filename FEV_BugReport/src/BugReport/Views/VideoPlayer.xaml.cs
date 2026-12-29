@@ -1,9 +1,9 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Fev.BugReport.Models;
 using Fev.BugReport.ViewModels;
@@ -19,6 +19,39 @@ public partial class VideoPlayer : UserControl
 {
     public static readonly DependencyProperty ShotProperty = DependencyProperty.Register(nameof(Shot), typeof(Shot), typeof(VideoPlayer),
         new PropertyMetadata(null, (sender, _) => ((VideoPlayer)sender).Reset()));
+
+    /// <summary>False trong cửa sổ Xem báo cáo: bỏ dòng nhắc "Video không che được…" (chỉ có ích trước khi gửi).</summary>
+    public static readonly DependencyProperty ShowsNoteProperty = DependencyProperty.Register(nameof(ShowsNote), typeof(bool), typeof(VideoPlayer),
+        new PropertyMetadata(true, (sender, _) => ((VideoPlayer)sender).Refresh()));
+
+    public bool ShowsNote { get => (bool)GetValue(ShowsNoteProperty); set => SetValue(ShowsNoteProperty, value); }
+
+    /// <summary>
+    /// Chỉ xem (chế độ toàn màn hình): không có công cụ sửa, dừng lại không mở khung vẽ, chú thích hiện cả khi dừng,
+    /// có thanh thời gian để nhảy tới; video phóng vừa cả khung. Không ghi gì vào phần sửa.
+    /// </summary>
+    public static readonly DependencyProperty ViewOnlyProperty = DependencyProperty.Register(nameof(ViewOnly), typeof(bool), typeof(VideoPlayer),
+        new PropertyMetadata(false, (sender, _) => ((VideoPlayer)sender).Reset()));
+
+    public bool ViewOnly { get => (bool)GetValue(ViewOnlyProperty); set => SetValue(ViewOnlyProperty, value); }
+
+    /// <summary>Bấm nút Xem toàn màn hình.</summary>
+    public event EventHandler? FullScreenRequested;
+
+    public bool IsPlaying => _playing;
+
+    /// <summary>Vị trí đang xem, tính trên video đã sửa (hoặc trên file khi không sửa được).</summary>
+    public TimeSpan CurrentPosition => Model?.Position ?? Media.Position;
+
+    public void Play()
+    {
+        if (!_playing) PlayOrPause(this, new RoutedEventArgs());
+    }
+
+    public void Pause()
+    {
+        if (_playing) PlayOrPause(this, new RoutedEventArgs());
+    }
 
     public static readonly DependencyProperty ModelProperty = DependencyProperty.Register(nameof(Model), typeof(VideoEditViewModel), typeof(VideoPlayer),
         new PropertyMetadata(null, (sender, e) => ((VideoPlayer)sender).Attach((VideoEditViewModel?)e.OldValue, (VideoEditViewModel?)e.NewValue)));
@@ -42,11 +75,15 @@ public partial class VideoPlayer : UserControl
         FrameTools.DataContext = FrameStage.DataContext = RangePart.DataContext = null;
         _timer.Tick += (_, _) => Follow();
         IsVisibleChanged += (_, _) => Reset();
-        Timeline.Seeked += SeekTo;
+        Timeline.Seeked += Seek;
+        _pixelTimer.Tick += (_, _) => { _pixelTimer.Stop(); UpdatePixelMasks(); };
         _seamTimer.Tick += (_, _) => { _seamTimer.Stop(); SeamBox.Visibility = Visibility.Collapsed; };
         CommandManager.RequerySuggested += (_, _) => Refresh();
-        // Cắt ảnh không dùng cho chú thích video; dòng Chọn nhanh bỏ đi để dành chỗ cho khung hình
-        FrameTools.LayoutUpdated += (_, _) => TrimTools();
+        // Chú thích video: không Cắt, không Chọn nhanh, có Ảnh; một cặp Hoàn tác, Làm lại cho cả vẽ chú thích lẫn sửa đoạn
+        FrameTools.UseForVideo(
+            new Mvvm.RelayCommand(() => Model?.Undo(), () => Model?.UndoCommand.CanExecute(null) == true),
+            new Mvvm.RelayCommand(() => Model?.Redo(), () => Model?.RedoCommand.CanExecute(null) == true));
+        FrameTools.ImageRequested += (_, _) => InsertImage();
         Root.LayoutUpdated += (_, _) => FitHeight();
     }
 
@@ -60,29 +97,6 @@ public partial class VideoPlayer : UserControl
         foreach (UIElement child in Root.Children)
             if (child != StageBox && child.Visibility != Visibility.Collapsed) need += child.DesiredSize.Height;
         if (Math.Abs(Root.MinHeight - need) > 1) Root.MinHeight = need;
-    }
-
-    private bool _toolsTrimmed;
-
-    private void TrimTools()
-    {
-        if (_toolsTrimmed || !FrameTools.IsVisible) return;
-        var crop = Descendants<System.Windows.Controls.Primitives.ToggleButton>(FrameTools).FirstOrDefault(t => t.Content as string == "Cắt");
-        var quick = Descendants<TextBlock>(FrameTools).FirstOrDefault(t => t.Text == "Chọn nhanh:");
-        if (crop is null || quick is null) return;
-        crop.Visibility = Visibility.Collapsed;
-        if (VisualTreeHelper.GetParent(quick) is FrameworkElement row) row.Visibility = Visibility.Collapsed;
-        _toolsTrimmed = true;
-    }
-
-    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            if (child is T hit) yield return hit;
-            foreach (var deeper in Descendants<T>(child)) yield return deeper;
-        }
     }
 
     public Shot? Shot { get => (Shot?)GetValue(ShotProperty); set => SetValue(ShotProperty, value); }
@@ -157,51 +171,176 @@ public partial class VideoPlayer : UserControl
                 VideoArea.Width = width;
                 VideoArea.Height = height;
             }
-            // Đang dừng: mở khung hình để vẽ chú thích
-            if (IsVisible) model.OpenFrame();
+            if (ViewOnly)
+            {
+                // Chỉ xem: phóng vừa cả khung; hiện ngay khung hình đầu từ video nguồn (chú thích phủ lên như khi phát)
+                FitWhole();
+                if (IsVisible) Load(TimeSpan.Zero, keepPlaying: false);
+            }
+            else
+            {
+                MatchFrameStage(width, height);
+                // Đang dừng: mở khung hình để vẽ chú thích
+                if (IsVisible) model.OpenFrame();
+            }
         }
-        else if (Poster.Source is { } poster)
+        else
         {
-            VideoArea.Width = poster.Width;
-            VideoArea.Height = poster.Height;
+            if (Poster.Source is { } poster)
+            {
+                VideoArea.Width = poster.Width;
+                VideoArea.Height = poster.Height;
+            }
+            // Chỉ xem (không sửa được): không có khung vẽ, video thu nhỏ vừa cả khung. Đang lưu thì giữ nguyên chỗ cũ
+            if (Model is null)
+            {
+                FitWhole();
+                // Toàn màn hình thì phóng vừa màn hình, còn lại chỉ thu nhỏ
+                if (!ViewOnly) VideoBox.StretchDirection = StretchDirection.DownOnly;
+            }
         }
         _notesKey = null;
         UpdateNotesView();
         Refresh();
     }
 
+    /// <summary>
+    /// Khung video lúc phát nằm đúng chỗ, đúng cỡ như khung vẽ lúc dừng: chừa cột thanh Màu, Nét bên trái,
+    /// và cùng cách phóng (ảnh nhỏ dưới 500×300 phóng tối đa 2 lần, ảnh lớn chỉ thu nhỏ).
+    /// </summary>
+    /// <summary>Không có khung vẽ: video dùng cả khung, giữ tỉ lệ.</summary>
+    private void FitWhole()
+    {
+        VideoBox.Margin = new Thickness(0);
+        VideoBox.ClearValue(MaxWidthProperty);
+        VideoBox.ClearValue(MaxHeightProperty);
+        VideoBox.StretchDirection = StretchDirection.Both;
+    }
+
+    private void MatchFrameStage(int width, int height)
+    {
+        VideoBox.Margin = new Thickness(ShotStage.BarWidth, 0, 0, 0);
+        VideoBox.StretchDirection = StretchDirection.Both;
+        if (width <= 0) return;
+        var limit = width < 500 && height < 300 ? 2 : 1;
+        VideoBox.MaxWidth = width * limit;
+        VideoBox.MaxHeight = height * limit;
+    }
+
     // Nhóm chú thích đang vẽ trên lớp phủ khi phát, để chỉ vẽ lại khi nhóm đổi
     private string? _notesKey;
 
-    /// <summary>Đang phát: phủ các chú thích đang hiện lên video (vùng che điểm ảnh tạm vẽ thành ô xám).</summary>
+    /// <summary>Đang phát: phủ các chú thích đang hiện lên video; vùng che điểm ảnh làm ô vuông từ chính video (PixelLayer).</summary>
     private void UpdateNotesView()
     {
-        if (Model is not { } model || !_playing)
+        // Chỉ xem: chú thích hiện cả khi dừng (không có khung vẽ thay chỗ)
+        if (Model is not { } model || (!_playing && !ViewOnly))
         {
-            NotesView.Visibility = Visibility.Hidden;
+            NotesView.Visibility = PixelLayer.Visibility = Visibility.Hidden;
             return;
         }
         var shown = model.Edit.NotesAt(model.Position);
-        var key = string.Join("|", shown.Select(n => n.Id + n.Mark.GetHashCode()));
-        NotesView.Visibility = shown.Count > 0 ? Visibility.Visible : Visibility.Hidden;
-        if (key == _notesKey) return;
-        _notesKey = key;
+        // Đổi khi nhóm chú thích hay độ đậm (hiện dần, mờ dần) đổi
+        var key = Video.NoteOverlay.KeyAt(shown, model.Position);
+        NotesView.Visibility = PixelLayer.Visibility = shown.Count > 0 ? Visibility.Visible : Visibility.Hidden;
+        if (key != _notesKey)
+        {
+            _notesKey = key;
+            BuildNotes(model, shown);
+        }
+        UpdatePixelMasks();
+    }
+
+    private void BuildNotes(VideoEditViewModel model, IReadOnlyList<Video.VideoNote> shown)
+    {
+        PixelLayer.Children.Clear();
+        _pixelMasks.Clear();
         var (width, height) = model.FrameSize;
         if (shown.Count == 0 || width <= 0)
         {
             NotesView.Source = null;
             return;
         }
-        var preview = shown.Select(n => n.Mark is { Kind: Models.MarkKind.Mask, IsPixel: true } ? n with { Mark = n.Mark with { IsPixel = false, Color = "#8A919B" } } : n).ToList();
         var group = new DrawingGroup();
         using (var context = group.Open())
         {
-            // Hình trong suốt phủ cả khung để lớp phủ đúng cỡ khung video
+            // Hình trong suốt phủ cả khung để lớp phủ đúng cỡ khung video. Vùng che điểm ảnh không vẽ ở đây
             context.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, width, height));
-            Video.NoteOverlay.Draw(context, preview, width, height, model.ImageOf);
+            Video.NoteOverlay.Draw(context, shown, width, height, model.ImageOf, model.Position);
         }
         group.Freeze();
         NotesView.Source = new DrawingImage(group);
+        // Mỗi vùng che điểm ảnh: một ảnh nhỏ phóng lên giữ cạnh ô vuông sắc nét (cỡ ô giống hệt video lưu ra)
+        var unit = Editing.ShotPainter.UnitOf(width, height);
+        foreach (var note in shown.Where(n => !n.IsImage && n.Mark is { Kind: Models.MarkKind.Mask, IsPixel: true }))
+        {
+            var area = Rect.Intersect(Editing.ShotPainter.BoundsOf(note.Mark, unit), new Rect(0, 0, width, height));
+            if (area.IsEmpty || area.Width < 1 || area.Height < 1) continue;
+            area = new Rect(Math.Floor(area.Left), Math.Floor(area.Top), Math.Ceiling(area.Right) - Math.Floor(area.Left), Math.Ceiling(area.Bottom) - Math.Floor(area.Top));
+            // Hiện dần, mờ dần như các chú thích khác
+            var view = new Image { Width = area.Width, Height = area.Height, Stretch = Stretch.Fill, Source = Gray, Opacity = note.OpacityAt(model.Position) };
+            RenderOptions.SetBitmapScalingMode(view, BitmapScalingMode.NearestNeighbor);
+            Canvas.SetLeft(view, area.Left);
+            Canvas.SetTop(view, area.Top);
+            PixelLayer.Children.Add(view);
+            _pixelMasks.Add((view, area, (int)Math.Max(4, 16 * unit)));
+        }
+    }
+
+    // Vùng che điểm ảnh đang hiện khi phát: ảnh trên lớp phủ, vùng (toạ độ khung video) và cỡ ô vuông
+    private readonly List<(Image View, Rect Area, int Block)> _pixelMasks = [];
+
+    /// <summary>Ô xám dự phòng khi không chụp được hình từ trình phát, để vùng che không bao giờ bị lộ.</summary>
+    private static readonly BitmapSource Gray = MakeGray();
+
+    private static BitmapSource MakeGray()
+    {
+        var image = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[] { 0x9B, 0x91, 0x8A, 0xFF }, 4);
+        image.Freeze();
+        return image;
+    }
+
+    /// <summary>
+    /// Đang phát: chụp phần video nằm dưới mỗi vùng che thành ảnh rất nhỏ (mỗi ô vuông một điểm ảnh, lấy màu trung bình)
+    /// rồi để ảnh đó phóng lên đúng chỗ. Chỉ chạy khi có vùng che điểm ảnh đang hiện.
+    /// </summary>
+    private void UpdatePixelMasks()
+    {
+        if (_pixelMasks.Count == 0 || (!_playing && !ViewOnly)) return;
+        var ready = Media.Visibility == Visibility.Visible && Media.ActualWidth > 0;
+        var offset = ready ? Media.TranslatePoint(new Point(), VideoArea) : default;
+        foreach (var (view, area, block) in _pixelMasks)
+        {
+            if (!ready)
+            {
+                view.Source = Gray;
+                continue;
+            }
+            int w = Math.Max(1, (int)Math.Ceiling(area.Width / block)), h = Math.Max(1, (int)Math.Ceiling(area.Height / block));
+            var brush = new VisualBrush(Media)
+            {
+                Viewbox = new Rect(area.X - offset.X, area.Y - offset.Y, area.Width, area.Height),
+                ViewboxUnits = BrushMappingMode.Absolute,
+                Stretch = Stretch.Fill,
+            };
+            var visual = new DrawingVisual();
+            RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
+            using (var context = visual.RenderOpen()) context.DrawRectangle(brush, null, new Rect(0, 0, w, h));
+            var shot = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            shot.Render(visual);
+            // Không chụp được (trình phát chưa có hình, hoặc máy không cho chụp): giữ ô xám
+            var pixels = new byte[w * h * 4];
+            shot.CopyPixels(pixels, w * 4, 0);
+            var any = false;
+            for (var i = 3; i < pixels.Length && !any; i += 4) any = pixels[i] != 0;
+            if (!any)
+            {
+                view.Source = Gray;
+                continue;
+            }
+            shot.Freeze();
+            view.Source = shot;
+        }
     }
 
     /// <summary>Đang dừng thì hiện khung hình để vẽ chú thích; đang phát thì hiện video.</summary>
@@ -212,9 +351,9 @@ public partial class VideoPlayer : UserControl
         ((UIElement)VideoArea.Parent).Visibility = stage ? Visibility.Hidden : Visibility.Visible;
     }
 
-    private void InsertImage(object sender, RoutedEventArgs e)
+    private void InsertImage()
     {
-        if (Model is not { } model) return;
+        if (Model is not { CanEdit: true } model) return;
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Chèn ảnh vào video",
@@ -229,38 +368,159 @@ public partial class VideoPlayer : UserControl
     private void Refresh()
     {
         var model = Model;
-        var editable = model is not null;
-        FrameToolsRow.Visibility = editable ? Visibility.Visible : Visibility.Collapsed;
+        var editable = model is not null && !ViewOnly;
+        // Video không sửa được (không đọc được) vẫn có nút Mở thư mục video để mở bằng ứng dụng khác
+        FrameToolsRow.Visibility = !ViewOnly && (editable || Shot is { IsVideo: true }) ? Visibility.Visible : Visibility.Collapsed;
+        FullScreenButton.Visibility = !ViewOnly && Shot is { IsVideo: true } ? Visibility.Visible : Visibility.Collapsed;
+        SeekBar.Visibility = ViewOnly ? Visibility.Visible : Visibility.Collapsed;
+        StageBox.Background = ViewOnly ? Brushes.Transparent : (Brush)FindResource("Stage");
+        FrameTools.Visibility = SaveButton.Visibility = editable ? Visibility.Visible : Visibility.Collapsed;
         ShowStage();
-        EditButtons.Visibility = ViewPart.Visibility = SaveManyButton.Visibility = SaveButton.Visibility =
-            editable ? Visibility.Visible : Visibility.Collapsed;
+        EditButtons.Visibility = ViewPart.Visibility = editable ? Visibility.Visible : Visibility.Collapsed;
         TimelineBox.Visibility = editable && !_folded ? Visibility.Visible : Visibility.Collapsed;
         FoldButton.Content = _folded ? "Hiện dòng thời gian" : "Thu gọn";
         SavingBox.Visibility = model is { IsSaving: true } ? Visibility.Visible : Visibility.Collapsed;
-        Note.Text = model?.Note ?? Usual;
+        Note.Text = ViewOnly ? "" : model?.Note ?? (ShowsNote ? Usual : "");
+        Note.Visibility = Note.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (model is null)
         {
-            Time.Text = Shot is { IsVideo: true } shot ? $"0:00 / {shot.VideoLength}" : "";
+            if (!_playing) Time.Text = Shot is { IsVideo: true } shot ? $@"{Media.Position:m\:ss} / {shot.VideoLength}" : "";
+            UpdateSeekBar();
             return;
         }
         Time.Text = model.TimeText;
+        if (ViewOnly)
+        {
+            DeleteSources.Visibility = RangePart.Visibility = RangeRow.Visibility = Visibility.Collapsed;
+            PlayButton.IsEnabled = true;
+            UpdateSeekBar();
+            return;
+        }
         DeleteSources.Visibility = model.IsJoin ? Visibility.Visible : Visibility.Collapsed;
         DeleteSources.IsChecked = model.DeleteSourcesAfterSave;
         DeleteSources.IsEnabled = !model.IsSaving;
-        SplitButton.Content = model.SplitLabel;
-        DeleteButton.Content = model.DeleteLabel;
         RangePart.Visibility = model.SelectedNote is not null ? Visibility.Visible : Visibility.Collapsed;
         RangeLabel.Text = model.SelectedNote?.Label ?? "";
-        ImageButton.IsEnabled = model.CanEdit;
+        DeleteButton.ToolTip = model.DeleteTip;
+        FitControls();
         SplitButton.IsEnabled = model.SplitCommand.CanExecute(null);
         DeleteButton.IsEnabled = model.DeleteCommand.CanExecute(null);
-        UndoButton.IsEnabled = model.UndoCommand.CanExecute(null);
-        RedoButton.IsEnabled = model.RedoCommand.CanExecute(null);
         SaveButton.IsEnabled = model.SaveCommand.CanExecute(null);
-        SaveManyButton.IsEnabled = model.SaveManyCommand.CanExecute(null);
         // Nút chính là Lưu video khi có chỗ sửa chưa lưu
         SaveButton.Style = (Style)FindResource(model.IsDirty ? "Primary" : typeof(Button));
         PlayButton.IsEnabled = !model.IsSaving;
+    }
+
+    /// <summary>Phím Delete: xoá đoạn hoặc chú thích đang chọn trên dòng thời gian, như bấm nút Xoá.</summary>
+    public bool DeleteSelection()
+    {
+        if (Model is not { } model || (model.SelectedNote is null && model.SelectedIndex < 0) || !model.DeleteCommand.CanExecute(null)) return false;
+        model.DeleteSelected();
+        return true;
+    }
+
+    /// <summary>Hàng công cụ thu gọn (chỉ biểu tượng) cần chừng này chỗ; ít hơn thì Ảnh, Hoàn tác, Làm lại bị khuất.</summary>
+    private const double ToolsMinWidth = 420;
+
+    private void TopRowSized(object sender, SizeChangedEventArgs e)
+    {
+        if (e.WidthChanged) FitTopRow();
+    }
+
+    /// <summary>
+    /// Hàng trên: khung hẹp (tab Báo cáo đang sửa) thì Mở thư mục video rồi tới Lưu video chỉ còn biểu tượng
+    /// (tên hiện khi rê chuột), để hàng công cụ vẽ không bị khuất.
+    /// </summary>
+    private void FitTopRow()
+    {
+        var width = TopRow.ActualWidth;
+        if (width <= 0) return;
+        var any = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        double Need(bool folderFull, bool saveFull)
+        {
+            Label(FolderButton, "Mở thư mục video", folderFull);
+            Label(SaveButton, "Lưu video", saveFull);
+            FolderButton.Measure(any);
+            SaveButton.Measure(any);
+            return ToolsMinWidth + FolderButton.DesiredSize.Width + SaveButton.DesiredSize.Width;
+        }
+        if (Need(true, true) <= width) return;
+        if (Need(false, true) <= width) return;
+        Need(false, false);
+    }
+
+    private void ControlRowSized(object sender, SizeChangedEventArgs e)
+    {
+        if (e.WidthChanged) FitControls();
+    }
+
+    /// <summary>
+    /// Hàng nút dưới khung video. Ô "Hiện từ … đến …" của chú thích đang chọn nằm giữa hàng.
+    /// Không đủ chỗ thì Tách, Xoá chỉ còn biểu tượng (tên hiện khi rê chuột); vẫn không đủ thì ô giờ xuống dòng riêng bên dưới.
+    /// </summary>
+    private void FitControls()
+    {
+        if (Model is not { } model) return;
+        var width = ControlRow.ActualWidth;
+        var any = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        double Need(bool full, bool range)
+        {
+            SetLabels(model, full);
+            // Nút đổi cỡ chưa báo lên khung chứa cho tới lượt bố cục sau: đánh dấu đo lại để có cỡ mới ngay
+            EditButtons.InvalidateMeasure();
+            LeftPart.InvalidateMeasure();
+            LeftPart.Measure(any);
+            RightPart.Measure(any);
+            RangePart.Measure(any);
+            return LeftPart.DesiredSize.Width + RightPart.DesiredSize.Width + (range ? RangePart.DesiredSize.Width : 0);
+        }
+        var hasRange = RangePart.Visibility == Visibility.Visible;
+        bool full, inRow;
+        if (width <= 0) (full, inRow) = (true, false);
+        else if (Need(true, hasRange) <= width) (full, inRow) = (true, false);
+        else if (Need(false, hasRange) <= width) (full, inRow) = (false, false);
+        else (full, inRow) = (hasRange && Need(true, false) <= width, hasRange);
+        SetLabels(model, full);
+        PlaceRange(inRow);
+    }
+
+    private const string DeleteText = "Xoá";
+
+    private void SetLabels(VideoEditViewModel model, bool full)
+    {
+        Label(SplitButton, model.SplitLabel, full);
+        Label(DeleteButton, DeleteText, full);
+    }
+
+    /// <summary>Đặt ô giờ vào giữa hàng nút hoặc xuống dòng riêng; chỉ chuyển khi đổi chỗ, để ô đang gõ không mất con trỏ.</summary>
+    private void PlaceRange(bool inRow)
+    {
+        var target = inRow ? RangeRow : RangeSlot;
+        var other = inRow ? RangeSlot : RangeRow;
+        if (target.Child != RangePart)
+        {
+            other.Child = null;
+            target.Child = RangePart;
+        }
+        RangeRow.Visibility = inRow && RangePart.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static void Label(Button button, string text, bool full)
+    {
+        System.Windows.Automation.AutomationProperties.SetName(button, text);
+        if (full)
+        {
+            if (button.Content as string == text) return;
+            button.Content = text;
+            button.ClearValue(WidthProperty);
+            button.ClearValue(PaddingProperty);
+        }
+        else
+        {
+            button.Content = null;
+            button.Width = 40;
+            button.Padding = new Thickness(0);
+        }
     }
 
     private void PlayOrPause(object sender, RoutedEventArgs e)
@@ -271,8 +531,8 @@ public partial class VideoPlayer : UserControl
             Media.Pause();
             _playing = false;
             _timer.Stop();
-            // Dừng lại thì mở khung hình tại vạch đỏ để vẽ chú thích
-            Model?.OpenFrame();
+            // Dừng lại thì mở khung hình tại vạch đỏ để vẽ chú thích (chỉ xem thì không)
+            if (!ViewOnly) Model?.OpenFrame();
         }
         else
         {
@@ -324,6 +584,7 @@ public partial class VideoPlayer : UserControl
         if (Model is not { } model)
         {
             Time.Text = $@"{Media.Position:m\:ss} / {Shot?.VideoLength}";
+            UpdateSeekBar();
             return;
         }
         if (_pendingSeek is not null) return;
@@ -379,16 +640,30 @@ public partial class VideoPlayer : UserControl
         if (Model is { } model)
         {
             model.Position = model.Length;
-            model.OpenFrame();
+            if (!ViewOnly) model.OpenFrame();
         }
         ShowPlay("Phát lại");
         UpdateNotesView();
         Refresh();
     }
 
-    private void SeekTo(TimeSpan time)
+    /// <summary>Nhảy tới thời điểm <paramref name="time"/> (dòng thời gian, thanh thời gian khi chỉ xem, hay mở toàn màn hình).</summary>
+    public void Seek(TimeSpan time)
     {
-        if (Model is not { } model) return;
+        if (Model is not { } model)
+        {
+            // Không sửa được: nhảy thẳng trên file
+            if (Shot is not { IsVideo: true } shot) return;
+            if (Media.Source is null)
+            {
+                Media.Source = new Uri(shot.VideoPath);
+                if (!_playing) Media.Pause();
+            }
+            Media.Position = time;
+            _ended = false;
+            Refresh();
+            return;
+        }
         model.Position = time;
         _ended = false;
         if (_playing)
@@ -396,11 +671,40 @@ public partial class VideoPlayer : UserControl
             Load(time, keepPlaying: true);
             return;
         }
-        // Đang dừng: mở khung hình tại vị trí mới để xem và vẽ chú thích
         ShowPlay("Phát");
-        model.OpenFrame();
+        if (ViewOnly)
+        {
+            // Chỉ xem: hiện khung hình tại chỗ mới; vùng che điểm ảnh chụp lại khi hình đã hiện
+            Load(time, keepPlaying: false);
+            _pixelTimer.Stop();
+            _pixelTimer.Start();
+        }
+        // Đang dừng: mở khung hình tại vị trí mới để xem và vẽ chú thích
+        else model.OpenFrame();
         Refresh();
     }
+
+    private readonly DispatcherTimer _pixelTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private bool _settingSeek;
+
+    /// <summary>Thanh thời gian (chỉ xem) theo vị trí đang xem.</summary>
+    private void UpdateSeekBar()
+    {
+        if (!ViewOnly) return;
+        var length = Model?.Length ?? (Media.NaturalDuration.HasTimeSpan ? Media.NaturalDuration.TimeSpan : TimeSpan.FromSeconds(Shot?.VideoSeconds ?? 0));
+        _settingSeek = true;
+        SeekBar.Maximum = Math.Max(0.1, length.TotalSeconds);
+        SeekBar.Value = Math.Clamp(CurrentPosition.TotalSeconds, 0, SeekBar.Maximum);
+        _settingSeek = false;
+    }
+
+    private void SeekBarChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_settingSeek || !ViewOnly) return;
+        Seek(TimeSpan.FromSeconds(e.NewValue));
+    }
+
+    private void FullScreen(object sender, RoutedEventArgs e) => FullScreenRequested?.Invoke(this, EventArgs.Empty);
 
     private void ShowPlay(string label)
     {
@@ -441,33 +745,32 @@ public partial class VideoPlayer : UserControl
     {
         Reset();
         PlayButton.IsEnabled = false;
-        Note.Text = $"Không phát được ở đây: {e.ErrorException.Message} Bấm Mở thư mục để mở bằng ứng dụng khác";
+        Note.Text = $"Không phát được ở đây: {e.ErrorException.Message} Bấm Mở thư mục video để mở bằng ứng dụng khác";
+        Note.Visibility = Visibility.Visible;
     }
 
     private void SplitHere(object sender, RoutedEventArgs e) => Model?.Split();
     private void DeleteSelected(object sender, RoutedEventArgs e) => Model?.DeleteSelected();
-    private void UndoEdit(object sender, RoutedEventArgs e) => Model?.Undo();
-    private void RedoEdit(object sender, RoutedEventArgs e) => Model?.Redo();
     private void SaveVideo(object sender, RoutedEventArgs e) => _ = Model?.SaveAsync();
-    private void SaveMany(object sender, RoutedEventArgs e) => _ = Model?.SaveManyAsync();
+
+    /// <summary>Mở Explorer ở thư mục chứa video đang xem, chọn sẵn file MP4 (bản đã lưu).</summary>
+    private void OpenFolder(object sender, RoutedEventArgs e)
+    {
+        if (Shot is null) return;
+        try
+        {
+            System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{Shot.VideoPath}\"")?.Dispose();
+        }
+        catch (Win32Exception ex)
+        {
+            Note.Text = $"Không mở được thư mục: {ex.Message}";
+        }
+    }
     private void CancelSave(object sender, RoutedEventArgs e) => Model?.CancelSaveCommand.Execute(null);
 
     private void Fold(object sender, RoutedEventArgs e)
     {
         _folded = !_folded;
         Refresh();
-    }
-
-    private void OpenFolder(object sender, RoutedEventArgs e)
-    {
-        if (Shot is null) return;
-        try
-        {
-            Process.Start("explorer.exe", $"/select,\"{Shot.VideoPath}\"")?.Dispose();
-        }
-        catch (Win32Exception ex)
-        {
-            Note.Text = $"Không mở được thư mục: {ex.Message}";
-        }
     }
 }

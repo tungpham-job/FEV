@@ -57,18 +57,26 @@ public sealed partial class VideoEditViewModel
         set
         {
             if (_selectedNoteId == value) return;
-            _selectedNoteId = value is not null && Edit.AllNotes.Any(n => n.Id == value) ? value : null;
+            var next = value is not null && Edit.AllNotes.Any(n => n.Id == value) ? value : null;
+            if (_selectedNoteId == next) return;
+            _selectedNoteId = next;
             if (_selectedNoteId is not null) SelectedIndex = -1;
+            // Hình trên khung hình đi theo thanh đang chọn (trừ khi chính bộ vẽ vừa chọn)
+            if (!_pickingFromEditor) ShowSelectionOnFrame();
             Raise(nameof(SelectedNoteId));
             Raise(nameof(SelectedNote));
             Raise(nameof(NoteFromText));
             Raise(nameof(NoteToText));
-            Raise(nameof(DeleteLabel));
+            Raise(nameof(NoteFadeText));
+            Raise(nameof(DeleteTip));
             Requery();
         }
     }
 
-    public string DeleteLabel => SelectedNote is not null ? "Xoá chú thích" : "Xoá đoạn";
+    /// <summary>Chú thích của nút Xoá (tên nút luôn là "Xoá"): nói rõ đang xoá chú thích hay đoạn video.</summary>
+    public string DeleteTip => SelectedNote is not null
+        ? $"Xoá chú thích đang chọn ({SelectedNote.Label}) trên dòng thời gian"
+        : "Xoá đoạn video đang chọn (viền vàng) trên dòng thời gian";
 
     /// <summary>Ô "Từ" của chú thích đang chọn (m:ss hoặc m:ss.f); gõ giờ mới để đổi.</summary>
     public string NoteFromText
@@ -81,6 +89,32 @@ public sealed partial class VideoEditViewModel
     {
         get => SelectedNote is { } note ? Exact(note.End) : "";
         set { if (SelectedNote is { } note && ParseTime(value) is { } time) SetNoteRange(note.Id, note.Start, time); }
+    }
+
+    /// <summary>Các lựa chọn thời gian hiệu ứng, hiện kiểu "0,3 giây".</summary>
+    public static IReadOnlyList<string> FadeTexts { get; } = [.. VideoNote.FadeChoices.Select(FadeText)];
+
+    private static string FadeText(double seconds) => seconds.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + " giây";
+
+    /// <summary>Ô "Hiệu ứng" của chú thích đang chọn: thời gian hiện dần, mờ dần; đổi thì có Hoàn tác.</summary>
+    public string NoteFadeText
+    {
+        get => SelectedNote is { } selected && Edit.AllNotes.FirstOrDefault(n => n.Id == selected.Id) is { } note ? FadeText(note.FadeSeconds) : "";
+        set
+        {
+            var index = FadeTexts.ToList().IndexOf(value);
+            if (index >= 0 && SelectedNote is { } note) SetNoteFade(note.Id, VideoNote.FadeChoices[index]);
+        }
+    }
+
+    /// <summary>Đặt thời gian hiện dần, mờ dần của một chú thích.</summary>
+    public void SetNoteFade(string id, double seconds)
+    {
+        var notes = Edit.AllNotes.ToList();
+        var index = notes.FindIndex(n => n.Id == id);
+        if (index < 0 || Math.Abs(notes[index].FadeSeconds - seconds) < 0.001) return;
+        notes[index] = notes[index] with { FadeSeconds = seconds };
+        Change(Edit with { Notes = notes });
     }
 
     private void InitNotes()
@@ -120,7 +154,11 @@ public sealed partial class VideoEditViewModel
             frame.PropertyChanged += OnFrameChanged;
             _frame = frame;
             _frameTime = time;
-            FrameEditor.Open(frame, new ShotImage(image, width, height));
+            // Mở ảnh mới thì bộ vẽ chưa chọn gì: không coi đó là bỏ chọn, rồi chọn lại hình của chú thích đang chọn
+            _opening = true;
+            try { FrameEditor.Open(frame, new ShotImage(image, width, height)); }
+            finally { _opening = false; }
+            ShowSelectionOnFrame();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
@@ -230,6 +268,7 @@ public sealed partial class VideoEditViewModel
         Raise(nameof(SelectedNote));
         Raise(nameof(NoteFromText));
         Raise(nameof(NoteToText));
+        Raise(nameof(NoteFadeText));
         if (_selectedNoteId is not null && Edit.AllNotes.All(n => n.Id != _selectedNoteId)) SelectedNoteId = null;
         if (!_syncing && IsFrameOpen && (notesChanged || Position != _frameTime)) OpenFrame();
     }
@@ -286,12 +325,51 @@ public sealed partial class VideoEditViewModel
         if (image) Application.Current?.Dispatcher.BeginInvoke(OpenFrame);
     }
 
-    /// <summary>Chọn hình trên khung hình thì chọn thanh chú thích tương ứng.</summary>
+    private bool _pickingFromEditor;
+    private bool _opening;
+
+    /// <summary>
+    /// Chọn hình trên khung hình thì chọn thanh chú thích tương ứng; bỏ chọn hết trên khung hình
+    /// thì bỏ chọn thanh đang chọn nếu thanh đó có hình trên khung hình.
+    /// </summary>
     private void SyncSelectionFromEditor()
     {
-        if (_frame is not { } frame || FrameEditor.SelectedMarks is not [var mark]) return;
-        var index = Array.IndexOf(frame.State.Marks, mark);
-        if (index >= 0 && index < _frameNotes.Count) SelectedNoteId = _frameNotes[index].Id;
+        if (_opening || _frame is not { } frame) return;
+        string? id;
+        switch (FrameEditor.SelectedMarks)
+        {
+            case [var mark]:
+                var index = Array.IndexOf(frame.State.Marks, mark);
+                if (index < 0 || index >= _frameNotes.Count) return;
+                id = _frameNotes[index].Id;
+                break;
+            case []:
+                if (_selectedNoteId is null || _frameNotes.All(n => n.Id != _selectedNoteId)) return;
+                id = null;
+                break;
+            default:
+                return;
+        }
+        _pickingFromEditor = true;
+        try { SelectedNoteId = id; }
+        finally { _pickingFromEditor = false; }
+    }
+
+    /// <summary>Chọn đúng hình của chú thích đang chọn trên khung hình (nếu đang hiện), không thì bỏ chọn hình.</summary>
+    private void ShowSelectionOnFrame()
+    {
+        if (_frame is null) return;
+        var index = _selectedNoteId is null ? -1 : _frameNotes.FindIndex(n => n.Id == _selectedNoteId);
+        if (index >= 0) FrameEditor.PickOnly(index);
+        else FrameEditor.PickNone();
+    }
+
+    /// <summary>Bỏ chọn mọi thứ: hình trên khung hình, thanh chú thích, đoạn video (phím Esc).</summary>
+    public void PickNone()
+    {
+        SelectedIndex = -1;
+        SelectedNoteId = null;
+        FrameEditor.PickNone();
     }
 
     /// <summary>Thời gian của chú thích mới: 5 giây từ vạch đỏ, không vượt cuối video.</summary>

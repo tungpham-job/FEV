@@ -16,7 +16,7 @@ namespace Fev.BugReport.Video;
 public static class NoteOverlay
 {
     /// <summary>Lớp phủ đã vẽ sẵn (BGRA nhân sẵn độ trong, dòng trên cùng trước) cho một nhóm chú thích.</summary>
-    public sealed record Layer(byte[] Pixels, int Width, int Height, IReadOnlyList<Mark> PixelMasks, double Unit);
+    public sealed record Layer(byte[] Pixels, int Width, int Height, IReadOnlyList<(Mark Mark, double Opacity)> PixelMasks, double Unit);
 
     /// <summary>Đọc ảnh chèn; null khi không có hoặc không đọc được.</summary>
     public static BitmapSource? LoadImage(string path)
@@ -39,38 +39,52 @@ public static class NoteOverlay
         }
     }
 
-    /// <summary>Vẽ lớp phủ cho các chú thích đang hiện.</summary>
-    public static Layer Build(IReadOnlyList<VideoNote> notes, int width, int height, Func<string, BitmapSource?> imageOf)
+    /// <summary>Vẽ lớp phủ cho các chú thích đang hiện; có <paramref name="at"/> thì chú thích hiện dần, mờ dần theo thời điểm đó.</summary>
+    public static Layer Build(IReadOnlyList<VideoNote> notes, int width, int height, Func<string, BitmapSource?> imageOf, TimeSpan? at = null)
     {
         var unit = ShotPainter.UnitOf(width, height);
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
-            Draw(context, notes, width, height, imageOf);
+            Draw(context, notes, width, height, imageOf, at);
         var target = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         target.Render(visual);
         var pixels = new byte[width * height * 4];
         target.CopyPixels(pixels, width * 4, 0);
-        var masks = notes.Where(n => !n.IsImage && n.Mark is { Kind: MarkKind.Mask, IsPixel: true }).Select(n => n.Mark).ToList();
+        var masks = notes.Where(n => !n.IsImage && n.Mark is { Kind: MarkKind.Mask, IsPixel: true })
+            .Select(n => (n.Mark, at is { } time ? n.OpacityAt(time) : 1.0)).ToList();
         return new Layer(pixels, width, height, masks, unit);
     }
 
     /// <summary>Vẽ các chú thích (trừ vùng che dạng điểm ảnh) lên một DrawingContext theo toạ độ khung video.</summary>
-    public static void Draw(DrawingContext context, IReadOnlyList<VideoNote> notes, int width, int height, Func<string, BitmapSource?> imageOf)
+    public static void Draw(DrawingContext context, IReadOnlyList<VideoNote> notes, int width, int height, Func<string, BitmapSource?> imageOf, TimeSpan? at = null)
     {
         var unit = ShotPainter.UnitOf(width, height);
+        double OpacityOf(VideoNote note) => at is { } time ? note.OpacityAt(time) : 1;
         // Ảnh chèn nằm dưới các hình vẽ, để khung, chữ vẽ chồng lên vẫn thấy
         foreach (var note in notes.Where(n => n.IsImage))
-            if (imageOf(note.Image) is { } image) context.DrawImage(image, ShotPainter.BoundsOf(note.Mark, unit));
-        var marks = notes.Where(n => !n.IsImage && n.Mark is not { Kind: MarkKind.Mask, IsPixel: true }).Select(n => n.Mark).ToArray();
-        if (marks.Length == 0) return;
-        ShotPainter.Draw(context, new ShotImage(Transparent(1, 1), width, height), new ShotState(null, marks));
+        {
+            var opacity = OpacityOf(note);
+            if (opacity <= 0 || imageOf(note.Image) is not { } image) continue;
+            if (opacity < 1) context.PushOpacity(opacity);
+            context.DrawImage(image, ShotPainter.BoundsOf(note.Mark, unit));
+            if (opacity < 1) context.Pop();
+        }
+        var drawn = notes.Where(n => !n.IsImage && n.Mark is not { Kind: MarkKind.Mask, IsPixel: true }).ToArray();
+        if (drawn.Length == 0) return;
+        ShotPainter.Draw(context, new ShotImage(Transparent(1, 1), width, height), new ShotState(null, [.. drawn.Select(n => n.Mark)]),
+            at is null ? null : i => OpacityOf(drawn[i]));
     }
+
+    /// <summary>Khoá của nhóm chú thích tại một thời điểm: đổi khi nhóm đổi hoặc độ đậm đổi (bước 1/32), để chỉ vẽ lại lớp phủ khi cần.</summary>
+    public static string KeyAt(IReadOnlyList<VideoNote> notes, TimeSpan at) =>
+        string.Join("|", notes.Select(n => $"{n.Id}:{n.Mark.GetHashCode()}:{Math.Round(n.OpacityAt(at) * 32)}"));
 
     /// <summary>Phủ lớp đã vẽ lên khung hình: trước hết làm điểm ảnh các vùng che, rồi trộn lớp phủ theo độ trong.</summary>
     public static void Apply(Layer layer, byte[] frame)
     {
         int width = layer.Width, height = layer.Height;
-        foreach (var mask in layer.PixelMasks) Mosaic(frame, width, height, ShotPainter.BoundsOf(mask, layer.Unit), (int)Math.Max(4, 16 * layer.Unit));
+        foreach (var (mask, opacity) in layer.PixelMasks)
+            if (opacity > 0) Mosaic(frame, width, height, ShotPainter.BoundsOf(mask, layer.Unit), (int)Math.Max(4, 16 * layer.Unit), opacity);
         var source = layer.Pixels;
         for (var y = 0; y < height; y++)
         {
@@ -87,8 +101,8 @@ public static class NoteOverlay
         }
     }
 
-    /// <summary>Làm điểm ảnh một vùng (toạ độ tính từ trên xuống) của khung hình dòng dưới cùng trước.</summary>
-    private static void Mosaic(byte[] frame, int width, int height, Rect area, int block)
+    /// <summary>Làm điểm ảnh một vùng (toạ độ tính từ trên xuống) của khung hình dòng dưới cùng trước; độ đậm dưới 1 thì trộn với hình gốc.</summary>
+    private static void Mosaic(byte[] frame, int width, int height, Rect area, int block, double opacity = 1)
     {
         var left = Math.Clamp((int)Math.Floor(area.Left), 0, width);
         var right = Math.Clamp((int)Math.Ceiling(area.Right), 0, width);
@@ -117,7 +131,17 @@ public static class NoteOverlay
                     for (var x = bx; x < ex; x++)
                     {
                         var o = row + x * 4;
-                        frame[o] = mb; frame[o + 1] = mg; frame[o + 2] = mr;
+                        // Đang hiện dần, mờ dần: trộn ô vuông với hình gốc theo độ đậm
+                        if (opacity >= 1)
+                        {
+                            frame[o] = mb; frame[o + 1] = mg; frame[o + 2] = mr;
+                        }
+                        else
+                        {
+                            frame[o] = (byte)(frame[o] + (mb - frame[o]) * opacity);
+                            frame[o + 1] = (byte)(frame[o + 1] + (mg - frame[o + 1]) * opacity);
+                            frame[o + 2] = (byte)(frame[o + 2] + (mr - frame[o + 2]) * opacity);
+                        }
                     }
                 }
             }

@@ -23,17 +23,14 @@
                            HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource Show}}"/>
                 <TextBlock Text="Không mở được file ảnh này" HorizontalAlignment="Center" VerticalAlignment="Center"
                            Visibility="{Binding IsBroken, Converter={StaticResource Show}}"/>
-                <!-- Lưu và sao chép ảnh đã sửa, chỉ biểu tượng -->
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
-                            Visibility="{Binding Editor.HasImage, Converter={StaticResource Show}}">
-                    <Button Command="{Binding SaveImageCommand}" v:Glyph.Data="{StaticResource IconSave}" Width="36" Height="34" Padding="0" Margin="0"
-                            ToolTip="Lưu ảnh (JPG)" AutomationProperties.Name="Lưu ảnh"/>
-                    <Button Command="{Binding CopyImageCommand}" v:Glyph.Data="{StaticResource IconCopy}" Width="36" Height="34" Padding="0" Margin="6,0,0,0"
-                            ToolTip="Sao chép ảnh để dán vào chat, Word, Excel" AutomationProperties.Name="Sao chép ảnh"/>
-                </StackPanel>
+                <!-- Xem toàn màn hình (chỉ xem). Sao chép ảnh, Xuất ảnh nằm ở cuối hàng công cụ -->
+                <Button x:Name="FullScreenButton" Click="FullScreenImage" HorizontalAlignment="Right" VerticalAlignment="Top" Width="36" Height="34" Padding="0" Margin="0"
+                        v:Glyph.Data="{StaticResource IconScreen}" ToolTip="Xem toàn màn hình (chỉ xem, Esc để thoát)" AutomationProperties.Name="Xem toàn màn hình"
+                        Visibility="{Binding Editor.HasImage, Converter={StaticResource Show}}"/>
             </Grid>
         </Border>
-        <v:VideoPlayer Shot="{Binding Selected}" Model="{Binding Video}" Visibility="{Binding IsVideo, Converter={StaticResource Show}}"/>
+        <v:VideoPlayer x:Name="Player" Shot="{Binding Selected}" Model="{Binding Video}" Visibility="{Binding IsVideo, Converter={StaticResource Show}}"
+                       FullScreenRequested="FullScreenVideo"/>
 
         <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="8" Background="{StaticResource Ink}" CornerRadius="8" Padding="16,6,6,6"
                 Visibility="{Binding HasRemoved, Converter={StaticResource Show}}">

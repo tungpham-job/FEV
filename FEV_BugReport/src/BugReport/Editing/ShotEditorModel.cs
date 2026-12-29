@@ -471,6 +471,24 @@ public sealed class ShotEditorModel : ObservableObject
         Refresh();
     }
 
+    /// <summary>Bỏ chọn mọi hình (phím Esc, hoặc khi chọn sang đối tượng khác như đoạn video).</summary>
+    public void PickNone()
+    {
+        if (_picked.Length == 0) return;
+        _picked = [];
+        Refresh();
+    }
+
+    /// <summary>Chọn đúng một hình (chuyển sang công cụ Chọn để sửa được ngay).</summary>
+    public void PickOnly(int index)
+    {
+        if (_shot is null || index < 0 || index >= _shot.State.Marks.Length) return;
+        if (Tool != Tool.Pick) Tool = Tool.Pick;
+        if (_picked is [var only] && only == index) return;
+        _picked = [index];
+        Refresh();
+    }
+
     /// <summary>Chọn mọi hình cùng loại còn nhìn thấy trên ảnh; hình nằm hẳn ngoài phần đã cắt thì bỏ qua.</summary>
     public void PickKind(MarkKind kind)
     {

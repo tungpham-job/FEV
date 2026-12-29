@@ -19,6 +19,13 @@ public static class Glyph
     public static bool GetMenu(DependencyObject target) => (bool)target.GetValue(MenuProperty);
     public static void SetMenu(DependencyObject target, bool value) => target.SetValue(MenuProperty, value);
 
+    /// <summary>Chấm cam ở góc nút thanh công cụ (Lưu: còn thay đổi chưa lưu).</summary>
+    public static readonly DependencyProperty BadgeProperty =
+        DependencyProperty.RegisterAttached("Badge", typeof(bool), typeof(Glyph), new FrameworkPropertyMetadata(false));
+
+    public static bool GetBadge(DependencyObject target) => (bool)target.GetValue(BadgeProperty);
+    public static void SetBadge(DependencyObject target, bool value) => target.SetValue(BadgeProperty, value);
+
     /// <summary>Góc bo của nút nằm trong nhóm nút liền nhau (Lưới / Dải), để khớp với góc bo của khung ngoài.</summary>
     public static readonly DependencyProperty CornerProperty =
         DependencyProperty.RegisterAttached("Corner", typeof(CornerRadius), typeof(Glyph), new FrameworkPropertyMetadata(new CornerRadius(0)));

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup: Xem, Sửa, Xoá trên từng dòng báo cáo đã lưu</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:24px 28px 80px;font:14px/1.5 'Segoe UI','Yu Gothic UI',sans-serif;color:#20242B;background:#F7F8FA}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:19px;margin:30px 0 8px}h3{font-size:15px;margin:0 0 6px}p{margin:0 0 10px;max-width:1100px}
+.mut{color:#59626E}
+.b{height:40px;padding:0 13px;display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #C3C9D2;border-radius:8px;font:600 14px 'Segoe UI',sans-serif;color:#20242B;cursor:pointer;white-space:nowrap}
+.b:hover{background:#F0F2F5}.b.p{background:#1F4E8C;border-color:#1F4E8C;color:#fff}.b.p:hover{background:#183F73}
+.b.sm{height:30px;padding:0 9px;font-size:13px;gap:5px}.b.ic{width:30px;padding:0;justify-content:center}
+.b.d{color:#B3261E}.b.g{border-color:transparent;background:transparent}.b.g:hover{background:#E6E9ED}
+.b.xl{color:#1D6F42}
+.seg{display:inline-flex;border:1px solid #C3C9D2;border-radius:8px;overflow:hidden}.seg button{border:0;background:#fff;padding:8px 14px;font:600 14px 'Segoe UI';cursor:pointer}.seg button.on{background:#E3EBF6;color:#1F4E8C}
+.app{width:1300px;max-width:100%;min-height:720px;background:#EFF1F4;border:1px solid #C3C9D2;border-radius:10px;overflow:hidden;position:relative;margin-top:10px}
+.top{background:#fff;height:56px;display:flex;align-items:center;padding:0 16px;gap:20px;border-bottom:1px solid #DCE0E6}
+.tab{height:56px;border:0;background:none;border-bottom:3px solid transparent;font-size:15px;color:#59626E;display:flex;align-items:center;gap:8px;padding:3px 4px 0}
+.tab.on{color:#20242B;font-weight:700;border-color:#1F4E8C}.n{background:#E6E9ED;border-radius:11px;padding:0 7px;font-size:12px;font-weight:600;line-height:22px}
+.pane{background:#fff;border-radius:8px;margin:12px;padding:12px}
+.row{display:flex;align-items:center;gap:8px}.sp{flex:1}
+.in{height:38px;border:1px solid #8F98A4;border-radius:8px;padding:0 10px;font:14px 'Segoe UI';background:#fff}
+table.t{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px;border:1px solid #DCE0E6}
+table.t th,table.t td{text-align:left;padding:7px 9px;border-bottom:1px solid #DCE0E6;vertical-align:middle}
+table.t th{background:#F1F3F6;white-space:nowrap;font-weight:600}
+table.t tbody tr:hover td{background:#F5F7FA}table.t tr.sel td{background:#E9EFF8}
+.pr{font-size:12px;font-weight:700;border-radius:10px;padding:1px 9px;white-space:nowrap}.pr.Cao{background:#FCE8E6;color:#B3261E}.pr.TB{background:#FFF3C4;color:#7A5A00}.pr.Thap{background:#E3F1E8;color:#1B6B42}
+.items div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px}.code{font-size:11px;font-weight:700;border-radius:4px;padding:0 5px;margin-right:4px}.code.BUG{background:#FCE8E6;color:#B3261E}.code.SUG{background:#E3F1E8;color:#1B6B42}
+.acts{display:flex;gap:4px;white-space:nowrap}
+.hoverbar{visibility:hidden}tr:hover .hoverbar,tr.sel .hoverbar{visibility:visible}
+.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.removed{outline:2px dashed #C42B1C;outline-offset:2px;border-radius:8px;opacity:.55;position:relative}
+.removed::after{content:"bỏ";position:absolute;top:-10px;right:-8px;background:#C42B1C;color:#fff;font-size:11px;border-radius:8px;padding:0 6px}
+.box{background:#fff;border:1px solid #DCE0E6;border-radius:10px;padding:12px 16px;max-width:1300px;margin-top:10px}
+.box ol,.box ul{margin:4px 0 0;padding-left:22px}.box li{margin:3px 0}
+.veil{position:absolute;inset:0;background:rgba(32,36,43,.38);display:flex;align-items:center;justify-content:center;z-index:5}
+.win{width:1100px;max-width:96%;height:660px;background:#fff;border-radius:8px;box-shadow:0 14px 44px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}
+.wtitle{height:36px;display:flex;align-items:center;padding:0 0 0 12px;font-size:13px;border-bottom:1px solid #DCE0E6;gap:8px}
+.wtitle .x{margin-left:auto;width:46px;height:36px;border:0;background:none;font-size:16px;cursor:pointer}.wtitle .x:hover{background:#E81123;color:#fff}
+.whead{padding:12px 16px;border-bottom:1px solid #EEF0F3;display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.kv{min-width:110px}.kv b{display:block;font-size:12px;color:#59626E;font-weight:600}.kv span{font-size:14px}
+.wbody{flex:1;min-height:0;display:flex}
+.list{width:250px;border-right:1px solid #EEF0F3;padding:10px;overflow:auto}
+.it{display:flex;gap:8px;padding:8px;border-radius:8px;border:1px solid transparent;cursor:pointer;margin-bottom:4px}
+.it.on{background:#E9EFF8;border-color:#1F4E8C}.it .th{width:64px;height:40px;border-radius:4px;flex:none;background:linear-gradient(135deg,#6B7785,#C3C9D2)}
+.it .th.v{background:linear-gradient(135deg,#1F4E8C,#7FA6D8);position:relative}.it .th.v::after{content:"▶";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px}
+.detail{flex:1;min-width:0;padding:12px 16px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.stage{background:#DDE1E7;border-radius:8px;height:260px;display:flex;align-items:center;justify-content:center;position:relative;flex:none}
+.stage .shot{width:420px;height:236px;background:#fff;border-radius:2px;position:relative;overflow:hidden}
+.stage .shot i{position:absolute;left:14px;right:14px;height:8px;background:#E3E7EC;border-radius:4px}
+.stage .shot .mk{position:absolute;border:3px solid #C42B1C}
+.thumbs{display:flex;gap:6px}.thumbs span{width:70px;height:42px;border-radius:4px;background:linear-gradient(135deg,#6B7785,#C3C9D2);border:2px solid transparent;cursor:pointer}.thumbs span.on{border-color:#1F4E8C}
+.f{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.fl b{display:block;font-size:12px;color:#59626E;font-weight:600}.fl div{background:#F7F8FA;border:1px solid #EEF0F3;border-radius:6px;padding:6px 8px;min-height:34px;white-space:pre-line}
+.wfoot{padding:10px 16px;border-top:1px solid #EEF0F3;display:flex;gap:8px}
+.doc{flex:1;overflow:auto;background:#F1F3F6;padding:16px}
+.page{background:#fff;max-width:860px;margin:0 auto;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:20px 26px}
+.page h2{margin:0 0 4px;font-size:20px}.page .sec{border-top:1px solid #EEF0F3;padding-top:12px;margin-top:14px}
+.page .shot2{width:100%;height:220px;background:#DDE1E7;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#59626E;margin:8px 0}
+.ro{font-size:12px;background:#EDEFF2;color:#59626E;border-radius:9px;padding:1px 8px;font-weight:600}
+.vbar{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #DCE0E6;border-radius:8px;padding:6px 8px}
+.vbar .tr{flex:1;height:6px;background:#E6E9ED;border-radius:3px;position:relative}.vbar .tr b{position:absolute;left:0;top:0;bottom:0;width:32%;background:#1F4E8C;border-radius:3px}
+.choose{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+</style>
+</head>
+<body>
+<h1>Mockup: Xem, Sửa, Xoá trên từng dòng báo cáo đã lưu</h1>
+<p class="mut">Tab "Danh sách báo cáo đã lưu". Hai nút "Sửa báo cáo", "Xoá" ở góc trên bỏ đi; mỗi dòng có ba nút Xem, Sửa, Xoá. Bấm Xem mở cửa sổ chỉ xem. Phần 1 là cách đặt nút trên dòng, phần 2 là cửa sổ xem. Bấm thử được. Chưa sửa code.</p>
+
+<h2>1. Nút trên mỗi dòng</h2>
+<div class="choose seg" id="rowOpt">
+ <button data-o="A" class="on">A. Cột Thao tác cuối dòng, nút có chữ</button>
+ <button data-o="B">B. Cột đầu dòng, chỉ biểu tượng</button>
+ <button data-o="C">C. Chỉ hiện khi rê chuột / chọn dòng</button>
+</div>
+<p class="mut" id="rowNote"></p>
+
+<div class="app" id="app">
+ <div class="top"><span class="tab">Kho media <span class="n">2</span></span><span class="tab">Báo cáo đang sửa <span class="n">0</span></span><span class="tab on">Danh sách báo cáo đã lưu <span class="n">4</span></span><span class="sp"></span><button class="b">● Quay video</button><button class="b">Chụp màn hình</button></div>
+ <div class="pane">
+  <div class="row">
+   <input class="in" placeholder="Tìm" style="width:280px"><select class="in" style="width:150px"><option>Mọi mức ưu tiên</option></select><button class="b">↻ Làm mới</button>
+   <span class="mut" style="font-size:13px">Cập nhật lúc 10:46:19</span><span class="sp"></span>
+   <button class="b xl">▦ Xuất Excel</button>
+   <button class="b removed">✎ Sửa báo cáo</button><button class="b d removed">🗑 Xoá</button>
+  </div>
+  <table class="t" id="tbl"><thead></thead><tbody></tbody></table>
+ </div>
+ <div class="veil" id="veil" hidden></div>
+</div>
+
+<div class="box">
+ <b>Chung cho cả ba cách</b>
+ <ul>
+  <li><b>Xem</b>: mở cửa sổ chỉ xem (phần 2). Không tải báo cáo về, không đổi gì trên thư mục dùng chung.</li>
+  <li><b>Sửa</b>: như nút "Sửa báo cáo" bây giờ (mở ở tab Báo cáo đang sửa; đang có báo cáo dở thì hỏi như cũ).</li>
+  <li><b>Xoá</b>: như nút "Xoá" bây giờ (hỏi lại, chuyển vào thư mục Delete, có Hoàn tác).</li>
+  <li><b>Xuất Excel</b> vẫn ở góc trên, xuất báo cáo đang chọn.</li>
+  <li>Bấm nút trên một dòng thì dòng đó cũng được chọn. Không thêm phím tắt.</li>
+ </ul>
+</div>
+
+<h2>2. Cửa sổ Xem báo cáo</h2>
+<div class="choose seg" id="viewOpt">
+ <button data-v="X" class="on">X. Giống bố cục Báo cáo đang sửa, chỉ đọc</button>
+ <button data-v="Y">Y. Dạng trang tài liệu, cuộn đọc hết</button>
+</div>
+<p class="mut" id="viewNote"></p>
+<div class="row" style="margin-top:6px"><button class="b p" id="openView">Mở thử cửa sổ Xem (báo cáo dòng 1)</button></div>
+
+<div class="box">
+ <b>Chung cho cả hai cách</b>
+ <ul>
+  <li>Mọi ô chỉ để đọc, không có công cụ vẽ, không có nút Lưu. Ảnh hiện kèm các hình đã vẽ (khung, chữ, số, vùng che).</li>
+  <li>Video: chỉ có Phát / Tạm dừng và thanh thời gian. Không có dòng thời gian sửa.</li>
+  <li>Đáy cửa sổ có <b>Sửa báo cáo</b> (đóng cửa sổ, mở ở tab Báo cáo đang sửa), <b>Xuất Excel</b>, <b>Đóng</b>.</li>
+  <li>Mở được nhiều cửa sổ Xem cùng lúc để so sánh báo cáo. Cửa sổ đọc thẳng từ thư mục dùng chung; máy khác lưu đè thì bấm Làm mới trong cửa sổ để đọc lại.</li>
+ </ul>
+</div>
+
+<script>
+const data=[
+ {t:'Màn hình nhập đơn bị lệch',p:'Cao',tool:'Quản lý đơn hàng',code:'QL-01',items:[['BUG','Tổng tiền không cộng phí ship'],['BUG','Nút Lưu bị che ở màn hình nhỏ'],['SUG','Thêm ô tìm theo mã khách']],dep:'開発',who:'Tùng',at:'29/12/2026 10:46:19'},
+ {t:'Báo cáo tồn kho',p:'TB',tool:'Kho',code:'KH-02',items:[['SUG','Xuất Excel theo tháng']],dep:'倉庫',who:'Lan',at:'28/12/2026 16:27:05'},
+ {t:'Đăng nhập chậm',p:'Thap',tool:'Cổng nội bộ',code:'',items:[['BUG','Mất 8 giây sau khi bấm Đăng nhập']],dep:'総務',who:'Minh',at:'28/12/2026 09:12:44'},
+ {t:'In phiếu giao hàng',p:'TB',tool:'Quản lý đơn hàng',code:'QL-01',items:[['BUG','Mã vạch in mờ'],['SUG','Thêm logo công ty']],dep:'営業',who:'Hoa',at:'27/12/2026 14:03:10'}];
+const prName={Cao:'Cao',TB:'Trung bình',Thap:'Thấp'};
+const ic={eye:'<svg class="i" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+ edit:'<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+ bin:'<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'};
+let rowOpt='A',viewOpt='X',sel=0;
+function acts(o,i){
+ if(o==='A')return `<div class="acts"><button class="b sm" data-a="v" data-i="${i}">${ic.eye}Xem</button><button class="b sm" data-a="e" data-i="${i}">${ic.edit}Sửa</button><button class="b sm d" data-a="d" data-i="${i}">${ic.bin}Xoá</button></div>`;
+ if(o==='B')return `<div class="acts"><button class="b sm ic g" title="Xem" data-a="v" data-i="${i}">${ic.eye}</button><button class="b sm ic g" title="Sửa" data-a="e" data-i="${i}">${ic.edit}</button><button class="b sm ic g d" title="Xoá" data-a="d" data-i="${i}">${ic.bin}</button></div>`;
+ return `<div class="acts hoverbar"><button class="b sm" data-a="v" data-i="${i}">${ic.eye}Xem</button><button class="b sm" data-a="e" data-i="${i}">${ic.edit}Sửa</button><button class="b sm d" data-a="d" data-i="${i}">${ic.bin}Xoá</button></div>`;
+}
+const notes={A:'Luôn thấy đủ ba nút có chữ, dễ hiểu nhất. Cột cuối rộng khoảng 210 px nên cột Nội dung hẹp lại một chút.',
+ B:'Gọn nhất (khoảng 100 px), nằm đầu dòng nên luôn thấy dù bảng cuộn ngang. Tên nút hiện khi rê chuột.',
+ C:'Bảng gọn như bây giờ; nút có chữ chỉ hiện ở dòng đang rê chuột hoặc đang chọn. Người mới có thể không biết có nút.'};
+function render(){
+ const head=['Tiêu đề báo cáo','Ưu tiên','Tên công cụ','Mã công cụ','Nội dung','Bộ phận','Người đề xuất','Ngày giờ gửi'];
+ const th=(rowOpt==='B'?['']:[]).concat(head).concat(rowOpt==='B'?[]:['Thao tác']);
+ document.querySelector('#tbl thead').innerHTML='<tr>'+th.map(h=>`<th>${h}</th>`).join('')+'</tr>';
+ document.querySelector('#tbl tbody').innerHTML=data.map((r,i)=>{
+  const cells=[`<b>${r.t}</b>`,`<span class="pr ${r.p}">${prName[r.p]}</span>`,r.tool,r.code,`<div class="items">${r.items.map(x=>`<div><span class="code ${x[0]}">${x[0]}</span>${x[1]}</div>`).join('')}</div>`,r.dep,r.who,r.at];
+  const all=(rowOpt==='B'?[acts('B',i)]:[]).concat(cells).concat(rowOpt==='B'?[]:[acts(rowOpt,i)]);
+  return `<tr class="${i===sel?'sel':''}" data-i="${i}">`+all.map(c=>`<td>${c}</td>`).join('')+'</tr>';}).join('');
+ document.getElementById('rowNote').textContent=notes[rowOpt];
+ document.getElementById('viewNote').textContent=viewOpt==='X'
+  ?'Quen thuộc vì giống tab Báo cáo đang sửa: danh sách mục bên trái, ảnh hoặc video lớn và các ô nội dung bên phải. Hợp khi xem từng mục kỹ.'
+  :'Đọc liền một mạch từ trên xuống: thông tin báo cáo, rồi lần lượt từng mục kèm ảnh, giống bản in hay file Excel. Hợp khi cần đọc nhanh cả báo cáo.';
+}
+document.getElementById('rowOpt').onclick=e=>{const b=e.target.closest('button');if(!b)return;rowOpt=b.dataset.o;[...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===b));render();};
+document.getElementById('viewOpt').onclick=e=>{const b=e.target.closest('button');if(!b)return;viewOpt=b.dataset.v;[...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===b));render();};
+document.getElementById('tbl').onclick=e=>{const b=e.target.closest('button');const tr=e.target.closest('tr[data-i]');if(tr){sel=+tr.dataset.i;}
+ if(b){const i=+b.dataset.i;sel=i;if(b.dataset.a==='v'){render();openView(i);return;}if(b.dataset.a==='e')alert('Mở báo cáo "'+data[i].t+'" ở tab Báo cáo đang sửa (như nút Sửa báo cáo bây giờ)');if(b.dataset.a==='d')alert('Hỏi lại rồi chuyển "'+data[i].t+'" vào thư mục Delete (như nút Xoá bây giờ)');}
+ render();};
+document.getElementById('openView').onclick=()=>{document.getElementById('app').scrollIntoView({behavior:'smooth'});openView(0);};
+function openView(i){
+ const r=data[i],v=document.getElementById('veil');
+ const head=`<div class="wtitle">👁 Xem báo cáo · ${r.t} <span class="ro">Chỉ xem</span><button class="x" id="cx">✕</button></div>
+  <div class="whead"><div class="kv" style="min-width:240px"><b>Tiêu đề báo cáo</b><span style="font-weight:700;font-size:16px">${r.t}</span></div><div class="kv"><b>Ưu tiên</b><span class="pr ${r.p}">${prName[r.p]}</span></div><div class="kv"><b>Tên công cụ</b><span>${r.tool}</span></div><div class="kv"><b>Mã công cụ</b><span>${r.code||'—'}</span></div><div class="kv"><b>Bộ phận</b><span>${r.dep}</span></div><div class="kv"><b>Người đề xuất</b><span>${r.who}</span></div><div class="kv"><b>Ngày giờ gửi</b><span>${r.at}</span></div></div>`;
+ const foot=`<div class="wfoot"><button class="b">↻ Làm mới</button><span class="sp"></span><button class="b xl">▦ Xuất Excel</button><button class="b">✎ Sửa báo cáo</button><button class="b p" id="cx2">Đóng</button></div>`;
+ let body;
+ if(viewOpt==='X'){
+  body=`<div class="wbody"><div class="list">${r.items.map((x,k)=>`<div class="it ${k===0?'on':''}" data-k="${k}"><div class="th ${k===1?'v':''}"></div><div><span class="code ${x[0]}">${x[0]}-00${k+1}</span><div style="font-size:12px">${x[1]}</div></div></div>`).join('')}</div>
+   <div class="detail" id="det"></div></div>`;
+ } else {
+  body=`<div class="doc"><div class="page"><h2>${r.t}</h2><div class="mut">${r.tool}${r.code?' · '+r.code:''} · ${r.dep} · ${r.who} · ${r.at}</div>
+   ${r.items.map((x,k)=>`<div class="sec"><h3><span class="code ${x[0]}">${x[0]}-00${k+1}</span> ${x[1]} <span class="mut" style="font-weight:400;font-size:13px">· ${x[0]==='BUG'?'Báo lỗi':'Cải tiến'} · Mới · Trung bình</span></h3>
+    <div class="shot2">${k===1?'▶ Video 0:12 (bấm để phát)':'Ảnh kèm các hình đã vẽ'}</div>
+    <div class="f"><div class="fl"><b>Bước tái hiện</b><div>1. Mở màn hình nhập đơn\n2. Thêm 2 sản phẩm</div></div><div class="fl"><b>Kết quả thực tế</b><div>Tổng tiền thiếu phí ship</div></div><div class="fl"><b>Kết quả mong đợi</b><div>Tổng tiền gồm phí ship</div></div></div></div>`).join('')}
+  </div></div>`;
+ }
+ v.innerHTML=`<div class="win">${head}${body}${foot}</div>`;
+ v.hidden=false;
+ const close=()=>v.hidden=true;document.getElementById('cx').onclick=close;document.getElementById('cx2').onclick=close;
+ if(viewOpt==='X'){
+  const det=document.getElementById('det');
+  const show=k=>{const x=r.items[k],video=k===1;
+   det.innerHTML=`<div class="row"><b style="font-size:16px">${x[0]}-00${k+1} · ${x[1]}</b><span class="sp"></span><span class="mut" style="font-size:13px">${x[0]==='BUG'?'Báo lỗi':'Cải tiến'} · Mới · Trung bình</span></div>
+    <div class="stage"><div class="shot"><i style="top:16px;width:40%"></i><i style="top:40px"></i><i style="top:64px;right:40%"></i><i style="top:150px"></i><div class="mk" style="left:200px;top:120px;width:150px;height:50px"></div>${video?'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:40px;color:#1F4E8C">▶</div>':''}</div></div>
+    ${video?'<div class="vbar"><button class="b sm">▶ Phát</button><div class="tr"><b></b></div><span class="mut" style="font-size:12px">0:04 / 0:12</span></div>':'<div class="thumbs"><span class="on"></span><span></span></div>'}
+    <div class="f"><div class="fl"><b>Bước tái hiện</b><div>1. Mở màn hình nhập đơn\n2. Thêm 2 sản phẩm</div></div><div class="fl"><b>Kết quả thực tế</b><div>Tổng tiền thiếu phí ship</div></div><div class="fl"><b>Kết quả mong đợi</b><div>Tổng tiền gồm phí ship</div></div></div>`;
+   v.querySelectorAll('.it').forEach(e=>e.classList.toggle('on',+e.dataset.k===k));};
+  v.querySelectorAll('.it').forEach(e=>e.onclick=()=>show(+e.dataset.k));show(0);
+ }
+}
+render();
+</script>
+</body>
+</html>

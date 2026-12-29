@@ -6,6 +6,21 @@ namespace Fev.PdfUtility.Models;
 /// <summary>Đọc danh sách số trang người dùng gõ, vd: "1-3, 6".</summary>
 public static class PageNumbers
 {
+    /// <summary>Danh sách số trang viết gọn: 1, 2, 3, 6 → "1-3, 6".</summary>
+    public static string Format(IEnumerable<int> pages)
+    {
+        var list = pages.Distinct().Order().ToList();
+        var parts = new List<string>();
+        for (var i = 0; i < list.Count; i++)
+        {
+            var end = i;
+            while (end + 1 < list.Count && list[end + 1] == list[end] + 1) end++;
+            parts.Add(end == i ? $"{list[i]}" : $"{list[i]}-{list[end]}");
+            i = end;
+        }
+        return string.Join(", ", parts);
+    }
+
     /// <summary>
     /// Các số trang (từ 1, tăng dần, không trùng), hoặc null khi gõ sai hoặc có số ngoài 1–<paramref name="count"/>.
     /// Nhận cả chữ số, dấu phẩy và gạch nối toàn góc của bộ gõ tiếng Nhật.

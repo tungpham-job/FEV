@@ -1,0 +1,58 @@
+<Window x:Class="Fev.BugReport.Views.FullScreenWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:Fev.BugReport.Views"
+        xmlns:e="clr-namespace:Fev.BugReport.Editing"
+        Title="Xem toàn màn hình" WindowStyle="None" ResizeMode="NoResize" WindowState="Maximized" ShowInTaskbar="False"
+        Background="#0E1116" Foreground="White" FontFamily="Segoe UI, Yu Gothic UI" FontSize="14"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <Window.Resources>
+        <!-- Nút trên nền tối -->
+        <Style x:Key="Dark" TargetType="Button">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Box" Background="#1AFFFFFF" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Background" Value="#33FFFFFF"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="Opacity" Value="0.25"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <DockPanel>
+        <!-- Tên, vị trí, Thoát -->
+        <Border DockPanel.Dock="Top" Background="#0FFFFFFF" Padding="14,8">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Dark}" Padding="12,6" Click="Exit" AutomationProperties.Name="Thoát"
+                        ToolTip="Thoát chế độ toàn màn hình">
+                    <TextBlock Text="✕  Thoát (Esc)" FontWeight="SemiBold"/>
+                </Button>
+                <TextBlock x:Name="NameText" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock x:Name="PositionText" Foreground="#AEB6C1" FontSize="13" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                <TextBlock x:Name="ContextText" Foreground="#AEB6C1" FontSize="13" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+        <Grid Margin="0,8,0,8">
+            <!-- Ảnh kèm các hình đã vẽ -->
+            <e:ShotPicture x:Name="Picture" Margin="76,8"/>
+            <!-- Video chỉ xem: Phát, Tạm dừng, thanh thời gian; chú thích phủ lên như video lưu ra -->
+            <v:VideoPlayer x:Name="Player" ViewOnly="True" ShowsNote="False" Margin="76,0" Visibility="Collapsed"/>
+            <Button x:Name="PrevButton" Style="{StaticResource Dark}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0,0,0" Width="48" Height="72"
+                    Click="Prev" ToolTip="Ảnh, video trước" AutomationProperties.Name="Ảnh, video trước">
+                <TextBlock Text="‹" FontSize="30" Margin="0,-6,0,0"/>
+            </Button>
+            <Button x:Name="NextButton" Style="{StaticResource Dark}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0" Width="48" Height="72"
+                    Click="Next" ToolTip="Ảnh, video sau" AutomationProperties.Name="Ảnh, video sau">
+                <TextBlock Text="›" FontSize="30" Margin="0,-6,0,0"/>
+            </Button>
+        </Grid>
+    </DockPanel>
+</Window>

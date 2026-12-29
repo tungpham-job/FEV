@@ -23,7 +23,8 @@ public static class ShotPainter
         return state.Crop?.Intersect(whole) is { IsEmpty: false } crop ? crop : whole;
     }
 
-    public static void Draw(DrawingContext target, ShotImage image, ShotState state)
+    /// <param name="opacityOf">Độ đậm của hình thứ i (hiện dần, mờ dần trong video); bỏ trống là đậm hẳn.</param>
+    public static void Draw(DrawingContext target, ShotImage image, ShotState state, Func<int, double>? opacityOf = null)
     {
         target.DrawImage(image.Bitmap, new Rect(0, 0, image.Width, image.Height));
         var unit = UnitOf(image.Width, image.Height);
@@ -31,17 +32,33 @@ public static class ShotPainter
         // và vùng pixel nằm dưới vùng tô màu, vì pixel lấy từ ảnh gốc nên không được đè lên chỗ đã tô kín
         var marks = state.Marks;
         var labels = NumberLabels(marks, state.NumberStart);
+        double OpacityOf(int i) => opacityOf is null ? 1 : Math.Clamp(opacityOf(i), 0, 1);
         if (!state.Layered)
         {
-            foreach (var mark in marks)
-                if (mark is { Kind: MarkKind.Mask, IsPixel: true }) PixelMosaic.Draw(target, image, BoundsOf(mark, unit), 16 * unit);
-            foreach (var mark in marks)
-                if (mark is { Kind: MarkKind.Mask, IsPixel: false }) target.DrawRectangle(Fill(MarkColor.Of(mark)), null, BoundsOf(mark, unit));
+            for (var i = 0; i < marks.Length; i++)
+                if (marks[i] is { Kind: MarkKind.Mask, IsPixel: true } && OpacityOf(i) is > 0 and var shade)
+                {
+                    if (shade < 1) target.PushOpacity(shade);
+                    PixelMosaic.Draw(target, image, BoundsOf(marks[i], unit), 16 * unit);
+                    if (shade < 1) target.Pop();
+                }
+            for (var i = 0; i < marks.Length; i++)
+                if (marks[i] is { Kind: MarkKind.Mask, IsPixel: false } && OpacityOf(i) is > 0 and var shade)
+                {
+                    if (shade < 1) target.PushOpacity(shade);
+                    target.DrawRectangle(Fill(MarkColor.Of(marks[i])), null, BoundsOf(marks[i], unit));
+                    if (shade < 1) target.Pop();
+                }
         }
 
         for (var i = 0; i < marks.Length; i++)
         {
             var mark = marks[i];
+            // Vùng che (không chia lớp) đã vẽ ở trên, kèm độ đậm
+            var opacity = mark.Kind == MarkKind.Mask && !state.Layered ? 1 : OpacityOf(i);
+            if (opacity <= 0) continue;
+            // Mờ cả hình một lượt (viền chữ và chữ cùng mờ), không mờ từng nét chồng lên nhau
+            if (opacity < 1) target.PushOpacity(opacity);
             switch (mark.Kind)
             {
                 case MarkKind.Mask when state.Layered && mark.IsPixel:
@@ -88,6 +105,7 @@ public static class ShotPainter
                     target.DrawText(label, new Point(center.X - label.Width / 2, center.Y - label.Height / 2));
                     break;
             }
+            if (opacity < 1) target.Pop();
         }
     }
 

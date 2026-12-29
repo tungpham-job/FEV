@@ -14,6 +14,7 @@ public sealed class ReportInfo : ObservableObject
     private string _department = "";
     private string _proposer = "";
     private string _sourceId = "";
+    private ReportSource? _source;
 
     public string Title { get => _title; set => Set(ref _title, value ?? ""); }
     public string ToolName { get => _toolName; set => Set(ref _toolName, value ?? ""); }
@@ -21,4 +22,7 @@ public sealed class ReportInfo : ObservableObject
     public string Department { get => _department; set => Set(ref _department, value ?? ""); }
     public string Proposer { get => _proposer; set => Set(ref _proposer, value ?? ""); }
     public string SourceId { get => _sourceId; set => Set(ref _sourceId, value ?? ""); }
+
+    /// <summary>Báo cáo lúc tải về để sửa, để nhật ký ghi được đã đổi gì; null với báo cáo mới hoặc tải về từ bản cũ.</summary>
+    public ReportSource? Source { get => _source; set => Set(ref _source, value); }
 }

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mockup – Nhật ký Lưu / Sửa / Xoá báo cáo</title>
+<style>
+  body { font-family: "Segoe UI", sans-serif; background:#f3f4f6; color:#1f2937; margin:0; padding:24px 32px 60px; font-size:14px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:17px; margin:34px 0 8px; }
+  p.sub { color:#6b7280; margin:0 0 18px; }
+  .card { background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:16px 18px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { border:1px solid #d1d5db; padding:5px 8px; text-align:left; vertical-align:top; }
+  th { background:#e8f0e8; font-weight:600; white-space:nowrap; }
+  td.mono { font-family: Consolas, monospace; font-size:12px; white-space:nowrap; }
+  .new { background:#fff7d6; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:10px; font-size:12px; font-weight:600; }
+  .t-old { background:#f3f4f6; color:#6b7280; text-decoration:line-through; }
+  .t-new { background:#dcfce7; color:#166534; }
+  .err { color:#b91c1c; }
+  .note { color:#6b7280; font-size:12.5px; margin-top:8px; }
+  .legend span { display:inline-block; width:14px; height:14px; vertical-align:-2px; background:#fff7d6; border:1px solid #d1d5db; margin-right:4px; }
+  ol li { margin:4px 0; }
+  /* cửa sổ */
+  .win { width:980px; background:#fff; border:1px solid #9ca3af; border-radius:6px; box-shadow:0 8px 24px rgba(0,0,0,.12); overflow:hidden; }
+  .win-title { background:#f9fafb; border-bottom:1px solid #e5e7eb; padding:8px 12px; font-weight:600; display:flex; justify-content:space-between; }
+  .win-body { padding:12px; }
+  .bar { display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
+  .bar input, .bar select { border:1px solid #d1d5db; border-radius:4px; padding:5px 8px; font:inherit; }
+  .btn { border:1px solid #d1d5db; background:#fff; border-radius:4px; padding:5px 12px; font:inherit; cursor:default; }
+  .btn.pri { background:#2e7d32; border-color:#2e7d32; color:#fff; }
+  .foot { display:flex; justify-content:space-between; align-items:center; margin-top:10px; color:#6b7280; font-size:12.5px; }
+  .opt { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .opt .card h3 { margin:0 0 6px; font-size:15px; }
+</style>
+</head>
+<body>
+
+<h1>Nhật ký Lưu / Sửa / Xoá báo cáo</h1>
+<p class="sub">Vẫn ghi vào <b>E:\_社内作業\_BugReport\Log\&lt;tên máy&gt;.csv</b>, mỗi máy một file, mở được bằng Excel. Dòng/cột tô vàng là phần đổi mới.</p>
+
+<h2>1. Tên thao tác</h2>
+<div class="card">
+<table>
+  <tr><th>Người dùng làm</th><th>Hiện nay</th><th>Đề xuất</th></tr>
+  <tr><td>Lưu báo cáo mới</td><td>Lưu mới</td><td><span class="tag t-new">Lưu mới</span></td></tr>
+  <tr><td>Bấm <b>Sửa</b> ở tab 3 / cửa sổ Xem (tải về máy)</td><td><span class="tag t-old">Tải về</span></td><td><span class="tag t-new">Mở để sửa</span></td></tr>
+  <tr><td>Sửa xong, lưu đè lên báo cáo cũ</td><td><span class="tag t-old">Lưu đè</span></td><td><span class="tag t-new">Lưu sửa</span></td></tr>
+  <tr><td>Sửa xong, chọn lưu thành báo cáo mới</td><td><span class="tag t-old">Lưu mới</span></td><td><span class="tag t-new">Lưu thành báo cáo mới</span></td></tr>
+  <tr><td>Xoá (chuyển vào thư mục Delete)</td><td>Xoá</td><td><span class="tag t-new">Xoá</span></td></tr>
+  <tr><td>Bấm Hoàn tác sau khi xoá</td><td>Hoàn tác xoá</td><td><span class="tag t-new">Hoàn tác xoá</span></td></tr>
+</table>
+</div>
+
+<h2>2. Mẫu file CSV – thêm cột "Chi tiết"</h2>
+<div class="card">
+<table>
+  <tr>
+    <th>Thời gian</th><th>Máy</th><th>Người dùng</th><th>Thao tác</th><th>Mã báo cáo</th><th>Tiêu đề</th><th>Số mục</th><th>Kết quả</th><th class="new">Chi tiết</th>
+  </tr>
+  <tr><td class="mono">2026-12-29 10:49:53</td><td>F00328</td><td>WKSTN596</td><td>Lưu mới</td><td class="mono">20261229_104953_F00328</td><td>Lỗi lưu file DXF</td><td>3</td><td>Thành công</td>
+      <td class="new">BUG 2, SUG 1</td></tr>
+  <tr><td class="mono">2026-12-29 13:02:10</td><td>F00412</td><td>WKSTN601</td><td>Mở để sửa</td><td class="mono">20261229_104953_F00328</td><td>Lỗi lưu file DXF</td><td>3</td><td>Thành công</td>
+      <td class="new"></td></tr>
+  <tr><td class="mono">2026-12-29 13:20:44</td><td>F00412</td><td>WKSTN601</td><td>Lưu sửa</td><td class="mono">20261229_104953_F00328</td><td>Lỗi lưu file DXF (bản 2)</td><td>3</td><td>Thành công</td>
+      <td class="new">Tiêu đề: "Lỗi lưu file DXF" → "Lỗi lưu file DXF (bản 2)"; thêm 1 mục (BUG-004); bớt 1 mục (SUG-003); sửa 1 mục (BUG-001)</td></tr>
+  <tr><td class="mono">2026-12-29 14:05:01</td><td>F00412</td><td>WKSTN601</td><td>Lưu thành báo cáo mới</td><td class="mono">20261229_140501_F00412</td><td>Lỗi in PDF</td><td>2</td><td>Thành công</td>
+      <td class="new">Sửa từ báo cáo 20261229_104953_F00328</td></tr>
+  <tr><td class="mono">2026-12-29 15:11:37</td><td>F00328</td><td>WKSTN596</td><td>Xoá</td><td class="mono">20261229_140501_F00412</td><td>Lỗi in PDF</td><td>2</td><td>Thành công</td>
+      <td class="new">Chuyển vào Delete\20261229_140501_F00412</td></tr>
+  <tr><td class="mono">2026-12-29 15:11:42</td><td>F00328</td><td>WKSTN596</td><td>Hoàn tác xoá</td><td class="mono">20261229_140501_F00412</td><td>Lỗi in PDF</td><td>2</td><td>Thành công</td>
+      <td class="new">Chuyển về lại Reports</td></tr>
+</table>
+<p class="note">"Sửa 1 mục" = mục có tiêu đề, nội dung, ảnh/video hoặc thứ tự khác so với bản đã mở để sửa. Chỉ ghi mã mục, không chép nội dung vào log.</p>
+<p class="note">File CSV cũ (8 cột) vẫn đọc được: dòng mới có thêm cột thứ 9, dòng tiêu đề của file cũ giữ nguyên. Excel tự hiện cột thứ 9 cho các dòng mới.</p>
+</div>
+
+<h2>3. Ghi cả khi bị lỗi</h2>
+<div class="card">
+<table>
+  <tr><th>Thời gian</th><th>Thao tác</th><th>Mã báo cáo</th><th>Tiêu đề</th><th>Kết quả</th><th>Chi tiết</th><th>Hiện nay</th></tr>
+  <tr class="new"><td class="mono">2026-12-29 16:00:12</td><td>Lưu mới</td><td class="mono">(chưa cấp mã)</td><td>Lỗi lưu file DXF</td><td class="err">Lỗi: Không vào được thư mục dùng chung</td><td>BUG 2, SUG 1</td><td>Mã báo cáo để trống</td></tr>
+  <tr class="new"><td class="mono">2026-12-29 16:03:40</td><td>Hoàn tác xoá</td><td class="mono">20261229_140501_F00412</td><td>Lỗi in PDF</td><td class="err">Lỗi: Thư mục đã có báo cáo cùng mã</td><td></td><td>Không ghi dòng nào</td></tr>
+</table>
+<p class="note">Lưu sửa / Mở để sửa / Xoá bị lỗi: đã ghi từ trước, giữ nguyên.</p>
+</div>
+
+<h2>4. Xem Log – chọn phương án</h2>
+<div class="opt">
+  <div class="card">
+    <h3>A. Giữ như hiện nay</h3>
+    Nút <b>Xem Log</b> mở thư mục Log ra Explorer. Người dùng tự mở file CSV của từng máy bằng Excel.
+  </div>
+  <div class="card">
+    <h3>B. Cửa sổ Xem Log trong tool</h3>
+    Nút <b>Xem Log</b> mở cửa sổ gộp log của tất cả các máy, mới nhất ở trên, lọc được. Chỉ đọc, không ghi gì vào thư mục Log. Có nút "Mở thư mục" để vẫn vào được Explorer.
+  </div>
+</div>
+
+<p style="margin:16px 0 8px;"><b>Phương án B:</b></p>
+<div class="win">
+  <div class="win-title"><span>Nhật ký báo cáo</span><span>✕</span></div>
+  <div class="win-body">
+    <div class="bar">
+      <input placeholder="Tìm mã, tiêu đề, người dùng…" style="width:260px">
+      <select><option>Tất cả thao tác</option><option>Lưu mới</option><option>Mở để sửa</option><option>Lưu sửa</option><option>Lưu thành báo cáo mới</option><option>Xoá</option><option>Hoàn tác xoá</option></select>
+      <select><option>Tất cả máy</option><option>F00328</option><option>F00412</option></select>
+      <label><input type="checkbox"> Chỉ dòng lỗi</label>
+      <span style="flex:1"></span>
+      <button class="btn">Làm mới</button>
+    </div>
+    <table>
+      <tr><th>Thời gian ▼</th><th>Máy</th><th>Người dùng</th><th>Thao tác</th><th>Tiêu đề</th><th>Số mục</th><th>Kết quả</th><th>Chi tiết</th></tr>
+      <tr><td class="mono">2026-12-29 16:03:40</td><td>F00328</td><td>WKSTN596</td><td>Hoàn tác xoá</td><td>Lỗi in PDF</td><td>2</td><td class="err">Lỗi: Thư mục đã có…</td><td></td></tr>
+      <tr><td class="mono">2026-12-29 15:11:42</td><td>F00328</td><td>WKSTN596</td><td>Hoàn tác xoá</td><td>Lỗi in PDF</td><td>2</td><td>Thành công</td><td>Chuyển về lại Reports</td></tr>
+      <tr><td class="mono">2026-12-29 15:11:37</td><td>F00328</td><td>WKSTN596</td><td>Xoá</td><td>Lỗi in PDF</td><td>2</td><td>Thành công</td><td>Chuyển vào Delete\…</td></tr>
+      <tr><td class="mono">2026-12-29 14:05:01</td><td>F00412</td><td>WKSTN601</td><td>Lưu thành báo cáo mới</td><td>Lỗi in PDF</td><td>2</td><td>Thành công</td><td>Sửa từ báo cáo 2026…F00328</td></tr>
+      <tr><td class="mono">2026-12-29 13:20:44</td><td>F00412</td><td>WKSTN601</td><td>Lưu sửa</td><td>Lỗi lưu file DXF (bản 2)</td><td>3</td><td>Thành công</td><td>Tiêu đề: … ; thêm 1 mục…</td></tr>
+      <tr><td class="mono">2026-12-29 13:02:10</td><td>F00412</td><td>WKSTN601</td><td>Mở để sửa</td><td>Lỗi lưu file DXF</td><td>3</td><td>Thành công</td><td></td></tr>
+      <tr><td class="mono">2026-12-29 10:49:53</td><td>F00328</td><td>WKSTN596</td><td>Lưu mới</td><td>Lỗi lưu file DXF</td><td>3</td><td>Thành công</td><td>BUG 2, SUG 1</td></tr>
+    </table>
+    <div class="foot"><span>7 dòng · 2 máy</span><span><button class="btn">Mở thư mục</button> <button class="btn pri">Đóng</button></span></div>
+  </div>
+</div>
+
+</body>
+</html>
