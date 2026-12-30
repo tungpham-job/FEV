@@ -114,7 +114,7 @@
                 <ColumnDefinition x:Name="PreviewColumn" Width="0"/>
             </Grid.ColumnDefinitions>
 
-            <v:PageListBox x:Name="List" ItemsSource="{Binding Pages}" Background="Transparent" BorderThickness="0"
+            <v:PageListBox x:Name="List" PreviewMouseWheel="OnListWheel" ItemsSource="{Binding Pages}" Background="Transparent" BorderThickness="0"
                            ItemsPanel="{StaticResource GridPanel}" ItemContainerStyle="{StaticResource PageTile}"
                            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                            SelectionChanged="OnSelectionChanged" KeyDown="OnListKey" MouseDoubleClick="OnListDoubleClick">
@@ -199,7 +199,7 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <StackPanel x:Name="ZoomPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="Cỡ trang thu nhỏ">
                         <Button x:Name="ThumbSmaller" Style="{StaticResource StatusStep}" Content="−" Click="OnThumbSmaller" AutomationProperties.Name="Thu nhỏ trang"/>
-                        <Slider x:Name="ThumbSlider" Width="130" Minimum="100" Maximum="240" Value="{Binding ThumbSize}" Margin="6,0" VerticalAlignment="Center" AutomationProperties.Name="Cỡ trang thu nhỏ"/>
+                        <Slider x:Name="ThumbSlider" Width="130" Minimum="100" Maximum="600" Value="{Binding ThumbSize}" Margin="6,0" VerticalAlignment="Center" AutomationProperties.Name="Cỡ trang thu nhỏ"/>
                         <Button x:Name="ThumbLarger" Style="{StaticResource StatusStep}" Content="+" Click="OnThumbLarger" AutomationProperties.Name="Phóng to trang"/>
                     </StackPanel>
                     <StackPanel x:Name="ViewTools" Orientation="Horizontal" Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}">

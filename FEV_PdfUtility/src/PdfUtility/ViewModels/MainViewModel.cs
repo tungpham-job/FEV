@@ -31,6 +31,12 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Số ảnh thu nhỏ giữ trong bộ nhớ, quanh chỗ đang xem. Trang A4 tốn khoảng 0,6 MB nên 400 trang là khoảng 230 MB.</summary>
     public const int ThumbLimit = 400;
 
+    /// <summary>Cỡ ô lớn nhất ở chế độ Lưới.</summary>
+    public const int MaxThumbSize = 600;
+
+    /// <summary>Số điểm màn hình ứng với một đơn vị của cỡ ô (tỉ lệ hiển thị của Windows).</summary>
+    public double PixelScale { get; set; } = 1;
+
     private sealed record Snapshot(PageState[] Pages, HeaderFooter HeaderFooter, int Version);
 
     private readonly Dictionary<int, PageItem> _items = [];
@@ -38,7 +44,8 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Trang vẽ lỗi, không thử lại mãi.</summary>
     private readonly HashSet<(string, int, string)> _failed = [];
     private (int First, int Last) _visible = (0, -1);
-    private int _opened;
+    /// <summary>Mọi file đã mở / chèn vào tài liệu này, kể cả file đã bị xoá hết trang: không được ghi đè lên chúng.</summary>
+    private readonly HashSet<string> _sourceFiles = new(StringComparer.OrdinalIgnoreCase);
     private readonly Stack<Snapshot> _undo = new();
     private readonly Stack<Snapshot> _redo = new();
     private HeaderFooter _headerFooter = HeaderFooter.Default;
@@ -88,17 +95,19 @@ public sealed class MainViewModel : ObservableObject
         {
             if (!Set(ref _view, value)) return;
             Raise(nameof(TileSize));
+            StartThumbnails();
         }
     }
 
-    /// <summary>Cỡ ảnh thu nhỏ ở chế độ Lưới (100–240).</summary>
+    /// <summary>Cỡ ảnh thu nhỏ ở chế độ Lưới (100–600).</summary>
     public int ThumbSize
     {
         get => _thumbSize;
         set
         {
-            if (!Set(ref _thumbSize, Math.Clamp(value, 100, 240))) return;
+            if (!Set(ref _thumbSize, Math.Clamp(value, 100, MaxThumbSize))) return;
             Raise(nameof(TileSize));
+            StartThumbnails();
         }
     }
 
@@ -177,6 +186,8 @@ public sealed class MainViewModel : ObservableObject
             ShowWarning(string.Join("\n\n", errors));
         if (added.Count == 0) return added;
 
+        if (replace) _sourceFiles.Clear();
+        _sourceFiles.UnionWith(added.Select(a => a.State.SourcePath!));
         if (replace)
         {
             Pages.Clear();
@@ -231,16 +242,6 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Báo lỗi khi mở / chèn file. Bài thử thay bằng cách ghi lại câu báo.</summary>
     public Action<string> ShowWarning { get; set; } = text => Views.MessageWindow.Show(text, Views.MessageKind.Warning);
 
-    /// <summary>Đọc lại file vừa lưu đè lên file nguồn: trang cũ trỏ tới nội dung đã thay đổi nên phải mở lại.</summary>
-    public async Task ReopenAsync(string path)
-    {
-        foreach (var key in _thumbs.Keys.Where(k => string.Equals(k.Item1, path, StringComparison.OrdinalIgnoreCase)).ToList()) _thumbs.Remove(key);
-        _failed.Clear();
-        _opened++;
-        Source.Forget(path);
-        await AddFilesAsync([path], 0, replace: true);
-    }
-
     private PageItem NewItem(PageState state)
     {
         state = state with { Id = _nextId++ };
@@ -260,8 +261,36 @@ public sealed class MainViewModel : ObservableObject
 
     private void StartThumbnails()
     {
+        // Trang đã cuộn khỏi tầm nhìn hoặc đã thu nhỏ lại thì bỏ ảnh nét, không giữ bộ nhớ
+        for (var i = 0; i < Pages.Count; i++)
+            if (Pages[i].Sharp is not null && (i < _visible.First || i > _visible.Last || SharpWidth(Pages[i].State) == 0)) Pages[i].Sharp = null;
         if (!_rendering) _ = RenderThumbnailsAsync();
     }
+
+    /// <summary>Độ rộng ảnh trang nguồn cần để trang nét ở cỡ ô hiện tại; 0 khi ảnh thu nhỏ thường là đủ.</summary>
+    internal int SharpWidth(PageState state)
+    {
+        if (state.IsBlank) return 0;
+        var layout = PageLayout.Of(state);
+        var need = state.SourceSize.Width * layout.Scale * TileSize / Math.Max(layout.Final.Width, layout.Final.Height) * PixelScale;
+        // Làm tròn theo bậc 200 để kéo thanh trượt không phải vẽ lại liên tục
+        return need <= ThumbWidth * 1.1 ? 0 : Math.Min(1600, (int)Math.Ceiling(need / 200) * 200);
+    }
+
+    /// <summary>Trang đang thấy còn thiếu ảnh nét.</summary>
+    private PageItem? NextSharp()
+    {
+        for (var i = Math.Max(0, _visible.First); i <= _visible.Last && i < Pages.Count; i++)
+        {
+            var page = Pages[i];
+            var width = SharpWidth(page.State);
+            if (width > 0 && !_failed.Contains(SharpKeyOf(page.State, width)) && (page.Sharp is null || page.SharpKey != $"{page.State.EraseKey}@{width}"))
+                return page;
+        }
+        return null;
+    }
+
+    private static (string, int, string) SharpKeyOf(PageState state, int width) => (state.SourcePath!, state.SourceIndex, $"{state.EraseKey}@{width}");
 
     /// <summary>
     /// Vẽ lần lượt từng ảnh. Sau mỗi ảnh mới chọn trang kế tiếp, nên cuộn tới đâu là chỗ đó được vẽ ngay,
@@ -272,16 +301,28 @@ public sealed class MainViewModel : ObservableObject
         _rendering = true;
         try
         {
-            while (Nearest().FirstOrDefault(NeedsThumbnail) is { } item)
+            while (true)
             {
+                // Ảnh thường của trang đang thấy trước, rồi ảnh nét của chúng, sau cùng mới tới các trang ở xa
+                var item = Nearest().FirstOrDefault(NeedsThumbnail);
+                var near = item is not null && Pages.IndexOf(item) is var at && at >= _visible.First && at <= _visible.Last;
+                if (!near && NextSharp() is { } sharp)
+                {
+                    var (wanted, width) = (sharp.State, SharpWidth(sharp.State));
+                    if (await Render.SourceAsync(wanted, width) is not { } picture) _failed.Add(SharpKeyOf(wanted, width));
+                    else if (sharp.State.EraseKey == wanted.EraseKey)
+                    {
+                        sharp.SharpKey = $"{wanted.EraseKey}@{width}";
+                        sharp.Sharp = picture;
+                    }
+                    continue;
+                }
+                if (item is null) break;
                 var state = item.State;
                 var key = KeyOf(state);
                 if (!_thumbs.TryGetValue(key, out var image))
                 {
-                    var opened = _opened;
                     image = await Render.SourceAsync(state, ThumbWidth);
-                    // File vừa được mở lại trong lúc vẽ: ảnh này là của nội dung cũ
-                    if (opened != _opened) continue;
                     if (image is null)
                     {
                         _failed.Add(key);
@@ -541,8 +582,19 @@ public sealed class MainViewModel : ObservableObject
     public IReadOnlyList<ExportPage> ExportPages(IEnumerable<PageItem> items) =>
         items.Select(item => new ExportPage(item.State, item.Overlay)).ToList();
 
-    public bool IsSource(string path) =>
-        Pages.Any(p => string.Equals(p.State.SourcePath, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase));
+    /// <summary>File gốc (đã mở hoặc chèn vào) thì không được ghi đè.</summary>
+    public bool IsSource(string path) => _sourceFiles.Contains(Path.GetFullPath(path));
+
+    /// <summary>Tên gợi ý khi lưu: tên tài liệu + <paramref name="suffix"/>, thêm số nếu trùng một file gốc.</summary>
+    public string SuggestFileName(string suffix)
+    {
+        var name = DocumentPath is { } path ? Path.GetFileNameWithoutExtension(path) : "document";
+        if (name.EndsWith("_編集")) name = name[..^3];
+        var folder = Path.GetDirectoryName(DocumentPath) ?? "";
+        var suggested = $"{name}{suffix}.pdf";
+        for (var i = 2; folder.Length > 0 && IsSource(Path.Combine(folder, suggested)); i++) suggested = $"{name}{suffix}{i}.pdf";
+        return suggested;
+    }
 
     public void MarkSaved(string path)
     {

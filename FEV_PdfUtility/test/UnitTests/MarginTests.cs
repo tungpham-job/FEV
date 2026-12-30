@@ -245,6 +245,11 @@ internal static partial class Program
         // Dòng Tên file: mặc định theo từng trang; chọn một file thì nút ghi đúng tên đó và ô nhận chữ, không nhận mã
         var names = hf.FileBox.Items.Cast<string>().ToList();
         Check(hf.FileBox.SelectedIndex == 0 && names.Count >= 3 && names.Distinct().Count() == names.Count, "danh sách tên file: " + string.Join(" | ", names));
+        var cells = new[] { hf.Slot0, hf.Slot1, hf.Slot2, hf.Slot3, hf.Slot4, hf.Slot5 };
+        var filled = cells.Select(c => c.Text).ToArray();
+        foreach (var cell in cells) cell.Text = "";
+        Check(hf.FileBox.Opacity < 1 && hf.FileBox.IsEnabled, "chưa ô nào có tên file thì danh sách phải mờ: " + hf.FileBox.Opacity);
+        for (var i = 0; i < 6; i++) cells[i].Text = filled[i];
         ClickPage(0);
         var keep = hf.Slot0.Text;
         hf.FileBox.SelectedIndex = names.Count - 1;
@@ -255,6 +260,7 @@ internal static partial class Program
         var fileRow = (FrameworkElement)hf.FileBox.Parent;
         var right = hf.FileBox.TranslatePoint(new Point(hf.FileBox.ActualWidth, 0), fileRow).X;
         Check(right <= fileRow.ActualWidth + 0.5 && hf.FileBox.ActualWidth > 150, $"danh sách tên file bị cắt: {right:0} / {fileRow.ActualWidth:0}");
+        Check(hf.FileBox.Opacity == 1, "đã đưa tên file vào ô thì danh sách hết mờ");
         Snap(hf, "4j_file_name.png");
         hf.FileBox.SelectedIndex = 0;
         Click(hf.AddFile);

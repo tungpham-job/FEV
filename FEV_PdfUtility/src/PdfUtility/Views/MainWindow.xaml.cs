@@ -31,6 +31,8 @@ public partial class MainWindow : Window
         LayoutUpdated += (_, _) => FitToolbar();
         _model = model;
         DataContext = model;
+        Loaded += (_, _) => model.PixelScale = System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX;
+        DpiChanged += (_, e) => model.PixelScale = e.NewDpi.DpiScaleX;
         List.MoveRequested += OnMoveRequested;
         List.FilesDropped += OnFilesDropped;
         List.VisibleChanged += model.SetVisible;
@@ -79,6 +81,12 @@ public partial class MainWindow : Window
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        // Phóng to / thu nhỏ ở Lưới: giữ trang đang chọn đầu tiên ở giữa khung. Đợi bố cục theo cỡ mới xong rồi mới cuộn
+        if (e.PropertyName == nameof(MainViewModel.ThumbSize) && _model is { View: ViewMode.Grid, Selection.Count: > 0 })
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (_model.Selection.Count > 0) List.CenterOn(_model.Selection[0].Number - 1);
+            }, DispatcherPriority.Loaded);
         if (e.PropertyName is nameof(MainViewModel.HasPages) or nameof(MainViewModel.StatusText) or nameof(MainViewModel.Current)) UpdateState();
     }
 
@@ -402,11 +410,26 @@ public partial class MainWindow : Window
     private void OnPreviewPrevious(object sender, RoutedEventArgs e) => GoTo((CurrentPage?.Number ?? 1) - 2);
     private void OnPreviewNext(object sender, RoutedEventArgs e) => GoTo(CurrentPage?.Number ?? 0);
 
-    /// <summary>Một nấc của nút − / +; thanh trượt tự giữ trong giới hạn.</summary>
-    private const int ThumbStep = 20;
+    /// <summary>Một nấc của nút − / +: cỡ nhỏ nhích 20, từ 240 trở lên nhích 60. Thanh trượt tự giữ trong giới hạn.</summary>
+    private void StepThumbs(int direction)
+    {
+        var size = ThumbSlider.Value;
+        ThumbSlider.Value = size + direction * ((direction > 0 ? size >= 240 : size > 240) ? 60 : 20);
+    }
 
-    private void OnThumbSmaller(object sender, RoutedEventArgs e) => ThumbSlider.Value -= ThumbStep;
-    private void OnThumbLarger(object sender, RoutedEventArgs e) => ThumbSlider.Value += ThumbStep;
+    private void OnThumbSmaller(object sender, RoutedEventArgs e) => StepThumbs(-1);
+    private void OnThumbLarger(object sender, RoutedEventArgs e) => StepThumbs(1);
+
+    private void OnListWheel(object sender, MouseWheelEventArgs e)
+    {
+        // Không giữ Ctrl (hoặc đang ở chế độ Dải) thì con lăn vẫn cuộn như thường
+        if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || _model.View != ViewMode.Grid) return;
+        ZoomThumbs(e.Delta);
+        e.Handled = true;
+    }
+
+    /// <summary>Ctrl + cuộn ở Lưới: lăn lên thì trang thu nhỏ to hơn, mỗi nấc như bấm − / +.</summary>
+    internal void ZoomThumbs(int delta) => StepThumbs(Math.Sign(delta));
 
     private void OnGotoFocus(object sender, RoutedEventArgs e) => GotoBox.SelectAll();
 
@@ -716,38 +739,40 @@ public partial class MainWindow : Window
 
     private async void OnSave(object sender, RoutedEventArgs e) => await SaveAsync();
 
-    private string BaseName()
-    {
-        var name = _model.DocumentPath is { } path ? Path.GetFileNameWithoutExtension(path) : "document";
-        return name.EndsWith("_編集") ? name[..^3] : name;
-    }
-
     private SaveFileDialog SaveDialog(string title, string fileName) => new()
     {
         Title = title,
-        Filter = "PDF (*.pdf)|*.pdf",
+        Filter = "File PDF (*.pdf)|*.pdf",
         DefaultExt = ".pdf",
         AddExtension = true,
-        OverwritePrompt = true,
+        // Tự hỏi ghi đè, để file gốc thì chỉ báo không được chứ không hỏi "thay thế?" trước
+        OverwritePrompt = false,
         FileName = fileName,
         InitialDirectory = _model.DocumentPath is { } path ? Path.GetDirectoryName(path) : "",
     };
 
-    /// <summary>Lưu cả tài liệu. Mặc định thành file mới &lt;tên&gt;_編集.pdf; lưu đè file gốc thì giữ bản cũ .bak và mở lại file vừa lưu.</summary>
+    /// <summary>Hỏi tên file để ghi, hỏi lại tới khi không phải file gốc. Null khi người dùng thôi.</summary>
+    private string? AskTarget(string title, string suffix)
+    {
+        var fileName = _model.SuggestFileName(suffix);
+        while (true)
+        {
+            var dialog = SaveDialog(title, fileName);
+            if (dialog.ShowDialog(this) != true) return null;
+            var target = dialog.FileName;
+            if (_model.IsSource(target))
+                MessageWindow.Show($"Không được lưu đè lên file gốc {Path.GetFileName(target)}.\nHãy lưu với tên khác.", MessageKind.Warning);
+            else if (!File.Exists(target) || MessageWindow.Ask($"{Path.GetFileName(target)} đã có.\nBạn muốn ghi đè không?", MessageKind.Question, "Không", "Ghi đè") == 1)
+                return target;
+        }
+    }
+
+    /// <summary>Lưu cả tài liệu thành file mới, mặc định &lt;tên&gt;_編集.pdf. File gốc không bao giờ bị ghi đè.</summary>
     private async Task<bool> SaveAsync()
     {
-        if (!_model.HasPages) return false;
-        var dialog = SaveDialog("Lưu file PDF", BaseName() + "_編集.pdf");
-        if (dialog.ShowDialog(this) != true) return false;
-        var target = dialog.FileName;
-        var overwriteSource = _model.IsSource(target);
-        if (overwriteSource && MessageWindow.Ask(
-                $"Bạn đang lưu đè lên file gốc {Path.GetFileName(target)}.\nBản cũ sẽ được giữ thành {Path.GetFileName(target)}.bak.",
-                MessageKind.Question, "Huỷ", "Lưu đè") != 1) return false;
-
-        if (!await ExportAsync(_model.ExportPages(_model.Pages), target, overwriteSource, "Đang lưu")) return false;
+        if (!_model.HasPages || AskTarget("Lưu file PDF", "_編集") is not { } target) return false;
+        if (!await ExportAsync(_model.ExportPages(_model.Pages), target, backup: false, "Đang lưu")) return false;
         _model.MarkSaved(target);
-        if (overwriteSource) await _model.ReopenAsync(target);
         ShowToast($"Đã lưu {Path.GetFileName(target)} ({_model.Pages.Count} trang)");
         return true;
     }
@@ -755,16 +780,9 @@ public partial class MainWindow : Window
     private async void OnExtract(object sender, RoutedEventArgs e)
     {
         var pages = Selected.ToList();
-        if (pages.Count == 0) return;
-        var dialog = SaveDialog($"Xuất {pages.Count} trang đang chọn", BaseName() + "_抜粋.pdf");
-        if (dialog.ShowDialog(this) != true) return;
-        if (_model.IsSource(dialog.FileName))
-        {
-            MessageWindow.Show("File này đang được dùng làm nguồn của tài liệu đang sửa. Hãy chọn tên khác.", MessageKind.Warning);
-            return;
-        }
-        if (await ExportAsync(_model.ExportPages(pages), dialog.FileName, backup: false, "Đang xuất"))
-            ShowToast($"Đã xuất {pages.Count} trang thành {Path.GetFileName(dialog.FileName)}");
+        if (pages.Count == 0 || AskTarget($"Xuất {pages.Count} trang đang chọn", "_抜粋") is not { } target) return;
+        if (await ExportAsync(_model.ExportPages(pages), target, backup: false, "Đang xuất"))
+            ShowToast($"Đã xuất {pages.Count} trang thành {Path.GetFileName(target)}");
     }
 
     /// <summary>

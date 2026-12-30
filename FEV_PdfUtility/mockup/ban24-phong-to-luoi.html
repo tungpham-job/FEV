@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 24 · Phóng to ở chế độ Lưới</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;background:#eef0f4;color:#1f2933;font:13px "Segoe UI",sans-serif}
+  h1{font-size:18px;margin:0 0 10px}
+  button{font:inherit;cursor:pointer}
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tabs button{padding:7px 14px;border:1px solid #c8cfd9;background:#fff;border-radius:6px}
+  .tabs button.on{background:#1f4e8c;border-color:#1f4e8c;color:#fff;font-weight:600}
+  .info{background:#fff;border:1px solid #dde1e8;border-radius:8px;padding:10px 14px;margin-bottom:10px;line-height:1.6}
+  .app{position:relative;background:#fff;border:1px solid #b9c0cb;border-radius:8px;overflow:hidden;max-width:1180px;box-shadow:0 6px 20px #0002}
+  .bar{display:flex;gap:6px;align-items:center;padding:9px 12px;border-bottom:1px solid #e3e6ec}
+  .bar span{border:1px solid #d5dae2;border-radius:6px;padding:4px 11px;color:#66707c}
+  .desk{height:560px;overflow:auto;background:#3b3f46;padding:14px;display:flex;flex-wrap:wrap;gap:14px;align-content:flex-start}
+  .tile{position:relative;text-align:center;color:#e6e8ec;cursor:pointer;flex:none}
+  .box{display:flex;align-items:center;justify-content:center}
+  .box svg{background:#fff;display:block;max-width:100%;max-height:100%}
+  .tile.sel .box{outline:3px solid #4c94ff;outline-offset:3px}
+  .num{padding-top:5px;font-size:12px}
+  .status{display:flex;align-items:center;gap:8px;padding:6px 12px;background:#2f3238;color:#d7dae0;min-height:40px}
+  .status .sp{flex:1}
+  .status button{background:#43474f;color:#fff;border:0;border-radius:5px;padding:3px 10px}
+  .status button.on{background:#4c94ff}
+  .status input[type=range]{width:170px}
+  .mag{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;border:0;background:#1f4e8cee;color:#fff;display:none;font-size:15px}
+  .tile:hover .mag.use{display:block}
+  .over{position:absolute;inset:0;background:#000b;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+  .over.show{display:flex}
+  .over .big{height:calc(100% - 90px);width:92%;overflow:auto;display:flex}
+  .over .big svg{background:#fff;margin:auto;height:100%}
+  .over .row{display:flex;gap:8px;align-items:center;color:#fff}
+  .over button{border:0;border-radius:6px;padding:6px 14px;background:#fff}
+</style>
+</head>
+<body>
+<h1>Phóng to thêm ở chế độ Lưới</h1>
+<div class="tabs" id="tabs">
+  <button data-t="A" class="on">A · Kéo thanh trượt lớn hơn (đề xuất)</button>
+  <button data-t="B">B · Chọn số trang mỗi hàng</button>
+  <button data-t="C">C · Kính lúp xem nhanh từng trang</button>
+  <button data-t="0">Hiện tại (để so sánh)</button>
+</div>
+<div class="info" id="info"></div>
+
+<div class="app" id="app">
+  <div class="bar"><span>Mở</span><span>Lưu</span><span>Chèn</span><span>Chọn</span><span>Header / Footer</span><span>Che</span><span>Vùng in</span><span>Khổ giấy</span></div>
+  <div class="desk" id="desk"></div>
+  <div class="status">
+    <span id="count">1 trang đang chọn · Tổng 9 trang</span><span class="sp"></span>
+    <span id="zoom"></span>
+    <span id="per"></span>
+    <span>Đến trang ▢</span><button class="on">Lưới</button><button>Dải</button>
+  </div>
+  <div class="over" id="over">
+    <div class="big" id="big"></div>
+    <div class="row"><button id="prev">‹ Trước</button><span id="olabel"></span><button id="next">Sau ›</button><button id="close">Đóng</button></div>
+  </div>
+</div>
+
+<script>
+var desk=document.getElementById('desk'),tab='A',size=150,per=4,sel=1,cur=1;
+var titles=['作業担当と状況','今後の予定','Bản vẽ tủ điện','Danh mục thiết bị','Sơ đồ đấu nối','Kết quả kiểm tra','盤図面','Kế hoạch','Ghi chú'];
+function page(i){
+  var land=i%3!==2, w=land?420:297, h=land?297:420, s='';
+  s+='<rect x="12" y="12" width="'+(w-24)+'" height="'+(h-24)+'" fill="none" stroke="#33415c"/>';
+  s+='<text x="26" y="44" font-size="21" font-weight="bold" fill="#1f2a44">'+titles[i]+'</text>';
+  for(var r=0;r<9;r++){var y=62+r*19;s+='<path d="M26 '+y+'H'+(w-26)+'" stroke="#9aa6b8" stroke-width=".6"/>';
+    s+='<text x="30" y="'+(y+13)+'" font-size="7" fill="#334">MC-'+(100+i*10+r)+'　Thiết bị số '+(r+1)+'　DC24V 0.5A　端子台 TB'+r+'</text>';}
+  s+='<circle cx="'+(w-80)+'" cy="'+(h-60)+'" r="26" fill="none" stroke="#c0392b"/><text x="'+(w-99)+'" y="'+(h-57)+'" font-size="9" fill="#c0392b">検図 OK</text>';
+  s+='<text x="'+(w/2-10)+'" y="'+(h-18)+'" font-size="8">'+(i+1)+' / 9</text>';
+  return '<svg viewBox="0 0 '+w+' '+h+'" width="'+(land?100:70.7)+'%">'+s+'</svg>';
+}
+function tileSize(){
+  if(tab!=='B')return size;
+  return Math.floor((desk.clientWidth-28-14*(per-1))/per)-1;
+}
+function draw(){
+  var t=tileSize(),html='';
+  for(var i=0;i<9;i++){
+    var land=i%3!==2;
+    html+='<div class="tile'+(i===sel?' sel':'')+'" data-i="'+i+'" style="width:'+t+'px"><div class="box" style="height:'+t+'px">'+
+      page(i).replace(/width="[\d.]+%"/,land?'width="100%"':'height="100%"')+'</div><div class="num">'+(i+1)+'</div>'+
+      '<button class="mag'+(tab==='C'?' use':'')+'" title="Xem lớn">🔍</button></div>';
+  }
+  desk.innerHTML=html;
+}
+function tools(){
+  var z=document.getElementById('zoom'),p=document.getElementById('per'),max=tab==='A'?600:240;
+  z.innerHTML='';p.innerHTML='';
+  if(tab==='B'){
+    p.innerHTML='Trang mỗi hàng '+[4,3,2,1].map(function(n){return '<button data-n="'+n+'" class="'+(n===per?'on':'')+'">'+n+'</button>'}).join(' ');
+  }else{
+    size=Math.min(size,max);
+    z.innerHTML='<button id="m">−</button> <input type="range" id="r" min="100" max="'+max+'" value="'+size+'"> <button id="p">+</button> <b id="v">'+size+'</b>';
+    document.getElementById('r').oninput=function(){set(+this.value)};
+    document.getElementById('m').onclick=function(){set(size-step())};
+    document.getElementById('p').onclick=function(){set(size+step())};
+  }
+}
+function step(){return size<240||tab!=='A'?20:60}
+function set(v){
+  size=Math.max(100,Math.min(tab==='A'?600:240,v));
+  var r=document.getElementById('r');if(r){r.value=size;document.getElementById('v').textContent=size;}
+  draw();
+}
+var info={
+ A:'<b>Cách làm:</b> giữ nguyên giao diện, tăng cỡ lớn nhất từ <b>240 lên 600</b>. Ctrl + cuộn và nút − / + dùng như cũ (trên 240 mỗi nấc nhảy 60). Trang đang thấy được vẽ lại ảnh nét hơn.<br><b>Ưu:</b> không có gì mới phải học. <b>Nhược:</b> ở cỡ lớn, kéo sắp xếp trang khó hơn vì thấy ít trang.<br>Thử: giữ <b>Ctrl và cuộn chuột</b> trên vùng trang, hoặc kéo thanh trượt.',
+ B:'<b>Cách làm:</b> thay thanh trượt bằng 4 nút chọn số trang mỗi hàng; trang tự giãn theo bề rộng cửa sổ. Ctrl + cuộn đổi qua lại giữa các mức.<br><b>Ưu:</b> luôn lấp đầy cửa sổ, bấm một lần là tới. <b>Nhược:</b> chỉ có 4 mức, không chỉnh mịn được.',
+ C:'<b>Cách làm:</b> lưới giữ nguyên; rê chuột lên trang hiện nút 🔍, bấm vào để xem lớn đè trên lưới, có nút chuyển trang.<br><b>Ưu:</b> không mất bố cục lưới. <b>Nhược:</b> mỗi lần chỉ xem một trang; gần giống chế độ Dải (đã phóng được tới 3200%).',
+ '0':'Bản đang dùng: cỡ trang thu nhỏ <b>100 – 240</b>.'
+};
+document.getElementById('tabs').onclick=function(e){
+  if(!e.target.dataset.t)return;
+  tab=e.target.dataset.t;
+  [].forEach.call(this.children,function(b){b.classList.toggle('on',b===e.target)});
+  document.getElementById('info').innerHTML=info[tab];
+  document.getElementById('over').classList.remove('show');
+  tools();draw();
+};
+document.getElementById('per').onclick=function(e){if(e.target.dataset.n){per=+e.target.dataset.n;tools();draw();}};
+desk.addEventListener('wheel',function(e){
+  if(!e.ctrlKey)return;
+  e.preventDefault();
+  if(tab==='B'){per=Math.max(1,Math.min(4,per+(e.deltaY>0?1:-1)));tools();draw();}
+  else set(size+(e.deltaY<0?step():-step()));
+},{passive:false});
+function open(i){
+  cur=i;document.getElementById('big').innerHTML=page(i).replace(/width="[\d.]+%"/,'');
+  document.getElementById('olabel').textContent='Trang '+(i+1)+' / 9';
+  document.getElementById('over').classList.add('show');
+}
+desk.onclick=function(e){
+  var t=e.target.closest('.tile');if(!t)return;
+  if(e.target.classList.contains('mag'))return open(+t.dataset.i);
+  sel=+t.dataset.i;draw();
+};
+document.getElementById('prev').onclick=function(){open(Math.max(0,cur-1))};
+document.getElementById('next').onclick=function(){open(Math.min(8,cur+1))};
+document.getElementById('close').onclick=function(){document.getElementById('over').classList.remove('show')};
+document.getElementById('info').innerHTML=info[tab];
+tools();draw();
+window.onresize=draw;
+</script>
+</body>
+</html>

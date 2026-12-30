@@ -46,11 +46,12 @@ code{background:#eef1f5;border-radius:4px;padding:1px 5px;font:13px Consolas,'MS
 
 <section id="c1">
 <h2>1. Bắt đầu</h2>
-<p>FEV PDF Utility dùng để ghép, sắp xếp, cắt trang PDF, đổi khổ giấy, thêm Header / Footer và che nội dung cũ. File gốc chỉ thay đổi khi bạn lưu đè lên nó.</p>
+<p>FEV PDF Utility dùng để ghép, sắp xếp, cắt trang PDF, đổi khổ giấy, thêm Header / Footer và che nội dung cũ. File gốc không bao giờ bị thay đổi: kết quả luôn được lưu ra file khác.</p>
 <figure><img data-img="main" alt="Cửa sổ chính"><figcaption>Cửa sổ chính (dữ liệu ví dụ). Bấm vào ảnh để phóng to</figcaption></figure>
 <ul>
 <li><b>Mở file:</b> bấm <span class="ui">Mở</span> hoặc kéo thả file PDF vào cửa sổ. File có mật khẩu thì nhập khi được hỏi.</li>
 <li><b>Xem:</b> đổi giữa <span class="ui">Lưới</span> (để sắp xếp) và <span class="ui">Dải</span> (xem trang lớn) ở góc dưới bên phải.</li>
+<li><b>Phóng to ở Lưới:</b> giữ <code>Ctrl</code> và cuộn chuột, hoặc kéo thanh trượt ở góc dưới bên phải. Đang chọn trang thì tool phóng vào trang được chọn đầu tiên.</li>
 <li><b>Phóng to (chế độ Dải):</b> giữ <code>Ctrl</code> và cuộn chuột; giữ chuột trái để kéo trang; <span class="ui">Vừa trang</span> để về như cũ.</li>
 </ul>
 <figure><img data-img="strip" alt="Chế độ Dải"><figcaption>Chế độ Dải</figcaption></figure>
@@ -79,7 +80,7 @@ code{background:#eef1f5;border-radius:4px;padding:1px 5px;font:13px Consolas,'MS
 <li>Chọn khổ giấy ra và phạm vi <b>Áp dụng cho</b>, rồi bấm <span class="ui">Áp dụng</span>.</li>
 </ol>
 <figure><img data-img="region" alt="Cửa sổ Vùng in"><figcaption>Lấy nửa phải của trang A3 thành A4 dọc</figcaption></figure>
-<div class="warn">Khi lưu, phần ngoài vùng in bị xoá. Chữ, ảnh hoặc khung <b>nằm vắt qua mép vùng</b> có thể chỉ bị che, vẫn còn trong file.</div>
+<div class="warn">Khi lưu, phần ngoài vùng in bị xoá. Chữ, ảnh hoặc khung <b>nằm vắt qua mép vùng</b> có thể chỉ bị che, vẫn còn trong file. Comment vắt qua mép cũng chỉ hiện phần nằm trong vùng.</div>
 <h3>Đổi khổ giấy</h3>
 <p>Chọn trang, bấm <span class="ui">Khổ giấy</span>. Nội dung tự thu phóng theo khổ mới. Muốn trả lại thì chọn <span class="ui">Về khổ gốc (bỏ vùng in)</span>.</p>
 <div class="grid"><figure><img data-img="menu_size" alt="Menu Khổ giấy"><figcaption>Menu Khổ giấy</figcaption></figure></div>
@@ -90,8 +91,8 @@ code{background:#eef1f5;border-radius:4px;padding:1px 5px;font:13px Consolas,'MS
 <p>Thêm số trang, ngày, tên file hoặc chữ bất kỳ cho cả tài liệu. Mở bằng nút <span class="ui">Header / Footer</span> hoặc nhấp đúp vào một trang.</p>
 <figure><img data-img="headerfooter" alt="Cửa sổ Header / Footer"><figcaption>Cửa sổ Header / Footer</figcaption></figure>
 <ol>
-<li>Chọn một trong 6 ô (hoặc bấm đúng vị trí trên hình trang).</li>
-<li>Gõ chữ, hoặc bấm nút <b>+</b> để đưa số trang, ngày, tên file vào ô.</li>
+<li>Chọn một trong 6 ô (hoặc bấm đúng vị trí trên hình trang). Chọn ô rồi các nút <b>+</b> mới bấm được.</li>
+<li>Gõ chữ, hoặc bấm nút <b>+</b> để đưa số trang, ngày, tên file vào ô. Muốn in một tên file cố định thì chọn trong danh sách bên phải trước khi bấm <b>+</b>.</li>
 <li>Bấm <span class="ui">Áp dụng</span>.</li>
 </ol>
 <ul>
@@ -129,8 +130,9 @@ code{background:#eef1f5;border-radius:4px;padding:1px 5px;font:13px Consolas,'MS
 <section id="c6">
 <h2>6. Lưu và xuất</h2>
 <ul>
-<li><span class="ui">Lưu</span>: ghi cả tài liệu, mặc định thành file mới <code>tên_編集.pdf</code>. Lưu đè file gốc thì bản cũ được giữ thành <code>tên.pdf.bak</code>.</li>
+<li><span class="ui">Lưu</span>: ghi cả tài liệu, tên gợi ý là <code>tên_編集.pdf</code>.</li>
 <li><span class="ui">Xuất</span>: ghi riêng các trang đang chọn ra file mới.</li>
+<li><b>Không lưu đè được file gốc</b> (file đã mở, kéo thả hoặc chèn vào). Hãy đặt tên khác.</li>
 </ul>
 <div class="note">Chữ và nét vẽ vẫn giữ nguyên độ nét; comment, mục lục, link được giữ lại.</div>
 <div class="warn">File lưu ra <b>không có mật khẩu</b>, kể cả khi file gốc có mật khẩu.</div>
@@ -140,12 +142,13 @@ code{background:#eef1f5;border-radius:4px;padding:1px 5px;font:13px Consolas,'MS
 <h2>7. Xử lý sự cố</h2>
 <table>
 <tr><th>Hiện tượng</th><th>Cách xử lý</th></tr>
+<tr><td>Báo <b>Không được lưu đè lên file gốc</b></td><td>Lưu với tên khác</td></tr>
 <tr><td>Không lưu được file</td><td>Đóng file đó ở phần mềm khác, hoặc lưu với tên khác</td></tr>
 <tr><td>Nút <span class="ui">Áp dụng</span> bị mờ</td><td>Xem dòng lý do ở dưới cửa sổ (thường là gõ sai số, hoặc vùng che đè lên comment)</td></tr>
 <tr><td>Chọn <b>Xoá chữ</b> mà báo không xoá được</td><td>Trang đó là ảnh; chọn cách che khác</td></tr>
 <tr><td>Bấm <span class="ui">Hướng dẫn</span> báo không thấy file</td><td>Cập nhật lại tool, hoặc báo người quản lý tool</td></tr>
 </table>
-<p>Tài liệu cho bản 0.22.0.</p>
+<p>Tài liệu cho bản 0.25.0.</p>
 </section>
 </main>
 <div id="zoom"><img alt=""></div>

@@ -49,6 +49,8 @@ internal static partial class Program
             ("Che: xem trước đã xoá chữ, đếm chữ, comment", MaskPreview),
             ("Lề Header/Footer: file lưu và xem trước khớp nhau", OverlayMargins),
             ("Trang gốc: thu nhỏ, dời, xoá trắng ngoài lề trong file lưu", ShiftedPage),
+            ("Header/Footer: chữ Hàn, Trung, Thái, emoji không thành ô vuông", ManyScripts),
+            ("Comment vắt qua mép vùng in bị cắt theo", CommentsAtEdge),
         ];
 
         // "part=2/3": chỉ chạy các bài thứ 2, 5, 8…, để chia ra chạy song song
@@ -351,6 +353,46 @@ internal static partial class Program
         var window = new Fev.PdfUtility.Views.MainWindow(model, [source, second]);
         window.Show();
         Pump(3);
+
+        // Ctrl + cuộn: đổi cỡ trang thu nhỏ, giữ trong giới hạn của thanh trượt
+        var sizeBefore = model.ThumbSize;
+        window.ZoomThumbs(120);
+        Check(model.ThumbSize == sizeBefore + 20, $"Ctrl + lăn lên: {model.ThumbSize}");
+        for (var i = 0; i < 20; i++) window.ZoomThumbs(-120);
+        Check(model.ThumbSize == 100, $"Ctrl + lăn xuống tới đáy: {model.ThumbSize}");
+        // Phóng lớn: vượt 240 thì nhích 60, tối đa 600; trang đang thấy có ảnh nét hơn; trang chọn đầu tiên ở trong tầm nhìn
+        var tiles = Find<Fev.PdfUtility.Views.PageListBox>(window).First();
+        tiles.SelectOnly([model.Pages[^2], model.Pages[^1]]);
+        Pump(0.3);
+        model.ThumbSize = 240;
+        window.ZoomThumbs(120);
+        Check(model.ThumbSize == 300, $"trên 240 nhích 60: {model.ThumbSize}");
+        for (var i = 0; i < 20; i++) window.ZoomThumbs(120);
+        Check(model.ThumbSize == 600, $"cỡ lớn nhất: {model.ThumbSize}");
+        Pump(3);
+        var chosen = model.Selection[0];
+        var tile = tiles.ItemContainerGenerator.ContainerFromItem(chosen) as FrameworkElement;
+        Check(tile is not null, "trang chọn đầu tiên không nằm trong tầm nhìn");
+        var top = tile!.TranslatePoint(new Point(), tiles).Y;
+        Check(top > -1 && top < tiles.ActualHeight / 2, $"trang chọn đầu tiên ở {top:0} / {tiles.ActualHeight:0}");
+        Check(chosen.Sharp is { PixelWidth: > 320 }, $"trang đang thấy chưa có ảnh nét: {chosen.Sharp?.PixelWidth}");
+        Snap(window, "1b_grid_zoom.png");
+        model.ThumbSize = sizeBefore;
+        Pump(0.5);
+        Check(model.Pages.All(p => p.Sharp is null), "thu nhỏ rồi mà còn giữ ảnh nét");
+        tiles.SelectOnly([]);
+        tiles.ScrollIntoView(model.Pages[0]);
+        Pump(0.5);
+
+        // File gốc (mở, kéo thả, chèn) không được ghi đè, kể cả khi đã xoá hết trang của nó
+        model.Remove(model.Pages.Where(p => p.FileName == "図面_追加").ToList());
+        Check(model.IsSource(source) && model.IsSource(second.ToUpperInvariant()) && !model.IsSource(Path.Combine(_root, "moi.pdf")), "nhận diện file gốc");
+        model.Undo();
+        var edited = Path.Combine(_root, "a_編集.pdf");
+        File.Copy(source, edited);
+        var other = new Fev.PdfUtility.ViewModels.MainViewModel();
+        Wait(other.AddFilesAsync([edited], 0, replace: true));
+        Check(other.SuggestFileName("_編集") == "a_編集2.pdf" && other.SuggestFileName("_抜粋") == "a_抜粋.pdf", "tên gợi ý trùng file gốc: " + other.SuggestFileName("_編集"));
         model.ChangeSize([model.Pages[0]], Fev.PdfUtility.ViewModels.SizeChange.A4);
         model.SetHeaderFooter(HeaderFooter.Default with { Enabled = true, Slots = ["", "", "", "", "{P} / {N}", ""] });
         // Icon cửa sổ đúng cỡ taskbar / tiêu đề theo tỉ lệ màn hình, không để Windows co giãn ảnh 32 px
@@ -517,6 +559,7 @@ internal static partial class Program
         var hf = new Fev.PdfUtility.Views.HeaderFooterWindow(model, model.Pages[1]);
         hf.Show();
         Pump(1);
+        Check(new[] { hf.Slot0, hf.Slot1, hf.Slot2, hf.Slot3, hf.Slot4, hf.Slot5 }.All(s => !s.IsKeyboardFocused) && !hf.AddPage.IsEnabled && !hf.ClearButton.IsEnabled && hf.SelectedName.Text == "(chưa chọn)", "mở Header / Footer mà đã chọn sẵn ô: " + hf.SelectedName.Text);
         Snap(hf, "4_headerfooter.png");
         Check(hf.SkipHeaderBox.Text == "" && hf.SkipFooterBox.Text == "", "mặc định: in mọi trang");
         hf.SkipFooterBox.Text = "1-99";
@@ -1137,7 +1180,7 @@ internal static partial class Program
         mark.Elements["/QuadPoints"] = Numbers(500, 590, 700, 590, 500, 560, 700, 560);
         var text = Annot("/FreeText", 120, 600, 300, 630);
         text.Elements["/Contents"] = new PdfString("ghi chú bên trái");
-        // Khung kiểu mây vắt qua giữa trang: phải giữ nguyên cả khung
+        // Khung kiểu mây vắt qua giữa trang: không cắt nét được, ô thu về phần trong vùng
         var cloud = Annot("/Square", 400, 300, 800, 420);
         var effect = new PdfDictionary(doc);
         effect.Elements.SetName("/S", "/C");
@@ -1226,9 +1269,9 @@ internal static partial class Program
         bool InPage(double x, double y) => x >= -0.01 && x <= media.Width + 0.01 && y >= -0.01 && y <= media.Height + 0.01;
         Check(annots.All(x => x.Elements.GetName("/Subtype") != "/FreeText"), "chữ comment ở nửa trái phải bị bỏ");
         var squares = annots.Where(x => x.Elements.GetName("/Subtype") == "/Square").ToList();
-        Check(squares.Count == 1 && squares[0].Elements.ContainsKey("/BE"), "khung thường phải thành đường gấp khúc, khung mây phải giữ nguyên");
+        Check(squares.Count == 1 && squares[0].Elements.ContainsKey("/BE"), "khung thường phải thành đường gấp khúc, khung mây vẫn là comment khung");
         var cloudRect = squares[0].Elements.GetRectangle("/Rect");
-        Check(Math.Abs(cloudRect.Width - 400) < 1 && cloudRect.X1 < -150, $"khung mây bị cắt: rộng {cloudRect.Width:0}, trái {cloudRect.X1:0}");
+        Check(Math.Abs(cloudRect.Width - 205) < 2 && cloudRect.X1 >= -0.6, $"khung mây phải thu về trong vùng: rộng {cloudRect.Width:0}, trái {cloudRect.X1:0}");
         var lines = annots.Where(x => x.Elements.GetName("/Subtype") == "/PolyLine").ToList();
         Check(lines.Count == 1 && lines[0].Elements.GetArray("/Vertices")!.Elements.Count == 8, $"khung comment: {lines.Count} đoạn");
         foreach (var x in annots.Where(x => !x.Elements.ContainsKey("/BE")))

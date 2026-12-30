@@ -123,13 +123,6 @@ public sealed class PdfSource
 
     /// <summary>Mật khẩu đã nhập đúng của file. Chỉ giữ trong bộ nhớ, đóng ứng dụng là mất.</summary>
     public string? PasswordOf(string path) => _passwords.GetValueOrDefault(path);
-
-    public void Forget(string path)
-    {
-        _documents.Remove(path);
-        _passwords.Remove(path);
-    }
-
     /// <summary>Vẽ trang thành ảnh rộng <paramref name="width"/> pixel. Null khi file chưa mở hoặc vẽ lỗi.</summary>
     public Task<BitmapSource?> RenderAsync(string path, int index, int width) =>
         RenderAsync(path, index, new WinPdf.PdfPageRenderOptions { DestinationWidth = (uint)width });

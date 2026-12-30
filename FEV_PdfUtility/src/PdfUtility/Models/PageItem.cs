@@ -20,6 +20,8 @@ public sealed class PageItem(PageState state) : ObservableObject
         set
         {
             if (!Set(ref _state, value)) return;
+            // Vùng "xoá chữ" đổi thì ảnh nét cũ còn chữ đã xoá
+            if (!SharpKey.StartsWith(value.EraseKey + "@", StringComparison.Ordinal)) Sharp = null;
             Raise(nameof(SizeName));
             Raise(nameof(Changes));
             Raise(nameof(Badge));
@@ -32,6 +34,14 @@ public sealed class PageItem(PageState state) : ObservableObject
 
     /// <summary><see cref="PageState.EraseKey"/> lúc vẽ <see cref="Thumbnail"/>, để biết ảnh còn đúng không.</summary>
     public string ThumbnailKey { get; set; } = "";
+
+    private BitmapSource? _sharp;
+
+    /// <summary>Ảnh nét hơn <see cref="Thumbnail"/>, chỉ có cho trang đang thấy khi phóng to ở chế độ Lưới.</summary>
+    public BitmapSource? Sharp { get => _sharp; set => Set(ref _sharp, value); }
+
+    /// <summary>"EraseKey@độ rộng" lúc vẽ <see cref="Sharp"/>.</summary>
+    public string SharpKey { get; set; } = "";
 
     public int Number { get => _number; set => Set(ref _number, value); }
 

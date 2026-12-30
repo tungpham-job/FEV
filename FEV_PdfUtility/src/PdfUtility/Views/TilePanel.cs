@@ -187,6 +187,14 @@ public sealed class TilePanel : VirtualizingPanel, IScrollInfo
         return bottom > _offset ? bottom : _offset;
     }
 
+    /// <summary>Đặt ô <paramref name="index"/> vào giữa khung; ô cao hơn khung thì đặt mép trên ô ở đầu khung.</summary>
+    public void CenterOn(int index)
+    {
+        if (index < 0 || index >= Count || _cell.Height <= 0) return;
+        var top = Inset.Top + index / _columns * _cell.Height;
+        SetVerticalOffset(index < _columns && _cell.Height > _viewport.Height ? 0 : top - Math.Max(0, (_viewport.Height - _cell.Height) / 2));
+    }
+
     protected override void BringIndexIntoView(int index)
     {
         _bring = index;

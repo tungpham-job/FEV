@@ -171,6 +171,9 @@ public sealed class PageListBox : ListBox
         return Math.Min(Items.Count, last + 1);
     }
 
+    /// <summary>Cuộn để trang <paramref name="index"/> nằm giữa khung (trang cao hơn khung thì thấy từ mép trên).</summary>
+    public void CenterOn(int index) => Tiles()?.CenterOn(index);
+
     private TilePanel? Tiles() =>
         ScrollHost()?.Content is ItemsPresenter host && VisualTreeHelper.GetChildrenCount(host) > 0 ? VisualTreeHelper.GetChild(host, 0) as TilePanel : null;
 

@@ -83,11 +83,16 @@ public sealed class SystemFontResolver : IFontResolver
 
 /// <summary>
 /// Chia chữ thành các đoạn theo font có đủ ký tự: mặc định dùng <see cref="HeaderFooter.FontFamily"/> (đủ tiếng Việt),
-/// chữ Nhật mà font đó không có thì dùng Yu Gothic UI. Màn hình (WPF) cũng tự chuyển font theo cùng thứ tự.
+/// ký tự font đó không có thì lấy font đầu tiên trong <see cref="Families"/> có. Màn hình (WPF) cũng tự chuyển font theo cùng thứ tự.
 /// </summary>
 public static class TextRuns
 {
-    public static readonly string[] Families = [HeaderFooter.FontFamily, "Yu Gothic UI"];
+    // Nhật, Hàn, Trung giản thể, Trung phồn thể, Thái, ký hiệu, emoji, chữ Hán hiếm. Font máy không có thì bỏ qua
+    public static readonly string[] Families =
+    [
+        HeaderFooter.FontFamily, "Yu Gothic UI", "Malgun Gothic", "Microsoft YaHei UI", "Microsoft JhengHei UI", "Leelawadee UI",
+        "Segoe UI Symbol", "Segoe UI Emoji", "SimSun-ExtB",
+    ];
     private static readonly ConcurrentDictionary<string, IDictionary<int, ushort>?> Maps = new();
 
     public static IReadOnlyList<(string Text, string Family)> Split(string text)
@@ -95,9 +100,14 @@ public static class TextRuns
         var runs = new List<(string, string)>();
         var start = 0;
         string? family = null;
-        for (var i = 0; i < text.Length; i++)
+        // Đi theo từng ký tự Unicode: emoji và chữ Hán hiếm gồm 2 char, không được cắt đôi
+        for (int i = 0, step; i < text.Length; i += step)
         {
-            var pick = FamilyFor(text[i]);
+            System.Text.Rune.DecodeFromUtf16(text.AsSpan(i), out var rune, out step);
+            // Dấu ghép và ký tự nối đi theo chữ đứng trước
+            var joins = System.Text.Rune.GetUnicodeCategory(rune) is System.Globalization.UnicodeCategory.NonSpacingMark
+                or System.Globalization.UnicodeCategory.Format;
+            var pick = joins && family is not null ? family : FamilyFor(rune);
             if (family is not null && pick != family)
             {
                 runs.Add((text[start..i], family));
@@ -109,11 +119,11 @@ public static class TextRuns
         return runs;
     }
 
-    private static string FamilyFor(char c)
+    private static string FamilyFor(System.Text.Rune rune)
     {
-        if (char.IsWhiteSpace(c) || char.IsSurrogate(c)) return Families[0];
+        if (System.Text.Rune.IsWhiteSpace(rune)) return Families[0];
         foreach (var family in Families)
-            if (Map(family) is { } map && map.ContainsKey(c)) return family;
+            if (Map(family) is { } map && map.ContainsKey(rune.Value)) return family;
         return Families[0];
     }
 

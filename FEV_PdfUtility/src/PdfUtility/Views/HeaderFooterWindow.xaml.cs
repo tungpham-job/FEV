@@ -29,7 +29,8 @@ public partial class HeaderFooterWindow : Window
     private readonly Border[] _zones;
     /// <summary>Sáu nút đưa nội dung vào ô; Tag là mẫu, chữ trên nút là kết quả ở trang đang xem.</summary>
     private readonly Button[] _adds;
-    private int _selected = 4;
+    /// <summary>-1: chưa chọn ô nào (lúc mới mở cửa sổ).</summary>
+    private int _selected = -1;
     private DateStyle _dateStyle;
     private int[] _skipHeader, _skipFooter;
     private int _index;
@@ -108,7 +109,6 @@ public partial class HeaderFooterWindow : Window
         InitShift(hf.Shift);
 
         _loading = false;
-        Loaded += (_, _) => Slot4.Focus();
         Refresh();
         LoadSharpImage();
     }
@@ -172,6 +172,8 @@ public partial class HeaderFooterWindow : Window
         PreviewLabel.Text = $"Trang {_index + 1} / {_model.Pages.Count} · {_preview.SizeName}{MoveText()}";
         CenterButton.IsEnabled = _moveX != 0 || _moveY != 0;
         DateSet.Opacity = hf.Slots.Any(s => s.Contains("{D}")) ? 1 : 0.55;
+        // Như Kiểu ngày: mờ khi chưa ô nào có tên file (mã {F} hoặc một tên trong danh sách), vẫn chọn được trước khi bấm +
+        FileBox.Opacity = hf.Slots.Any(s => s.Contains(PerPageCode) || FileBox.Items.Cast<string>().Skip(1).Any(s.Contains)) ? 1 : 0.55;
         ShowNote(hf, wrongMargins, wrongSkips);
         if (wrongScale) (NoteText.Text, NoteText.Foreground) = ("Tỷ lệ trang gốc: gõ số từ 50 đến 100", (Brush)FindResource("Danger"));
         ShowSelection();
@@ -240,18 +242,22 @@ public partial class HeaderFooterWindow : Window
             _zones[i].BorderBrush = on ? pick : Brushes.Transparent;
             _zones[i].Background = on ? ZoneOn : Brushes.Transparent;
         }
-        SelectedName.Text = HeaderFooter.SlotNames[_selected];
-        ClearButton.IsEnabled = _slots[_selected].Text.Length > 0;
+        var picked = _selected >= 0;
+        SelectedName.Text = picked ? HeaderFooter.SlotNames[_selected] : "(chưa chọn)";
+        ClearButton.IsEnabled = picked && _slots[_selected].Text.Length > 0;
+        // Chữ trên nút + khi chưa chọn ô: theo Footer giữa
+        var slot = picked ? _selected : 4;
 
         // Header và Footer đếm số riêng nhau; trang đang bỏ thì ghi như khi không bỏ
         var hf = Read();
-        var skip = hf.Skips(_selected >= 3, _index) ? [] : _selected >= 3 ? hf.SkipFooter : hf.SkipHeader;
+        var skip = hf.Skips(slot >= 3, _index) ? [] : slot >= 3 ? hf.SkipFooter : hf.SkipHeader;
         var texts = (hf with { Slots = _adds.Select(b => (string)b.Tag).ToArray(), SkipHeader = skip, SkipFooter = skip })
             .TextsFor(_index, _model.Pages.Count, _model.Pages[_index].FileName);
         for (var i = 0; i < 6; i++)
         {
             _adds[i].Content = texts[i];
-            _adds[i].ToolTip = $"Thay nội dung ô {HeaderFooter.SlotNames[_selected]} bằng: {texts[i]}";
+            _adds[i].IsEnabled = picked;
+            _adds[i].ToolTip = picked ? $"Thay nội dung ô {HeaderFooter.SlotNames[_selected]} bằng: {texts[i]}" : null;
         }
     }
 

@@ -446,7 +446,13 @@ public static class PdfExport
             var cut = AnnotCut.Result.Unchanged;
             if (AnnotCut.CanCut(annot) && !content.Contains(rect)) cut = AnnotCut.Apply(output, annot, content, extra);
             if (cut == AnnotCut.Result.Removed) gone.Add(annot);
-            else if (cut == AnnotCut.Result.Unchanged) TurnAppearance(output, annot, m);
+            else if (cut == AnnotCut.Result.Unchanged)
+            {
+                TurnAppearance(output, annot, m);
+                // Loại không cắt nét được (con dấu, hộp chữ, mây…) mà vắt qua mép: cắt hình vẽ theo mép
+                var allowed = Rect.Inflate(content, 0.5, 0.5);
+                if (!allowed.Contains(rect)) ClipToContent(output, annot, rect, content);
+            }
         }
         // Comment bị cắt hết thì popup và trả lời của nó cũng bỏ
         for (var changed = true; changed;)
@@ -464,6 +470,79 @@ public static class PdfExport
             foreach (var piece in extra) kept.Elements.Add(piece.Reference!);
         }
         page.Elements["/Annots"] = kept;
+    }
+
+    /// <summary>
+    /// Thu ô comment về phần nằm trong <paramref name="content"/> và cắt hình vẽ sẵn theo đó (không bóp méo): hình cũ được bọc
+    /// trong một hình mới có /BBox là phần còn lại. Ghi chú dán (/Text) chỉ là biểu tượng nên dời hẳn vào trong.
+    /// </summary>
+    private static void ClipToContent(PdfDocument output, PdfDictionary annot, Rect rect, Rect content)
+    {
+        static PdfRectangle Box(Rect r) => new(new XPoint(r.Left, r.Top), new XPoint(r.Right, r.Bottom));
+        if (annot.Elements.GetName("/Subtype") == "/Text")
+        {
+            var x = Math.Max(content.Left, Math.Min(rect.Left, content.Right - rect.Width));
+            var y = Math.Max(content.Top, Math.Min(rect.Top, content.Bottom - rect.Height));
+            annot.Elements["/Rect"] = Box(new Rect(x, y, rect.Width, rect.Height));
+            return;
+        }
+        var inside = Rect.Intersect(rect, content);
+        if (inside.IsEmpty) return;
+        annot.Elements["/Rect"] = Box(inside);
+        if (annot.Elements.GetArray("/RD") is { Elements.Count: 4 } rd)
+        {
+            double Inset(double value) => Math.Max(0, value);
+            annot.Elements["/RD"] = new PdfArray(output,
+                new PdfReal(Inset(rect.Left + rd.Elements.GetReal(0) - inside.Left)), new PdfReal(Inset(inside.Bottom - (rect.Bottom - rd.Elements.GetReal(1)))),
+                new PdfReal(Inset(inside.Right - (rect.Right - rd.Elements.GetReal(2)))), new PdfReal(Inset(rect.Top + rd.Elements.GetReal(3) - inside.Top)));
+        }
+        if (Target(annot.Elements["/AP"]) is not { } ap) return;
+        var appearances = new PdfDictionary(output);
+        foreach (var key in ap.Elements.Keys) appearances.Elements[key] = ap.Elements[key];
+        annot.Elements["/AP"] = appearances;
+        foreach (var kind in new[] { "/N", "/R", "/D" })
+        {
+            switch (appearances.Elements[kind])
+            {
+                case PdfReference { Value: PdfDictionary { Stream: not null } form }:
+                    appearances.Elements[kind] = Clipped(form).Reference!;
+                    break;
+                case var states when Target(states) is { Stream: null } dict:
+                    var copy = new PdfDictionary(output);
+                    foreach (var state in dict.Elements.Keys)
+                        copy.Elements[state] = dict.Elements[state] is PdfReference { Value: PdfDictionary { Stream: not null } f } ? Clipped(f).Reference! : dict.Elements[state];
+                    appearances.Elements[kind] = copy;
+                    break;
+            }
+        }
+
+        PdfDictionary Clipped(PdfDictionary form)
+        {
+            var b = form.Elements.GetRectangle("/BBox");
+            var o = form.Elements.GetArray("/Matrix") is { Elements.Count: 6 } matrix
+                ? Enumerable.Range(0, 6).Select(matrix.Elements.GetReal).ToArray()
+                : [1, 0, 0, 1, 0, 0];
+            var corners = new[] { (b.X1, b.Y1), (b.X2, b.Y1), (b.X1, b.Y2), (b.X2, b.Y2) }
+                .Select(p => (X: o[0] * p.Item1 + o[2] * p.Item2 + o[4], Y: o[1] * p.Item1 + o[3] * p.Item2 + o[5])).ToList();
+            double left = corners.Min(p => p.X), bottom = corners.Min(p => p.Y);
+            double width = corners.Max(p => p.X) - left, height = corners.Max(p => p.Y) - bottom;
+            if (width <= 0 || height <= 0) return form;
+            // Cách trình xem đặt hình cũ vào ô cũ
+            double sx = rect.Width / width, sy = rect.Height / height;
+
+            var wrapper = new PdfDictionary(output);
+            output.Internals.AddObject(wrapper);
+            wrapper.Elements["/Type"] = new PdfName("/XObject");
+            wrapper.Elements["/Subtype"] = new PdfName("/Form");
+            wrapper.Elements["/BBox"] = new PdfArray(output, new PdfReal(inside.Left), new PdfReal(inside.Top), new PdfReal(inside.Right), new PdfReal(inside.Bottom));
+            var xobjects = new PdfDictionary(output);
+            xobjects.Elements["/FevA"] = form.Reference!;
+            var resources = new PdfDictionary(output);
+            resources.Elements["/XObject"] = xobjects;
+            wrapper.Elements["/Resources"] = resources;
+            wrapper.CreateStream(Encoding.ASCII.GetBytes($"q {N(sx)} 0 0 {N(sy)} {N(rect.Left - left * sx)} {N(rect.Top - bottom * sy)} cm /FevA Do Q"));
+            return wrapper;
+        }
     }
 
     /// <summary>

@@ -81,7 +81,7 @@ public sealed class PageView : Decorator
 
     private void OnPagePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(PageItem.State) or nameof(PageItem.Thumbnail) or nameof(PageItem.Overlay)) Rebuild();
+        if (e.PropertyName is nameof(PageItem.State) or nameof(PageItem.Thumbnail) or nameof(PageItem.Sharp) or nameof(PageItem.Overlay)) Rebuild();
     }
 
     private void Rebuild()
@@ -101,7 +101,7 @@ public sealed class PageView : Decorator
 
         if (!state.IsBlank)
         {
-            if ((Image ?? page.Thumbnail) is { } image)
+            if ((Image ?? page.Sharp ?? page.Thumbnail) is { } image)
             {
                 // Thu nhỏ / dời trang gốc: cả khung nội dung đi theo, chữ header/footer đứng yên
                 var shift = page.Overlay?.Shift;
