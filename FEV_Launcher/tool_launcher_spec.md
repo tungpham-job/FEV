@@ -29,7 +29,7 @@ Admin quản lý tool một lần, thay đổi được đưa đến máy của 
 | Cửa sổ | Hiện ở góc phải, tự ẩn |
 | Phím tắt mặc định | `Ctrl+Shift+Z`, mỗi người tự đổi được |
 | Ngôn ngữ | Giao diện tiếng Việt; tên tool nhập được tiếng Việt và tiếng Nhật |
-| Cài đặt | IT chạy `setup.bat` một lần trên mỗi máy |
+| Cài đặt | IT chạy `setup.bat` một lần trên mỗi máy, bằng Run as administrator (`uninstall.bat` cũng vậy); không có quyền thì báo và đóng |
 | Chức năng thêm ở bản đầu | Tool yêu thích, tự cập nhật launcher |
 
 ## 3. Kiến trúc

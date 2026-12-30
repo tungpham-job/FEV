@@ -5,11 +5,11 @@ rem   2. copy FuruToolLauncher.exe and catalog.json, the list of tools, to C:\to
 rem   3. put a shortcut in the Start menu and in the Startup folder shared by all accounts
 rem   4. put a shortcut on the desktop of the account that is signed in now, and start the launcher
 rem A message box tells whether it worked.
-rem Double-click it or use "Run as administrator"; both work. Copy the folder to drive C: first.
+rem Needs administrator rights: right-click it and choose "Run as administrator". Copy the folder
+rem to drive C: first, a mapped network drive is not visible with admin rights.
 rem For testing: SETUP_TEST=folder writes everything below that folder, skips steps that need
 rem admin rights and closes the message box after 2 seconds.
 setlocal
-set "SELF=%~f0"
 set "SOURCE=%~dp0FuruToolLauncher.exe"
 set "CATALOG=%~dp0catalog.json"
 rem Updating deletes files that are not in the source folder, so both files must also be in
@@ -24,6 +24,17 @@ if defined SETUP_TEST set "DESKTOP=%SETUP_TEST%\Desktop"
 set "EXE=%TARGET%\FuruToolLauncher.exe"
 title FURU Tool Launcher setup
 
+rem Only with administrator rights: fltmc fails without them. Nothing is checked or changed before this.
+if defined SETUP_TEST goto :admin
+fltmc >nul 2>nul && goto :admin
+color 4F
+set "REASON=Administrator rights are needed. Right-click setup.bat and choose Run as administrator."
+echo %REASON%
+set "TEXT=Setup failed. %REASON%"
+call :message 16 || pause
+exit /b 1
+
+:admin
 rem REASON is what the message box shows when the next step fails
 set "REASON=FuruToolLauncher.exe was not found next to setup.bat."
 if not exist "%SOURCE%" goto :failed
@@ -33,17 +44,6 @@ for %%F in ("%SOURCE%") do if %%~zF LSS 200000 goto :failed
 set "REASON=catalog.json was not found next to setup.bat. Run build_release.bat to create it."
 if not exist "%CATALOG%" goto :failed
 
-if defined SETUP_TEST goto :admin
-fltmc >nul 2>nul && goto :admin
-rem A mapped network drive is not visible any more after switching to admin rights
-set "REASON=Copy this folder to drive C: first, then run setup.bat there."
-net use %~d0 >nul 2>nul && goto :failed
-echo Asking for administrator rights...
-set "REASON=Administrator rights were not given."
-powershell -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs" 2>nul || goto :failed
-exit /b 0
-
-:admin
 echo [1/5] .NET 11 Desktop Runtime
 call :has_runtime && (
   echo       Already installed.

@@ -7,9 +7,9 @@ rem Kept on purpose: the other tools in _SysApps, .NET 11, which other programs 
 rem profile of each account the hotkey, the favorites, and the drafts and backups of the admin.
 rem When FDIS-Update runs at the next start of the PC it copies the launcher files from drive E: again.
 rem They do nothing without the shortcuts.
+rem Needs administrator rights: right-click it and choose "Run as administrator".
 rem For testing: SETUP_TEST=folder works below that folder like setup.bat does, without questions.
 setlocal
-set "SELF=%~f0"
 set "TARGET=C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher"
 set "MENU=%ProgramData%\Microsoft\Windows\Start Menu\Programs"
 set "USERS=%SystemDrive%\Users"
@@ -22,15 +22,15 @@ if defined SETUP_TEST set "DESKTOP=%SETUP_TEST%\Desktop"
 set "LINK=FURU Tool Launcher.lnk"
 title FURU Tool Launcher uninstall
 
+rem Only with administrator rights: fltmc fails without them. Nothing is changed before this.
 if defined SETUP_TEST goto :remove
 fltmc >nul 2>nul && goto :ask
-rem A mapped network drive is not visible any more after switching to admin rights
-set "REASON=Copy this folder to drive C: first, then run uninstall.bat there."
-net use %~d0 >nul 2>nul && goto :failed
-echo Asking for administrator rights...
-set "REASON=Administrator rights were not given."
-powershell -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs" 2>nul || goto :failed
-exit /b 0
+color 4F
+set "REASON=Administrator rights are needed. Right-click uninstall.bat and choose Run as administrator."
+echo %REASON%
+set "TEXT=Uninstall failed. %REASON%"
+call :message 16
+exit /b 1
 
 :ask
 rem 36 = Yes and No with a question mark; the answer 6 is Yes
