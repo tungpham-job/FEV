@@ -14,8 +14,8 @@
                   AutomationProperties.Name="Người phụ trách" ToolTip="Chọn (chưa phân công) để bỏ"/>
         <TextBlock Text="Chọn trong danh sách; chọn (chưa phân công) để bỏ." Style="{StaticResource Note}" Margin="0,4,0,0"/>
 
-        <Label Content="Trạng thái chung" Target="{Binding ElementName=StatusBox}" Style="{StaticResource FieldLabel}" Margin="0,12,0,3"/>
-        <ComboBox x:Name="StatusBox" SelectionChanged="Changed" AutomationProperties.Name="Trạng thái chung"/>
+        <Label Content="Trạng thái" Target="{Binding ElementName=StatusBox}" Style="{StaticResource FieldLabel}" Margin="0,12,0,3"/>
+        <ComboBox x:Name="StatusBox" SelectionChanged="Changed" AutomationProperties.Name="Trạng thái"/>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
             <Button Content="Huỷ" IsCancel="True" MinWidth="80"/>

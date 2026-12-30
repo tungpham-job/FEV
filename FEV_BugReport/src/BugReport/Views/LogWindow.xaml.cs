@@ -16,6 +16,9 @@ public partial class LogWindow : Window
     {
         InitializeComponent();
         DataContext = _model = model;
+        // Màn hình nhỏ hoặc tỷ lệ lớn: cửa sổ không rộng quá vùng làm việc
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         _openFolder = openFolder;
         _revealFolder = revealFolder;
     }

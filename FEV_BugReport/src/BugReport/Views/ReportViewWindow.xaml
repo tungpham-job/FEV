@@ -80,7 +80,7 @@
                 <StackPanel><TextBlock Text="Người đề xuất" Style="{StaticResource Head}"/><TextBlock Text="{Binding Proposer}"/></StackPanel>
                 <StackPanel><TextBlock Text="Ngày giờ gửi" Style="{StaticResource Head}"/><TextBlock Text="{Binding SavedAt}"/></StackPanel>
                 <StackPanel><TextBlock Text="Người phụ trách" Style="{StaticResource Head}"/><TextBlock Text="{Binding Row.AssigneeText}"/></StackPanel>
-                <StackPanel><TextBlock Text="Trạng thái chung" Style="{StaticResource Head}"/><TextBlock Text="{Binding Row.StatusText}"/></StackPanel>
+                <StackPanel><TextBlock Text="Trạng thái" Style="{StaticResource Head}"/><TextBlock Text="{Binding Row.StatusText}"/></StackPanel>
             </WrapPanel>
         </Border>
         <!-- Nút dưới cùng -->
@@ -93,8 +93,6 @@
                             <TextBlock Text="Xuất Excel" Margin="8,0,0,0"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="EditButton" Content="Sửa" Click="Edit" v:Glyph.Data="{StaticResource IconEdit}" Margin="8,0,0,0"
-                            ToolTip="Đóng cửa sổ này và mở báo cáo ở tab Báo cáo đang sửa để sửa tiếp"/>
                     <Button Content="Đóng" Click="CloseWindow" Style="{StaticResource Primary}" MinWidth="90" Margin="8,0,0,0"/>
                 </StackPanel>
                 <Button Content="Làm mới" Click="Refresh" v:Glyph.Data="{StaticResource IconRefresh}" Margin="0,0,12,0"

@@ -464,6 +464,13 @@ public partial class MainWindow : Window
             if (e.Key == Key.Tab) BusyCancel.Focus();
             return;
         }
+        // Bảng Chọn là Popup (vì có ô gõ) nên không tự đóng bằng Esc như các menu
+        if (e.Key == Key.Escape && SelectMenu.IsOpen)
+        {
+            SelectMenu.IsOpen = false;
+            e.Handled = true;
+            return;
+        }
         if (e.Key != Key.A || Keyboard.Modifiers is not (ModifierKeys.Control or (ModifierKeys.Control | ModifierKeys.Shift))) return;
         if (Keyboard.FocusedElement is TextBox) return;
         List.SelectAll();

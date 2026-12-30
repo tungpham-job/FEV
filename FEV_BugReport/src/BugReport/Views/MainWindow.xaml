@@ -564,14 +564,14 @@
                             </TextBlock>
                         </Grid>
                         <ComboBox Width="150" Margin="8,0,0,0" ItemsSource="{x:Static m:MainViewModel.PriorityFilters}" SelectedItem="{Binding PriorityFilter}" AutomationProperties.Name="Lọc theo ưu tiên"/>
-                        <ComboBox Width="150" Margin="8,0,0,0" ItemsSource="{x:Static m:MainViewModel.StatusFilters}" SelectedItem="{Binding StatusFilter}" AutomationProperties.Name="Lọc theo trạng thái chung"/>
+                        <ComboBox Width="150" Margin="8,0,0,0" ItemsSource="{x:Static m:MainViewModel.StatusFilters}" SelectedItem="{Binding StatusFilter}" AutomationProperties.Name="Lọc theo trạng thái"/>
                         <ComboBox Width="180" Margin="8,0,0,0" ItemsSource="{Binding AssigneeFilters}" SelectedItem="{Binding AssigneeFilter}" AutomationProperties.Name="Lọc theo người phụ trách"/>
                         <Button Content="Làm mới" Command="{Binding RefreshSavedCommand}" v:Glyph.Data="{StaticResource IconRefresh}" Margin="8,0,0,0"
                                 ToolTip="Đọc lại danh sách, gồm báo cáo của các máy khác"/>
                         <TextBlock Text="{Binding SavedNote}" Style="{StaticResource Note}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="{Binding SavedNote}"/>
                     </DockPanel>
                     <Grid>
-                        <DataGrid x:Name="SavedGrid" ItemsSource="{Binding SavedView}" SelectedItem="{Binding SelectedSaved}" AutoGenerateColumns="False" IsReadOnly="True"
+                        <DataGrid x:Name="SavedGrid" v:FitColumns.Enabled="True" ItemsSource="{Binding SavedView}" SelectedItem="{Binding SelectedSaved}" AutoGenerateColumns="False" IsReadOnly="True"
                                   SelectionMode="Single" SelectionUnit="FullRow" CanUserResizeRows="False" CanUserReorderColumns="False" HeadersVisibility="Column"
                                   GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource Line}" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1"
                                   RowHeaderWidth="0" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Danh sách báo cáo đã lưu">
@@ -687,7 +687,7 @@
                                         <DataTemplate><TextBlock Text="{Binding ToolName}" TextWrapping="Wrap"/></DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Mã công cụ" Binding="{Binding ToolCode}" Width="96" MinWidth="96"/>
+                                <DataGridTextColumn Header="Mã công cụ" Binding="{Binding ToolCode}" Width="Auto"/>
                                 <DataGridTemplateColumn Header="Nội dung" Width="3*" MinWidth="140" SortMemberPath="ItemCount">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
@@ -715,10 +715,10 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Bộ phận" Binding="{Binding Department}" Width="76" MinWidth="76"/>
-                                <DataGridTemplateColumn Header="Người đề xuất" Width="1*" MinWidth="100" SortMemberPath="Proposer">
+                                <DataGridTextColumn Header="Bộ phận" Binding="{Binding Department}" Width="Auto"/>
+                                <DataGridTemplateColumn Header="Người đề xuất" Width="Auto" SortMemberPath="Proposer">
                                     <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate><TextBlock Text="{Binding Proposer}" TextWrapping="Wrap"/></DataTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding Proposer}"/></DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTemplateColumn Header="Ngày giờ gửi" Width="154" MinWidth="154" SortMemberPath="SavedAt" SortDirection="Descending">
@@ -733,10 +733,10 @@
                                 </DataGridTemplateColumn>
                                 <!-- Mỗi dòng: Xem (cửa sổ chỉ xem), Sửa (mở ở Báo cáo đang sửa), Xoá (chuyển vào thư mục Delete) -->
                                 <!-- Người phụ trách, Trạng thái chung: chỉ hiện; đổi bằng nút Phân công -->
-                                <DataGridTemplateColumn Header="Người phụ trách" Width="140" MinWidth="120" SortMemberPath="AssigneeText">
+                                <DataGridTemplateColumn Header="Người phụ trách" Width="Auto" SortMemberPath="AssigneeText">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding AssigneeText}" TextWrapping="Wrap">
+                                            <TextBlock Text="{Binding AssigneeText}">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
                                                         <Style.Triggers>
@@ -748,7 +748,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Trạng thái chung" Width="130" MinWidth="120" SortMemberPath="StatusIndex">
+                                <DataGridTemplateColumn Header="Trạng thái" Width="Auto" SortMemberPath="StatusIndex">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Border CornerRadius="10" Padding="9,1" HorizontalAlignment="Left" VerticalAlignment="Top">
@@ -784,7 +784,7 @@
                                                 <Button Click="ViewSaved" v:Glyph.Data="{StaticResource IconEye}" AutomationProperties.Name="Xem"
                                                         ToolTip="Xem: mở cửa sổ xem báo cáo này (chỉ xem, không sửa, không tải về)"/>
                                                 <Button Click="AssignSaved" Visibility="{Binding DataContext.CanManage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Show}}" v:Glyph.Data="{StaticResource IconAssign}" AutomationProperties.Name="Phân công"
-                                                        ToolTip="Phân công: chọn Người phụ trách, Trạng thái chung cho báo cáo này"/>
+                                                        ToolTip="Phân công: chọn Người phụ trách, Trạng thái cho báo cáo này"/>
                                                 <Button Click="EditSaved" Visibility="{Binding DataContext.CanManage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Show}}" v:Glyph.Data="{StaticResource IconEdit}" AutomationProperties.Name="Sửa"
                                                         ToolTip="Sửa: mở báo cáo này ở tab Báo cáo đang sửa để sửa tiếp. Bản đã gửi giữ nguyên cho tới khi gửi lại"/>
                                                 <Button Click="DeleteSaved" Visibility="{Binding DataContext.CanManage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Show}}" v:Glyph.Data="{StaticResource IconBin}" Foreground="{StaticResource Danger}" Margin="0" AutomationProperties.Name="Xoá"

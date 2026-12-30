@@ -436,6 +436,17 @@ internal static partial class Program
         Snap(message, "1g_message.png");
         message.Close();
 
+        // Esc đóng bảng Chọn, cả khi con trỏ ở cửa sổ chính lẫn khi đang gõ trong ô số trang
+        foreach (var from in new FrameworkElement[] { window.SelectButton, window.RangeBox })
+        {
+            Click(window.SelectButton);
+            Pump(0.2);
+            var esc = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(from)!, 0, System.Windows.Input.Key.Escape)
+            { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent };
+            from.RaiseEvent(esc);
+            Check(!window.SelectMenu.IsOpen && esc.Handled, "Esc không đóng bảng Chọn từ " + from.Name);
+        }
+
         Click(window.SelectButton);
         window.RangeBox.Text = "1-99";
         Click(Item("Chọn"));

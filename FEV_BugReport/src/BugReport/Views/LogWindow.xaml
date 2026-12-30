@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:Fev.BugReport.Views"
-        Title="Nhật ký báo cáo" Width="1180" Height="700" MinWidth="820" MinHeight="420"
+        Title="Nhật ký báo cáo" Width="1500" Height="700" MinWidth="820" MinHeight="420"
         WindowStartupLocation="CenterOwner" Background="#EFF1F4" FontFamily="Segoe UI, Yu Gothic UI" FontSize="14"
         Foreground="{StaticResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Window.Resources>
@@ -73,7 +73,7 @@
             </DockPanel>
         </Border>
         <Grid Margin="12">
-            <DataGrid x:Name="Grid" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedEntry}" AutoGenerateColumns="False" IsReadOnly="True"
+            <DataGrid x:Name="Grid" v:FitColumns.Enabled="True" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedEntry}" AutoGenerateColumns="False" IsReadOnly="True"
                       SelectionMode="Single" SelectionUnit="FullRow" CanUserResizeRows="False" CanUserReorderColumns="False" HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource Line}" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1"
                       RowHeaderWidth="0" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Nhật ký báo cáo">
@@ -111,16 +111,16 @@
                     </Style>
                 </DataGrid.CellStyle>
                 <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="Thời gian" Width="160" SortMemberPath="Time" SortDirection="Descending">
+                    <DataGridTemplateColumn Header="Thời gian" Width="Auto" SortMemberPath="Time" SortDirection="Descending">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate><TextBlock Text="{Binding TimeText}" FontFamily="Consolas" FontSize="13"/></DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="Máy" Binding="{Binding Machine}" Width="90"/>
-                    <DataGridTextColumn Header="Người dùng" Binding="{Binding User}" Width="110"/>
-                    <DataGridTemplateColumn Header="Thao tác" Width="170" SortMemberPath="Action">
+                    <DataGridTextColumn Header="Máy" Binding="{Binding Machine}" Width="Auto"/>
+                    <DataGridTextColumn Header="Người dùng" Binding="{Binding User}" Width="Auto"/>
+                    <DataGridTemplateColumn Header="Thao tác" Width="Auto" SortMemberPath="Action">
                         <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate><TextBlock Text="{Binding Action}" FontWeight="SemiBold" TextWrapping="Wrap"/></DataTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Action}" FontWeight="SemiBold"/></DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTemplateColumn Header="Tiêu đề" Width="1.2*" MinWidth="120" SortMemberPath="Title">
@@ -128,8 +128,8 @@
                             <DataTemplate><TextBlock Text="{Binding Title}" TextWrapping="Wrap" ToolTip="{Binding ReportId, StringFormat=Mã báo cáo: {0}}"/></DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="Số mục" Binding="{Binding Count}" Width="72"/>
-                    <DataGridTemplateColumn Header="Kết quả" Width="1*" MinWidth="100" SortMemberPath="Result">
+                    <DataGridTextColumn Header="Số mục" Binding="{Binding Count}" Width="Auto"/>
+                    <DataGridTemplateColumn Header="Kết quả" Width="Auto" MaxWidth="320" SortMemberPath="Result">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding Result}" TextWrapping="Wrap">

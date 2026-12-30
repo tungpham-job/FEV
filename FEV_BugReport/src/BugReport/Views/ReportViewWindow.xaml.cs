@@ -7,21 +7,17 @@ namespace Fev.BugReport.Views;
 
 /// <summary>
 /// Cửa sổ Xem báo cáo đã lưu: chỉ xem, không sửa. Mở được nhiều cửa sổ cùng lúc để so sánh.
-/// Sửa báo cáo và Xuất Excel giao lại cho cửa sổ chính.
+/// Xuất Excel giao lại cho cửa sổ chính.
 /// </summary>
 public partial class ReportViewWindow : Window
 {
     private readonly ReportViewModel _model;
-    private readonly Action<SavedReportRow>? _edit;
     private readonly Action<SavedReportRow> _export;
 
-    public ReportViewWindow(ReportViewModel model, Action<SavedReportRow>? edit, Action<SavedReportRow> export)
+    public ReportViewWindow(ReportViewModel model, Action<SavedReportRow> export)
     {
         InitializeComponent();
         DataContext = _model = model;
-        _edit = edit;
-        // Máy không được sửa báo cáo đã gửi thì không có nút Sửa
-        if (edit is null) EditButton.Visibility = Visibility.Collapsed;
         _export = export;
         SetTitle();
         model.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ReportViewModel.Title)) SetTitle(); };
@@ -32,13 +28,6 @@ public partial class ReportViewWindow : Window
     private void Refresh(object sender, RoutedEventArgs e) => _model.Reload();
 
     private void Export(object sender, RoutedEventArgs e) => _export(_model.Row);
-
-    private void Edit(object sender, RoutedEventArgs e)
-    {
-        var row = _model.Row;
-        Close();
-        _edit?.Invoke(row);
-    }
 
     private void CloseWindow(object sender, RoutedEventArgs e) => Close();
 

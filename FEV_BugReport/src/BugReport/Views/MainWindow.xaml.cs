@@ -229,7 +229,7 @@ public partial class MainWindow : Window
     {
         if (RowOf(sender) is not { } row || _model.ViewSaved(row) is not { } view) return;
         ReportViewWindow? window = null;
-        window = new ReportViewWindow(view, _model.CanManage ? edit => _ = _model.EditSavedAsync(edit) : null, export => ExportSaved(export, window!)) { Owner = this };
+        window = new ReportViewWindow(view, export => ExportSaved(export, window!)) { Owner = this };
         window.Show();
     }
 
