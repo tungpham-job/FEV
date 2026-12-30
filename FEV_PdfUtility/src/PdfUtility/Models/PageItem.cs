@@ -35,14 +35,25 @@ public sealed class PageItem(PageState state) : ObservableObject
 
     public int Number { get => _number; set => Set(ref _number, value); }
 
-    public PageOverlay? Overlay { get => _overlay; set => Set(ref _overlay, value); }
+    public PageOverlay? Overlay
+    {
+        get => _overlay;
+        set
+        {
+            if (!Set(ref _overlay, value)) return;
+            Raise(nameof(Changes));
+            Raise(nameof(Details));
+        }
+    }
+
+    private const string HeaderFooterChange = "Header/Footer";
 
     public string FileName => _state.SourcePath is { } path ? Path.GetFileNameWithoutExtension(path) : "";
 
     /// <summary>Dòng chữ nhỏ dưới trang: khổ của trang kết quả (A4 dọc, A3 ngang…).</summary>
     public string SizeName => (_state.IsBlank ? "Trắng · " : "") + Papers.ShortName(PageLayout.Of(_state).Final);
 
-    /// <summary>Các thay đổi so với trang gốc, hiện thành nhãn trên góc trang: "Vùng in", "71%", "↻ 90°".</summary>
+    /// <summary>Các thay đổi so với trang gốc, hiện thành nhãn trên góc trang: "Vùng in", "71%", "↻ 90°", "Header/Footer".</summary>
     public IReadOnlyList<string> Changes
     {
         get
@@ -57,6 +68,8 @@ public sealed class PageItem(PageState state) : ObservableObject
             }
             if (_state.Rotation != 0) list.Add($"↻ {_state.Rotation}°");
             if (_state.HasMasks) list.Add("Che");
+            // Trang có chữ Header / Footer, hoặc trang gốc đã thu nhỏ / dời / xoá mép
+            if (_overlay is { } o && (o.Shift is not null || o.Texts.Any(t => t.Length > 0))) list.Add(HeaderFooterChange);
             return list;
         }
     }
@@ -81,7 +94,7 @@ public sealed class PageItem(PageState state) : ObservableObject
 
     /// <summary>Gợi ý khi rê chuột: kích thước thật của trang và file nguồn.</summary>
     public string Details =>
-        (Changes.Count > 0 ? Badge + "\n" : "") +
+        (Changes.Any(c => c != HeaderFooterChange) ? Badge + "\n" : "") +
         $"Khổ gốc {Math.Round(_state.SourceSize.Width / Papers.Mm)}×{Math.Round(_state.SourceSize.Height / Papers.Mm)} mm" +
         (_state.SourcePath is { } path ? $"\nFile: {Path.GetFileName(path)}\nTrang {_state.SourceIndex + 1} trong file đó" : "\nTrang trắng");
 

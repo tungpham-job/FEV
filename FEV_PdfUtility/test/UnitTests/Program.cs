@@ -162,6 +162,20 @@ internal static partial class Program
         var full = new CropSpec(new Rect(A3L), CropSpec.Full, Paper.A4Landscape);
         Check(C(full, 180) == "71%|↻ 180°", C(full, 180));
         Check(new PageItem(new PageState(1, "x.pdf", 0, A3L, 0, full)).SizeName == "A4 ngang", "khổ sau khi thu");
+
+        // Chưa thiết lập gì thì Header / Footer không in gì; có chữ hoặc đổi trang gốc mới hiện nhãn
+        var item = new PageItem(new PageState(1, "x.pdf", 0, A3L, 0, null));
+        var hf = HeaderFooter.Default;
+        Check(!hf.Enabled && hf.Slots.All(s => s.Length == 0) && hf.Shift is null, "mặc định phải trống");
+        PageOverlay With(string text, PageShift? shift = null) => new([text, "", "", "", "", ""], 12, PageMargins.Default, shift);
+        item.Overlay = With("");
+        Check(item.Changes.Count == 0, "ô trống không được có nhãn");
+        item.Overlay = With("a");
+        Check(string.Join("|", item.Changes) == "Header/Footer" && !item.Details.Contains("Header"), "nhãn khi có chữ");
+        item.Overlay = With("", new PageShift(0.9, 0, 0, false));
+        Check(string.Join("|", item.Changes) == "Header/Footer", "nhãn khi đổi trang gốc");
+        item.Overlay = null;
+        Check(item.Changes.Count == 0, "bỏ Header / Footer thì hết nhãn");
     }
 
     /// <summary>Nhận tiến trình ngay trên luồng đang ghi (Progress thường báo trễ qua luồng khác).</summary>
@@ -338,7 +352,7 @@ internal static partial class Program
         window.Show();
         Pump(3);
         model.ChangeSize([model.Pages[0]], Fev.PdfUtility.ViewModels.SizeChange.A4);
-        model.SetHeaderFooter(HeaderFooter.Default with { Enabled = true });
+        model.SetHeaderFooter(HeaderFooter.Default with { Enabled = true, Slots = ["", "", "", "", "{P} / {N}", ""] });
         // Icon cửa sổ đúng cỡ taskbar / tiêu đề theo tỉ lệ màn hình, không để Windows co giãn ảnh 32 px
         var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
         var scale = System.Windows.Media.VisualTreeHelper.GetDpi(window).DpiScaleX;

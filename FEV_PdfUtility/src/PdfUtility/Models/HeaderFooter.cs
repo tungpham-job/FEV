@@ -28,7 +28,7 @@ public sealed record HeaderFooter(
 
     public static readonly string[] SlotNames = ["Header trái", "Header giữa", "Header phải", "Footer trái", "Footer giữa", "Footer phải"];
 
-    public static HeaderFooter Default => new(false, ["", "", "", "", "{P} / {N}", ""], 12, 1, [], [], DateStyle.Dot, DateTime.Today, PageMargins.Default);
+    public static HeaderFooter Default => new(false, ["", "", "", "", "", ""], 12, 1, [], [], DateStyle.Dot, DateTime.Today, PageMargins.Default);
 
     /// <summary>Trang thứ <paramref name="index"/> (từ 0) có header hoặc footer không.</summary>
     public bool AppliesTo(int index) => Enabled && !(Skips(false, index) && Skips(true, index));

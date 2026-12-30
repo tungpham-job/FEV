@@ -56,7 +56,7 @@
                                 </Border>
                             </Popup>
                             <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconHeader}" Content="Header / Footer" Click="OnHeaderFooter"
-                                    Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Số trang, ngày, chữ ở đầu / cuối trang"/>
+                                    Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Số trang, ngày, chữ ở đầu / cuối trang (nhấp đúp trang)"/>
                             <Button x:Name="MaskButton" Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconMask}" Content="Che" Click="OnMask"
                                     Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Che hoặc xoá nội dung cũ, vd: số trang cũ trước khi đánh số lại"/>
                         </StackPanel>
@@ -67,7 +67,7 @@
                         <StackPanel Orientation="Horizontal">
                             <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconRotateLeft}" Content="Xoay trái" Click="OnRotateLeft" IsEnabled="{Binding HasSelection}" ToolTip="Xoay trái 90°"/>
                             <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconRotateRight}" Content="Xoay phải" Click="OnRotateRight" IsEnabled="{Binding HasSelection}" ToolTip="Xoay phải 90°"/>
-                            <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconCrop}" Content="Vùng in" Click="OnRegion" IsEnabled="{Binding HasSelection}" ToolTip="Chọn vùng in, vd: nửa phải A3 → A4 dọc (nhấp đúp trang)"/>
+                            <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconCrop}" Content="Vùng in" Click="OnRegion" IsEnabled="{Binding HasSelection}" ToolTip="Chọn vùng in, vd: nửa phải A3 → A4 dọc"/>
                             <Button x:Name="SizeButton" Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconPaper}" Content="Khổ giấy" v:Glyph.Menu="True" Click="OnSizeMenu" IsEnabled="{Binding HasSelection}" ToolTip="Đổi khổ giấy (A3 ↔ A4), nội dung thu / phóng theo"/>
                             <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconExport}" Content="Xuất" Click="OnExtract" IsEnabled="{Binding HasSelection}" ToolTip="Xuất trang đang chọn ra 1 file PDF mới"/>
                             <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconBin}" Content="Xoá" Click="OnRemove" IsEnabled="{Binding HasSelection}" ToolTip="Xoá trang đang chọn (Del)"/>

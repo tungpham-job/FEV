@@ -463,7 +463,7 @@ public partial class MainWindow : Window
 
     private void OnListDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(List, source) is ListBoxItem) OnRegion(sender, e);
+        if (e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(List, source) is ListBoxItem) OnHeaderFooter(sender, e);
     }
 
     // ---------- mở / chèn ----------
