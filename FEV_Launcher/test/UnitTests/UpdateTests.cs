@@ -136,6 +136,7 @@ internal static partial class Program
         window.ShowNearTray();
         Pump(700);
         Check("news: bar is shown", bar.IsVisible && View().NewsText == "Có bản cập nhật mới." && state.News is { NewCatalog: true } && state.News.LauncherVersion == newer);
+        Check("news: the strip says which programs to close", Line() == "Có bản cập nhật mới. Đóng các phần mềm đang chạy từ Launcher.");
         Check("news: bar does not take room from the tools", area.ActualHeight == tools && window.ActualHeight > height);
         Save(window, Path.Combine(output, "news.png"));
         window.KeepOpen = true;
@@ -145,7 +146,7 @@ internal static partial class Program
         button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Pump(100);
         Check("news: update starts once, the button makes room for a running bar", runs == 1 && state.IsUpdating && !button.IsVisible
-            && progress.IsVisible && progressBar.IsIndeterminate && Line() == "Đang kiểm tra thư mục nguồn…" && Small("NewsDetail") == "Hãy đóng tool trước.");
+            && progress.IsVisible && progressBar.IsIndeterminate && Line() == "Đang kiểm tra thư mục nguồn…" && Small("NewsDetail") == "Đóng các phần mềm đang chạy từ Launcher.");
         Save(window, Path.Combine(output, "news-checking.png"));
         window.ShowNearTray();
         // Đợi hiệu ứng mở xong rồi mới chụp ảnh tiếp theo

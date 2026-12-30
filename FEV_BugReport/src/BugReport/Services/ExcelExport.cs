@@ -33,7 +33,7 @@ public static class ExcelExport
     /// nên dừng giữa chừng hay lỗi không làm hỏng file cũ. Trả về số ảnh bị bỏ qua. Gọi trên luồng STA vì có vẽ ảnh bằng WPF.
     /// </summary>
     public static int Write(string path, SavedReport info, IReadOnlyList<BugItem> bugs, Func<BugItem, IReadOnlyList<Shot>> shotsOf,
-        Action<int>? progress = null, CancellationToken cancel = default)
+        Action<int>? progress = null, CancellationToken cancel = default, ReportTracking? tracking = null)
     {
         // Báo ngay nếu file đang mở trong Excel, không để người dùng chờ xong mới biết
         if (File.Exists(path)) new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
@@ -41,7 +41,7 @@ public static class ExcelExport
 
         var skipped = 0;
         using var book = new XLWorkbook();
-        AddList(book.AddWorksheet(ListSheet), info, bugs);
+        AddList(book.AddWorksheet(ListSheet), info, bugs, tracking ?? new ReportTracking());
         for (var i = 0; i < bugs.Count; i++)
         {
             cancel.ThrowIfCancellationRequested();
@@ -68,7 +68,7 @@ public static class ExcelExport
         return skipped;
     }
 
-    private static void AddList(IXLWorksheet sheet, SavedReport info, IReadOnlyList<BugItem> bugs)
+    private static void AddList(IXLWorksheet sheet, SavedReport info, IReadOnlyList<BugItem> bugs, ReportTracking tracking)
     {
         var heading = sheet.Cell(1, 1);
         heading.Value = "BÁO CÁO CẢI TIẾN VÀ LỖI";
@@ -76,11 +76,12 @@ public static class ExcelExport
         heading.Style.Font.FontSize = 14;
         (string Label, XLCellValue Value)[] fields =
         [
-            ("Tiêu đề báo cáo", Clean(info.Title)),
-            ("Tên công cụ", Clean(info.ToolName)),
+            ("Tiêu đề báo cáo / Tên công cụ", Clean(info.Title)),
             ("Mã công cụ", Clean(info.ToolCode)),
             ("Bộ phận", Clean(info.Department)),
             ("Người đề xuất", Clean(info.Proposer)),
+            ("Người phụ trách", Clean(tracking.Assignee.Length > 0 ? tracking.Assignee : ReportTracking.Unassigned)),
+            ("Tiến độ", ReportTracking.TextOf(tracking.Status)),
             ("Ngày giờ gửi đề xuất", info.SavedAt.LocalDateTime),
         ];
         for (var i = 0; i < fields.Length; i++)

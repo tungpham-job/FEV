@@ -643,25 +643,22 @@ internal static partial class Program
         var report = model.Report;
         Equal(("", "開発", "Phạm Dũng"), (report.Title, report.Department, report.Proposer));
         report.Title = "Màn hình đơn hàng";
-        report.ToolName = "FEV Order";
         report.ToolCode = "FO";
         report.Department = "品証";
         report.Proposer = "Nguyễn An";
-        Equal("Tên công cụ: FEV Order", model.ProjectName);
         True(model.Flush(), "phải lưu được");
 
         var again = Open();
-        Equal(("Màn hình đơn hàng", "FEV Order", "FO", "品証", "Nguyễn An"), (again.Report.Title, again.Report.ToolName, again.Report.ToolCode, again.Report.Department, again.Report.Proposer));
+        Equal(("Màn hình đơn hàng", "FO", "品証", "Nguyễn An"), (again.Report.Title, again.Report.ToolCode, again.Report.Department, again.Report.Proposer));
         var settings = new SettingsStore(_root).Load();
-        Equal(("FEV Order", "FO", "品証", "Nguyễn An"), (settings.LastToolName, settings.LastToolCode, settings.LastDepartment, settings.LastProposer));
+        Equal(("品証", "Nguyễn An"), (settings.LastDepartment, settings.LastProposer));
         Equal("配,制分,開発,品証", string.Join(",", settings.Departments));
-        Equal("FEV Order", string.Join(",", settings.ToolNames));
 
-        // Báo cáo mới (chưa có thông tin) thì điền sẵn như lần trước, tiêu đề để trống
+        // Báo cáo mới (chưa có thông tin): điền sẵn bộ phận, người đề xuất; tiêu đề và mã công cụ để trống
         File.Delete(Path.Combine(_root, "data", "report", "report.json"));
         File.Delete(Path.Combine(_root, "data", "report", "report.json.bak"));
         var fresh = Open();
-        Equal(("", "FEV Order", "FO", "品証", "Nguyễn An"), (fresh.Report.Title, fresh.Report.ToolName, fresh.Report.ToolCode, fresh.Report.Department, fresh.Report.Proposer));
+        Equal(("", "", "品証", "Nguyễn An"), (fresh.Report.Title, fresh.Report.ToolCode, fresh.Report.Department, fresh.Report.Proposer));
 
         // Đổi cài đặt không làm mất thông tin đã nhớ
         True(fresh.ApplySettings(fresh.Settings with { HotkeyVideo = "" }) is null, "phải lưu được");
@@ -669,7 +666,7 @@ internal static partial class Program
 
         File.WriteAllText(Path.Combine(_root, "data", "report", "report.json"), "{");
         var broken = Open();
-        Equal("FEV Order", broken.Report.ToolName);
+        Equal("品証", broken.Report.Department);
         True(broken.Message.StartsWith("Không đọc được thông tin báo cáo"), "báo khi file hỏng");
     }
 

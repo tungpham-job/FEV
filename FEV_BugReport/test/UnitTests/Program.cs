@@ -190,7 +190,7 @@ internal static partial class Program
         model.Report.Department = model.Report.Proposer = "";
         model.SaveCommand.Execute(null);
         True(model.ReportTitleMissing && model.DepartmentMissing && model.ProposerMissing, "phải đánh dấu cả ba ô thiếu");
-        Equal("Nhập Tiêu đề báo cáo, Bộ phận, Người đề xuất trước khi gửi", model.Notice);
+        Equal("Nhập Tiêu đề báo cáo / Tên công cụ, Bộ phận, Người đề xuất trước khi gửi", model.Notice);
         model.Report.Title = "Màn hình đơn hàng";
         True(!model.ReportTitleMissing && model.DepartmentMissing, "gõ tiêu đề thì chỉ bỏ báo lỗi ô đó");
         model.SaveCommand.Execute(null);

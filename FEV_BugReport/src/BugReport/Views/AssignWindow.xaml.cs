@@ -12,7 +12,7 @@ public partial class AssignWindow : Window
     {
         InitializeComponent();
         _row = row;
-        ReportText.Text = $"Báo cáo: {row.Title}" + (row.ToolName.Length > 0 ? $" · {row.ToolName}" : "") + $" · {row.ItemCount} mục";
+        ReportText.Text = $"Báo cáo: {row.Title}" + $" · {row.ItemCount} mục";
         AssigneeBox.ItemsSource = names.ToList();
         // Có danh sách người phụ trách thì chỉ chọn trong đó
         AssigneeBox.IsReadOnly = fromList;

@@ -118,11 +118,9 @@ public partial class App : Application
             return false;
         }
         if (!toast) return true;
-        _toast = new ToastWindow(text, shot.Thumbnail?.Bitmap, video is null ? "Sửa ngay" : "Xem ngay", () =>
-        {
-            _model.ShowShot(shot);
-            ShowMain();
-        });
+        _toast = new ToastWindow(text, shot.Thumbnail?.Bitmap,
+            () => { _model.ShowShot(shot); ShowMain(); },
+            () => { _model.WriteReportFor(shot); ShowMain(); });
         _toast.Show();
         return true;
     }

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup - Cửa sổ Sửa tool hiện thông tin hiện tại</title>
+<style>
+:root{--pri:#a94f1d;--acc:#ffa36b}
+.dk{--bg:#1a2330;--card:#222d3c;--ink:#f1f4f8;--mut:#aebac8;--line:#344256;--bl:#566679;--fld:#2a3748;--ai:#ffa36b;--new:#3f3534}
+.lt{--bg:#fff;--card:#f6f8fa;--ink:#1f2328;--mut:#5b6670;--line:#d5dbe1;--bl:#b9c2cb;--fld:#fff;--ai:#a94f1d;--new:#fdf0e8}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 Arial,"BIZ UDPGothic","Meiryo UI",sans-serif;background:#0d131b;color:#f1f4f8}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{padding:16px 24px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;border-bottom:1px solid #344256}
+h1{font-size:19px;margin:0}
+header p{margin:2px 0 0;color:#aebac8;max-width:760px}
+.ctl{display:flex;gap:12px;margin-left:auto;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid #566679;border-radius:4px;overflow:hidden}
+.seg button{border:0;background:#2a3748;padding:7px 14px;cursor:pointer;min-height:34px}
+.seg button+button{border-left:1px solid #566679}
+.seg button[aria-pressed=true]{background:var(--pri);color:#fff}
+main{padding:20px 24px 30px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.op{width:540px;max-width:100%}
+.op h2{font-size:16px;margin:0 0 2px}
+.op>p{margin:0 0 10px;color:#aebac8;min-height:42px}
+.op>p b{color:#f1f4f8}
+.win{background:var(--bg);color:var(--ink);border:1px solid #566679;border-radius:8px;overflow:hidden;position:relative}
+.tb{display:flex;justify-content:space-between;padding:6px 12px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--mut)}
+.form{padding:18px 20px}
+.h{font-size:17px;font-weight:700;margin-bottom:2px}
+.lb{font-weight:700;margin:12px 0 5px}
+.row{display:flex;gap:8px}
+.fld{flex:1;min-width:0;border:1px solid var(--bl);background:var(--fld);border-radius:4px;padding:6px 10px;height:34px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.b{min-height:34px;border:1px solid var(--bl);background:var(--fld);border-radius:4px;padding:0 13px;cursor:pointer;white-space:nowrap}
+.b.p{background:var(--pri);border-color:var(--pri);color:#fff}
+.hint{font-size:12.5px;color:var(--mut);margin-top:5px}
+.rad{display:flex;gap:18px;margin-top:8px;flex-wrap:wrap}
+.r{display:inline-flex;gap:7px;align-items:center;cursor:pointer;background:none;border:0;padding:2px 0}
+.r i{width:16px;height:16px;border-radius:50%;border:1px solid var(--bl);background:var(--fld)}
+.r[aria-pressed=true] i{border:5px solid var(--ai)}
+.ic{width:44px;height:44px;border-radius:9px;display:grid;place-items:center;flex:none;color:#fff}
+.ic svg{width:26px;height:26px}
+.foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+/* Thông tin hiện tại */
+.now{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:10px}
+.now .t{min-width:0;flex:1}
+.now .n{font-weight:700}
+.path{font-size:12.5px;color:var(--mut);word-break:break-all}
+.tag{font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px}
+.arrow{text-align:center;color:var(--mut);line-height:18px}
+.now.new{background:var(--new);border-color:var(--ai)}
+.head{display:flex;gap:12px;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--line)}
+/* Hộp chọn file mô phỏng của Windows */
+.veil{position:absolute;inset:0;background:#0008;display:grid;place-items:center;padding:14px}
+.fd{width:100%;background:#f3f3f3;color:#1b1b1b;border-radius:8px;box-shadow:0 12px 40px #0009;font-size:13px;overflow:hidden}
+.fd .t{padding:8px 12px;background:#fff;border-bottom:1px solid #ddd}
+.fd .a{margin:10px 12px;border:1px solid #0067c0;border-radius:3px;background:#fff;padding:5px 8px;word-break:break-all}
+.fd .l{margin:0 12px;border:1px solid #ddd;background:#fff;height:150px;overflow:auto}
+.fd .l button{display:block;width:100%;text-align:left;border:0;background:none;color:#1b1b1b;padding:5px 10px;cursor:pointer}
+.fd .l button:hover{background:#e5f3ff}
+.fd .l button.cur{background:#cce8ff}
+.fd .f{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px}
+.fd .f button{border:1px solid #bbb;background:#fff;color:#1b1b1b;border-radius:4px;padding:5px 16px;cursor:pointer}
+#notes{padding:0 24px 34px;color:#aebac8;max-width:1100px}
+#notes h2{color:#f1f4f8;font-size:16px;margin:0 0 4px}
+#notes ul{margin:4px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Cửa sổ Sửa tool: hiện thông tin đang dùng</h1><p>Bấm "Thay file…" hoặc "Chọn thư mục…" trong từng phương án để thử: hộp chọn của Windows (mô phỏng) mở đúng thư mục đang dùng, chọn xong thì mặc định là "Chỉ file này".</p></div>
+  <div class="ctl">
+    <div class="seg" id="theme"><button data-v="dk" aria-pressed="true">Tối</button><button data-v="lt" aria-pressed="false">Sáng</button></div>
+    <div class="seg"><button id="reset">Làm lại từ đầu</button></div>
+  </div>
+</header>
+<main id="ops"></main>
+<section id="notes">
+  <h2>Giống nhau ở cả ba phương án</h2>
+  <ul>
+    <li><b>Đường dẫn đang dùng</b> ghi đầy đủ (nơi file thật nằm trên máy này), không chỉ phần sau <code>_SysApps</code>. File không còn thì ghi thêm "Không tìm thấy file trên máy này".</li>
+    <li><b>Thay file…</b> mở tại thư mục chứa file đang chọn và chọn sẵn file đó. <b>Chọn thư mục…</b> mở tại thư mục đang chọn (tool là file thì mở thư mục chứa file). Đã chọn lại một lần thì mở theo lần chọn mới nhất.</li>
+    <li><b>Cần chép</b>: mặc định "Chỉ file này", cả khi thêm mới và khi sửa. Muốn chép cả thư mục thì tự bấm chọn.</li>
+    <li>Cửa sổ <b>Thêm tool</b> không có phần thông tin hiện tại, còn lại như cũ.</li>
+  </ul>
+</section>
+<script>
+const $=s=>document.querySelector(s);
+const APP="C:\\tool\\FURU_TOOLS\\_SysApps";
+const OLD={name:"LogView",dir:APP+"\\FEV_System",file:"FEV_View.bat",tab:"設計"};
+const FILES={[APP+"\\FEV_System"]:["FEV_Open.bat","FEV_View.bat"]};
+const OTHER=["FEV_Open.bat","FEV_Update.bat","FEV_View.bat","FEV_View_v2.bat","Support_tools.hta"];
+const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17M11 6h10M11 12h10M11 18h10"/></svg>';
+let theme="dk",st={};
+const fresh=()=>({A:{},B:{},C:{}});
+st=fresh();
+const full=s=>s.folder??(s.picked?s.picked.dir+"\\"+s.picked.file:OLD.dir+"\\"+OLD.file);
+const ic=(c="#0b5d99")=>`<span class="ic" style="background:${c}">${ICON}</span>`;
+const changed=s=>s.picked||s.folder;
+function info(s,tag,cls,path){return `<div class="now ${cls}">${ic()}<div class="t"><div class="tag">${tag}</div><div class="n">${OLD.name}</div><div class="path">${path}</div></div></div>`}
+function form(k,s){
+ const head=k==="C"?`<div class="head">${ic()}<div style="min-width:0"><div class="h">${OLD.name}</div><div class="path">${OLD.dir}\\${OLD.file}</div><div class="path">Tab ${OLD.tab}</div></div></div>`:`<div class="h">Sửa tool</div>`;
+ const top=k==="A"?info(s,"Đang dùng · tab "+OLD.tab,"",OLD.dir+"\\"+OLD.file):k==="B"?info(s,"Đang dùng","",OLD.dir+"\\"+OLD.file)+(changed(s)?`<div class="arrow">↓</div>`+info(s,"Sau khi lưu","new",s.picked&&s.picked.outside?OLD.dir+"\\"+s.picked.file:full(s)):""):"";
+ const scope=s.picked&&s.picked.outside?`<div class="rad"><button class="r" data-a="whole" data-k="${k}" aria-pressed="${!!s.whole}"><i></i>Chép cả thư mục chứa file</button><button class="r" data-a="only" data-k="${k}" aria-pressed="${!s.whole}"><i></i>Chỉ file này</button></div>
+  <div class="hint">Sẽ chép ${s.whole?OTHER.length:1} file (0.0 MB) vào FEV_System.</div>`:s.folder?`<div class="hint">Launcher chỉ mở thư mục này, không chép file.</div>`:s.picked?`<div class="hint">File đã có ở thư mục nguồn, không cần chép.</div>`:"";
+ return `<div class="win ${theme}"><div class="tb"><span>Sửa tool</span><span>✕</span></div><div class="form">${head}${top}
+ <div class="lb">File hoặc thư mục</div><div class="row"><div class="fld" title="${full(s)}">${full(s)}</div><button class="b" data-a="file" data-k="${k}">Thay file…</button><button class="b" data-a="dir" data-k="${k}">Chọn thư mục…</button></div>${scope}
+ <div class="lb">Tên hiển thị</div><div class="fld">${OLD.name}</div>
+ <div class="lb">Tab</div><div class="fld">${OLD.tab}</div>
+ <div class="lb">Icon</div><div class="rad" style="margin-top:0;flex-direction:column;gap:2px"><span class="r" aria-pressed="true"><i></i>Chọn trong danh sách có sẵn</span><span class="r" aria-pressed="false"><i></i>Dùng file .ico hoặc .png</span></div>
+ <div class="row" style="margin:6px 0 0 24px;align-items:center">${ic()}<button class="b">Chọn icon…</button></div>
+ <div class="foot"><button class="b">Hủy</button><button class="b p">Lưu vào nháp</button></div></div>${s.open?dialog(k,s):""}</div>`}
+/* Hộp chọn mô phỏng: mở tại thư mục đang dùng */
+function dialog(k,s){
+ const isDir=s.open==="dir";
+ const at=s.at??(s.folder??(s.picked?s.picked.dir:OLD.dir));
+ const cur=s.picked?s.picked.file:OLD.file;
+ const inside=at===OLD.dir;
+ const list=isDir?["📁 Backup","📁 Manual"]:(FILES[at]??OTHER);
+ return `<div class="veil"><div class="fd"><div class="t">${isDir?"Chọn thư mục":"Chọn file tool"} (mô phỏng Windows)</div>
+ <div class="a">${at}</div><div class="l">${list.map(f=>`<button data-a="${isDir?"noop":"pick"}" data-k="${k}" data-v="${f}" class="${!isDir&&f===cur?"cur":""}">${isDir?f:"📄 "+f}</button>`).join("")}</div>
+ <div class="f">${inside?`<button data-a="goOut" data-k="${k}">Sang thư mục khác (_TELEWORK)</button>`:"<span></span>"}<span style="display:flex;gap:8px">${isDir?`<button data-a="pickDir" data-k="${k}">Chọn thư mục này</button>`:""}<button data-a="close" data-k="${k}">Hủy</button></span></div></div></div>`}
+const OPS=[["A","Phương án A: khung \"Đang dùng\" ở trên","Một khung nhỏ gồm icon, tên, đường dẫn đầy đủ và tab của tool như đang lưu. Khung giữ nguyên khi bạn sửa nên so được cũ với mới. <b>Đề xuất.</b>"],
+ ["B","Phương án B: \"Đang dùng\" và \"Sau khi lưu\"","Như A, thêm khung thứ hai hiện ra khi đã chọn file hoặc thư mục mới. So sánh rõ nhất nhưng cửa sổ cao thêm."],
+ ["C","Phương án C: thay tiêu đề bằng thông tin tool","Chữ \"Sửa tool\" được thay bằng icon, tên và đường dẫn hiện tại. Gọn nhất, cửa sổ cao thêm ít."]];
+function draw(){$("#ops").innerHTML=OPS.map(([k,t,p])=>`<section class="op"><h2>${t}</h2><p>${p}</p>${form(k,st[k])}</section>`).join("")}
+$("#ops").onclick=e=>{const b=e.target.closest("[data-a]");if(!b)return;const s=st[b.dataset.k],a=b.dataset.a;
+ if(a==="file"||a==="dir"){s.open=a;s.at=null}
+ else if(a==="close")s.open=null;
+ else if(a==="goOut")s.at="C:\\tool\\FURU_TOOLS\\_TELEWORK\\_SysApps";
+ else if(a==="pick"){const dir=s.at??s.folder??(s.picked?s.picked.dir:OLD.dir);s.picked={dir,file:b.dataset.v,outside:!dir.startsWith(APP+"\\")};s.folder=null;s.whole=false;s.open=null}
+ else if(a==="pickDir"){s.folder=s.at??s.folder??(s.picked?s.picked.dir:OLD.dir);s.picked=null;s.open=null}
+ else if(a==="whole")s.whole=true;else if(a==="only")s.whole=false;
+ draw()};
+$("#theme").onclick=e=>{const v=e.target.dataset.v;if(!v)return;theme=v;$("#theme").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));draw()};
+$("#reset").onclick=()=>{st=fresh();draw()};
+draw();
+</script>
+</body>
+</html>

@@ -286,7 +286,6 @@ public sealed partial class MainViewModel
             store.SaveInfo(new ReportInfo
             {
                 Title = info.Title,
-                ToolName = info.ToolName,
                 ToolCode = info.ToolCode,
                 Department = info.Department,
                 Proposer = info.Proposer,
@@ -373,7 +372,7 @@ public sealed partial class MainViewModel
             && Contains(row.SearchText, SavedSearch);
     }
 
-    public const string AllStatuses = "Mọi trạng thái";
+    public const string AllStatuses = "Mọi tiến độ";
     public const string AllAssignees = "Mọi người phụ trách";
 
     public static string[] StatusFilters { get; } = [AllStatuses, .. ReportTracking.StatusTexts];
@@ -453,7 +452,7 @@ public sealed partial class MainViewModel
         var changes = new List<string>();
         static string Who(string name) => name.Length > 0 ? name : ReportTracking.Unassigned;
         if (assignee != row.Assignee) changes.Add($"Người phụ trách: {Who(row.Assignee)} → {Who(assignee)}");
-        if (answer.Status != row.Status) changes.Add($"Trạng thái: {row.StatusText} → {ReportTracking.TextOf(answer.Status)}");
+        if (answer.Status != row.Status) changes.Add($"Tiến độ: {row.StatusText} → {ReportTracking.TextOf(answer.Status)}");
         if (changes.Count == 0) return;
         await ChangeTrackingAsync(row, row.Tracking with { Assignee = assignee, Status = answer.Status }, LogActions.Assign, string.Join("; ", changes),
             $"Đã phân công \"{row.Title}\": {Who(assignee)}, {ReportTracking.TextOf(answer.Status)}");

@@ -83,7 +83,7 @@ public sealed partial class MainViewModel : ObservableObject
         private set
         {
             _report.PropertyChanged -= OnReportChanged;
-            if (Set(ref _report, value)) Raise(nameof(ProjectName));
+            Set(ref _report, value);
             _report.PropertyChanged += OnReportChanged;
         }
     }
@@ -91,8 +91,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ShotListViewModel ReportShots { get; }
     public string QueueTitle => $"Kho media ({Queue.Items.Count})";
 
-    /// <summary>Gợi ý cho ô Tên công cụ và Bộ phận: những gì đã từng nhập.</summary>
-    public string[] ToolNames => Settings.ToolNames;
+    /// <summary>Gợi ý cho ô Bộ phận: những gì đã từng nhập.</summary>
     public string[] Departments => UserDirectory.Departments;
 
     /// <summary>Vừa tạo mục mới từ Kho media; giao diện đưa con trỏ vào ô Nội dung báo cáo.</summary>
@@ -172,7 +171,6 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Bấm Lưu báo cáo khi chưa có người đề xuất; ô Người đề xuất viền đỏ.</summary>
     public bool ProposerMissing { get => _proposerMissing; private set => Set(ref _proposerMissing, value); }
     private bool _departmentMissing, _proposerMissing;
-    public string ProjectName => string.IsNullOrWhiteSpace(Report.ToolName) ? "" : $"Tên công cụ: {Report.ToolName}";
 
     /// <summary>Lưu mọi thứ đang dở. False nghĩa là còn nội dung chưa ghi được.</summary>
     public bool Flush()
@@ -485,9 +483,20 @@ public sealed partial class MainViewModel : ObservableObject
         ? $"Đã tự lưu lúc {DateTime.Now:HH:mm:ss}"
         : $"Chưa lưu được, sẽ tự thử lại: {error}";
 
-    private void WriteReport()
+    private void WriteReport() => WriteReport(Queue.Picked);
+
+    /// <summary>
+    /// Nút Viết báo cáo ngay trên thông báo sau khi chụp, quay: tạo một mục mới chỉ chứa ảnh, video đó.
+    /// Ảnh đã rời Kho media (đã đưa vào báo cáo) thì chỉ mở nơi đang chứa nó.
+    /// </summary>
+    public void WriteReportFor(Shot shot)
     {
-        var shots = Queue.Picked;
+        if (_store is not null && Queue.Items.FirstOrDefault(s => s.Path == shot.Path) is { } queued) WriteReport([queued]);
+        else ShowShot(shot);
+    }
+
+    private void WriteReport(IReadOnlyList<Shot> shots)
+    {
         if (shots.Count == 0) return;
         try
         {
@@ -530,7 +539,7 @@ public sealed partial class MainViewModel : ObservableObject
         ReportTitleMissing = string.IsNullOrWhiteSpace(Report.Title);
         DepartmentMissing = string.IsNullOrWhiteSpace(Report.Department);
         ProposerMissing = string.IsNullOrWhiteSpace(Report.Proposer);
-        var missing = new[] { (ReportTitleMissing, "Tiêu đề báo cáo"), (DepartmentMissing, "Bộ phận"), (ProposerMissing, "Người đề xuất") }
+        var missing = new[] { (ReportTitleMissing, "Tiêu đề báo cáo / Tên công cụ"), (DepartmentMissing, "Bộ phận"), (ProposerMissing, "Người đề xuất") }
             .Where(x => x.Item1).Select(x => x.Item2).ToList();
         if (missing.Count > 0)
         {
@@ -570,15 +579,15 @@ public sealed partial class MainViewModel : ObservableObject
 
         var now = DateTimeOffset.Now;
         string machine = System.Environment.MachineName, user = UserName;
-        var info = new SavedReport("", now, machine, user, Report.Title.Trim(), Report.ToolName.Trim(), Report.ToolCode.Trim(), Report.Department.Trim(), Report.Proposer.Trim());
+        var info = new SavedReport("", now, machine, user, Report.Title.Trim(), Report.ToolCode.Trim(), Report.Department.Trim(), Report.Proposer.Trim());
         var items = ready.Select(b => new UploadItem(b.Id, _store!.FolderOf(b.Id))).ToList();
-        // Nhật ký: báo cáo tải về để sửa mà lưu đè là Lưu sửa, lưu riêng là Lưu thành báo cáo mới
+        // Nhật ký: báo cáo tải về để sửa mà lưu đè là Lưu sửa; còn lại là Lưu mới (sửa từ báo cáo nào thì ghi ở Chi tiết)
         var sourceId = Report.SourceId;
         var source = Report.Source;
         // Người phụ trách theo ô; "(chưa phân công)" gõ tay cũng là trống
         var assignee = Report.Assignee.Trim();
         if (assignee == ReportTracking.Unassigned) assignee = "";
-        var action = overwrite is not null ? LogActions.SaveEdit : sourceId.Length > 0 ? LogActions.SaveAsNew : LogActions.SaveNew;
+        var action = overwrite is not null ? LogActions.SaveEdit : LogActions.SaveNew;
         var store = _store!;
         IsSaving = true;
         Show("Đang gửi báo cáo…");
@@ -593,7 +602,7 @@ public sealed partial class MainViewModel : ObservableObject
                     detail = action switch
                     {
                         LogActions.SaveEdit => ReportChanges.Describe(source, info, ready, store, assignee),
-                        LogActions.SaveAsNew => $"Sửa từ báo cáo {sourceId}" + (shared.Exists(sourceId) ? "" : " (bản cũ không còn)"),
+                        _ when sourceId.Length > 0 => $"Sửa từ báo cáo {sourceId}" + (shared.Exists(sourceId) ? "" : " (bản cũ không còn)"),
                         _ => ReportChanges.KindCounts(ready.Select(b => b.Kind)),
                     };
                 }
@@ -639,7 +648,7 @@ public sealed partial class MainViewModel : ObservableObject
         SaveOrder();
         CountChanged();
         var kept = Report;
-        Report = new ReportInfo { ToolName = kept.ToolName, ToolCode = kept.ToolCode, Department = kept.Department, Proposer = kept.Proposer };
+        Report = new ReportInfo { Department = kept.Department, Proposer = kept.Proposer };
         ReloadUsers();
         ApplyMe(fresh: true);
         _infoSaver?.Touch(Report);
@@ -765,8 +774,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     private ReportInfo NewInfo() => new()
     {
-        ToolName = Settings.LastToolName,
-        ToolCode = Settings.LastToolCode,
         Department = Settings.LastDepartment,
         // Lần đầu chưa có ai nhập thì để trống
         Proposer = Settings.LastProposer,
@@ -774,7 +781,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void OnReportChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ReportInfo.ToolName)) Raise(nameof(ProjectName));
         if (e.PropertyName == nameof(ReportInfo.Title) && Report.Title.Trim().Length > 0) ReportTitleMissing = false;
         if (e.PropertyName == nameof(ReportInfo.Department) && Report.Department.Trim().Length > 0) DepartmentMissing = false;        if (e.PropertyName == nameof(ReportInfo.Department)) OnDepartmentChanged();
         if (e.PropertyName == nameof(ReportInfo.Proposer) && Report.Proposer.Trim().Length > 0) ProposerMissing = false;
@@ -789,19 +795,14 @@ public sealed partial class MainViewModel : ObservableObject
             value.Trim() is { Length: > 0 } item && !list.Contains(item, StringComparer.OrdinalIgnoreCase) ? [.. list, item] : list;
         var remembered = Settings with
         {
-            LastToolName = info.ToolName.Trim(),
-            LastToolCode = info.ToolCode.Trim(),
             LastDepartment = info.Department.Trim(),
             LastProposer = info.Proposer.Trim(),
             Departments = With(Settings.Departments, info.Department),
-            ToolNames = With(Settings.ToolNames, info.ToolName),
         };
-        if (remembered.LastToolName == Settings.LastToolName && remembered.LastToolCode == Settings.LastToolCode
-            && remembered.LastDepartment == Settings.LastDepartment && remembered.LastProposer == Settings.LastProposer
-            && remembered.Departments == Settings.Departments && remembered.ToolNames == Settings.ToolNames) return;
+        if (remembered.LastDepartment == Settings.LastDepartment && remembered.LastProposer == Settings.LastProposer
+            && remembered.Departments == Settings.Departments) return;
         _settingsStore.Save(remembered);
         Settings = remembered;
-        Raise(nameof(ToolNames));
         Raise(nameof(Departments));
     }
 

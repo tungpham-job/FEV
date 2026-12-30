@@ -482,6 +482,17 @@ internal static class AdminTests
         ToolDoc added = state.Session!.Tools.Single(t => t.Name == "文字コード表");
         Check("dialog saves tool and icon to the draft", saved && added.IconSource == "exe" && File.Exists(Path.Combine(state.Session.StagedIconFolder, added.Icon!)));
         Program.Save(new ToolDialog(state, added), Path.Combine(output, "tooldialog.png"));
+        var editing = new ToolDialog(state, added);
+        Check("edit dialog shows the tool as it is now", Find<Border>(editing, "CurrentCard").Visibility == Visibility.Visible
+            && Find<TextBlock>(editing, "CurrentName").Text == added.Name && Find<TextBlock>(editing, "CurrentPath").Text == Path.Combine(state.Session.AppFolder, added.Path!)
+            && Find<TextBlock>(editing, "CurrentTitle").Text.StartsWith("Đang dùng") && Find<ContentControl>(editing, "CurrentIcon").Content is not null);
+        Check("add dialog has no current card and no start folder", Find<Border>(new ToolDialog(state, null), "CurrentCard").Visibility == Visibility.Collapsed
+            && new ToolDialog(state, null).PickStart() == ("", ""));
+        Check("pickers start at the folder of the current file", editing.PickStart() is { FileName: "charmap.exe" } start && Directory.Exists(start.Folder));
+        Wait(() => editing.SetFileAsync(exe));
+        Check("after choosing, pickers start at the chosen file", editing.PickStart() == (Path.GetDirectoryName(exe)!, "charmap.exe")
+            && Find<TextBlock>(editing, "CurrentName").Text == added.Name);
+        Check("only the chosen file is copied by default", Find<RadioButton>(editing, "FileScope").IsChecked == true && Find<RadioButton>(editing, "FolderScope").IsChecked == false);
 
         // Shortcut: giữ nguyên file .lnk, lấy icon của file đích
         dialog = new ToolDialog(state, null);
@@ -529,6 +540,8 @@ internal static class AdminTests
             && state.Session.StagedFiles().Count == 1 && state.Session.DeleteTarget(shared) is null);
         Check("folder is in the preview and is not dimmed", state.Catalog!.Tools.Single(t => t.Id == shared.Id) is { IsFolder: true, FullPath: @"E:\図面\共有" });
         Program.Save(new ToolDialog(state, shared), Path.Combine(output, "folderdialog.png"));
+        Check("folder tool: current card and picker show that folder", new ToolDialog(state, shared).PickStart() == (@"E:\図面\共有", "")
+            && Find<TextBlock>(new ToolDialog(state, shared), "CurrentPath").Text == @"E:\図面\共有");
         dialog = new ToolDialog(state, shared);
         Wait(async () => saved = await dialog.SaveAsync());
         Check("folder stays a folder when nothing changes", saved && state.Session.FindTool(shared.Id!) is { IsFolder: true, Path: @"E:\図面\共有" });
@@ -616,6 +629,13 @@ internal static class AdminTests
         Check("page returns to a real tab", tabList.SelectedIndex == 0 && Rows() > 0);
         window.Navigate(SettingsPage.About);
         Check("account button reads Đăng xuất for admins", (string)Find<Button>(window, "AccountButton").Content == "Đăng xuất");
+        Button account = Find<Button>(window, "AccountButton");
+        System.Windows.Input.FocusManager.SetFocusedElement(window, account);
+        var closer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        closer.Tick += (_, _) => { foreach (Window owned in window.OwnedWindows.Cast<Window>().ToList()) { closer.Stop(); owned.Close(); } };
+        closer.Start();
+        window.ShowLogin();
+        Check("after signing in, the sign out button does not keep the focus", System.Windows.Input.FocusManager.GetFocusedElement(window) != account && !account.IsKeyboardFocused);
         var aboutPage = (AboutPage)window.CurrentPage!;
         // Bỏ các file thử còn lại trên máy này, để không có gì khác nguồn và không hiện hộp hỏi cập nhật
         FolderMirror.Run(FolderMirror.Compare(source, app));

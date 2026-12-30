@@ -9,7 +9,6 @@ namespace Fev.BugReport.Models;
 public sealed class ReportInfo : ObservableObject
 {
     private string _title = "";
-    private string _toolName = "";
     private string _toolCode = "";
     private string _department = "";
     private string _proposer = "";
@@ -18,7 +17,6 @@ public sealed class ReportInfo : ObservableObject
     private ReportSource? _source;
 
     public string Title { get => _title; set => Set(ref _title, value ?? ""); }
-    public string ToolName { get => _toolName; set => Set(ref _toolName, value ?? ""); }
     public string ToolCode { get => _toolCode; set => Set(ref _toolCode, value ?? ""); }
     public string Department { get => _department; set => Set(ref _department, value ?? ""); }
     public string Proposer { get => _proposer; set => Set(ref _proposer, value ?? ""); }

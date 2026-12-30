@@ -17,10 +17,13 @@ public sealed class ExportViewModel : ObservableObject
 
     /// <param name="folder">Thư mục của báo cáo trên thư mục dùng chung.</param>
     /// <param name="path">Nơi lưu file Excel người dùng đã chọn.</param>
+    private readonly ReportTracking _tracking;
+
     public ExportViewModel(SavedReport info, string folder, string path)
     {
         _info = info;
         _store = new BugStore(folder, readOnly: true);
+        _tracking = SharedReports.ReadTracking(folder);
         FilePath = path;
         var all = _store.LoadAll(out var broken);
         BugItem.Number(all);
@@ -51,7 +54,7 @@ public sealed class ExportViewModel : ObservableObject
         try
         {
             var skipped = await RunSta(() => ExcelExport.Write(FilePath, _info, Items, b => ShotStore.List(_store.ImagesOf(b.Id)),
-                ((IProgress<int>)progress).Report, _cancel.Token));
+                ((IProgress<int>)progress).Report, _cancel.Token, _tracking));
             IsRunning = false;
             IsDone = true;
             Status = skipped == 0 ? $"Đã xuất {Items.Count} mục vào {Path.GetFileName(FilePath)}" : $"Đã xuất {Items.Count} mục. Bỏ qua {skipped} ảnh vì không đọc được ảnh hoặc vùng che";

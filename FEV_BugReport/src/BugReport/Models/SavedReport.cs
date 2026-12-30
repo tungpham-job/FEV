@@ -6,7 +6,7 @@
 /// </summary>
 public sealed record SavedReport(
     string Id, DateTimeOffset SavedAt, string Machine, string User,
-    string Title, string ToolName, string ToolCode, string Department, string Proposer);
+    string Title, string ToolCode, string Department, string Proposer);
 
 /// <summary>Người dùng chọn gì khi báo cáo tải về được lưu lại.</summary>
 public enum SaveChoice { Cancel, Overwrite, New }

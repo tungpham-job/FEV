@@ -139,6 +139,15 @@ internal static partial class Program
         model.ShowQueueCommand.Execute(null);
         model.ShowShot(inReport);
         True(model.IsList && model.ReportShots.Selected!.Path == inReport.Path, "ảnh của mục thì mở Báo cáo đang sửa");
+
+        // Viết báo cáo ngay: thêm mục mới chỉ chứa ảnh đó, mục đang sửa giữ nguyên
+        var items = model.Bugs.Count;
+        model.WriteReportFor(shot);
+        True(model.IsList && model.Bugs.Count == items + 1 && model.ReportShots.Items.Count == 1 && model.Queue.Items.Count == 0, "tạo mục mới từ ảnh vừa chụp");
+        // Bấm lại khi ảnh đã vào báo cáo: chỉ mở nơi đang chứa
+        model.ShowQueueCommand.Execute(null);
+        model.WriteReportFor(model.ReportShots.Items[0]);
+        True(model.IsList && model.Bugs.Count == items + 1, "không tạo mục trùng");
     }
 
     private static void ShotFallback()

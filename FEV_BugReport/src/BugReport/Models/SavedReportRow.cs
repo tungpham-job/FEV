@@ -52,7 +52,6 @@ public sealed class SavedReportRow : Mvvm.ObservableObject
     public SavedReport Info { get; }
     public string Id => Info.Id;
     public string Title => Info.Title;
-    public string ToolName => Info.ToolName;
     public string ToolCode => Info.ToolCode;
     public string Department => Info.Department;
     public string Proposer => Info.Proposer;
@@ -70,7 +69,7 @@ public sealed class SavedReportRow : Mvvm.ObservableObject
     public int PrioritySort => (3 - Array.IndexOf(Priorities, Priority)) * 1000 + Score;
 
     /// <summary>Chữ để tìm: mọi thông tin của báo cáo và các mục.</summary>
-    public string SearchText => string.Join(" ", new[] { Title, ToolName, ToolCode, Department, Proposer, Machine, Id, Assignee, StatusText }
+    public string SearchText => string.Join(" ", new[] { Title, ToolCode, Department, Proposer, Machine, Id, Assignee, StatusText }
         .Concat(Items.SelectMany(i => new[] { i.Code, i.Title })));
 
     public static int PointsOf(Severity severity) => severity switch

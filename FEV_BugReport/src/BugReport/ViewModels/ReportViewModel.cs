@@ -43,7 +43,6 @@ public sealed class ReportViewModel : ObservableObject
     public SavedReportRow Row => _row;
     public string Id => _row.Id;
     public string Title => _row.Title;
-    public string ToolName => Dash(_row.ToolName);
     public string ToolCode => Dash(_row.ToolCode);
     public string Department => Dash(_row.Department);
     public string Proposer => Dash(_row.Proposer);
@@ -110,7 +109,7 @@ public sealed class ReportViewModel : ObservableObject
         {
             Note = $"Không đọc được báo cáo: {Services.Problem.Reason(ex)}";
         }
-        foreach (var name in new[] { nameof(Row), nameof(Title), nameof(ToolName), nameof(ToolCode), nameof(Department), nameof(Proposer), nameof(SavedAt), nameof(Priority), nameof(PriorityDetail) })
+        foreach (var name in new[] { nameof(Row), nameof(Title), nameof(ToolCode), nameof(Department), nameof(Proposer), nameof(SavedAt), nameof(Priority), nameof(PriorityDetail) })
             Raise(name);
         _selectedItem = null;
         SelectedItem = Items.FirstOrDefault(i => i.Bug.Id == keep) ?? Items.FirstOrDefault();

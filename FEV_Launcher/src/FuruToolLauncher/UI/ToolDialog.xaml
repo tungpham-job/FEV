@@ -9,6 +9,19 @@
     </Window.Resources>
     <StackPanel x:Name="Form" Margin="20">
         <TextBlock x:Name="Heading" Style="{StaticResource Title}" Margin="0" />
+        <!-- Tool đang lưu thế nào; giữ nguyên trong lúc sửa để so được cũ với mới -->
+        <Border x:Name="CurrentCard" Visibility="Collapsed" Margin="0,10,0,0" Padding="12,10" CornerRadius="8"
+                Background="{DynamicResource CardBack}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+            <DockPanel>
+                <ContentControl x:Name="CurrentIcon" DockPanel.Dock="Left" Focusable="False" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="CurrentTitle" Style="{StaticResource Hint}" Margin="0" />
+                    <TextBlock x:Name="CurrentName" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock x:Name="CurrentPath" Style="{StaticResource Hint}" Margin="0" />
+                    <TextBlock x:Name="CurrentNote" Style="{StaticResource Hint}" Foreground="{DynamicResource Warn}" Margin="0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
         <Label x:Name="FileLabel" Content="File hoặc thư mục" Target="{Binding ElementName=PickButton}" Style="{StaticResource Field}" />
         <DockPanel>
             <Button x:Name="FolderButton" DockPanel.Dock="Right" Content="Chọn thư mục…" Margin="8,0,0,0" Click="OnPickFolder" />

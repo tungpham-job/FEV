@@ -8,15 +8,18 @@ namespace Fev.BugReport.Views;
 public partial class ToastWindow : Window
 {
     private readonly Action _open;
+    private readonly Action _write;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) };
 
-    public ToastWindow(string text, BitmapSource? picture, string label, Action open)
+    /// <param name="open">Sửa ngay: mở ảnh, video ở Kho media.</param>
+    /// <param name="write">Viết báo cáo ngay: tạo mục mới chứa ảnh, video đó.</param>
+    public ToastWindow(string text, BitmapSource? picture, Action open, Action write)
     {
         _open = open;
+        _write = write;
         InitializeComponent();
         Text.Text = text;
         Picture.Source = picture;
-        OpenButton.Content = label;
         _timer.Tick += (_, _) => Close();
         MouseEnter += (_, _) => _timer.Stop();
         MouseLeave += (_, _) => _timer.Start();
@@ -33,5 +36,11 @@ public partial class ToastWindow : Window
     {
         Close();
         _open();
+    }
+
+    private void Write(object sender, RoutedEventArgs e)
+    {
+        Close();
+        _write();
     }
 }

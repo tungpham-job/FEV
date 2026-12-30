@@ -10,7 +10,8 @@
             <Image x:Name="Picture" DockPanel.Dock="Left" Width="96" Height="64" Stretch="Uniform" StretchDirection="DownOnly" Margin="0,0,12,0"/>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="Text" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-                <Button x:Name="OpenButton" Content="Sửa ngay" Click="Open" Height="34" v:Glyph.Data="{StaticResource IconEdit}" Margin="0,8,0,0" HorizontalAlignment="Left"/>
+                <Button Content="Sửa ngay" Click="Open" Height="34" v:Glyph.Data="{StaticResource IconEdit}" Margin="0,8,0,0"/>
+                <Button Content="Viết báo cáo ngay" Click="Write" Height="34" v:Glyph.Data="{StaticResource IconEdit}" Style="{StaticResource Primary}" Margin="0,6,0,0"/>
             </StackPanel>
         </DockPanel>
     </Border>

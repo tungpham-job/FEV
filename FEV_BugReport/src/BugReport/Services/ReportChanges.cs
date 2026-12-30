@@ -39,7 +39,7 @@ public static class ReportChanges
     {
         var items = store.LoadAll(out _);
         var codes = Codes(items.Select(b => b.Kind));
-        return new ReportSource(info.Title, info.ToolName, info.ToolCode, info.Department, info.Proposer,
+        return new ReportSource(info.Title, info.ToolCode, info.Department, info.Proposer,
             [.. items.Select((b, i) => new SourceItem(b.Id, codes[i], Fingerprint(b, store.FolderOf(b.Id))))], assignee);
     }
 
@@ -91,7 +91,6 @@ public static class ReportChanges
             if (from != to) parts.Add($"{label}: \"{from}\" → \"{to}\"");
         }
         Field("Tiêu đề", before.Title, now.Title);
-        Field("Tên công cụ", before.ToolName, now.ToolName);
         Field("Mã công cụ", before.ToolCode, now.ToolCode);
         Field("Bộ phận", before.Department, now.Department);
         Field("Người đề xuất", before.Proposer, now.Proposer);

@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using Fev.BugReport.ViewModels;
 
 namespace Fev.BugReport.Views;
@@ -29,6 +31,27 @@ public partial class LogWindow : Window
     }
 
     public LogViewModel Model => _model;
+
+    private void PreviousPage(object sender, RoutedEventArgs e) => Turn(_model.Previous);
+
+    private void NextPage(object sender, RoutedEventArgs e) => Turn(_model.Next);
+
+    private void Turn(Action page)
+    {
+        page();
+        // Sang trang khác thì xem từ dòng đầu
+        if (_model.View.Count > 0) Grid.ScrollIntoView(_model.View[0]);
+    }
+
+    /// <summary>Sắp xếp trên toàn bộ nhật ký chứ không chỉ 50 dòng đang hiện.</summary>
+    private void SortAll(object sender, DataGridSortingEventArgs e)
+    {
+        e.Handled = true;
+        var direction = e.Column.SortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+        foreach (var column in Grid.Columns) column.SortDirection = null;
+        e.Column.SortDirection = direction;
+        _model.Sort(e.Column.SortMemberPath, direction);
+    }
 
     private void Refresh(object sender, RoutedEventArgs e) => _model.Reload();
 

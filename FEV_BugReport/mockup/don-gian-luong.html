@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup - Đơn giản luồng sử dụng (bản 2)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef0f4;color:#1f242b;font:14px/1.55 'Segoe UI',Arial,'Yu Gothic UI',sans-serif}
+main{max-width:1080px;margin:0 auto;padding:18px}
+h1{font-size:21px;margin:0 0 4px}
+h2{font-size:18px;margin:30px 0 8px;border-bottom:2px solid #c9d6ea;padding-bottom:4px}
+h3{font-size:14px;margin:16px 0 6px}
+.muted{color:#5b6472}
+.win{background:#fff;border:1px solid #c3c8cf;border-radius:8px;padding:12px;margin:6px 0;overflow-x:auto}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:1px 8px;margin-bottom:4px}
+.old{background:#e5e7eb;color:#4b5563}.new{background:#1f4e8c;color:#fff}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+@media(max-width:760px){.pair{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid #d9dde4;padding:5px 9px;text-align:left;vertical-align:top}
+th{background:#f1f3f6}
+.hi{background:#fff3c4;outline:2px solid #d9a400;outline-offset:-2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.f{display:flex;flex-direction:column;gap:2px;min-width:90px}
+.f label{font-size:12px;font-weight:600;color:#5b6472}
+.f span{border:1px solid #c3c8cf;border-radius:6px;padding:5px 9px;background:#fff;white-space:nowrap}
+.f.grow{flex:1;min-width:220px}
+.req{color:#b3261e}
+.btn{display:inline-block;border:1px solid #c3c8cf;border-radius:7px;padding:6px 13px;font-weight:600;background:#fff;white-space:nowrap}
+.btn.pri{background:#1f4e8c;border-color:#1f4e8c;color:#fff}
+.toast{width:360px;max-width:100%;background:#fff;border:1px solid #9aa2ad;box-shadow:0 6px 20px #0003;padding:12px;display:flex;gap:12px}
+.thumb{width:96px;height:64px;flex:none;background:linear-gradient(#6b7785 0 18%,#f4f5f7 18%);border:1px solid #c3c8cf}
+.ask{background:#fff;border-left:4px solid #d9a400;border-radius:0 8px 8px 0;padding:10px 16px}
+.ask li{margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Đơn giản luồng sử dụng: 4 thay đổi (bản 2)</h1>
+<div class="muted">Mockup để duyệt, chưa sửa code. Ô tô vàng là chỗ thay đổi. Đề xuất 4, 5 trước đây giữ nguyên, không làm.</div>
+
+<h2>1. Trạng thái của báo cáo đổi tên thành "Tiến độ"</h2>
+<p>Trạng thái của <b>từng mục</b> (Mới, Đang sửa, Đã sửa…) giữ nguyên tên và vẫn dùng để tính Ưu tiên. Chỉ trạng thái của <b>cả báo cáo</b> (Chưa xử lý, Đang xử lý…) đổi thành <b>Tiến độ</b>, do người phụ trách xác nhận.</p>
+
+<h3>Danh sách báo cáo đã lưu</h3>
+<div class="win">
+<div class="row" style="margin-bottom:8px"><span class="btn">Tìm…</span><span class="btn">Mọi ưu tiên ▾</span><span class="btn hi">Mọi tiến độ ▾</span><span class="btn">Mọi người phụ trách ▾</span></div>
+<table>
+<tr><th>Tiêu đề báo cáo / Tên công cụ</th><th class="hi">Mã công cụ</th><th>Ưu tiên</th><th>Nội dung</th><th>Người đề xuất</th><th>Người phụ trách</th><th class="hi">Tiến độ</th><th>Thao tác</th></tr>
+<tr><td><b>FEV Order</b></td><td class="hi">FO</td><td>Cao</td><td>BUG-001 Tổng tiền không cập nhật <span class="muted">Đang sửa · Nghiêm trọng</span></td><td>Nguyễn An</td><td>Trần Bình</td><td class="hi">Đang xử lý</td><td>👁 ▦ …</td></tr>
+</table>
+</div>
+
+<div class="pair">
+<div><h3>Cửa sổ Xem báo cáo</h3><div class="win"><div class="row">
+<div class="f"><label>Người phụ trách</label><b>Trần Bình</b></div>
+<div class="f hi" style="padding:0 6px"><label>Tiến độ</label><b>Đang xử lý</b></div></div></div></div>
+<div><h3>Hộp Phân công</h3><div class="win">
+<div class="muted">Báo cáo: FEV Order · 1 mục</div>
+<div class="f" style="margin-top:8px"><label>Người phụ trách</label><span>Trần Bình ▾</span></div>
+<div class="f" style="margin-top:8px"><label class="hi">Tiến độ</label><span>Đang xử lý ▾</span></div>
+<div class="muted" style="margin-top:8px">Nhật ký ghi: <span class="hi">Tiến độ: Chưa xử lý → Đang xử lý</span></div>
+</div></div>
+</div>
+
+<h3>Xuất Excel (sheet đầu)</h3>
+<div class="win"><table style="max-width:520px">
+<tr><th>Tiêu đề báo cáo / Tên công cụ</th><td>FEV Order</td></tr>
+<tr><th>Mã công cụ</th><td>FO</td></tr>
+<tr><th>Bộ phận</th><td>設計</td></tr>
+<tr><th>Người đề xuất</th><td>Nguyễn An</td></tr>
+<tr class="hi"><th>Người phụ trách</th><td>Trần Bình</td></tr>
+<tr class="hi"><th>Tiến độ</th><td>Đang xử lý</td></tr>
+<tr><th>Ngày giờ gửi đề xuất</th><td>30/12/2026 16:30</td></tr>
+</table>
+<div class="muted">Hai dòng Người phụ trách, Tiến độ là dòng mới. Cột "Trạng thái" của từng mục giữ nguyên.</div></div>
+
+<h2>2. Gộp "Tiêu đề báo cáo" và "Tên công cụ"</h2>
+<div class="tag old">Hiện nay</div>
+<div class="win"><div class="row">
+<div class="f grow"><label>Tiêu đề báo cáo <span class="req">*</span></label><span>Màn hình đơn hàng bản 2.4</span></div>
+<div class="f"><label>Tên công cụ</label><span>FEV Order ▾</span></div>
+<div class="f"><label>Mã công cụ</label><span>FO</span></div>
+<div class="f"><label>Bộ phận *</label><span>設計 ▾</span></div>
+<div class="f"><label>Người đề xuất *</label><span>Nguyễn An ▾</span></div>
+<div class="f"><label>Người phụ trách</label><span>Trần Bình ▾</span></div>
+</div></div>
+<div class="tag new">Đề xuất</div>
+<div class="win"><div class="row">
+<div class="f grow"><label class="hi">Tiêu đề báo cáo / Tên công cụ <span class="req">*</span></label><span>FEV Order</span></div>
+<div class="f"><label>Mã công cụ</label><span>FO</span></div>
+<div class="f"><label>Bộ phận *</label><span>設計 ▾</span></div>
+<div class="f"><label>Người đề xuất *</label><span>Nguyễn An ▾</span></div>
+<div class="f"><label>Người phụ trách</label><span>Trần Bình ▾</span></div>
+<div style="align-self:flex-end"><span class="btn pri">Gửi báo cáo</span></div>
+</div></div>
+<ul>
+<li>Ô gộp là ô chữ thường, không còn danh sách tên đã nhập.</li>
+<li><b>Báo cáo mới:</b> sau khi gửi, ô Tiêu đề / Tên công cụ, Mã công cụ và Người phụ trách để trống. Mở lại ứng dụng cũng không tự điền tên công cụ lần trước. Bộ phận, Người đề xuất vẫn tự điền.</li>
+<li>Báo cáo đang viết dở (chưa gửi) thì giữ nguyên nội dung đã nhập.</li>
+<li>Bỏ cột "Tên công cụ" ở danh sách, ô "Tên công cụ" ở cửa sổ Xem và Excel, dòng "Tên công cụ: …" ở góc dưới bên phải.</li>
+</ul>
+
+<h2>3. Thông báo sau khi chụp, quay có 2 nút</h2>
+<div class="pair">
+<div><div class="tag old">Hiện nay</div><div class="toast"><div class="thumb"></div><div><div>Đã đưa ảnh vào Kho media</div><div style="margin-top:8px"><span class="btn">✎ Sửa ngay</span></div></div></div></div>
+<div><div class="tag new">Đề xuất</div><div class="toast"><div class="thumb"></div><div style="flex:1"><div>Đã đưa ảnh vào Kho media</div>
+<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px" class="hi"><span class="btn">✎ Sửa ngay</span><span class="btn pri">✎ Viết báo cáo ngay</span></div></div></div></div>
+</div>
+<table style="margin-top:12px">
+<tr><th>Bấm</th><th>Kết quả</th></tr>
+<tr><td><b>Sửa ngay</b></td><td>Mở Kho media ở đúng ảnh, video đó. Sửa xong thì bấm Viết báo cáo như hiện nay</td></tr>
+<tr><td><b>Viết báo cáo ngay</b></td><td>Tạo một mục mới chứa ảnh, video đó và mở tab Báo cáo đang sửa. Đang viết dở báo cáo thì mục mới thêm vào cuối báo cáo đó. Vẫn vẽ, che được ngay tại tab này</td></tr>
+</table>
+<p class="muted">Video cũng dùng hai nút này (nút "Xem ngay" hiện nay đổi thành "Sửa ngay").</p>
+
+<h2>4. Nhật ký báo cáo: chia trang 50 dòng, gọn tên thao tác</h2>
+<div class="win">
+<div class="row" style="margin-bottom:8px"><span class="btn">🔍 Tìm mã, tiêu đề, người dùng…</span><span class="btn">Tất cả thao tác ▾</span><span class="btn">Tất cả máy ▾</span><span class="btn">☐ Chỉ dòng lỗi</span><span class="btn" style="margin-left:auto">↻ Làm mới</span></div>
+<table>
+<tr><th>Thời gian ▼</th><th>Máy</th><th>Người dùng</th><th>Thao tác</th><th>Tiêu đề</th><th>Số mục</th><th>Kết quả</th><th>Chi tiết</th></tr>
+<tr><td>30/12 16:40</td><td>F00328</td><td>Nguyễn An</td><td class="hi"><b>Lưu mới</b></td><td>FEV Order</td><td>2</td><td>Thành công</td><td>Sửa từ báo cáo 20261229_101500_F00328</td></tr>
+<tr><td>30/12 16:30</td><td>F00328</td><td>Nguyễn An</td><td><b>Lưu mới</b></td><td>FEV Delivery</td><td>1</td><td>Thành công</td><td>BUG 1</td></tr>
+<tr><td>30/12 15:02</td><td>F00333</td><td>Trần Bình</td><td><b>Phân công</b></td><td>FEV Order</td><td>2</td><td>Thành công</td><td>Tiến độ: Chưa xử lý → Đang xử lý</td></tr>
+<tr><td colspan="8" class="muted" style="text-align:center">… (đủ 50 dòng một trang)</td></tr>
+</table>
+<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center">
+<span class="muted">234 dòng · 4 máy</span>
+<span class="hi" style="display:inline-flex;gap:8px;align-items:center;padding:4px"><span class="btn" style="opacity:.45">‹ Trước</span><span>Trang <b>1</b>/5 · dòng 1–50</span><span class="btn">Tiếp ›</span></span>
+<span><span class="btn">Mở thư mục lưu báo cáo</span> <span class="btn">Mở thư mục nhật ký</span> <span class="btn pri">Đóng</span></span>
+</div>
+</div>
+<ul>
+<li>Mở cửa sổ là trang 1, gồm 50 dòng mới nhất. Ở trang đầu nút "‹ Trước" mờ, ở trang cuối nút "Tiếp ›" mờ.</li>
+<li><b>Tìm và lọc chạy trên toàn bộ nhật ký</b>, rồi mới chia trang. Đổi từ khoá hoặc bộ lọc thì về trang 1; số dòng, số trang tính theo kết quả lọc.</li>
+<li>Bấm tiêu đề cột để sắp xếp cũng tính trên toàn bộ, không chỉ 50 dòng đang hiện.</li>
+<li>Bấm Làm mới thì về trang 1.</li>
+<li>"Lưu thành báo cáo mới" ghi thành <b>"Lưu mới"</b>. Cột Chi tiết vẫn ghi "Sửa từ báo cáo …" nên vẫn phân biệt được. Ô lọc thao tác chỉ còn một mục "Lưu mới".</li>
+</ul>
+
+<h2>Dữ liệu cũ</h2>
+<div class="ask">Dữ liệu hiện tại là dữ liệu thử, bạn sẽ xoá hết, nên <b>không làm phần hiển thị cho báo cáo cũ</b>. Tôi không xoá gì trên ổ dùng chung; bạn xoá trước khi dùng bản mới.</div>
+</main>
+</body>
+</html>

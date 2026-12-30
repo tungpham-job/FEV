@@ -413,7 +413,7 @@ public partial class LauncherWindow : Window
                 ? ("Đang chuẩn bị mở launcher bản mới…", (double?)null, "", "Launcher sẽ đóng rồi tự mở lại.")
                 : p is { Total: > 0 }
                     ? ($"Đang cập nhật {p.Done}/{p.Total} file", (double)p.Done / p.Total, $"{p.Done * 100 / p.Total} %", p.Path ?? "")
-                    : ("Đang kiểm tra thư mục nguồn…", null, p is null ? "" : $"Đã so {p.Done} file", "Hãy đóng tool trước.");
+                    : ("Đang kiểm tra thư mục nguồn…", null, p is null ? "" : $"Đã so {p.Done} file", "Đóng các phần mềm đang chạy từ Launcher.");
             NewsLine.Inlines.Add(new Run(line) { FontWeight = FontWeights.SemiBold });
             NewsProgressBar.IsIndeterminate = done is null;
             NewsProgressBar.Value = done ?? 0;
@@ -430,7 +430,7 @@ public partial class LauncherWindow : Window
         else
         {
             NewsLine.Inlines.Add(new Run("Có bản cập nhật mới.") { FontWeight = FontWeights.SemiBold });
-            NewsLine.Inlines.Add(new Run(" Hãy đóng tool trước."));
+            NewsLine.Inlines.Add(new Run(" Đóng các phần mềm đang chạy từ Launcher."));
         }
     }
 

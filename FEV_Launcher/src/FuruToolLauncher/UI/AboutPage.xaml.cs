@@ -128,8 +128,8 @@ public partial class AboutPage : UserControl
     public static ConfirmDialog CreateUpdateDialog(UpdateCheck result) => new("Có bản cập nhật mới",
         !result.HasNews
             ? $"Launcher {result.PendingLauncher} đã được chép về máy này.\n\nBạn có đồng ý dùng bản này ngay không? Launcher sẽ đóng rồi tự mở lại."
-            : "Bạn có đồng ý cập nhật không? Hãy đóng các tool đang mở trước khi tiếp tục."
-                + (result.LauncherVersion is null ? "" : " Cập nhật xong, launcher sẽ đóng rồi tự mở lại bằng bản mới."),
+            : "Bạn có đồng ý cập nhật không? Hãy đóng các phần mềm đang chạy từ Launcher trước khi tiếp tục."
+                + (result.LauncherVersion is null ? "" : " Cập nhật xong, Launcher sẽ tự đóng rồi mở lại bằng bản mới, bạn không cần thoát."),
         "Đồng ý", danger: false);
 
     private static string ListFiles(IReadOnlyList<string> files) =>
@@ -137,7 +137,7 @@ public partial class AboutPage : UserControl
 
     /// <summary>Null khi mọi file đã được đồng bộ.</summary>
     public static string? DescribeFailure(MirrorResult result) => result.Failed.Count == 0 ? null
-        : $"Chưa cập nhật được {result.Failed.Count} file, có thể vì tool đang mở. Hãy đóng các tool rồi thử lại.\n{ListFiles(result.Failed)}";
+        : $"Chưa cập nhật được {result.Failed.Count} file, có thể vì phần mềm đang chạy. Hãy đóng các phần mềm đó rồi thử lại.\n{ListFiles(result.Failed)}";
 
     private static string NotInstalled(string version) =>
         $"Launcher {version} đã được chép về nhưng chưa dùng được. Hãy đóng các hộp thoại đang mở rồi bấm Check for Update để thử lại.";

@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
-using System.Windows.Data;
 using Fev.BugReport.Models;
 using Fev.BugReport.Mvvm;
 using Fev.BugReport.Services;
@@ -10,12 +9,19 @@ namespace Fev.BugReport.ViewModels;
 
 /// <summary>
 /// Cửa sổ Nhật ký báo cáo: gộp nhật ký của mọi máy trên thư mục dùng chung, mới nhất ở trên,
-/// tìm và lọc theo thao tác, máy, dòng lỗi. Chỉ đọc, không ghi gì vào thư mục Log.
+/// tìm và lọc theo thao tác, máy, dòng lỗi trên toàn bộ nhật ký, rồi mới chia trang. Chỉ đọc, không ghi gì vào thư mục Log.
 /// </summary>
 public sealed class LogViewModel : ObservableObject
 {
     public const string AllActions = "Tất cả thao tác";
     public const string AllMachines = "Tất cả máy";
+
+    /// <summary>Số dòng mỗi trang.</summary>
+    public const int PageSize = 50;
+
+    private string _sortBy = nameof(LogEntry.Time);
+    private ListSortDirection _direction = ListSortDirection.Descending;
+    private int _page = 1, _total;
 
     private readonly string _root;
     private string _search = "";
@@ -32,13 +38,12 @@ public sealed class LogViewModel : ObservableObject
     {
         _root = root;
         _users = users ?? UserDirectory.Load();
-        View = new ListCollectionView(Entries) { Filter = Matches };
-        View.SortDescriptions.Add(new SortDescription(nameof(LogEntry.Time), ListSortDirection.Descending));
         Reload();
     }
 
     public ObservableCollection<LogEntry> Entries { get; } = [];
-    public ListCollectionView View { get; }
+    /// <summary>Các dòng của trang đang xem.</summary>
+    public ObservableCollection<LogEntry> View { get; } = [];
     public ObservableCollection<string> Actions { get; } = [AllActions];
     public ObservableCollection<string> Machines { get; } = [AllMachines];
 
@@ -52,13 +57,33 @@ public sealed class LogViewModel : ObservableObject
     /// <summary>Đọc lúc nào, hoặc lỗi khi không đọc được.</summary>
     public string Note { get => _note; private set => Set(ref _note, value); }
 
-    /// <summary>"7 dòng · 2 máy" theo các dòng đang hiện.</summary>
+    /// <summary>"7 dòng · 2 máy" theo mọi dòng khớp ô tìm và bộ lọc, không chỉ trang đang xem.</summary>
     public string Summary { get => _summary; private set => Set(ref _summary, value); }
 
     /// <summary>Đã có thư mục Log: nút Mở thư mục bấm được.</summary>
     public bool HasFolder { get => _hasFolder; private set => Set(ref _hasFolder, value); }
 
-    public bool IsEmpty => View.IsEmpty;
+    public bool IsEmpty => View.Count == 0;
+
+    public int Page => _page;
+    public int PageCount => Math.Max(1, (_total + PageSize - 1) / PageSize);
+    public bool CanPrevious => _page > 1;
+    public bool CanNext => _page < PageCount;
+
+    /// <summary>"Trang 1/5 · dòng 1–50".</summary>
+    public string PageText => _total == 0 ? "Trang 1/1" : $"Trang {_page}/{PageCount} · dòng {(_page - 1) * PageSize + 1}–{Math.Min(_page * PageSize, _total)}";
+
+    public void Previous() { if (CanPrevious) Refresh(_page - 1); }
+
+    public void Next() { if (CanNext) Refresh(_page + 1); }
+
+    /// <summary>Bấm tiêu đề cột: sắp xếp trên toàn bộ các dòng khớp, rồi về trang 1.</summary>
+    public void Sort(string column, ListSortDirection direction)
+    {
+        _sortBy = column;
+        _direction = direction;
+        Refresh();
+    }
 
     private LogEntry? _selectedEntry;
     private string? _reportFolder;
@@ -128,18 +153,41 @@ public sealed class LogViewModel : ObservableObject
         foreach (var value in wanted.Skip(1)) list.Add(value);
     }
 
-    private void Refresh()
+    /// <summary>Lọc và sắp xếp toàn bộ, rồi lấy một trang. Đổi ô tìm, bộ lọc, cách sắp xếp hay Làm mới thì về trang 1.</summary>
+    private void Refresh(int page = 1)
     {
-        View.Refresh();
-        var shown = View.Cast<LogEntry>().ToList();
+        var shown = Ordered(Entries.Where(e => Matches(e))).ToList();
+        _total = shown.Count;
+        _page = Math.Clamp(page, 1, PageCount);
+        SelectedEntry = null;
+        View.Clear();
+        foreach (var entry in shown.Skip((_page - 1) * PageSize).Take(PageSize)) View.Add(entry);
+        foreach (var name in new[] { nameof(Page), nameof(PageCount), nameof(PageText), nameof(CanPrevious), nameof(CanNext) }) Raise(name);
         var machines = shown.Select(e => e.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         Summary = $"{shown.Count} dòng · {machines} máy";
         Raise(nameof(IsEmpty));
     }
 
-    private bool Matches(object item)
+    private IEnumerable<LogEntry> Ordered(IEnumerable<LogEntry> entries)
     {
-        var entry = (LogEntry)item;
+        Func<LogEntry, object> key = _sortBy switch
+        {
+            nameof(LogEntry.Machine) => e => e.Machine,
+            nameof(LogEntry.User) => e => e.User,
+            nameof(LogEntry.Action) => e => e.Action,
+            nameof(LogEntry.Title) => e => e.Title,
+            nameof(LogEntry.Count) => e => e.Count,
+            nameof(LogEntry.Result) => e => e.Result,
+            nameof(LogEntry.Detail) => e => e.Detail,
+            _ => e => e.Time,
+        };
+        var sorted = _direction == ListSortDirection.Ascending ? entries.OrderBy(key) : entries.OrderByDescending(key);
+        // Cùng giá trị thì dòng mới hơn ở trên
+        return sorted.ThenByDescending(e => e.Time);
+    }
+
+    private bool Matches(LogEntry entry)
+    {
         if (OnlyErrors && !entry.IsError) return false;
         if (ActionFilter != AllActions && entry.Action != ActionFilter) return false;
         if (MachineFilter != AllMachines && !entry.Machine.Equals(MachineFilter, StringComparison.OrdinalIgnoreCase)) return false;

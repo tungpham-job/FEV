@@ -94,10 +94,10 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Cột Thao tác hẹp lại khi chỉ còn nút Xem.</summary>
+    /// <summary>Cột Thao tác hẹp lại khi chỉ còn nút Xem và Xuất Excel.</summary>
     private void FitActions()
     {
-        double width = _model.CanManage ? 160 : 80; // 80: đủ cho tiêu đề "Thao tác" khi chỉ còn nút Xem
+        double width = _model.CanManage ? 196 : 90; // 90: hai nút Xem, Xuất Excel
         // Đặt cả bề rộng tối thiểu: khi nới lại, bảng không được bóp cột này để chia chỗ cho cột khác
         ActionsColumn.MinWidth = width;
         ActionsColumn.Width = width;
@@ -231,6 +231,12 @@ public partial class MainWindow : Window
         ReportViewWindow? window = null;
         window = new ReportViewWindow(view, export => ExportSaved(export, window!)) { Owner = this };
         window.Show();
+    }
+
+    /// <summary>Nút Xuất Excel trên dòng: máy nào cũng dùng được, như nút Xem.</summary>
+    private void ExportRow(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is { } row) ExportSaved(row, this);
     }
 
     private void EditSaved(object sender, RoutedEventArgs e)

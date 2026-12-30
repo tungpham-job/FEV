@@ -21,6 +21,8 @@ public partial class ToolDialog : Window
     private readonly string? _currentExe;
     private readonly BitmapSource? _currentImage;
 
+    /// <summary>File của tool đang sửa mà danh mục trỏ tới; có thể nằm trong bản nháp.</summary>
+    private readonly string? _currentFile;
     private string? _picked;
     /// <summary>Thư mục vừa chọn; launcher chỉ mở nên không có gì để chép.</summary>
     private string? _folder;
@@ -59,6 +61,8 @@ public partial class ToolDialog : Window
         if (TabBox.SelectedValue is null) TabBox.SelectedIndex = 0;
 
         CatalogTool? current = existing is null ? null : state.Catalog!.Tools.FirstOrDefault(t => t.Id == existing.Id);
+        _currentFile = current is { IsFolder: false } ? current.FullPath : null;
+        if (existing is not null) ShowCurrent(existing, current);
         string? path = current is { IsFolder: false } ? current.FullPath : null;
         if (path is not null && !File.Exists(path)) path = Catalog.ResolveToolPath(_session.SourceFolder, existing!.Path);
         _currentExe = path is not null && ToolIcon.HasIcon(path) && File.Exists(path) ? path : null;
@@ -82,6 +86,42 @@ public partial class ToolDialog : Window
         (existing is null ? (UIElement)PickButton : NameBox).Focus();
     }
 
+    private void ShowCurrent(ToolDoc existing, CatalogTool? current)
+    {
+        CurrentCard.Visibility = Visibility.Visible;
+        CurrentIcon.Content = current is null ? ToolIcon.CreateDefault(existing.IsFolder == true, PreviewSize)
+            : ToolIcon.Create(current, _state.IconFolders, PreviewSize);
+        string? tab = existing.TabId == Catalog.FavoritesTabId ? "★ Chỉ ở nhóm mặc định"
+            : _session.Tabs.FirstOrDefault(t => t.Id == existing.TabId)?.Name;
+        CurrentTitle.Text = "Đang dùng" + (tab is null ? "" : $" · tab {tab}");
+        CurrentName.Text = existing.Name;
+        if (existing.IsFolder == true)
+        {
+            CurrentPath.Text = existing.Path;
+            // Ổ mạng có thể treo nên không kiểm tra
+            CurrentNote.Text = ToolIcon.IsRemote(existing.Path!) || Directory.Exists(existing.Path) ? "" : "Không tìm thấy thư mục trên máy này.";
+            return;
+        }
+        string installed = Path.Combine(_session.AppFolder, existing.Path ?? "");
+        CurrentPath.Text = installed;
+        CurrentNote.Text = File.Exists(installed) ? ""
+            : File.Exists(_currentFile) && !_currentFile!.Equals(installed, StringComparison.OrdinalIgnoreCase) ? "Chưa có trên máy này; file đang ở bản nháp hoặc thư mục nguồn."
+            : "Không tìm thấy file trên máy này.";
+    }
+
+    /// <summary>Thư mục mà hộp chọn file, thư mục mở ra, và file được chọn sẵn: theo lựa chọn mới nhất,
+    /// chưa chọn gì thì theo tool đang sửa. Trống khi thêm tool mới.</summary>
+    public (string Folder, string FileName) PickStart()
+    {
+        if (_picked is not null) return (Path.GetDirectoryName(_picked) ?? "", Path.GetFileName(_picked));
+        if (_folder is not null) return (_folder, "");
+        if (_existing?.Path is not { Length: > 0 } path) return ("", "");
+        if (_existing.IsFolder == true) return (path, "");
+        string installed = Path.Combine(_session.AppFolder, path);
+        string file = new[] { installed, Path.Combine(_session.SourceFolder, path), _currentFile }.FirstOrDefault(File.Exists) ?? installed;
+        return (Path.GetDirectoryName(file) ?? "", Path.GetFileName(file));
+    }
+
     /// <summary>File exe hoặc shortcut để lấy icon: file vừa chọn, hoặc file hiện tại của tool.</summary>
     private string? ExePath => _folder is not null ? null : _picked is not null ? (ToolIcon.HasIcon(_picked) ? _picked : null) : _currentExe;
 
@@ -94,13 +134,15 @@ public partial class ToolDialog : Window
             // Lấy chính file shortcut; nếu để Windows đổi sang file đích thì mất tham số như -r
             DereferenceLinks = false,
         };
+        (string folder, string name) = PickStart();
+        if (folder.Length > 0 && Directory.Exists(folder)) (dialog.InitialDirectory, dialog.FileName) = (folder, name);
         if (dialog.ShowDialog(this) == true) _ = SetFileAsync(dialog.FileName);
     }
 
     private void OnPickFolder(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog { Title = "Chọn thư mục" };
-        if ((_folder ?? (_existing is { IsFolder: true } ? _existing.Path : null)) is { } current) dialog.InitialDirectory = current;
+        if (PickStart().Folder is { Length: > 0 } current) dialog.InitialDirectory = current;
         if (dialog.ShowDialog(this) == true) SetFolder(dialog.FolderName);
     }
 
@@ -149,8 +191,8 @@ public partial class ToolDialog : Window
         // Vừa đổi từ thư mục sang file thì không giữ icon thư mục đã tự chọn
         if (_existing is null && !_iconTouched) (_builtinId, _builtinColor) = (IconLibrary.FallbackId, IconLibrary.FallbackColor);
         FolderScope.IsEnabled = canCopyFolder;
-        FolderScope.IsChecked = canCopyFolder;
-        FileScope.IsChecked = !canCopyFolder;
+        // Mặc định chỉ chép file đã chọn; chép cả thư mục dễ kéo theo nhiều file không thuộc tool
+        FileScope.IsChecked = true;
         // Tool mới: ưu tiên icon của exe, shortcut; đang dùng cách đó mà đổi sang loại file khác thì về danh sách có sẵn
         if (_existing is null && !_iconTouched) (ExePath is not null && ToolIcon.ExtractFromExe(ExePath) is not null ? ExeMode : BuiltinMode).IsChecked = true;
         else if (ExePath is null && ExeMode.IsChecked == true) BuiltinMode.IsChecked = true;

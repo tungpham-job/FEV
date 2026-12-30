@@ -47,6 +47,12 @@
                     <Button Content="Đóng" Click="CloseWindow" Style="{StaticResource Primary}" MinWidth="90" Margin="8,0,0,0"/>
                 </StackPanel>
                 <TextBlock x:Name="SummaryText" Text="{Binding Summary}" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <!-- Chia trang: 50 dòng một trang, mới nhất trước -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                    <Button x:Name="PreviousButton" Content="‹ Trước" Click="PreviousPage" IsEnabled="{Binding CanPrevious}"/>
+                    <TextBlock x:Name="PageText" Text="{Binding PageText}" VerticalAlignment="Center" Margin="10,0"/>
+                    <Button x:Name="NextButton" Content="Tiếp ›" Click="NextPage" IsEnabled="{Binding CanNext}"/>
+                </StackPanel>
                 <!-- Đã chọn dòng: thư mục sẽ mở; chưa chọn: lúc đọc nhật ký -->
                 <Grid Margin="0,0,12,0">
                     <TextBlock x:Name="NoteText" Text="{Binding Note}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Note}">
@@ -73,7 +79,7 @@
             </DockPanel>
         </Border>
         <Grid Margin="12">
-            <DataGrid x:Name="Grid" v:FitColumns.Enabled="True" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedEntry}" AutoGenerateColumns="False" IsReadOnly="True"
+            <DataGrid x:Name="Grid" Sorting="SortAll" v:FitColumns.Enabled="True" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedEntry}" AutoGenerateColumns="False" IsReadOnly="True"
                       SelectionMode="Single" SelectionUnit="FullRow" CanUserResizeRows="False" CanUserReorderColumns="False" HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource Line}" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1"
                       RowHeaderWidth="0" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Nhật ký báo cáo">

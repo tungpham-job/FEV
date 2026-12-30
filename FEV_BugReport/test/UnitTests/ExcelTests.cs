@@ -50,7 +50,6 @@ internal static partial class Program
         var created = model.Bugs[0].CreatedAt;
         NewDraft(model);
         model.Report.Title = "Màn hình đơn hàng";
-        model.Report.ToolName = "FEV Order";
         model.Report.ToolCode = "FO";
         model.Report.Department = "制分";
         model.Report.Proposer = "Nguyễn An";
@@ -63,9 +62,9 @@ internal static partial class Program
         Equal("Báo cáo,BUG-001,SUG-001", string.Join(",", book.Worksheets.Select(s => s.Name)));
         var list = book.Worksheet(1);
         Equal("BÁO CÁO CẢI TIẾN VÀ LỖI", list.Cell(1, 1).GetString());
-        Equal("Tiêu đề báo cáo=Màn hình đơn hàng|Tên công cụ=FEV Order|Mã công cụ=FO|Bộ phận=制分|Người đề xuất=Nguyễn An",
-            string.Join("|", Enumerable.Range(2, 5).Select(r => $"{list.Cell(r, 1).GetString()}={list.Cell(r, 2).GetString()}")));
-        Equal(("Ngày giờ gửi đề xuất", row.SavedAt.LocalDateTime.ToString("yyyyMMddHHmm")), (list.Cell(7, 1).GetString(), list.Cell(7, 2).GetDateTime().ToString("yyyyMMddHHmm")));
+        Equal("Tiêu đề báo cáo / Tên công cụ=Màn hình đơn hàng|Mã công cụ=FO|Bộ phận=制分|Người đề xuất=Nguyễn An|Người phụ trách=(chưa phân công)|Tiến độ=Chưa xử lý",
+            string.Join("|", Enumerable.Range(2, 6).Select(r => $"{list.Cell(r, 1).GetString()}={list.Cell(r, 2).GetString()}")));
+        Equal(("Ngày giờ gửi đề xuất", row.SavedAt.LocalDateTime.ToString("yyyyMMddHHmm")), (list.Cell(8, 1).GetString(), list.Cell(8, 2).GetDateTime().ToString("yyyyMMddHHmm")));
         Equal("Mã|Nội dung|Mức độ|Trạng thái|Thời gian Test", string.Join("|", Enumerable.Range(1, 5).Select(c => list.Cell(10, c).GetString())));
         Equal("BUG-001|Tổng tiền sai 合計|Nghiêm trọng|Mới", string.Join("|", Enumerable.Range(1, 4).Select(c => list.Cell(11, c).GetString())));
         Equal("SUG-001|hai", $"{list.Cell(12, 1).GetString()}|{list.Cell(12, 2).GetString()}");

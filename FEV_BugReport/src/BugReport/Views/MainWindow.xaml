@@ -6,7 +6,7 @@
         AllowDrop="True" PreviewDragEnter="OnFileDragOver" PreviewDragOver="OnFileDragOver" PreviewDragLeave="OnFileDragLeave" PreviewDrop="OnFileDrop"
         xmlns:e="clr-namespace:Fev.BugReport.Editing"
         xmlns:mo="clr-namespace:Fev.BugReport.Models"
-        Title="Bug Report" Width="1180" Height="740" MinWidth="980" MinHeight="520"
+        Title="Bug Report" Width="1500" Height="740" MinWidth="980" MinHeight="520"
         WindowStartupLocation="CenterScreen" Background="{StaticResource Page}" FontFamily="Segoe UI, Yu Gothic UI" FontSize="14"
         Foreground="{StaticResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Window.Resources>
@@ -119,7 +119,6 @@
 
         <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,5">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding ProjectName}" Style="{StaticResource Note}"/>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding UserNotice}" Foreground="{StaticResource Danger}" FontSize="13" Margin="0,0,16,0" VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding Message}" Style="{StaticResource Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding Message}" AutomationProperties.LiveSetting="Polite"/>
@@ -132,8 +131,7 @@
                 <Border DockPanel.Dock="Top" Style="{StaticResource Pane}" Margin="12,12,12,0">
                     <Grid Margin="14,10,14,12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="2.2*" MinWidth="200"/>
-                            <ColumnDefinition Width="1.4*"/>
+                            <ColumnDefinition Width="3.4*" MinWidth="260"/>
                             <ColumnDefinition Width="1*"/>
                             <ColumnDefinition Width="1*" MinWidth="110"/>
                             <ColumnDefinition Width="1.2*"/>
@@ -143,23 +141,18 @@
                         <DockPanel DataContext="{Binding Report}">
                             <DockPanel DockPanel.Dock="Top">
                                 <Label Target="{Binding ElementName=ReportTitleBox}" Style="{StaticResource Cell}">
-                                    <TextBlock><Run Text="Tiêu đề báo cáo "/><Run Text="*" Foreground="{StaticResource Danger}"/></TextBlock>
+                                    <TextBlock><Run Text="Tiêu đề báo cáo / Tên công cụ "/><Run Text="*" Foreground="{StaticResource Danger}"/></TextBlock>
                                 </Label>
-                                <TextBlock Text="Nhập tiêu đề báo cáo trước khi lưu" Foreground="{StaticResource Danger}" FontWeight="SemiBold" FontSize="13" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"
+                                <TextBlock Text="Chưa nhập" Foreground="{StaticResource Danger}" FontWeight="SemiBold" FontSize="13" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding DataContext.ReportTitleMissing, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Show}}"/>
                             </DockPanel>
-                            <TextBox x:Name="ReportTitleBox" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Tiêu đề báo cáo"/>
+                            <TextBox x:Name="ReportTitleBox" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Tiêu đề báo cáo / Tên công cụ"/>
                         </DockPanel>
                         <StackPanel Grid.Column="1" Margin="10,0,0,0">
-                            <Label Content="Tên công cụ" Target="{Binding ElementName=ToolNameBox}" Style="{StaticResource Cell}"/>
-                            <ComboBox x:Name="ToolNameBox" IsEditable="True" ItemsSource="{Binding ToolNames}" Text="{Binding Report.ToolName, UpdateSourceTrigger=PropertyChanged}"
-                                      ToolTip="Chọn tên đã từng nhập hoặc gõ tên mới"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Margin="10,0,0,0">
                             <Label Content="Mã công cụ" Target="{Binding ElementName=ToolCodeBox}" Style="{StaticResource Cell}"/>
                             <TextBox x:Name="ToolCodeBox" Text="{Binding Report.ToolCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Có thể bỏ trống"/>
                         </StackPanel>
-                        <StackPanel Grid.Column="3" Margin="10,0,0,0">
+                        <StackPanel Grid.Column="2" Margin="10,0,0,0">
                             <Label Target="{Binding ElementName=DepartmentBox}" Style="{StaticResource Cell}">
                                 <TextBlock><Run Text="Bộ phận "/><Run Text="*" Foreground="{StaticResource Danger}"/></TextBlock>
                             </Label>
@@ -174,7 +167,7 @@
                                 </ComboBox.Style>
                             </ComboBox>
                         </StackPanel>
-                        <StackPanel Grid.Column="4" Margin="10,0,0,0">
+                        <StackPanel Grid.Column="3" Margin="10,0,0,0">
                             <Label Target="{Binding ElementName=ProposerBox}" Style="{StaticResource Cell}">
                                 <TextBlock><Run Text="Người đề xuất "/><Run Text="*" Foreground="{StaticResource Danger}"/></TextBlock>
                             </Label>
@@ -189,12 +182,12 @@
                             </ComboBox>
                         </StackPanel>
                         <!-- Người phụ trách: không bắt buộc; chọn tên gợi ý hoặc gõ tên mới. Lưu báo cáo thì ghi thành Người phụ trách của báo cáo -->
-                        <StackPanel Grid.Column="5" Margin="10,0,0,0">
+                        <StackPanel Grid.Column="4" Margin="10,0,0,0">
                             <Label Content="Người phụ trách" Target="{Binding ElementName=AssigneeBox}" Style="{StaticResource Cell}"/>
                             <ComboBox x:Name="AssigneeBox" IsEditable="True" IsReadOnly="{Binding AssigneeFromList}" ItemsSource="{Binding AssigneeNames}" Text="{Binding Report.Assignee, UpdateSourceTrigger=PropertyChanged}"
                                       ToolTip="Có thể bỏ trống" AutomationProperties.Name="Người phụ trách"/>
                         </StackPanel>
-                        <Button Grid.Column="6" Margin="12,0,0,0" VerticalAlignment="Bottom" Content="Gửi báo cáo" Command="{Binding SaveCommand}"
+                        <Button Grid.Column="5" Margin="12,0,0,0" VerticalAlignment="Bottom" Content="Gửi báo cáo" Command="{Binding SaveCommand}"
                                 v:Glyph.Data="{StaticResource IconUpload}" Style="{StaticResource Primary}"
                                 ToolTip="Gửi cả báo cáo: các mục đã có nội dung. Mục chưa có nội dung là nháp, ở lại máy"/>
                     </Grid>
@@ -564,7 +557,7 @@
                             </TextBlock>
                         </Grid>
                         <ComboBox Width="150" Margin="8,0,0,0" ItemsSource="{x:Static m:MainViewModel.PriorityFilters}" SelectedItem="{Binding PriorityFilter}" AutomationProperties.Name="Lọc theo ưu tiên"/>
-                        <ComboBox Width="150" Margin="8,0,0,0" ItemsSource="{x:Static m:MainViewModel.StatusFilters}" SelectedItem="{Binding StatusFilter}" AutomationProperties.Name="Lọc theo trạng thái"/>
+                        <ComboBox Width="150" Margin="8,0,0,0" ItemsSource="{x:Static m:MainViewModel.StatusFilters}" SelectedItem="{Binding StatusFilter}" AutomationProperties.Name="Lọc theo tiến độ"/>
                         <ComboBox Width="180" Margin="8,0,0,0" ItemsSource="{Binding AssigneeFilters}" SelectedItem="{Binding AssigneeFilter}" AutomationProperties.Name="Lọc theo người phụ trách"/>
                         <Button Content="Làm mới" Command="{Binding RefreshSavedCommand}" v:Glyph.Data="{StaticResource IconRefresh}" Margin="8,0,0,0"
                                 ToolTip="Đọc lại danh sách, gồm báo cáo của các máy khác"/>
@@ -651,11 +644,12 @@
                                 </Style>
                             </DataGrid.CellStyle>
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="Tiêu đề báo cáo" Width="2*" MinWidth="120" SortMemberPath="Title">
+                                <DataGridTemplateColumn Header="Tiêu đề báo cáo / Tên công cụ" Width="2*" MinWidth="120" SortMemberPath="Title">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate><TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/></DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Mã công cụ" Binding="{Binding ToolCode}" Width="Auto"/>
                                 <DataGridTemplateColumn Header="Ưu tiên" Width="96" MinWidth="96" SortMemberPath="PrioritySort">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
@@ -682,12 +676,6 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Tên công cụ" Width="1*" MinWidth="96" SortMemberPath="ToolName">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate><TextBlock Text="{Binding ToolName}" TextWrapping="Wrap"/></DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Mã công cụ" Binding="{Binding ToolCode}" Width="Auto"/>
                                 <DataGridTemplateColumn Header="Nội dung" Width="3*" MinWidth="140" SortMemberPath="ItemCount">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
@@ -748,7 +736,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Trạng thái" Width="Auto" SortMemberPath="StatusIndex">
+                                <DataGridTemplateColumn Header="Tiến độ" Width="Auto" SortMemberPath="StatusIndex">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Border CornerRadius="10" Padding="9,1" HorizontalAlignment="Left" VerticalAlignment="Top">
@@ -768,7 +756,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn x:Name="ActionsColumn" Header="Thao tác" Width="160" MinWidth="70" CanUserSort="False" CanUserResize="False">
+                                <DataGridTemplateColumn x:Name="ActionsColumn" Header="Thao tác" Width="196" MinWidth="70" CanUserSort="False" CanUserResize="False">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <!-- Nút chỉ có biểu tượng; rê chuột hiện tên -->
@@ -783,8 +771,10 @@
                                                 </StackPanel.Resources>
                                                 <Button Click="ViewSaved" v:Glyph.Data="{StaticResource IconEye}" AutomationProperties.Name="Xem"
                                                         ToolTip="Xem: mở cửa sổ xem báo cáo này (chỉ xem, không sửa, không tải về)"/>
+                                                <Button Click="ExportRow" v:Glyph.Data="{StaticResource IconTable}" Foreground="{StaticResource ExcelGreen}" AutomationProperties.Name="Xuất Excel"
+                                                        ToolTip="Xuất Excel: xuất báo cáo này ra file Excel, hỏi nơi lưu"/>
                                                 <Button Click="AssignSaved" Visibility="{Binding DataContext.CanManage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Show}}" v:Glyph.Data="{StaticResource IconAssign}" AutomationProperties.Name="Phân công"
-                                                        ToolTip="Phân công: chọn Người phụ trách, Trạng thái cho báo cáo này"/>
+                                                        ToolTip="Phân công: chọn Người phụ trách, Tiến độ cho báo cáo này"/>
                                                 <Button Click="EditSaved" Visibility="{Binding DataContext.CanManage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Show}}" v:Glyph.Data="{StaticResource IconEdit}" AutomationProperties.Name="Sửa"
                                                         ToolTip="Sửa: mở báo cáo này ở tab Báo cáo đang sửa để sửa tiếp. Bản đã gửi giữ nguyên cho tới khi gửi lại"/>
                                                 <Button Click="DeleteSaved" Visibility="{Binding DataContext.CanManage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Show}}" v:Glyph.Data="{StaticResource IconBin}" Foreground="{StaticResource Danger}" Margin="0" AutomationProperties.Name="Xoá"

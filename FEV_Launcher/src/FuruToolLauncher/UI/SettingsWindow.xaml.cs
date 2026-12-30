@@ -178,7 +178,18 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Mở popup đăng nhập admin; đăng nhập được thì cửa sổ tự chuyển sang trang Tools.</summary>
-    public bool? ShowLogin() => new LoginDialog(_state) { Owner = this }.ShowDialog();
+    public bool? ShowLogin()
+    {
+        bool? result = new LoginDialog(_state) { Owner = this }.ShowDialog();
+        // Đóng popup thì Windows trả focus về nút vừa bấm, lúc này đã là Đăng xuất: bỏ đi để không bấm nhầm Enter
+        if (_state.IsAdmin)
+        {
+            FocusManager.SetFocusedElement(this, null);
+            Keyboard.ClearFocus();
+            Focus();
+        }
+        return result;
+    }
 
     private async void OnDiscard(object sender, RoutedEventArgs e)
     {

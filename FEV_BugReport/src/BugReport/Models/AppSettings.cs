@@ -32,15 +32,12 @@ public sealed record AppSettings
     [JsonIgnore]
     public RecordLook RecordLook => new(RecordCursor, RecordClicks, ExportQuality);
 
-    /// <summary>Thông tin báo cáo lần trước đã nhập, để điền sẵn cho báo cáo mới.</summary>
-    public string LastToolName { get; init; } = "";
-    public string LastToolCode { get; init; } = "";
+    /// <summary>Bộ phận, người đề xuất lần trước đã nhập, để điền sẵn cho báo cáo mới.</summary>
     public string LastDepartment { get; init; } = "";
     public string LastProposer { get; init; } = "";
 
-    /// <summary>Các bộ phận và tên công cụ đã từng nhập, dùng làm gợi ý.</summary>
+    /// <summary>Các bộ phận đã từng nhập, dùng làm gợi ý.</summary>
     public string[] Departments { get; init; } = DefaultDepartments;
-    public string[] ToolNames { get; init; } = [];
 
     /// <summary>Kho media: ảnh và video vừa chụp, luôn ở máy cá nhân.</summary>
     [JsonIgnore]

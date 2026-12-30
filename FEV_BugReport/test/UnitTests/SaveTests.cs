@@ -52,10 +52,10 @@ internal static partial class Program
         True(saved.Assignee == "Phạm Dũng" && saved.Status == OverallStatus.InProgress && saved.ChangedBy == Environment.MachineName, $"{saved}");
         var log = ReadLog();
         Equal(logCount + 1, log.Count);
-        Equal(("Phân công", "Người phụ trách: (chưa phân công) → Phạm Dũng; Trạng thái: Chưa xử lý → Đang xử lý"), (log[^1].Action, log[^1].Detail));
+        Equal(("Phân công", "Người phụ trách: (chưa phân công) → Phạm Dũng; Tiến độ: Chưa xử lý → Đang xử lý"), (log[^1].Action, log[^1].Detail));
         model.AskAssign = _ => ("Phạm Dũng", OverallStatus.Waiting);
         model.AssignSavedAsync(r1).GetAwaiter().GetResult();
-        Equal("Trạng thái: Đang xử lý → Chờ xác nhận", ReadLog()[^1].Detail);
+        Equal("Tiến độ: Đang xử lý → Chờ xác nhận", ReadLog()[^1].Detail);
         model.AskAssign = _ => ("Phạm Dũng", OverallStatus.InProgress);
         model.AssignSavedAsync(r1).GetAwaiter().GetResult();
         True(model.AssigneeFilters.SequenceEqual(["Mọi người phụ trách", "(chưa phân công)", "Phạm Dũng"]), string.Join(",", model.AssigneeFilters));
@@ -120,7 +120,7 @@ internal static partial class Program
         model.AskAssign = _ => ("", OverallStatus.Done);
         model.AssignSavedAsync(r2).GetAwaiter().GetResult();
         True(r2.Status == OverallStatus.NotStarted && model.Notice.StartsWith("Không lưu được thay đổi"), model.Notice);
-        Equal(7, LogActions.All.Length);
+        Equal(6, LogActions.All.Length);
     }
 
     private static void LogReportFolder()
@@ -200,7 +200,7 @@ internal static partial class Program
         // Đổi tiêu đề, công cụ; sửa nội dung BUG-001; bớt SUG-001; thêm một mục; BUG-002 giữ nguyên
         Download();
         model.Report.Title = "Lỗi xuất CSV (2)";
-        model.Report.ToolName = "FEV Kho";
+        model.Report.ToolCode = "FK";
         model.Bugs[0].Title = "Mất dấu chấm";
         model.Selected = model.Bugs[1];
         model.RemoveCommand.Execute(null);
@@ -212,7 +212,7 @@ internal static partial class Program
         model.SaveCommand.Execute(null);
         var line = ReadLog().Last();
         Equal(("Lưu sửa", "R1", "Lỗi xuất CSV (2)", 3), (line.Action, line.ReportId, line.Title, line.Count));
-        Equal($"Tiêu đề: \"Lỗi xuất CSV\" → \"Lỗi xuất CSV (2)\"; Tên công cụ: \"FEV Order\" → \"FEV Kho\"; thêm 1 mục ({added}); bớt 1 mục (SUG-001); sửa 1 mục ({edited})", line.Detail);
+        Equal($"Tiêu đề: \"Lỗi xuất CSV\" → \"Lỗi xuất CSV (2)\"; Mã công cụ: \"FO\" → \"FK\"; thêm 1 mục ({added}); bớt 1 mục (SUG-001); sửa 1 mục ({edited})", line.Detail);
 
         // Sửa ảnh (vẽ thêm vùng che) cũng là sửa mục; kéo đổi thứ tự thì ghi đổi thứ tự
         Download();
@@ -240,7 +240,7 @@ internal static partial class Program
         model.AskOverwrite = _ => SaveChoice.New;
         model.SaveCommand.Execute(null);
         var line = ReadLog().Last();
-        True(line.Action == "Lưu thành báo cáo mới" && line.ReportId != "R1" && line.Detail == "Sửa từ báo cáo R1", $"{line.Action} {line.ReportId} {line.Detail}");
+        True(line.Action == "Lưu mới" && line.ReportId != "R1" && line.Detail == "Sửa từ báo cáo R1", $"{line.Action} {line.ReportId} {line.Detail}");
 
         model.ShowSavedCommand.Execute(null);
         model.SelectedSaved = model.SavedRows.Single(r => r.Id == "R1");
@@ -285,7 +285,7 @@ internal static partial class Program
         var model = new LogViewModel(SharedRoot);
         Equal(before, Snapshot());
         True(model.HasFolder && model.Note.StartsWith("Cập nhật lúc"), model.Note);
-        Equal("Lưu mới,Lưu sửa,Xoá,Tải về", string.Join(",", model.View.Cast<LogEntry>().Select(e => e.Action)));
+        Equal("Lưu mới,Lưu sửa,Xoá,Tải về", string.Join(",", model.View.Select(e => e.Action)));
         Equal("4 dòng · 2 máy", model.Summary);
         var edit = model.Entries.Single(e => e.Action == "Lưu sửa");
         Equal(("Có, dấu \"phẩy\"", "Tiêu đề: \"a\" → \"b\"; thêm 1 mục (BUG-002)"), (edit.Title, edit.Detail));
@@ -299,11 +299,11 @@ internal static partial class Program
         model.MachineFilter = "MAY-MOI";
         Equal(2, model.View.Count);
         model.OnlyErrors = true;
-        Equal("Mất mạng", model.View.Cast<LogEntry>().Single().Title);
+        Equal("Mất mạng", model.View.Single().Title);
         model.OnlyErrors = false;
         model.MachineFilter = LogViewModel.AllMachines;
         model.Search = "bug-002";
-        Equal("R5", model.View.Cast<LogEntry>().Single().ReportId);
+        Equal("R5", model.View.Single().ReportId);
         model.Search = "không có";
         True(model.IsEmpty && model.Summary == "0 dòng · 0 máy", model.Summary);
         model.Search = "";
@@ -313,6 +313,30 @@ internal static partial class Program
         shared.Log(at.AddHours(3), "MAY-CU", "an", "Mở để sửa", "R0", "Cũ", 1, "Thành công");
         model.Reload();
         Equal(("MAY-CU", 3), (model.MachineFilter, model.View.Count));
+
+        // Chia trang: 50 dòng một trang; lọc, tìm, sắp xếp tính trên toàn bộ
+        for (var i = 1; i <= 117; i++) shared.Log(at.AddDays(1).AddMinutes(i), "MAY-NHIEU", "an", "Lưu mới", $"N{i:000}", $"Bài {i:000}", i, "Thành công");
+        model.MachineFilter = LogViewModel.AllMachines;
+        model.Reload();
+        Equal((50, "Trang 1/3 · dòng 1–50", "122 dòng · 3 máy"), (model.View.Count, model.PageText, model.Summary));
+        Equal(("N117", false, true), (model.View[0].ReportId, model.CanPrevious, model.CanNext));
+        model.Next();
+        model.Next();
+        Equal((22, "Trang 3/3 · dòng 101–122", true, false), (model.View.Count, model.PageText, model.CanPrevious, model.CanNext));
+        model.Next();
+        Equal(3, model.Page);
+        model.Previous();
+        Equal(2, model.Page);
+        model.Search = "Bài 003";
+        Equal((1, "Trang 1/1 · dòng 1–1", "1 dòng · 1 máy"), (model.Page, model.PageText, model.Summary));
+        model.Search = "";
+        model.Next();
+        model.Sort(nameof(LogEntry.Count), System.ComponentModel.ListSortDirection.Ascending);
+        Equal(1, model.Page);
+        True(model.View.Select(e => e.Count).SequenceEqual(model.Entries.Select(e => e.Count).Order().Take(50)), "sắp xếp trên toàn bộ");
+        model.Next();
+        model.Reload();
+        Equal(1, model.Page);
     }
 
     private static void SavedView()
@@ -335,7 +359,7 @@ internal static partial class Program
         var row = model.SavedRows.Single(r => r.Id == "R1");
         var view = model.ViewSaved(row)!;
         True(view is not null && model.SelectedSaved == row, "bấm Xem thì chọn dòng đó và mở được");
-        Equal(("Lỗi xuất CSV", "FEV Order", "Cao"), (view!.Title, view.ToolName, view.Priority));
+        Equal(("Lỗi xuất CSV", "Cao"), (view!.Title, view.Priority));
         Equal("BUG-001,SUG-001", string.Join(",", view.Items.Select(i => i.Code)));
         Equal(("Mất dấu", "Báo lỗi", "Mới", "Nghiêm trọng"), (view.SelectedItem!.Title, view.SelectedItem.KindText, view.SelectedItem.Status, view.SelectedItem.Severity));
         True(view.SelectedShot is { IsVideo: false } && view.ShowsImage && !view.ShowsVideo && view.Image is not null, "mục đầu có ảnh: hiện ảnh đầy đủ");
@@ -385,7 +409,6 @@ internal static partial class Program
         NewDraft(model);
         model.ShowListCommand.Execute(null);
         model.Report.Title = "Màn hình đơn hàng";
-        model.Report.ToolName = "FEV Order";
         model.Report.Department = "配";
         model.Report.Proposer = "Nguyễn An";
         return model;
@@ -402,7 +425,7 @@ internal static partial class Program
         True(id.EndsWith("_" + Environment.MachineName) && id.Length == 16 + Environment.MachineName.Length, $"mã báo cáo: {id}");
         var folder = Path.Combine(SharedRoot, "Reports", id);
         var info = JsonFile.Read<SavedReport>(Path.Combine(folder, "report.json"));
-        Equal((id, "Màn hình đơn hàng", "FEV Order", "配", "Nguyễn An", Environment.MachineName), (info.Id, info.Title, info.ToolName, info.Department, info.Proposer, info.Machine));
+        Equal((id, "Màn hình đơn hàng", "配", "Nguyễn An", Environment.MachineName), (info.Id, info.Title, info.Department, info.Proposer, info.Machine));
 
         // Bên thư mục dùng chung đọc lại được như một báo cáo bình thường, đủ ảnh và vùng che
         var store = new BugStore(folder);
@@ -417,11 +440,11 @@ internal static partial class Program
         True(Directory.Exists(Path.Combine(_root, "data", "report", "bugs", draft.Id)), "mục nháp ở lại");
         Equal(1, model.Bugs.Count);
         Equal("BUG-001", model.Bugs[0].Code);
-        Equal(("", "FEV Order", Environment.MachineName), (model.Report.Title, model.Report.ToolName, model.Report.Proposer));
+        Equal(("", "", Environment.MachineName), (model.Report.Title, model.Report.ToolCode, model.Report.Proposer));
         True(model.Notice.StartsWith("Đã gửi \"Màn hình đơn hàng\": 1 mục, đã xoá bản trên máy"), model.Notice);
         True(model.IsSaved && model.SelectedSaved?.Id == id && model.SavedRows.Count == 1, "lưu xong thì sang Danh sách báo cáo đã lưu, chọn báo cáo vừa lưu");
         var again = Open();
-        Equal((1, "", "FEV Order"), (again.Bugs.Count, again.Report.Title, again.Report.ToolName));
+        Equal((1, "", ""), (again.Bugs.Count, again.Report.Title, again.Report.ToolCode));
 
         // Nhật ký: mỗi máy một file mỗi tháng
         var log = Directory.GetFiles(Path.Combine(SharedRoot, "Log")).Single();
@@ -467,7 +490,7 @@ internal static partial class Program
         Equal(2, SharedIds().Length);
         Equal("Thiếu nút in", store.LoadAll(out _).Single().Title);
         var log = File.ReadAllLines(Directory.GetFiles(Path.Combine(SharedRoot, "Log")).Single());
-        Equal("Lưu mới,Lưu sửa,Lưu thành báo cáo mới", string.Join(",", log.Skip(1).Select(l => l.Split(',')[3])));
+        Equal("Lưu mới,Lưu sửa,Lưu mới", string.Join(",", log.Skip(1).Select(l => l.Split(',')[3])));
     }
 
     private static void SaveUnavailable()
@@ -500,7 +523,7 @@ internal static partial class Program
             store.Save(bug);
             ShotStore.Add(store.ImagesOf(bug.Id), Fake().Image, savedAt.LocalDateTime);
         }
-        JsonFile.Write(Path.Combine(folder, "report.json"), new SavedReport(id, savedAt, "MAY-KHAC", "khac", title, "FEV Order", "FO", "制分", "Trần Bình"));
+        JsonFile.Write(Path.Combine(folder, "report.json"), new SavedReport(id, savedAt, "MAY-KHAC", "khac", title, "FO", "制分", "Trần Bình"));
         return id;
     }
 
@@ -531,7 +554,7 @@ internal static partial class Program
         Equal("BUG-002 Nghiêm trọng = 5 → 5 điểm", rows["A"].Detail);
         Equal("SUG-001,SUG-002,SUG-003", string.Join(",", rows["B"].Items.Select(i => i.Code)));
         Equal(("Không phân biệt dấu", "Đang sửa", "Nhẹ"), (rows["B"].Items[1].Title, rows["B"].Items[1].Status, rows["B"].Items[1].Severity));
-        Equal(("FEV Order", "FO", "制分", "Trần Bình", "MAY-KHAC"), (rows["A"].ToolName, rows["A"].ToolCode, rows["A"].Department, rows["A"].Proposer, rows["A"].Machine));
+        Equal(("FO", "制分", "Trần Bình", "MAY-KHAC"), (rows["A"].ToolCode, rows["A"].Department, rows["A"].Proposer, rows["A"].Machine));
         True(rows["A"].PrioritySort > rows["B"].PrioritySort && rows["B"].PrioritySort > rows["C"].PrioritySort && rows["C"].PrioritySort > rows["D"].PrioritySort, "sắp xếp Ưu tiên: Cao trước");
 
         model.PriorityFilter = "Cao";
@@ -580,7 +603,7 @@ internal static partial class Program
         Equal("BUG-001,SUG-001", string.Join(",", model.Bugs.Select(b => b.Code)));
         Equal(("Mất dấu", BugStatus.Fixed), (model.Bugs[0].Title, model.Bugs[0].Status));
         Equal(1, model.ReportShots.Items.Count);
-        Equal(("Lỗi xuất CSV", "FEV Order", "R1"), (model.Report.Title, model.Report.ToolName, model.Report.SourceId));
+        Equal(("Lỗi xuất CSV", "R1"), (model.Report.Title, model.Report.SourceId));
         True(Directory.Exists(Path.Combine(SharedRoot, "Reports", "R1", "bugs")), "bản trên thư mục dùng chung giữ nguyên");
         var again = Open();
         Equal((2, "R1"), (again.Bugs.Count, again.Report.SourceId));

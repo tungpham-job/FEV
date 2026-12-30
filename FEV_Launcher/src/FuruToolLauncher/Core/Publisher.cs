@@ -137,7 +137,7 @@ public static class Publisher
         {
             if (!Directory.Exists(app)) throw new DirectoryNotFoundException($"Không có thư mục {app}");
             foreach (string file in files)
-                TryRun(warnings, $"Chưa cập nhật được {file} trên máy này, hãy đóng tool rồi bấm Check for Update",
+                TryRun(warnings, $"Chưa cập nhật được {file} trên máy này, hãy đóng phần mềm đang chạy rồi bấm Check for Update",
                     () => CopyFile(Path.Combine(staged, file), Path.Combine(app, file)));
             foreach (string icon in icons)
                 CopyFile(Path.Combine(session.StagedIconFolder, icon), Path.Combine(AdminSession.IconFolder(app), icon));

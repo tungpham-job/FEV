@@ -44,7 +44,7 @@
                     <Style TargetType="StackPanel"><Setter Property="Margin" Value="0,0,26,4"/><Setter Property="MinWidth" Value="100"/></Style>
                 </WrapPanel.Resources>
                 <StackPanel MinWidth="260" MaxWidth="460">
-                    <TextBlock Text="Tiêu đề báo cáo" Style="{StaticResource Head}"/>
+                    <TextBlock Text="Tiêu đề báo cáo / Tên công cụ" Style="{StaticResource Head}"/>
                     <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"/>
                 </StackPanel>
                 <StackPanel ToolTip="{Binding PriorityDetail}">
@@ -74,13 +74,12 @@
                         </TextBlock>
                     </Border>
                 </StackPanel>
-                <StackPanel><TextBlock Text="Tên công cụ" Style="{StaticResource Head}"/><TextBlock Text="{Binding ToolName}" TextWrapping="Wrap" MaxWidth="220"/></StackPanel>
                 <StackPanel><TextBlock Text="Mã công cụ" Style="{StaticResource Head}"/><TextBlock Text="{Binding ToolCode}"/></StackPanel>
                 <StackPanel><TextBlock Text="Bộ phận" Style="{StaticResource Head}"/><TextBlock Text="{Binding Department}"/></StackPanel>
                 <StackPanel><TextBlock Text="Người đề xuất" Style="{StaticResource Head}"/><TextBlock Text="{Binding Proposer}"/></StackPanel>
                 <StackPanel><TextBlock Text="Ngày giờ gửi" Style="{StaticResource Head}"/><TextBlock Text="{Binding SavedAt}"/></StackPanel>
                 <StackPanel><TextBlock Text="Người phụ trách" Style="{StaticResource Head}"/><TextBlock Text="{Binding Row.AssigneeText}"/></StackPanel>
-                <StackPanel><TextBlock Text="Trạng thái" Style="{StaticResource Head}"/><TextBlock Text="{Binding Row.StatusText}"/></StackPanel>
+                <StackPanel><TextBlock Text="Tiến độ" Style="{StaticResource Head}"/><TextBlock Text="{Binding Row.StatusText}"/></StackPanel>
             </WrapPanel>
         </Border>
         <!-- Nút dưới cùng -->
