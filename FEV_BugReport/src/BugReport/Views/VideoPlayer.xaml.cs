@@ -82,7 +82,9 @@ public partial class VideoPlayer : UserControl
         // Chú thích video: không Cắt, không Chọn nhanh, có Ảnh; một cặp Hoàn tác, Làm lại cho cả vẽ chú thích lẫn sửa đoạn
         FrameTools.UseForVideo(
             new Mvvm.RelayCommand(() => Model?.Undo(), () => Model?.UndoCommand.CanExecute(null) == true),
-            new Mvvm.RelayCommand(() => Model?.Redo(), () => Model?.RedoCommand.CanExecute(null) == true));
+            new Mvvm.RelayCommand(() => Model?.Redo(), () => Model?.RedoCommand.CanExecute(null) == true),
+            new Mvvm.RelayCommand(() => Model?.Rotate(-90), () => Model?.RotateLeftCommand.CanExecute(null) == true),
+            new Mvvm.RelayCommand(() => Model?.Rotate(90), () => Model?.RotateRightCommand.CanExecute(null) == true));
         FrameTools.ImageRequested += (_, _) => InsertImage();
         Root.LayoutUpdated += (_, _) => FitHeight();
     }
@@ -136,6 +138,14 @@ public partial class VideoPlayer : UserControl
                 if (_source is not null && _playing) Load(Model!.Position, keepPlaying: true);
                 Refresh();
                 break;
+            case nameof(VideoEditViewModel.Rotation):
+                // Xoay video: khung đổi cỡ, hình xoay theo; đang dừng thì mở lại khung vẽ theo chiều mới
+                ApplyTurn();
+                if (!_playing && !ViewOnly && IsVisible) Model!.OpenFrame();
+                _notesKey = null;
+                UpdateNotesView();
+                Refresh();
+                break;
             case nameof(VideoEditViewModel.Position):
             case nameof(VideoEditViewModel.NoteBars):
                 UpdateNotesView();
@@ -166,11 +176,7 @@ public partial class VideoPlayer : UserControl
         {
             model.Position = TimeSpan.Zero;
             var (width, height) = model.FrameSize;
-            if (width > 0)
-            {
-                VideoArea.Width = width;
-                VideoArea.Height = height;
-            }
+            ApplyTurn();
             if (ViewOnly)
             {
                 // Chỉ xem: phóng vừa cả khung; hiện ngay khung hình đầu từ video nguồn (chú thích phủ lên như khi phát)
@@ -186,6 +192,11 @@ public partial class VideoPlayer : UserControl
         }
         else
         {
+            // Không có phần sửa (chỉ phát file đã lưu): file đã đúng chiều, không xoay gì
+            SourceTurn.Angle = 0;
+            PosterTurn.Angle = 0;
+            SourceBox.ClearValue(WidthProperty);
+            SourceBox.ClearValue(HeightProperty);
             if (Poster.Source is { } poster)
             {
                 VideoArea.Width = poster.Width;
@@ -208,6 +219,32 @@ public partial class VideoPlayer : UserControl
     /// Khung video lúc phát nằm đúng chỗ, đúng cỡ như khung vẽ lúc dừng: chừa cột thanh Màu, Nét bên trái,
     /// và cùng cách phóng (ảnh nhỏ dưới 500×300 phóng tối đa 2 lần, ảnh lớn chỉ thu nhỏ).
     /// </summary>
+    /// <summary>
+    /// Xoay hình theo phần sửa: khung (VideoArea) có cỡ của video đã xoay; trình phát phát file nguồn (chưa xoay) nên xoay cả lớp nguồn.
+    /// Ảnh đại diện là khung đầu của video đã lưu (đã xoay theo lần lưu trước), nên chỉ xoay phần chênh lệch.
+    /// </summary>
+    private void ApplyTurn()
+    {
+        if (Model is not { } model) return;
+        var (width, height) = model.FrameSize;
+        if (width <= 0) return;
+        VideoArea.Width = width;
+        VideoArea.Height = height;
+        // Lớp nguồn có cỡ video chưa xoay; xoay xong thì vừa khít khung
+        (SourceBox.Width, SourceBox.Height) = Models.Turn.Size(width, height, model.Rotation);
+        SourceTurn.Angle = model.Rotation;
+        var saved = Shot is { IsVideo: true } shot ? SavedRotation(shot) : 0;
+        // Ảnh đại diện nằm trong lớp nguồn (đã xoay model.Rotation): xoay ngược phần đã có sẵn trong ảnh
+        PosterTurn.Angle = -saved;
+        if (!ViewOnly) MatchFrameStage(width, height);
+    }
+
+    private static int SavedRotation(Shot shot)
+    {
+        try { return Video.VideoEditor.IsEdited(shot.VideoPath) || System.IO.File.Exists(Video.VideoEditor.EditPath(shot.VideoPath)) ? Video.VideoEditor.Load(shot.VideoPath).Rotation : 0; }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { return 0; }
+    }
+
     /// <summary>Không có khung vẽ: video dùng cả khung, giữ tỉ lệ.</summary>
     private void FitWhole()
     {
@@ -308,7 +345,8 @@ public partial class VideoPlayer : UserControl
     {
         if (_pixelMasks.Count == 0 || (!_playing && !ViewOnly)) return;
         var ready = Media.Visibility == Visibility.Visible && Media.ActualWidth > 0;
-        var offset = ready ? Media.TranslatePoint(new Point(), VideoArea) : default;
+        // Chụp từ lớp nguồn (đã xoay) để vùng che điểm ảnh lấy đúng phần hình nằm dưới nó
+        var offset = ready ? SourceBox.TranslatePoint(new Point(), VideoArea) : default;
         foreach (var (view, area, block) in _pixelMasks)
         {
             if (!ready)
@@ -317,7 +355,7 @@ public partial class VideoPlayer : UserControl
                 continue;
             }
             int w = Math.Max(1, (int)Math.Ceiling(area.Width / block)), h = Math.Max(1, (int)Math.Ceiling(area.Height / block));
-            var brush = new VisualBrush(Media)
+            var brush = new VisualBrush(SourceBox)
             {
                 Viewbox = new Rect(area.X - offset.X, area.Y - offset.Y, area.Width, area.Height),
                 ViewboxUnits = BrushMappingMode.Absolute,
@@ -420,7 +458,7 @@ public partial class VideoPlayer : UserControl
     }
 
     /// <summary>Hàng công cụ thu gọn (chỉ biểu tượng) cần chừng này chỗ; ít hơn thì Ảnh, Hoàn tác, Làm lại bị khuất.</summary>
-    private const double ToolsMinWidth = 420;
+    private const double ToolsMinWidth = 520;
 
     private void TopRowSized(object sender, SizeChangedEventArgs e)
     {
@@ -763,7 +801,7 @@ public partial class VideoPlayer : UserControl
         }
         catch (Win32Exception ex)
         {
-            Note.Text = $"Không mở được thư mục: {ex.Message}";
+            Note.Text = $"Không mở được thư mục: {Services.Problem.Reason(ex)}";
         }
     }
     private void CancelSave(object sender, RoutedEventArgs e) => Model?.CancelSaveCommand.Execute(null);

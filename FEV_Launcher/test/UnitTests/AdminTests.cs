@@ -689,6 +689,11 @@ internal static class AdminTests
         Program.Save(picker, Path.Combine(output, "iconsearch.png"));
         Find<TextBox>(picker, "SearchBox").Text = "";
         Program.Save(picker, Path.Combine(output, "icons.png"));
+        var chooser = Find<ColorEditor>(picker, "ColorEditor");
+        var swatches = (WrapPanel)chooser.FindName("Swatches");
+        Point[] corners = [.. swatches.Children.Cast<FrameworkElement>().Select(s => s.TranslatePoint(new Point(s.ActualWidth, s.ActualHeight), chooser))];
+        Check($"icon picker shows every suggested colour ({corners.Max(p => p.X):0} of {chooser.ActualWidth:0}, {corners.Select(p => Math.Round(p.Y)).Distinct().Count()} rows)",
+            corners.Length > 0 && corners.All(p => p.X <= chooser.ActualWidth + 3 && p.Y <= chooser.ActualHeight));
 
         // Phát hành qua hộp thoại
         state.FlushSave();

@@ -26,9 +26,12 @@ public sealed class LogViewModel : ObservableObject
     private string _summary = "";
     private bool _hasFolder;
 
-    public LogViewModel(string root)
+    private readonly UserDirectory _users;
+
+    public LogViewModel(string root, UserDirectory? users = null)
     {
         _root = root;
+        _users = users ?? UserDirectory.Load();
         View = new ListCollectionView(Entries) { Filter = Matches };
         View.SortDescriptions.Add(new SortDescription(nameof(LogEntry.Time), ListSortDirection.Descending));
         Reload();
@@ -71,8 +74,8 @@ public sealed class LogViewModel : ObservableObject
             var found = value is null ? null : new SharedReports(_root).FolderOf(value);
             _reportFolder = found?.Path;
             FolderNote = value is null ? ""
-                : found is { } f ? $"Thư mục: {f.Path}" + (f.Deleted ? " (đã xoá)" : "")
-                : "Không còn thư mục của báo cáo này trên thư mục dùng chung";
+                : found is { } f ? (f.Deleted ? "Báo cáo này đã xoá" : "")
+                : "Không còn báo cáo này";
             Raise(nameof(ReportFolder));
             Raise(nameof(HasReportFolder));
         }
@@ -95,15 +98,15 @@ public sealed class LogViewModel : ObservableObject
         try
         {
             var entries = shared.ReadLog(out var broken);
-            foreach (var entry in entries) Entries.Add(entry);
+            foreach (var entry in entries) Entries.Add(Named(entry));
             HasFolder = Directory.Exists(shared.LogFolder);
-            Note = !HasFolder ? "Chưa có nhật ký nào trên thư mục dùng chung"
+            Note = !HasFolder ? "Chưa có nhật ký nào"
                 : $"Cập nhật lúc {DateTime.Now:HH:mm:ss}" + (broken.Count > 0 ? $". Không đọc được {broken.Count} file: {string.Join(", ", broken)}" : "");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             HasFolder = false;
-            Note = $"Không đọc được nhật ký: {ex.Message}";
+            Note = $"Không đọc được nhật ký: {Services.Problem.Reason(ex)}";
         }
         Fill(Actions, AllActions, LogActions.All.Concat(Entries.Select(e => e.Action)));
         Fill(Machines, AllMachines, Entries.Select(e => e.Machine).Order(StringComparer.OrdinalIgnoreCase));
@@ -111,6 +114,10 @@ public sealed class LogViewModel : ObservableObject
         if (!Machines.Contains(MachineFilter)) MachineFilter = AllMachines;
         Refresh();
     }
+
+    /// <summary>Cột Người dùng hiện họ tên: dòng cũ ghi tên đăng nhập thì tra theo tên máy. Chỉ đổi khi hiện, không sửa file.</summary>
+    private LogEntry Named(LogEntry entry) =>
+        !_users.Loaded || _users.IsName(entry.User) ? entry : entry with { User = _users.Find(entry.Machine)?.Name ?? entry.Machine };
 
     private static void Fill(ObservableCollection<string> list, string all, IEnumerable<string> values)
     {

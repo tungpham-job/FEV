@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mockup – Giữ chất lượng video và ảnh</title>
+<style>
+  :root { --ink:#20242b; --muted:#6b7280; --line:#d9dde3; --accent:#1f4e8c; }
+  body { font-family:"Segoe UI","Yu Gothic UI",sans-serif; background:#e9ecf0; color:var(--ink); margin:0; padding:24px 32px 60px; font-size:14px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:18px; margin:36px 0 6px; }
+  h3 { font-size:15px; margin:0 0 8px; }
+  p.sub { color:var(--muted); margin:0 0 14px; max-width:1150px; line-height:1.5; }
+  .tag { display:inline-block; background:var(--accent); color:#fff; border-radius:12px; padding:1px 10px; font-weight:700; font-size:13px; margin-right:6px; }
+  .row { display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  .note { color:var(--muted); font-size:12.5px; margin-top:8px; line-height:1.5; max-width:560px; }
+  table { border-collapse:collapse; font-size:13px; background:#fff; }
+  th, td { border:1px solid #d1d5db; padding:6px 10px; text-align:left; vertical-align:top; }
+  th { background:#e8f0e8; }
+  .new { background:#fff7d6; }
+  .old { color:#9ca3af; text-decoration:line-through; }
+  .good { color:#1b6b42; font-weight:600; } .bad { color:#b3261e; font-weight:600; }
+  /* cửa sổ cài đặt thu nhỏ */
+  .win { width:520px; background:#fff; border:1px solid #9ca3af; border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.12); overflow:hidden; }
+  .title { padding:7px 12px; font-size:12.5px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; }
+  .body { padding:6px 18px 16px; }
+  .lbl { font-weight:600; font-size:13px; margin:10px 0 4px; display:block; }
+  .box { border:1px solid var(--line); border-radius:6px; padding:7px 10px; background:#fff; font-size:13.5px; display:flex; justify-content:space-between; }
+  .dim { opacity:.45; }
+  .sec { font-weight:700; margin:12px 0 2px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
+  .hl { background:#fff7d6; margin:12px -18px 0; padding:2px 18px 10px; border-top:1px dashed #e0c860; border-bottom:1px dashed #e0c860; }
+  .menu { border:1px solid #9ca3af; border-radius:4px; background:#fff; box-shadow:0 3px 8px rgba(0,0,0,.15); margin-top:2px; font-size:13px; }
+  .menu div { padding:6px 10px; } .menu div.on { background:#cce8ff; }
+  /* hộp lưu file */
+  .dlg { width:560px; background:#fff; border:1px solid #9ca3af; border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.12); font-size:13px; }
+  .dlg .bar { padding:8px 12px; border-bottom:1px solid #eee; }
+  .dlg .files { height:90px; margin:8px 12px; border:1px solid var(--line); border-radius:4px; color:var(--muted); padding:6px; }
+  .dlg .f { display:grid; grid-template-columns:110px 1fr; gap:8px; align-items:center; margin:6px 12px; }
+  .dlg .btns { display:flex; justify-content:flex-end; gap:8px; padding:8px 12px 12px; }
+  .b { border:1px solid var(--line); border-radius:4px; padding:5px 16px; background:#fff; }
+  .b.pri { background:#0067c0; color:#fff; border-color:#0067c0; }
+  .ph { width:120px; height:160px; border-radius:6px; background:linear-gradient(#cfd8e3,#9fb1c7); position:relative; display:flex; align-items:center; justify-content:center; font-size:12px; color:#33465e; }
+  .ph.side { width:160px; height:120px; }
+</style>
+</head>
+<body>
+<h1>Giữ chất lượng video và ảnh</h1>
+<p class="sub">Ba phần độc lập, chọn từng phần: <b>1</b> Video khi Lưu video và khi đổi MOV/AVI/WMV/MKV sang MP4; <b>2</b> Xuất ảnh; <b>3</b> Ảnh điện thoại bị nằm ngang. Video quay màn hình giữ như hiện nay (15 khung/giây, không tiếng). Không thêm phím tắt.</p>
+
+<h2>1. Video: số khung hình, độ nét, tiếng</h2>
+<table>
+  <tr><th></th><th>Hiện nay</th><th class="new">Giữ như gốc</th></tr>
+  <tr><td>Khung hình/giây</td><td>Luôn 15</td><td class="new">Như video gốc (30, 60…; tối đa 60). Video quay màn hình vẫn 15</td></tr>
+  <tr><td>Độ nét (bitrate)</td><td>1–6 Mbps</td><td class="new">Theo độ phân giải và số khung hình: khoảng 8–12 Mbps cho Full HD 30, tối đa 40 Mbps cho 4K</td></tr>
+  <tr><td>Tiếng</td><td class="bad">Mất</td><td class="new"><span class="good">Giữ tiếng</span>, cắt, nối theo đúng các đoạn. Đoạn tiếng tắt dần 0,05 giây ở chỗ nối để không bị "bụp"</td></tr>
+  <tr><td>Độ phân giải</td><td>Giữ nguyên</td><td class="new">Giữ nguyên</td></tr>
+  <tr><td>Dung lượng 1 phút Full HD 30</td><td>~45 MB</td><td class="new">~70–90 MB</td></tr>
+  <tr><td>Dung lượng 1 phút 4K 30</td><td>~45 MB (rất nhoè)</td><td class="new">~300 MB</td></tr>
+  <tr><td>Thời gian Lưu video</td><td>Nhanh</td><td class="new">Lâu hơn khoảng 2–4 lần với video 30/60 khung</td></tr>
+</table>
+<p class="note">Video ghép từ nhiều video khác số khung hình: dùng số khung hình lớn nhất. Video có đoạn không có tiếng (ví dụ ghép video quay màn hình với video điện thoại) thì đoạn đó im lặng.</p>
+
+<h3 style="margin-top:22px">Chọn cách áp dụng</h3>
+<div class="row">
+  <div class="card" style="width:500px">
+    <h3><span class="tag">A</span>Luôn giữ như gốc (tự động, không thêm cài đặt)</h3>
+    <div>Lưu video và đổi định dạng luôn giữ khung hình, độ nét, tiếng như video gốc. Người dùng không phải chọn gì.</div>
+    <p class="note"><span class="good">Đơn giản, không mất chất lượng.</span> <span class="bad">File lớn hơn, thư mục dùng chung E: đầy nhanh hơn nếu hay đính video điện thoại 4K.</span></p>
+  </div>
+  <div class="card" style="width:560px">
+    <h3><span class="tag">B</span>Thêm ô chọn trong Cài đặt</h3>
+    <div class="win">
+      <div class="title"><span>Cài đặt</span><span>✕</span></div>
+      <div class="body">
+        <div class="dim"><span class="lbl">… nơi lưu, thư mục dùng chung, phím tắt …</span></div>
+        <div class="dim">
+          <div class="sec">Khi quay video</div>
+          <div class="grid2"><div><span class="lbl">Con trỏ chuột</span><div class="box">Hiện bình thường <span>▾</span></div></div><div><span class="lbl">Click chuột</span><div class="box">Không hiện <span>▾</span></div></div></div>
+        </div>
+        <div class="hl">
+          <div class="sec">Khi lưu video đã sửa, thêm video từ file</div>
+          <span class="lbl">Chất lượng video</span>
+          <div class="box">Giữ như video gốc (khung hình, độ nét, tiếng) <span>▾</span></div>
+          <div class="menu"><div class="on">Giữ như video gốc (khung hình, độ nét, tiếng)</div><div>Nhỏ gọn: 15 khung/giây, không tiếng (như hiện nay)</div></div>
+          <div style="color:var(--muted);font-size:12px;margin-top:6px">Giữ như gốc thì file lớn hơn khoảng 2 lần, lưu lâu hơn. Video quay màn hình không đổi.</div>
+        </div>
+      </div>
+    </div>
+    <p class="note">Mặc định <b>Giữ như video gốc</b>. Ai cần file nhẹ để gửi qua chat thì chọn Nhỏ gọn.</p>
+  </div>
+</div>
+
+<h2>2. Xuất ảnh: chọn PNG hoặc JPG</h2>
+<p class="sub">Hộp lưu file có ô <b>Kiểu file</b>: PNG (giữ nguyên, không nén mất chi tiết, file lớn hơn) hoặc JPG (nhẹ, chất lượng 92 như hiện nay). Mặc định <b>PNG</b>; tool nhớ kiểu đã chọn lần trước.</p>
+<div class="row">
+  <div class="dlg">
+    <div class="bar"><b>Xuất ảnh</b> &nbsp; ← → ↑ &nbsp; Desktop</div>
+    <div class="files">(các file trên Desktop)</div>
+    <div class="f"><span>Tên file:</span><div class="box">Màn hình nhập đơn_20261229_1530.png</div></div>
+    <div class="f"><span>Kiểu file:</span><div><div class="box new">Ảnh PNG, giữ nguyên chất lượng (*.png) <span>▾</span></div>
+      <div class="menu"><div class="on">Ảnh PNG, giữ nguyên chất lượng (*.png)</div><div>Ảnh JPG, file nhẹ (*.jpg)</div></div></div></div>
+    <div class="btns"><span class="b pri">Lưu</span><span class="b">Huỷ</span></div>
+  </div>
+  <div class="card" style="width:430px">
+    <h3>So sánh (ảnh màn hình Full HD)</h3>
+    <table>
+      <tr><th></th><th>PNG</th><th>JPG 92</th></tr>
+      <tr><td>Chữ nhỏ, đường kẻ</td><td class="good">Nét như gốc</td><td>Hơi lem ở viền</td></tr>
+      <tr><td>Dung lượng</td><td>~300 KB – 1 MB</td><td>~150–400 KB</td></tr>
+      <tr><td>Ảnh chụp điện thoại</td><td>Rất lớn (5–15 MB)</td><td class="good">Nhẹ</td></tr>
+    </table>
+  </div>
+</div>
+<p class="note" style="max-width:900px">Sao chép ảnh, Excel và báo cáo trên thư mục dùng chung vốn đã giữ nguyên chất lượng (PNG), không đổi.</p>
+
+<h2>3. Ảnh điện thoại tự xoay đúng chiều</h2>
+<p class="sub">Ảnh chụp bằng điện thoại thường lưu nằm ngang kèm thông tin "xoay 90°" (EXIF). Khi thêm từ file, tool đọc thông tin này và xoay ảnh đúng chiều trước khi đưa vào Kho media.</p>
+<div class="row">
+  <div class="card"><h3>Hiện nay</h3><div class="ph side">ảnh dọc bị nằm ngang</div></div>
+  <div class="card new"><h3>Sau khi sửa</h3><div class="ph">đúng chiều</div></div>
+</div>
+
+<h2>Ghi chú làm</h2>
+<table>
+  <tr><th>Phần</th><th>Mức công việc</th><th>Ghi chú</th></tr>
+  <tr><td>Khung hình, độ nét</td><td>Nhỏ</td><td>Đổi cách đặt thông số khi dựng video</td></tr>
+  <tr><td>Giữ tiếng</td><td>Lớn</td><td>Phải đọc, cắt, nối và ghi thêm luồng tiếng (AAC) bằng Media Foundation; kiểm tra kỹ với video ghép và tách đoạn. Video ghép có đoạn không tiếng thì chèn im lặng</td></tr>
+  <tr><td>Xuất PNG</td><td>Nhỏ</td><td></td></tr>
+  <tr><td>Tự xoay EXIF</td><td>Nhỏ</td><td>Chỉ ảnh thêm từ file; ảnh chụp màn hình không có EXIF</td></tr>
+</table>
+</body>
+</html>

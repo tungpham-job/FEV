@@ -26,7 +26,7 @@ public sealed class BugItem : ObservableObject
     private string _steps = "";
     private string _actual = "";
     private string _expected = "";
-    private Severity _severity = Severity.Medium;
+    private Severity _severity = Severity.Minor;
     private BugStatus _status = BugStatus.Draft;
     private ReportKind _kind = ReportKind.Bug;
     private string _code = "";

@@ -93,11 +93,11 @@ public sealed class ReportViewModel : ObservableObject
         Items.Clear();
         try
         {
-            if (!Directory.Exists(_folder)) throw new DirectoryNotFoundException("Báo cáo không còn trên thư mục dùng chung (có thể máy khác vừa xoá)");
+            if (!Directory.Exists(_folder)) throw new DirectoryNotFoundException("Báo cáo không còn (có thể máy khác vừa xoá)");
             var info = JsonFile.Read<SavedReport>(Path.Combine(_folder, "report.json")) with { Id = _row.Id };
             var store = new BugStore(_folder, readOnly: true);
             var bugs = store.LoadAll(out var broken);
-            _row = new SavedReportRow(info, bugs);
+            _row = new SavedReportRow(info, bugs, SharedReports.ReadTracking(_folder));
             foreach (var bug in bugs)
             {
                 var shots = ShotStore.List(store.ImagesOf(bug.Id));
@@ -108,7 +108,7 @@ public sealed class ReportViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            Note = $"Không đọc được báo cáo: {ex.Message}";
+            Note = $"Không đọc được báo cáo: {Services.Problem.Reason(ex)}";
         }
         foreach (var name in new[] { nameof(Row), nameof(Title), nameof(ToolName), nameof(ToolCode), nameof(Department), nameof(Proposer), nameof(SavedAt), nameof(Priority), nameof(PriorityDetail) })
             Raise(name);

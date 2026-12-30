@@ -9,6 +9,8 @@ public static class LogActions
     public const string SaveAsNew = "Lưu thành báo cáo mới";
     public const string Delete = "Xoá";
     public const string UndoDelete = "Hoàn tác xoá";
+    public const string Assign = "Phân công";
 
-    public static string[] All { get; } = [SaveNew, OpenToEdit, SaveEdit, SaveAsNew, Delete, UndoDelete];
+
+    public static string[] All { get; } = [SaveNew, OpenToEdit, SaveEdit, SaveAsNew, Delete, UndoDelete, Assign];
 }

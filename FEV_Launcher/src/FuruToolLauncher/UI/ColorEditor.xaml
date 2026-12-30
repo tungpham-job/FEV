@@ -3,11 +3,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
         <StackPanel x:Name="Parts">
-        <StackPanel Orientation="Horizontal">
+        <!-- DockPanel cho dải màu biết bề rộng còn lại để tự xuống dòng; StackPanel ngang thì không, dải màu bị cắt ở mép -->
+        <DockPanel>
             <Button x:Name="AutoButton" Content="Tự động" Height="30" MinHeight="0" Padding="8,0" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed"
                     Click="OnAuto" ToolTip="Tự chọn chữ trắng hoặc đen theo nền" />
             <WrapPanel x:Name="Swatches" VerticalAlignment="Center" />
-        </StackPanel>
+        </DockPanel>
         <StackPanel x:Name="Custom" Orientation="Horizontal" Margin="0,2,0,0">
             <TextBlock x:Name="LabelText" VerticalAlignment="Center" Margin="0,0,8,0" Visibility="Collapsed" />
             <Button x:Name="ColorButton" Width="52" Padding="4" HorizontalContentAlignment="Stretch" Click="OnPalette"

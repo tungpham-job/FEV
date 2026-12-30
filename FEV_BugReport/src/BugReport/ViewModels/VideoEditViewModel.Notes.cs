@@ -31,12 +31,12 @@ public sealed partial class VideoEditViewModel
     private string? _selectedNoteId;
     private (int Width, int Height)? _canvas;
 
-    /// <summary>Cỡ khung video lưu ra (lớn nhất trong các video nguồn); (0, 0) khi không đọc được video.</summary>
+    /// <summary>Cỡ khung video lưu ra (lớn nhất trong các video nguồn, theo góc xoay); (0, 0) khi không đọc được video.</summary>
     public (int Width, int Height) FrameSize
     {
         get
         {
-            try { return _canvas ??= VideoRenderer.CanvasSize(RenderPieces().Select(p => p.Path)); }
+            try { var (w, h) = _canvas ??= VideoRenderer.CanvasSize(RenderPieces().Select(p => p.Path)); return w > 0 ? Turn.Size(w, h, Edit.Rotation) : (0, 0); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { return (0, 0); }
         }
     }
@@ -133,7 +133,7 @@ public sealed partial class VideoEditViewModel
         try
         {
             var pieces = RenderPieces();
-            var (pixels, width, height) = VideoRenderer.FrameAt(pieces, time);
+            var (pixels, width, height) = VideoRenderer.FrameAt(pieces, time, Edit.Rotation);
             _canvas = (width, height);
             var shown = Edit.NotesAt(time);
             var image = Compose(Mp4Reader.ToImage(pixels, width, height), shown.Where(n => n.IsImage).ToList(), width, height);
@@ -238,7 +238,7 @@ public sealed partial class VideoEditViewModel
         try
         {
             var picture = NoteOverlay.LoadImage(file) ?? throw new IOException("Không đọc được file ảnh này");
-            var (width, height) = _canvas ??= VideoRenderer.CanvasSize(RenderPieces().Select(p => p.Path));
+            var (width, height) = FrameSize;
             var n = 1;
             while (File.Exists(VideoEditor.ImagePath(Shot.VideoPath, $"img{n}"))) n++;
             var name = $"img{n}";
@@ -257,7 +257,7 @@ public sealed partial class VideoEditViewModel
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            Told?.Invoke($"Không chèn được ảnh: {ex.Message}");
+            Told?.Invoke($"Không chèn được ảnh: {Services.Problem.Reason(ex)}");
         }
     }
 

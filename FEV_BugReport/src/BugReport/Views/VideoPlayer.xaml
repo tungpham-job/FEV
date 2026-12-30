@@ -74,10 +74,16 @@
                  Khi sửa được, khung nằm đúng chỗ và đúng cỡ như khung vẽ lúc dừng (chừa chỗ thanh Màu, Nét bên trái), để bấm Phát, Tạm dừng hình không nhảy -->
             <Viewbox x:Name="VideoBox">
                 <Grid x:Name="VideoArea">
-                    <Image x:Name="Poster" Stretch="Fill"/>
-                    <MediaElement x:Name="Media" LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True" Stretch="None"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center"
-                                  MediaOpened="Opened" MediaEnded="Ended" MediaFailed="Broken" Visibility="Hidden"/>
+                    <!-- Lớp nguồn: ảnh đại diện và video phát từ file nguồn (chưa xoay); nút Xoay xoay cả lớp này -->
+                    <Grid x:Name="SourceBox" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Grid.LayoutTransform><RotateTransform x:Name="SourceTurn"/></Grid.LayoutTransform>
+                        <Image x:Name="Poster" Stretch="Fill">
+                            <Image.LayoutTransform><RotateTransform x:Name="PosterTurn"/></Image.LayoutTransform>
+                        </Image>
+                        <MediaElement x:Name="Media" LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True" Stretch="None"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      MediaOpened="Opened" MediaEnded="Ended" MediaFailed="Broken" Visibility="Hidden"/>
+                    </Grid>
                     <!-- Vùng che điểm ảnh khi phát: chụp nhỏ phần video bên dưới rồi phóng lên thành ô vuông -->
                     <Canvas x:Name="PixelLayer" IsHitTestVisible="False" Visibility="Hidden"/>
                     <Image x:Name="NotesView" Stretch="Fill" IsHitTestVisible="False" Visibility="Hidden"/>

@@ -59,7 +59,7 @@ public sealed class CaptureController
         }
         catch (Win32Exception ex)
         {
-            Failed?.Invoke($"Không chụp được màn hình: {ex.Message}");
+            Failed?.Invoke($"Không chụp được màn hình: {Services.Problem.Reason(ex)}");
             return;
         }
 

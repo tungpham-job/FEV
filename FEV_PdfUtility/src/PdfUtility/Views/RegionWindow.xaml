@@ -57,11 +57,18 @@
         </Grid>
 
         <Border Grid.Row="1" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,10">
-            <DockPanel LastChildFill="False">
-                <Button DockPanel.Dock="Left" Content="Bỏ vùng in" Click="OnClear"/>
-                <Button DockPanel.Dock="Right" Content="Áp dụng" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="OnApply"/>
-                <Button DockPanel.Dock="Right" Content="Huỷ" IsCancel="True" Margin="0,0,8,0"/>
-            </DockPanel>
+            <!-- Cột như phần trên: cạnh trái nút "Bỏ vùng in" thẳng với cạnh phải khung xem trước -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="350"/>
+                </Grid.ColumnDefinitions>
+                <DockPanel Grid.Column="1" LastChildFill="False">
+                    <Button DockPanel.Dock="Left" Content="Bỏ vùng in" Click="OnClear"/>
+                    <Button DockPanel.Dock="Right" Content="Áp dụng" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="OnApply"/>
+                    <Button DockPanel.Dock="Right" Content="Huỷ" IsCancel="True" Margin="0,0,8,0"/>
+                </DockPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>

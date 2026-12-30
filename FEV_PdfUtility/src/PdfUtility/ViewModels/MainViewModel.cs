@@ -359,7 +359,7 @@ public sealed class MainViewModel : ObservableObject
         {
             foreach (var item in items) Pages.Remove(item);
         });
-        Notify($"Đã xoá {items.Count} trang — Ctrl+Z để hoàn tác");
+        Notify($"Đã xoá {items.Count} trang — bấm Hoàn tác để lấy lại");
     }
 
     public void Rotate(IReadOnlyList<PageItem> items, int degrees)
@@ -447,7 +447,7 @@ public sealed class MainViewModel : ObservableObject
             foreach (var (page, list) in changes) page.State = page.State with { Masks = list };
         });
         var count = Pages.Count(p => p.State.HasMasks);
-        Notify(count == 0 ? "Đã bỏ hết vùng che — Ctrl+Z để hoàn tác" : $"Đã che {count} trang — Ctrl+Z để hoàn tác");
+        Notify(count == 0 ? "Đã bỏ hết vùng che — bấm Hoàn tác để lấy lại" : $"Đã che {count} trang — bấm Hoàn tác để lấy lại");
     }
 
     private static bool SameMasks(IReadOnlyList<PageMask>? a, IReadOnlyList<PageMask>? b) =>

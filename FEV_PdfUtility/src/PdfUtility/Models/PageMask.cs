@@ -10,13 +10,13 @@ public enum MaskMethod
     EraseText,
     /// <summary>Tô vùng bằng màu lấy ở mép vùng, chuyển màu mượt.</summary>
     FillAround,
-    /// <summary>Chép mảng nền ngay bên cạnh đè lên vùng.</summary>
+    /// <summary>Chép mảng nền cùng cỡ ở chỗ khác trên trang (mặc định ngay bên cạnh) đè lên vùng.</summary>
     CopyNearby,
     /// <summary>Một màu phẳng.</summary>
     Color,
 }
 
-/// <summary>Phía lấy nền của <see cref="MaskMethod.CopyNearby"/>.</summary>
+/// <summary>Các chỗ đặt nhanh khung lấy nền sát cạnh vùng che.</summary>
 public enum MaskSide { Left, Right, Up, Down }
 
 /// <summary>Phạm vi của một vùng che: chỉ một trang, một số trang, hay mọi trang.</summary>
@@ -24,10 +24,10 @@ public enum MaskScope { ThisPage, Pages, All }
 
 /// <summary>
 /// Một vùng che trên một trang. <see cref="Area"/> là toạ độ trên trang nguồn như khi xem (point, gốc trên-trái, chưa cắt / xoay thêm),
-/// nên vùng che luôn bám đúng nội dung cũ dù sau đó trang bị xoay hay đổi vùng in. <see cref="Side"/> cũng theo hướng trang nguồn.
+/// nên vùng che luôn bám đúng nội dung cũ dù sau đó trang bị xoay hay đổi vùng in. <see cref="Offset"/> (từ vùng che tới chỗ lấy nền) cũng theo toạ độ trang nguồn.
 /// Các trang có chung <see cref="Group"/> là cùng một vùng trong hộp thoại Che.
 /// </summary>
-public sealed record PageMask(int Group, Rect Area, MaskMethod Method, MaskSide Side, string Color, MaskScope Scope)
+public sealed record PageMask(int Group, Rect Area, MaskMethod Method, Vector Offset, string Color, MaskScope Scope)
 {
     public const string White = "#FFFFFF";
 
@@ -42,13 +42,16 @@ public sealed record PageMask(int Group, Rect Area, MaskMethod Method, MaskSide 
     /// <summary>Có cần ảnh nền (vẽ lại từ trang) để che không.</summary>
     public bool NeedsPixels => Method is MaskMethod.FillAround or MaskMethod.CopyNearby;
 
-    /// <summary>Vùng lấy nền của <see cref="MaskMethod.CopyNearby"/>: vùng che dời đúng một lần cỡ của nó về phía <see cref="Side"/>.</summary>
-    public static Rect Nearby(Rect area, MaskSide side) => side switch
+    /// <summary>Vùng lấy nền của <see cref="MaskMethod.CopyNearby"/>: cùng cỡ vùng che, dời đi <see cref="Offset"/>.</summary>
+    public Rect Source => Rect.Offset(Area, Offset);
+
+    /// <summary>Độ dời để chỗ lấy nền nằm sát vùng cỡ <paramref name="size"/> về phía <paramref name="side"/>.</summary>
+    public static Vector Beside(Size size, MaskSide side) => side switch
     {
-        MaskSide.Left => new Rect(area.X - area.Width, area.Y, area.Width, area.Height),
-        MaskSide.Right => new Rect(area.X + area.Width, area.Y, area.Width, area.Height),
-        MaskSide.Up => new Rect(area.X, area.Y - area.Height, area.Width, area.Height),
-        _ => new Rect(area.X, area.Y + area.Height, area.Width, area.Height),
+        MaskSide.Left => new Vector(-size.Width, 0),
+        MaskSide.Right => new Vector(size.Width, 0),
+        MaskSide.Up => new Vector(0, -size.Height),
+        _ => new Vector(0, size.Height),
     };
 }
 
@@ -67,14 +70,12 @@ public static class MaskGeometry
     /// <summary>Vùng trên trang nguồn → trang kết quả.</summary>
     public static Rect ToFinal(PageLayout layout, Rect source) => Bounds(layout.Transform, source);
 
-    /// <summary>Hướng trên trang kết quả → hướng trên trang nguồn (và ngược lại khi <paramref name="toSource"/> là false).</summary>
-    public static MaskSide MapSide(PageLayout layout, MaskSide side, bool toSource)
+    /// <summary>Độ dời trên trang kết quả → trên trang nguồn (và ngược lại khi <paramref name="toSource"/> là false).</summary>
+    public static Vector MapOffset(PageLayout layout, Vector offset, bool toSource)
     {
         var m = layout.Transform;
         if (toSource && m.HasInverse) m.Invert();
-        var v = side switch { MaskSide.Left => new Vector(-1, 0), MaskSide.Right => new Vector(1, 0), MaskSide.Up => new Vector(0, -1), _ => new Vector(0, 1) };
-        var w = m.Transform(v);
-        return Math.Abs(w.X) >= Math.Abs(w.Y) ? (w.X < 0 ? MaskSide.Left : MaskSide.Right) : (w.Y < 0 ? MaskSide.Up : MaskSide.Down);
+        return m.Transform(offset);
     }
 
     /// <summary>

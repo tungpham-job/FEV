@@ -28,9 +28,17 @@ public partial class MainWindow : Window
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         model.PropertyChanged += OnModelChanged;
+        FitActions();
+        _dragWatch.Tick += (_, _) => { _dragWatch.Stop(); DropOverlay.Visibility = Visibility.Collapsed; };
         model.AskOverwrite = AskOverwrite;
+        model.AskAssign = AskAssign;
+        model.AskCleanup = groups =>
+        {
+            var dialog = new CleanupWindow(groups) { Owner = this };
+            return dialog.ShowDialog() == true ? dialog.Chosen : null;
+        };
         model.AskDeleteSaved = title => new ConfirmWindow($"Xoá báo cáo \"{title}\"?",
-            $"Báo cáo được chuyển vào thư mục {System.IO.Path.Combine(Services.SharedReports.DefaultRoot, "Delete")}, không bị xoá hẳn. Máy khác bấm Làm mới sẽ không thấy báo cáo này nữa.",
+            "Báo cáo không bị xoá hẳn, có thể Hoàn tác ngay sau khi xoá. Máy khác bấm Làm mới sẽ không thấy báo cáo này nữa.",
             "Xoá", "Huỷ") { Owner = this }.ShowDialog() == true;
         model.AskDraftFirst = count => new ConfirmWindow("Đang có báo cáo chưa lưu",
             $"Báo cáo đang sửa có {count} mục. Lưu hoặc huỷ các mục đó trước khi sửa báo cáo khác.",
@@ -86,8 +94,18 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Cột Thao tác hẹp lại khi chỉ còn nút Xem.</summary>
+    private void FitActions()
+    {
+        double width = _model.CanManage ? 160 : 80; // 80: đủ cho tiêu đề "Thao tác" khi chỉ còn nút Xem
+        // Đặt cả bề rộng tối thiểu: khi nới lại, bảng không được bóp cột này để chia chỗ cho cột khác
+        ActionsColumn.MinWidth = width;
+        ActionsColumn.Width = width;
+    }
+
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainViewModel.CanManage)) FitActions();
         // Thiếu ô bắt buộc: đưa con trỏ vào ô thiếu đầu tiên
         if (e.PropertyName is nameof(MainViewModel.ReportTitleMissing) or nameof(MainViewModel.DepartmentMissing) or nameof(MainViewModel.ProposerMissing))
         {
@@ -114,14 +132,36 @@ public partial class MainWindow : Window
     /// <summary>Báo cáo tải về được lưu lại: lưu đè bản cũ hay lưu thành báo cáo mới.</summary>
     private SaveChoice AskOverwrite(string title)
     {
-        var dialog = new ConfirmWindow("Báo cáo này đã có trên thư mục dùng chung",
-            $"\"{title}\" được tải về từ thư mục dùng chung. Lưu đè bản cũ, hay lưu thành một báo cáo mới?",
+        var dialog = new ConfirmWindow("Báo cáo này đã được gửi trước đó",
+            $"\"{title}\" được tải về để sửa. Lưu đè bản cũ, hay lưu thành một báo cáo mới?",
             "Lưu đè", "Huỷ", "Lưu thành báo cáo mới") { Owner = this };
         if (dialog.ShowDialog() != true) return SaveChoice.Cancel;
         return dialog.OtherChosen ? SaveChoice.New : SaveChoice.Overwrite;
     }
 
     private DragDropEffects _dropEffect;
+
+    // Còn đang kéo trên cửa sổ thì Windows báo liên tục; ngừng báo (kéo ra, Esc, thả chỗ không nhận) thì tắt khung xanh
+    private readonly System.Windows.Threading.DispatcherTimer _dragWatch = new() { Interval = TimeSpan.FromMilliseconds(300) };
+
+    private void WatchDrag()
+    {
+        _dragWatch.Stop();
+        _dragWatch.Start();
+    }
+
+    /// <summary>Hộp Phân công cho một báo cáo đã lưu; null là bấm Huỷ.</summary>
+    private (string, Models.OverallStatus)? AskAssign(SavedReportRow row)
+    {
+        var dialog = new AssignWindow(row, _model.AssigneeChoices, _model.AssigneeFromList) { Owner = this };
+        return dialog.ShowDialog() == true ? (dialog.Assignee, dialog.Status) : null;
+    }
+
+    /// <summary>Nút Phân công trên dòng.</summary>
+    private void AssignSaved(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is { } row) _ = _model.AssignSavedAsync(row);
+    }
 
     /// <summary>Nút Thêm từ file… ở Kho media.</summary>
     private void AddFromFiles(object sender, RoutedEventArgs e) => _ = _model.AddFromFilesAsync();
@@ -139,10 +179,12 @@ public partial class MainWindow : Window
         if (e.RoutedEvent != PreviewDragEnterEvent && DropOverlay.IsVisible)
         {
             e.Effects = _dropEffect;
+            WatchDrag();
             return;
         }
         var accepted = _model.IsImporting ? [] : Services.MediaImport.Collect(files, out _);
-        e.Effects = _dropEffect = accepted.Count > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+        // File không hỗ trợ vẫn cho thả, để báo cho người dùng biết vì sao không thêm được
+        e.Effects = _dropEffect = _model.IsImporting ? DragDropEffects.None : DragDropEffects.Copy;
         int videos = accepted.Count(Services.MediaImport.IsVideo), images = accepted.Count - videos;
         var kinds = string.Join(", ", new[] { images > 0 ? $"{images} ảnh" : "", videos > 0 ? $"{videos} video" : "" }.Where(s => s.Length > 0));
         DropTitle.Text = accepted.Count == 0 ? "Không có ảnh, video để thêm"
@@ -151,6 +193,7 @@ public partial class MainWindow : Window
             : accepted.Count == 0 ? "Chỉ nhận " + Services.MediaImport.Kinds
             : $"{kinds} · file gốc giữ nguyên" + (_model.IsQueue ? "" : " · sau khi thả sẽ mở tab Kho media");
         DropOverlay.Visibility = Visibility.Visible;
+        WatchDrag();
     }
 
     private void OnFileDragLeave(object sender, DragEventArgs e)
@@ -186,7 +229,7 @@ public partial class MainWindow : Window
     {
         if (RowOf(sender) is not { } row || _model.ViewSaved(row) is not { } view) return;
         ReportViewWindow? window = null;
-        window = new ReportViewWindow(view, edit => _ = _model.EditSavedAsync(edit), export => ExportSaved(export, window!)) { Owner = this };
+        window = new ReportViewWindow(view, _model.CanManage ? edit => _ = _model.EditSavedAsync(edit) : null, export => ExportSaved(export, window!)) { Owner = this };
         window.Show();
     }
 

@@ -62,17 +62,21 @@ public sealed class ShotListViewModel : ObservableObject
     public RelayCommand CopyImageCommand { get; }
 
     /// <summary>Hỏi nơi lưu với tên gợi ý; trả về đường dẫn đã chọn, null khi bấm Huỷ. Kiểm thử thay bằng thư mục tạm.</summary>
-    public Func<string, string?> AskSavePath { get; set; } = AskJpegPath;
+    public Func<string, string?> AskSavePath { get; set; } = AskImagePath;
 
-    private static string? AskJpegPath(string fileName)
+    /// <summary>Chất lượng xuất ảnh (Cài đặt): Nhỏ gọn là JPG, Giữ như file gốc là PNG.</summary>
+    public Func<Models.ExportQuality> Quality { get; set; } = () => Models.ExportQuality.Compact;
+
+    private static string? AskImagePath(string fileName)
     {
+        var png = Path.GetExtension(fileName).Equals(".png", StringComparison.OrdinalIgnoreCase);
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = "Xuất ảnh",
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
             FileName = fileName,
-            DefaultExt = ".jpg",
-            Filter = "Ảnh JPG (*.jpg)|*.jpg",
+            DefaultExt = png ? ".png" : ".jpg",
+            Filter = png ? "Ảnh PNG, giữ nguyên chất lượng (*.png)|*.png" : "Ảnh JPG, file nhẹ (*.jpg)|*.jpg",
             AddExtension = true,
             OverwritePrompt = true,
         };
@@ -340,7 +344,7 @@ public sealed class ShotListViewModel : ObservableObject
             {
                 try { ShotStore.Delete(joined); } catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { }
             }
-            Problem?.Invoke($"Không ghép được video: {ex.Message}");
+            Problem?.Invoke($"Không ghép được video: {Services.Problem.Reason(ex)}");
             return;
         }
         foreach (var shot in Items) shot.IsTicked = false;
@@ -387,15 +391,17 @@ public sealed class ShotListViewModel : ObservableObject
     private void SaveImage()
     {
         if (Flattened() is not { } image) return;
-        if (AskSavePath(ShotExport.FileName(Selected!.Name, Clock())) is not { } path) return;
+        var png = Quality() == Models.ExportQuality.Original;
+        if (AskSavePath(ShotExport.FileName(Selected!.Name, Clock(), png ? ".png" : ".jpg")) is not { } path) return;
         try
         {
-            ShotExport.SaveJpeg(image, path);
+            if (png) ShotExport.SavePng(image, path);
+            else ShotExport.SaveJpeg(image, path);
             Told?.Invoke($"Đã xuất ảnh: {Path.GetFileName(path)}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
-            Told?.Invoke($"Không xuất được ảnh: {ex.Message}");
+            Told?.Invoke($"Không xuất được ảnh: {Services.Problem.Reason(ex)}");
         }
     }
 
@@ -425,7 +431,7 @@ public sealed class ShotListViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Problem?.Invoke($"Không lưu được thứ tự ảnh: {ex.Message}");
+            Problem?.Invoke($"Không lưu được thứ tự ảnh: {Services.Problem.Reason(ex)}");
         }
     }
 
@@ -448,7 +454,7 @@ public sealed class ShotListViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Problem?.Invoke($"Không xoá được file ảnh {Path.GetFileName(shot.Path)}: {ex.Message}");
+            Problem?.Invoke($"Không xoá được file ảnh {Path.GetFileName(shot.Path)}: {Services.Problem.Reason(ex)}");
         }
     }
 

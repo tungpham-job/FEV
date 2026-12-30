@@ -22,7 +22,7 @@ public partial class MaskWindow : Window
     [
         (MaskMethod.EraseText, "Xoá chữ trong vùng", "Xoá thật khỏi nội dung, nền giữ nguyên. Chỉ khi số là chữ."),
         (MaskMethod.FillAround, "Tô theo nền xung quanh", "Lấy màu ở mép vùng, tô chuyển màu mượt."),
-        (MaskMethod.CopyNearby, "Lấy nền bên cạnh", "Chép mảng nền bên cạnh đè lên."),
+        (MaskMethod.CopyNearby, "Lấy nền bên cạnh", "Chép nền trong khung nét đứt đè lên; kéo khung để chọn chỗ."),
         (MaskMethod.Color, "Màu phẳng", "Một màu, chọn hoặc hút màu."),
     ];
 
@@ -34,7 +34,10 @@ public partial class MaskWindow : Window
         public Rect Area { get; set; }
         public Size Reference { get; set; }
         public MaskMethod Method { get; set; } = MaskMethod.FillAround;
-        public MaskSide Side { get; set; } = MaskSide.Left;
+        /// <summary>Khung lấy nền đặt sát phía này (đi theo cỡ vùng); null khi người dùng đã kéo tới chỗ khác.</summary>
+        public MaskSide? Side { get; set; } = MaskSide.Left;
+        /// <summary>Độ dời tới chỗ lấy nền trên trang kết quả, dùng khi <see cref="Side"/> là null.</summary>
+        public Vector Offset { get; set; }
         public string Color { get; set; } = PageMask.White;
         public MaskScope Scope { get; set; }
         /// <summary>Trang (từ 0) của phạm vi "Chỉ trang này".</summary>
@@ -46,10 +49,10 @@ public partial class MaskWindow : Window
         /// sau lần che trước, tính lại từ một trang mẫu sẽ làm lệch vùng của các trang khác.
         /// </summary>
         public Dictionary<int, PageMask> Kept { get; } = [];
-        public bool SideChanged { get; set; }
+        public bool SourceChanged { get; set; }
     }
 
-    private enum DragKind { New, Move, Size }
+    private enum DragKind { New, Move, Size, Source }
 
     private sealed class DragState(DragKind kind, Point start)
     {
@@ -78,6 +81,9 @@ public partial class MaskWindow : Window
     private Border? _warning;
     private TextBlock? _sizeText;
     private TextBlock? _rangeNote;
+    private TextBlock? _sourceText;
+    /// <summary>Đang kéo khung lấy nền và đã hít vào hàng / cột của vùng che.</summary>
+    private bool _snapRow, _snapColumn;
     private int _index;
     private int _nextGroup = 1;
     private int _checkRequest;
@@ -126,11 +132,13 @@ public partial class MaskWindow : Window
                 Area = MaskGeometry.ToFinal(_layouts[index], mask.Area),
                 Reference = _layouts[index].Final,
                 Method = mask.Method,
-                Side = MaskGeometry.MapSide(_layouts[index], mask.Side, toSource: false),
                 Color = mask.Color,
                 Page = index,
                 Range = PageNumbers.Format(group.Select(x => x.Index + 1)),
             };
+            var offset = MaskGeometry.MapOffset(_layouts[index], mask.Offset, toSource: false);
+            region.Offset = offset;
+            region.Side = SideOf(region.Area.Size, offset);
             foreach (var (i, m) in group) region.Kept[_pages[i].Id] = m;
             // Tài liệu có thể đã thêm / bớt trang từ lần che trước: phạm vi hiện ra phải đúng với các trang đang bị che
             region.Scope = mask.Scope == MaskScope.All && region.Kept.Count == full ? MaskScope.All
@@ -154,9 +162,31 @@ public partial class MaskWindow : Window
     {
         var layout = _layouts[index];
         region.Kept.TryGetValue(_pages[index].Id, out var kept);
-        var area = kept?.Area ?? MaskGeometry.ToSource(layout, MaskGeometry.Anchor(region.Area, region.Reference, layout.Final));
-        var side = kept is not null && !region.SideChanged ? kept.Side : MaskGeometry.MapSide(layout, region.Side, toSource: true);
-        return new PageMask(region.Group, area, region.Method, side, region.Color, region.Scope);
+        var final = MaskGeometry.Anchor(region.Area, region.Reference, layout.Final);
+        var area = kept?.Area ?? MaskGeometry.ToSource(layout, final);
+        var offset = kept is not null && !region.SourceChanged ? kept.Offset
+            : MaskGeometry.MapOffset(layout, OffsetOf(region, kept is null ? final.Size : MaskGeometry.ToFinal(layout, area).Size), toSource: true);
+        return new PageMask(region.Group, area, region.Method, offset, region.Color, region.Scope);
+    }
+
+    private static Vector OffsetOf(Region region, Size size) => region.Side is { } side ? PageMask.Beside(size, side) : region.Offset;
+
+    /// <summary>Phía mà độ dời này đúng là sát cạnh, không thì null.</summary>
+    private static MaskSide? SideOf(Size size, Vector offset) =>
+        Enum.GetValues<MaskSide>().Cast<MaskSide?>().FirstOrDefault(s => (PageMask.Beside(size, s!.Value) - offset).Length < 0.5);
+
+    /// <summary>Khung lấy nền trên trang kết quả của trang đang xem.</summary>
+    private Rect SourceArea(Region region, int index) => MaskGeometry.ToFinal(_layouts[index], MaskOn(region, index).Source);
+
+    /// <summary>Đặt khung lấy nền (cùng cỡ vùng che) theo góc trên-trái, giữ trong trang.</summary>
+    private void SetSource(Region region, Point corner)
+    {
+        var area = FinalArea(region, _index);
+        var x = Math.Clamp(corner.X, 0, Math.Max(0, Board.Width - area.Width));
+        var y = Math.Clamp(corner.Y, 0, Math.Max(0, Board.Height - area.Height));
+        region.Offset = new Point(x, y) - area.TopLeft;
+        region.Side = SideOf(area.Size, region.Offset);
+        region.SourceChanged = true;
     }
 
     private Rect FinalArea(Region region, int index) => MaskGeometry.ToFinal(_layouts[index], MaskOn(region, index).Area);
@@ -167,6 +197,8 @@ public partial class MaskWindow : Window
         region.Area = area;
         region.Reference = _layouts[_index].Final;
         region.Kept.Clear();
+        // Khung lấy nền đã kéo tự do đi theo vùng che, không để lọt ra ngoài trang
+        if (region.Side is null && Applies(region, _index)) SetSource(region, area.TopLeft + region.Offset);
     }
 
     private List<PageMask>? MasksOn(int index) =>
@@ -292,6 +324,29 @@ public partial class MaskWindow : Window
                 Put(new Rectangle { Width = 9 * unit, Height = 9 * unit, Fill = Brushes.White, Stroke = brush, StrokeThickness = 1.4 * unit }, corner.X - 4.5 * unit, corner.Y - 4.5 * unit);
         }
 
+        if (_current is { Method: MaskMethod.CopyNearby } current && Applies(current, _index))
+        {
+            var area = FinalArea(current, _index);
+            var from = SourceArea(current, _index);
+            var orange = new SolidColorBrush(Color.FromRgb(0xD9, 0x48, 0x0F));
+            Line Guide(double x1, double y1, double x2, double y2) =>
+                new() { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = orange, StrokeThickness = unit, StrokeDashArray = [3, 4] };
+            if (_snapRow) Put(Guide(0, area.Y + area.Height / 2, Board.Width, area.Y + area.Height / 2), 0, 0);
+            if (_snapColumn) Put(Guide(area.X + area.Width / 2, 0, area.X + area.Width / 2, Board.Height), 0, 0);
+            Put(new Rectangle { Width = from.Width, Height = from.Height, Stroke = orange, StrokeThickness = 2 * unit, StrokeDashArray = [4, 3] }, from.X, from.Y);
+            var tag = new Border
+            {
+                Background = orange,
+                CornerRadius = new CornerRadius(3 * unit),
+                Padding = new Thickness(5 * unit, unit, 5 * unit, unit),
+                Child = new TextBlock { Text = "Lấy nền", Foreground = Brushes.White, FontSize = 12 * unit, FontWeight = FontWeights.SemiBold },
+            };
+            // Nhãn nằm dưới khung, để không đè lên nhãn của vùng che khi hai khung ngang hàng
+            tag.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var below = from.Bottom + 3 * unit;
+            Put(tag, Math.Max(0, Math.Min(from.X, Board.Width - tag.DesiredSize.Width)), below + tag.DesiredSize.Height <= Board.Height ? below : from.Y - tag.DesiredSize.Height - 3 * unit);
+        }
+
         void Put(UIElement element, double x, double y)
         {
             Canvas.SetLeft(element, x);
@@ -320,6 +375,10 @@ public partial class MaskWindow : Window
         return null;
     }
 
+    /// <summary>Chuột nằm trên khung lấy nền đang hiện của vùng đang chọn.</summary>
+    private bool OnSource(Point p) => FramesBox.IsChecked == true && _current is { Method: MaskMethod.CopyNearby } region && Applies(region, _index)
+        && SourceArea(region, _index).Contains(p);
+
     private Region? RegionAt(Point p) => _regions.LastOrDefault(r => Applies(r, _index) && FinalArea(r, _index).Contains(p));
 
     private void OnBoardDown(object sender, MouseButtonEventArgs e)
@@ -334,7 +393,7 @@ public partial class MaskWindow : Window
         var p = At(e);
         if (_drag is not null) PointerMove(p);
         else
-            Board.Cursor = CornerAt(p) is { } c ? (c.West == c.North ? Cursors.SizeNWSE : Cursors.SizeNESW) : RegionAt(p) is not null ? Cursors.SizeAll : Cursors.Cross;
+            Board.Cursor = CornerAt(p) is { } c ? (c.West == c.North ? Cursors.SizeNWSE : Cursors.SizeNESW) : OnSource(p) || RegionAt(p) is not null ? Cursors.SizeAll : Cursors.Cross;
     }
 
     private void OnBoardUp(object sender, MouseButtonEventArgs e)
@@ -353,6 +412,11 @@ public partial class MaskWindow : Window
         if (CornerAt(p) is { } corner && _current is { } region)
         {
             _drag = new DragState(DragKind.Size, p) { Region = region, From = FinalArea(region, _index), West = corner.West, North = corner.North };
+            return;
+        }
+        if (OnSource(p))
+        {
+            _drag = new DragState(DragKind.Source, p) { Region = _current, From = SourceArea(_current!, _index) };
             return;
         }
         if (RegionAt(p) is { } hit)
@@ -394,6 +458,14 @@ public partial class MaskWindow : Window
             case DragKind.Move:
                 SetArea(drag.Region!, new Rect(Math.Clamp(from.X + dx, 0, Math.Max(0, W - from.Width)), Math.Clamp(from.Y + dy, 0, Math.Max(0, H - from.Height)), from.Width, from.Height));
                 break;
+            case DragKind.Source:
+                // Gần ngang hàng / thẳng cột với vùng che thì hít vào, để đường kẻ và hoạ tiết không bị lệch
+                var area = FinalArea(drag.Region!, _index);
+                double x = from.X + dx, y = from.Y + dy;
+                if (_snapRow = Math.Abs(y - area.Y) < 7 * Unit) y = area.Y;
+                if (_snapColumn = Math.Abs(x - area.X) < 7 * Unit) x = area.X;
+                SetSource(drag.Region!, new Point(x, y));
+                break;
             default:
                 double left = from.Left, top = from.Top, right = from.Right, bottom = from.Bottom;
                 if (drag.West) left = Math.Min(right - MinSize, left + dx);
@@ -404,6 +476,7 @@ public partial class MaskWindow : Window
                 break;
         }
         if (_sizeText is not null && drag.Region == _current) _sizeText.Text = SizeText(drag.Region!);
+        if (_sourceText is not null && drag.Region == _current) _sourceText.Text = SourceText(drag.Region!);
         RefreshPage();
     }
 
@@ -411,6 +484,9 @@ public partial class MaskWindow : Window
     {
         if (_drag is not { } drag) return;
         _drag = null;
+        _snapRow = _snapColumn = false;
+        // Bỏ chọn các nút đặt nhanh khi khung đã ở chỗ khác
+        if (drag.Kind == DragKind.Source) RefreshCards();
         if (drag.Kind == DragKind.New)
         {
             if (drag.Region is null) _current = null;
@@ -459,6 +535,17 @@ public partial class MaskWindow : Window
         return $"X {Mm(region.Area.X)} · Y {Mm(region.Area.Y)} · {Mm(region.Area.Width)} × {Mm(region.Area.Height)} mm";
     }
 
+    private string SourceText(Region region)
+    {
+        var offset = SourceArea(region, _index).TopLeft - FinalArea(region, _index).TopLeft;
+        var parts = new List<string>();
+        var x = Math.Round(offset.X / Papers.Mm);
+        var y = Math.Round(offset.Y / Papers.Mm);
+        if (x != 0) parts.Add($"{(x < 0 ? "trái" : "phải")} {Math.Abs(x)} mm");
+        if (y != 0) parts.Add($"{(y < 0 ? "trên" : "dưới")} {Math.Abs(y)} mm");
+        return $"Đang lấy nền: {(parts.Count > 0 ? string.Join(", ", parts) : "tại chỗ")} so với vùng che";
+    }
+
     private string ScopeText(Region region) => region.Scope switch
     {
         MaskScope.ThisPage => $"Chỉ trang {region.Page + 1}",
@@ -488,7 +575,7 @@ public partial class MaskWindow : Window
         Cards.Children.Clear();
         _icons.Clear();
         _warning = null;
-        _sizeText = _rangeNote = null;
+        _sizeText = _rangeNote = _sourceText = null;
         if (_regions.Count == 0)
         {
             var empty = Text("Chưa có vùng che.\nKéo chuột trên trang bên trái để thêm vùng.", 13);
@@ -583,16 +670,20 @@ public partial class MaskWindow : Window
         var row = new WrapPanel { Margin = new Thickness(20, 2, 0, 4) };
         if (region.Method == MaskMethod.CopyNearby)
         {
-            var label = Text("Lấy từ:");
+            var label = Text("Đặt nhanh:");
             label.Margin = new Thickness(0, 0, 6, 0);
             row.Children.Add(label);
             foreach (var (side, name) in new[] { (MaskSide.Left, "← Trái"), (MaskSide.Right, "Phải →"), (MaskSide.Up, "↑ Trên"), (MaskSide.Down, "↓ Dưới") })
                 row.Children.Add(ChipRadio(name, "MaskSide", region.Side == side, () =>
                 {
                     region.Side = side;
-                    region.SideChanged = true;
+                    region.SourceChanged = true;
                     Changed(region);
                 }));
+            _sourceText = Text(SourceText(region));
+            _sourceText.Margin = new Thickness(0, 4, 0, 0);
+            _sourceText.Width = 330;
+            row.Children.Add(_sourceText);
             return row;
         }
         if (region.Method != MaskMethod.Color) return null;
@@ -691,11 +782,14 @@ public partial class MaskWindow : Window
         if (region.Method == MaskMethod.EraseText)
             return _texts.TryGetValue(CheckKey(index, mask.Area), out var text) && text <= 0 ? "không xoá được" : "";
         if (region.Method != MaskMethod.CopyNearby) return "";
-        var near = PageMask.Nearby(mask.Area, mask.Side);
         var page = new Rect(_pages[index].State.SourceSize);
         page.Inflate(0.5, 0.5);
-        return page.Contains(near) ? "" : "mảng nền ra ngoài trang";
+        if (!page.Contains(mask.Source)) return OutsidePage;
+        var shared = Rect.Intersect(mask.Source, mask.Area);
+        return !shared.IsEmpty && shared.Width > 0.5 && shared.Height > 0.5 ? "khung lấy nền đè lên vùng" : "";
     }
+
+    private const string OutsidePage = "mảng nền ra ngoài trang";
 
     private bool OnComment(Region region, int index) => _comments.TryGetValue(CheckKey(index, MaskOn(region, index).Area), out var on) && on;
 
@@ -742,10 +836,16 @@ public partial class MaskWindow : Window
         var pages = PagesOf(region);
         var lines = new List<string>();
         var bad = pages.Where(i => Problem(region, i).Length > 0).Select(i => i + 1).ToList();
-        if (bad.Count > 0)
-            lines.Add(region.Method == MaskMethod.EraseText
-                ? $"Trang {PageNumbers.Format(bad)}: không xoá được, vì vùng không có chữ hoặc số nằm trong ảnh. Chọn “Tô theo nền xung quanh”, hoặc tách các trang đó ra một vùng riêng."
-                : $"Trang {PageNumbers.Format(bad)}: mảng nền lấy về nằm ngoài trang, sẽ tô theo nền xung quanh. Nên chọn phía khác.");
+        if (bad.Count > 0 && region.Method == MaskMethod.EraseText)
+            lines.Add($"Trang {PageNumbers.Format(bad)}: không xoá được, vì vùng không có chữ hoặc số nằm trong ảnh. Chọn “Tô theo nền xung quanh”, hoặc tách các trang đó ra một vùng riêng.");
+        else if (bad.Count > 0)
+        {
+            var outside = bad.Where(n => Problem(region, n - 1) == OutsidePage).ToList();
+            if (outside.Count > 0)
+                lines.Add($"Trang {PageNumbers.Format(outside)}: mảng nền lấy về nằm ngoài trang, sẽ tô theo nền xung quanh. Hãy kéo khung lấy nền vào trong trang.");
+            if (bad.Except(outside).ToList() is { Count: > 0 } over)
+                lines.Add($"Trang {PageNumbers.Format(over)}: khung lấy nền đè lên vùng che, nội dung cũ có thể bị chép lại. Hãy kéo khung ra chỗ nền trống.");
+        }
         if (CommentPages(region) is { Count: > 0 } comments)
             lines.Add($"Trang {PageNumbers.Format(comments)}: vùng đè lên comment. Che không áp dụng được cho comment, nên chưa thể Áp dụng. Hãy dời, thu nhỏ hoặc xoá vùng" + (pages.Count > 1 ? ", hoặc bỏ các trang này khỏi vùng." : "."));
         return string.Join("\n", lines);

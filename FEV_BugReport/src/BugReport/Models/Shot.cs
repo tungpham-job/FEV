@@ -48,7 +48,18 @@ public sealed class Shot : ObservableObject
     /// <summary>True khi có file phần sửa mà không đọc được: vùng che có thể đã mất, phải báo người dùng.</summary>
     public bool EditUnreadable { get; private set; }
 
-    public ShotState State { get => _state; private set => Set(ref _state, value); }
+    public ShotState State
+    {
+        get => _state;
+        private set
+        {
+            var turned = value.Rotation != _state.Rotation;
+            if (!Set(ref _state, value) || !turned) return;
+            // Xoay ảnh: ảnh nhỏ phải đọc lại theo chiều mới
+            _thumbnail = null;
+            Raise(nameof(Thumbnail));
+        }
+    }
 
     public string Title
     {
@@ -181,10 +192,14 @@ public sealed class Shot : ObservableObject
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
             if (width > 0 && width < fullWidth) image.DecodePixelWidth = width;
+            // Ảnh đã xoay (nút Xoay): trả ra ảnh đúng chiều, cỡ theo chiều mới; file gốc không đổi
+            var turn = Turn.Normalize(IsVideo ? 0 : _state.Rotation);
+            image.Rotation = turn switch { 90 => Rotation.Rotate90, 180 => Rotation.Rotate180, 270 => Rotation.Rotate270, _ => Rotation.Rotate0 };
             image.StreamSource = stream;
             image.EndInit();
             image.Freeze();
-            return new ShotImage(image, fullWidth, fullHeight);
+            var (shownWidth, shownHeight) = Turn.Size(fullWidth, fullHeight, turn);
+            return new ShotImage(image, shownWidth, shownHeight);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException)
         {

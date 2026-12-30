@@ -14,12 +14,7 @@
         <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0"
                    Text="Kho media và báo cáo đang sửa nằm ở đây. Đổi nơi lưu không chuyển dữ liệu cũ sang nơi mới. Ứng dụng không tự tải dữ liệu lên Internet."/>
 
-        <Label Content="Thư mục dùng chung:" Target="{Binding ElementName=SharedBox}" Style="{StaticResource FieldLabel}"/>
-        <DockPanel>
-            <TextBlock x:Name="SharedState" DockPanel.Dock="Right" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="10,0,0,0"/>
-            <TextBox x:Name="SharedBox" IsReadOnly="True" Background="{StaticResource Page}"/>
-        </DockPanel>
-        <TextBlock x:Name="SharedNote" Style="{StaticResource Note}" Margin="0,4,0,0"/>
+        
 
         <Grid>
             <Grid.ColumnDefinitions>
@@ -70,6 +65,12 @@
         </Grid>
         <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0"
                    Text="Click trái vòng đỏ, click phải vòng xanh. Không đổi video đã quay, không ảnh hưởng ảnh chụp."/>
+
+        <!-- Chất lượng ảnh, video xuất ra: xuất ảnh, lưu video đã sửa, đổi video sang MP4, quay video -->
+        <Label Content="Chất lượng ảnh, video xuất ra" Target="{Binding ElementName=QualityBox}" FontWeight="Bold" Padding="0" Margin="0,16,0,4"/>
+        <ComboBox x:Name="QualityBox" AutomationProperties.Name="Chất lượng ảnh, video xuất ra"/>
+        <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0" TextWrapping="Wrap"
+                   Text="Nhỏ gọn: xuất ảnh JPG, video 15 khung/giây. Giữ như file gốc: xuất ảnh PNG, video giữ số khung hình như gốc, quay 30 khung/giây không thu nhỏ; file lớn hơn. Video luôn bỏ tiếng."/>
 
         <TextBlock x:Name="ErrorText" Foreground="{StaticResource Danger}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed"/>
 

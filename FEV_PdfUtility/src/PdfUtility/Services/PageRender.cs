@@ -85,7 +85,7 @@ public sealed class PageRender(PdfSource source)
         var count = await AskAsync(state, -1, d => PdfExport.CountTextAt(d, state.SourceIndex, state.SourceSize, area));
         if (count <= 0) return count;
         var seen = Rect.Intersect(area, new Rect(state.SourceSize));
-        if (seen.IsEmpty || await ErasedAsync(state, [new PageMask(0, area, MaskMethod.EraseText, MaskSide.Left, PageMask.White, MaskScope.ThisPage)]) is not { } erased) return -1;
+        if (seen.IsEmpty || await ErasedAsync(state, [new PageMask(0, area, MaskMethod.EraseText, default, PageMask.White, MaskScope.ThisPage)]) is not { } erased) return -1;
         const double scale = 2;
         var before = await source.RenderAreaAsync(state.SourcePath!, state.SourceIndex, seen, scale);
         var after = await PdfSource.RenderBytesAsync(erased, seen, scale);

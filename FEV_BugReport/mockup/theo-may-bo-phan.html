@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mockup – Thiết lập theo tên máy (FEV_NameList.csv)</title>
+<style>
+  :root { --ink:#20242b; --muted:#6b7280; --line:#d9dde3; --accent:#1f4e8c; }
+  body { font-family:"Segoe UI","Yu Gothic UI",sans-serif; background:#e9ecf0; color:var(--ink); margin:0; padding:24px 32px 60px; font-size:14px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:18px; margin:34px 0 8px; }
+  h3 { font-size:14.5px; margin:14px 0 6px; }
+  p { max-width:1200px; line-height:1.55; margin:0 0 8px; }
+  .sub { color:var(--muted); }
+  .warn { background:#fdecea; border:1px solid #e8a39d; border-radius:8px; padding:10px 14px; max-width:1212px; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px 14px; width:1240px; }
+  .fields { display:grid; grid-template-columns:1.6fr 1fr .8fr .8fr 1.1fr 1.1fr auto; gap:10px; align-items:end; }
+  .lbl { font-size:13px; font-weight:600; margin-bottom:4px; display:block; }
+  .lbl i { color:#b3261e; font-style:normal; }
+  .box { border:1px solid var(--line); border-radius:6px; padding:7px 10px; background:#fff; font-size:13.5px; display:flex; justify-content:space-between; align-items:center; white-space:nowrap; overflow:hidden; min-height:19px; }
+  .box.dd:after { content:"▾"; color:#888; margin-left:6px; }
+  .box.off { background:#edeff2; color:#646c77; }
+  .new { outline:3px solid #f5b400; outline-offset:2px; border-radius:6px; }
+  .btn { display:inline-flex; gap:6px; align-items:center; border:1px solid var(--line); border-radius:6px; padding:6px 12px; background:#fff; font-weight:600; font-size:13px; white-space:nowrap; }
+  .btn.pri { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.ic { width:30px; justify-content:center; padding:4px 0; } .btn.red { color:#b3261e; }
+  .menu { border:1px solid #9ca3af; border-radius:4px; background:#fff; box-shadow:0 3px 8px rgba(0,0,0,.15); font-size:13px; margin-top:2px; }
+  .menu div { padding:4px 10px; min-height:18px; } .menu div.on { background:#cce8ff; }
+  table { border-collapse:collapse; font-size:13px; background:#fff; }
+  th, td { border:1px solid #d1d5db; padding:6px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f3f6; }
+  .tag { display:inline-block; border-radius:10px; padding:1px 10px; font-size:12.5px; font-weight:700; }
+  .kh { background:#e3edfa; color:#1f4e8c; } .tk { background:#dff3e4; color:#1b6b42; }
+  .row { display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start; }
+  .note { color:var(--muted); font-size:12.5px; margin-top:6px; line-height:1.45; }
+</style>
+</head>
+<body>
+<h1>Thiết lập theo tên máy từ FEV_NameList.csv</h1>
+<p class="sub">Tô viền vàng là phần thay đổi. Tên người trong mockup đã gõ lại đủ dấu để minh hoạ. Không thêm phím tắt.</p>
+
+<div class="panel" style="width:1212px">
+  <b>Danh sách người dùng:</b> <code>E:\EIGI\ベトナム設計センター\FEV_NameList.csv</code> (CSV UTF-8, cột NAME, PC, DEP). Đã đọc thử: 17 người, chữ Việt và Nhật đúng.<br>
+  <span style="color:#b3261e">Cần sửa 1 tên:</span> dòng F00303 đang thừa một dấu ngã: <b>Nguyễ̃n Đức Hoàng</b> → <b>Nguyễn Đức Hoàng</b>. Tool hiện đúng như trong file, không tự sửa.
+  <div class="note">Đường dẫn này chỉ ghi trong mockup, không hiện ở bất kỳ nhãn hay thông báo nào của ứng dụng.</div>
+</div>
+
+<h2>1. Cách tool nhận ra người dùng</h2>
+<p>Lúc mở, tool lấy tên máy (ví dụ <b>F00328</b>), tìm trong cột <b>PC</b> (không phân biệt hoa thường), lấy <b>NAME</b> và <b>DEP</b>.</p>
+<table>
+  <tr><th>Tên máy</th><th>NAME</th><th>DEP</th></tr>
+  <tr><td>F00328</td><td>Phạm Thanh Tùng</td><td><span class="tag kh">開発</span></td></tr>
+  <tr><td>F00327</td><td>Ngô Minh Anh</td><td><span class="tag tk">設計</span></td></tr>
+</table>
+
+<h2>2. Báo cáo đang sửa, máy <span class="tag kh">開発</span></h2>
+<div class="panel">
+  <div class="fields">
+    <div><span class="lbl">Tiêu đề báo cáo <i>*</i></span><div class="box">&nbsp;</div></div>
+    <div><span class="lbl">Tên công cụ</span><div class="box dd">123</div></div>
+    <div><span class="lbl">Mã công cụ</span><div class="box">&nbsp;</div></div>
+    <div class="new"><span class="lbl">Bộ phận <i>*</i></span><div class="box dd">開発</div></div>
+    <div class="new"><span class="lbl">Người đề xuất <i>*</i></span><div class="box dd">Phạm Thanh Tùng</div></div>
+    <div class="new"><span class="lbl">Người phụ trách</span><div class="box dd">&nbsp;</div></div>
+    <div class="new"><span class="btn pri">⤒ Gửi báo cáo</span></div>
+  </div>
+</div>
+<div class="row">
+  <div style="width:230px"><h3>Bộ phận (chọn)</h3><div class="menu"><div>設計</div><div class="on">開発</div></div></div>
+  <div style="width:280px"><h3>Người đề xuất (chọn)</h3><div class="menu"><div>Đoàn Ngọc Sỹ</div><div>Nguyễn Đức Hoàng</div><div>Nguyễn Hoàng Thiên</div><div class="on">Phạm Thanh Tùng</div></div><div class="note">Liệt kê người của Bộ phận đang chọn. Đổi Bộ phận thì ô này để trống để chọn lại.</div></div>
+  <div style="width:280px"><h3>Người phụ trách (chỉ người 開発)</h3><div class="menu"><div class="on">&nbsp;</div><div>Đoàn Ngọc Sỹ</div><div>Nguyễn Đức Hoàng</div><div>Nguyễn Hoàng Thiên</div><div>Phạm Thanh Tùng</div></div><div class="note">Dòng đầu trống (chưa phân công). Báo cáo mới mặc định trống.</div></div>
+</div>
+
+<h2>3. Báo cáo đang sửa, máy <span class="tag tk">設計</span></h2>
+<div class="panel">
+  <div class="fields">
+    <div><span class="lbl">Tiêu đề báo cáo <i>*</i></span><div class="box">&nbsp;</div></div>
+    <div><span class="lbl">Tên công cụ</span><div class="box dd">123</div></div>
+    <div><span class="lbl">Mã công cụ</span><div class="box">&nbsp;</div></div>
+    <div class="new"><span class="lbl">Bộ phận <i>*</i></span><div class="box dd off">設計</div></div>
+    <div class="new"><span class="lbl">Người đề xuất <i>*</i></span><div class="box dd off">Ngô Minh Anh</div></div>
+    <div><span class="lbl">Người phụ trách</span><div class="box dd">&nbsp;</div></div>
+    <div class="new"><span class="btn pri">⤒ Gửi báo cáo</span></div>
+  </div>
+  <div style="display:flex;gap:10px;margin-top:14px;align-items:end">
+    <div style="flex:1"><span class="lbl">Nội dung báo cáo <i>*</i></span><div class="box">…</div></div>
+    <div class="new" style="width:140px"><span class="lbl">Trạng thái</span><div class="box dd off">○ Mới</div></div>
+    <div style="width:150px"><span class="lbl">Mức độ</span><div class="box dd">Trung bình</div></div>
+  </div>
+  <div class="note">Ô xám không đổi được. Người phụ trách vẫn chọn được (dòng trống hoặc người 開発).</div>
+</div>
+
+<h2>4. Danh sách báo cáo đã lưu</h2>
+<h3>Máy <span class="tag kh">開発</span></h3>
+<div class="panel">
+  <div style="display:flex;gap:8px;margin-bottom:8px"><span class="box" style="width:200px">🔍 Tìm</span><span class="box dd">Mọi ưu tiên</span><span class="box dd">Mọi trạng thái</span><span class="box dd">Mọi người phụ trách</span><span class="btn">⟳ Làm mới</span><span style="flex:1"></span><span class="btn">Xem Log</span></div>
+  <table style="width:100%"><tr><th>Tiêu đề báo cáo</th><th>Bộ phận</th><th>Người đề xuất</th><th>Người phụ trách</th><th>Trạng thái chung</th><th>Thao tác</th></tr>
+    <tr><td><b>Màn hình đơn hàng</b></td><td>設計</td><td>Ngô Minh Anh</td><td>Phạm Thanh Tùng</td><td>Đang xử lý</td><td><span class="btn ic">👁</span> <span class="btn ic">👤</span> <span class="btn ic">✎</span> <span class="btn ic red">🗑</span></td></tr></table>
+</div>
+<h3>Máy <span class="tag tk">設計</span></h3>
+<div class="panel">
+  <div style="display:flex;gap:8px;margin-bottom:8px"><span class="box" style="width:200px">🔍 Tìm</span><span class="box dd">Mọi ưu tiên</span><span class="box dd">Mọi trạng thái</span><span class="box dd">Mọi người phụ trách</span><span class="btn">⟳ Làm mới</span></div>
+  <table style="width:100%"><tr><th>Tiêu đề báo cáo</th><th>Bộ phận</th><th>Người đề xuất</th><th>Người phụ trách</th><th>Trạng thái chung</th><th class="new">Thao tác</th></tr>
+    <tr><td><b>Màn hình đơn hàng</b></td><td>設計</td><td>Ngô Minh Anh</td><td>Phạm Thanh Tùng</td><td>Đang xử lý</td><td><span class="btn ic">👁</span></td></tr></table>
+  <div class="note">Không có Phân công, Sửa, Xoá, Xem Log. Cột Thao tác hẹp lại còn một nút.</div>
+</div>
+
+<h2>5. Trường hợp đặc biệt (đề xuất)</h2>
+<table>
+  <tr><th>Tình huống</th><th>Tool làm gì</th></tr>
+  <tr><td>Tên máy không có trong danh sách</td><td>Không có Phân công, Sửa, Xoá, Xem Log. Bộ phận chọn được, Người đề xuất gõ tay để vẫn gửi được báo cáo. Thanh dưới cùng ghi: "Máy F00999 chưa được đăng ký".</td></tr>
+  <tr><td>Không đọc được danh sách (mất mạng, file đang mở)</td><td>Như dòng trên, thanh dưới cùng ghi "Chưa lấy được thông tin người dùng". Bấm Làm mới hoặc mở lại tool để đọc lại.</td></tr>
+  <tr><td>Mở báo cáo cũ để Sửa (chỉ máy 開発)</td><td>Giữ Bộ phận, Người đề xuất của báo cáo đó, kể cả giá trị cũ 配, 制分.</td></tr>
+  <tr><td>Sửa danh sách khi tool đang mở</td><td>Đọc lại khi mở tool hoặc bắt đầu báo cáo mới.</td></tr>
+</table>
+<p class="note">Phân quyền này chỉ ẩn nút trong tool. Ai vào được thư mục lưu báo cáo vẫn sửa, xoá file trực tiếp được; ai sửa được FEV_NameList.csv thì đổi được bộ phận của máy.</p>
+
+<h2>6. Lỗi kéo thả: khung xanh không tắt</h2>
+<p><b>Nguyên nhân (theo code):</b> khung chỉ tắt khi thả file được nhận, hoặc khi Windows báo chuột đã ra ngoài cửa sổ. Kéo ra nhanh, bấm Esc, hoặc thả file không hỗ trợ thì không có tín hiệu đó, khung nằm lại và trông như bị treo.</p>
+<table>
+  <tr><th>Tình huống</th><th>Sau khi sửa</th></tr>
+  <tr><td>Kéo vào rồi kéo ra ngoài, hoặc bấm Esc</td><td>Khung tự tắt sau khoảng 0,3 giây</td></tr>
+  <tr><td>Thả file không hỗ trợ</td><td>Khung tắt, hiện thông báo ở góc trái dưới:<br><span style="display:inline-block;background:#20242b;color:#fff;border-radius:8px;padding:8px 14px;margin-top:4px">Không thêm được: file này không phải ảnh, video được hỗ trợ</span></td></tr>
+  <tr><td>Thả file hỗ trợ</td><td>Như hiện nay</td></tr>
+</table>
+<p class="note">Cách làm: còn đang kéo trên cửa sổ thì Windows báo liên tục; ngừng báo là tool tắt khung. Không cần dựa vào vị trí chuột.</p>
+
+<h2>7. Mục mới mặc định Mức độ "Nhẹ"</h2>
+<div class="panel" style="width:420px;display:flex;gap:10px">
+  <div style="width:180px"><span class="lbl">Trạng thái</span><div class="box dd">○ Mới</div></div>
+  <div class="new" style="width:180px"><span class="lbl">Mức độ</span><div class="box dd">▂ Nhẹ</div></div>
+</div>
+<p class="note">Áp dụng cho mọi mục tạo mới (từ Kho media, chụp, quay). Mục đã có giữ nguyên. Ưu tiên tính theo Mức độ nên báo cáo mới sẽ ít điểm hơn nếu không đổi.</p>
+
+<h2>8. Nhật ký ghi họ tên</h2>
+<table>
+  <tr><th>Thời gian</th><th>Máy</th><th class="new">Người dùng</th><th>Thao tác</th><th>Tiêu đề</th></tr>
+  <tr><td>30/12/2026 09:12</td><td>F00328</td><td>Phạm Thanh Tùng</td><td>Phân công</td><td>Màn hình đơn hàng</td></tr>
+  <tr><td>29/12/2026 20:47</td><td>F00327</td><td>Ngô Minh Anh</td><td>Lưu mới</td><td>1111</td></tr>
+  <tr><td>29/12/2026 15:00</td><td>F00999</td><td>F00999</td><td>Lưu mới</td><td>Máy chưa đăng ký: ghi tên máy</td></tr>
+</table>
+<p class="note">Dòng cũ đang ghi tên đăng nhập Windows: cửa sổ Nhật ký tra theo cột Máy để hiện họ tên, không sửa file nhật ký. Những chỗ khác đang lưu tên đăng nhập (người gửi, người đổi phân công) cũng ghi họ tên.</p>
+
+<h2>9. Không nhắc đến file, thư mục thiết lập trên giao diện</h2>
+<table>
+  <tr><th>Hiện nay</th><th>Sửa thành</th></tr>
+  <tr><td>… lên thư mục dùng chung</td><td>Đang gửi báo cáo… · Đã gửi "…": 1 mục</td></tr>
+  <tr><td>Đã xoá "…", chuyển vào thư mục Delete</td><td>Đã xoá "…" (có nút Hoàn tác)</td></tr>
+  <tr><td>Chưa có báo cáo nào trên thư mục dùng chung</td><td>Chưa có báo cáo nào</td></tr>
+  <tr><td>Báo cáo này đã có trên thư mục dùng chung</td><td>Báo cáo này đã được gửi trước đó</td></tr>
+  <tr><td>Nhật ký: "Thư mục: E:\…\Reports\…"</td><td>Bỏ dòng đường dẫn</td></tr>
+  <tr><td>Nút "Mở thư mục Log"</td><td>Nút "Mở thư mục nhật ký"</td></tr>
+  <tr><td>Lỗi của Windows kèm đường dẫn</td><td>Không gửi được. Kiểm tra mạng rồi thử lại; báo cáo vẫn còn trên máy</td></tr>
+</table>
+<p class="note">Áp dụng tương tự cho mọi nhãn, gợi ý rê chuột và thông báo khác có nhắc thư mục. Nơi lưu trên máy do bạn tự chọn trong Cài đặt vẫn hiện như cũ.</p>
+</body>
+</html>

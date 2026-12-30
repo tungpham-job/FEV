@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -221,7 +221,7 @@ internal static partial class Program
         CropTo(model.ReportShots.Editor, 30, 20, 130, 80);
         model.CopyCommand.Execute(null);
         var text = (string)got!.GetData(DataFormats.UnicodeText)!;
-        foreach (var part in new[] { "[BUG-001] Sai <tổng> & 合計", "Mức độ: Trung bình", "Trạng thái: Mới", "1. Mở\r\n2. Bấm", "Môi trường: Windows" })
+        foreach (var part in new[] { "[BUG-001] Sai <tổng> & 合計", "Mức độ: Nhẹ", "Trạng thái: Mới", "1. Mở\r\n2. Bấm", "Môi trường: Windows" })
             True(text.Contains(part), $"thiếu \"{part}\"");
         var html = (string)got.GetData(DataFormats.Html)!;
         True(html.Contains("&lt;t") && html.Contains("1. M") && html.Contains("<br>2. B"), "HTML phải mã hoá ký tự và xuống dòng");
@@ -637,9 +637,11 @@ internal static partial class Program
 
     private static void ReportInfoRemembered()
     {
+        // Máy 開発: giữ Bộ phận, Người đề xuất đã chọn khi mở lại
+        MakeNameList("開発");
         var model = Open();
         var report = model.Report;
-        Equal(("", "", ""), (report.Title, report.Department, report.Proposer));
+        Equal(("", "開発", "Phạm Dũng"), (report.Title, report.Department, report.Proposer));
         report.Title = "Màn hình đơn hàng";
         report.ToolName = "FEV Order";
         report.ToolCode = "FO";

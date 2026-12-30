@@ -34,7 +34,7 @@ public partial class ExportWindow : Window
         }
         catch (Win32Exception ex)
         {
-            MessageBox.Show(this, $"Không mở được file: {ex.Message}\n\n{_model.FilePath}", "Bug Report", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, $"Không mở được file: {Services.Problem.Reason(ex)}\n\n{_model.FilePath}", "Bug Report", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }

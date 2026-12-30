@@ -20,7 +20,108 @@ internal static partial class Program
         ("Nhật ký: Lưu thành báo cáo mới, Xoá, Hoàn tác xoá (cả khi lỗi) có Chi tiết", LogOtherDetail),
         ("Cửa sổ Nhật ký: gộp mọi máy, đọc file bản cũ 8 cột, lọc thao tác, máy, dòng lỗi, tìm; chỉ đọc", LogWindowModel),
         ("Nhật ký: Mở thư mục lưu báo cáo tìm đúng chỗ báo cáo đang nằm (Reports, Delete), không có thì nút mờ", LogReportFolder),
+        ("Người phụ trách, Trạng thái chung: hộp Phân công ghi status.json và một dòng nhật ký; ô Người phụ trách ở Báo cáo đang sửa; lọc; lỗi thì trả lại", SavedTracking),
     ];
+
+    private static void SavedTracking()
+    {
+        var day = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.FromHours(7));
+        MakeSaved("R1", "Đơn hàng", day, (ReportKind.Bug, Severity.Medium, BugStatus.New, "a"));
+        MakeSaved("R2", "Tìm kiếm", day.AddDays(1), (ReportKind.Suggestion, Severity.Minor, BugStatus.New, "b"));
+        var model = Open();
+        model.ShowSavedCommand.Execute(null);
+        SavedReportRow Row(MainViewModel m, string id) => m.SavedRows.Single(r => r.Id == id);
+        var r1 = Row(model, "R1");
+        Equal(("(chưa phân công)", "Chưa xử lý"), (r1.AssigneeText, r1.StatusText));
+        True(model.AssigneeChoices.SequenceEqual(["(chưa phân công)", "Trần Bình"]), string.Join(",", model.AssigneeChoices));
+
+        // Hộp Phân công: Huỷ hoặc không đổi gì thì không ghi gì
+        var logCount = ReadLog().Count;
+        model.AskAssign = _ => null;
+        model.AssignSavedAsync(r1).GetAwaiter().GetResult();
+        model.AskAssign = _ => ("(chưa phân công)", OverallStatus.NotStarted);
+        model.AssignSavedAsync(r1).GetAwaiter().GetResult();
+        True(ReadLog().Count == logCount && !File.Exists(Path.Combine(SharedRoot, "Reports", "R1", "status.json")), "Huỷ, không đổi: không ghi");
+
+        // Xác nhận: một dòng nhật ký Phân công, chỉ ghi phần đã đổi
+        model.AskAssign = _ => (" Phạm Dũng ", OverallStatus.InProgress);
+        model.AssignSavedAsync(r1).GetAwaiter().GetResult();
+        Equal(("Phạm Dũng", "Đang xử lý"), (r1.AssigneeText, r1.StatusText));
+        Equal("Đã phân công \"Đơn hàng\": Phạm Dũng, Đang xử lý", model.Notice);
+        var saved = JsonFile.Read<ReportTracking>(Path.Combine(SharedRoot, "Reports", "R1", "status.json"));
+        True(saved.Assignee == "Phạm Dũng" && saved.Status == OverallStatus.InProgress && saved.ChangedBy == Environment.MachineName, $"{saved}");
+        var log = ReadLog();
+        Equal(logCount + 1, log.Count);
+        Equal(("Phân công", "Người phụ trách: (chưa phân công) → Phạm Dũng; Trạng thái: Chưa xử lý → Đang xử lý"), (log[^1].Action, log[^1].Detail));
+        model.AskAssign = _ => ("Phạm Dũng", OverallStatus.Waiting);
+        model.AssignSavedAsync(r1).GetAwaiter().GetResult();
+        Equal("Trạng thái: Đang xử lý → Chờ xác nhận", ReadLog()[^1].Detail);
+        model.AskAssign = _ => ("Phạm Dũng", OverallStatus.InProgress);
+        model.AssignSavedAsync(r1).GetAwaiter().GetResult();
+        True(model.AssigneeFilters.SequenceEqual(["Mọi người phụ trách", "(chưa phân công)", "Phạm Dũng"]), string.Join(",", model.AssigneeFilters));
+        True(model.AssigneeChoices.Contains("Phạm Dũng") && model.AssigneeChoices.Contains("Trần Bình"), "gợi ý gồm người đã phân công và người đề xuất");
+
+        // Lọc
+        model.StatusFilter = "Đang xử lý";
+        Equal("R1", string.Join(",", model.SavedView.Cast<SavedReportRow>().Select(r => r.Id)));
+        model.StatusFilter = MainViewModel.AllStatuses;
+        model.AssigneeFilter = "(chưa phân công)";
+        Equal("R2", string.Join(",", model.SavedView.Cast<SavedReportRow>().Select(r => r.Id)));
+        model.AssigneeFilter = MainViewModel.AllAssignees;
+        model.SavedSearch = "phạm dũng";
+        Equal("R1", string.Join(",", model.SavedView.Cast<SavedReportRow>().Select(r => r.Id)));
+        model.SavedSearch = "";
+
+        // Máy khác đọc lại thấy giá trị mới; Lưu đè giữ nguyên, Lưu thành báo cáo mới thì mặc định
+        var other = Open();
+        other.ShowSavedCommand.Execute(null);
+        Equal(("Phạm Dũng", OverallStatus.InProgress), (Row(other, "R1").Assignee, Row(other, "R1").Status));
+        // Sửa: ô Người phụ trách điền sẵn; Lưu đè không đổi ô thì giữ nguyên cả hai
+        other.EditSavedAsync(Row(other, "R1")).GetAwaiter().GetResult();
+        Equal("Phạm Dũng", other.Report.Assignee);
+        other.Bugs[0].Title = "a sửa";
+        other.AskOverwrite = _ => SaveChoice.Overwrite;
+        other.SaveCommand.Execute(null);
+        Equal(("Phạm Dũng", OverallStatus.InProgress), (Row(other, "R1").Assignee, Row(other, "R1").Status));
+        True(!ReadLog()[^1].Detail.Contains("Người phụ trách"), ReadLog()[^1].Detail);
+        // Lưu đè đổi ô: Người phụ trách theo ô, Trạng thái giữ nguyên, nhật ký ghi đã đổi
+        other.EditSavedAsync(Row(other, "R1")).GetAwaiter().GetResult();
+        other.Report.Assignee = "Lê Hoa";
+        other.SaveCommand.Execute(null);
+        Equal(("Lê Hoa", OverallStatus.InProgress), (Row(other, "R1").Assignee, Row(other, "R1").Status));
+        True(ReadLog()[^1].Detail.Contains("Người phụ trách: \"Phạm Dũng\" → \"Lê Hoa\""), ReadLog()[^1].Detail);
+        // Lưu thành báo cáo mới: Người phụ trách theo ô, Trạng thái về Chưa xử lý
+        other.EditSavedAsync(Row(other, "R1")).GetAwaiter().GetResult();
+        other.AskOverwrite = _ => SaveChoice.New;
+        other.SaveCommand.Execute(null);
+        var copy = other.SavedRows.Single(r => r.Id != "R1" && r.Id != "R2");
+        Equal(("Lê Hoa", OverallStatus.NotStarted), (copy.Assignee, copy.Status));
+        Equal("", other.Report.Assignee);
+        True(other.AssigneeNames.Contains("Lê Hoa") && !other.AssigneeNames.Contains("(chưa phân công)"), string.Join(",", other.AssigneeNames));
+
+        // Báo cáo mới nhập Người phụ trách
+        var fresh = ReadyReport();
+        fresh.Report.Title = "Mới"; fresh.Report.Assignee = "Trần Bình";
+
+        fresh.SaveCommand.Execute(null);
+        fresh.ShowSavedCommand.Execute(null);
+        var made = fresh.SavedRows.Single(r => r.Title == "Mới");
+        Equal(("Trần Bình", OverallStatus.NotStarted), (made.Assignee, made.Status));
+
+        // Bỏ phân công
+        r1 = Row(model, "R1");
+        model.AskAssign = _ => ("(chưa phân công)", OverallStatus.InProgress);
+        model.AssignSavedAsync(r1).GetAwaiter().GetResult();
+        Equal("", JsonFile.Read<ReportTracking>(Path.Combine(SharedRoot, "Reports", "R1", "status.json")).Assignee);
+
+        // Báo cáo vừa bị máy khác xoá: báo lỗi, trả lại giá trị cũ
+        var r2 = Row(model, "R2");
+        Directory.Move(Path.Combine(SharedRoot, "Reports", "R2"), Path.Combine(_root, "R2-khac"));
+        model.AskAssign = _ => ("", OverallStatus.Done);
+        model.AssignSavedAsync(r2).GetAwaiter().GetResult();
+        True(r2.Status == OverallStatus.NotStarted && model.Notice.StartsWith("Không lưu được thay đổi"), model.Notice);
+        Equal(7, LogActions.All.Length);
+    }
 
     private static void LogReportFolder()
     {
@@ -43,10 +144,10 @@ internal static partial class Program
         LogEntry Row(string id, string action) => log.Entries.First(e => e.ReportId == id && e.Action == action);
         True(!log.HasReportFolder && log.FolderNote == "", "chưa chọn dòng: nút mờ");
         log.SelectedEntry = Row("R1", LogActions.SaveNew);
-        True(log.HasReportFolder && log.ReportFolder == Path.Combine(SharedRoot, "Reports", "R1") && log.FolderNote == $"Thư mục: {log.ReportFolder}", log.FolderNote);
+        True(log.HasReportFolder && log.ReportFolder == Path.Combine(SharedRoot, "Reports", "R1") && log.FolderNote == "", log.FolderNote);
         // Dòng Xoá: đúng thư mục ghi ở Chi tiết
         log.SelectedEntry = Row("R2", LogActions.Delete);
-        True(log.ReportFolder == Path.Combine(SharedRoot, "Delete", "R2") && log.FolderNote.EndsWith(" (đã xoá)"), log.FolderNote);
+        True(log.ReportFolder == Path.Combine(SharedRoot, "Delete", "R2") && log.FolderNote == "Báo cáo này đã xoá", log.FolderNote);
         // Dòng Lưu mới của báo cáo đã xoá: chỗ đang nằm bây giờ
         log.SelectedEntry = Row("R2", LogActions.SaveNew);
         Equal(Path.Combine(SharedRoot, "Delete", "R2"), log.ReportFolder);
@@ -54,7 +155,7 @@ internal static partial class Program
         foreach (var (id, action) in new[] { ("(chưa cấp mã)", LogActions.SaveNew), ("R9", LogActions.SaveNew), ("..", LogActions.Delete) })
         {
             log.SelectedEntry = Row(id, action);
-            True(!log.HasReportFolder && log.FolderNote == "Không còn thư mục của báo cáo này trên thư mục dùng chung", $"{id}: {log.FolderNote}");
+            True(!log.HasReportFolder && log.FolderNote == "Không còn báo cáo này", $"{id}: {log.FolderNote}");
         }
         // Hoàn tác xoá: báo cáo về lại Reports, nút mở tới đó
         model.UndoRemoveCommand.Execute(null);
@@ -163,7 +264,7 @@ internal static partial class Program
         var empty = new LogViewModel(SharedRoot);
         Directory.CreateDirectory(SharedRoot);
         empty.Reload();
-        True(!empty.HasFolder && empty.Entries.Count == 0 && empty.Note == "Chưa có nhật ký nào trên thư mục dùng chung", empty.Note);
+        True(!empty.HasFolder && empty.Entries.Count == 0 && empty.Note == "Chưa có nhật ký nào", empty.Note);
 
         var shared = new SharedReports(SharedRoot);
         Directory.CreateDirectory(shared.LogFolder);
@@ -189,7 +290,7 @@ internal static partial class Program
         var edit = model.Entries.Single(e => e.Action == "Lưu sửa");
         Equal(("Có, dấu \"phẩy\"", "Tiêu đề: \"a\" → \"b\"; thêm 1 mục (BUG-002)"), (edit.Title, edit.Detail));
         Equal(("", "Lỗi: Không vào được\r\nthư mục"), (model.Entries.Single(e => e.Action == "Tải về").Detail, model.Entries.Single(e => e.IsError).Result));
-        True(model.Actions.Take(7).SequenceEqual([LogViewModel.AllActions, .. LogActions.All]) && model.Actions.Contains("Tải về"), string.Join(",", model.Actions));
+        True(model.Actions.Take(1 + LogActions.All.Length).SequenceEqual([LogViewModel.AllActions, .. LogActions.All]) && model.Actions.Contains("Tải về"), string.Join(",", model.Actions));
         Equal($"{LogViewModel.AllMachines},MAY-CU,MAY-MOI", string.Join(",", model.Machines));
 
         model.ActionFilter = "Xoá";
@@ -316,8 +417,8 @@ internal static partial class Program
         True(Directory.Exists(Path.Combine(_root, "data", "report", "bugs", draft.Id)), "mục nháp ở lại");
         Equal(1, model.Bugs.Count);
         Equal("BUG-001", model.Bugs[0].Code);
-        Equal(("", "FEV Order", "Nguyễn An"), (model.Report.Title, model.Report.ToolName, model.Report.Proposer));
-        True(model.Notice.StartsWith("Đã lưu \"Màn hình đơn hàng\" lên thư mục dùng chung: 1 mục, đã xoá bản trên máy"), model.Notice);
+        Equal(("", "FEV Order", Environment.MachineName), (model.Report.Title, model.Report.ToolName, model.Report.Proposer));
+        True(model.Notice.StartsWith("Đã gửi \"Màn hình đơn hàng\": 1 mục, đã xoá bản trên máy"), model.Notice);
         True(model.IsSaved && model.SelectedSaved?.Id == id && model.SavedRows.Count == 1, "lưu xong thì sang Danh sách báo cáo đã lưu, chọn báo cáo vừa lưu");
         var again = Open();
         Equal((1, "", "FEV Order"), (again.Bugs.Count, again.Report.Title, again.Report.ToolName));
@@ -353,7 +454,7 @@ internal static partial class Program
         var store = new BugStore(Path.Combine(SharedRoot, "Reports", first));
         Equal("Thiếu nút in", store.LoadAll(out _).Single().Title);
         Equal("Màn hình đơn hàng (sửa)", JsonFile.Read<SavedReport>(Path.Combine(SharedRoot, "Reports", first, "report.json")).Title);
-        True(model.Notice.StartsWith("Đã lưu đè"), model.Notice);
+        True(model.Notice.StartsWith("Đã gửi đè"), model.Notice);
         Equal(0, model.Bugs.Count);
 
         NewDraft(model);
@@ -375,7 +476,7 @@ internal static partial class Program
         // Một file trùng tên làm thư mục dùng chung không mở được, giống ổ E: chưa kết nối
         File.WriteAllText(SharedRoot, "");
         model.SaveCommand.Execute(null);
-        True(model.Notice.StartsWith("Không lưu được lên thư mục dùng chung") && model.Notice.EndsWith("Báo cáo vẫn còn nguyên trên máy"), model.Notice);
+        True(model.Notice == "Không gửi được. Kiểm tra mạng rồi thử lại; báo cáo vẫn còn trên máy", model.Notice);
         Equal((2, "Màn hình đơn hàng"), (model.Bugs.Count, model.Report.Title));
         True(Directory.Exists(Path.Combine(_root, "data", "report", "bugs", model.Bugs[0].Id)), "không xoá gì trên máy");
         True(!model.IsSaving && model.SaveCommand.CanExecute(null), "lưu lại được");
@@ -453,7 +554,7 @@ internal static partial class Program
         // Không vào được thư mục dùng chung
         Environment.SetEnvironmentVariable(SharedReports.RootVariable, Path.Combine(_root, "không có"));
         model.RefreshSavedCommand.Execute(null);
-        True(model.SavedNote.StartsWith("Không đọc được thư mục dùng chung"), model.SavedNote);
+        True(model.SavedNote.StartsWith("Không đọc được danh sách báo cáo"), model.SavedNote);
         Equal(5, model.SavedRows.Count);
     }
 
@@ -514,7 +615,7 @@ internal static partial class Program
         model.DeleteSavedCommand.Execute(null);
         Equal("R2", string.Join(",", model.SavedRows.Select(r => r.Id)));
         True(!Directory.Exists(Path.Combine(SharedRoot, "Reports", "R1")) && File.Exists(Path.Combine(SharedRoot, "Delete", "R1", "report.json")), "phải chuyển vào Delete, không xoá hẳn");
-        True(model.CanUndoRemove && model.Notice.StartsWith("Đã xoá \"Lỗi xuất CSV\", chuyển vào thư mục Delete"), model.Notice);
+        True(model.CanUndoRemove && model.Notice.StartsWith("Đã xoá \"Lỗi xuất CSV\""), model.Notice);
         model.UndoRemoveCommand.Execute(null);
         True(Directory.Exists(Path.Combine(SharedRoot, "Reports", "R1")) && !Directory.Exists(Path.Combine(SharedRoot, "Delete", "R1")), "hoàn tác thì chuyển về lại");
         Equal(("R1,R2", "R1"), (string.Join(",", model.SavedRows.Select(r => r.Id).Order()), model.SelectedSaved?.Id));
@@ -525,7 +626,7 @@ internal static partial class Program
         var log = File.ReadAllLines(Path.Combine(SharedRoot, "Log", $"{Environment.MachineName}.csv"));
         Equal("Xoá,Hoàn tác xoá,Xoá", string.Join(",", log.Skip(1).Select(l => l.Split(',')[3])));
         Open().ShowSavedCommand.Execute(null);
-        var fresh = Open();
+        var fresh = ReadyReport();
         fresh.ShowSavedCommand.Execute(null);
         Equal("R2", string.Join(",", fresh.SavedRows.Select(r => r.Id)));
     }

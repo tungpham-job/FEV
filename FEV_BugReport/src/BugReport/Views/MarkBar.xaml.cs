@@ -194,7 +194,7 @@ public partial class MarkBar : UserControl
         }
         catch (Win32Exception ex)
         {
-            MessageBox.Show($"Không đọc được màu trên màn hình: {ex.Message}", "Bug Report", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show($"Không đọc được màu trên màn hình: {Services.Problem.Reason(ex)}", "Bug Report", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }

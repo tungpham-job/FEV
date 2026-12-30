@@ -492,9 +492,33 @@ internal static partial class Program
         double Left(FrameworkElement e) => e.TranslatePoint(new Point(0, 0), bar).X;
         var remove = Find<System.Windows.Controls.Button>(window).First(b => b.Content as string == "Xoá");
         Check(window.ActualWidth >= window.MinWidth - 1 && window.MinWidth > 900, $"cửa sổ {window.ActualWidth} / tối thiểu {window.MinWidth}");
-        Check(Left(remove) + remove.ActualWidth + 8 <= Left(window.GridMode), $"nút Xoá ({Left(remove) + remove.ActualWidth:0}) đè lên Lưới / Dải ({Left(window.GridMode):0})");
-        Check(Left(window.GotoTotal) + window.GotoTotal.ActualWidth <= bar.ActualWidth, "số trang bị cắt ở mép phải");
+        Check(Left(remove) + remove.ActualWidth + 8 <= Left(window.HelpButton), $"nút Xoá ({Left(remove) + remove.ActualWidth:0}) đè lên Hướng dẫn ({Left(window.HelpButton):0})");
+        // Thanh trạng thái: − thanh trượt +, rồi Đến trang, rồi Lưới / Dải, không bị cắt ở mép phải
+        Check(Left(window.ThumbSmaller) < Left(window.ThumbSlider) && Left(window.ThumbSlider) < Left(window.ThumbLarger) && Left(window.ThumbLarger) < Left(window.GotoBox)
+            && Left(window.GotoTotal) < Left(window.GridMode) && Left(window.StripMode) + window.StripMode.ActualWidth <= bar.ActualWidth, "thứ tự trên thanh trạng thái");
+        Check(window.GridMode.TranslatePoint(new Point(0, 0), bar).Y > bar.ActualHeight - 50, "Lưới / Dải phải nằm ở thanh trạng thái");
+        var thumb = model.ThumbSize;
+        Click(window.ThumbLarger);
+        Check(model.ThumbSize == thumb + 20, $"nút +: {thumb} → {model.ThumbSize}");
+        Click(window.ThumbSmaller);
+        for (var i = 0; i < 10; i++) Click(window.ThumbSmaller);
+        Check(model.ThumbSize == 100, $"nút − phải dừng ở nhỏ nhất: {model.ThumbSize}");
+        window.ThumbSlider.Value = thumb;
+        // Xoá phải hỏi trước: không đồng ý thì giữ nguyên, đồng ý mới xoá
+        var (pages, picked, asked) = (model.Pages.Count, window.List.SelectedItems.Count, 0);
+        window.ConfirmRemove = count => { asked = count; return false; };
+        Click(remove);
+        Check(picked > 0 && asked == picked && model.Pages.Count == pages, $"huỷ xoá: hỏi {asked}, còn {model.Pages.Count}/{pages} trang");
+        window.ConfirmRemove = _ => true;
+        Click(remove);
+        Check(model.Pages.Count == pages - picked, $"đồng ý xoá: còn {model.Pages.Count}/{pages} trang");
+        model.Undo();
+        Pump(0.6);
+        Check(model.Pages.Count == pages, "hoàn tác sau khi xoá");
+        Check(Left(window.HelpButton) + window.HelpButton.ActualWidth <= bar.ActualWidth, "nút Hướng dẫn bị cắt ở mép phải");
         Snap(window, "5_narrow.png");
+        window.OpenManual(Path.Combine(_root, "khong_co", "Manual.html"));
+        Check(window.ToastText.Text.StartsWith("Không thấy file hướng dẫn"), "thiếu Manual phải báo: " + window.ToastText.Text);
         Console.WriteLine($"hẹp nhất: {window.ActualWidth:0} px");
         window.Width = 1280;
         Pump(0.4);
@@ -703,10 +727,10 @@ internal static partial class Program
             for (var i = 0; i < 1000 && !done(); i++) Pump(0.02);
             Check(done(), "quá lâu: " + what);
         }
-        // Chưa mở file: thanh công cụ chỉ còn Mở và Chèn
+        // Chưa mở file: thanh công cụ chỉ còn Mở, Chèn và nút Hướng dẫn
         Pump(0.5);
         var shown = Find<System.Windows.Controls.Button>(window).Where(b => b.IsVisible && b.Style == window.FindResource("ToolButton")).Select(b => b.Content as string).ToList();
-        Check(shown.SequenceEqual(["Mở", "Chèn"]), "chưa mở file mà còn nút: " + string.Join(", ", shown));
+        Check(shown.SequenceEqual(["Mở", "Chèn", "Hướng dẫn"]) && window.HelpButton.IsVisible, "chưa mở file mà còn nút: " + string.Join(", ", shown));
         Snap(window, "empty.png");
 
         // File có mật khẩu: nhập sai một lần rồi đúng; lần sau không hỏi lại; bấm Huỷ thì bỏ qua file

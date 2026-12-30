@@ -45,7 +45,9 @@ copy /b /y "%ROOT%setup\FuruToolLauncher.exe" "%RELEASE_DIR%\" || goto :failed
 rem The manual always follows the build; the button in the launcher opens the copy on each PC
 copy /b /y "%ROOT%setup\Manual.html" "%RELEASE_DIR%\" || goto :failed
 if not exist "%RELEASE_DIR%\catalog.json" copy /b /y "%CATALOG%" "%RELEASE_DIR%\" || goto :failed
-start "" explorer "%RELEASE_DIR%"
+echo.
+echo BUILD DONE. Copied to %RELEASE_DIR%
+pause
 exit /b 0
 
 :failed

@@ -4,7 +4,7 @@ namespace Fev.BugReport.Models;
 public enum RecordCursor { Normal, Highlight, Hidden }
 
 /// <summary>Cách vẽ chuột vào video, lấy từ Cài đặt lúc bắt đầu quay. Mặc định giữ như bản cũ.</summary>
-public readonly record struct RecordLook(RecordCursor Cursor = RecordCursor.Normal, bool ShowClicks = false)
+public readonly record struct RecordLook(RecordCursor Cursor = RecordCursor.Normal, bool ShowClicks = false, ExportQuality Quality = ExportQuality.Compact)
 {
     /// <summary>Chữ trong ô chọn của Cài đặt, theo thứ tự của enum.</summary>
     public static string[] CursorTexts { get; } = ["Hiện bình thường", "Làm nổi (vòng vàng)", "Ẩn"];

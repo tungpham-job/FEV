@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using Fev.BugReport.Models;
@@ -34,7 +34,7 @@ public sealed class SharedReports(string root)
     public string Delete(string id)
     {
         var folder = Path.Combine(ReportsFolder, id);
-        if (id.Length == 0 || !Directory.Exists(folder)) throw new DirectoryNotFoundException($"Không còn báo cáo {id} trên thư mục dùng chung");
+        if (id.Length == 0 || !Directory.Exists(folder)) throw new DirectoryNotFoundException($"Không còn báo cáo {id}");
         Directory.CreateDirectory(DeleteFolder);
         var name = id;
         for (var n = 2; Directory.Exists(Path.Combine(DeleteFolder, name)); n++) name = $"{id}_{n}";
@@ -46,11 +46,37 @@ public sealed class SharedReports(string root)
     public void Restore(string deletedName, string id)
     {
         var target = Path.Combine(ReportsFolder, id);
-        if (Directory.Exists(target)) throw new IOException($"Đã có báo cáo {id} trên thư mục dùng chung");
+        if (Directory.Exists(target)) throw new IOException($"Đã có báo cáo {id}");
         Directory.Move(Path.Combine(DeleteFolder, deletedName), target);
     }
 
     public bool Exists(string id) => id.Length > 0 && Directory.Exists(Path.Combine(ReportsFolder, id));
+
+    /// <summary>Người phụ trách, Trạng thái chung của báo cáo trong thư mục này; chưa có hoặc hỏng thì mặc định (chưa phân công, Chưa xử lý).</summary>
+    public static ReportTracking ReadTracking(string reportFolder)
+    {
+        var path = Path.Combine(reportFolder, ReportTracking.FileName);
+        if (!File.Exists(path) && !File.Exists(path + ".bak")) return new ReportTracking();
+        try
+        {
+            return JsonFile.Read<ReportTracking>(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return new ReportTracking();
+        }
+    }
+
+    /// <summary>Người phụ trách, Trạng thái chung hiện tại của báo cáo có mã này.</summary>
+    public ReportTracking TrackingOf(string id) => ReadTracking(Path.Combine(ReportsFolder, id));
+
+    /// <summary>Ghi Người phụ trách, Trạng thái chung của một báo cáo (chỉ file status.json, không đụng nội dung báo cáo).</summary>
+    public void WriteTracking(string id, ReportTracking tracking)
+    {
+        var folder = Path.Combine(ReportsFolder, id);
+        if (id.Length == 0 || !Directory.Exists(folder)) throw new DirectoryNotFoundException($"Không còn báo cáo {id}");
+        JsonFile.Write(Path.Combine(folder, ReportTracking.FileName), tracking);
+    }
 
     /// <summary>
     /// Đọc mọi báo cáo đã lưu. Thư mục tạm (bắt đầu bằng dấu chấm) được bỏ qua; báo cáo không đọc được ghi vào <paramref name="broken"/>.
@@ -60,7 +86,7 @@ public sealed class SharedReports(string root)
     {
         broken = [];
         var rows = new List<SavedReportRow>();
-        if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"Không tìm thấy thư mục dùng chung {root}");
+        if (!Directory.Exists(root)) throw new DirectoryNotFoundException("Không truy cập được kho báo cáo");
         if (!Directory.Exists(ReportsFolder)) return rows;
         foreach (var folder in Directory.EnumerateDirectories(ReportsFolder))
         {
@@ -69,7 +95,7 @@ public sealed class SharedReports(string root)
             try
             {
                 var info = JsonFile.Read<SavedReport>(Path.Combine(folder, "report.json"));
-                rows.Add(new SavedReportRow(info with { Id = name }, new BugStore(folder, readOnly: true).LoadAll(out _)));
+                rows.Add(new SavedReportRow(info with { Id = name }, new BugStore(folder, readOnly: true).LoadAll(out _), ReadTracking(folder)));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
             {
@@ -102,7 +128,7 @@ public sealed class SharedReports(string root)
     /// Chép báo cáo lên. <paramref name="overwriteId"/> khác null là thay báo cáo đó (giữ nguyên mã),
     /// còn lại tạo báo cáo mới. Trả về mã báo cáo đã lưu. Lỗi thì không để lại gì và báo cáo cũ còn nguyên.
     /// </summary>
-    public string Upload(SavedReport info, IReadOnlyList<UploadItem> items, string? overwriteId)
+    public string Upload(SavedReport info, IReadOnlyList<UploadItem> items, string? overwriteId, string? assignee = null)
     {
         Directory.CreateDirectory(ReportsFolder);
         var temp = Path.Combine(ReportsFolder, $".tmp_{Guid.NewGuid():N}");
@@ -118,6 +144,8 @@ public sealed class SharedReports(string root)
             {
                 var final = Path.Combine(ReportsFolder, overwriteId);
                 JsonFile.Write(Path.Combine(temp, "report.json"), info with { Id = overwriteId });
+                // Lưu đè giữ nguyên Trạng thái chung; Người phụ trách theo ô ở Báo cáo đang sửa (null là giữ nguyên)
+                WriteTrackingFile(temp, ReadTracking(final), assignee, info);
                 var old = Path.Combine(ReportsFolder, $".old_{Guid.NewGuid():N}");
                 Directory.Move(final, old);
                 try
@@ -135,6 +163,7 @@ public sealed class SharedReports(string root)
 
             var id = NewId(info.SavedAt, info.Machine);
             JsonFile.Write(Path.Combine(temp, "report.json"), info with { Id = id });
+            WriteTrackingFile(temp, new ReportTracking(), assignee, info);
             Directory.Move(temp, Path.Combine(ReportsFolder, id));
             return id;
         }
@@ -143,6 +172,16 @@ public sealed class SharedReports(string root)
             TryDelete(temp);
             throw;
         }
+    }
+
+    /// <summary>Ghi status.json vào thư mục báo cáo sắp lưu: <paramref name="assignee"/> khác null thì đặt Người phụ trách theo nó.</summary>
+    private static void WriteTrackingFile(string folder, ReportTracking tracking, string? assignee, SavedReport info)
+    {
+        if (assignee is not null && assignee.Trim() != tracking.Assignee)
+            tracking = tracking with { Assignee = assignee.Trim(), ChangedBy = info.User, ChangedAt = info.SavedAt };
+        // Báo cáo mới chưa phân công: không cần file, đọc vào là mặc định
+        if (tracking == new ReportTracking()) return;
+        JsonFile.Write(Path.Combine(folder, ReportTracking.FileName), tracking);
     }
 
     /// <summary>
@@ -231,7 +270,7 @@ public sealed class SharedReports(string root)
     {
         broken = [];
         var entries = new List<LogEntry>();
-        if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"Không tìm thấy thư mục dùng chung {root}");
+        if (!Directory.Exists(root)) throw new DirectoryNotFoundException("Không truy cập được kho báo cáo");
         if (!Directory.Exists(LogFolder)) return entries;
         foreach (var path in Directory.EnumerateFiles(LogFolder, "*.csv"))
         {

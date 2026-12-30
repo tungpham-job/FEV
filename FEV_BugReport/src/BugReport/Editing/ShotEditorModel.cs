@@ -38,7 +38,13 @@ public sealed class ShotEditorModel : ObservableObject
         UndoCommand = new RelayCommand(Undo, () => Typing is not null || _shot?.CanUndo == true);
         RedoCommand = new RelayCommand(Redo, () => Typing is null && _shot?.CanRedo == true);
         PickCommands = Enum.GetValues<MarkKind>().ToDictionary(k => k, k => new RelayCommand(() => PickKind(k), () => OfKind(k).Length > 0));
+        RotateLeftCommand = new RelayCommand(() => Rotate(-90), () => _image is not null);
+        RotateRightCommand = new RelayCommand(() => Rotate(90), () => _image is not null);
     }
+
+    /// <summary>Xoay cả ảnh 90° ngược, cùng chiều kim đồng hồ (nút Xoay trái, Xoay phải).</summary>
+    public RelayCommand RotateLeftCommand { get; }
+    public RelayCommand RotateRightCommand { get; }
 
     /// <summary>Có gì cần vẽ lại.</summary>
     public event Action? Changed;
@@ -316,6 +322,7 @@ public sealed class ShotEditorModel : ObservableObject
         EndPreview(keep: true);
         _shot = image is null ? null : shot;
         _image = image;
+        _imageRotation = _shot?.State.Rotation ?? 0;
         _picked = [];
         _from = null;
         _startStreak = false;
@@ -524,6 +531,48 @@ public sealed class ShotEditorModel : ObservableObject
         else Refresh();
     }
 
+    /// <summary>
+    /// Xoay cả ảnh 90° (dương là chiều kim đồng hồ). Hình vẽ, vùng che, khung cắt xoay theo; một bước hoàn tác.
+    /// Ảnh đang sửa được đọc lại theo chiều mới, file gốc không đổi.
+    /// </summary>
+    public void Rotate(int degrees)
+    {
+        if (_shot is null || _image is null) return;
+        EndTyping(keep: true);
+        EndPreview(keep: true);
+        _from = null;
+        _picked = [];
+        var state = _shot.State;
+        int width = _image.Width, height = _image.Height;
+        var unit = Unit;
+        Mark Move(Mark mark)
+        {
+            var box = mark.Kind == MarkKind.Text ? ShotPainter.BoundsOf(mark, unit) : default;
+            return Turn.Marked(mark, width, height, degrees, box.Width, box.Height);
+        }
+        Commit(state with
+        {
+            Rotation = Turn.Normalize(state.Rotation + degrees),
+            Marks = [.. state.Marks.Select(Move)],
+            Crop = state.Crop is { } crop ? Turn.Crop(crop, width, height, degrees) : null,
+        });
+        SyncImage();
+        ResetCrop();
+        Refresh();
+    }
+
+    /// <summary>Ảnh đang sửa phải theo đúng góc xoay của trạng thái (sau khi xoay, hoàn tác, làm lại).</summary>
+    private void SyncImage()
+    {
+        if (_shot is null || _image is null) return;
+        if (_shot.State.Rotation == _imageRotation) return;
+        _image = _shot.LoadFull() ?? _image;
+        _imageRotation = _shot.State.Rotation;
+        Raise(nameof(Image));
+    }
+
+    private int _imageRotation;
+
     public void Undo()
     {
         EndTyping(keep: false);
@@ -532,6 +581,7 @@ public sealed class ShotEditorModel : ObservableObject
         _picked = [];
         _startStreak = false;
         _shot?.Undo();
+        SyncImage();
         UseLayers();
         ResetCrop();
         Refresh();
@@ -545,6 +595,7 @@ public sealed class ShotEditorModel : ObservableObject
         _picked = [];
         _startStreak = false;
         _shot.Redo();
+        SyncImage();
         UseLayers();
         ResetCrop();
         Refresh();

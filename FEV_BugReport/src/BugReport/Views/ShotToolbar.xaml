@@ -105,6 +105,10 @@
             <Button x:Name="ImageTool" Content="Ảnh" Style="{StaticResource ToolButton}" Tag="{StaticResource IconImage}" Visibility="Collapsed" Click="ImageToolClick"
                     ToolTip="Ảnh: chèn một ảnh vào video từ vạch đỏ, hiện 5 giây; kéo thanh để đổi thời gian"/>
             <RadioButton x:Name="CropTool" Content="Cắt" ToolTip="Cắt: kéo quanh phần muốn giữ lại, kéo góc hoặc cạnh để chỉnh, rồi bấm ✓ để cắt. Esc để thôi" Tag="{StaticResource IconCrop}" IsChecked="{Binding Tool, Converter={StaticResource Equals}, ConverterParameter={x:Static e:Tool.Crop}}"/>
+            <Button x:Name="RotateLeftTool" Content="Xoay trái" Style="{StaticResource ToolButton}" Tag="{StaticResource IconRotateLeft}" Command="{Binding RotateLeftCommand}"
+                    ToolTip="Xoay cả ảnh 90° ngược chiều kim đồng hồ; hình đã vẽ xoay theo. Hoàn tác được"/>
+            <Button x:Name="RotateRightTool" Content="Xoay phải" Style="{StaticResource ToolButton}" Tag="{StaticResource IconRotateRight}" Command="{Binding RotateRightCommand}"
+                    ToolTip="Xoay cả ảnh 90° theo chiều kim đồng hồ; hình đã vẽ xoay theo. Hoàn tác được"/>
             <Rectangle Width="1" Height="26" Fill="{StaticResource Edge}" Margin="6,0,8,0"/>
             <Button x:Name="UndoTool" Command="{Binding UndoCommand}" ToolTip="Hoàn tác" AutomationProperties.Name="Hoàn tác" Width="40" Padding="0" Style="{StaticResource Ghost}" v:Glyph.Data="{StaticResource IconUndo}"/>
             <Button x:Name="RedoTool" Command="{Binding RedoCommand}" ToolTip="Làm lại" AutomationProperties.Name="Làm lại" Width="40" Padding="0" Style="{StaticResource Ghost}" v:Glyph.Data="{StaticResource IconRedo}"/>

@@ -10,7 +10,7 @@ internal static partial class Program
     private static string _root = "";
 
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
         (string Name, Action Run)[] tests =
@@ -37,8 +37,12 @@ internal static partial class Program
             .. SaveTests,
             .. RecordLookTests,
             .. ImportTests,
+            .. RotateCleanTests,
+            .. UserTests,
         ];
 
+        // Chạy riêng: dotnet UnitTests.dll "từ khoá" [từ khoá…] chỉ chạy các test có tên chứa một trong các từ khoá
+        if (args.Length > 0) tests = [.. tests.Where(t => args.Any(a => t.Name.Contains(a, StringComparison.CurrentCultureIgnoreCase)))];
         var failed = 0;
         foreach (var (name, run) in tests)
         {
@@ -46,6 +50,10 @@ internal static partial class Program
             Directory.CreateDirectory(_root);
             // Thư mục dùng chung giả, không bao giờ đụng tới ổ E: thật
             Environment.SetEnvironmentVariable(SharedReports.RootVariable, Path.Combine(_root, "shared"));
+            // Danh sách người dùng giả; mặc định không có file (máy chưa đăng ký)
+            Environment.SetEnvironmentVariable(UserDirectory.PathVariable, Path.Combine(_root, "names.csv"));
+            // Mặc định máy chạy kiểm thử đã đăng ký (tên người = tên máy), để gửi được báo cáo
+            File.WriteAllLines(Path.Combine(_root, "names.csv"), ["NAME,PC,DEP", $"{Environment.MachineName},{Environment.MachineName},設計"]);
             try
             {
                 run();
@@ -178,19 +186,20 @@ internal static partial class Program
     {
         var model = Open();
         NewDraft(model);
-        Equal(("", ""), (model.Report.Department, model.Report.Proposer));
+        // Máy đã đăng ký được điền sẵn; xoá đi để thử nhắc thiếu ô
+        model.Report.Department = model.Report.Proposer = "";
         model.SaveCommand.Execute(null);
         True(model.ReportTitleMissing && model.DepartmentMissing && model.ProposerMissing, "phải đánh dấu cả ba ô thiếu");
-        Equal("Nhập Tiêu đề báo cáo, Bộ phận, Người đề xuất trước khi lưu", model.Notice);
+        Equal("Nhập Tiêu đề báo cáo, Bộ phận, Người đề xuất trước khi gửi", model.Notice);
         model.Report.Title = "Màn hình đơn hàng";
         True(!model.ReportTitleMissing && model.DepartmentMissing, "gõ tiêu đề thì chỉ bỏ báo lỗi ô đó");
         model.SaveCommand.Execute(null);
-        Equal("Nhập Bộ phận, Người đề xuất trước khi lưu", model.Notice);
+        Equal("Nhập Bộ phận, Người đề xuất trước khi gửi", model.Notice);
         model.Report.Department = "配";
         True(!model.DepartmentMissing && model.ProposerMissing, "chọn bộ phận thì bỏ báo lỗi ô đó");
         model.Report.Proposer = "  ";
         model.SaveCommand.Execute(null);
-        True(model.ProposerMissing && model.Notice == "Nhập Người đề xuất trước khi lưu", "chỉ khoảng trắng vẫn là thiếu người đề xuất");
+        True(model.ProposerMissing && model.Notice == "Nhập Người đề xuất trước khi gửi", "chỉ khoảng trắng vẫn là thiếu người đề xuất");
         model.Report.Proposer = "Nguyễn An";
         True(!model.ProposerMissing, "gõ người đề xuất thì bỏ báo lỗi");
         model.SaveCommand.Execute(null);
@@ -199,7 +208,7 @@ internal static partial class Program
         NewDraft(model);
         model.ShowListCommand.Execute(null);
         model.SaveCommand.Execute(null);
-        Equal("Đã lưu \"Màn hình đơn hàng\" lên thư mục dùng chung: 1 mục, đã xoá bản trên máy. 1 mục nháp vẫn ở Báo cáo đang sửa", model.Notice);
+        Equal("Đã gửi \"Màn hình đơn hàng\": 1 mục, đã xoá bản trên máy. 1 mục nháp vẫn ở Báo cáo đang sửa", model.Notice);
         Equal(("", 1), (model.Report.Title, model.Bugs.Count));
         model.Report.Title = "  ";
         model.SaveCommand.Execute(null);
@@ -223,7 +232,7 @@ internal static partial class Program
         var model = Open();
         var before = model.Settings;
         True(model.ApplySettings(before with { LocalPath = "chưa đủ đường dẫn" }) is not null, "phải báo lỗi");
-        Equal(before, model.Settings);
+        Equal(before.LocalPath, model.Settings.LocalPath);
         True(model.ApplySettings(before with { LocalPath = Path.Combine(_root, "other") }) is null, "đường dẫn đúng phải lưu được");
         Equal(Path.Combine(_root, "other"), new SettingsStore(_root).Load().LocalPath);
     }

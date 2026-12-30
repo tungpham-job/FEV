@@ -20,14 +20,14 @@
                 <StackPanel x:Name="ToolLeft" DockPanel.Dock="Left" Orientation="Horizontal">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconOpen}" Content="Mở" Click="OnOpen" ToolTip="Mở file PDF (Ctrl+O) — hoặc kéo thả file vào cửa sổ"/>
+                            <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconOpen}" Content="Mở" Click="OnOpen" ToolTip="Mở file PDF — hoặc kéo thả file vào cửa sổ"/>
                             <Button x:Name="SaveButton" Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconSave}" Content="Lưu" Click="OnSave"
-                                    v:Glyph.Badge="{Binding IsDirty}" Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Lưu thành file mới (Ctrl+S). Chấm cam: còn thay đổi chưa lưu"/>
+                                    v:Glyph.Badge="{Binding IsDirty}" Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Lưu thành file mới. Chấm cam: còn thay đổi chưa lưu"/>
                             <!-- Chữ trống để biểu tượng thẳng hàng với các nút có chữ -->
                             <Button Style="{StaticResource ToolButton}" MinWidth="40" v:Glyph.Data="{StaticResource IconUndo}" Content=" " Click="OnUndo" IsEnabled="{Binding CanUndo}"
-                                    Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Hoàn tác (Ctrl+Z)" AutomationProperties.Name="Hoàn tác"/>
+                                    Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Hoàn tác" AutomationProperties.Name="Hoàn tác"/>
                             <Button Style="{StaticResource ToolButton}" MinWidth="40" v:Glyph.Data="{StaticResource IconRedo}" Content=" " Click="OnRedo" IsEnabled="{Binding CanRedo}"
-                                    Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Làm lại (Ctrl+Y)" AutomationProperties.Name="Làm lại"/>
+                                    Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Làm lại" AutomationProperties.Name="Làm lại"/>
                         </StackPanel>
                         <TextBlock Text="Tài liệu" Style="{StaticResource ToolGroupLabel}"/>
                     </StackPanel>
@@ -76,18 +76,10 @@
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel x:Name="ToolRight" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}">
-                    <!-- ClipToBounds chỉ cắt theo hình chữ nhật, nên từng nút phải tự bo góc: 6 của khung trừ 1 viền -->
-                    <Border BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="6">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="GridMode" v:Glyph.Corner="5,0,0,5" Style="{StaticResource ViewToggle}" v:Glyph.Data="{StaticResource IconGrid}" Content="Lưới" IsChecked="True" Checked="OnViewChanged" ToolTip="Xem nhiều trang cùng lúc, hợp để sắp xếp"/>
-                            <RadioButton x:Name="StripMode" v:Glyph.Corner="0,5,5,0" Style="{StaticResource ViewToggle}" v:Glyph.Data="{StaticResource IconStrip}" Content="Dải" Checked="OnViewChanged" ToolTip="Dải trang bên trái, xem lớn bên phải; hợp với tài liệu nhiều trang"/>
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="Đến trang" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,5,0"/>
-                    <TextBox x:Name="GotoBox" Style="{StaticResource Field}" Width="56" TextAlignment="Right" KeyDown="OnGotoKey" GotFocus="OnGotoFocus" ToolTip="Nhập số trang rồi Enter (Ctrl+G)"/>
-                    <TextBlock x:Name="GotoTotal" FontSize="12" VerticalAlignment="Center" Margin="5,0,4,0" Foreground="{StaticResource Muted}"/>
-                </StackPanel>
+                <!-- Luôn có, kể cả khi chưa mở file: góc ngoài cùng bên phải -->
+                <Button x:Name="HelpButton" DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Margin="6,0,0,0" VerticalAlignment="Top"
+                        v:Glyph.Data="{StaticResource IconHelp}" Content="Hướng dẫn" Click="OnHelp" ToolTip="Mở hướng dẫn sử dụng" AutomationProperties.Name="Hướng dẫn sử dụng"/>
+
             </DockPanel>
         </Border>
 
@@ -202,11 +194,27 @@
         <!-- Thanh trạng thái -->
         <Border Grid.Row="3" Background="#2F3136" Padding="12,4">
             <DockPanel>
-                <StackPanel x:Name="ZoomPanel" DockPanel.Dock="Right" Orientation="Horizontal">
-                    <TextBlock Text="Cỡ trang thu nhỏ" Foreground="{StaticResource DeskMuted}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <Slider Width="130" Minimum="100" Maximum="240" Value="{Binding ThumbSize}" VerticalAlignment="Center"/>
+                <!-- Góc phải: cỡ trang thu nhỏ (chỉ ở Lưới), Đến trang, Lưới / Dải -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <StackPanel x:Name="ZoomPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="Cỡ trang thu nhỏ">
+                        <Button x:Name="ThumbSmaller" Style="{StaticResource StatusStep}" Content="−" Click="OnThumbSmaller" AutomationProperties.Name="Thu nhỏ trang"/>
+                        <Slider x:Name="ThumbSlider" Width="130" Minimum="100" Maximum="240" Value="{Binding ThumbSize}" Margin="6,0" VerticalAlignment="Center" AutomationProperties.Name="Cỡ trang thu nhỏ"/>
+                        <Button x:Name="ThumbLarger" Style="{StaticResource StatusStep}" Content="+" Click="OnThumbLarger" AutomationProperties.Name="Phóng to trang"/>
+                    </StackPanel>
+                    <StackPanel x:Name="ViewTools" Orientation="Horizontal" Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}">
+                        <TextBlock Text="Đến trang" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource DeskText}" VerticalAlignment="Center" Margin="6,0,5,0"/>
+                        <TextBox x:Name="GotoBox" Style="{StaticResource Field}" Width="52" Height="24" FontSize="12" TextAlignment="Right" KeyDown="OnGotoKey" GotFocus="OnGotoFocus" ToolTip="Nhập số trang rồi Enter"/>
+                        <TextBlock x:Name="GotoTotal" FontSize="12" VerticalAlignment="Center" Margin="5,0,14,0" Foreground="{StaticResource DeskMuted}"/>
+                        <!-- ClipToBounds chỉ cắt theo hình chữ nhật, nên từng nút phải tự bo góc: 6 của khung trừ 1 viền -->
+                        <Border BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="6">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="GridMode" v:Glyph.Corner="5,0,0,5" Style="{StaticResource ViewToggle}" Height="24" v:Glyph.Data="{StaticResource IconGrid}" Content="Lưới" IsChecked="True" Checked="OnViewChanged" ToolTip="Xem nhiều trang cùng lúc, hợp để sắp xếp"/>
+                                <RadioButton x:Name="StripMode" v:Glyph.Corner="0,5,5,0" Style="{StaticResource ViewToggle}" Height="24" v:Glyph.Data="{StaticResource IconStrip}" Content="Dải" Checked="OnViewChanged" ToolTip="Dải trang bên trái, xem lớn bên phải; hợp với tài liệu nhiều trang"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                 </StackPanel>
-                <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource DeskMuted}" FontSize="12" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource DeskMuted}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
             </DockPanel>
         </Border>
 

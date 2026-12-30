@@ -25,7 +25,7 @@ public static class MaskWork
                 list.Add(null);
                 continue;
             }
-            var need = mask.Method == MaskMethod.CopyNearby ? Rect.Union(mask.Area, PageMask.Nearby(mask.Area, mask.Side)) : mask.Area;
+            var need = mask.Method == MaskMethod.CopyNearby ? Rect.Union(mask.Area, mask.Source) : mask.Area;
             need.Inflate(3, 3);
             need.Intersect(new Rect(state.SourceSize));
             // Vùng nằm hẳn ngoài trang thì không có gì để che

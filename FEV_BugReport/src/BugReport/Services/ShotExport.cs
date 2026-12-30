@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -10,22 +10,26 @@ namespace Fev.BugReport.Services;
 public static class ShotExport
 {
     /// <summary>Tên file mặc định: Tên ảnh_yyyyMMdd_HHmmss.jpg, bỏ các ký tự Windows không cho dùng trong tên file.</summary>
-    public static string FileName(string name, DateTime now)
+    public static string FileName(string name, DateTime now, string extension = ".jpg")
     {
         var bad = Path.GetInvalidFileNameChars();
         var clean = new string([.. name.Select(c => bad.Contains(c) ? '_' : c)]).Trim().TrimEnd('.', ' ');
         if (clean.Length > 80) clean = clean[..80].TrimEnd('.', ' ');
         if (clean.Length == 0) clean = "Ảnh";
-        return $"{clean}_{now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture)}.jpg";
+        return $"{clean}_{now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture)}{extension}";
     }
 
     /// <summary>
     /// Lưu JPG đúng đường dẫn người dùng đã chọn; hộp chọn nơi lưu đã hỏi trước nếu file có sẵn.
     /// Ghi ra file tạm rồi mới thay, nên lỗi giữa chừng không làm hỏng file cũ.
     /// </summary>
-    public static void SaveJpeg(BitmapSource image, string path)
+    public static void SaveJpeg(BitmapSource image, string path) => Save(new JpegBitmapEncoder { QualityLevel = 92 }, image, path);
+
+    /// <summary>Lưu PNG (Giữ như file gốc): không nén mất chi tiết.</summary>
+    public static void SavePng(BitmapSource image, string path) => Save(new PngBitmapEncoder(), image, path);
+
+    private static void Save(BitmapEncoder encoder, BitmapSource image, string path)
     {
-        var encoder = new JpegBitmapEncoder { QualityLevel = 92 };
         encoder.Frames.Add(BitmapFrame.Create(Opaque(image)));
         var temp = path + ".tmp";
         try

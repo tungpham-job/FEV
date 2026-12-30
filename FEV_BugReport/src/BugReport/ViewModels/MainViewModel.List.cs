@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Data;
@@ -89,7 +89,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
-            Show($"Không lưu được thứ tự lỗi: {ex.Message}");
+            Show($"Không lưu được thứ tự lỗi: {Services.Problem.Reason(ex)}");
         }
     }
 
@@ -191,7 +191,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
-            Show($"Không tạo được mục mới từ {source.Code}: {ex.Message}");
+            Show($"Không tạo được mục mới từ {source.Code}: {Services.Problem.Reason(ex)}");
         }
     }
 
@@ -211,7 +211,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
-            Show($"Không đọc được ảnh của {bug.Code} nên chưa sao chép: {ex.Message}");
+            Show($"Không đọc được ảnh của {bug.Code} nên chưa sao chép: {Services.Problem.Reason(ex)}");
         }
         catch (ExternalException)
         {
@@ -232,7 +232,7 @@ public sealed partial class MainViewModel
         catch (Exception ex) when (IsStorageProblem(ex))
         {
             OpenReport();
-            Show($"Không xoá được {bug.Code}: {ex.Message}");
+            Show($"Không xoá được {bug.Code}: {Services.Problem.Reason(ex)}");
             return;
         }
 
@@ -290,7 +290,7 @@ public sealed partial class MainViewModel
                 catch (Exception inner) when (IsStorageProblem(inner)) { }
             }
             OpenReport();
-            Show($"Không huỷ được {bug.Code}: {ex.Message}");
+            Show($"Không huỷ được {bug.Code}: {Services.Problem.Reason(ex)}");
             return;
         }
 
@@ -320,7 +320,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
-            Show($"Không khôi phục được {removed.Bug.Code}: {ex.Message}", removed);
+            Show($"Không khôi phục được {removed.Bug.Code}: {Services.Problem.Reason(ex)}", removed);
             return;
         }
         HideNotice();

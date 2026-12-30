@@ -67,7 +67,7 @@ public sealed class ExportViewModel : ObservableObject
             // 32 là mã Windows cho file đang được chương trình khác mở
             Status = (ex.HResult & 0xFFFF) == 32
                 ? $"{Path.GetFileName(FilePath)} đang mở ở chương trình khác. Đóng file rồi xuất lại"
-                : $"Không xuất được: {ex.Message}";
+                : $"Không xuất được: {Services.Problem.Reason(ex)}";
         }
     }
 

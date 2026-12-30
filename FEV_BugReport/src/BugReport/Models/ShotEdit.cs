@@ -23,8 +23,9 @@ public sealed record Mark(MarkKind Kind, double X1, double Y1, double X2 = 0, do
 /// <summary>
 /// Trạng thái sửa của ảnh tại một thời điểm; Crop null là giữ cả ảnh. Không sửa mảng tại chỗ.
 /// Layered: hình vẽ theo đúng thứ tự trong Marks (cuối danh sách nằm trên cùng). Bản cũ là false: vùng che luôn vẽ trước.
+/// Rotation: ảnh xoay theo chiều kim đồng hồ (0, 90, 180, 270); hình vẽ và khung cắt tính trên ảnh đã xoay. File ảnh gốc không đổi.
 /// </summary>
-public sealed record ShotState(PixelRect? Crop, Mark[] Marks, int NumberStart = 1, bool Layered = false)
+public sealed record ShotState(PixelRect? Crop, Mark[] Marks, int NumberStart = 1, bool Layered = false, int Rotation = 0)
 {
     public static ShotState Empty { get; } = new(null, []);
 }

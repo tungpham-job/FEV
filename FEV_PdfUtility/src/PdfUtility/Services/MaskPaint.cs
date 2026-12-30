@@ -58,8 +58,14 @@ public static class MaskPaint
 
         if (mask.Method == MaskMethod.CopyNearby)
         {
-            var (dx, dy) = mask.Side switch { MaskSide.Left => (-w, 0), MaskSide.Right => (w, 0), MaskSide.Up => (0, -h), _ => (0, h) };
-            // Mảng bên cạnh ra ngoài trang thì tô theo nền xung quanh, không để vùng bị hở
+            // Dời hẳn ra ngoài vùng thì dời ít nhất đúng số điểm ảnh của vùng, để làm tròn không chép lấn một hàng của vùng che
+            static int Step(double offset, double size, int pixels, double scale)
+            {
+                var step = (int)Math.Round(offset * scale);
+                return Math.Abs(offset) >= size - 0.01 ? Math.Sign(offset) * Math.Max(pixels, Math.Abs(step)) : step;
+            }
+            int dx = Step(mask.Offset.X, mask.Area.Width, w, sx), dy = Step(mask.Offset.Y, mask.Area.Height, h, sy);
+            // Chỗ lấy nền ra ngoài trang thì tô theo nền xung quanh, không để vùng bị hở
             if (x0 + dx >= 0 && y0 + dy >= 0 && x1 + dx <= iw && y1 + dy <= ih)
                 return new MaskPixels(area, w, h, Read(source, x0 + dx, y0 + dy, w, h));
         }

@@ -26,8 +26,11 @@ public sealed record AppSettings
     public RecordCursor RecordCursor { get; init; } = RecordCursor.Normal;
     public bool RecordClicks { get; init; }
 
+    /// <summary>Chất lượng ảnh, video xuất ra: Nhỏ gọn (mặc định) hoặc Giữ như file gốc. Video luôn không có tiếng.</summary>
+    public ExportQuality ExportQuality { get; init; } = ExportQuality.Compact;
+
     [JsonIgnore]
-    public RecordLook RecordLook => new(RecordCursor, RecordClicks);
+    public RecordLook RecordLook => new(RecordCursor, RecordClicks, ExportQuality);
 
     /// <summary>Thông tin báo cáo lần trước đã nhập, để điền sẵn cho báo cáo mới.</summary>
     public string LastToolName { get; init; } = "";

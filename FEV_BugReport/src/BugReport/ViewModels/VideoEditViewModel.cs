@@ -41,6 +41,8 @@ public sealed partial class VideoEditViewModel : ObservableObject
         UndoCommand = new RelayCommand(Undo, () => CanEdit && _history.Count > 0);
         RedoCommand = new RelayCommand(Redo, () => CanEdit && _redo.Count > 0);
         SaveCommand = new RelayCommand(() => _ = SaveAsync(), () => CanEdit);
+        RotateLeftCommand = new RelayCommand(() => Rotate(-90), () => CanEdit && FrameSize.Width > 0);
+        RotateRightCommand = new RelayCommand(() => Rotate(90), () => CanEdit && FrameSize.Width > 0);
         CancelSaveCommand = new RelayCommand(() => _cancel?.Cancel(), () => IsSaving);
     }
 
@@ -74,6 +76,25 @@ public sealed partial class VideoEditViewModel : ObservableObject
     public RelayCommand UndoCommand { get; }
     public RelayCommand RedoCommand { get; }
     public RelayCommand SaveCommand { get; }
+
+    /// <summary>Xoay cả video 90° ngược, cùng chiều kim đồng hồ (nút Xoay trái, Xoay phải trong hàng công cụ).</summary>
+    public RelayCommand RotateLeftCommand { get; }
+    public RelayCommand RotateRightCommand { get; }
+
+    /// <summary>Chất lượng khi Lưu video (Cài đặt); cửa sổ chính đặt theo cài đặt của người dùng.</summary>
+    public static Func<ExportQuality> Quality { get; set; } = () => ExportQuality.Compact;
+
+    /// <summary>Góc xoay của video đang sửa (0, 90, 180, 270), để trình phát xoay hình theo.</summary>
+    public int Rotation => Edit.Rotation;
+
+    /// <summary>Xoay cả video 90°; chú thích xoay theo. Một bước hoàn tác; thành file khi bấm Lưu video.</summary>
+    public void Rotate(int degrees)
+    {
+        var (width, height) = FrameSize;
+        if (width <= 0 || IsSaving) return;
+        CloseFrame();
+        Change(Edit.Rotated(degrees, width, height));
+    }
     public RelayCommand CancelSaveCommand { get; }
 
     public VideoEdit Edit => _edit;
@@ -256,10 +277,11 @@ public sealed partial class VideoEditViewModel : ObservableObject
         if (IsSaving) return false;
         var edit = Edit;
         var path = Shot.VideoPath;
+        var quality = Quality();
         var (cancel, report) = BeginSave();
         try
         {
-            var result = (RenderedVideo)(await RunInBackground(() => VideoEditor.Save(path, edit, report, cancel.Token)))!;
+            var result = (RenderedVideo)(await RunInBackground(() => VideoEditor.Save(path, edit, report, cancel.Token, quality)))!;
             Shot.VideoSaved(result.FirstFrame, result.Length);
             var join = edit.IsJoin;
             IsDirty = false;
@@ -281,7 +303,7 @@ public sealed partial class VideoEditViewModel : ObservableObject
         }
         catch (Exception ex) when (IsVideoProblem(ex))
         {
-            Told?.Invoke($"Không lưu được video: {ex.Message}");
+            Told?.Invoke($"Không lưu được video: {Services.Problem.Reason(ex)}");
         }
         finally
         {
@@ -322,6 +344,7 @@ public sealed partial class VideoEditViewModel : ObservableObject
     private void Replace(VideoEdit next)
     {
         var notesChanged = !ReferenceEquals(_edit.Notes, next.Notes);
+        var turned = _edit.Rotation != next.Rotation;
         _edit = next;
         IsDirty = true;
         try
@@ -330,7 +353,7 @@ public sealed partial class VideoEditViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Told?.Invoke($"Chưa ghi được bản nháp phần sửa video: {ex.Message}");
+            Told?.Invoke($"Chưa ghi được bản nháp phần sửa video: {Services.Problem.Reason(ex)}");
         }
         if (SelectedIndex >= next.Pieces.Count) SelectedIndex = -1;
         if (Position > Length) Position = Length;
@@ -339,6 +362,12 @@ public sealed partial class VideoEditViewModel : ObservableObject
         Raise(nameof(IsJoin));
         Raise(nameof(Length));
         Raise(nameof(TimeText));
+        // Xoay (kể cả hoàn tác, làm lại xoay): trình phát đổi cỡ khung và chiều hình
+        if (turned)
+        {
+            Raise(nameof(Rotation));
+            Raise(nameof(FrameSize));
+        }
         NotesReplaced(notesChanged);
         Requery();
     }

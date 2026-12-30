@@ -35,12 +35,12 @@ public static class ReportChanges
     }
 
     /// <summary>Chụp lại báo cáo vừa tải về (mọi mục đang có trong kho trên máy), để lúc lưu so được.</summary>
-    public static ReportSource Snapshot(SavedReport info, BugStore store)
+    public static ReportSource Snapshot(SavedReport info, BugStore store, string assignee = "")
     {
         var items = store.LoadAll(out _);
         var codes = Codes(items.Select(b => b.Kind));
         return new ReportSource(info.Title, info.ToolName, info.ToolCode, info.Department, info.Proposer,
-            [.. items.Select((b, i) => new SourceItem(b.Id, codes[i], Fingerprint(b, store.FolderOf(b.Id))))]);
+            [.. items.Select((b, i) => new SourceItem(b.Id, codes[i], Fingerprint(b, store.FolderOf(b.Id))))], assignee);
     }
 
     /// <summary>
@@ -82,7 +82,7 @@ public static class ReportChanges
     /// "Tiêu đề: "A" → "B"; thêm 1 mục (BUG-004); bớt 1 mục (SUG-003); sửa 1 mục (BUG-001)".
     /// Mục thêm, sửa ghi mã trong báo cáo mới; mục bớt ghi mã lúc tải về. Báo cáo tải về từ bản cũ (chưa chụp lại) thì trống.
     /// </summary>
-    public static string Describe(ReportSource? before, SavedReport now, IReadOnlyList<BugItem> items, BugStore store)
+    public static string Describe(ReportSource? before, SavedReport now, IReadOnlyList<BugItem> items, BugStore store, string assignee = "")
     {
         if (before is null) return "";
         var parts = new List<string>();
@@ -95,6 +95,7 @@ public static class ReportChanges
         Field("Mã công cụ", before.ToolCode, now.ToolCode);
         Field("Bộ phận", before.Department, now.Department);
         Field("Người đề xuất", before.Proposer, now.Proposer);
+        Field("Người phụ trách", before.Assignee.Length > 0 ? before.Assignee : ReportTracking.Unassigned, assignee.Length > 0 ? assignee : ReportTracking.Unassigned);
 
         var codes = Codes(items.Select(b => b.Kind));
         var old = before.Items.GroupBy(i => i.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);

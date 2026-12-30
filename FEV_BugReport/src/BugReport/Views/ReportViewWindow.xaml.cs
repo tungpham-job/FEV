@@ -12,14 +12,16 @@ namespace Fev.BugReport.Views;
 public partial class ReportViewWindow : Window
 {
     private readonly ReportViewModel _model;
-    private readonly Action<SavedReportRow> _edit;
+    private readonly Action<SavedReportRow>? _edit;
     private readonly Action<SavedReportRow> _export;
 
-    public ReportViewWindow(ReportViewModel model, Action<SavedReportRow> edit, Action<SavedReportRow> export)
+    public ReportViewWindow(ReportViewModel model, Action<SavedReportRow>? edit, Action<SavedReportRow> export)
     {
         InitializeComponent();
         DataContext = _model = model;
         _edit = edit;
+        // Máy không được sửa báo cáo đã gửi thì không có nút Sửa
+        if (edit is null) EditButton.Visibility = Visibility.Collapsed;
         _export = export;
         SetTitle();
         model.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ReportViewModel.Title)) SetTitle(); };
@@ -35,7 +37,7 @@ public partial class ReportViewWindow : Window
     {
         var row = _model.Row;
         Close();
-        _edit(row);
+        _edit?.Invoke(row);
     }
 
     private void CloseWindow(object sender, RoutedEventArgs e) => Close();

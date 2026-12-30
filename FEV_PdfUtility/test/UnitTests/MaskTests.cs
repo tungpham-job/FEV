@@ -127,7 +127,7 @@ internal static partial class Program
     }
 
     private static PageMask Mask(Rect area, MaskMethod method, MaskSide side = MaskSide.Left, string color = "#00FF00", int group = 1) =>
-        new(group, area, method, side, color, MaskScope.All);
+        new(group, area, method, PageMask.Beside(area.Size, side), color, MaskScope.All);
 
     private static string SaveMasked(PdfSource reader, string name, params PageState[] states)
     {
@@ -210,8 +210,8 @@ internal static partial class Program
                     var final = MaskGeometry.ToFinal(layout, area);
                     var back = MaskGeometry.ToSource(layout, final);
                     Check(Math.Abs(back.X - area.X) < 0.01 && Math.Abs(back.Y - area.Y) < 0.01 && Math.Abs(back.Width - area.Width) < 0.01, "đổi toạ độ đi về phải khớp");
-                    foreach (var side in Enum.GetValues<MaskSide>())
-                        Check(MaskGeometry.MapSide(layout, MaskGeometry.MapSide(layout, side, true), false) == side, "đổi hướng đi về phải khớp");
+                    var offset = new Vector(-31, 7);
+                    Check((MaskGeometry.MapOffset(layout, MaskGeometry.MapOffset(layout, offset, true), false) - offset).Length < 0.01, "đổi độ dời đi về phải khớp");
                     if (!new Rect(layout.Final).IntersectsWith(final)) continue;
                     foreach (var method in Enum.GetValues<MaskMethod>())
                     {
@@ -423,6 +423,47 @@ internal static partial class Program
         Click(Radio("← Trái"));
         Settle(dialog);
         Check(!Shown().Contains("nằm ngoài trang"), "phía trái còn trong trang mà vẫn báo");
+        // Khung lấy nền: kéo tới chỗ khác, gần ngang hàng thì hít; dời vùng che thì khung đi theo; nút đặt nhanh đưa về sát cạnh
+        PageMask Now() => dialog.Build().Values.First().Single();
+        var w = NumberArea.Width;
+        var start = new Point(NumberArea.X - w / 2, NumberArea.Y + NumberArea.Height / 2);
+        Check((Now().Offset - new Vector(-w, 0)).Length < 0.01, "mặc định lấy sát bên trái");
+        dialog.PointerDown(start);
+        dialog.PointerMove(start + new Vector(-100, 3));
+        Pump(0.6);
+        Snap(dialog, "4a_source_drag.png");
+        dialog.PointerUp();
+        Settle(dialog);
+        Check(dialog.RegionCount == 1 && (Now().Offset - new Vector(-w - 100, 0)).Length < 0.01 && (Now().Area.TopLeft - NumberArea.TopLeft).Length < 0.01, $"kéo khung: {Now().Offset}");
+        Check(dialog.Build().Values.All(m => m.Single().Offset == Now().Offset), "mọi trang của vùng cùng độ dời");
+        Check(Shown().Contains("Đang lấy nền: trái 63 mm"), "dòng báo chỗ lấy: " + Shown());
+        Check(Find<System.Windows.Controls.RadioButton>(dialog.Cards).Where(r => r.GroupName == "MaskSide").All(r => r.IsChecked != true), "kéo tự do thì không nút đặt nhanh nào được chọn");
+        var grab = NumberArea.TopLeft + new Vector(20, 10);
+        dialog.PointerDown(grab);
+        dialog.PointerMove(grab + new Vector(-40, 0));
+        dialog.PointerUp();
+        Settle(dialog);
+        Check((Now().Offset - new Vector(-w - 100, 0)).Length < 0.01 && Math.Abs(Now().Area.X - (NumberArea.X - 40)) < 0.01, "dời vùng che thì khung đi theo");
+        dialog.PointerDown(grab + new Vector(-40, 0));
+        dialog.PointerMove(grab);
+        dialog.PointerUp();
+        Settle(dialog);
+        var from = new Point(NumberArea.X - w - 100 + w / 2, start.Y);
+        dialog.PointerDown(from);
+        dialog.PointerMove(new Point(NumberArea.X + w / 2 + 2, from.Y - 60));
+        dialog.PointerUp();
+        Settle(dialog);
+        Check(Math.Abs(Now().Offset.X) < 0.01 && Math.Abs(Now().Offset.Y + 60) < 0.01, $"thẳng cột phải hít: {Now().Offset}");
+        from = new Point(NumberArea.X + w / 2, start.Y - 60);
+        dialog.PointerDown(from);
+        dialog.PointerMove(from + new Vector(0, 45));
+        dialog.PointerUp();
+        Settle(dialog);
+        Check(Shown().Contains("khung lấy nền đè lên vùng che"), "đè lên vùng phải báo: " + Shown());
+        Click(Radio("← Trái"));
+        Settle(dialog);
+        Check((Now().Offset - new Vector(-w, 0)).Length < 0.01 && !Shown().Contains("đè lên vùng che"), "đặt nhanh về bên trái");
+
         Click(Method(MaskMethod.Color));
         Snap(dialog, "4_color.png");
 

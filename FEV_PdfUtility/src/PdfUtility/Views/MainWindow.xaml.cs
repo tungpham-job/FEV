@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -55,7 +56,7 @@ public partial class MainWindow : Window
 
     private IReadOnlyList<PageItem> Selected => _model.Selection;
 
-    /// <summary>Khoảng trống tối thiểu giữa nhóm nút bên trái và Lưới / Dải bên phải.</summary>
+    /// <summary>Khoảng trống tối thiểu giữa nhóm nút bên trái và nút Hướng dẫn bên phải.</summary>
     private const double ToolbarGap = 16;
 
     /// <summary>
@@ -70,7 +71,7 @@ public partial class MainWindow : Window
         if (Content is not FrameworkElement content || content.ActualWidth <= 0) return;
         var frame = ActualWidth - content.ActualWidth;
         var padding = ToolBarBox.Padding.Left + ToolBarBox.Padding.Right + ToolBarBox.BorderThickness.Left + ToolBarBox.BorderThickness.Right;
-        var needed = Math.Ceiling(Natural(ToolLeft) + Natural(ToolRight) + ToolbarGap + padding + frame);
+        var needed = Math.Ceiling(Natural(ToolLeft) + HelpButton.DesiredSize.Width + ToolbarGap + padding + frame);
         if (needed > MinWidth) MinWidth = needed;
     }
 
@@ -208,11 +209,37 @@ public partial class MainWindow : Window
         _toastTimer.Start();
     }
 
+    // ---------- hướng dẫn ----------
+
+    /// <summary>File hướng dẫn đặt cùng chỗ với bản cài trên máy người dùng.</summary>
+    internal const string ManualPath = @"C:\tool\FURU_TOOLS\_SysApps\FEV_PdfUtility\Manual.html";
+
+    private void OnHelp(object sender, RoutedEventArgs e) => OpenManual(ManualPath);
+
+    /// <summary>Mở bằng trình duyệt mặc định; thiếu file hoặc không mở được thì báo, không làm dừng ứng dụng.</summary>
+    internal void OpenManual(string path)
+    {
+        if (!File.Exists(path))
+        {
+            ShowToast($"Không thấy file hướng dẫn: {path}");
+            return;
+        }
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            ShowToast($"Không mở được file hướng dẫn: {ex.Message}");
+        }
+    }
+
     // ---------- chế độ xem ----------
 
     private void OnViewChanged(object sender, RoutedEventArgs e)
     {
-        if (List is null) return;
+        // Lúc đang dựng cửa sổ, nút Lưới được tích trước khi có nút Dải
+        if (StripMode is null) return;
         var strip = StripMode.IsChecked == true;
         _model.View = strip ? ViewMode.Strip : ViewMode.Grid;
         List.Vertical = strip;
@@ -228,6 +255,12 @@ public partial class MainWindow : Window
 
     private void OnPreviewPrevious(object sender, RoutedEventArgs e) => GoTo((CurrentPage?.Number ?? 1) - 2);
     private void OnPreviewNext(object sender, RoutedEventArgs e) => GoTo(CurrentPage?.Number ?? 0);
+
+    /// <summary>Một nấc của nút − / +; thanh trượt tự giữ trong giới hạn.</summary>
+    private const int ThumbStep = 20;
+
+    private void OnThumbSmaller(object sender, RoutedEventArgs e) => ThumbSlider.Value -= ThumbStep;
+    private void OnThumbLarger(object sender, RoutedEventArgs e) => ThumbSlider.Value += ThumbStep;
 
     private void OnGotoFocus(object sender, RoutedEventArgs e) => GotoBox.SelectAll();
 
@@ -262,23 +295,9 @@ public partial class MainWindow : Window
             if (e.Key == Key.Tab) BusyCancel.Focus();
             return;
         }
-        if (Keyboard.Modifiers != ModifierKeys.Control && Keyboard.Modifiers != (ModifierKeys.Control | ModifierKeys.Shift)) return;
-        var typing = Keyboard.FocusedElement is TextBox;
-        var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-        switch (e.Key)
-        {
-            case Key.O: OnOpen(this, e); break;
-            case Key.S when _model.HasPages: _ = SaveAsync(); break;
-            case Key.G:
-                GotoBox.Focus();
-                GotoBox.SelectAll();
-                break;
-            case Key.Z when !typing && !shift: _model.Undo(); AfterHistory(); break;
-            case Key.Z when !typing && shift:
-            case Key.Y when !typing: _model.Redo(); AfterHistory(); break;
-            case Key.A when !typing: List.SelectAll(); break;
-            default: return;
-        }
+        if (e.Key != Key.A || Keyboard.Modifiers is not (ModifierKeys.Control or (ModifierKeys.Control | ModifierKeys.Shift))) return;
+        if (Keyboard.FocusedElement is TextBox) return;
+        List.SelectAll();
         e.Handled = true;
     }
 
@@ -409,8 +428,13 @@ public partial class MainWindow : Window
 
     private void OnRemove(object sender, RoutedEventArgs e) => Remove();
 
+    /// <summary>Hỏi trước khi xoá trang (nhận số trang sẽ xoá); bài thử thay bằng câu trả lời sẵn.</summary>
+    internal Func<int, bool> ConfirmRemove { get; set; } =
+        count => MessageWindow.Ask($"Xoá {count} trang đang chọn?", MessageKind.Warning, "Huỷ", "Xoá") == 1;
+
     private void Remove()
     {
+        if (Selected.Count == 0 || !ConfirmRemove(Selected.Count)) return;
         var index = Selected.Count > 0 ? Selected[0].Number - 1 : 0;
         _model.Remove(Selected.ToList());
         if (_model.Pages.Count > 0) GoTo(Math.Min(index, _model.Pages.Count - 1));

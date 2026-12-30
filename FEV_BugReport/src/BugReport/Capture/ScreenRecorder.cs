@@ -14,7 +14,8 @@ public sealed record RecordedVideo(string Path, BitmapSource FirstFrame, TimeSpa
 public sealed class ScreenRecorder
 {
     public const int SmallestSide = 64;
-    private const int FramesPerSecond = 15;
+    /// <summary>Số khung hình mỗi giây khi quay: Nhỏ gọn 15, Giữ như file gốc 30.</summary>
+    private int FramesPerSecond => _look.Quality == Models.ExportQuality.Original ? 30 : 15;
     private const int LongestSide = 1920;
     // Chờ lớp phủ và cửa sổ Bug Report biến mất hẳn rồi mới quay
     private const int SettleMilliseconds = 400;
@@ -91,9 +92,9 @@ public sealed class ScreenRecorder
     }
 
     /// <summary>H.264 cần cạnh chẵn; vùng lớn được thu nhỏ để file không quá nặng.</summary>
-    public static (int Width, int Height) OutputSize(int width, int height)
+    public static (int Width, int Height) OutputSize(int width, int height, bool keepSize = false)
     {
-        var scale = Math.Min(1, (double)LongestSide / Math.Max(width, height));
+        var scale = keepSize ? 1 : Math.Min(1, (double)LongestSide / Math.Max(width, height));
         return (Math.Max(SmallestSide, (int)(width * scale) & ~1), Math.Max(SmallestSide, (int)(height * scale) & ~1));
     }
 
@@ -104,10 +105,12 @@ public sealed class ScreenRecorder
         var path = System.IO.Path.Combine(TempFolder, Guid.NewGuid().ToString("N") + ".mp4");
         try
         {
-            var (width, height) = OutputSize(_area.Width, _area.Height);
+            // Giữ như file gốc: không thu nhỏ khung hình, 30 khung/giây, bitrate cao hơn
+            var original = _look.Quality == Models.ExportQuality.Original;
+            var (width, height) = OutputSize(_area.Width, _area.Height, keepSize: original);
             // Lẻ một điểm thì bỏ điểm đó thay vì co cả khung hình
             var area = width == (_area.Width & ~1) && height == (_area.Height & ~1) ? _area with { Width = width, Height = height } : _area;
-            var bits = Math.Clamp((int)(width * (long)height * FramesPerSecond / 8), 1_000_000, 6_000_000);
+            var bits = original ? (int)Math.Clamp(width * (long)height * FramesPerSecond * 0.12, 2_000_000, 20_000_000) : Math.Clamp((int)(width * (long)height * FramesPerSecond / 8), 1_000_000, 6_000_000);
             // Theo dõi click trên luồng riêng suốt lúc quay, chỉ khi Cài đặt bật vòng click
             using var clicks = _look.ShowClicks ? new ClickWatcher() : null;
             using var source = new FrameSource(area, width, height, _look, clicks);

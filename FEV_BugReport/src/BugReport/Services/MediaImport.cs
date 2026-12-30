@@ -77,11 +77,11 @@ public static class MediaImport
     /// Đọc file và chép vào thư mục Kho media (chạy ở nền được). Ảnh lấy khung đầu; video lấy khung đầu làm ảnh đại diện và độ dài.
     /// File không đọc được thì báo lỗi, không để lại gì trong Kho media.
     /// </summary>
-    public static Shot Store(string folder, string file, DateTime now, Action<double>? progress = null)
+    public static Shot Store(string folder, string file, DateTime now, Action<double>? progress = null, ExportQuality quality = ExportQuality.Compact)
     {
         if (NeedsConvert(file))
         {
-            // Đổi sang MP4 (H.264, 15 khung/giây, không tiếng, như video quay) vào thư mục tạm, chép vào Kho media rồi xoá bản tạm
+            // Đổi sang MP4 (H.264, không tiếng; số khung hình và bitrate theo Cài đặt chất lượng) vào thư mục tạm, chép vào Kho media rồi xoá bản tạm
             var temp = Path.Combine(Path.GetTempPath(), "FEV_BugReport_import");
             Directory.CreateDirectory(temp);
             var output = Path.Combine(temp, Guid.NewGuid().ToString("N") + ".mp4");
@@ -94,7 +94,7 @@ public static class MediaImport
                     length = probe.Length;
                 }
                 if (length <= TimeSpan.Zero) throw new InvalidDataException("Không đọc được độ dài video");
-                var rendered = VideoRenderer.Render([new RenderPiece(file, TimeSpan.Zero, length)], output, progress);
+                var rendered = VideoRenderer.Render([new RenderPiece(file, TimeSpan.Zero, length)], output, progress, quality: quality);
                 return ShotStore.Add(folder, rendered.FirstFrame, now, new RecordedVideo(output, rendered.FirstFrame, rendered.Length));
             }
             finally

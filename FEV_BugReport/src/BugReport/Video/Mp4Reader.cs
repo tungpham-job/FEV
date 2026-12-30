@@ -13,6 +13,7 @@ public sealed unsafe class Mp4Reader : IDisposable
     private static readonly Guid MajorType = new("48eba18e-f8c9-4687-bf11-0a74c9f96a8f");
     private static readonly Guid SubType = new("f7e34c9a-42e8-4714-b74b-cb29d72c35e5");
     private static readonly Guid FrameSize = new("1652c33d-d6b2-4012-b834-72030849a37d");
+    private static readonly Guid FrameRate = new("c459a2e8-3d2c-4e44-b132-fee5156c7bb0");
     private static readonly Guid DefaultStride = new("644b4e48-1e02-4516-b0eb-c01ca9d49ac6");
     private static readonly Guid VideoType = new("73646976-0000-0010-8000-00aa00389b71");
     private static readonly Guid Rgb32 = new("00000016-0000-0010-8000-00aa00389b71");
@@ -61,6 +62,9 @@ public sealed unsafe class Mp4Reader : IDisposable
             if (attributes != 0) Marshal.Release(attributes);
         }
     }
+
+    /// <summary>Số khung hình mỗi giây ghi trong file; không có thì 15.</summary>
+    public double FramesPerSecond { get; private set; } = 15;
 
     public int Width { get; private set; }
     public int Height { get; private set; }
@@ -149,6 +153,11 @@ public sealed unsafe class Mp4Reader : IDisposable
             Check(((delegate* unmanaged[Stdcall]<nint, Guid*, ulong*, int>)Method(type, 8))(type, &sizeKey, &size));
             _codedWidth = (int)(size >> 32);
             _codedHeight = (int)(size & 0xFFFFFFFF);
+            // Số khung hình mỗi giây (tử số << 32 | mẫu số); không ghi thì coi như 15 như video quay
+            var rateKey = FrameRate;
+            ulong rate;
+            if (((delegate* unmanaged[Stdcall]<nint, Guid*, ulong*, int>)Method(type, 8))(type, &rateKey, &rate) == 0 && (rate & 0xFFFFFFFF) != 0)
+                FramesPerSecond = (double)(rate >> 32) / (rate & 0xFFFFFFFF);
             var strideKey = DefaultStride;
             uint stride;
             // Không ghi chiều dòng thì RGB của Windows mặc định là dòng dưới cùng trước

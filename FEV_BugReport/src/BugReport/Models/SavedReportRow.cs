@@ -1,4 +1,4 @@
-﻿namespace Fev.BugReport.Models;
+namespace Fev.BugReport.Models;
 
 /// <summary>Một mục trong báo cáo đã lưu, hiện ở cột Nội dung.</summary>
 public sealed record SavedItem(string Code, ReportKind Kind, string Title, string Status, string Severity);
@@ -7,11 +7,12 @@ public sealed record SavedItem(string Code, ReportKind Kind, string Title, strin
 /// Một dòng của Danh sách báo cáo đã lưu. Ưu tiên tính theo cách A: cộng điểm các mục còn mở (Mới, Đang sửa),
 /// Nghiêm trọng 5, Trung bình 2, Nhẹ 1; từ 5 điểm là Cao, 2 đến 4 Trung bình, 1 Thấp, 0 Đã xong.
 /// </summary>
-public sealed class SavedReportRow
+public sealed class SavedReportRow : Mvvm.ObservableObject
 {
-    public SavedReportRow(SavedReport info, IReadOnlyList<BugItem> items)
+    public SavedReportRow(SavedReport info, IReadOnlyList<BugItem> items, ReportTracking? tracking = null)
     {
         Info = info;
+        _tracking = tracking ?? new ReportTracking();
         BugItem.Number(items);
         Items = [.. items.Select(i => new SavedItem(i.Code, i.Kind, i.DisplayTitle, Labels.Of(i.Status), Labels.Of(i.Severity)))];
         Score = ScoreOf(items);
@@ -21,6 +22,32 @@ public sealed class SavedReportRow
     }
 
     public static string[] Priorities { get; } = ["Cao", "Trung bình", "Thấp", "Đã xong"];
+
+    private ReportTracking _tracking;
+
+    /// <summary>Người phụ trách, Trạng thái chung (status.json); đổi trên danh sách thì cập nhật ngay.</summary>
+    public ReportTracking Tracking
+    {
+        get => _tracking;
+        set
+        {
+            if (!Set(ref _tracking, value)) return;
+            Raise(nameof(Assignee));
+            Raise(nameof(AssigneeText));
+            Raise(nameof(Status));
+            Raise(nameof(StatusIndex));
+            Raise(nameof(StatusText));
+        }
+    }
+
+    public string Assignee => Tracking.Assignee;
+
+    /// <summary>Chữ trong ô Người phụ trách: tên, hoặc "(chưa phân công)".</summary>
+    public string AssigneeText => Assignee.Length > 0 ? Assignee : ReportTracking.Unassigned;
+
+    public OverallStatus Status => Tracking.Status;
+    public int StatusIndex => (int)Status;
+    public string StatusText => ReportTracking.TextOf(Status);
 
     public SavedReport Info { get; }
     public string Id => Info.Id;
@@ -43,7 +70,7 @@ public sealed class SavedReportRow
     public int PrioritySort => (3 - Array.IndexOf(Priorities, Priority)) * 1000 + Score;
 
     /// <summary>Chữ để tìm: mọi thông tin của báo cáo và các mục.</summary>
-    public string SearchText => string.Join(" ", new[] { Title, ToolName, ToolCode, Department, Proposer, Machine, Id }
+    public string SearchText => string.Join(" ", new[] { Title, ToolName, ToolCode, Department, Proposer, Machine, Id, Assignee, StatusText }
         .Concat(Items.SelectMany(i => new[] { i.Code, i.Title })));
 
     public static int PointsOf(Severity severity) => severity switch

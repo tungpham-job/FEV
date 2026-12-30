@@ -59,7 +59,7 @@ public sealed record VideoNote(string Id, Mark Mark, TimeSpan Start, TimeSpan En
 /// Phần sửa của một video: các đoạn nối liền theo thứ tự, và các chú thích theo thời gian.
 /// From là tên file ảnh của các video gốc đã ghép (để xoá chúng sau khi lưu nếu người dùng chọn).
 /// </summary>
-public sealed record VideoEdit(IReadOnlyList<VideoPiece> Pieces, IReadOnlyList<string>? From = null, IReadOnlyList<VideoNote>? Notes = null)
+public sealed record VideoEdit(IReadOnlyList<VideoPiece> Pieces, IReadOnlyList<string>? From = null, IReadOnlyList<VideoNote>? Notes = null, int Rotation = 0)
 {
     public IReadOnlyList<VideoNote> AllNotes => Notes ?? [];
 
@@ -108,6 +108,26 @@ public sealed record VideoEdit(IReadOnlyList<VideoPiece> Pieces, IReadOnlyList<s
         if (Notes is null) return this;
         var length = Length;
         return this with { Notes = [.. Notes.Where(n => n.Start < length).Select(n => n.End > length ? n with { End = length } : n)] };
+    }
+
+    /// <summary>
+    /// Xoay cả video thêm <paramref name="degrees"/> (bội số 90, chiều kim đồng hồ). <paramref name="width"/>×<paramref name="height"/>
+    /// là khung đang hiển thị (đã xoay theo góc cũ); chú thích đổi toạ độ sang khung mới.
+    /// </summary>
+    public VideoEdit Rotated(int degrees, int width, int height)
+    {
+        if (Turn.Normalize(degrees) == 0) return this;
+        var unit = Editing.ShotPainter.UnitOf(width, height);
+        Mark Move(Mark mark)
+        {
+            var box = mark.Kind == MarkKind.Text ? Editing.ShotPainter.BoundsOf(mark, unit) : default;
+            return Turn.Marked(mark, width, height, degrees, box.Width, box.Height);
+        }
+        return this with
+        {
+            Rotation = Turn.Normalize(Rotation + degrees),
+            Notes = Notes is null ? null : [.. Notes.Select(n => n with { Mark = Move(n.Mark) })],
+        };
     }
 
     /// <summary>Chuyển đoạn thứ <paramref name="from"/> tới vị trí <paramref name="to"/>.</summary>
@@ -219,13 +239,13 @@ public static class VideoEditor
     /// <summary>
     /// Dựng video theo phần sửa và thay &lt;tên&gt;.mp4. Bản gốc được giữ lại ở lần đầu. Lỗi hay bấm dừng thì video đang dùng còn nguyên.
     /// </summary>
-    public static RenderedVideo Save(string videoPath, VideoEdit edit, Action<double>? progress = null, CancellationToken cancel = default)
+    public static RenderedVideo Save(string videoPath, VideoEdit edit, Action<double>? progress = null, CancellationToken cancel = default, ExportQuality quality = ExportQuality.Compact)
     {
         var pieces = edit.Pieces.Select(p => new RenderPiece(SourceOf(videoPath, p.Source), p.Start, p.End)).ToList();
         var rendered = Path.ChangeExtension(videoPath, ".new.mp4");
         try
         {
-            var result = VideoRenderer.Render(pieces, rendered, progress, cancel, edit.AllNotes, image => NoteOverlay.LoadImage(ImagePath(videoPath, image)));
+            var result = VideoRenderer.Render(pieces, rendered, progress, cancel, edit.AllNotes, image => NoteOverlay.LoadImage(ImagePath(videoPath, image)), quality, edit.Rotation);
             var original = OriginalPath(videoPath);
             // Chỉ cần giữ bản gốc khi còn đoạn lấy từ chính video; video ghép lấy từ các file đoạn đi kèm
             if (!File.Exists(original) && edit.Pieces.Any(p => p.Source.Length == 0)) File.Move(videoPath, original);

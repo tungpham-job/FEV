@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Windows.Data;
@@ -42,7 +42,7 @@ public sealed partial class MainViewModel : ObservableObject
         ShowQueueCommand = new RelayCommand(() => Go(Screen.Queue));
         ShowSavedCommand = new RelayCommand(() => Go(Screen.Saved));
         WriteReportCommand = new RelayCommand(WriteReport, () => _store is not null && Queue!.HasItems);
-        SaveCommand = new RelayCommand(() => _ = SaveReportAsync(), () => _store is not null && HasBugs && !IsSaving);
+        SaveCommand = new RelayCommand(() => _ = SaveReportAsync(), () => _store is not null && HasBugs && !IsSaving && CanSend);
 
         DuplicateCommand = new RelayCommand(Duplicate, () => Selected is not null);
         CopyCommand = new RelayCommand(Copy, () => Selected is not null);
@@ -59,6 +59,9 @@ public sealed partial class MainViewModel : ObservableObject
         ReportShots.Problem += Notify;
         Queue.Told += text => Show(text);
         ReportShots.Told += text => Show(text);
+        // Chất lượng xuất ảnh, lưu video theo Cài đặt của người dùng (luôn đọc cài đặt hiện tại)
+        Queue.Quality = ReportShots.Quality = () => Settings.ExportQuality;
+        VideoEditViewModel.Quality = () => Settings.ExportQuality;
         Queue.Items.CollectionChanged += (_, _) => { Raise(nameof(QueueTitle)); Raise(nameof(CaptureFirst)); };
         ReportShots.Items.CollectionChanged += (_, _) => RefreshCover();
         Bugs.CollectionChanged += (_, _) => BugItem.Number(Bugs);
@@ -88,7 +91,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Gợi ý cho ô Tên công cụ và Bộ phận: những gì đã từng nhập.</summary>
     public string[] ToolNames => Settings.ToolNames;
-    public string[] Departments => Settings.Departments;
+    public string[] Departments => UserDirectory.Departments;
 
     /// <summary>Vừa tạo mục mới từ Kho media; giao diện đưa con trỏ vào ô Nội dung báo cáo.</summary>
     public event Action? WroteItem;
@@ -220,7 +223,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
-            return (Message = $"{(video is null ? "Không lưu được ảnh vừa chụp" : $"Không lưu được video, file tạm còn ở {video.Path}")}: {ex.Message}", null);
+            return (Message = $"{(video is null ? "Không lưu được ảnh vừa chụp" : $"Không lưu được video, file tạm còn ở {video.Path}")}: {Services.Problem.Reason(ex)}", null);
         }
     }
 
@@ -271,6 +274,7 @@ public sealed partial class MainViewModel : ObservableObject
         IsImporting = true;
         Go(Screen.Queue);
         var folder = Settings.QueuePath;
+        var quality = Settings.ExportQuality;
         var added = new List<Shot>();
         var broken = new List<string>();
         try
@@ -291,7 +295,7 @@ public sealed partial class MainViewModel : ObservableObject
                 }
                 try
                 {
-                    var shot = (Shot)(await RunInBackground(() => MediaImport.Store(folder, file, DateTime.Now, Report)))!;
+                    var shot = (Shot)(await RunInBackground(() => MediaImport.Store(folder, file, DateTime.Now, Report, quality)))!;
                     Queue.AddStored(shot);
                     shot.Title = Path.GetFileNameWithoutExtension(file);
                     added.Add(shot);
@@ -362,7 +366,7 @@ public sealed partial class MainViewModel : ObservableObject
                 try { ShotStore.Delete(copy); }
                 catch (Exception inner) when (IsStorageProblem(inner)) { }
             }
-            Message = $"Không chuyển được ảnh vào {bug.Code}: {ex.Message}";
+            Message = $"Không chuyển được ảnh vào {bug.Code}: {Services.Problem.Reason(ex)}";
             return false;
         }
 
@@ -386,7 +390,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
-            Message = $"Không đọc được Kho media: {ex.Message}";
+            Message = $"Không đọc được Kho media: {Services.Problem.Reason(ex)}";
         }
     }
 
@@ -409,7 +413,7 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex) when (IsStorageProblem(ex))
         {
             _reportId = "";
-            Message = $"Không đọc được ảnh của {Selected.Code}: {ex.Message}";
+            Message = $"Không đọc được ảnh của {Selected.Code}: {Services.Problem.Reason(ex)}";
         }
     }
 
@@ -464,12 +468,13 @@ public sealed partial class MainViewModel : ObservableObject
             _infoSaver = new AutoSaver<ReportInfo>(SaveInfo);
             _infoSaver.Saved += ReportSaved;
             Report = info;
+            ApplyMe(fresh: false);
             Selected = Bugs.FirstOrDefault();
             if (broken.Count > 0) Message = $"Không đọc được {broken.Count} báo cáo: {string.Join(", ", broken)}";
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
-            StorageError = $"Không mở được nơi lưu \"{Settings.LocalPath}\". {ex.Message}";
+            StorageError = $"Không mở được nơi lưu \"{Settings.LocalPath}\". {Services.Problem.Reason(ex)}";
         }
         CountChanged();
     }
@@ -502,7 +507,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
-            Message = $"Không tạo được báo cáo: {ex.Message}";
+            Message = $"Không tạo được báo cáo: {Services.Problem.Reason(ex)}";
         }
     }
 
@@ -514,6 +519,11 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task SaveReportAsync()
     {
         if (IsSaving) return;
+        if (!CanSend)
+        {
+            Show(UserNotice);
+            return;
+        }
         // Tiêu đề báo cáo, Bộ phận và Người đề xuất là bắt buộc
         ReportTitleMissing = string.IsNullOrWhiteSpace(Report.Title);
         DepartmentMissing = string.IsNullOrWhiteSpace(Report.Department);
@@ -522,7 +532,7 @@ public sealed partial class MainViewModel : ObservableObject
             .Where(x => x.Item1).Select(x => x.Item2).ToList();
         if (missing.Count > 0)
         {
-            Show($"Nhập {string.Join(", ", missing)} trước khi lưu");
+            Show($"Nhập {string.Join(", ", missing)} trước khi gửi");
             return;
         }
         if (!Flush())
@@ -557,16 +567,19 @@ public sealed partial class MainViewModel : ObservableObject
         if (savedVideos < 0) return;
 
         var now = DateTimeOffset.Now;
-        string machine = System.Environment.MachineName, user = System.Environment.UserName;
+        string machine = System.Environment.MachineName, user = UserName;
         var info = new SavedReport("", now, machine, user, Report.Title.Trim(), Report.ToolName.Trim(), Report.ToolCode.Trim(), Report.Department.Trim(), Report.Proposer.Trim());
         var items = ready.Select(b => new UploadItem(b.Id, _store!.FolderOf(b.Id))).ToList();
         // Nhật ký: báo cáo tải về để sửa mà lưu đè là Lưu sửa, lưu riêng là Lưu thành báo cáo mới
         var sourceId = Report.SourceId;
         var source = Report.Source;
+        // Người phụ trách theo ô; "(chưa phân công)" gõ tay cũng là trống
+        var assignee = Report.Assignee.Trim();
+        if (assignee == ReportTracking.Unassigned) assignee = "";
         var action = overwrite is not null ? LogActions.SaveEdit : sourceId.Length > 0 ? LogActions.SaveAsNew : LogActions.SaveNew;
         var store = _store!;
         IsSaving = true;
-        Show("Đang lưu lên thư mục dùng chung…");
+        Show("Đang gửi báo cáo…");
         UploadOutcome outcome;
         var detail = "";
         try
@@ -577,8 +590,8 @@ public sealed partial class MainViewModel : ObservableObject
                 {
                     detail = action switch
                     {
-                        LogActions.SaveEdit => ReportChanges.Describe(source, info, ready, store),
-                        LogActions.SaveAsNew => $"Sửa từ báo cáo {sourceId}" + (shared.Exists(sourceId) ? "" : " (bản cũ không còn trên thư mục dùng chung)"),
+                        LogActions.SaveEdit => ReportChanges.Describe(source, info, ready, store, assignee),
+                        LogActions.SaveAsNew => $"Sửa từ báo cáo {sourceId}" + (shared.Exists(sourceId) ? "" : " (bản cũ không còn)"),
                         _ => ReportChanges.KindCounts(ready.Select(b => b.Kind)),
                     };
                 }
@@ -587,14 +600,14 @@ public sealed partial class MainViewModel : ObservableObject
                     // Chỉ là phần ghi chú của nhật ký, không chặn việc lưu
                     detail = "";
                 }
-                var id = shared.Upload(info, items, overwrite);
+                var id = shared.Upload(info, items, overwrite, assignee);
                 return new UploadOutcome(id, shared.Log(now, machine, user, action, id, info.Title, items.Count, "Thành công", detail));
             }))!;
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
-            shared.Log(now, machine, user, action, overwrite ?? "(chưa cấp mã)", info.Title, items.Count, $"Lỗi: {ex.Message}", detail);
-            Show($"Không lưu được lên thư mục dùng chung: {ex.Message}. Báo cáo vẫn còn nguyên trên máy");
+            shared.Log(now, machine, user, action, overwrite ?? "(chưa cấp mã)", info.Title, items.Count, $"Lỗi: {Services.Problem.Reason(ex)}", detail);
+            Show("Không gửi được. Kiểm tra mạng rồi thử lại; báo cáo vẫn còn trên máy");
             return;
         }
         finally
@@ -625,11 +638,13 @@ public sealed partial class MainViewModel : ObservableObject
         CountChanged();
         var kept = Report;
         Report = new ReportInfo { ToolName = kept.ToolName, ToolCode = kept.ToolCode, Department = kept.Department, Proposer = kept.Proposer };
+        ReloadUsers();
+        ApplyMe(fresh: true);
         _infoSaver?.Touch(Report);
         _infoSaver?.Flush();
         Selected = Bugs.FirstOrDefault();
 
-        var text = $"Đã {(overwrite is null ? "lưu" : "lưu đè")} \"{info.Title}\" lên thư mục dùng chung: {items.Count} mục";
+        var text = $"Đã {(overwrite is null ? "gửi" : "gửi đè")} \"{info.Title}\": {items.Count} mục";
         if (savedVideos > 0) text += $", đã lưu {savedVideos} video có chỗ sửa";
         text += failed == 0 ? ", đã xoá bản trên máy" : $". Chưa xoá được {failed} mục trên máy";
         if (Bugs.Count > 0) text += $". {Bugs.Count} mục nháp vẫn ở Báo cáo đang sửa";
@@ -661,6 +676,7 @@ public sealed partial class MainViewModel : ObservableObject
         Selected = null;
         IsSaving = true;
         var context = SynchronizationContext.Current;
+        var quality = Settings.ExportQuality;
         try
         {
             for (var i = 0; i < pending.Count; i++)
@@ -677,12 +693,12 @@ public sealed partial class MainViewModel : ObservableObject
                 {
                     var path = shot.VideoPath;
                     var result = (Video.RenderedVideo)(await RunVideoWork(() =>
-                        Video.VideoEditor.Save(path, Video.VideoEditor.LoadWorking(path).Edit, Report)))!;
+                        Video.VideoEditor.Save(path, Video.VideoEditor.LoadWorking(path).Edit, Report, default, quality)))!;
                     shot.VideoSaved(result.FirstFrame, result.Length);
                 }
                 catch (Exception ex) when (VideoEditViewModel.IsVideoProblem(ex))
                 {
-                    Show($"Không lưu được video \"{shot.Name}\" của {bug.Code}: {ex.Message}. Báo cáo chưa được lưu, vẫn còn nguyên trên máy");
+                    Show($"Không lưu được video \"{shot.Name}\" của {bug.Code}: {Services.Problem.Reason(ex)}. Báo cáo chưa được gửi, vẫn còn nguyên trên máy");
                     Selected = keep;
                     return -1;
                 }
@@ -758,7 +774,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (e.PropertyName == nameof(ReportInfo.ToolName)) Raise(nameof(ProjectName));
         if (e.PropertyName == nameof(ReportInfo.Title) && Report.Title.Trim().Length > 0) ReportTitleMissing = false;
-        if (e.PropertyName == nameof(ReportInfo.Department) && Report.Department.Trim().Length > 0) DepartmentMissing = false;
+        if (e.PropertyName == nameof(ReportInfo.Department) && Report.Department.Trim().Length > 0) DepartmentMissing = false;        if (e.PropertyName == nameof(ReportInfo.Department)) OnDepartmentChanged();
         if (e.PropertyName == nameof(ReportInfo.Proposer) && Report.Proposer.Trim().Length > 0) ProposerMissing = false;
         _infoSaver?.Touch(Report);
     }
@@ -795,7 +811,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         catch (Exception ex) when (IsStorageProblem(ex))
         {
-            Message = $"Không lưu được thứ tự các mục: {ex.Message}";
+            Message = $"Không lưu được thứ tự các mục: {Services.Problem.Reason(ex)}";
         }
     }
 

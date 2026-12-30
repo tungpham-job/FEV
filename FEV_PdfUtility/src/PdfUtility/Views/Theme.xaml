@@ -50,6 +50,7 @@
     <Geometry x:Key="IconMask">M4,2 h16 v20 H4 Z M8,14 h9 v5 H8 Z M8,17 l3,-3 M10,19 l5,-5 M14,19 l3,-3 M8,6 h8 M8,10 h5</Geometry>
     <Geometry x:Key="IconGrid">M3,3 h7 v7 H3 Z M14,3 h7 v7 h-7 Z M3,14 h7 v7 H3 Z M14,14 h7 v7 h-7 Z</Geometry>
     <Geometry x:Key="IconStrip">M3,3 h5 v5 H3 Z M3,10 h5 v5 H3 Z M3,17 h5 v4 H3 Z M11,3 h10 v18 H11 Z</Geometry>
+    <Geometry x:Key="IconHelp">M12,6 C10,4.3 6.5,3.8 3,4.5 V19 C6.5,18.3 10,18.8 12,20.5 C14,18.8 17.5,18.3 21,19 V4.5 C17.5,3.8 14,4.3 12,6 Z M12,6 V20.5</Geometry>
     <Geometry x:Key="IconDrop">M14,5 l5,5 M16.5,7.5 l-9,9 H4.5 v-3 l9,-9 M15,6 l2,-2 a1.8,1.8 0 0 1 3,3 l-2,2</Geometry>
     <Geometry x:Key="IconDocument">M14,3 H6 v18 h12 V7 Z M14,3 v4 h4 M12,11 v6 M9,14 l3,3 l3,-3</Geometry>
 
@@ -253,6 +254,32 @@
         </Style.Triggers>
     </Style>
 
+    <!-- Nút − / + ở hai đầu thanh trượt trên thanh trạng thái (nền tối) -->
+    <Style x:Key="StatusStep" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource DeskText}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Width" Value="22"/>
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="#6B7079" BorderThickness="1" CornerRadius="5">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#44474D"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Nút chọn chế độ xem (Lưới / Dải) -->
     <Style x:Key="ViewToggle" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource Ink}"/>
@@ -261,10 +288,11 @@
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Height" Value="30"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding v:Glyph.Corner}" Padding="10,0" Height="30">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding v:Glyph.Corner}" Padding="10,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path Style="{StaticResource Icon}" Data="{TemplateBinding v:Glyph.Data}" Margin="0,0,5,0">
                                 <Path.LayoutTransform><ScaleTransform ScaleX="0.7" ScaleY="0.7"/></Path.LayoutTransform>

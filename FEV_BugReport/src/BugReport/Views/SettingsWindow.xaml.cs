@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -24,9 +24,6 @@ public partial class SettingsWindow : Window
         _settings = settings;
         InitializeComponent();
         PathBox.Text = settings.LocalPath;
-        SharedBox.Text = AppSettings.SharedRoot;
-        SharedState.Text = Directory.Exists(AppSettings.SharedRoot) ? "● Đã kết nối" : "○ Chưa kết nối";
-        SharedNote.Text = $"Cố định, không đổi được. Nhật ký lưu, sửa, xoá báo cáo ghi ở {System.IO.Path.Combine(AppSettings.SharedRoot, "Log")}.";
         RegionBox.Text = settings.HotkeyRegion;
         WindowBox.Text = settings.HotkeyWindow;
         ScreenBox.Text = settings.HotkeyScreen;
@@ -35,6 +32,8 @@ public partial class SettingsWindow : Window
         CursorBox.SelectedIndex = Math.Clamp((int)settings.RecordCursor, 0, RecordLook.CursorTexts.Length - 1);
         ClickBox.ItemsSource = RecordLook.ClickTexts;
         ClickBox.SelectedIndex = settings.RecordClicks ? 1 : 0;
+        QualityBox.ItemsSource = ExportQualityText.Texts;
+        QualityBox.SelectedIndex = settings.ExportQuality == ExportQuality.Original ? 1 : 0;
     }
 
     private void CatchHotkey(object sender, KeyEventArgs e)
@@ -91,7 +90,7 @@ public partial class SettingsWindow : Window
         }
         catch (Win32Exception ex)
         {
-            ShowError($"Không mở được hướng dẫn: {ex.Message}");
+            ShowError($"Không mở được hướng dẫn: {Services.Problem.Reason(ex)}");
         }
     }
 
@@ -107,6 +106,7 @@ public partial class SettingsWindow : Window
             HotkeyVideo = VideoBox.Text,
             RecordCursor = (RecordCursor)Math.Max(0, CursorBox.SelectedIndex),
             RecordClicks = ClickBox.SelectedIndex == 1,
+            ExportQuality = QualityBox.SelectedIndex == 1 ? ExportQuality.Original : ExportQuality.Compact,
         });
         if (error is null)
         {

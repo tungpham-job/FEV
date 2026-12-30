@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Media.Imaging;
@@ -509,7 +509,7 @@ internal static partial class Program
         model.Selected = bug;
         model.RunVideoWork = _ => Task.FromException<object?>(new IOException("hết chỗ trống trên ổ đĩa"));
         model.SaveCommand.Execute(null);
-        True(model.Notice.StartsWith("Không lưu được video") && model.Notice.Contains("của BUG-001: hết chỗ trống trên ổ đĩa. Báo cáo chưa được lưu, vẫn còn nguyên trên máy"), model.Notice);
+        True(model.Notice.StartsWith("Không lưu được video") && model.Notice.Contains("của BUG-001: hết chỗ trống trên ổ đĩa. Báo cáo chưa được gửi, vẫn còn nguyên trên máy"), model.Notice);
         True(SharedIds().Length == 0 && model.Bugs.Count == 1 && model.ReportShots.Items.Single().HasVideoDraft, "không lưu báo cáo, video còn bản nháp");
         True(!model.IsSaving && model.Selected == bug && model.SaveCommand.CanExecute(null), "mở lại mục đang sửa, lưu lại được");
         model.RunVideoWork = work => Task.FromResult(work());

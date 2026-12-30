@@ -52,12 +52,19 @@
         </Grid>
 
         <Border Grid.Row="1" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,10">
-            <DockPanel LastChildFill="False">
-                <TextBlock x:Name="Summary" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
-                <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="Áp dụng" Style="{StaticResource PrimaryButton}" Click="OnApply"/>
-                <Button DockPanel.Dock="Right" Content="Huỷ" IsCancel="True" Margin="0,0,8,0"/>
-                <Button x:Name="ClearButton" DockPanel.Dock="Right" Content="Bỏ hết vùng che" Margin="0,0,8,0" Click="OnClear"/>
-            </DockPanel>
+            <!-- Cột như phần trên: cạnh trái nút "Bỏ hết vùng che" thẳng với cạnh phải khung xem trước -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="446"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="Summary" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                <DockPanel Grid.Column="1" LastChildFill="False">
+                    <Button x:Name="ClearButton" DockPanel.Dock="Left" Content="Bỏ hết vùng che" Click="OnClear"/>
+                    <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="Áp dụng" Style="{StaticResource PrimaryButton}" Click="OnApply"/>
+                    <Button DockPanel.Dock="Right" Content="Huỷ" IsCancel="True" Margin="0,0,8,0"/>
+                </DockPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>
