@@ -111,8 +111,10 @@ public partial class MainWindow : Window
             _previewWidth = 0;
             _previewRequest++;
             PreviewScroll.ScrollToHome();
+            ClearDetail();
         }
         ApplyZoom();
+        QueueDetail();
         if (page is null || page.State.IsBlank) return;
         // Vẽ lại nét hơn, đủ cho mức phóng đang xem; bỏ kết quả cũ nếu người dùng đã chuyển sang trang khác
         var width = PreviewPixels(page);
@@ -125,23 +127,34 @@ public partial class MainWindow : Window
 
     // ---------- phóng to trang xem lớn (chế độ Dải) ----------
 
-    private static readonly double[] ZoomSteps = [1, 1.25, 1.5, 2, 3, 4];
+    private const double MaxZoom = 32;
 
-    /// <summary>Độ rộng ảnh cần vẽ cho cả trang nguồn. Chia vài mức để không vẽ lại ở mỗi nấc phóng, tối đa 6000 để không tốn bộ nhớ.</summary>
+    /// <summary>Một nấc con lăn phóng thêm (hoặc bớt) bấy nhiêu lần.</summary>
+    private const double WheelZoom = 1.2;
+
+    private DispatcherTimer? _zoomBadgeTimer;
+
+    // Vẽ nét phần đang xem sau khi ngừng phóng / cuộn một chút, không vẽ ở từng nấc
+    private DispatcherTimer? _detailTimer;
+    private int _detailRequest;
+    private (PageItem Page, Rect Area, double Scale)? _detailShown;
+
+    /// <summary>Chỗ bắt đầu giữ chuột và vị trí cuộn lúc đó; null khi không kéo.</summary>
+    private (Point Mouse, double X, double Y)? _pan;
+
+    /// <summary>Độ rộng ảnh cần vẽ cho cả trang nguồn. Chỉ hai mức để không vẽ lại ở mỗi nấc phóng; sâu hơn nữa thì <see cref="UpdateDetail"/> vẽ riêng phần đang xem.</summary>
     private int PreviewPixels(PageItem page)
     {
         var layout = PageLayout.Of(page.State);
         var shown = double.IsNaN(Preview.Width) ? 0 : Preview.Width / layout.Final.Width;
         var needed = page.State.SourceSize.Width * layout.Scale * shown * System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX;
-        return needed <= 1600 ? 1600 : needed <= 3200 ? 3200 : 6000;
+        return needed <= 1600 ? 1600 : 3200;
     }
 
     /// <summary>Đặt cỡ trang xem lớn: 100% là vừa cả trang trong khung. Giữ nguyên chỗ đang xem ở giữa khung.</summary>
     private void ApplyZoom()
     {
-        ZoomText.Text = $"{Math.Round(_zoom * 100)}%";
-        ZoomOutButton.IsEnabled = _zoom > ZoomSteps[0];
-        ZoomInButton.IsEnabled = _zoom < ZoomSteps[^1];
+        ZoomFitButton.IsEnabled = _zoom > 1;
         // Chừa 2 điểm ảnh để ở mức 100% không bị hiện thanh cuộn do làm tròn
         double w = PreviewScroll.ActualWidth - 2, h = PreviewScroll.ActualHeight - 2;
         if (Preview.Page is not { } page || w <= 0 || h <= 0) return;
@@ -160,15 +173,148 @@ public partial class MainWindow : Window
         s.ScrollToVerticalOffset(y * s.ExtentHeight - s.ViewportHeight / 2);
     }
 
-    private void SetZoom(double zoom)
+    private void OnPreviewScrolled(object sender, ScrollChangedEventArgs e) => QueueDetail();
+
+    private void QueueDetail()
     {
-        _zoom = zoom;
+        if (_detailTimer is null)
+        {
+            _detailTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+            _detailTimer.Tick += (_, _) =>
+            {
+                _detailTimer.Stop();
+                UpdateDetail();
+            };
+        }
+        _detailTimer.Stop();
+        _detailTimer.Start();
+    }
+
+    private void ClearDetail()
+    {
+        _detailRequest++;
+        _detailShown = null;
+        Preview.ShowDetail(null);
+    }
+
+    /// <summary>Ảnh cả trang (tối đa 3200 điểm ảnh) không đủ nét cho mức phóng này thì vẽ riêng phần đang nhìn thấy.</summary>
+    private async void UpdateDetail()
+    {
+        if (_model.View != ViewMode.Strip || Preview.Page is not { } page || page.State.IsBlank) return;
+        var view = new Rect(0, 0, PreviewScroll.ViewportWidth, PreviewScroll.ViewportHeight);
+        if (view.Width <= 0 || view.Height <= 0 || Preview.VisibleSource(PreviewScroll, view) is not var (area, shown)) return;
+        var scale = shown * System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX;
+        if (page.State.SourceSize.Width * scale <= PreviewPixels(page))
+        {
+            ClearDetail();
+            return;
+        }
+        if (_detailShown == (page, area, scale)) return;
+        var request = ++_detailRequest;
+        var image = await _model.Render.SourceAreaAsync(page.State, area, scale);
+        if (request != _detailRequest || Preview.Page != page || image is null) return;
+        _detailShown = (page, area, scale);
+        Preview.ShowDetail(image, area);
+    }
+
+    private void OnZoomFit(object sender, RoutedEventArgs e)
+    {
+        _zoom = 1;
         UpdatePreview();
     }
 
-    private void OnZoomIn(object sender, RoutedEventArgs e) => SetZoom(ZoomSteps.FirstOrDefault(z => z > _zoom, ZoomSteps[^1]));
-    private void OnZoomOut(object sender, RoutedEventArgs e) => SetZoom(ZoomSteps.LastOrDefault(z => z < _zoom, ZoomSteps[0]));
-    private void OnZoomFit(object sender, RoutedEventArgs e) => SetZoom(1);
+    /// <summary>
+    /// Phóng quanh điểm <paramref name="anchor"/> (toạ độ trong khung xem): chỗ của trang đang nằm dưới con trỏ vẫn ở đó.
+    /// Trang còn nhỏ hơn khung theo chiều nào thì chiều đó luôn nằm giữa.
+    /// </summary>
+    internal void ZoomAt(double zoom, Point anchor)
+    {
+        zoom = Math.Clamp(zoom, 1, MaxZoom);
+        if (zoom < 1.03) zoom = 1;
+        if (zoom == _zoom || Preview.Page is null || double.IsNaN(Preview.Width)) return;
+        var on = PreviewScroll.TranslatePoint(anchor, Preview);
+        double fx = on.X / Preview.Width, fy = on.Y / Preview.Height;
+        _zoom = zoom;
+        UpdatePreview();
+        PreviewScroll.UpdateLayout();
+        var moved = Preview.TranslatePoint(new Point(fx * Preview.Width, fy * Preview.Height), PreviewScroll);
+        PreviewScroll.ScrollToHorizontalOffset(PreviewScroll.HorizontalOffset + moved.X - anchor.X);
+        PreviewScroll.ScrollToVerticalOffset(PreviewScroll.VerticalOffset + moved.Y - anchor.Y);
+        ShowZoom();
+    }
+
+    private void ShowZoom()
+    {
+        ZoomText.Text = $"{Math.Round(_zoom * 100)}%";
+        ZoomBadge.Visibility = Visibility.Visible;
+        if (_zoomBadgeTimer is null)
+        {
+            _zoomBadgeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _zoomBadgeTimer.Tick += (_, _) =>
+            {
+                _zoomBadgeTimer.Stop();
+                ZoomBadge.Visibility = Visibility.Collapsed;
+            };
+        }
+        _zoomBadgeTimer.Stop();
+        _zoomBadgeTimer.Start();
+    }
+
+    private void OnPreviewWheel(object sender, MouseWheelEventArgs e)
+    {
+        // Không giữ Ctrl thì con lăn vẫn cuộn như thường
+        if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
+        ZoomAt(_zoom * Math.Pow(WheelZoom, e.Delta / 120.0), e.GetPosition(PreviewScroll));
+        e.Handled = true;
+    }
+
+    private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left) return;
+        var mouse = e.GetPosition(PreviewScroll);
+        // Bấm trên thanh cuộn thì để thanh cuộn xử lý; trang chưa tràn khung thì không có gì để kéo
+        if (mouse.X >= PreviewScroll.ViewportWidth || mouse.Y >= PreviewScroll.ViewportHeight) return;
+        if (PreviewScroll.ScrollableWidth <= 0 && PreviewScroll.ScrollableHeight <= 0) return;
+        StartPan(mouse);
+        PreviewScroll.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void OnPreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        // Chỉ kéo khi chuột trái còn đang giữ
+        if (e.LeftButton == MouseButtonState.Pressed) MovePan(e.GetPosition(PreviewScroll));
+    }
+
+    private void OnPreviewMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left || _pan is null) return;
+        EndPan();
+        PreviewScroll.ReleaseMouseCapture();
+        e.Handled = true;
+    }
+
+    private void OnPreviewLostCapture(object sender, MouseEventArgs e) => EndPan();
+
+    internal void StartPan(Point mouse)
+    {
+        _pan = (mouse, PreviewScroll.HorizontalOffset, PreviewScroll.VerticalOffset);
+        PreviewScroll.Cursor = Cursors.SizeAll;
+    }
+
+    internal void MovePan(Point mouse)
+    {
+        if (_pan is not { } pan) return;
+        PreviewScroll.ScrollToHorizontalOffset(pan.X - (mouse.X - pan.Mouse.X));
+        PreviewScroll.ScrollToVerticalOffset(pan.Y - (mouse.Y - pan.Mouse.Y));
+    }
+
+    internal void EndPan()
+    {
+        _pan = null;
+        PreviewScroll.Cursor = null;
+    }
+
     private void OnPreviewSizeChanged(object sender, SizeChangedEventArgs e) => UpdatePreview();
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -551,6 +697,8 @@ public partial class MainWindow : Window
     {
         var dialog = new HeaderFooterWindow(_model, CurrentPage) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Result is not { } result) return;
+        // Đang không có gì mà áp dụng cũng không có gì thì không đánh dấu tài liệu đã sửa
+        if (!result.Enabled && !_model.HeaderFooter.Enabled) return;
         _model.SetHeaderFooter(result);
         ShowToast(result.Enabled ? "Đã áp dụng Header / Footer cho cả tài liệu" : "Đã bỏ Header / Footer");
     }

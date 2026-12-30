@@ -33,6 +33,18 @@ public sealed class PageRender(PdfSource source)
         return (bytes is null ? null : await PdfSource.RenderBytesAsync(bytes, width)) ?? await source.RenderAsync(path, state.SourceIndex, width);
     }
 
+    /// <summary>
+    /// Như <see cref="SourceAsync"/> nhưng chỉ vẽ phần <paramref name="area"/> (point, trang như khi xem), <paramref name="scale"/> điểm ảnh mỗi point.
+    /// Phóng sâu thì vẽ riêng chỗ đang xem như vậy, vì ảnh cả trang đủ nét sẽ quá lớn.
+    /// </summary>
+    public async Task<BitmapSource?> SourceAreaAsync(PageState state, Rect area, double scale)
+    {
+        if (state.SourcePath is not { } path) return null;
+        if (state.EraseKey.Length == 0) return await source.RenderAreaAsync(path, state.SourceIndex, area, scale);
+        var bytes = await ErasedAsync(state, state.Masks!.Where(m => m.Method == MaskMethod.EraseText).ToList());
+        return (bytes is null ? null : await PdfSource.RenderBytesAsync(bytes, area, scale)) ?? await source.RenderAreaAsync(path, state.SourceIndex, area, scale);
+    }
+
     /// <summary>Trang nguồn đã xoá chữ, thành một file PDF trong bộ nhớ. Null khi không dựng được.</summary>
     private Task<byte[]?> ErasedAsync(PageState state, IReadOnlyList<PageMask> erase)
     {

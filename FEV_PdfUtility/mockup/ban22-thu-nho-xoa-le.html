@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bản 22 - Thu nhỏ trang gốc, xoá trắng lề</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font:14px "Segoe UI",sans-serif;background:#eef1f5;color:#1c2330;padding:14px}
+  h1{font-size:18px;margin-bottom:4px}
+  .lead{color:#5b6472;font-size:13px;margin-bottom:12px}
+  .tabs{display:flex;gap:6px;margin-bottom:8px}
+  button{font:600 13px "Segoe UI",sans-serif;background:#fff;border:1px solid #c6ccd6;border-radius:6px;height:32px;padding:0 12px;cursor:pointer;color:inherit}
+  .tabs button.on{background:#1f4e8c;border-color:#1f4e8c;color:#fff}
+  .win{display:flex;flex-wrap:wrap;gap:14px;background:#fff;border:1px solid #c6ccd6;border-radius:8px;padding:12px}
+  .desk{flex:1 1 440px;background:#dde1e7;border-radius:8px;padding:12px;text-align:center}
+  .desk svg{width:100%;height:auto;display:block}
+  .side{flex:1 1 320px}
+  .card{border:1px solid #dfe3ea;border-radius:8px;padding:10px 12px;margin-bottom:10px}
+  .card h2{font-size:14px;margin-bottom:8px}
+  .card.new{border-color:#1f4e8c;border-width:2px}
+  .tag{font-size:11px;background:#e3ecf8;color:#1f4e8c;border-radius:4px;padding:1px 6px;margin-left:6px}
+  .row{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .row label{font-size:12px;color:#5b6472}
+  input[type=number],input[type=text]{height:30px;border:1px solid #c6ccd6;border-radius:6px;padding:0 8px;font:13px "Segoe UI",sans-serif}
+  input[type=number]{width:52px;text-align:right}
+  input[type=range]{flex:1;min-width:120px}
+  .chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600;font-size:13px}
+  .hint{font-size:12px;color:#5b6472;margin-top:6px}
+  .desc{font-size:13px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<h1>Thu nhỏ trang gốc và xoá trắng ngoài lề</h1>
+<div class="lead">Khổ giấy giữ nguyên, chỉ nội dung trang gốc thu nhỏ. Trang ví dụ có khung bản vẽ sát mép và số trang cũ “- 12 -”.</div>
+<div class="tabs"><button data-m="a">A. Kéo tỷ lệ %</button><button data-m="b">B. Đặt khoảng chừa (mm)</button></div>
+<div class="desc" id="desc"></div>
+<div class="win">
+  <div class="desk"><svg id="page" viewBox="-4 -4 305 218"></svg><div class="hint" id="info"></div></div>
+  <div class="side">
+    <div class="card"><h2>Nội dung</h2>
+      <div class="row"><label>Header giữa</label><input type="text" id="head" value="配電盤 作図仕様" style="flex:1"></div>
+      <div class="row"><label>Footer giữa</label><input type="text" id="foot" value="2 / 6" style="flex:1"></div>
+    </div>
+    <div class="card"><h2>Lề <span class="hint">mm, từ mép giấy tới chữ Header / Footer (đã có)</span></h2>
+      <div class="row"><label>Trên</label><input type="number" id="mt" value="8"><label>Dưới</label><input type="number" id="mb" value="8"><label>Trái</label><input type="number" id="ml" value="20"><label>Phải</label><input type="number" id="mr" value="8"></div>
+    </div>
+    <div class="card new" id="a"><h2>Trang gốc<span class="tag">mới</span></h2>
+      <div class="row"><label>Tỷ lệ</label><input type="range" id="range" min="50" max="100" value="100"><input type="number" id="pct" min="50" max="100" value="100"><label>%</label></div>
+      <div class="row"><button id="fit">Vừa giữa Header và Footer</button><button id="full">100%</button></div>
+      <label class="chk"><input type="checkbox" id="wipeA">Xoá trắng ngoài vùng lề</label>
+      <div class="hint">Xoá mép trang gốc nằm ngoài 4 số Lề ở trên (khung đỏ là phần giữ lại), rồi mới thu nhỏ. Chữ Header / Footer không bị xoá.</div>
+    </div>
+    <div class="card new" id="b"><h2>Vùng trang gốc<span class="tag">mới</span></h2>
+      <div class="hint">Khoảng chừa từ mép giấy tới khung màu cam (mm)</div>
+      <div class="row"><label>Trên</label><input type="number" id="kt" value="16"><label>Dưới</label><input type="number" id="kb" value="16"><label>Trái</label><input type="number" id="kl" value="20"><label>Phải</label><input type="number" id="kr" value="8"></div>
+      <label class="chk"><input type="checkbox" id="shrink" checked>Thu nhỏ trang gốc cho vừa khung</label>
+      <label class="chk"><input type="checkbox" id="wipeB">Xoá trắng mép trang gốc</label>
+      <div class="row"><label>Trên</label><input type="number" id="xt" value="9"><label>Dưới</label><input type="number" id="xb" value="9"><label>Trái</label><input type="number" id="xl" value="0"><label>Phải</label><input type="number" id="xr" value="0"></div>
+      <div class="hint">Bề rộng dải bị xoá ở từng mép (khung đỏ là phần giữ lại), không phụ thuộc Lề và tỷ lệ.</div>
+    </div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id), W=297, H=210;
+let mode='a';
+const num=id=>Math.max(0,Math.min(80,+$(id).value||0));
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+// Trang gốc: khung bản vẽ sát mép, khung tên, chữ và số trang cũ ở dải mép
+const original=(()=>{
+  let s='<g fill="none" stroke="#222" stroke-width=".6"><rect x="6" y="6" width="285" height="196"/><rect x="185" y="170" width="106" height="32"/><path d="M185 181H291M185 192H291M230 170V202"/><rect x="40" y="35" width="90" height="110"/><rect x="50" y="45" width="30" height="90"/><rect x="90" y="45" width="30" height="90"/><circle cx="210" cy="90" r="34"/><path d="M40 155H130M40 151V159M130 151V159"/></g>';
+  s+='<g font-size="6" fill="#222"><text x="85" y="153" text-anchor="middle">900</text><text x="190" y="178">図番 FE-2026-012</text><text x="190" y="189">配電盤 外形図</text><text x="290" y="4.6" text-anchor="end" font-size="4.5">旧ヘッダー 2021年1月版</text><text x="148" y="208" text-anchor="middle" font-size="5">- 12 -</text></g>';
+  return s;})();
+
+function draw(){
+  const m={t:num('mt'),b:num('mb'),l:num('ml'),r:num('mr')};
+  let tr='', wipe=null, frame=null, s=1;
+  if(mode==='a'){
+    s=Math.max(50,Math.min(100,+$('pct').value||100))/100;
+    tr=`translate(${W/2*(1-s)} ${H/2*(1-s)}) scale(${s})`;
+    if($('wipeA').checked) wipe={x:m.l,y:m.t,w:W-m.l-m.r,h:H-m.t-m.b};
+    
+  }else{
+    frame={x:num('kl'),y:num('kt'),w:W-num('kl')-num('kr'),h:H-num('kt')-num('kb')};
+    if($('shrink').checked){
+      s=Math.min(frame.w/W,frame.h/H,1);
+      tr=`translate(${frame.x+(frame.w-W*s)/2} ${frame.y+(frame.h-H*s)/2}) scale(${s})`;
+    }
+    if($('wipeB').checked) wipe={x:num('xl'),y:num('xt'),w:W-num('xl')-num('xr'),h:H-num('xt')-num('xb')};
+  }
+  let out=`<rect width="${W}" height="${H}" fill="#fff" stroke="#333" stroke-width=".6"/><clipPath id="paper"><rect width="${W}" height="${H}"/></clipPath>`;
+  out+=`<clipPath id="keep"><rect ${wipe?`x="${wipe.x}" y="${wipe.y}" width="${wipe.w}" height="${wipe.h}"`:`width="${W}" height="${H}"`}/></clipPath>`;
+  // Xoá mép tính trên trang gốc, rồi cả trang gốc mới được thu nhỏ
+  out+=`<g transform="${tr}"><g clip-path="url(#keep)">${original}</g>${wipe?`<rect x="${wipe.x}" y="${wipe.y}" width="${wipe.w}" height="${wipe.h}" fill="none" stroke="#dc2626" stroke-width=".5" stroke-dasharray="1.5 1.5"/>`:''}</g>`;
+  out+=`<g stroke="#1d6fe8" stroke-width=".5" stroke-dasharray="3 2"><path d="M0 ${m.t}H${W}M0 ${H-m.b}H${W}M${m.l} 0V${H}M${W-m.r} 0V${H}"/></g>`;
+  if(frame) out+=`<rect x="${frame.x}" y="${frame.y}" width="${frame.w}" height="${frame.h}" fill="none" stroke="#d97706" stroke-width=".9"/>`;
+  const cx=m.l+(W-m.l-m.r)/2;
+  out+=`<g font-size="5" fill="#1f4e8c" font-weight="bold" text-anchor="middle"><text x="${cx}" y="${m.t+4.5}">${esc($('head').value)}</text><text x="${cx}" y="${H-m.b-.8}">${esc($('foot').value)}</text></g>`;
+  $('page').innerHTML=out;
+  $('info').textContent=`Trang gốc hiện ${Math.round(s*100)}% · A4 ngang`;
+}
+function setMode(m){
+  mode=m;
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  $('a').hidden=m!=='a'; $('b').hidden=m!=='b';
+  $('desc').textContent=m==='a'
+    ?'Thêm một thanh kéo và một ô chọn. Trang gốc thu đều vào giữa giấy; xoá trắng dùng chung 4 số Lề đang có.'
+    :'Đặt riêng khoảng chừa cho từng cạnh (tỷ lệ tự tính) và riêng bề rộng dải cần xoá. Nhiều ô hơn nhưng chỉnh được từng cạnh.';
+  draw();
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+document.querySelectorAll('input').forEach(i=>i.addEventListener('input',()=>{
+  if(i.id==='range') $('pct').value=i.value;
+  if(i.id==='pct') $('range').value=i.value;
+  draw();
+}));
+$('full').onclick=()=>{$('pct').value=$('range').value=100;draw();};
+// Chừa thêm chiều cao một dòng chữ để trang gốc không chạm Header / Footer
+$('fit').onclick=()=>{
+  const top=num('mt')+6, bottom=num('mb')+6;
+  const s=Math.floor(Math.min((H-2*Math.max(top,bottom))/H,(W-2*Math.max(num('ml'),num('mr')))/W,1)*100);
+  $('pct').value=$('range').value=Math.max(50,s);draw();
+};
+setMode('a');
+</script>
+</body>
+</html>

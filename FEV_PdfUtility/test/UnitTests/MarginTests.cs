@@ -121,6 +121,104 @@ internal static partial class Program
         Snap(hf, "4g_margin_default.png");
     }
 
+    /// <summary>Ô đen giữa trang và dải đen sát mép trên: sau khi thu nhỏ, dời, xoá mép thì nằm đúng chỗ tính được.</summary>
+    private static void ShiftedPage()
+    {
+        var source = Path.Combine(_root, "shift.pdf");
+        using (var document = new PdfSharp.Pdf.PdfDocument())
+        {
+            var page = document.AddPage();
+            (page.Width, page.Height) = (PdfSharp.Drawing.XUnit.FromPoint(A4P.Width), PdfSharp.Drawing.XUnit.FromPoint(A4P.Height));
+            using (var g = PdfSharp.Drawing.XGraphics.FromPdfPage(page))
+            {
+                g.DrawRectangle(PdfSharp.Drawing.XBrushes.Black, 250, 300, 100, 100);
+                g.DrawRectangle(PdfSharp.Drawing.XBrushes.Black, 250, 0, 100, 15);
+            }
+            document.Save(source);
+        }
+        var reader = new PdfSource();
+        var size = reader.OpenAsync(source).GetAwaiter().GetResult()[0];
+        var state = new PageState(1, source, 0, size, 0, null);
+        foreach (var wipe in new[] { true, false })
+        {
+            var shift = new PageShift(0.8, 10, 20, wipe);
+            var target = Path.Combine(_root, $"shift_{wipe}.pdf");
+            PdfExport.Save([new ExportPage(state, new PageOverlay(["", "", "", "", "", ""], 12, PageMargins.Default, shift))], target, false);
+            var output = new PdfSource();
+            var saved = output.OpenAsync(target).GetAwaiter().GetResult()[0];
+            Near(saved.Width, size.Width, "khổ giấy phải giữ nguyên");
+            var image = new FormatConvertedBitmap(output.RenderAsync(target, 0, (int)size.Width).GetAwaiter().GetResult()!, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+            bool Dark(double x, double y)
+            {
+                var at = shift.Transform(size).Transform(new Point(x, y));
+                var pixel = new byte[4];
+                var k = image.PixelWidth / size.Width;
+                image.CopyPixels(new Int32Rect((int)(at.X * k), (int)(at.Y * k), 1, 1), pixel, 4, 0);
+                return pixel[0] < 128;
+            }
+            Check(Dark(300, 350) && Dark(255, 305) && !Dark(240, 350) && !Dark(360, 350), "ô giữa trang không đúng chỗ");
+            Check(Dark(300, 8) == !wipe, wipe ? "dải sát mép chưa bị che" : "dải sát mép bị mất dù không chọn xoá");
+        }
+    }
+
+    /// <summary>Nhóm "Trang gốc" trong hộp thoại: tỷ lệ, Vừa Header Footer, kéo chuột, Về giữa, khung đỏ.</summary>
+    private static void ShiftPicks(HeaderFooterWindow hf)
+    {
+        static void Click(System.Windows.Controls.Primitives.ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        PageShift? Now() => hf.Preview.Page!.Overlay?.Shift;
+        Check(Now() is null && hf.ScaleBox.Text == "100" && !hf.CenterButton.IsEnabled, "lúc mở phải chưa đổi trang gốc");
+        hf.ScaleSlider.Value = 90;
+        Check(hf.ScaleBox.Text == "90" && Now()?.Scale == 0.9, "thanh trượt: " + hf.ScaleBox.Text);
+        hf.ScaleBox.Text = "3";
+        Check(!hf.ApplyButton.IsEnabled && Now()?.Scale == 0.9, "gõ sai tỷ lệ phải khoá Áp dụng");
+        Click(hf.FitButton);
+        var fit = Now()!.Scale;
+        Check(hf.ApplyButton.IsEnabled && fit is >= 0.5 and < 0.95 && hf.ScaleSlider.Value == Math.Round(fit * 100), "Vừa Header Footer: " + hf.ScaleBox.Text);
+
+        var page = hf.PreviewRect();
+        var middle = new Point(page.Left + page.Width / 2, page.Top + page.Height / 2);
+        hf.StartMove(middle);
+        hf.DragMove(middle + new Vector(page.Width / 10, -page.Height / 20));
+        hf.EndMove();
+        Check(Now() is { X: > 0, Y: < 0 } && hf.CenterButton.IsEnabled && hf.PreviewLabel.Text.Contains("lệch phải"), "kéo trang gốc: " + hf.PreviewLabel.Text);
+        hf.WipeBox.IsChecked = true;
+        Click(hf.WipeBox);
+        Click(hf.CenterButton);
+        Pump(0.3);
+        Check(Now() is { X: 0, Y: 0, Wipe: true } && hf.KeptFrame.Visibility == Visibility.Visible, "Về giữa / khung đỏ");
+        var side = Find<ScrollViewer>(hf).First(s => s.Content is StackPanel);
+        Check(side.ScrollableHeight == 0, $"cột phải phải vừa, còn cuộn {side.ScrollableHeight:0}");
+        hf.StartMove(middle);
+        hf.DragMove(middle + new Vector(page.Width / 20, page.Height / 30));
+        hf.EndMove();
+        Pump(0.4);
+        Snap(hf, "4k_page_shift.png");
+
+        Click(hf.CenterButton);
+        hf.WipeBox.IsChecked = false;
+        Click(hf.WipeBox);
+        Click(hf.FullButton);
+        Check(hf.ScaleBox.Text == "100" && Now() is null, "về như cũ: " + hf.ScaleBox.Text);
+
+        // Bỏ Header / Footer: mọi thứ về trống, cửa sổ vẫn mở
+        hf.Slot0.Text = "abc";
+        hf.SkipFooterBox.Text = "1";
+        hf.TopBox.Text = "15";
+        hf.ScaleBox.Text = "70";
+        hf.WipeBox.IsChecked = true;
+        Click(hf.WipeBox);
+        Click(hf.RemoveButton);
+        Pump(0.3);
+        var slots = new[] { hf.Slot0, hf.Slot1, hf.Slot2, hf.Slot3, hf.Slot4, hf.Slot5 };
+        Check(hf.IsVisible && slots.All(s => s.Text == "") && hf.SkipHeaderBox.Text == "" && hf.SkipFooterBox.Text == "", "Bỏ Header / Footer còn chữ trong ô");
+        Check(hf.TopBox.Text == "8" && hf.ScaleBox.Text == "100" && hf.WipeBox.IsChecked == false && Now() is null, "Bỏ Header / Footer còn lề / trang gốc: " + hf.TopBox.Text + " " + hf.ScaleBox.Text);
+        Check(hf.Preview.Page!.Overlay!.Texts.All(t => t.Length == 0), "hình xem trước còn chữ");
+        var edge = hf.RemoveButton.TranslatePoint(new Point(), hf).X;
+        var frame = hf.PreviewHost.TranslatePoint(new Point(hf.PreviewHost.ActualWidth, 0), hf).X + 12;
+        Near(edge, frame, "mép trái nút phải thẳng mép phải khung xem trước", 1);
+        Snap(hf, "4l_cleared.png");
+    }
+
     /// <summary>Bấm vị trí trên trang, nút đưa số trang / ngày / tên file vào ô, Xoá ô và đổi kiểu ngày. Hộp thoại đang ở trang 2.</summary>
     private static void ContentPicks(HeaderFooterWindow hf)
     {
@@ -143,6 +241,25 @@ internal static partial class Program
             ClickPage(i);
             Check(hf.SelectedName.Text == HeaderFooter.SlotNames[i], $"bấm {HeaderFooter.SlotNames[i]} trên trang mà chọn {hf.SelectedName.Text}");
         }
+
+        // Dòng Tên file: mặc định theo từng trang; chọn một file thì nút ghi đúng tên đó và ô nhận chữ, không nhận mã
+        var names = hf.FileBox.Items.Cast<string>().ToList();
+        Check(hf.FileBox.SelectedIndex == 0 && names.Count >= 3 && names.Distinct().Count() == names.Count, "danh sách tên file: " + string.Join(" | ", names));
+        ClickPage(0);
+        var keep = hf.Slot0.Text;
+        hf.FileBox.SelectedIndex = names.Count - 1;
+        Check(Live(hf.AddFile) == names[^1], "nút phải ghi tên đã chọn: " + Live(hf.AddFile));
+        Click(hf.AddFile);
+        Check(hf.Slot0.Text == names[^1] && hf.Preview.Page!.Overlay!.Texts[0] == names[^1], "đưa tên file đã chọn: " + hf.Slot0.Text);
+        Pump(0.3);
+        var fileRow = (FrameworkElement)hf.FileBox.Parent;
+        var right = hf.FileBox.TranslatePoint(new Point(hf.FileBox.ActualWidth, 0), fileRow).X;
+        Check(right <= fileRow.ActualWidth + 0.5 && hf.FileBox.ActualWidth > 150, $"danh sách tên file bị cắt: {right:0} / {fileRow.ActualWidth:0}");
+        Snap(hf, "4j_file_name.png");
+        hf.FileBox.SelectedIndex = 0;
+        Click(hf.AddFile);
+        Check(hf.Slot0.Text == "{F}" && hf.Preview.Page!.Overlay!.Texts[0] == Live(hf.AddFile), "theo từng trang: " + hf.Slot0.Text);
+        hf.Slot0.Text = keep;
 
         ClickPage(2);
         hf.SkipHeaderBox.Text = "1";

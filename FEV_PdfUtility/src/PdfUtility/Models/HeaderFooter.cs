@@ -1,3 +1,6 @@
+using System.Windows;
+using System.Windows.Media;
+
 namespace Fev.PdfUtility.Models;
 
 public enum DateStyle { Dot, Slash, Japanese }
@@ -17,7 +20,8 @@ public sealed record HeaderFooter(
     int[] SkipFooter,
     DateStyle DateStyle,
     DateTime Date,
-    PageMargins Margins)
+    PageMargins Margins,
+    PageShift? Shift = null)
 {
     /// <summary>Font chính, đủ chữ tiếng Việt. Chữ Nhật dùng font sau trong <see cref="Services.TextRuns.Families"/>.</summary>
     public const string FontFamily = "Segoe UI";
@@ -63,7 +67,29 @@ public sealed record HeaderFooter(
 }
 
 /// <summary>Chữ 6 ô của header/footer vẽ thêm lên một trang.</summary>
-public sealed record PageOverlay(string[] Texts, double FontSize, PageMargins Margins);
+public sealed record PageOverlay(string[] Texts, double FontSize, PageMargins Margins, PageShift? Shift = null);
+
+/// <summary>
+/// Thu nhỏ và dời nội dung trang gốc trên trang kết quả (khổ giấy giữ nguyên). <see cref="Scale"/> thu vào giữa trang,
+/// <see cref="X"/> / <see cref="Y"/> là mm dời sang phải / xuống dưới. <see cref="Wipe"/>: che phần nằm ngoài lề trước khi thu nhỏ.
+/// </summary>
+public sealed record PageShift(double Scale, double X, double Y, bool Wipe)
+{
+    public const double MinScale = 0.5, MaxMove = 200;
+
+    /// <summary>Phép biến đổi trên trang khổ <paramref name="page"/> (gốc trên-trái, point).</summary>
+    public Matrix Transform(Size page) =>
+        new(Scale, 0, 0, Scale, page.Width * (1 - Scale) / 2 + X * Papers.Mm, page.Height * (1 - Scale) / 2 + Y * Papers.Mm);
+
+    /// <summary>Phần của <paramref name="content"/> còn giữ lại (trước khi thu nhỏ). Rỗng khi lề che hết.</summary>
+    public Rect Kept(Rect content, Size page, PageMargins margins)
+    {
+        if (!Wipe) return content;
+        double left = margins.Left * Papers.Mm, top = margins.Top * Papers.Mm;
+        content.Intersect(new Rect(left, top, Math.Max(0, page.Width - left - margins.Right * Papers.Mm), Math.Max(0, page.Height - top - margins.Bottom * Papers.Mm)));
+        return content;
+    }
+}
 
 /// <summary>Khoảng cách (mm) từ mép giấy tới chữ header/footer, tính trên trang kết quả.</summary>
 public sealed record PageMargins(double Top, double Bottom, double Left, double Right)

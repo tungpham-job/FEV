@@ -210,7 +210,7 @@ public static class PdfExport
             var reshape = state.Reshaped || overlay is not null;
             OwnAnnotations(output, page, placed, copyAll: reshape);
             double[]? matrix = null;
-            if (reshape) matrix = Reshape(output, page, state, layout, export.Images);
+            if (reshape) matrix = Reshape(output, page, state, layout, export.Images, overlay);
             else if (state.Rotation != 0) page.Elements.SetInteger("/Rotate", (RotationOf(page) + state.Rotation) % 360);
             keep.Placed(page, state.SourcePath, state.SourceIndex, matrix);
         }
@@ -260,14 +260,18 @@ public static class PdfExport
     /// Có vùng in thì nội dung ngoài vùng bị xoá thật (<see cref="ContentCut"/>), không chỉ bị che.
     /// Trả về phép biến đổi từ toạ độ trang nguồn sang trang mới.
     /// </summary>
-    private static double[] Reshape(PdfDocument output, PdfPage page, PageState state, PageLayout layout, IReadOnlyList<MaskPixels?>? images)
+    private static double[] Reshape(PdfDocument output, PdfPage page, PageState state, PageLayout layout, IReadOnlyList<MaskPixels?>? images,
+        PageOverlay? overlay)
     {
         var view = PdfToView(page, state.SourceSize);
         var height = layout.Final.Height;
+        // Thu nhỏ / dời trang gốc, tính trên trang kết quả
+        var shift = overlay?.Shift;
+        var move = shift?.Transform(layout.Final) ?? System.Windows.Media.Matrix.Identity;
 
         Point ToFinal(double x, double y)
         {
-            var p = layout.Map(view.Transform(new Point(x, y)));
+            var p = move.Transform(layout.Map(view.Transform(new Point(x, y))));
             return new Point(p.X, height - p.Y);
         }
 
@@ -275,8 +279,19 @@ public static class PdfExport
         var ex = ToFinal(1, 0);
         var ey = ToFinal(0, 1);
         double[] m = [ex.X - o.X, ex.Y - o.Y, ey.X - o.X, ey.Y - o.Y, o.X, o.Y];
-        var clip = layout.Content;
-        var content = new Rect(clip.X, height - clip.Bottom, clip.Width, clip.Height);
+        // Đổi sang toạ độ PDF (gốc dưới-trái) sau khi thu nhỏ / dời, cắt theo mép giấy
+        Rect Placed(Rect r)
+        {
+            if (shift is not null && !r.IsEmpty)
+            {
+                r = Bounds(move, r);
+                r.Intersect(new Rect(layout.Final));
+            }
+            return r.IsEmpty ? new Rect(0, 0, 0, 0) : new Rect(r.X, height - r.Bottom, r.Width, r.Height);
+        }
+        var content = Placed(shift?.Kept(layout.Content, layout.Final, overlay!.Margins) ?? layout.Content);
+        // Vùng in xoá thật theo cả khung nội dung; "Xoá trắng ngoài vùng lề" chỉ che, không xoá
+        var full = Placed(layout.Content);
 
         if (state.Crop is { IsFull: false } && CutContent)
         {
@@ -285,7 +300,7 @@ public static class PdfExport
             if (back.HasInverse)
             {
                 back.Invert();
-                var corners = new[] { content.TopLeft, content.TopRight, content.BottomLeft, content.BottomRight }.Select(back.Transform).ToList();
+                var corners = new[] { full.TopLeft, full.TopRight, full.BottomLeft, full.BottomRight }.Select(back.Transform).ToList();
                 var region = new Rect(new Point(corners.Min(p => p.X), corners.Min(p => p.Y)), new Point(corners.Max(p => p.X), corners.Max(p => p.Y)));
                 ContentCut.Apply(output, page, region);
             }
@@ -303,7 +318,7 @@ public static class PdfExport
             cover = CoverContent(output, page, masks, images, back);
         }
 
-        var prefix = $"q {N(clip.X)} {N(height - clip.Bottom)} {N(clip.Width)} {N(clip.Height)} re W n {string.Join(' ', m.Select(N))} cm\n";
+        var prefix = $"q {N(content.X)} {N(content.Y)} {N(content.Width)} {N(content.Height)} re W n {string.Join(' ', m.Select(N))} cm\n";
         // Vùng che vẽ sau nội dung gốc, trong cùng phép biến đổi và vùng cắt. Nội dung gốc bọc thêm q … Q để trạng thái vẽ của nó
         // (màu, phép biến đổi chưa trả lại…) không ảnh hưởng tới vùng che
         if (cover is not null) prefix += "q\n";

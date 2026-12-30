@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bản 20 - Tên file, text</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f6;color:#1f2328;font:13px 'Segoe UI','Yu Gothic UI',sans-serif;padding:14px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 2px}p{margin:0 0 8px;color:#5b6472}
+.tag{font-size:11px;background:#e4edf8;color:#1f4e8c;border-radius:4px;padding:1px 6px;margin-left:6px}
+.win{display:flex;flex-wrap:wrap;gap:14px;background:#fff;border:1px solid #c3c9d2;border-radius:8px;padding:14px}
+.left{flex:1 1 300px;background:#dde0e6;border-radius:8px;padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.page{width:100%;max-width:460px;aspect-ratio:1.41;background:#fff;border:1px solid #2f3136;position:relative}
+.hf{position:absolute;left:6%;right:6%;display:grid;grid-template-columns:1fr 1fr 1fr;font-size:10px;gap:4px;overflow-wrap:anywhere}
+.hf span:nth-child(2){text-align:center}.hf span:nth-child(3){text-align:right}
+.title{position:absolute;left:12%;top:18%;font-size:17px;font-weight:700}
+.from{color:#5b6472;font-size:12px}
+.panel{flex:1 1 520px;border:1px solid #dce0e6;border-radius:8px;padding:12px;min-width:0}
+.grid{display:grid;grid-template-columns:56px repeat(3,minmax(0,1fr));gap:8px;align-items:center;margin-top:8px}
+.grid em{font-style:normal;font-size:12px;font-weight:600;color:#5b6472;text-align:center}
+input,select,button{font:13px 'Segoe UI','Yu Gothic UI',sans-serif;height:32px;border:1px solid #c3c9d2;border-radius:6px;background:#fff;color:#1f2328;padding:0 9px;min-width:0}
+button{cursor:pointer;font-weight:600;font-size:12px}
+input.sel{border:2px solid #1f4e8c}
+.row{display:flex;align-items:center;gap:8px;margin-top:8px}
+.row>label{width:92px;flex:none;font-weight:600}
+.add{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.add::before{content:"+ ";color:#1f4e8c;font-weight:700}
+.note{font-size:12px;color:#5b6472;margin:6px 0 0 100px}
+.to{border-top:1px solid #dce0e6;margin-top:12px;padding-top:10px;display:flex;justify-content:space-between;align-items:center}
+.del{color:#b3261e;border-color:#e6b8b5}
+.combo{position:relative;flex:1;display:flex}
+.combo input{flex:1;border-radius:6px 0 0 6px}
+.combo>button{border-radius:0 6px 6px 0;border-left:0;width:32px;padding:0}
+.list{position:absolute;top:34px;left:0;right:0;background:#fff;border:1px solid #c3c9d2;border-radius:6px;box-shadow:0 6px 18px #0002;z-index:5;padding:4px;display:none}
+.list div{padding:6px 8px;border-radius:4px;cursor:pointer}
+.list div:hover{background:#e4edf8}
+.list small{display:block;color:#6b7280}
+</style>
+</head>
+<body>
+<h1>Dòng “Tên file, text”: chọn tên của file bất kỳ hoặc tự nhập chữ</h1>
+<p>Ví dụ ghép 2 file, 6 trang. Chọn ô, bấm nút <b>+</b> để đưa vào, rồi bấm ‹ › xem từng trang in ra gì.</p>
+<div id="all"></div>
+<script>
+const FILES=['20261225_CAD統合PJ_定例ミーティング7','図面_追加'];
+const PAGES=[0,0,0,1,1,1];
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function build(kind,title,desc){
+  const box=document.createElement('section');
+  box.innerHTML=`<h2>${title}</h2><p>${desc}</p><div class="win">
+  <div class="left"><div class="page"><div class="hf h" style="top:4%"></div><div class="title">作業担当と状況</div><div class="hf f" style="bottom:4%"></div></div>
+    <div class="row"><button class="prev">‹</button><b class="no"></b><button class="next">›</button></div><div class="from"></div></div>
+  <div class="panel"><b style="font-size:15px">Nội dung</b>
+    <div class="grid"><span></span><em>Trái</em><em>Giữa</em><em>Phải</em>
+      <b>Header</b><input data-c="0" placeholder="trái"><input data-c="1" placeholder="giữa"><input data-c="2" placeholder="phải">
+      <b>Footer</b><input data-c="3" placeholder="trái"><input data-c="4" placeholder="giữa"><input data-c="5" placeholder="phải"></div>
+    <div class="to"><span class="where"></span><button class="del">Xoá ô</button></div>
+    <div class="row"><label>Số trang</label><button class="add" data-t="{P} / {N}">2 / 6</button><button class="add" data-t="{P}">2</button></div>
+    <div class="row"><label>Ngày</label><button class="add" data-t="{D}">2026.12.30</button></div>
+    <div class="extra"></div>
+  </div></div>`;
+  document.getElementById('all').append(box);
+  const $=s=>box.querySelector(s),cells=[...box.querySelectorAll('input[data-c]')],extra=$('.extra');
+  let cur=0,page=1;
+  const names=['Header trái','Header giữa','Header phải','Footer trái','Footer giữa','Footer phải'];
+  function draw(){
+    const show=v=>esc(v.replaceAll('{F}',FILES[PAGES[page]]).replaceAll('{P}',page+1).replaceAll('{N}',PAGES.length).replaceAll('{D}','2026.12.30'));
+    $('.h').innerHTML=cells.slice(0,3).map(c=>`<span>${show(c.value)}</span>`).join('');
+    $('.f').innerHTML=cells.slice(3).map(c=>`<span>${show(c.value)}</span>`).join('');
+    $('.no').textContent=`Trang ${page+1} / ${PAGES.length}`;
+    $('.from').textContent='Trang này thuộc file: '+FILES[PAGES[page]];
+    $('.where').innerHTML=`Đưa vào ô <b style="color:#1f4e8c">${names[cur]}</b>`;
+    cells.forEach((c,i)=>c.classList.toggle('sel',i===cur));
+  }
+  const put=t=>{if(!t)return;cells[cur].value+=t;draw();};
+  cells.forEach((c,i)=>{c.onfocus=()=>{cur=i;draw();};c.oninput=draw;});
+  $('.del').onclick=()=>{cells[cur].value='';draw();};
+  $('.prev').onclick=()=>{page=(page+PAGES.length-1)%PAGES.length;draw();label();};
+  $('.next').onclick=()=>{page=(page+1)%PAGES.length;draw();label();};
+  box.querySelectorAll('.add[data-t]').forEach(b=>b.onclick=()=>put(b.dataset.t));
+  let label=()=>{};
+
+  if(kind==='a'){
+    extra.innerHTML=`<div class="row"><label>Tên file, text</label><button class="add go" style="width:230px"></button>
+      <select style="flex:1"><option value="-1">Theo từng trang (tự đổi)</option>${FILES.map((f,i)=>`<option value="${i}">${esc(f)}</option>`).join('')}</select></div>
+      <div class="note"></div>
+      <div class="row"><label></label><input class="txt" style="flex:1" placeholder="Nhập chữ tuỳ ý, vd: 社外秘"><button class="add put">Đưa vào ô</button></div>`;
+    const sel=extra.querySelector('select'),go=extra.querySelector('.go'),txt=extra.querySelector('.txt');
+    label=()=>{
+      const i=+sel.value;go.textContent=i<0?FILES[PAGES[page]]:FILES[i];
+      extra.querySelector('.note').textContent=i<0?'Mỗi trang in tên file của chính trang đó (mã {F} trong ô).':'Mọi trang in cùng một tên này (đưa vào ô thành chữ).';
+    };
+    sel.onchange=label;
+    go.onclick=()=>put(+sel.value<0?'{F}':FILES[+sel.value]);
+    extra.querySelector('.put').onclick=()=>put(txt.value);
+  }else{
+    extra.innerHTML=`<div class="row"><label>Tên file, text</label><div class="combo"><input class="txt" value="Theo từng trang (tự đổi)"><button>▾</button><div class="list">
+      <div data-i="-1">Theo từng trang (tự đổi)<small>Mỗi trang in tên file của chính nó</small></div>${FILES.map((f,i)=>`<div data-i="${i}">${esc(f)}</div>`).join('')}</div></div>
+      <button class="add go">Đưa vào ô</button></div><div class="note">Chọn trong danh sách, hoặc xoá đi rồi gõ chữ tuỳ ý.</div>`;
+    const txt=extra.querySelector('.txt'),list=extra.querySelector('.list');
+    const AUTO=txt.value;
+    extra.querySelector('.combo>button').onclick=e=>{e.stopPropagation();list.style.display=list.style.display==='block'?'none':'block';};
+    list.querySelectorAll('div').forEach(d=>d.onclick=()=>{const i=+d.dataset.i;txt.value=i<0?AUTO:FILES[i];list.style.display='none';});
+    document.addEventListener('click',()=>list.style.display='none');
+    txt.onfocus=()=>txt.select();
+    extra.querySelector('.go').onclick=()=>put(txt.value===AUTO?'{F}':txt.value);
+  }
+  draw();label();
+}
+build('a','A. Chọn file và ô gõ chữ riêng <span class="tag">đề xuất</span>','Danh sách chọn file nằm cạnh nút +, giống dòng Ngày. Chữ tự nhập có ô riêng ở dưới, nhìn là biết.');
+build('b','B. Gộp vào một ô chọn kiêm gõ','Gọn hơn một dòng: chọn tên file trong danh sách, hoặc gõ đè chữ khác rồi bấm “Đưa vào ô”.');
+</script>
+</body>
+</html>

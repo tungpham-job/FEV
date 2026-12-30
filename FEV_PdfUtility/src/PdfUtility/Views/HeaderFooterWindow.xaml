@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:Fev.PdfUtility.Views"
-        Title="Header / Footer (cả tài liệu)" Width="1200" Height="740" MinWidth="980" MinHeight="600"
+        Title="Header / Footer (cả tài liệu)" Width="1200" Height="820" MinWidth="980" MinHeight="600"
         FontFamily="{StaticResource UiFont}" FontSize="14" Foreground="{StaticResource Ink}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip" UseLayoutRounding="True">
     <Window.Resources>
@@ -78,7 +78,7 @@
                         <Button Style="{StaticResource Chip}" Margin="0" Content="‹" Width="34" ToolTip="Trang trước" Click="OnPrevious"/>
                         <TextBlock x:Name="PreviewLabel" MinWidth="120" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" Margin="10,0"/>
                         <Button Style="{StaticResource Chip}" Margin="0" Content="›" Width="34" ToolTip="Trang sau" Click="OnNext"/>
-                    </StackPanel>                    <Grid x:Name="PreviewHost">
+                    </StackPanel>                    <Grid x:Name="PreviewHost" Background="Transparent" MouseLeftButtonDown="OnMoveStart" MouseMove="OnMoveDrag" MouseLeftButtonUp="OnMoveStop" LostMouseCapture="OnMoveLost">
                         <v:PageView x:Name="Preview"/>
                         <!-- 6 vị trí để bấm chọn ô và vạch lề, dựng trong mã; không in ra file -->
                         <Canvas x:Name="MarginLayer"/>
@@ -156,7 +156,22 @@
                                     </StackPanel>
                                 </StackPanel>
                                 <TextBlock Grid.Row="2" Style="{StaticResource KindLabel}" Text="Tên file"/>
-                                <Button x:Name="AddFile" Grid.Row="2" Grid.Column="1" Style="{StaticResource AddChip}" Tag="{}{F}" HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnTemplate"/>
+                                <DockPanel Grid.Row="2" Grid.Column="1" VerticalAlignment="Center">
+                                    <!-- Rộng cố định để danh sách bên phải không xê dịch khi tên đổi; tên dài thì hiện … -->
+                                    <Button x:Name="AddFile" Style="{StaticResource AddChip}" Tag="{}{F}" Width="240" HorizontalContentAlignment="Left" Click="OnTemplate">
+                                        <Button.ContentTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border Width="15" Height="15" CornerRadius="7.5" Background="{StaticResource AccentSoft}" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                        <Path Data="M0,3.5 h7 M3.5,0 v7" Stroke="{StaticResource Accent}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding}" MaxWidth="192" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </Button.ContentTemplate>
+                                    </Button>
+                                    <ComboBox x:Name="FileBox" IsReadOnly="True" IsTabStop="False" FontSize="12" ToolTip="Tên file mà nút bên trái đưa vào ô"/>
+                                </DockPanel>
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -174,7 +189,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource Card}" Margin="0">
+                    <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <DockPanel LastChildFill="False">
                                 <TextBlock Style="{StaticResource CardTitle}" Text="Lề"/>
@@ -193,17 +208,44 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
+
+                    <Border Style="{StaticResource Card}" Margin="0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Trang gốc"/>
+                            <DockPanel>
+                                <TextBlock Text="Tỷ lệ" Style="{StaticResource SmallLabel}" Margin="0,0,8,0"/>
+                                <TextBlock DockPanel.Dock="Right" Text="%" Style="{StaticResource SmallLabel}" Margin="6,0,0,0"/>
+                                <TextBox x:Name="ScaleBox" DockPanel.Dock="Right" Style="{StaticResource Field}" Width="50" TextAlignment="Right" Margin="10,0,0,0" ToolTip="Tỷ lệ trang gốc, 50–100%"/>
+                                <Slider x:Name="ScaleSlider" Minimum="50" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" AutomationProperties.Name="Tỷ lệ trang gốc"/>
+                            </DockPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="FitButton" Style="{StaticResource Chip}" Content="Vừa Header Footer" ToolTip="Thu trang gốc vào giữa Header và Footer" Click="OnFit"/>
+                                <Button x:Name="FullButton" Style="{StaticResource Chip}" Content="100%" Click="OnFullSize"/>
+                                <Button x:Name="CenterButton" Style="{StaticResource Chip}" Content="Về giữa" Click="OnCenter"/>
+                                <CheckBox x:Name="WipeBox" Content="Xoá trắng ngoài vùng lề" Margin="6,0,0,0" VerticalAlignment="Center" Click="OnWipe"/>
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource SmallLabel}" Margin="0,8,0,0" TextWrapping="Wrap"
+                                       Text="Lưu ý:  Chọn Về giữa 100% trước khi Xóa trắng ngoài vùng lề (khung đỏ là phần giữ lại)"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
 
         <Border Grid.Row="1" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,10">
-            <DockPanel>
-                <Button x:Name="RemoveButton" DockPanel.Dock="Left" Content="Bỏ Header / Footer" Click="OnRemove"/>
-                <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="Áp dụng" Style="{StaticResource PrimaryButton}" Click="OnApply"/>
-                <Button DockPanel.Dock="Right" Content="Huỷ" IsCancel="True" Margin="0,0,8,0"/>
-                <TextBlock x:Name="NoteText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="14,0"/>
-            </DockPanel>
+            <!-- Cùng hai cột với phần trên: nút bên trái hàng nút thẳng với mép phải khung xem trước -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="556"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="NoteText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <DockPanel Grid.Column="1" LastChildFill="False">
+                    <Button x:Name="RemoveButton" DockPanel.Dock="Left" Content="Bỏ Header / Footer" ToolTip="Xoá mọi thiết lập trong cửa sổ này; bấm Áp dụng để áp dụng" Click="OnRemove"/>
+                    <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="Áp dụng" Style="{StaticResource PrimaryButton}" Click="OnApply"/>
+                    <Button DockPanel.Dock="Right" Content="Huỷ" IsCancel="True" Margin="0,0,8,0"/>
+                </DockPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>

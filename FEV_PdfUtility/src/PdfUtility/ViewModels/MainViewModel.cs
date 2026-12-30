@@ -432,8 +432,11 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Phần vẽ thêm của trang thứ <paramref name="index"/> theo <paramref name="headerFooter"/>.</summary>
     public PageOverlay? OverlayFor(HeaderFooter headerFooter, int index)
     {
-        if (!headerFooter.AppliesTo(index) || index < 0 || index >= Pages.Count) return null;
-        return new PageOverlay(headerFooter.TextsFor(index, Pages.Count, Pages[index].FileName), headerFooter.FontSize, headerFooter.Margins);
+        if (!headerFooter.Enabled || index < 0 || index >= Pages.Count) return null;
+        // Trang bỏ cả Header lẫn Footer vẫn thu nhỏ / dời trang gốc như các trang khác; trang trắng thì không có gì để dời
+        var shift = Pages[index].State.IsBlank ? null : headerFooter.Shift;
+        if (shift is null && !headerFooter.AppliesTo(index)) return null;
+        return new PageOverlay(headerFooter.TextsFor(index, Pages.Count, Pages[index].FileName), headerFooter.FontSize, headerFooter.Margins, shift);
     }
 
     /// <summary>Đặt vùng che cho từng trang (theo Id trang); trang không có trong <paramref name="masks"/> thì bỏ che. Hoàn tác được.</summary>

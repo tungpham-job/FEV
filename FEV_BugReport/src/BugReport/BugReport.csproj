@@ -21,7 +21,7 @@
     <Company>FurukawaDenki(FEV)</Company>
     <Product>FEV Bug Report</Product>
     <AssemblyTitle>FEV Bug Report</AssemblyTitle>
-    <Version>0.47.0</Version>
+    <Version>0.47.1</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 

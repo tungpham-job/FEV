@@ -33,6 +33,38 @@ public sealed class PageView : Decorator
     /// <summary>Có viền quanh trang không. Hộp thoại Che bỏ viền để khung vùng che khớp đúng từng điểm với trang.</summary>
     public bool Framed { get; set; } = true;
 
+    // Ảnh nét của riêng một phần trang nguồn (khi phóng sâu), nằm trên ảnh cả trang và dưới vùng che
+    private readonly Image _detail = new() { Stretch = Stretch.Fill };
+    private Canvas? _sheet;
+
+    /// <summary>Ảnh đang đặt cho phần phóng sâu; null khi ảnh cả trang đã đủ nét.</summary>
+    public BitmapSource? Detail => _detail.Source as BitmapSource;
+
+    /// <summary>Đặt ảnh nét cho phần <paramref name="area"/> của trang nguồn (point). Không dựng lại cả trang.</summary>
+    public void ShowDetail(BitmapSource? image, Rect area = default)
+    {
+        _detail.Source = image;
+        if (image is null) return;
+        Canvas.SetLeft(_detail, area.X);
+        Canvas.SetTop(_detail, area.Y);
+        _detail.Width = area.Width;
+        _detail.Height = area.Height;
+    }
+
+    /// <summary>
+    /// Phần trang nguồn (point) đang nằm trong ô <paramref name="view"/> của <paramref name="ancestor"/>, và số điểm trên màn hình
+    /// (chưa nhân DPI) mà một point của trang nguồn đang chiếm. Null khi trang chưa có ảnh hoặc không có phần nào trong ô.
+    /// </summary>
+    public (Rect Area, double Scale)? VisibleSource(Visual ancestor, Rect view)
+    {
+        if (_sheet is null || !_sheet.IsDescendantOf(ancestor)) return null;
+        if (_sheet.TransformToAncestor(ancestor) is not { Inverse: { } back } to) return null;
+        var area = Rect.Intersect(back.TransformBounds(view), new Rect(0, 0, _sheet.Width, _sheet.Height));
+        if (area.IsEmpty || area.Width <= 0 || area.Height <= 0) return null;
+        var unit = to.Transform(new Point(1, 0)) - to.Transform(new Point(0, 0));
+        return (area, unit.Length);
+    }
+
     private static T Freeze<T>(T brush) where T : Freezable
     {
         brush.Freeze();
@@ -54,6 +86,9 @@ public sealed class PageView : Decorator
 
     private void Rebuild()
     {
+        // Tấm cũ còn giữ ảnh phần phóng sâu, phải gỡ ra mới gắn được vào tấm mới
+        _sheet?.Children.Remove(_detail);
+        _sheet = null;
         if (Page is not { } page)
         {
             Child = null;
@@ -68,7 +103,11 @@ public sealed class PageView : Decorator
         {
             if ((Image ?? page.Thumbnail) is { } image)
             {
-                var holder = new Canvas { Width = size.Width, Height = size.Height, Clip = new RectangleGeometry(layout.Content) };
+                // Thu nhỏ / dời trang gốc: cả khung nội dung đi theo, chữ header/footer đứng yên
+                var shift = page.Overlay?.Shift;
+                var shown = shift?.Kept(layout.Content, size, page.Overlay!.Margins) ?? layout.Content;
+                var holder = new Canvas { Width = size.Width, Height = size.Height, Clip = shown.IsEmpty ? Geometry.Empty : new RectangleGeometry(shown) };
+                if (shift is not null) holder.RenderTransform = new MatrixTransform(shift.Transform(size));
                 // Trang nguồn và vùng che cùng nằm trên một tấm, biến đổi một lần theo vùng in / khổ / xoay
                 var sheet = new Canvas
                 {
@@ -79,6 +118,8 @@ public sealed class PageView : Decorator
                 var picture = new Image { Source = image, Width = state.SourceSize.Width, Height = state.SourceSize.Height, Stretch = Stretch.Fill };
                 RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
                 sheet.Children.Add(picture);
+                sheet.Children.Add(_detail);
+                _sheet = sheet;
                 foreach (var mask in state.Masks ?? []) DrawMask(sheet, image, state.SourceSize, mask);
                 holder.Children.Add(sheet);
                 canvas.Children.Add(holder);

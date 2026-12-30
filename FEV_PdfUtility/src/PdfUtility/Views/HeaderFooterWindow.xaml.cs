@@ -39,6 +39,8 @@ public partial class HeaderFooterWindow : Window
     public HeaderFooterWindow(MainViewModel model, PageItem? start)
     {
         InitializeComponent();
+        // Màn hình thấp thì không để hàng nút cuối nằm ngoài màn hình; cột phải tự cuộn
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         _model = model;
         _slots = [Slot0, Slot1, Slot2, Slot3, Slot4, Slot5];
         _adds = [AddPageTotal, AddPage, AddDash, AddP, AddDate, AddFile];
@@ -47,7 +49,6 @@ public partial class HeaderFooterWindow : Window
         Preview.Page = _preview;
 
         var hf = model.HeaderFooter;
-        RemoveButton.IsEnabled = hf.Enabled;
         for (var i = 0; i < 6; i++)
         {
             var slot = _slots[i];
@@ -78,6 +79,14 @@ public partial class HeaderFooterWindow : Window
             Refresh();
         };
 
+        ShowFileNames();
+        FileBox.SelectionChanged += (_, _) =>
+        {
+            // Dòng đầu: mỗi trang in tên file của chính nó ({F}); các dòng sau: ghi đúng tên đã chọn
+            AddFile.Tag = FileBox.SelectedIndex > 0 ? (string)FileBox.SelectedItem : PerPageCode;
+            if (!_loading) ShowSelection();
+        };
+
         _marginBoxes = [TopBox, BottomBox, LeftBox, RightBox];
         _margins = [hf.Margins.Top, hf.Margins.Bottom, hf.Margins.Left, hf.Margins.Right];
         _zones = Enumerable.Range(0, 6).Select(MakeZone).ToArray();
@@ -95,6 +104,8 @@ public partial class HeaderFooterWindow : Window
             ShowDateStyles();
             Refresh();
         };
+
+        InitShift(hf.Shift);
 
         _loading = false;
         Loaded += (_, _) => Slot4.Focus();
@@ -117,6 +128,17 @@ public partial class HeaderFooterWindow : Window
         _loading = loading;
     }
 
+    private const string PerPageCode = "{F}";
+    private const string PerPageChoice = "Theo từng trang (tự đổi)";
+
+    /// <summary>Danh sách của dòng Tên file: theo từng trang, rồi tên các file đang được chèn (theo thứ tự trang).</summary>
+    private void ShowFileNames()
+    {
+        FileBox.Items.Add(PerPageChoice);
+        foreach (var name in _model.Pages.Select(p => p.FileName).Where(n => n.Length > 0).Distinct()) FileBox.Items.Add(name);
+        FileBox.SelectedIndex = 0;
+    }
+
     private double ReadFontSize()
     {
         var text = FontSizeBox.Text.Trim().Replace(',', '.');
@@ -132,22 +154,26 @@ public partial class HeaderFooterWindow : Window
         _skipFooter,
         _dateStyle,
         DateBox.SelectedDate ?? DateTime.Today,
-        new PageMargins(_margins[0], _margins[1], _margins[2], _margins[3]));
+        new PageMargins(_margins[0], _margins[1], _margins[2], _margins[3]),
+        ReadShift());
 
     private void Refresh()
     {
         if (_loading) return;
         var wrongMargins = ReadMargins();
         var wrongSkips = ReadSkips();
-        ApplyButton.IsEnabled = wrongMargins.Count + wrongSkips.Count == 0;
+        var wrongScale = !ReadScale();
+        ApplyButton.IsEnabled = wrongMargins.Count + wrongSkips.Count == 0 && !wrongScale;
         var hf = Read();
         var page = _model.Pages[_index];
         _preview.State = page.State;
         _preview.Thumbnail = page.Thumbnail;
         _preview.Overlay = _model.OverlayFor(hf, _index);
-        PreviewLabel.Text = $"Trang {_index + 1} / {_model.Pages.Count} · {_preview.SizeName}";
+        PreviewLabel.Text = $"Trang {_index + 1} / {_model.Pages.Count} · {_preview.SizeName}{MoveText()}";
+        CenterButton.IsEnabled = _moveX != 0 || _moveY != 0;
         DateSet.Opacity = hf.Slots.Any(s => s.Contains("{D}")) ? 1 : 0.55;
         ShowNote(hf, wrongMargins, wrongSkips);
+        if (wrongScale) (NoteText.Text, NoteText.Foreground) = ("Tỷ lệ trang gốc: gõ số từ 50 đến 100", (Brush)FindResource("Danger"));
         ShowSelection();
         PlaceLines();
     }
@@ -167,7 +193,7 @@ public partial class HeaderFooterWindow : Window
             errors.Count > 0 ? (string.Join("   |   ", errors), (Brush)FindResource("Danger"))
             : longer.Count > 0 ? ($"⚠ {string.Join(" và ", longer)}: chữ dài hơn phạm vi ở trang này, sẽ đè lên nhau hoặc tràn ra ngoài", LongText)
             : none.Count > 0 ? ($"{string.Join(" và ", none)}: không in trang này", (Brush)FindResource("Muted"))
-            : ("Bấm vào vị trí trên trang để chọn ô, kéo vạch xanh để đổi lề.", (Brush)FindResource("Muted"));
+            : ("Kéo vạch xanh để đổi lề, Kéo chuột trên hình trang để di chuyển nội dung trang", (Brush)FindResource("Muted"));
     }
 
     /// <summary>Đọc hai ô "Bỏ trên trang", trả về tên hàng gõ sai. Đang gõ dở hoặc gõ sai thì hình xem trước giữ danh sách đúng gần nhất.</summary>
@@ -241,6 +267,147 @@ public partial class HeaderFooterWindow : Window
         MarginLayer.Children.Add(zone);
         return zone;
     }
+    // ---------- trang gốc: thu nhỏ, dời, xoá trắng ngoài lề ----------
+
+    private int _percent = 100;
+    private double _moveX, _moveY;
+    private Point? _grab;
+    private Point _grabbed;
+    private Rectangle? _kept;
+
+    private void InitShift(PageShift? shift)
+    {
+        _percent = (int)Math.Round((shift?.Scale ?? 1) * 100);
+        (_moveX, _moveY) = (shift?.X ?? 0, shift?.Y ?? 0);
+        WipeBox.IsChecked = shift?.Wipe ?? false;
+        ScaleSlider.Value = _percent;
+        ScaleBox.Text = _percent.ToString(CultureInfo.InvariantCulture);
+        ScaleSlider.ValueChanged += (_, _) =>
+        {
+            // Số đang gõ vào ô đã đẩy thanh trượt tới đây thì không ghi đè lại
+            if (!_loading && (int)ScaleSlider.Value != _percent) ScaleBox.Text = ((int)ScaleSlider.Value).ToString(CultureInfo.InvariantCulture);
+        };
+        ScaleBox.TextChanged += (_, _) => Refresh();
+    }
+
+    /// <summary>Đọc ô tỷ lệ. Gõ sai hoặc đang gõ dở thì viền đỏ và giữ số đúng gần nhất.</summary>
+    private bool ReadScale()
+    {
+        var text = ScaleBox.Text.Normalize(System.Text.NormalizationForm.FormKC).Trim();
+        var ok = int.TryParse(text, out var percent) && percent is >= (int)(PageShift.MinScale * 100) and <= 100;
+        Mark(ScaleBox, !ok);
+        if (!ok) return false;
+        _percent = percent;
+        ScaleSlider.Value = percent;
+        return true;
+    }
+
+    private PageShift? ReadShift()
+    {
+        var wipe = WipeBox.IsChecked == true;
+        return _percent == 100 && _moveX == 0 && _moveY == 0 && !wipe ? null : new PageShift(_percent / 100.0, _moveX, _moveY, wipe);
+    }
+
+    private string MoveText() => _moveX == 0 && _moveY == 0 ? ""
+        : $" · lệch {(_moveX < 0 ? "trái" : "phải")} {Math.Abs(_moveX)} mm, {(_moveY < 0 ? "lên" : "xuống")} {Math.Abs(_moveY)} mm";
+
+    private void OnWipe(object sender, RoutedEventArgs e) => Refresh();
+
+    private void OnFullSize(object sender, RoutedEventArgs e) => ScaleBox.Text = "100";
+
+    private void OnCenter(object sender, RoutedEventArgs e) => MoveTo(0, 0);
+
+    /// <summary>Thu trang gốc vào giữa trang sao cho không chạm dòng chữ Header / Footer và hai lề bên.</summary>
+    private void OnFit(object sender, RoutedEventArgs e)
+    {
+        var size = PageLayout.Of(_preview.State).Final;
+        var line = ReadFontSize() * 1.35;
+        var tall = Math.Max(_margins[0], _margins[1]) * Papers.Mm + line;
+        var wide = Math.Max(_margins[2], _margins[3]) * Papers.Mm;
+        var scale = Math.Min((size.Height - 2 * tall) / size.Height, (size.Width - 2 * wide) / size.Width);
+        (_moveX, _moveY) = (0, 0);
+        ScaleBox.Text = Math.Clamp((int)Math.Floor(scale * 100), (int)(PageShift.MinScale * 100), 100).ToString(CultureInfo.InvariantCulture);
+        Refresh();
+    }
+
+    private void MoveTo(double x, double y)
+    {
+        x = Math.Clamp(Math.Round(x), -PageShift.MaxMove, PageShift.MaxMove);
+        y = Math.Clamp(Math.Round(y), -PageShift.MaxMove, PageShift.MaxMove);
+        if (x == _moveX && y == _moveY) return;
+        (_moveX, _moveY) = (x, y);
+        Refresh();
+    }
+
+    // Kéo chỗ trống trên trang: vị trí chọn ô và vạch lề tự nhận chuột của chúng nên không tới đây
+    private void OnMoveStart(object sender, MouseButtonEventArgs e)
+    {
+        var at = e.GetPosition(PreviewHost);
+        if (_preview.State.IsBlank || !PreviewRect().Contains(at) || !PreviewHost.CaptureMouse()) return;
+        StartMove(at);
+        e.Handled = true;
+    }
+
+    private void OnMoveDrag(object sender, MouseEventArgs e)
+    {
+        var at = e.GetPosition(PreviewHost);
+        PreviewHost.Cursor = !_preview.State.IsBlank && PreviewRect().Contains(at) ? Cursors.SizeAll : null;
+        if (e.LeftButton == MouseButtonState.Pressed) DragMove(at);
+    }
+
+    private void OnMoveStop(object sender, MouseButtonEventArgs e) => PreviewHost.ReleaseMouseCapture();
+
+    private void OnMoveLost(object sender, MouseEventArgs e)
+    {
+        // Vạch lề mất bắt chuột cũng báo lên đây
+        if (e.OriginalSource == PreviewHost) _grab = null;
+    }
+
+    internal void StartMove(Point at)
+    {
+        _grab = at;
+        _grabbed = new Point(_moveX, _moveY);
+    }
+
+    internal void DragMove(Point at)
+    {
+        if (_grab is not { } from) return;
+        var page = PreviewRect();
+        if (page.Width <= 0) return;
+        var mm = page.Width / (PageLayout.Of(_preview.State).Final.Width / Papers.Mm);
+        MoveTo(_grabbed.X + (at.X - from.X) / mm, _grabbed.Y + (at.Y - from.Y) / mm);
+    }
+
+    internal void EndMove() => _grab = null;
+
+    /// <summary>Khung đỏ đứt nét: phần trang gốc còn giữ lại khi xoá trắng ngoài vùng lề.</summary>
+    internal Rectangle KeptFrame
+    {
+        get
+        {
+            if (_kept is not null) return _kept;
+            _kept = new Rectangle { Stroke = (Brush)FindResource("Danger"), StrokeThickness = 1, StrokeDashArray = [3, 3], IsHitTestVisible = false };
+            MarginLayer.Children.Add(_kept);
+            return _kept;
+        }
+    }
+
+    private void PlaceKept()
+    {
+        var frame = KeptFrame;
+        var view = PreviewRect();
+        var layout = PageLayout.Of(_preview.State);
+        var shift = _preview.Overlay?.Shift;
+        var kept = shift is { Wipe: true } ? shift.Kept(layout.Content, layout.Final, _preview.Overlay!.Margins) : Rect.Empty;
+        frame.Visibility = kept.IsEmpty || view.Width <= 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (frame.Visibility != Visibility.Visible) return;
+        var placed = Rect.Transform(kept, shift!.Transform(layout.Final));
+        var k = view.Width / layout.Final.Width;
+        Canvas.SetLeft(frame, view.Left + placed.X * k);
+        Canvas.SetTop(frame, view.Top + placed.Y * k);
+        (frame.Width, frame.Height) = (placed.Width * k, placed.Height * k);
+    }
+
     // ---------- lề ----------
 
     /// <summary>Đọc 4 ô lề, trả về tên lề gõ sai. Ô gõ sai thì hình xem trước giữ số đúng gần nhất.</summary>
@@ -345,6 +512,7 @@ public partial class HeaderFooterWindow : Window
 
     private void PlaceLines()
     {
+        PlaceKept();
         var page = PreviewRect();
         MarginLayer.Visibility = page.Width > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (page.Width <= 0) return;
@@ -424,13 +592,34 @@ public partial class HeaderFooterWindow : Window
 
     private void OnApply(object sender, RoutedEventArgs e)
     {
-        Result = Read();
+        var hf = Read();
+        // Không còn gì để in hay đổi thì là bỏ Header / Footer
+        Result = hf.Shift is null && hf.Slots.All(s => s.Length == 0) ? hf with { Enabled = false } : hf;
         DialogResult = true;
     }
 
+    /// <summary>Đưa mọi thiết lập trong cửa sổ về trống / mặc định. Cửa sổ vẫn mở; tài liệu chỉ đổi khi bấm Áp dụng.</summary>
     private void OnRemove(object sender, RoutedEventArgs e)
     {
-        Result = _model.HeaderFooter with { Enabled = false };
-        DialogResult = true;
+        var d = HeaderFooter.Default;
+        _loading = true;
+        foreach (var slot in _slots) slot.Text = "";
+        SkipHeaderBox.Text = SkipFooterBox.Text = "";
+        (_skipHeader, _skipFooter) = ([], []);
+        FontSizeBox.Text = d.FontSize.ToString(CultureInfo.InvariantCulture);
+        StartBox.Text = d.StartNumber.ToString(CultureInfo.InvariantCulture);
+        _dateStyle = d.DateStyle;
+        DateBox.SelectedDate = d.Date;
+        ShowDateStyles();
+        FileBox.SelectedIndex = 0;
+        (_margins[0], _margins[1], _margins[2], _margins[3]) = (d.Margins.Top, d.Margins.Bottom, d.Margins.Left, d.Margins.Right);
+        ShowMargins();
+        _percent = 100;
+        (_moveX, _moveY) = (0, 0);
+        ScaleBox.Text = "100";
+        ScaleSlider.Value = 100;
+        WipeBox.IsChecked = false;
+        _loading = false;
+        Refresh();
     }
 }

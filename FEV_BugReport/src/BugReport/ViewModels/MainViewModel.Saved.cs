@@ -417,9 +417,15 @@ public sealed partial class MainViewModel
         // Có danh sách người 開発 thì chỉ chọn trong đó
         Replace(AssigneeChoices, [ReportTracking.Unassigned, .. developers.Length > 0 ? (IEnumerable<string>)developers : known]);
         // Ô Người phụ trách ở Báo cáo đang sửa: chỉ các tên (ô trống là chưa phân công)
-        AssigneeNames.Clear();
-        if (developers.Length > 0) AssigneeNames.Add("");
-        foreach (var name in developers.Length > 0 ? (IEnumerable<string>)developers : known) AssigneeNames.Add(name);
+        string[] names = developers.Length > 0 ? ["", .. developers] : [.. known];
+        if (!AssigneeNames.SequenceEqual(names))
+        {
+            // Ô chọn tự xoá chữ khi danh sách bị thay: giữ lại người đã chọn trong báo cáo đang sửa
+            var keep = Report.Assignee;
+            AssigneeNames.Clear();
+            foreach (var name in names) AssigneeNames.Add(name);
+            Report.Assignee = keep;
+        }
         if (!AssigneeFilters.Contains(AssigneeFilter)) AssigneeFilter = AllAssignees;
     }
 

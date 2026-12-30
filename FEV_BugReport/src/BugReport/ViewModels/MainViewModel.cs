@@ -69,6 +69,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         OpenStorage();
         OpenQueue();
+        // Ô Người phụ trách phải có tên ngay khi mở, không đợi vào Danh sách báo cáo đã lưu
+        RefreshAssigneeNames();
     }
 
     public AppSettings Settings { get; private set; }

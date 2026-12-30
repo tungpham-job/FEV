@@ -48,6 +48,7 @@ internal static partial class Program
             ("Che: đúng chỗ khi xoay, vùng in, đổi khổ", MaskFollowsPage),
             ("Che: xem trước đã xoá chữ, đếm chữ, comment", MaskPreview),
             ("Lề Header/Footer: file lưu và xem trước khớp nhau", OverlayMargins),
+            ("Trang gốc: thu nhỏ, dời, xoá trắng ngoài lề trong file lưu", ShiftedPage),
         ];
 
         // "part=2/3": chỉ chạy các bài thứ 2, 5, 8…, để chia ra chạy song song
@@ -406,11 +407,64 @@ internal static partial class Program
         Snap(window, "2_strip.png");
         Check(window.PreviewScroll.ScrollableWidth == 0 && window.PreviewScroll.ScrollableHeight == 0, "100% không được có thanh cuộn");
         var fit = window.Preview.Width;
-        for (var i = 0; i < 3; i++) Click(window.ZoomInButton);
+        var scroll = window.PreviewScroll;
+        Check(!window.ZoomFitButton.IsEnabled, "100% thì nút Vừa trang phải mờ");
+        // Phóng 200% quanh một điểm lệch tâm: chỗ của trang dưới điểm đó phải đứng yên
+        var anchor = new Point(scroll.ActualWidth * 0.6, scroll.ActualHeight * 0.6);
+        window.ZoomAt(1.5, anchor);
+        Point OnPage() { var p = scroll.TranslatePoint(anchor, window.Preview); return new Point(p.X / window.Preview.Width, p.Y / window.Preview.Height); }
+        Pump(0.3);
+        // Cả hai chiều đã tràn khung thì mới giữ được điểm theo cả hai chiều
+        window.ZoomAt(3, anchor);
+        Pump(0.3);
+        var before = OnPage();
+        window.ZoomAt(4, anchor);
+        Check(window.ZoomBadge.IsVisible && window.ZoomText.Text == "400%", "mức phóng: " + window.ZoomText.Text);
         Pump(1.5);
-        Check(Math.Abs(window.Preview.Width - fit * 2) < 1, $"phóng 200%: {window.Preview.Width} / {fit}");
+        var after = OnPage();
+        Check(Math.Abs(after.X - before.X) < 0.01 && Math.Abs(after.Y - before.Y) < 0.01, $"phóng lệch khỏi con trỏ: {before} → {after}");
+        window.ZoomAt(99, anchor);
+        Check(Math.Abs(window.Preview.Width - fit * 32) < 1, $"tối đa 3200%: {window.Preview.Width} / {fit}");
+        window.ZoomAt(4, anchor);
+        Pump(1.5);
+        Check(window.ZoomFitButton.IsEnabled && !window.ZoomBadge.IsVisible, "đã phóng thì nút Vừa trang phải bấm được, nhãn mức phóng tự ẩn");
         Check(window.Preview.Image is { PixelWidth: >= 1600 }, "ảnh xem lớn chưa vẽ");
+        // Giữ chuột trái rồi kéo: trang đi theo chuột
+        var (x0, y0) = (scroll.HorizontalOffset, scroll.VerticalOffset);
+        window.StartPan(anchor);
+        window.MovePan(new Point(anchor.X + 40, anchor.Y + 30));
+        Pump(0.2);
+        Check(Math.Abs(scroll.HorizontalOffset - (x0 - 40)) < 1 && Math.Abs(scroll.VerticalOffset - (y0 - 30)) < 1, $"kéo: {x0},{y0} → {scroll.HorizontalOffset},{scroll.VerticalOffset}");
+        window.EndPan();
+        window.MovePan(new Point(anchor.X + 200, anchor.Y));
+        Pump(0.2);
+        Check(Math.Abs(scroll.HorizontalOffset - (x0 - 40)) < 1, "nhả nút rồi vẫn còn kéo");
         Snap(window, "2b_zoom.png");
+        // Phóng 3200% vào mép chữ: chỉ phần đang xem được vẽ lại, đúng cỡ màn hình
+        Click(window.ZoomFitButton);
+        Pump(0.5);
+        foreach (var zoom in new[] { 2.0, 4, 8, 16, 32 })
+        {
+            window.ZoomAt(zoom, window.Preview.TranslatePoint(new Point(window.Preview.Width * 0.515, window.Preview.Height * 0.215), scroll));
+            Pump(0.2);
+        }
+        Pump(2);
+        var detail = window.Preview.Detail;
+        Check(window.Preview.Image is { PixelWidth: <= 3200 }, $"ảnh cả trang quá lớn: {window.Preview.Image?.PixelWidth}");
+        // Trang đang xoay 90° nên so cạnh dài với cạnh dài, cạnh ngắn với cạnh ngắn
+        var (longSide, shortSide) = (Math.Max(scroll.ViewportWidth, scroll.ViewportHeight), Math.Min(scroll.ViewportWidth, scroll.ViewportHeight));
+        Check(detail is not null && Math.Abs(Math.Max(detail.PixelWidth, detail.PixelHeight) - longSide) < 3 && Math.Abs(Math.Min(detail.PixelWidth, detail.PixelHeight) - shortSide) < 3,
+            $"ảnh nét 3200%: {detail?.PixelWidth}x{detail?.PixelHeight} / khung {scroll.ViewportWidth}x{scroll.ViewportHeight}");
+        Snap(window, "2d_zoom3200.png");
+        window.StartPan(anchor);
+        window.MovePan(new Point(anchor.X - 300, anchor.Y));
+        window.EndPan();
+        Pump(1.5);
+        Check(window.Preview.Detail is not null && window.Preview.Detail != detail, "kéo sang chỗ khác phải vẽ lại phần đang xem");
+        Click(window.ZoomFitButton);
+        Pump(0.6);
+        Check(window.Preview.Detail is null, "về 100% thì bỏ ảnh phần phóng sâu");
+        Check(Math.Abs(window.Preview.Width - fit) < 1 && !window.ZoomFitButton.IsEnabled, "Vừa trang không về 100%");
 
         // Lưu nhiều trang để thấy tiến trình, rồi huỷ
         var many = Enumerable.Repeat(model.ExportPages(model.Pages), 300).SelectMany(p => p).ToList();
@@ -463,6 +517,7 @@ internal static partial class Program
         Snap(hf, "4e_skip.png");
         MarginLines(hf);
         ContentPicks(hf);
+        ShiftPicks(hf);
         hf.FontSizeBox.IsDropDownOpen = true;
         Pump(0.4);
         var list = (System.Windows.Controls.Primitives.Popup)hf.FontSizeBox.Template.FindName("PART_Popup", hf.FontSizeBox);
@@ -497,6 +552,14 @@ internal static partial class Program
         Check(Left(window.ThumbSmaller) < Left(window.ThumbSlider) && Left(window.ThumbSlider) < Left(window.ThumbLarger) && Left(window.ThumbLarger) < Left(window.GotoBox)
             && Left(window.GotoTotal) < Left(window.GridMode) && Left(window.StripMode) + window.StripMode.ActualWidth <= bar.ActualWidth, "thứ tự trên thanh trạng thái");
         Check(window.GridMode.TranslatePoint(new Point(0, 0), bar).Y > bar.ActualHeight - 50, "Lưới / Dải phải nằm ở thanh trạng thái");
+        // Chế độ Dải ở cửa sổ hẹp nhất: nút Vừa trang không bị cắt
+        window.StripMode.IsChecked = true;
+        Pump(0.8);
+        var fitRight = Left(window.ZoomFitButton) + window.ZoomFitButton.ActualWidth;
+        Check(fitRight <= bar.ActualWidth && Left(window.ZoomFitButton) > 196, $"nút Vừa trang bị cắt: {fitRight} / {bar.ActualWidth}");
+        Snap(window, "5b_narrow_strip.png");
+        window.GridMode.IsChecked = true;
+        Pump(0.5);
         var thumb = model.ThumbSize;
         Click(window.ThumbLarger);
         Check(model.ThumbSize == thumb + 20, $"nút +: {thumb} → {model.ThumbSize}");

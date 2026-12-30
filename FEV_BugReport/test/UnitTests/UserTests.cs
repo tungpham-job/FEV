@@ -10,6 +10,7 @@ internal static partial class Program
         ("Người dùng theo tên máy: máy 開発 đổi được, máy 設計 bị khoá, máy lạ không có nút quản lý", UserByMachine),
         ("Người dùng theo tên máy: nhật ký, người gửi ghi họ tên; Người phụ trách chỉ người 開発", UserNamesLogged),
         ("Mục mới mặc định Mức độ Nhẹ; lời lỗi không kèm đường dẫn", UserDefaults),
+        ("Người phụ trách: có tên ngay khi mở ứng dụng", AssigneeNamesAtOpen),
     ];
 
     /// <summary>Danh sách giả: máy đang chạy kiểm thử thuộc <paramref name="department"/>; null thì không có máy này.</summary>
@@ -85,6 +86,14 @@ internal static partial class Program
         Equal("Lê Hoa", window.Entries.Single(e => e.Title == "cũ").User);
         Equal("X99999", window.Entries.Single(e => e.Title == "lạ").User);
         Equal("Chuyển vào abc", window.Entries.Single(e => e.Title == "cũ").ShownDetail);
+    }
+
+    private static void AssigneeNamesAtOpen()
+    {
+        MakeNameList("設計");
+        var model = Open();
+        // Vừa mở, chưa vào Danh sách báo cáo đã lưu, đã chọn được người 開発
+        True(model.AssigneeNames.SequenceEqual(["", "Trần Bình"]), string.Join(",", model.AssigneeNames));
     }
 
     private static void UserDefaults()
