@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup 35 · Che: chọn Màu phẳng</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef0f4;color:#1f2630;font:13px/1.5 "Segoe UI",sans-serif;padding:14px}
+h2{font-size:14px;margin:16px 0 8px;color:#1f4e8c}
+button{font:inherit;color:inherit;border:1px solid #c9ced8;background:#fff;border-radius:6px;cursor:pointer;padding:5px 12px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+button.on{background:#e3ebf6;border-color:#1f4e8c;color:#1f4e8c;font-weight:600}
+.two{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.card{background:#fff;border:2px solid #1f4e8c;border-radius:8px;padding:10px 12px;width:400px;max-width:100%;position:relative}
+.card.old{border-color:#c9ced8}
+.radio{display:flex;gap:8px;margin:8px 0}
+.dot{flex:none;width:16px;height:16px;border-radius:50%;border:1px solid #8a93a2;margin-top:2px}
+.dot.on{border:5px solid #1f4e8c}
+.radio small{display:block;color:#66707e}
+.tools{display:flex;align-items:center;gap:8px;margin:4px 0 0 24px;min-height:50px}
+#tools{gap:28px}.pair{display:flex;align-items:center;gap:8px}
+.ic{width:34px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.txt{height:32px;padding:0 12px;background:#fff}.txt.sel{border:2px solid #1f6feb}
+.ic.sel{border:2px solid #1f6feb;background:#e3ebf6}
+.sw{width:22px;height:20px;border:1px solid #8a93a2;border-radius:3px;display:block}
+.cap{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:#66707e}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pop{position:absolute;z-index:3;background:#fff;border:1px solid #8a93a2;border-radius:8px;box-shadow:0 6px 20px #0004;padding:8px;display:none;top:100%;left:40px;margin-top:-6px}
+#pop{width:256px;padding:0;overflow:hidden;left:20px}
+#sv{position:relative;height:150px;cursor:crosshair;touch-action:none}
+#svDot{position:absolute;width:12px;height:12px;margin:-6px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000;pointer-events:none}
+.mid{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.mid button{border:0;padding:4px;display:flex}
+#now{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid #aaa}
+#hue{flex:1;min-width:0;appearance:none;height:12px;border-radius:6px;background:linear-gradient(to right,#f00,#f0f,#00f,#0ff,#0f0,#ff0,#f00);direction:ltr}
+#hue::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#f00;border:3px solid #fff;box-shadow:0 0 3px #000}
+.rgb{display:flex;gap:8px;padding:0 12px 10px;align-items:flex-start}
+.rgb label{flex:1;text-align:center}
+.rgb input{width:100%;font:inherit;text-align:center;padding:5px 2px;border:1px solid #c9ced8;border-radius:4px;display:block;margin-bottom:4px}
+.rgb button{border:0;padding:6px 0;background:none}
+canvas{border:1px solid #c9ced8;background:#fff;max-width:100%}
+body.picking,body.picking *{cursor:crosshair!important}
+table{border-collapse:collapse;background:#fff}
+th,td{border:1px solid #dce0e6;padding:4px 10px;text-align:left;vertical-align:top}
+th{background:#f5f6f9}
+</style>
+</head>
+<body>
+
+<p>Kiểu B: 3 thao tác tách rời, cách nhau 28 px.</p>
+<p>Bấm <b>Tuỳ chọn</b> mở bảng chọn màu như hình bạn gửi: ô màu lớn, ống hút, thanh sắc màu và 3 ô R G B.</p>
+<h2>Xem thử</h2>
+<div class="two">
+  <div class="card old"><b>Trước</b>
+    <div class="radio"><span class="dot on"></span><span><b>Màu phẳng</b><small>Một màu, chọn hoặc hút màu.</small></span></div>
+    <div class="tools"><span class="sw" style="width:26px;height:26px;background:#fdcf8c"></span><button>Hút màu</button><button>Trắng</button><span>#FDCF8C</span></div>
+  </div>
+  <div class="card" id="card"><b>Sau</b>
+    <div class="radio"><span class="dot on"></span><span><b>Màu phẳng</b><small>Một màu, chọn hoặc hút màu.</small></span></div>
+    <div class="tools" id="tools"></div>
+    <div class="pop" id="pop"></div>
+  </div>
+  <div><canvas id="page" width="300" height="190"></canvas><div id="hint">Ô xanh là vùng che, tô theo màu đang chọn.</div></div>
+</div>
+
+<h2>3 thao tác</h2>
+<table>
+  <tr><th>Nút</th><th>Bấm vào</th></tr>
+  <tr><td>Ống hút</td><td>Lấy màu trực tiếp ở bất kỳ điểm nào trên màn hình (Esc để bỏ)</td></tr>
+  <tr><td>Tuỳ chọn</td><td>Mở bảng chọn màu; kéo tới đâu vùng che đổi màu tới đó. Bấm ra ngoài hoặc Esc để đóng. Ô này hiện màu đang dùng nếu khác trắng</td></tr>
+  <tr><td>Nút Trắng</td><td>Màu trắng, chọn sẵn khi mới đặt vùng Màu phẳng</td></tr>
+</table>
+<p>Không còn hiện mã màu. Ô đang dùng có viền xanh.</p>
+
+<script>
+var LAYOUTS=['A · Ống hút, Tuỳ chọn, Trắng (đề xuất)','B · Giống hình bạn gửi','C · Có chữ dưới mỗi nút'];
+var layout=0,color='#ffffff',picking=false,hsv=[0,0,1],hexMode=false;
+var DROP='<svg viewBox="0 0 24 24"><path d="M14,6 l4,4 M16,8 l3,-3 a2,2 0 0 0 -3,-3 l-3,3 M13,5 l6,6 M15,9 L7,17 l-3,1 -1,3 M3,21 l3,-1 M13,7 L5,15 l-1,3"/></svg>';
+var pop=document.getElementById('pop'),cv=document.getElementById('page'),g=cv.getContext('2d');
+function sw(c){return '<span class="sw" style="background:'+c+'"></span>';}
+function btn(id,html,sel,tip){return '<button class="ic'+(sel?' sel':'')+'" id="'+id+'" title="'+tip+'">'+html+'</button>';}
+function chips(id,list,cur,set){
+  var el=document.getElementById(id);
+  el.innerHTML=list.map(function(t,i){return '<button class="'+(i===cur?'on':'')+'">'+t+'</button>';}).join('');
+  [].forEach.call(el.children,function(b,i){b.onclick=function(){set(i);pop.style.display='none';draw();};});
+}
+function draw(){
+  var white=color==='#ffffff';
+  var drop=btn('drop',DROP,false,'Hút màu trên màn hình');
+  var custom=btn('custom',sw(white?'linear-gradient(135deg,#f66,#fd4,#5c6,#4af,#a6e)':color),!white,'Tuỳ chọn màu');
+  var w='<button id="white" class="txt'+(white?' sel':'')+'">Trắng</button>';
+  var h=drop+'<span class="pair">Tuỳ chọn'+btn('custom',sw(white?'#fff':color),!white,'Tuỳ chọn màu')+'</span>'+w;
+  document.getElementById('tools').innerHTML=h;
+  document.getElementById('drop').onclick=function(e){e.stopPropagation();startPick();};
+  document.getElementById('custom').onclick=function(e){e.stopPropagation();open();};
+  document.getElementById('white').onclick=function(){pop.style.display='none';color='#ffffff';draw();};
+  paint();
+}
+function hex2(v){return v.toString(16).padStart(2,'0');}
+function rgbOf(c){return [1,3,5].map(function(i){return parseInt(c.substr(i,2),16);});}
+function toHsv(c){
+  var v=rgbOf(c).map(function(x){return x/255;}),r=v[0],gr=v[1],b=v[2],mx=Math.max(r,gr,b),d=mx-Math.min(r,gr,b);
+  var h=!d?hsv[0]:mx===r?((gr-b)/d+6)%6:mx===gr?(b-r)/d+2:(r-gr)/d+4;
+  return [d?h*60:hsv[0],mx?d/mx:0,mx];
+}
+function fromHsv(){
+  function f(n){var k=(n+hsv[0]/60)%6;return Math.round(255*(hsv[2]-hsv[2]*hsv[1]*Math.max(0,Math.min(k,4-k,1))));}
+  return '#'+hex2(f(5))+hex2(f(3))+hex2(f(1));
+}
+function open(){
+  if(pop.style.display==='block'){pop.style.display='none';return;}
+  hsv=toHsv(color);
+  pop.innerHTML='<div id="sv"><span id="svDot"></span></div><div class="mid"><button id="popDrop" title="Hút màu trên màn hình">'+DROP+'</button><span id="now"></span><input id="hue" type="range" min="0" max="360" aria-label="Sắc màu"></div><div class="rgb" id="rgb"></div>';
+  pop.style.display='block';
+  var sv=document.getElementById('sv'),hue=document.getElementById('hue');
+  hue.value=Math.round(360-hsv[0]);
+  function at(e){
+    var r=sv.getBoundingClientRect();
+    hsv[1]=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+    hsv[2]=1-Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
+    apply(fromHsv());
+  }
+  sv.onpointerdown=function(e){sv.setPointerCapture(e.pointerId);at(e);};
+  sv.onpointermove=function(e){if(e.buttons&1)at(e);};
+  hue.oninput=function(){hsv[0]=360-hue.value;apply(fromHsv());};
+  document.getElementById('popDrop').onclick=startPick;
+  show(true);
+}
+function apply(c){color=c;draw();show(true);}
+function show(fields){
+  if(pop.style.display!=='block')return;
+  document.getElementById('sv').style.background='linear-gradient(to bottom,transparent,#000),linear-gradient(to right,#fff,hsl('+hsv[0]+',100%,50%))';
+  var d=document.getElementById('svDot');d.style.left=hsv[1]*100+'%';d.style.top=(1-hsv[2])*100+'%';
+  document.getElementById('now').style.background=color;
+  if(!fields)return;
+  var box=document.getElementById('rgb'),names=hexMode?['HEX']:['R','G','B'],vals=hexMode?[color.toUpperCase()]:rgbOf(color);
+  box.innerHTML=names.map(function(n,i){return '<label><input value="'+vals[i]+'">'+n+'</label>';}).join('')+'<button id="mode" title="Đổi RGB / HEX">⇅</button>';
+  document.getElementById('mode').onclick=function(){hexMode=!hexMode;show(true);};
+  box.querySelectorAll('input').forEach(function(inp){inp.onchange=function(){
+    var list=[].map.call(box.querySelectorAll('input'),function(x){return x.value.trim();});
+    var c=hexMode?'#'+list[0].replace('#',''):'#'+list.map(function(x){return hex2(Math.max(0,Math.min(255,Math.round(+x)||0)));}).join('');
+    if(/^#[0-9a-f]{6}$/i.test(c)){hsv=toHsv(c.toLowerCase());document.getElementById('hue').value=Math.round(360-hsv[0]);apply(c.toLowerCase());}else show(true);
+  };});
+}
+function startPick(){pop.style.display='none';picking=true;document.body.classList.add('picking');document.getElementById('hint').textContent='Đang hút: bấm vào một điểm trên bản vẽ (Esc để bỏ).';}
+function paint(){
+  g.fillStyle='#fff';g.fillRect(0,0,300,190);
+  g.fillStyle='#e2f0fb';g.fillRect(60,30,150,40);
+  g.fillStyle='#fdcf8c';g.fillRect(90,70,110,70);
+  g.strokeStyle='#333';g.strokeRect(90,70,110,70);g.strokeRect(60,30,150,40);
+  g.fillStyle='#c00000';g.fillRect(240,30,30,30);g.fillStyle='#00b050';g.fillRect(240,70,30,30);
+  g.fillStyle='#000';g.font='16px Segoe UI';g.fillText('Eタイプ',115,165);
+  g.fillStyle=color;g.fillRect(100,80,90,50);
+  g.strokeStyle='#1f6feb';g.lineWidth=2;g.strokeRect(100,80,90,50);g.lineWidth=1;
+}
+function stop(){picking=false;document.body.classList.remove('picking');document.getElementById('hint').textContent='Ô xanh là vùng che, tô theo màu đang chọn.';}
+cv.addEventListener('click',function(e){
+  if(!picking)return;
+  var r=cv.getBoundingClientRect(),d=g.getImageData((e.clientX-r.left)*300/r.width,(e.clientY-r.top)*190/r.height,1,1).data;
+  color='#'+[d[0],d[1],d[2]].map(function(v){return v.toString(16).padStart(2,'0');}).join('');stop();draw();
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){stop();pop.style.display='none';}});
+pop.addEventListener('click',function(e){e.stopPropagation();});
+document.addEventListener('click',function(){pop.style.display='none';});
+draw();
+</script>
+</body>
+</html>

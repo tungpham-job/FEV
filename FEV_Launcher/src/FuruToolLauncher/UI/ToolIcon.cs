@@ -79,11 +79,13 @@ public static class ToolIcon
         };
     }
 
-    private static readonly System.Windows.Media.Effects.DropShadowEffect IconShadow = CreateShadow();
+    private static readonly System.Windows.Media.Effects.DropShadowEffect IconShadow = CreateShadow(7, 2, 0.45);
+    // Bóng của icon đang được nhấc lên khi rê chuột
+    private static readonly System.Windows.Media.Effects.DropShadowEffect LiftedShadow = CreateShadow(10, 4, 0.55);
 
-    private static System.Windows.Media.Effects.DropShadowEffect CreateShadow()
+    private static System.Windows.Media.Effects.DropShadowEffect CreateShadow(double blur, double depth, double opacity)
     {
-        var shadow = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 7, ShadowDepth = 2, Direction = 270, Opacity = 0.45 };
+        var shadow = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = blur, ShadowDepth = depth, Direction = 270, Opacity = opacity };
         shadow.Freeze();
         return shadow;
     }
@@ -99,6 +101,12 @@ public static class ToolIcon
             box.Background = light;
         }
         return icon;
+    }
+
+    /// <summary>Đậm bóng khi icon được nhấc lên, trả lại khi hạ xuống. Icon không có bóng thì giữ nguyên.</summary>
+    public static void Lift(FrameworkElement icon, bool lifted)
+    {
+        if (icon.Effect == IconShadow || icon.Effect == LiftedShadow) icon.Effect = lifted ? LiftedShadow : IconShadow;
     }
 
     /// <summary>Chỉ phần nét vẽ, không có ô nền. Không truyền màu thì theo màu chữ xung quanh.</summary>

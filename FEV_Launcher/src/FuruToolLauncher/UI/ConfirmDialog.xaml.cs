@@ -26,6 +26,12 @@ public partial class ConfirmDialog : Window
         NameForm.Visibility = Visibility.Collapsed;
     }
 
+    /// <summary>Chữ của nút không làm gì; mặc định là Hủy.</summary>
+    public string CloseLabel
+    {
+        set => CancelButton.Content = value;
+    }
+
     /// <summary>Tiêu đề khi hỏi xóa một ô trên launcher.</summary>
     public static string DeleteTitle(bool isFolder) => isFolder ? "Xóa folder?" : "Xóa tool?";
 

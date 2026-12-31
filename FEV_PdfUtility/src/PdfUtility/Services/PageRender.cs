@@ -78,8 +78,9 @@ public sealed class PageRender(PdfSource source)
         {
             var without = await Task.Run(() => PdfExport.WithoutComments(with));
             const double scale = 2;
-            var before = await PdfSource.RenderBytesAsync(with, seen, scale);
-            var after = await PdfSource.RenderBytesAsync(without, seen, scale);
+            var (before, after) = await PairAsync(
+                engine => PdfSource.RenderBytesAsync(with, seen, scale, engine),
+                engine => PdfSource.RenderBytesAsync(without, seen, scale, engine));
             return before is null || after is null || Differs(before, after);
         }
         catch (Exception)
@@ -99,9 +100,17 @@ public sealed class PageRender(PdfSource source)
         var seen = Rect.Intersect(area, new Rect(state.SourceSize));
         if (seen.IsEmpty || await ErasedAsync(state, [new PageMask(0, area, MaskMethod.EraseText, default, PageMask.White, MaskScope.ThisPage)]) is not { } erased) return -1;
         const double scale = 2;
-        var before = await source.RenderAreaAsync(state.SourcePath!, state.SourceIndex, seen, scale);
-        var after = await PdfSource.RenderBytesAsync(erased, seen, scale);
+        var (before, after) = await PairAsync(
+            engine => source.RenderAreaAsync(state.SourcePath!, state.SourceIndex, seen, scale, engine),
+            engine => PdfSource.RenderBytesAsync(erased, seen, scale, engine));
         return before is not null && after is not null && Differs(before, after) ? count : 0;
+    }
+
+    /// <summary>Hai ảnh đem so phải do cùng một bộ vẽ: hai bộ vẽ cho màu và nét hơi khác nhau, so chéo sẽ tưởng là có thay đổi.</summary>
+    private static async Task<(BitmapSource?, BitmapSource?)> PairAsync(Func<PdfEngine, Task<BitmapSource?>> first, Func<PdfEngine, Task<BitmapSource?>> second)
+    {
+        if (await first(PdfEngine.Pdfium) is { } a && await second(PdfEngine.Pdfium) is { } b) return (a, b);
+        return (await first(PdfEngine.Windows), await second(PdfEngine.Windows));
     }
 
     private static bool Differs(BitmapSource a, BitmapSource b)

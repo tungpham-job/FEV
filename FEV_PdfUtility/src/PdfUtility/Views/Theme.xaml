@@ -38,6 +38,7 @@
     <Geometry x:Key="IconSave">M5,4 h11 l3,3 v13 H5 Z M8,4 v5 h7 V4 M8,20 v-6 h8 v6</Geometry>
     <Geometry x:Key="IconUndo">M9,5 L4,10 l5,5 M4,10 h10 a5,5 0 0 1 0,10 h-3</Geometry>
     <Geometry x:Key="IconRedo">M15,5 l5,5 l-5,5 M20,10 H10 a5,5 0 0 0 0,10 h3</Geometry>
+    <Geometry x:Key="IconReset">M3,12 a9,9 0 1 0 3,-6.7 L3,8 M3,3 v5 h5 M12,7 v5 l4,2</Geometry>
     <Geometry x:Key="IconInsert">M14,3 H6 v18 h12 V7 Z M14,3 v4 h4 M12,10 v8 M8,14 h8</Geometry>
     <Geometry x:Key="IconBin">M4,7 h16 M9,7 V4 h6 v3 M6,7 l1,13 h10 l1,-13</Geometry>
     <Geometry x:Key="IconExport">M14,3 h7 v7 M10,14 L21,3 M21,14 v7 H3 V3 h7</Geometry>
@@ -45,6 +46,7 @@
     <Geometry x:Key="IconRotateLeft">M3,4 v6 h6 M5,15 a8,8 0 1 0 1,-8 L3,10</Geometry>
     <Geometry x:Key="IconRotateRight">M21,4 v6 h-6 M19,15 a8,8 0 1 1 -1,-8 L21,10</Geometry>
     <Geometry x:Key="IconCrop">M7,2 v15 h15 M2,7 h15 v15</Geometry>
+    <Geometry x:Key="IconCamera">M3,8 h4 l2,-3 h6 l2,3 h4 v12 H3 Z M15.5,13.5 a3.5,3.5 0 1 1 -7,0 a3.5,3.5 0 1 1 7,0 Z</Geometry>
     <Geometry x:Key="IconPaper">M3,3 h12 v16 H3 Z M15,9 h6 v12 H9 v-2</Geometry>
     <Geometry x:Key="IconHeader">M4,2 h16 v20 H4 Z M4,6 h16 M4,18 h16 M9,20 h6</Geometry>
     <Geometry x:Key="IconMask">M4,2 h16 v20 H4 Z M8,14 h9 v5 H8 Z M8,17 l3,-3 M10,19 l5,-5 M14,19 l3,-3 M8,6 h8 M8,10 h5</Geometry>

@@ -4,6 +4,9 @@ using FuruToolLauncher.Core;
 
 namespace FuruToolLauncher.UI;
 
+/// <summary>Một tool riêng bị trùng với một tool của nhóm mặc định.</summary>
+public sealed record DuplicatePin(FavoriteItem Own, CatalogTool Default, string Reason);
+
 /// <summary>Trạng thái dùng chung giữa launcher, icon khay và cửa sổ Thiết lập. Chỉ dùng trên luồng giao diện.</summary>
 public sealed class LauncherState
 {
@@ -123,6 +126,41 @@ public sealed class LauncherState
     public CatalogTool? FindFavorite(FavoriteItem item) => item.IsOwn
         ? new CatalogTool(item.Id, item.Name!, "", item.Path!, IconSource.File, item.Icon, null, item.IsFolder)
         : Catalog?.Tools.FirstOrDefault(t => t.Id == item.Id && !Catalog.DefaultTools.Contains(t));
+
+    #region Tool riêng đã có trong nhóm mặc định
+
+    /// <summary>Tool người dùng tự thêm mà nhóm mặc định cũng có. Trống khi đang đăng nhập admin, vì lúc đó tool riêng không hiện.</summary>
+    public IReadOnlyList<DuplicatePin> DuplicatePins() => IsAdmin || Catalog is null ? []
+        : [.. Settings.Favorites.Items.Where(i => i.IsOwn).Select(MatchDefault).OfType<DuplicatePin>()];
+
+    // Cùng đường dẫn là chắc nhất, rồi đến cùng tên file (file admin thêm được chép sang chỗ khác), rồi cùng tên hiển thị
+    private DuplicatePin? MatchDefault(FavoriteItem own)
+    {
+        IReadOnlyList<CatalogTool> defaults = Catalog!.DefaultTools;
+        if (defaults.FirstOrDefault(t => Duplicates.SamePath(own.Path, t.FullPath)) is { } same) return new(own, same, "Cùng đường dẫn");
+        if (!own.IsFolder && defaults.FirstOrDefault(t => !t.IsFolder && Duplicates.SameFileName(own.Path!, t.FullPath)) is { } file)
+            return new(own, file, $"Cùng tên file {Path.GetFileName(own.Path)}");
+        return defaults.FirstOrDefault(t => Duplicates.SameName(own.Name, t.Name)) is { } named ? new(own, named, "Cùng tên hiển thị") : null;
+    }
+
+    /// <summary>Bỏ mọi tool riêng bị trùng; phím tắt riêng chuyển sang tool mặc định nếu tool đó chưa có phím.
+    /// Trả về số tool đã bỏ và có lưu được hay không.</summary>
+    public (int Count, bool Saved) UnpinDuplicates()
+    {
+        IReadOnlyList<DuplicatePin> pins = DuplicatePins();
+        foreach (DuplicatePin pin in pins)
+        {
+            if (Settings.ToolKeys.Remove(pin.Own.Id, out Hotkey? key) && !Settings.ToolKeys.ContainsKey(pin.Default.Id))
+                Settings.ToolKeys[pin.Default.Id] = key;
+            Settings.Favorites.Remove(pin.Own.Id);
+        }
+        bool saved = Settings.Save();
+        NotifyChanged();
+        ApplyToolKeys();
+        return (pins.Count, saved);
+    }
+
+    #endregion
 
     #region Tool gần đây, phím tắt riêng
 

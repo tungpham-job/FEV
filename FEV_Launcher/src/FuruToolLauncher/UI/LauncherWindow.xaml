@@ -76,6 +76,7 @@
 
         <!-- Một ô tool; dùng cho lưới tool và danh sách gần đây -->
         <DataTemplate x:Key="TileTemplate">
+            <Grid>
             <Button x:Name="Tile" Style="{StaticResource FlatButton}" Click="OnToolClick" MouseEnter="OnTileEnter" MouseLeave="OnTileLeave" Margin="4" Padding="9,0"
                     HorizontalContentAlignment="Stretch"
                     AutomationProperties.Name="{Binding Name}" ToolTip="{Binding FullNameTip}"
@@ -105,7 +106,15 @@
                     </ui:TextHalo>
                 </DockPanel>
             </Button>
+            <!-- Viền nét đứt quanh tool riêng đã có trong nhóm mặc định -->
+            <Rectangle Margin="4" RadiusX="6" RadiusY="6" IsHitTestVisible="False" StrokeThickness="1" StrokeDashArray="4 3"
+                       Visibility="{Binding DuplicateVisibility}" Stroke="{Binding DataContext.WarningBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+            </Grid>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsDuplicate}" Value="True">
+                    <Setter TargetName="NoteText" Property="Foreground" Value="{Binding DataContext.WarningBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    <Setter TargetName="NoteText" Property="Opacity" Value="1" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsMissing}" Value="True">
                     <Setter TargetName="IconHost" Property="Opacity" Value="0.4" />
                     <Setter TargetName="NoteText" Property="Foreground" Value="{Binding DataContext.WarningBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
@@ -258,6 +267,17 @@
                             </DockPanel>
                         </StackPanel>
                     </StackPanel>
+                </Border>
+
+                <!-- Tool riêng đã có trong nhóm mặc định; chỉ ở tab ★, do PaintDuplicates đặt -->
+                <Border x:Name="DuplicateBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{Binding TileBrush}" CornerRadius="8"
+                        Padding="12,7,7,7" Margin="0,0,0,10" AutomationProperties.LiveSetting="Polite">
+                    <DockPanel MinHeight="30">
+                        <Button x:Name="DuplicateButton" BorderBrush="{Binding TextBrush}" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Xem"
+                                Click="OnDuplicateClick" VerticalAlignment="Center" Margin="10,0,0,0" MinHeight="30" />
+                        <Ellipse Width="8" Height="8" Fill="{Binding WarningBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock x:Name="DuplicateLine" Foreground="{Binding TextBrush}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
                 </Border>
 
                 <ui:TextHalo DockPanel.Dock="Bottom" Visibility="{Binding PreviewNote}">

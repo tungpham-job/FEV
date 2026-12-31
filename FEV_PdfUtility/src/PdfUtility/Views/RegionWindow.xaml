@@ -18,9 +18,12 @@
 
             <Border Background="#DDE1E7" CornerRadius="8" Padding="12">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Bottom" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
-                               Text="Kéo khung xanh để di chuyển · kéo ô vuông ở góc dưới phải để đổi cỡ (khoá tỉ lệ theo khổ giấy ra) · khung tự bắt dính vào đường giữa trang."/>
-                    <Viewbox>
+                    <TextBlock DockPanel.Dock="Bottom" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="Kéo ô vuông góc dưới phải để đổi cỡ - kéo khung xanh để di chuyển ; Ctrl + cuộn để thu phóng."/>
+                    <Button x:Name="ZoomFitButton" DockPanel.Dock="Bottom" Content="Vừa trang" HorizontalAlignment="Center" Margin="0,8,0,0" IsEnabled="False"/>
+                    <Grid>
+                        <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" Focusable="False">
+                    <Viewbox x:Name="Zoomer" Margin="8">
                         <Canvas x:Name="Board" Background="White" ClipToBounds="False">
                             <!-- Trang như sau khi che, chưa cắt và chưa xoay -->
                             <v:PageView x:Name="Picture" Framed="False" IsHitTestVisible="False"/>
@@ -34,6 +37,11 @@
                             </Border>
                         </Canvas>
                     </Viewbox>
+                        </ScrollViewer>
+                        <Border x:Name="Badge" Background="#C0000000" CornerRadius="6" Padding="10,3" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6,6,22,6" Visibility="Collapsed" IsHitTestVisible="False">
+                            <TextBlock x:Name="BadgeText" Foreground="White"/>
+                        </Border>
+                    </Grid>
                 </DockPanel>
             </Border>
 
@@ -42,8 +50,7 @@
                 <WrapPanel x:Name="Presets"/>
                 <TextBlock Style="{StaticResource Label}" Text="Khổ giấy ra"/>
                 <WrapPanel x:Name="Outputs"/>
-                <TextBlock Style="{StaticResource Label}" Text="Kết quả"/>
-                <Border Background="#F1F3F6" CornerRadius="8" Padding="8">
+                <Border Background="#F1F3F6" CornerRadius="8" Padding="8" Margin="0,4,0,0">
                     <DockPanel>
                         <v:PageView x:Name="Mini" DockPanel.Dock="Left" Width="110" Height="110" Margin="0,0,10,0"/>
                         <TextBlock x:Name="ResultText" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center"/>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FEV_FastCopy - phiếu kiểm thử</title>
+<style>
+body{margin:0;padding:20px;font:14px/1.5 "Segoe UI",sans-serif;color:#1a1f2b}
+main{max-width:920px;margin:0 auto}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 6px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid #c9cedb;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#eef1f8}
+td.c{width:56px;text-align:center}
+td.n{width:170px}
+input[type=text]{width:100%;border:0;font:inherit}
+.warn{background:#fff6e2;border:1px solid #f0b44c;border-radius:8px;padding:8px 12px}
+@media print{body{padding:0}}
+</style>
+</head>
+<body>
+<main>
+<h1>FEV_FastCopy: phiếu kiểm thử trên NAS và máy người dùng</h1>
+<p>Người thử: ______________ &nbsp; Máy: ______________ &nbsp; Ngày: ______________</p>
+<p class="warn">Chỉ dùng <b>thư mục thử</b> và bản sao dữ liệu. "Ghi đè tất cả" thay file ở đích và không khôi phục lại được.
+Phiếu không tự lưu: điền xong thì in (Ctrl+P) hoặc lưu thành PDF.</p>
+
+<h2>1. Cài đặt trên máy</h2>
+<table id="t1"></table>
+<h2>2. Copy với NAS</h2>
+<table id="t2"></table>
+<h2>3. Tình huống lỗi</h2>
+<table id="t3"></table>
+<h2>4. Tốc độ (cùng một bộ dữ liệu, đích trống)</h2>
+<table>
+<tr><th>Bộ dữ liệu</th><th>Explorer (giây)</th><th>FastCopy /MT:8</th><th>FastCopy /MT:16</th></tr>
+<tr><td>Nhiều file nhỏ (khoảng 1000 file)</td><td><input type="text"></td><td><input type="text"></td><td><input type="text"></td></tr>
+<tr><td>Vài file lớn (trên 1 GB)</td><td><input type="text"></td><td><input type="text"></td><td><input type="text"></td></tr>
+</table>
+</main>
+<script>
+var DATA={
+t1:[['Chép FEV_FastCopy.exe về máy, mở lên','Mở được. Ghi lại cảnh báo của Windows hoặc phần mềm diệt virus nếu có'],
+    ['Màn hình phóng 125% và 150%','Cửa sổ nằm gọn trên màn hình, chữ không nhòe'],
+    ['Thêm file, Thêm thư mục (chọn nhiều), kéo thả từ Explorer','Đúng mục, đúng số file và dung lượng'],
+    ['Cài đặt, đóng app rồi mở lại','Giữ nguyên cài đặt và đường dẫn gần đây'],
+    ['"Tự mở thư mục đích" và "Mở thư mục log"','Explorer mở đúng thư mục']],
+t2:[['Máy → NAS, dùng đường dẫn \\\\server\\share','Đủ file, không treo cửa sổ khi quét'],
+    ['NAS → máy, dùng ổ đã gán ký tự (ví dụ Z:\\)','Đủ file'],
+    ['Tên tiếng Nhật và tiếng Việt, có khoảng trắng, dấu _','Tên đúng ở đích và trong log'],
+    ['Đường dẫn dài trên 260 ký tự trên NAS','Copy được, lần sau phát hiện đúng file trùng'],
+    ['Copy lại cùng dữ liệu, chọn Bỏ qua tất cả','File ở đích không đổi'],
+    ['Copy lại, KHÔNG sửa gì','Mọi file được báo "Giống nhau" (nếu báo mới/cũ hơn: ghi lại, có thể lệch giờ NAS)'],
+    ['Sửa 1 file nguồn, chọn Ghi đè tất cả','File ở đích được thay']],
+t3:[['File đang mở trong Excel ở nguồn hoặc đích','Báo lỗi đúng file; đóng Excel rồi Thử lại thì được'],
+    ['Bấm Hủy khi đang copy file lớn lên NAS','Dừng được; không còn file dở ở đích'],
+    ['Bấm Copy tiếp','Đủ file, mở thử file lớn được'],
+    ['Rút mạng khi đang copy, cắm lại, Thử lại','App báo lỗi, không treo. File không xóa được phải được liệt kê'],
+    ['Nguồn có thư mục không có quyền đọc','App hỏi có tiếp tục không'],
+    ['Đóng app (✕) khi đang copy','Hỏi xác nhận, không còn robocopy.exe trong Task Manager']]};
+Object.keys(DATA).forEach(function(id){
+  document.getElementById(id).innerHTML='<tr><th>Việc làm</th><th>Kết quả đúng</th><th>Đạt</th><th>Ghi chú</th></tr>'+
+    DATA[id].map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td class="c"><input type="checkbox"></td><td class="n"><input type="text"></td></tr>'}).join('');
+});
+</script>
+</body>
+</html>

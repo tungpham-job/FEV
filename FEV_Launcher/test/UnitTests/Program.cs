@@ -38,7 +38,7 @@ internal static partial class Program
         Log.Folder = Path.Combine(work, "log");
 
         // FURU_SHOT_DARK=1: mọi cửa sổ ở chế độ tối, dùng khi xem ảnh
-        if (Environment.GetEnvironmentVariable("FURU_SHOT_DARK") is not null) Theme.Set(true);
+        Shade(Environment.GetEnvironmentVariable("FURU_SHOT_DARK") is not null);
 
         string part = args.Length > 1 ? args[1] : "";
         if (part is "" or "main")
@@ -54,6 +54,7 @@ internal static partial class Program
         if (part is "" or "admin")
         {
             DefaultGroupTests(output, work);
+            DuplicateTests(output, work);
             AdminTests.Run(output, work, FindSample(), Check);
         }
 
@@ -430,6 +431,15 @@ internal static partial class Program
         Save(window, Path.Combine(output, "hotkeybad.png"));
         page.OnCurrentHotkeyPressed();
         Check("pressing the current hotkey is neither", Is("Muted"));
+        window.OpenFromLauncher();
+        Check("gear opens the about page, also when the window is on another page", window.CurrentPage is AboutPage);
+        window.Navigate(SettingsPage.Personal);
+        page = (PersonalPage)window.CurrentPage!;
+        tabs = (ComboBox)page.FindName("TabBox");
+        box = (TextBox)page.FindName("HotkeyBox");
+        message = (TextBlock)page.FindName("HotkeyMessage");
+        page.ApplyHotkey(ModifierKeys.Control | ModifierKeys.Alt, Key.L);
+        page.OnCurrentHotkeyPressed();
         Check("delete title follows the kind", ConfirmDialog.DeleteTitle(true) == "Xóa folder?" && ConfirmDialog.DeleteTitle(false) == "Xóa tool?");
         free = false;
         page.ApplyHotkey(ModifierKeys.Control | ModifierKeys.Alt, Key.K);

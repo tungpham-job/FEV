@@ -217,6 +217,39 @@ internal static partial class Program
         var frame = hf.PreviewHost.TranslatePoint(new Point(hf.PreviewHost.ActualWidth, 0), hf).X + 12;
         Near(edge, frame, "mép trái nút phải thẳng mép phải khung xem trước", 1);
         Snap(hf, "4l_cleared.png");
+
+        // Phóng to hình xem trước: vạch lề vẫn khớp trang, Vừa trang về như cũ
+        var fitted = hf.PreviewRect();
+        Check(hf.Zoom == 1 && !hf.ZoomFitButton.IsEnabled && hf.Scroller.ScrollableHeight < 1, "Header/Footer 100%: Vừa trang phải mờ, không cuộn");
+        hf.ZoomTo(4, new Point(100, 100));
+        Pump(1);
+        var zoomed = hf.PreviewRect();
+        var paper = Find<Canvas>(hf.Preview).First();
+        var real = paper.TransformToVisual(hf.PreviewHost).TransformBounds(new Rect(0, 0, paper.ActualWidth, paper.ActualHeight));
+        Check(hf.ZoomFitButton.IsEnabled && zoomed.Width > fitted.Width * 3.5 && hf.Scroller.ScrollableHeight > 0 && hf.Scroller.HorizontalOffset > 0, $"Header/Footer phóng: {fitted.Width:0} → {zoomed.Width:0}");
+        Near(zoomed.Left, real.Left, "phóng: vạch lệch trang, trái", 4.5);
+        Near(zoomed.Width, real.Width, "phóng: vạch lệch trang, rộng", 4.5);
+        Check(hf.Preview.Detail is not null, "Header/Footer phóng sâu chưa vẽ nét");
+
+        // Phóng vào giữa trang: không thấy vạch lề nào thì không cho dời; cuộn tới góc trên trái thì dời được
+        hf.ZoomTo(1, default);
+        Pump(0.3);
+        Check(hf.CanMove, "Header/Footer 100% phải dời được");
+        hf.ZoomTo(6, new Point(hf.Scroller.ActualWidth / 2, hf.Scroller.ActualHeight / 2));
+        Pump(0.5);
+        Check(!hf.CanMove, "Header/Footer không thấy vạch lề mà vẫn dời được");
+        var corner = hf.PreviewRect();
+        var shown = hf.PreviewHost.TranslatePoint(corner.TopLeft, hf.Scroller);
+        hf.Scroller.ScrollToHorizontalOffset(hf.Scroller.HorizontalOffset + shown.X);
+        hf.Scroller.ScrollToVerticalOffset(hf.Scroller.VerticalOffset + shown.Y);
+        Pump(0.5);
+        Check(hf.CanMove, "Header/Footer thấy vạch lề thì phải dời được");
+        hf.ZoomTo(4, new Point(100, 100));
+        Pump(0.5);
+        Snap(hf, "4m_zoom.png");
+        Click(hf.ZoomFitButton);
+        Pump(0.5);
+        Check(hf.Zoom == 1 && !hf.ZoomFitButton.IsEnabled && hf.Preview.Detail is null && Math.Abs(hf.PreviewRect().Width - fitted.Width) < 1, "Header/Footer: Vừa trang chưa về như cũ");
     }
 
     /// <summary>Bấm vị trí trên trang, nút đưa số trang / ngày / tên file vào ô, Xoá ô và đổi kiểu ngày. Hộp thoại đang ở trang 2.</summary>
@@ -324,6 +357,36 @@ internal static partial class Program
             Chip(window.Presets, half).IsChecked = true;
             Pump(0.2);
             if (rotation == 270) Snap(window, "3c_region_270.png");
+            if (rotation == 90)
+            {
+                // Phóng to: nét khung giữ cỡ trên màn hình, Vừa trang về như cũ
+                var shown = window.Board.TransformToAncestor(window).TransformBounds(new Rect(window.Board.RenderSize));
+                var stroke = window.Box.StrokeThickness;
+                Check(window.Zoom == 1 && !window.ZoomFitButton.IsEnabled && window.Scroller.ScrollableWidth < 1, what + ": 100% thì Vừa trang phải mờ");
+                window.ZoomTo(4, new Point(120, 120));
+                Pump(0.8);
+                var large = window.Board.TransformToAncestor(window).TransformBounds(new Rect(window.Board.RenderSize));
+                Check(window.ZoomFitButton.IsEnabled && large.Width > shown.Width * 3.5 && window.Scroller.ScrollableWidth > 0, $"{what}: phóng {shown.Width:0} → {large.Width:0}");
+                Near(window.Box.StrokeThickness, stroke / 4, what + ": nét khung khi phóng", 0.01);
+                Snap(window, "3d_region_zoom.png");
+                window.ZoomFitButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Pump(0.3);
+                Check(window.Zoom == 1 && !window.ZoomFitButton.IsEnabled && window.Scroller.ScrollableWidth < 1, what + ": Vừa trang chưa về như cũ");
+
+                // Khung cả trang, phóng vào giữa: không thấy cạnh nào thì không cho dời; cuộn ra tới mép thì dời được
+                Chip(window.Presets, CropSpec.Full).IsChecked = true;
+                Check(window.CanMove && window.Box.Cursor == System.Windows.Input.Cursors.SizeAll, what + ": 100% phải dời được");
+                window.ZoomTo(6, new Point(window.Scroller.ActualWidth / 2, window.Scroller.ActualHeight / 2));
+                Pump(0.5);
+                Check(!window.CanMove && window.Box.Cursor == System.Windows.Input.Cursors.Arrow, what + ": không thấy cạnh mà vẫn dời được");
+                window.Scroller.ScrollToHorizontalOffset(0);
+                window.Scroller.ScrollToVerticalOffset(0);
+                Pump(0.5);
+                Check(window.CanMove && window.Box.Cursor == System.Windows.Input.Cursors.SizeAll, what + ": thấy cạnh thì phải dời được");
+                window.ZoomTo(1, default);
+                Chip(window.Presets, half).IsChecked = true;
+                Pump(0.3);
+            }
             var paper = wide ? Paper.A4Portrait : Paper.A4Landscape;
             Check(Chip(window.Outputs, Papers.Name(paper)).IsChecked == true, $"{what}: khổ ra của {half}");
             window.ScopeSelected.IsChecked = true;

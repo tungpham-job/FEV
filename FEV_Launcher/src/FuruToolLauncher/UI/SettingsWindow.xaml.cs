@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using FuruToolLauncher.Core;
 
 namespace FuruToolLauncher.UI;
@@ -49,6 +50,13 @@ public partial class SettingsWindow : Window
     public UserControl? CurrentPage => PageHost.Content as UserControl;
 
     public void Navigate(SettingsPage page) => Nav.SelectedValue = page;
+
+    /// <summary>Mở từ bánh răng trên launcher thì vào trang Giới thiệu, kể cả khi cửa sổ đang mở sẵn ở trang khác.
+    /// Đang có hộp thoại thì giữ nguyên trang, để không đổi trang bên dưới nó.</summary>
+    public void OpenFromLauncher()
+    {
+        if (!ComponentDispatcher.IsThreadModal) Navigate(SettingsPage.About);
+    }
 
     public void EditTool(string id)
     {

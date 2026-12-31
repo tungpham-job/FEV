@@ -1,95 +1,108 @@
 using System.Windows;
 using System.Windows.Media;
-using Microsoft.Win32;
 
 namespace FuruToolLauncher.UI;
 
 /// <summary>
-/// Màu của cửa sổ Thiết lập, các hộp thoại, menu và thông báo, theo chế độ sáng hoặc tối của ứng dụng trong Windows.
-/// Màu nền launcher không nằm ở đây vì người dùng tự chọn. XAML phải dùng DynamicResource thì màu mới đổi được khi cửa sổ đang mở.
+/// Màu của cửa sổ Thiết lập, các hộp thoại, menu và thông báo, tính từ màu nền đang chọn cho launcher:
+/// nền đậm 100 %, chữ tự chọn trắng hoặc đen, không bóng, không viền. Màu của chính launcher không nằm ở đây.
+/// XAML phải dùng DynamicResource thì màu mới đổi được khi cửa sổ đang mở.
 /// </summary>
 public static class Theme
 {
-    /// <summary>Tên màu, màu khi sáng, màu khi tối.</summary>
-    private static readonly (string Key, string Light, string Dark)[] Palette =
-    [
-        // Một màu cam duy nhất cho nền của mọi nút, ở cả hai chế độ
-        ("Accent", "#A94F1D", "#A94F1D"),
-        ("AccentDark", "#8B3F15", "#8B3F15"),
-        // Chữ, viền và nét mảnh màu cam; trên nền tối phải sáng hơn mới đọc được
-        ("AccentInk", "#A94F1D", "#FFA36B"),
-        ("AccentSoft", "#F6E6DC", "#3F3534"),
-        ("Back", "#FFFFFF", "#1A2330"),
-        ("CardBack", "#FFFFFF", "#222D3C"),
-        ("FieldBack", "#FFFFFF", "#2A3748"),
-        ("LockedBack", "#E9ECEF", "#202A38"),
-        ("Soft", "#F2F4F6", "#344357"),
-        ("Bar", "#F2F4F6", "#141C27"),
-        ("Caption", "#F2F4F6", "#1A2330"),
-        ("Ink", "#22282E", "#F1F4F8"),
-        ("Muted", "#5D6873", "#AEBAC8"),
-        ("Faint", "#8B949C", "#8091A5"),
-        ("Line", "#D8DDE2", "#344256"),
-        ("ButtonLine", "#A7B0B8", "#566679"),
-        ("InputLine", "#8D98A2", "#8091A5"),
-        ("TrackBack", "#EFEFEF", "#2A3748"),
-        ("TrackLine", "#B2B2B2", "#8091A5"),
-        ("SwatchLine", "#44000000", "#66FFFFFF"),
-        ("Bad", "#B3261E", "#FF9A92"),
-        ("Good", "#1E7B34", "#7BD08F"),
-        ("Warn", "#7A4B00", "#F2C063"),
-    ];
+    // Một màu cam duy nhất cho nền của mọi nút, trên mọi màu nền
+    private static readonly Color Accent = ColorMath.Parse("#A94F1D"), AccentDark = ColorMath.Parse("#8B3F15");
 
-    private static readonly Dictionary<string, Brush> LightBrushes = Palette.ToDictionary(p => p.Key, p => Brush(p.Light));
-    private static readonly Dictionary<string, Brush> DarkBrushes = Palette.ToDictionary(p => p.Key, p => Brush(p.Dark));
+    private static Color _background = ColorMath.Parse(Core.Appearance.Default.BackgroundColor);
+    private static Dictionary<string, Brush> _brushes = Build(_background);
 
-    private static Brush Brush(string color) => ColorMath.Frozen((Color)ColorConverter.ConvertFromString(color));
+    /// <summary>Màu nền đang dùng để tính bộ màu.</summary>
+    public static Color Background => _background;
 
-    public static bool IsDark { get; private set; }
+    /// <summary>Nền tối, chữ trắng.</summary>
+    public static bool IsDark => Get("Ink") == Colors.White;
 
-    /// <summary>Chế độ vừa đổi; các cửa sổ đang mở đã có màu mới.</summary>
+    /// <summary>Màu vừa đổi; các cửa sổ đang mở đã có màu mới.</summary>
     public static event Action? Changed;
 
-    public static Color Get(string key) => ((SolidColorBrush)(IsDark ? DarkBrushes : LightBrushes)[key]).Color;
+    public static Color Get(string key) => ((SolidColorBrush)_brushes[key]).Color;
 
-    /// <summary>Theo Windows từ bây giờ, kể cả khi người dùng đổi chế độ trong lúc launcher đang chạy.</summary>
-    public static void FollowWindows()
+    /// <summary>Theo màu nền của launcher từ bây giờ, kể cả bản nháp của admin đang đăng nhập.</summary>
+    public static void Follow(LauncherState state)
     {
-        Set(WindowsIsDark());
-        System.Windows.Threading.Dispatcher dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
-        SystemEvents.UserPreferenceChanged += (_, e) =>
-        {
-            if (e.Category == UserPreferenceCategory.General) dispatcher.BeginInvoke(() => Set(WindowsIsDark()));
-        };
+        void Apply() => Set(ColorMath.Parse(state.Look.BackgroundColor));
+        Apply();
+        state.Changed += Apply;
+        state.SessionChanged += Apply;
     }
 
-    /// <summary>Đọc ở mục "Chọn chế độ ứng dụng mặc định" của Windows; không có thì coi là sáng.</summary>
-    public static bool WindowsIsDark()
+    public static void Set(Color background)
     {
-        try
-        {
-            return Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
-        }
-        catch (Exception ex) when (ex is System.IO.IOException or System.Security.SecurityException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
-    public static void Set(bool dark)
-    {
-        if (IsDark == dark) return;
-        IsDark = dark;
+        if (background == _background) return;
+        _background = background;
+        _brushes = Build(background);
         Changed?.Invoke();
     }
 
+    private static Dictionary<string, Brush> Build(Color back)
+    {
+        Color ink = ColorMath.Contrast(Colors.White, back) >= ColorMath.Contrast(ColorMath.Dark, back) ? Colors.White : ColorMath.Dark;
+        bool dark = ink == Colors.White;
+        Color Tone(double amount) => ColorMath.Mix(back, ink, amount);
+        // Nền lưng chừng làm chữ khó đọc thì chỉnh nền đậm hoặc nhạt đi cho đủ đọc
+        for (int i = 0; i < 20 && ColorMath.Contrast(ink, Tone(0.12)) < 4.5; i++) back = ColorMath.Mix(back, dark ? Colors.Black : Colors.White, 0.06);
+
+        Color card = Tone(0.04), field = Tone(0.08), soft = Tone(0.12), selected = Tone(0.10), locked = Tone(0.05);
+        Color bar = ColorMath.Mix(back, dark ? Colors.Black : ColorMath.Dark, dark ? 0.18 : 0.04);
+        Color[] surfaces = [back, card, field, selected, locked, bar];
+        // Màu báo và màu cam của chữ: khó thấy trên nền này thì dùng màu chữ
+        Color Read(string onDark, string onLight)
+        {
+            Color color = ColorMath.Parse(dark ? onDark : onLight);
+            return surfaces.All(s => ColorMath.Contrast(color, s) >= 4.5) ? color : ink;
+        }
+        Color muted = ColorMath.Mix(ink, back, 0.25);
+        if (surfaces.Any(s => ColorMath.Contrast(muted, s) < 4.5)) muted = ink;
+        Color inputLine = Tone(0.5);
+        for (int i = 0; i < 10 && ColorMath.Contrast(inputLine, back) < 3; i++) inputLine = ColorMath.Mix(inputLine, ink, 0.2);
+
+        return new (string Key, Color Color)[]
+        {
+            ("Accent", Accent),
+            ("AccentDark", AccentDark),
+            // Viền của nút cam: nền gần màu cam thì thêm viền sáng hoặc tối để nút không chìm
+            ("AccentLine", ColorMath.Contrast(Accent, back) < 2.5 ? ColorMath.Mix(Accent, ink, 0.55) : Accent),
+            ("AccentInk", Read("#FFA36B", "#A94F1D")),
+            ("AccentSoft", selected),
+            ("Back", back),
+            ("CardBack", card),
+            ("FieldBack", field),
+            ("LockedBack", locked),
+            ("Soft", soft),
+            ("Bar", bar),
+            ("Caption", bar),
+            ("Ink", ink),
+            ("Muted", muted),
+            ("Faint", ColorMath.Mix(ink, back, 0.45)),
+            ("Line", Tone(0.17)),
+            ("ButtonLine", Tone(0.32)),
+            ("InputLine", inputLine),
+            ("TrackBack", field),
+            ("TrackLine", inputLine),
+            ("SwatchLine", ColorMath.WithOpacity(ink, 0.35)),
+            ("Bad", Read("#FF9A92", "#B3261E")),
+            ("Good", Read("#7BD08F", "#1E7B34")),
+            ("Warn", Read("#F2C063", "#7A4B00")),
+        }.ToDictionary(p => p.Key, p => ColorMath.Frozen(p.Color));
+    }
+
     /// <summary>Cho cửa sổ dùng bộ màu này và đổi theo đến khi đóng.</summary>
-    /// <param name="after">Việc cần làm thêm mỗi khi đổi chế độ.</param>
+    /// <param name="after">Việc cần làm thêm mỗi khi đổi màu.</param>
     public static void Attach(Window window, Action? after = null)
     {
         void Paint()
         {
-            foreach ((string key, Brush brush) in IsDark ? DarkBrushes : LightBrushes) window.Resources[key] = brush;
+            foreach ((string key, Brush brush) in _brushes) window.Resources[key] = brush;
             after?.Invoke();
         }
         Paint();

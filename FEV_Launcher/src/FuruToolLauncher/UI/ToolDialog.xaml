@@ -33,9 +33,11 @@
             <RadioButton x:Name="FileScope" GroupName="Scope" Content="Chỉ file này" Checked="OnScopeChanged" />
         </StackPanel>
         <TextBlock x:Name="ImportText" Style="{StaticResource Hint}" />
+        <TextBlock x:Name="FileCheck" Style="{StaticResource Error}" AutomationProperties.LiveSetting="Polite" />
 
         <Label Content="Tên hiển thị" Target="{Binding ElementName=NameBox}" Style="{StaticResource Field}" />
-        <TextBox x:Name="NameBox" MaxLength="60" />
+        <TextBox x:Name="NameBox" MaxLength="60" TextChanged="OnNameChanged" />
+        <TextBlock x:Name="NameCheck" Style="{StaticResource Error}" AutomationProperties.LiveSetting="Polite" />
         <Label Content="Tab" Target="{Binding ElementName=TabBox}" Style="{StaticResource Field}" />
         <ComboBox x:Name="TabBox" DisplayMemberPath="Name" SelectedValuePath="Id" />
         <TextBlock x:Name="TabHint" Style="{StaticResource Hint}" Visibility="Collapsed"

@@ -11,6 +11,9 @@ using FuruToolLauncher.UI;
 /// <summary>Hiệu ứng mở, ẩn, chuyển tab và rê chuột của launcher.</summary>
 internal static partial class Program
 {
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
+
     private static void Pump(int milliseconds)
     {
         var frame = new DispatcherFrame();
@@ -73,12 +76,17 @@ internal static partial class Program
         Mouse(System.Windows.Input.Mouse.MouseEnterEvent);
         Pump(250);
         Check("hovered tile background grows, at most 4 px a side", grow.RenderTransform is ScaleTransform { ScaleX: > 1.01 } big && (big.ScaleX - 1) * tile.ActualWidth <= 8.01);
-        Check("the icon grows with it", icon.RenderTransform is ScaleTransform { ScaleX: > 1.01 });
+        double lift = icon.RenderTransform is TranslateTransform up ? up.Y : 0, zoom = VisualTreeHelper.GetDpi(window).DpiScaleY;
+        var shadow = (System.Windows.Media.Effects.DropShadowEffect)icon.Effect;
+        Check($"the icon lifts by whole pixels with a deeper shadow, without being scaled ({lift:0.00})",
+            lift < 0 && Math.Abs(lift * zoom - Math.Round(lift * zoom)) < 0.001 && shadow.ShadowDepth == 4
+            && ((MatrixTransform)icon.TransformToAncestor(window)).Matrix is { M11: 1, M22: 1 });
         // Chữ phóng cùng ô thì bị kéo giãn như ảnh khi có bóng hoặc viền, nên nhòe
         Check($"the name keeps its size and place, so it stays sharp ({NameOnScreen()})", NameOnScreen() == before && NameOnScreen().M11 == 1);
         Mouse(System.Windows.Input.Mouse.MouseLeaveEvent);
         Pump(250);
-        Check("tile shrinks back", grow.RenderTransform is ScaleTransform { ScaleX: 1, ScaleY: 1 } && icon.RenderTransform is ScaleTransform { ScaleX: 1 });
+        Check("tile shrinks back and the icon comes down", grow.RenderTransform is ScaleTransform { ScaleX: 1, ScaleY: 1 } && icon.RenderTransform is TranslateTransform { Y: 0 }
+            && icon.Effect is System.Windows.Media.Effects.DropShadowEffect { ShadowDepth: 2 });
 
         Button old = Descendants(root).OfType<Button>().First(b => b.DataContext is TabItemView { Id: "dev" });
         state.NotifyChanged();
@@ -96,6 +104,16 @@ internal static partial class Program
         window.Dismiss();
         Pump(500);
         Check("closed for real, ready for the next open", !window.IsVisible && slide.Y == 0 && root.Opacity == 1 && root.IsHitTestVisible);
+
+        window.Hide();
+        var warmed = new LauncherWindow(state);
+        warmed.Warm();
+        Check("warming up leaves the launcher hidden, ready and not just closed", !warmed.IsVisible && !warmed.IsActive && !warmed.IsOpen && !warmed.WasJustHidden
+            && warmed.ShowActivated && warmed.Opacity == 1 && ((LauncherView)warmed.DataContext).Tools.Count > 0);
+        warmed.ShowNearTray();
+        _ = DwmGetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(warmed).Handle, 14, out int cloaked, sizeof(int));
+        Check("the launcher is no longer covered once it has opened", warmed.IsVisible && cloaked == 0);
+        warmed.Close();
 
         var backdrop = (Image)window.FindName("BackdropImage");
         window.ShowNearTray();

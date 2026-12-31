@@ -35,6 +35,9 @@ public partial class HeaderFooterWindow : Window
     private int[] _skipHeader, _skipFooter;
     private int _index;
     private int _imageRequest;
+    private PageZoom? _zoomer;
+    internal double Zoom => _zoomer?.Zoom ?? 1;
+    internal void ZoomTo(double zoom, Point at) => _zoomer?.ZoomTo(zoom, at);
     private bool _loading = true;
 
     public HeaderFooterWindow(MainViewModel model, PageItem? start)
@@ -96,6 +99,12 @@ public partial class HeaderFooterWindow : Window
         DefaultMarginsButton.ToolTip = $"Trái {PageMargins.Default.Left} mm, ba cạnh còn lại {PageMargins.Default.Top} mm";
         foreach (var box in _marginBoxes) box.TextChanged += (_, _) => Refresh();
         PreviewHost.SizeChanged += (_, _) => PlaceLines();
+        // Cuộn / thu phóng mà chuột đứng yên vẫn phải đổi con trỏ
+        Scroller.ScrollChanged += (_, _) => UpdateMoveCursor(Mouse.GetPosition(PreviewHost));
+        _zoomer = new PageZoom(Scroller, PreviewHost, Preview, model.Render, ZoomFitButton, Badge, BadgeText)
+        {
+            Busy = () => _drag >= 0 || _grab is not null,
+        };
 
         StartBox.TextChanged += (_, _) => Refresh();
         SkipHeaderBox.TextChanged += (_, _) => Refresh();
@@ -178,6 +187,8 @@ public partial class HeaderFooterWindow : Window
         if (wrongScale) (NoteText.Text, NoteText.Foreground) = ("Tỷ lệ trang gốc: gõ số từ 50 đến 100", (Brush)FindResource("Danger"));
         ShowSelection();
         PlaceLines();
+        // Dời / thu trang gốc khi đang phóng sâu: phần đang thấy đã khác
+        _zoomer?.Schedule();
     }
 
     /// <summary>Một dòng ở cuối hộp thoại: lỗi gõ sai trước, rồi cảnh báo, rồi gợi ý.</summary>
@@ -195,7 +206,7 @@ public partial class HeaderFooterWindow : Window
             errors.Count > 0 ? (string.Join("   |   ", errors), (Brush)FindResource("Danger"))
             : longer.Count > 0 ? ($"⚠ {string.Join(" và ", longer)}: chữ dài hơn phạm vi ở trang này, sẽ đè lên nhau hoặc tràn ra ngoài", LongText)
             : none.Count > 0 ? ($"{string.Join(" và ", none)}: không in trang này", (Brush)FindResource("Muted"))
-            : ("Kéo vạch xanh để đổi lề, Kéo chuột trên hình trang để di chuyển nội dung trang", (Brush)FindResource("Muted"));
+            : ("", (Brush)FindResource("Muted"));
     }
 
     /// <summary>Đọc hai ô "Bỏ trên trang", trả về tên hàng gõ sai. Đang gõ dở hoặc gõ sai thì hình xem trước giữ danh sách đúng gần nhất.</summary>
@@ -349,7 +360,7 @@ public partial class HeaderFooterWindow : Window
     private void OnMoveStart(object sender, MouseButtonEventArgs e)
     {
         var at = e.GetPosition(PreviewHost);
-        if (_preview.State.IsBlank || !PreviewRect().Contains(at) || !PreviewHost.CaptureMouse()) return;
+        if (_preview.State.IsBlank || !PreviewRect().Contains(at) || !CanMove || !PreviewHost.CaptureMouse()) return;
         StartMove(at);
         e.Handled = true;
     }
@@ -357,9 +368,31 @@ public partial class HeaderFooterWindow : Window
     private void OnMoveDrag(object sender, MouseEventArgs e)
     {
         var at = e.GetPosition(PreviewHost);
-        PreviewHost.Cursor = !_preview.State.IsBlank && PreviewRect().Contains(at) ? Cursors.SizeAll : null;
+        UpdateMoveCursor(at);
         if (e.LeftButton == MouseButtonState.Pressed) DragMove(at);
     }
+
+    /// <summary>Phóng to tới mức không còn thấy vạch lề nào thì không cho dời trang gốc, tránh dời nhầm khi chỉ định xem.</summary>
+    internal bool CanMove
+    {
+        get
+        {
+            if (Zoom <= 1 || !PreviewHost.IsDescendantOf(Scroller)) return true;
+            var view = ((Visual)PreviewHost).TransformToAncestor(Scroller).Inverse.TransformBounds(new Rect(0, 0, Scroller.ViewportWidth, Scroller.ViewportHeight));
+            var page = PreviewRect();
+            var seen = Rect.Intersect(view, page);
+            if (seen.IsEmpty) return false;
+            var mm = page.Width / (PageLayout.Of(_preview.State).Final.Width / Papers.Mm);
+            // Vạch chạy suốt trang: thấy một đoạn bất kỳ là được
+            return In(page.Top + _margins[0] * mm, seen.Top, seen.Bottom) || In(page.Bottom - _margins[1] * mm, seen.Top, seen.Bottom)
+                || In(page.Left + _margins[2] * mm, seen.Left, seen.Right) || In(page.Right - _margins[3] * mm, seen.Left, seen.Right);
+
+            static bool In(double at, double from, double to) => at >= from && at <= to;
+        }
+    }
+
+    private void UpdateMoveCursor(Point at) =>
+        PreviewHost.Cursor = !_preview.State.IsBlank && PreviewRect().Contains(at) && CanMove ? Cursors.SizeAll : null;
 
     private void OnMoveStop(object sender, MouseButtonEventArgs e) => PreviewHost.ReleaseMouseCapture();
 
@@ -570,11 +603,14 @@ public partial class HeaderFooterWindow : Window
     private async void LoadSharpImage()
     {
         Preview.Image = null;
+        _zoomer?.Invalidate();
         var page = _model.Pages[_index];
         if (page.State.IsBlank) return;
         var request = ++_imageRequest;
         var image = await _model.Render.SourceAsync(page.State, 1600);
-        if (request == _imageRequest) Preview.Image = image;
+        if (request != _imageRequest) return;
+        Preview.Image = image;
+        _zoomer?.Schedule();
     }
 
     private void OnPrevious(object sender, RoutedEventArgs e) => Show(_index - 1);

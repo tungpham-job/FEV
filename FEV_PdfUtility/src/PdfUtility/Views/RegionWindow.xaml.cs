@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Fev.PdfUtility.Models;
+using Fev.PdfUtility.Services;
 
 namespace Fev.PdfUtility.Views;
 
@@ -26,8 +27,9 @@ public partial class RegionWindow : Window
     private Paper? _output;
     private (bool Resize, Point Start, Rect From)? _drag;
     private bool _updating;
+    private readonly PageZoom _zoomer;
 
-    public RegionWindow(PageItem page, BitmapSource? image, IReadOnlyList<PageItem> selection, IReadOnlyList<PageItem> all)
+    public RegionWindow(PageItem page, BitmapSource? image, IReadOnlyList<PageItem> selection, IReadOnlyList<PageItem> all, PageRender? render = null)
     {
         InitializeComponent();
         _page = page;
@@ -49,18 +51,20 @@ public partial class RegionWindow : Window
         Picture.Image = image;
         Picture.Width = _size.Width;
         Picture.Height = _size.Height;
-        // Nét vẽ khung không phụ thuộc mức thu phóng của trang
-        var unit = Math.Max(_size.Width, _size.Height) / 700;
-        Box.StrokeThickness = 2.5 * unit;
-        Handle.StrokeThickness = 1.5 * unit;
-        Handle.Width = Handle.Height = 14 * unit;
-        BoxLabelText.FontSize = 12 * unit;
-        BoxLabel.Padding = new Thickness(4 * unit, 1 * unit, 4 * unit, 1 * unit);
         GuideV.X1 = GuideV.X2 = _size.Width / 2;
         GuideV.Y2 = _size.Height;
         GuideH.Y1 = GuideH.Y2 = _size.Height / 2;
         GuideH.X2 = _size.Width;
-        GuideV.StrokeThickness = GuideH.StrokeThickness = unit;
+        StyleMarks(1);
+        _zoomer = new PageZoom(Scroller, Zoomer, Picture, render, ZoomFitButton, Badge, BadgeText)
+        {
+            Busy = () => _drag is not null,
+            Changed = () =>
+            {
+                StyleMarks(_zoomer!.Zoom);
+                Refresh();
+            },
+        };
 
         _mini = new PageItem(page.State) { Thumbnail = page.Thumbnail ?? image };
         Mini.Page = _mini;
@@ -87,9 +91,26 @@ public partial class RegionWindow : Window
         {
             _drag = null;
             Board.ReleaseMouseCapture();
+            UpdateMoveCursor();
         };
+        Scroller.ScrollChanged += (_, _) => UpdateMoveCursor();
         Refresh();
     }
+
+    /// <summary>Nét vẽ khung giữ nguyên cỡ trên màn hình, không phụ thuộc cỡ trang và mức phóng.</summary>
+    private void StyleMarks(double zoom)
+    {
+        var unit = Math.Max(_size.Width, _size.Height) / 700 / zoom;
+        Box.StrokeThickness = 2.5 * unit;
+        Handle.StrokeThickness = 1.5 * unit;
+        Handle.Width = Handle.Height = 14 * unit;
+        BoxLabelText.FontSize = 12 * unit;
+        BoxLabel.Padding = new Thickness(4 * unit, 1 * unit, 4 * unit, 1 * unit);
+        GuideV.StrokeThickness = GuideH.StrokeThickness = unit;
+    }
+
+    internal double Zoom => _zoomer.Zoom;
+    internal void ZoomTo(double zoom, Point at) => _zoomer.ZoomTo(zoom, at);
 
     /// <summary>Vùng được chọn, theo chiều đang thấy; null là bỏ vùng in (toàn trang, giữ khổ gốc).</summary>
     public CropSpec? Result { get; private set; }
@@ -181,8 +202,28 @@ public partial class RegionWindow : Window
         return Custom;
     }
 
+    /// <summary>Phóng to tới mức không còn thấy cạnh nào của khung xanh thì không cho dời, tránh dời nhầm mà không biết.</summary>
+    internal bool CanMove
+    {
+        get
+        {
+            if (_zoomer.Zoom <= 1 || !Board.IsDescendantOf(Scroller)) return true;
+            var view = ((Visual)Board).TransformToAncestor(Scroller).Inverse.TransformBounds(new Rect(0, 0, Scroller.ViewportWidth, Scroller.ViewportHeight));
+            // Nét khung vẽ phía trong khung: lọt vào trong cả nét thì mới là không thấy
+            var inner = Rect.Inflate(_area, -Math.Min(Box.StrokeThickness, _area.Width / 2), -Math.Min(Box.StrokeThickness, _area.Height / 2));
+            return !(view.Left > inner.Left && view.Top > inner.Top && view.Right < inner.Right && view.Bottom < inner.Bottom);
+        }
+    }
+
+    private void UpdateMoveCursor()
+    {
+        // Đang kéo dở thì giữ con trỏ
+        if (_drag is null) Box.Cursor = CanMove ? Cursors.SizeAll : Cursors.Arrow;
+    }
+
     private void StartDrag(MouseButtonEventArgs e, bool resize)
     {
+        if (!resize && !CanMove) return;
         _drag = (resize, e.GetPosition(Board), _area);
         Board.CaptureMouse();
         e.Handled = true;
@@ -191,7 +232,7 @@ public partial class RegionWindow : Window
     private double Snap(double value, params double[] targets)
     {
         foreach (var target in targets)
-            if (Math.Abs(value - target) < _snap) return target;
+            if (Math.Abs(value - target) < _snap / _zoomer.Zoom) return target;
         return value;
     }
 
@@ -254,6 +295,7 @@ public partial class RegionWindow : Window
         else text += "\nTrang mới: giữ kích thước vùng";
         ResultText.Text = text;
         _mini.State = _page.State with { Crop = ToSource(BuildCrop(), _page) };
+        UpdateMoveCursor();
     }
 
     private static void Place(FrameworkElement element, Rect area)

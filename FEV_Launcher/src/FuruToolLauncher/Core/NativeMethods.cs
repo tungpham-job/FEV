@@ -13,6 +13,8 @@ internal static class NativeMethods
     public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     public const int DWMWA_CAPTION_COLOR = 35;
+    /// <summary>Che cửa sổ: Windows không vẽ nó lên màn hình nhưng nó vẫn được dựng như đang hiện.</summary>
+    public const int DWMWA_CLOAK = 13;
     public const int DWMWA_TEXT_COLOR = 36;
     public const int DWMWCP_ROUNDSMALL = 3;
     public const uint WDA_NONE = 0;

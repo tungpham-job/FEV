@@ -8,8 +8,8 @@ using WinPdf = Windows.Data.Pdf;
 namespace Fev.PdfUtility.Services;
 
 /// <summary>
-/// Đọc và vẽ trang PDF bằng Windows.Data.Pdf (có sẵn trong Windows).
-/// File được đọc hết vào bộ nhớ nên không bị khoá: lưu đè lên file gốc vẫn được.
+/// Đọc và vẽ trang PDF. Mở file và đọc khổ trang bằng Windows.Data.Pdf (có sẵn trong Windows); vẽ trang bằng PDFium
+/// (nhanh hơn nhiều), PDFium gặp sự cố thì vẽ bằng Windows.Data.Pdf. File được đọc hết vào bộ nhớ nên không bị khoá.
 /// Mỗi lần chỉ vẽ một trang để không tranh nhau tài liệu.
 /// </summary>
 public sealed class PdfSource
@@ -23,6 +23,7 @@ public sealed class PdfSource
     private readonly Dictionary<string, WinPdf.PdfDocument> _documents = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _passwords = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Dictionary<string, (PdfiumDocument Document, IReadOnlyList<Size> Sizes)> _fast = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Mở file và trả về kích thước từng trang như khi xem (point). Lỗi thì ném <see cref="PdfOpenException"/>;
@@ -75,6 +76,9 @@ public sealed class PdfSource
             return list;
         });
         _documents[path] = document;
+        if (_fast.Remove(path, out var old)) old.Document.Dispose();
+        // PDFium đọc được cả kiểu khoá AES-256 nên nhận nguyên file và mật khẩu
+        _fast[path] = (new PdfiumDocument(bytes, string.IsNullOrEmpty(password) ? null : password), sizes);
         if (string.IsNullOrEmpty(password)) _passwords.Remove(path);
         else _passwords[path] = password;
         return sizes;
@@ -124,15 +128,28 @@ public sealed class PdfSource
     /// <summary>Mật khẩu đã nhập đúng của file. Chỉ giữ trong bộ nhớ, đóng ứng dụng là mất.</summary>
     public string? PasswordOf(string path) => _passwords.GetValueOrDefault(path);
     /// <summary>Vẽ trang thành ảnh rộng <paramref name="width"/> pixel. Null khi file chưa mở hoặc vẽ lỗi.</summary>
-    public Task<BitmapSource?> RenderAsync(string path, int index, int width) =>
-        RenderAsync(path, index, new WinPdf.PdfPageRenderOptions { DestinationWidth = (uint)width });
+    public async Task<BitmapSource?> RenderAsync(string path, int index, int width, PdfEngine engine = PdfEngine.Auto)
+    {
+        if (engine != PdfEngine.Windows && await FastAsync(path, index, null, width) is { } image) return image;
+        return engine == PdfEngine.Pdfium ? null : await RenderAsync(path, index, new WinPdf.PdfPageRenderOptions { DestinationWidth = (uint)width });
+    }
 
     /// <summary>
     /// Vẽ riêng phần <paramref name="area"/> của trang (point, trang như khi xem), <paramref name="scale"/> điểm ảnh mỗi point.
     /// Dùng để lấy nền quanh vùng che ở độ phân giải cao mà không phải vẽ cả trang.
     /// </summary>
-    public Task<BitmapSource?> RenderAreaAsync(string path, int index, Rect area, double scale) =>
-        area.Width <= 0 || area.Height <= 0 ? Task.FromResult<BitmapSource?>(null) : RenderAsync(path, index, AreaOptions(area, scale));
+    public async Task<BitmapSource?> RenderAreaAsync(string path, int index, Rect area, double scale, PdfEngine engine = PdfEngine.Auto)
+    {
+        if (area.Width <= 0 || area.Height <= 0) return null;
+        if (engine != PdfEngine.Windows && await FastAsync(path, index, area, scale) is { } image) return image;
+        return engine == PdfEngine.Pdfium ? null : await RenderAsync(path, index, AreaOptions(area, scale));
+    }
+
+    /// <summary>Vẽ bằng PDFium. Null khi không vẽ được.</summary>
+    private Task<BitmapSource?> FastAsync(string path, int index, Rect? area, double value) =>
+        _fast.TryGetValue(path, out var fast) && index >= 0 && index < fast.Sizes.Count
+            ? fast.Document.RenderAsync(index, fast.Sizes[index], area, value)
+            : Task.FromResult<BitmapSource?>(null);
 
     private static WinPdf.PdfPageRenderOptions AreaOptions(Rect area, double scale)
     {
@@ -180,11 +197,24 @@ public sealed class PdfSource
     }
 
     /// <summary>Vẽ trang đầu của một file PDF nằm trong bộ nhớ (trang kết quả dựng để xem trước). Null khi lỗi.</summary>
-    public static Task<BitmapSource?> RenderBytesAsync(byte[] pdf, int width) =>
-        RenderBytesAsync(pdf, new WinPdf.PdfPageRenderOptions { DestinationWidth = (uint)width });
+    public static async Task<BitmapSource?> RenderBytesAsync(byte[] pdf, int width, PdfEngine engine = PdfEngine.Auto)
+    {
+        if (engine != PdfEngine.Windows && await FastBytesAsync(pdf, null, width) is { } image) return image;
+        return engine == PdfEngine.Pdfium ? null : await RenderBytesAsync(pdf, new WinPdf.PdfPageRenderOptions { DestinationWidth = (uint)width });
+    }
 
     /// <summary>Như <see cref="RenderAreaAsync"/> nhưng cho trang đầu của file nằm trong bộ nhớ.</summary>
-    public static Task<BitmapSource?> RenderBytesAsync(byte[] pdf, Rect area, double scale) => RenderBytesAsync(pdf, AreaOptions(area, scale));
+    public static async Task<BitmapSource?> RenderBytesAsync(byte[] pdf, Rect area, double scale, PdfEngine engine = PdfEngine.Auto)
+    {
+        if (engine != PdfEngine.Windows && await FastBytesAsync(pdf, area, scale) is { } image) return image;
+        return engine == PdfEngine.Pdfium ? null : await RenderBytesAsync(pdf, AreaOptions(area, scale));
+    }
+
+    private static async Task<BitmapSource?> FastBytesAsync(byte[] pdf, Rect? area, double value)
+    {
+        using var document = new PdfiumDocument(pdf, null);
+        return await document.RenderAsync(0, null, area, value);
+    }
 
     private static async Task<BitmapSource?> RenderBytesAsync(byte[] pdf, WinPdf.PdfPageRenderOptions options)
     {

@@ -127,7 +127,7 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 - **Tab ★ trống** (từ 1.23.0): hình ngôi sao, "Chưa có tool yêu thích" và "Bấm phải vào một tool, rồi chọn Ghim vào yêu thích."
 
 - Luôn hiện ở góc dưới bên phải của màn hình chính, kể cả khi máy có nhiều màn hình và đang làm việc ở màn hình khác.
-- Tự ẩn khi mở tool, bấm ra ngoài hoặc nhấn `Esc`. Không tự ẩn khi đang mở màn hình thiết lập.
+- Tự ẩn khi mở tool, bấm ra ngoài hoặc nhấn `Esc`. Không tự ẩn khi đang mở màn hình thiết lập. Từ 1.29.2, bấm bánh răng trên launcher thì cửa sổ Thiết lập mở ở trang **Giới thiệu**, kể cả khi đang mở sẵn ở trang khác (trước đó là trang Cá nhân). Sửa, xóa tool từ menu chuột phải và mục Thiết lập ở khay không đổi.
 - Ô tool nằm ngang: icon bên trái, tên bên phải. Tên dài thì cắt bằng `…`.
 - Cửa sổ cao cố định theo số hàng đã chọn (mục 5.4), giống nhau ở mọi tab, kể cả tab ít tool hoặc trống. Nhiều tool hơn thì cuộn dọc.
 - Giao diện tiếng Việt. Tên tool và tên tab nhập được tiếng Việt và tiếng Nhật, kể cả trộn lẫn; chữ Latin và tiếng Việt dùng Arial, tiếng Nhật dùng BIZ UDPGothic (dự phòng Meiryo UI, Yu Gothic UI), thống nhất ở mọi cửa sổ và menu. Rê chuột vào tool không hiện chú thích.
@@ -169,11 +169,13 @@ Phạm vi áp dụng:
 
 | Khi | Hiệu ứng | Thời lượng |
 |---|---|---|
-| Mở launcher | trượt lên 16 px từ phía khay, kèm hiện dần | 250 ms |
-| Ẩn launcher | trượt xuống 16 px, kèm mờ dần | 167 ms |
+| Mở launcher | trượt lên 16 px từ phía khay, kèm hiện dần | trượt 150 ms, hiện dần 100 ms (từ 1.31.1, trước đó 250 và 167 ms) |
+| Ẩn launcher | trượt xuống 16 px, kèm mờ dần | 100 ms (từ 1.31.1, trước đó 167 ms) |
 | Chuyển tab | tool của tab mới trượt vào từ phía tab vừa bấm | 200 ms |
-| Rê chuột vào ô tool | nền ô sáng lên, nền ô và icon nở ra 104 %, mỗi bên không quá 4 px; chữ đứng yên (từ 1.28.4, trước đó cả ô nở nên chữ có bóng hoặc viền bị nhòe) | 120 ms |
+| Rê chuột vào ô tool | nền ô sáng lên và nở ra 104 %, mỗi bên không quá 4 px; icon nhấc lên 2 px, bóng đậm hơn (từ 1.29.3, trước đó icon cũng phóng 104 % nên nét vẽ bị mờ); chữ đứng yên (từ 1.28.4, trước đó cả ô nở nên chữ có bóng hoặc viền bị nhòe) | 120 ms |
 | Bấm giữ ô tool | ô lún nhẹ còn 97 % (không theo nút gạt) | ngay |
+
+Từ 1.31.1, khởi động xong thì launcher dựng sẵn cửa sổ (không hiện, không lấy focus) để lần mở đầu tiên đỡ chậm.
 
 - Bấm tool thì tool mở ngay, không đợi launcher ẩn xong. Mở lại trong lúc đang ẩn thì launcher hiện lại ngay.
 - Chỉ theo nút gạt trong trang Giao diện, không phụ thuộc cài đặt hiệu ứng của Windows (Settings > Accessibility > Visual effects).
@@ -184,15 +186,12 @@ Phạm vi áp dụng:
 - Từ 1.24.1, nền đổi theo phía sau trong suốt lúc launcher hiện (trước đó chỉ chụp khi mở, khi bật nút gạt và khi đóng Thiết lập). Cửa sổ phía sau được mở, đóng, di chuyển thì chụp lại ngay (chậm khoảng 0,1 đến 0,2 giây); nội dung đổi bên trong cửa sổ (video, trang web) thì cập nhật mỗi giây; ảnh không đổi thì không vẽ lại (từ 1.26.0). Lúc đang chụp (dưới 0,1 giây mỗi lần) launcher không có trong ảnh chụp màn hình; cần chụp màn hình có launcher mà bị thiếu thì chụp lại hoặc tắt nút gạt Acrylic. Ảnh thu nhỏ còn 130 dòng, chỉ giữ trong bộ nhớ và bỏ khi launcher ẩn.
 - Không chụp được thì nền chỉ trong suốt như khi tắt nút gạt.
 
-### 5.4.0.1 Sáng tối theo Windows (từ 1.27.0)
+### 5.4.0.1 Màu của Thiết lập theo màu nền Launcher (từ 1.31.0)
 
-- Cửa sổ Thiết lập, mọi hộp thoại, thông báo "Đang mở…", menu chuột phải, chú thích và menu ở khay hệ thống theo chế độ ứng dụng của Windows (Thiết lập > Cá nhân hóa > Màu sắc). Đổi trong Windows thì cửa sổ đang mở đổi theo ngay. Không có nút chọn riêng trong launcher.
-- Chế độ tối dùng tông xám xanh: nền `#1A2330`, khung `#222D3C`, ô nhập và nút `#2A3748`, chữ `#F1F4F8`.
-- Mọi nút có nền cam dùng chung một màu `#A94F1D` ở cả hai chế độ, kể cả nút xóa (trước đó màu đỏ). Với việc không hoàn lại được, phím Enter vẫn không kích hoạt ngay.
-- Chữ và viền màu cam trên nền tối dùng `#FFA36B`, vì `#A94F1D` quá tối để đọc.
-- Launcher vẫn theo màu nền chọn ở trang Giao diện. Hộp thoại chọn file, bảng màu và thông báo ở khay do Windows vẽ nên không thuộc phần này.
-- Toàn bộ màu nằm ở `UI/Theme.cs`.
-- Từ 1.27.1: mọi dòng chữ phải đạt tương phản ít nhất 4,5 với nền thật phía sau ở cả hai chế độ; kiểm thử đo từng dòng chữ trên mọi cửa sổ. (1.27.0: nhãn "Mật khẩu" và nhãn ở trang Hệ thống bị chữ đen trên nền tối.)
+- Cửa sổ Thiết lập, mọi hộp thoại, thông báo "Đang mở…", menu chuột phải, chú thích và menu ở khay lấy màu từ màu nền đang chọn cho Launcher, đổi ngay khi đổi màu. Đang đăng nhập admin thì theo màu trong bản nháp. Chế độ sáng tối của Windows không còn ảnh hưởng (1.27.0 đến 1.30.0 theo Windows).
+- Nền đậm 100 %; chữ tự chọn trắng hoặc `#22282E`, không bóng, không viền. Màu chữ, hiệu ứng chữ, độ đậm nền của Launcher không áp dụng.
+- Nút màu cam giữ một màu `#A94F1D`; nền gần màu đó thì nút, ô đang chọn, công tắc và thanh trượt có viền để không chìm.
+- Mọi dòng chữ đạt tương phản ít nhất 4,5 trên mọi màu nền; nền lưng chừng làm chữ khó đọc thì Thiết lập chỉnh nền đậm hoặc nhạt đi một chút. Màu báo đúng, nhắc, lỗi khó thấy trên nền đó thì dùng màu chữ.
 
 ### 5.4.1 Tab Giới thiệu
 - Luôn hiện trong cửa sổ thiết lập, là tab cuối cùng.
@@ -256,6 +255,11 @@ Build 2026/12/25
 - **Sửa tool** (từ 1.29.0): trên mục File hoặc thư mục có khung **Đang dùng** gồm icon, tên, tab và đường dẫn đầy đủ của tool như đang lưu; khung giữ nguyên trong lúc sửa. File không có trên máy thì khung ghi rõ. Thêm tool không có khung này.
 - **Thay file…** và **Chọn thư mục…** (từ 1.29.0) mở tại thư mục đang được chọn (chọn file thì chọn sẵn file đó); chọn lại rồi thì theo lựa chọn mới nhất.
 - Khi cần chép, mặc định **Chỉ file này** (từ 1.29.0, trước đó mặc định chép cả thư mục chứa file). Tool cần file đi kèm thì admin chọn **Chép cả thư mục chứa file**.
+- **Không cho trùng** (từ 1.30.0), báo ngay dưới ô và không cho lưu:
+  - Tool riêng: file hoặc thư mục đã có ở một tool riêng khác (có nút mở tool đó để sửa), ở nhóm mặc định, hoặc ở tool công ty (có nút ghim tool công ty thay vì thêm mới); tên đã có ở tool riêng hoặc tool công ty. Chỉ cùng tên file với tool mặc định nhưng khác thư mục thì nhắc, vẫn lưu được.
+  - Admin: tên đã có trong danh mục; đường dẫn đã có trong danh mục, hoặc chép riêng một file giống hệt (cùng tên, cùng nội dung) file của tool khác.
+  - Tool đang trùng từ trước vẫn giữ, chỉ bị chặn khi sửa rồi lưu lại. Phím tắt, tên tab, tên nhóm trùng đã bị chặn từ trước.
+- **Tool riêng đã có trong Mặc định** (từ 1.30.0): coi là trùng khi cùng đường dẫn, cùng tên file, hoặc cùng tên hiển thị. Ở tab ★ có dải nhắc "N tool riêng đã có ở Mặc định." với nút **Xem**, và ô tool riêng bị trùng có viền nét đứt, dòng "Đã có ở Mặc định". Hộp **Xem** liệt kê từng cặp và lý do, có **Đóng** (tạm ẩn dải, lần mở launcher sau nhắc lại; dấu trên ô vẫn còn) và **Bỏ ghim** (bỏ mọi tool trong danh sách, file trên máy không bị xóa; phím tắt riêng chuyển sang tool mặc định nếu tool đó chưa có phím). Đang đăng nhập admin thì không nhắc.
 - **Chọn thư mục…** thêm một thư mục để nhân viên mở nhanh (mục 5.5). Chỉ phát hành đường dẫn, nên máy nhân viên phải mở được đúng đường dẫn đó, kể cả chữ ổ đĩa. Xóa tool loại này không bao giờ xóa thư mục thật.
 - Sửa: tên, icon, tab, thứ tự, thay file mới, đổi qua lại giữa file và thư mục.
 - Icon chọn theo một trong ba cách:

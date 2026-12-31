@@ -51,6 +51,7 @@ internal static partial class Program
             ("Trang gốc: thu nhỏ, dời, xoá trắng ngoài lề trong file lưu", ShiftedPage),
             ("Header/Footer: chữ Hàn, Trung, Thái, emoji không thành ô vuông", ManyScripts),
             ("Comment vắt qua mép vùng in bị cắt theo", CommentsAtEdge),
+            ("Vẽ bằng PDFium, sự cố thì vẽ bằng Windows", PdfiumRender),
         ];
 
         // "part=2/3": chỉ chạy các bài thứ 2, 5, 8…, để chia ra chạy song song
@@ -646,6 +647,25 @@ internal static partial class Program
         model.Undo();
         Pump(0.6);
         Check(model.Pages.Count == pages, "hoàn tác sau khi xoá");
+
+        // Đặt lại: hỏi trước; đồng ý thì về đúng lúc mới chèn file, Hoàn tác lấy lại được
+        model.Rotate([model.Pages[0]], 90);
+        model.Remove([model.Pages[1]]);
+        model.InsertBlankAfter(model.Pages[0]);
+        var beforeReset = model.Pages.Select(p => p.State).ToArray();
+        window.ConfirmReset = () => false;
+        Click(window.ResetButton);
+        Check(window.ResetButton.IsEnabled && model.Pages.Select(p => p.State).SequenceEqual(beforeReset), "huỷ Đặt lại mà tài liệu đổi");
+        window.ConfirmReset = () => true;
+        Click(window.ResetButton);
+        Pump(0.6);
+        Check(!model.CanReset && !window.ResetButton.IsEnabled && !model.HeaderFooter.Enabled
+            && model.Pages.All(p => !p.State.IsBlank && p.State.Rotation == 0 && p.State.Crop is null && !p.State.HasMasks), "Đặt lại chưa về gốc");
+        model.Undo();
+        Check(model.Pages.Select(p => p.State).SequenceEqual(beforeReset), "Hoàn tác sau Đặt lại");
+        for (var i = 0; i < 3; i++) model.Undo();
+        Pump(0.6);
+        Check(model.Pages.Count == pages, "trả lại trạng thái trước bài thử Đặt lại");
         Check(Left(window.HelpButton) + window.HelpButton.ActualWidth <= bar.ActualWidth, "nút Hướng dẫn bị cắt ở mép phải");
         Snap(window, "5_narrow.png");
         window.OpenManual(Path.Combine(_root, "khong_co", "Manual.html"));
@@ -721,8 +741,23 @@ internal static partial class Program
         }
         bool Drawn() => Seen() is { Count: > 0 } seen && seen.All(p => p.Thumbnail is not null);
 
+        // Tiến độ vẽ ảnh: đếm tăng dần tới đủ, xong thì hộp ẩn
+        var steps = new List<(int Done, int Total)>();
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(model.Drawing)) steps.Add(model.Drawing);
+        };
         var open = model.AddFilesAsync([source], 0, replace: true);
         Until(() => open.IsCompleted && Drawn(), "mở file");
+        Pump(1.3);
+        if (model.Drawing.Done < model.Drawing.Total)
+        {
+            Check(window.Drawing.Visibility == Visibility.Visible && window.DrawingText.Text.StartsWith("Đang vẽ ảnh "), "chưa hiện tiến độ vẽ ảnh");
+            Snap(window, "progress.png");
+        }
+        Until(() => model.Drawing.Done == model.Drawing.Total, "vẽ xong ảnh", 120);
+        Check(steps.Count > 2 && steps.Any(s => s.Done > 0 && s.Done < s.Total) && window.Drawing.Visibility != Visibility.Visible,
+            $"tiến độ vẽ ảnh: {steps.Count} lần báo, hộp {window.Drawing.Visibility}");
         Lap("mở 2000 trang, ảnh các ô đang thấy đã hiện");
         Check(Tiles().Count < 100, $"dựng {Tiles().Count} ô");
 

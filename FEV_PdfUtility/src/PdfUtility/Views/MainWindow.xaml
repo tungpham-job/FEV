@@ -28,6 +28,8 @@
                                     Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Hoàn tác" AutomationProperties.Name="Hoàn tác"/>
                             <Button Style="{StaticResource ToolButton}" MinWidth="40" v:Glyph.Data="{StaticResource IconRedo}" Content=" " Click="OnRedo" IsEnabled="{Binding CanRedo}"
                                     Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Làm lại" AutomationProperties.Name="Làm lại"/>
+                            <Button x:Name="ResetButton" Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconReset}" Content="Đặt lại" Click="OnReset" IsEnabled="{Binding CanReset}"
+                                    Visibility="{Binding HasPages, Converter={StaticResource ShowIf}}" ToolTip="Bỏ mọi thay đổi, trở về các file PDF như lúc mới chèn"/>
                         </StackPanel>
                         <TextBlock Text="Tài liệu" Style="{StaticResource ToolGroupLabel}"/>
                     </StackPanel>
@@ -68,6 +70,7 @@
                             <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconRotateLeft}" Content="Xoay trái" Click="OnRotateLeft" IsEnabled="{Binding HasSelection}" ToolTip="Xoay trái 90°"/>
                             <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconRotateRight}" Content="Xoay phải" Click="OnRotateRight" IsEnabled="{Binding HasSelection}" ToolTip="Xoay phải 90°"/>
                             <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconCrop}" Content="Vùng in" Click="OnRegion" IsEnabled="{Binding HasSelection}" ToolTip="Chọn vùng in, vd: nửa phải A3 → A4 dọc"/>
+                            <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconCamera}" Content="Chụp vùng" Click="OnSnapshot" IsEnabled="{Binding HasSelection}" ToolTip="Chụp một vùng thành ảnh để dán vào Excel, mail"/>
                             <Button x:Name="SizeButton" Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconPaper}" Content="Khổ giấy" v:Glyph.Menu="True" Click="OnSizeMenu" IsEnabled="{Binding HasSelection}" ToolTip="Đổi khổ giấy (A3 ↔ A4), nội dung thu / phóng theo"/>
                             <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconExport}" Content="Xuất" Click="OnExtract" IsEnabled="{Binding HasSelection}" ToolTip="Xuất trang đang chọn ra 1 file PDF mới"/>
                             <Button Style="{StaticResource ToolButton}" v:Glyph.Data="{StaticResource IconBin}" Content="Xoá" Click="OnRemove" IsEnabled="{Binding HasSelection}" ToolTip="Xoá trang đang chọn (Del)"/>
@@ -186,10 +189,18 @@
             </Border>
 
             <!-- Thông báo ngắn -->
-            <Border x:Name="Toast" Grid.ColumnSpan="2" Background="#20242B" CornerRadius="8" Padding="16,10" Margin="20"
-                    HorizontalAlignment="Left" VerticalAlignment="Bottom" Visibility="Collapsed" IsHitTestVisible="False" MaxWidth="700">
-                <TextBlock x:Name="ToastText" Foreground="White" TextWrapping="Wrap"/>
-            </Border>
+            <!-- Góc trái dưới: thông báo nằm trên, tiến độ vẽ ảnh nằm dưới -->
+            <StackPanel Grid.ColumnSpan="2" Margin="20" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                <Border x:Name="Toast" Background="#20242B" CornerRadius="8" Padding="16,10" HorizontalAlignment="Left" Visibility="Collapsed" MaxWidth="700">
+                    <TextBlock x:Name="ToastText" Foreground="White" TextWrapping="Wrap"/>
+                </Border>
+                <Border x:Name="Drawing" Background="#20242B" CornerRadius="8" Padding="16,10" Margin="0,8,0,0" HorizontalAlignment="Left" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock x:Name="DrawingText" Foreground="White"/>
+                        <ProgressBar x:Name="DrawingBar" Width="220" Height="6" Margin="0,7,0,0" Background="#55585E" Foreground="#4C9BFF" BorderThickness="0"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </Grid>
 
         <!-- Thanh trạng thái -->

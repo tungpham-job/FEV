@@ -27,6 +27,10 @@ public sealed record ToolItemView(CatalogTool Tool, FrameworkElement Icon, bool 
     /// <summary><see cref="Note"/> là phím tắt riêng, hiện trong khung.</summary>
     public bool IsKeyNote { get; init; }
 
+    /// <summary>Tool riêng đã có trong nhóm mặc định: ô có viền nét đứt.</summary>
+    public bool IsDuplicate { get; init; }
+    public Visibility DuplicateVisibility => IsDuplicate ? Visibility.Visible : Visibility.Collapsed;
+
     /// <summary>Tên tool, tách ở chỗ khớp với chữ đang tìm để tô màu.</summary>
     public IReadOnlyList<TextPart> NameParts { get; init; } = [new(Tool.Name, null)];
     public double NameFontSize { get; init; } = 14;
@@ -182,6 +186,8 @@ public sealed class LauncherView : INotifyPropertyChanged
 
         ToolItemView CreateItem(CatalogTool t) => FitName(CreateRaw(t), look, tileWidth);
 
+        HashSet<string> duplicates = [.. state.DuplicatePins().Select(p => p.Own.Id)];
+
         ToolItemView CreateRaw(CatalogTool t)
         {
             FavoriteItem? favorite = settings.Favorites.Find(t.Id);
@@ -195,11 +201,13 @@ public sealed class LauncherView : INotifyPropertyChanged
             // Không kiểm tra thư mục ở đây: ổ mạng mất kết nối sẽ làm cửa sổ hiện chậm. Khi bấm mới kiểm tra
             bool isMissing = !t.IsFolder && !File.Exists(t.FullPath);
             string? key = canSetKey ? state.ToolKeyOf(t.Id)?.ToString() : null;
+            bool isDuplicate = isOwn && duplicates.Contains(t.Id);
             return new ToolItemView(t, ToolIcon.Raise(ToolIcon.Create(t, iconFolders, look.IconSize)), isMissing, pinText, state.IsAdmin, isOwn)
             {
+                IsDuplicate = isDuplicate,
                 CanSetKey = canSetKey,
-                Note = isMissing ? (isOwn ? "Không tìm thấy file" : MissingNote) : key,
-                IsKeyNote = !isMissing && key is not null && look.TileHeight >= MinKeyBoxHeight,
+                Note = isMissing ? (isOwn ? "Không tìm thấy file" : MissingNote) : isDuplicate ? "Đã có ở Mặc định" : key,
+                IsKeyNote = !isMissing && !isDuplicate && key is not null && look.TileHeight >= MinKeyBoxHeight,
                 NameParts = isSearch ? [.. ToolSearch.Split(t.Name, query!).Select(p => new TextPart(p.Text, p.IsMatch ? highlight : null))] : [new(t.Name, null)],
             };
         }
@@ -238,6 +246,7 @@ public sealed class LauncherView : INotifyPropertyChanged
             {
                 Note = item.IsMissing ? item.Note : look.TileHeight >= 44 ? Ago(time - r.At) : null,
                 IsKeyNote = false,
+                IsDuplicate = false,
                 CanSetKey = false,
                 ShowEdit = false,
                 PinText = already && !state.IsAdmin ? "Đã có trong yêu thích" : item.PinText,

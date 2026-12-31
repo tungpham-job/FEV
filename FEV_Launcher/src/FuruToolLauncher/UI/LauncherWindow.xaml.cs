@@ -24,6 +24,8 @@ public partial class LauncherWindow : Window
     private const double RecentGap = 10;
     /// <summary>Quãng trượt khi mở và ẩn; không quá ShadowMargin, nếu không sẽ bị mép cửa sổ cắt.</summary>
     private const double SlideDistance = 16;
+    /// <summary>Thời gian trượt lên khi mở, và thời gian rõ dần hoặc mờ đi; tính bằng mili giây.</summary>
+    private const int SlideTime = 150, FadeTime = 100;
     private const double TabSlideDistance = 24;
 
     private readonly LauncherState _state;
@@ -85,6 +87,12 @@ public partial class LauncherWindow : Window
         _state.Changed += UpdateView;
         _state.NewsChanged += UpdateView;
         _state.UpdateProgressChanged += PaintNews;
+        _duplicateTimer.Tick += (_, _) =>
+        {
+            _duplicateTimer.Stop();
+            _duplicateNote = null;
+            PaintDuplicates();
+        };
         _noteTimer.Tick += (_, _) =>
         {
             _noteTimer.Stop();
@@ -135,9 +143,9 @@ public partial class LauncherWindow : Window
         _hiddenAt = Environment.TickCount64;
         // Không để bấm nhầm mở tool lần nữa trong lúc đang mờ đi
         Root.IsHitTestVisible = false;
-        Motion.Play(_slide, TranslateTransform.YProperty, null, SlideDistance, 167);
+        Motion.Play(_slide, TranslateTransform.YProperty, null, SlideDistance, FadeTime);
         // Mở lại giữa chừng thì _closing đã tắt
-        Motion.Play(Root, OpacityProperty, null, 0, 167, done: () => { if (_closing) Hide(); });
+        Motion.Play(Root, OpacityProperty, null, 0, FadeTime, done: () => { if (_closing) Hide(); });
     }
 
     private void OnHidden()
@@ -147,6 +155,10 @@ public partial class LauncherWindow : Window
         _slide.BeginAnimation(TranslateTransform.YProperty, null);
         Root.BeginAnimation(OpacityProperty, null);
         BackdropImage.Source = _behind = null;
+        // Lần mở sau nhắc lại
+        _duplicateLater = false;
+        _duplicateNote = null;
+        _duplicateTimer.Stop();
         _guideTimer.Stop();
         Guide.Visibility = Visibility.Collapsed;
     }
@@ -155,6 +167,34 @@ public partial class LauncherWindow : Window
     {
         _closing = false;
         Root.IsHitTestVisible = true;
+    }
+
+    /// <summary>Dựng sẵn cửa sổ lúc khởi động, khi còn vô hình và không lấy focus, để lần mở đầu không phải chờ.</summary>
+    public void Warm()
+    {
+        if (IsVisible) return;
+        _selectedTabId = _state.Settings.DefaultTabId;
+        UpdateView();
+        bool activate = ShowActivated;
+        ShowActivated = false;
+        // Gần như trong suốt chứ không phải 0, để WPF vẽ thật một khung: bóng đổ, ảnh mờ, chữ đều được chuẩn bị
+        Opacity = 0.01;
+        Cloak(true);
+        Show();
+        LimitSize();
+        FitBackdrop();
+        UpdateLayout();
+        MoveToCorner();
+        // Lần chụp màn hình đầu tiên cũng chậm hơn các lần sau
+        if (NeedsBehind) SetBehind(Backdrop.Capture(ScreenArea, _handle));
+        // Chỉ xử lý việc vẽ, chưa nhận phím hay chuột trong lúc này
+        Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+        Hide();
+        Cloak(false);
+        Opacity = 1;
+        ShowActivated = activate;
+        // Không tính là vừa bị ẩn, để bấm icon khay ngay sau đó vẫn mở
+        _hiddenAt = 0;
     }
 
     /// <summary>Luôn dùng màn hình chính, dù con trỏ hay cửa sổ đang dùng nằm ở màn hình khác.</summary>
@@ -193,7 +233,9 @@ public partial class LauncherWindow : Window
         // Chụp song song trong lúc cửa sổ còn vô hình, để mở không chậm đi và không chụp phải chính launcher
         System.Drawing.Rectangle behind = ScreenArea;
         Task<BitmapSource?>? capture = NeedsBehind ? Task.Run(() => Backdrop.Capture(behind, IntPtr.Zero)) : null;
-        // Đặt vị trí khi còn vô hình để không thấy cửa sổ nhảy chỗ
+        // Đặt vị trí khi còn vô hình để không thấy cửa sổ nhảy chỗ. Che ở mức Windows chứ không chỉ Opacity:
+        // lúc vừa hiện, Windows còn vẽ lại hình của lần trước, và cửa sổ phải đi qua góc trên bên trái trước khi về đúng chỗ
+        Cloak(true);
         Opacity = 0;
         Show();
         // Sang màn hình chính trước để Windows áp dụng đúng tỷ lệ phóng to, rồi mới đo kích thước
@@ -206,6 +248,16 @@ public partial class LauncherWindow : Window
         SetBehind(capture?.Result);
         if (_state.Settings.Animations) PlayOpen(SlideDistance, 0);
         Opacity = 1;
+        // Chỉ cho thấy sau khi đã vẽ xong khung đầu ở đúng chỗ
+        Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+        _ = NativeMethods.DwmFlush();
+        Cloak(false);
+    }
+
+    private void Cloak(bool hidden)
+    {
+        int value = hidden ? 1 : 0;
+        _ = NativeMethods.DwmSetWindowAttribute(new WindowInteropHelper(this).EnsureHandle(), NativeMethods.DWMWA_CLOAK, ref value, sizeof(int));
     }
 
     /// <summary>Chụp lại khi launcher đang hiện.</summary>
@@ -307,8 +359,8 @@ public partial class LauncherWindow : Window
 
     private void PlayOpen(double? fromY, double? fromOpacity)
     {
-        Motion.Play(_slide, TranslateTransform.YProperty, fromY, 0, 250);
-        Motion.Play(Root, OpacityProperty, fromOpacity, 1, 167, linear: true);
+        Motion.Play(_slide, TranslateTransform.YProperty, fromY, 0, SlideTime);
+        Motion.Play(Root, OpacityProperty, fromOpacity, 1, FadeTime, linear: true);
     }
 
     private const uint MoveOnly = NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE;
@@ -382,8 +434,84 @@ public partial class LauncherWindow : Window
         else if (IsOpen && BackdropImage.Source is null) ShowBackdrop();
         if (!_state.Settings.Acrylic && IsOpen && _behind is null && NeedsBehind) ShowBackdrop();
         PaintNews();
+        PaintDuplicates();
         DrawGuide();
     }
+
+    #region Tool riêng đã có trong nhóm mặc định
+
+    /// <summary>Đã bấm Đóng: không nhắc nữa cho đến lần mở launcher sau.</summary>
+    private bool _duplicateLater;
+    private string? _duplicateNote;
+    private readonly DispatcherTimer _duplicateTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+
+    private void PaintDuplicates()
+    {
+        bool here = _selectedTabId == LauncherView.FavoritesTabId && !IsSearching;
+        int count = here && !_duplicateLater ? _state.DuplicatePins().Count : 0;
+        DuplicateBar.Visibility = here && (_duplicateNote is not null || count > 0) ? Visibility.Visible : Visibility.Collapsed;
+        DuplicateButton.Visibility = _duplicateNote is null ? Visibility.Visible : Visibility.Collapsed;
+        DuplicateLine.Inlines.Clear();
+        if (_duplicateNote is not null) DuplicateLine.Inlines.Add(new Run(_duplicateNote) { FontWeight = FontWeights.SemiBold });
+        else
+        {
+            DuplicateLine.Inlines.Add(new Run($"{count} tool riêng đã có ở Mặc định.") { FontWeight = FontWeights.SemiBold });
+            DuplicateLine.Inlines.Add(new Run(" Bỏ ghim để khỏi hiện hai lần."));
+        }
+    }
+
+    /// <summary>Hộp liệt kê tool bị trùng, với hai nút Đóng và Bỏ ghim.</summary>
+    public static ConfirmDialog CreateDuplicateDialog(LauncherState state)
+    {
+        IEnumerable<string> lines = state.DuplicatePins().Select(p =>
+        {
+            string line = $"•  {p.Own.Name}  →  Mặc định: {p.Default.Name}\n     {p.Reason}";
+            if (state.Settings.ToolKeys.TryGetValue(p.Own.Id, out Hotkey? key))
+                line += state.Settings.ToolKeys.ContainsKey(p.Default.Id) ? $"\n     Phím {key} của tool riêng sẽ bỏ" : $"\n     Phím {key} được chuyển sang tool Mặc định";
+            return line;
+        });
+        // Bỏ ghim không hoàn lại được nên Enter không kích hoạt ngay
+        var dialog = new ConfirmDialog("Tool đã có ở Mặc định", "Các tool riêng dưới đây đã có trong Mặc định. File trên máy không bị xóa.\n\n"
+            + string.Join("\n\n", lines), "Bỏ ghim", danger: true);
+        dialog.CloseLabel = "Đóng";
+        return dialog;
+    }
+
+    private void OnDuplicateClick(object sender, RoutedEventArgs e)
+    {
+        _dialogOpen = true;
+        bool unpin;
+        try
+        {
+            ConfirmDialog dialog = CreateDuplicateDialog(_state);
+            dialog.Owner = this;
+            dialog.Topmost = Topmost;
+            dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            unpin = dialog.ShowDialog() == true;
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+        if (unpin) RemoveDuplicates();
+        else
+        {
+            _duplicateLater = true;
+            PaintDuplicates();
+        }
+    }
+
+    public void RemoveDuplicates()
+    {
+        _duplicateTimer.Stop();
+        (int count, bool saved) = _state.UnpinDuplicates();
+        _duplicateNote = $"Đã bỏ ghim {count} tool.";
+        PaintDuplicates();
+        _duplicateTimer.Start();
+        if (!saved) ShowError("Không lưu được", "Thay đổi chỉ có hiệu lực đến khi thoát launcher.");
+    }
+
+    #endregion
 
     #region Dải cập nhật
 
@@ -682,27 +810,41 @@ public partial class LauncherWindow : Window
         if (!_state.Settings.Animations) return;
         var tile = (Button)sender;
         // Mỗi bên chỉ nở tối đa 4 px, bằng lề của ô, để ô rộng không bị cắt ở mép
-        Zoom(tile, Math.Min(1.04, 1 + 8 / tile.ActualWidth), create: true);
+        Hover(tile, Math.Min(1.04, 1 + 8 / tile.ActualWidth), lifted: true);
     }
 
-    private void OnTileLeave(object sender, MouseEventArgs e) => Zoom((Button)sender, 1, create: false);
+    private void OnTileLeave(object sender, MouseEventArgs e) => Hover((Button)sender, 1, lifted: false);
 
-    /// <summary>Nền ô và icon nở ra; chữ đứng yên để luôn nét.</summary>
-    private static void Zoom(Button tile, double scale, bool create)
+    /// <summary>Icon nhấc lên chừng này khi rê chuột.</summary>
+    private const double IconLift = 2;
+
+    /// <summary>Nền ô nở ra, icon nhấc lên và đậm bóng. Chữ và icon không bị phóng: thứ có bóng mà bị phóng
+    /// thì WPF kéo giãn nó như một ảnh, nét mờ đi.</summary>
+    private static void Hover(Button tile, double scale, bool lifted)
     {
-        FrameworkElement?[] parts = [tile.Template?.FindName("Grow", tile) as FrameworkElement, (tile.DataContext as ToolItemView)?.Icon];
-        foreach (FrameworkElement? part in parts)
+        if (tile.Template?.FindName("Grow", tile) is FrameworkElement background)
         {
-            if (part is null) continue;
-            if (part.RenderTransform is not ScaleTransform transform)
+            if (background.RenderTransform is not ScaleTransform grow && lifted)
             {
-                if (!create) continue;
-                part.RenderTransformOrigin = new Point(0.5, 0.5);
-                part.RenderTransform = transform = new ScaleTransform();
+                background.RenderTransformOrigin = new Point(0.5, 0.5);
+                background.RenderTransform = new ScaleTransform();
             }
-            Motion.Play(transform, ScaleTransform.ScaleXProperty, null, scale, 120);
-            Motion.Play(transform, ScaleTransform.ScaleYProperty, null, scale, 120);
+            if (background.RenderTransform is ScaleTransform transform)
+            {
+                Motion.Play(transform, ScaleTransform.ScaleXProperty, null, scale, 120);
+                Motion.Play(transform, ScaleTransform.ScaleYProperty, null, scale, 120);
+            }
         }
+        if ((tile.DataContext as ToolItemView)?.Icon is not { } icon) return;
+        if (icon.RenderTransform is not TranslateTransform slide)
+        {
+            if (!lifted) return;
+            icon.RenderTransform = slide = new TranslateTransform();
+        }
+        // Dịch trọn điểm ảnh, kể cả khi Windows phóng 125 % hay 150 %, để nét không bị chia đôi
+        double dpi = VisualTreeHelper.GetDpi(tile).DpiScaleY;
+        Motion.Play(slide, TranslateTransform.YProperty, null, lifted ? -Math.Round(IconLift * dpi) / dpi : 0, 120);
+        ToolIcon.Lift(icon, lifted);
     }
 
     /// <summary>Phần nền nở ra khi rê chuột, để kiểm thử.</summary>

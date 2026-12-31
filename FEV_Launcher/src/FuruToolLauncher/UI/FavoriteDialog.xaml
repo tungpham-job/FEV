@@ -17,9 +17,14 @@
             <TextBox x:Name="FileBox" IsReadOnly="True" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="File hoặc thư mục" />
         </DockPanel>
         <TextBlock x:Name="FileHint" Style="{StaticResource Hint}" />
+        <TextBlock x:Name="FileCheck" Style="{StaticResource Error}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="FileLinkLine" Margin="0,3,0,0" Visibility="Collapsed">
+            <Hyperlink x:Name="FileLink" Click="OnFileLink" Foreground="{DynamicResource AccentInk}"><Run x:Name="FileLinkText" /></Hyperlink>
+        </TextBlock>
 
         <Label Content="Tên hiển thị" Target="{Binding ElementName=NameBox}" Style="{StaticResource Field}" />
-        <TextBox x:Name="NameBox" MaxLength="60" />
+        <TextBox x:Name="NameBox" MaxLength="60" TextChanged="OnNameChanged" />
+        <TextBlock x:Name="NameCheck" Style="{StaticResource Error}" AutomationProperties.LiveSetting="Polite" />
         <Label Content="Nhóm" Target="{Binding ElementName=GroupBox}" Style="{StaticResource Field}" />
         <ComboBox x:Name="GroupBox" DisplayMemberPath="Name" SelectedValuePath="Id" />
 
@@ -40,7 +45,7 @@
         <TextBlock x:Name="ErrorText" Style="{StaticResource Error}" Margin="0,12,0,0" AutomationProperties.LiveSetting="Assertive" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
             <Button Content="Hủy" IsCancel="True" MinWidth="80" />
-            <Button Content="Lưu" IsDefault="True" MinWidth="80" Style="{StaticResource Primary}" Margin="8,0,0,0" Click="OnSave" />
+            <Button x:Name="SaveButton" Content="Lưu" IsDefault="True" MinWidth="80" Style="{StaticResource Primary}" Margin="8,0,0,0" Click="OnSave" />
         </StackPanel>
     </StackPanel>
 </Window>

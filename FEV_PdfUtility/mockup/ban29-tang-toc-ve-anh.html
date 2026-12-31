@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mockup 29 · Tốc độ PDFium và bộ vẽ Windows</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:16px;background:#eef0f4;color:#1f2933;font:13px/1.55 "Segoe UI",sans-serif;max-width:1032px}
+  h2{font-size:15px;margin:18px 0 8px}
+  button{font:inherit;cursor:pointer;border:1px solid #c8cfd9;background:#fff;border-radius:6px;padding:5px 11px}
+  button.on{background:#1f4e8c;border-color:#1f4e8c;color:#fff}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
+  .card,table{background:#fff;border:1px solid #dde1e8;border-radius:8px}
+  .card{padding:10px 14px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .win{background:#4a4e54;border-radius:8px;overflow:hidden}
+  .head{padding:7px 12px;color:#fff;font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;padding:4px 12px 12px}
+  .tile{text-align:center;color:#d5d8dd;font-size:11px}
+  .sheet{height:38px;background:#f2f3f7;border:1px solid #2f3136}
+  .sheet.done{background:repeating-linear-gradient(#fff 0 5px,#7b8aa5 5px 6px)}
+  .foot{display:flex;justify-content:space-between;background:#303236;color:#fff;padding:7px 12px}
+  table{width:100%;border-collapse:separate;border-spacing:0;overflow:hidden}
+  th,td{padding:6px 10px;text-align:left;vertical-align:middle;border-bottom:1px solid #e6e9ef}
+  th{background:#f5f7fa}
+  tr.group td{background:#eef3fa;font-weight:600}
+  td.go{width:44px;text-align:center}
+  td.bars{width:340px}
+  .b{display:flex;align-items:center;gap:8px;height:17px}
+  .b span{width:200px;height:8px;background:#eceff4;border-radius:4px;overflow:hidden}
+  .b i{display:block;height:100%;width:0}
+  .w i{background:#9aa3b2}.p i{background:#1f6fd0}
+  .b em{font-style:normal;white-space:nowrap}
+  td.x{white-space:nowrap;text-align:right;font-weight:600}
+  .key{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 12px}
+</style>
+</head>
+<body>
+<div class="card">
+  Đo ngày 31/12/2026 bằng đúng phần code của bản <b>0.28.0</b>, máy 12 luồng. Mỗi bộ vẽ chạy 2 lần riêng, lấy trung bình.<br>
+  File chính: <b>TOP-ECO-3_カタログデータ.pdf</b> (7,7 MB, 22 trang A3). File phụ: <b>F-DIS 印刷方式の見直し.pdf</b> (11 trang).
+</div>
+
+<h2>1 · Lưới: 22 ảnh trang catalog</h2>
+<div class="row"><button id="again">↻ Chạy lại</button> Tốc độ xem: <button class="spd on" data-s="1">thật</button><button class="spd" data-s="10">nhanh ×10</button></div>
+<div class="two">
+  <div class="win"><div class="head">Bộ vẽ Windows</div><div class="grid"></div><div class="foot"><span></span><span></span></div></div>
+  <div class="win"><div class="head">PDFium</div><div class="grid"></div><div class="foot"><span></span><span></span></div></div>
+</div>
+
+<h2>2 · Các tình huống đã đo</h2>
+<div class="row">
+  <button id="all">▶ Chạy tất cả</button>
+  <span><i class="key" style="background:#9aa3b2"></i>Bộ vẽ Windows <i class="key" style="background:#1f6fd0"></i>PDFium · Bấm ▶ để chờ đúng bằng thời gian thật</span>
+</div>
+<table id="cases">
+  <tr><th></th><th>Tình huống</th><th>Thời gian chờ</th><th style="text-align:right">Nhanh hơn</th></tr>
+</table>
+
+<h2>3 · Đọc kết quả</h2>
+<div class="card">
+  <ul style="margin:0;padding-left:18px">
+    <li>Lợi nhiều nhất: <b>lưu file có vùng che lấy nền</b> (48 giây còn 0,7 giây) và <b>Lưới</b> (99 giây còn 6 giây).</li>
+    <li>Không nhanh hơn: <b>dựng trang để chụp</b>, <b>ghi PDF</b>, <b>ghi PNG</b>. Các việc này không dùng bộ vẽ.</li>
+    <li>Bộ nhớ cao nhất trong cả lượt đo: Windows khoảng <b>870 MB</b>, PDFium khoảng <b>560 MB</b>.</li>
+    <li>Con số Lưới 55 giây tôi báo trước đây đo bằng chương trình thử riêng. Đo qua code của tool thì là <b>99 giây</b>; chưa rõ vì sao chênh.</li>
+    <li>Bảng này chỉ đo <b>tốc độ</b>. Màu trên tài liệu in (CMYK) của hai bộ vẽ khác nhau.</li>
+    <li>Chưa đo: máy yếu hơn, file hàng trăm trang, thao tác chuột thật.</li>
+  </ul>
+</div>
+
+<script>
+// ms: [Windows, PDFium]
+var groups=[
+ ['Mở và xem',[
+  ['Lưới catalog: ảnh đầu tiên hiện','tính từ lúc mở file',4190,1680],
+  ['Lưới catalog: đủ 22 ảnh','tính từ lúc mở file',98740,5560],
+  ['Lưới F-DIS: đủ 11 ảnh','file nhẹ, ít hình',5730,1490],
+  ['Mở trang 15 trong Che / Header-Footer','ảnh rộng 1600 điểm',1850,120],
+  ['Xem trang 3 ở cỡ lớn','ảnh rộng 1800 điểm',2265,70]]],
+ ['Phóng to',[
+  ['Trang 15: vùng rộng ở 800%','200 × 130 point',1590,60],
+  ['Trang 15: chi tiết ở 3200%','23 × 12 point',1530,33]]],
+ ['Chụp vùng (trang 15)',[
+  ['Mở cửa sổ: dựng trang như khi lưu','không dùng bộ vẽ',489,541],
+  ['Xem thật: lần đầu sau khi chọn vùng','1600%, sau khi trang đã hiện',1929,124],
+  ['Xem thật: bấm sang chỗ khác','ngoài phần đã vẽ sẵn',1905,110],
+  ['Copy cả trang ở 100%','1191 × 842 điểm',1665,105],
+  ['Copy cả trang ở 200%','2381 × 1684 điểm',1839,128],
+  ['Copy cả trang ở 400%','4762 × 3368 điểm',4039,310],
+  ['Save 400%: phần ghi file PNG thêm sau khi vẽ','không dùng bộ vẽ',509,532]]],
+ ['Lưu file',[
+  ['Che 22 trang “Tô theo nền”: vẽ nền','bước trước khi ghi',48257,672],
+  ['Che 22 trang: ghi file PDF','không dùng bộ vẽ',599,546]]]
+];
+var speed=1,timer;
+function sec(ms){var s=ms/1000;return s.toFixed(s<1?2:1).replace('.',',')+' giây'}
+var table=document.getElementById('cases').tBodies[0],rows=[];
+groups.forEach(function(g){
+  table.insertAdjacentHTML('beforeend','<tr class="group"><td></td><td colspan="3">'+g[0]+'</td></tr>');
+  g[1].forEach(function(c){
+    var k=c[2]/c[3],max=Math.max(c[2],c[3]);
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td class="go"><button title="Chạy">▶</button></td><td>'+c[0]+'<br><small style="color:#6b7380">'+c[1]+'</small></td><td class="bars">'+
+      ['w','p'].map(function(n,i){return '<div class="b '+n+'"><span><i></i></span><em>'+sec(c[2+i])+'</em></div>'}).join('')+
+      '</td><td class="x">'+(k<1.3&&k>0.77?'như nhau':'×'+(k<10?k.toFixed(1).replace('.',','):Math.round(k)))+'</td>';
+    table.appendChild(tr);
+    function set(animate){
+      [].forEach.call(tr.querySelectorAll('i'),function(bar,i){
+        var width=Math.max(1,100*c[2+i]/max)+'%';
+        if(animate){bar.style.transition='none';bar.style.width='0';bar.offsetWidth;bar.style.transition='width '+c[2+i]/speed+'ms linear'}
+        bar.style.width=width;
+      });
+    }
+    set(false);tr.querySelector('button').onclick=function(){set(true)};rows.push(set);
+  });
+});
+document.getElementById('all').onclick=function(){rows.forEach(function(s){s(true)})};
+
+// Phân bố thời gian từng trang lấy từ lượt đo vẽ lần lượt; co giãn để ảnh đầu và ảnh cuối đúng số đã đo
+var weight=[
+ [3648,4428,4267,4230,5517,1564,1507,1473,6441,6798,5749,1592,6892,7119,3128,2922,4206,8323,6891,4382,4358,4462],
+ [278,73,31,41,51,43,43,57,140,110,98,63,57,53,52,27,22,331,56,59,65,190]];
+var ends=[[4190,98740],[1680,5560]];
+var times=weight.map(function(list,n){
+  var sum=0,cum=list.map(function(t){return sum+=t});
+  return cum.map(function(t){return ends[n][0]+(t-cum[0])*(ends[n][1]-ends[n][0])/(sum-cum[0])});
+});
+var wins=document.querySelectorAll('.win');
+[].forEach.call(wins,function(w){for(var i=1;i<=22;i++)w.querySelector('.grid').insertAdjacentHTML('beforeend','<div class="tile"><div class="sheet"></div>'+i+'</div>')});
+function show(t){
+  [].forEach.call(wins,function(w,n){
+    var done=0;[].forEach.call(w.querySelectorAll('.sheet'),function(e,i){var d=t>=times[n][i];if(d)done++;e.classList.toggle('done',d)});
+    var f=w.querySelectorAll('.foot span');
+    f[0].textContent=done===22?'Xong 22/22':'Đang vẽ ảnh '+done+'/22';
+    f[1].textContent=sec(Math.min(t,ends[n][1]));
+  });
+}
+function run(){
+  clearInterval(timer);var start=Date.now();show(0);
+  timer=setInterval(function(){var t=(Date.now()-start)*speed;show(t);if(t>=ends[0][1])clearInterval(timer)},100);
+}
+[].forEach.call(document.querySelectorAll('.spd'),function(b){b.onclick=function(){speed=+b.dataset.s;[].forEach.call(document.querySelectorAll('.spd'),function(x){x.classList.toggle('on',x===b)});run()}});
+document.getElementById('again').onclick=run;
+run();
+</script>
+</body>
+</html>

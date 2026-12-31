@@ -546,7 +546,11 @@ internal static class AdminTests
         Wait(async () => saved = await dialog.SaveAsync());
         Check("folder stays a folder when nothing changes", saved && state.Session.FindTool(shared.Id!) is { IsFolder: true, Path: @"E:\図面\共有" });
         dialog = new ToolDialog(state, state.Session.FindTool(shared.Id!));
-        Wait(() => dialog.SetFileAsync(exe));
+        // File chưa có trong danh mục; chọn lại file đã thêm thì bị chặn
+        string another = Path.Combine(root, "in5", "Notepad", "notepad.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(another)!);
+        File.Copy(Path.Combine(Environment.SystemDirectory, "notepad.exe"), another);
+        Wait(() => dialog.SetFileAsync(another));
         Wait(async () => saved = await dialog.SaveAsync());
         Check("folder can become a file", saved && state.Session.FindTool(shared.Id!) is { IsFolder: null, Managed: true } && state.Session.StagedFiles().Count == 2);
         dialog = new ToolDialog(state, state.Session.FindTool(shared.Id!));

@@ -37,7 +37,7 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Số điểm màn hình ứng với một đơn vị của cỡ ô (tỉ lệ hiển thị của Windows).</summary>
     public double PixelScale { get; set; } = 1;
 
-    private sealed record Snapshot(PageState[] Pages, HeaderFooter HeaderFooter, int Version);
+    private sealed record Snapshot(PageState[] Pages, HeaderFooter HeaderFooter, int Version, PageState[] Originals);
 
     private readonly Dictionary<int, PageItem> _items = [];
     private readonly Dictionary<(string, int, string), System.Windows.Media.Imaging.BitmapSource> _thumbs = [];
@@ -46,6 +46,8 @@ public sealed class MainViewModel : ObservableObject
     private (int First, int Last) _visible = (0, -1);
     /// <summary>Mọi file đã mở / chèn vào tài liệu này, kể cả file đã bị xoá hết trang: không được ghi đè lên chúng.</summary>
     private readonly HashSet<string> _sourceFiles = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Trang của các file PDF đúng như lúc mới chèn, theo thứ tự chèn. "Đặt lại" trả tài liệu về danh sách này.</summary>
+    private PageState[] _originals = [];
     private readonly Stack<Snapshot> _undo = new();
     private readonly Stack<Snapshot> _redo = new();
     private HeaderFooter _headerFooter = HeaderFooter.Default;
@@ -76,6 +78,10 @@ public sealed class MainViewModel : ObservableObject
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
     public bool IsDirty => _version != _savedVersion;
+    /// <summary>Có gì khác với lúc mới chèn file (trang, thứ tự, Header / Footer) để "Đặt lại".</summary>
+    public bool CanReset => _headerFooter.Enabled || _headerFooter.Shift is not null
+        // Che rồi bỏ che để lại danh sách rỗng, vẫn là trang gốc
+        || !Pages.Select(p => p.State.HasMasks ? p.State : p.State with { Masks = null }).SequenceEqual(_originals);
 
     /// <summary>File đang mở hoặc vừa lưu, dùng để gợi ý thư mục và tên khi lưu.</summary>
     public string? DocumentPath { get => _documentPath; private set { Set(ref _documentPath, value); Raise(nameof(Title)); } }
@@ -195,6 +201,7 @@ public sealed class MainViewModel : ObservableObject
             _undo.Clear();
             _redo.Clear();
             _headerFooter = HeaderFooter.Default;
+            _originals = added.Select(a => a.State).ToArray();
             _version = _savedVersion = ++_lastVersion;
             DocumentPath = added[0].State.SourcePath;
             Refresh();
@@ -205,6 +212,9 @@ public sealed class MainViewModel : ObservableObject
             Change(() =>
             {
                 for (var i = 0; i < added.Count; i++) Pages.Insert(index + i, added[i]);
+                // File đã xoá hết trang rồi chèn lại: chỉ giữ bản mới, không lấy lại hai lần
+                var files = added.Select(a => a.State.SourcePath!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                _originals = [.. _originals.Where(o => !files.Contains(o.SourcePath!)), .. added.Select(a => a.State)];
             });
             DocumentPath ??= added[0].State.SourcePath;
             Notify(Pages.Count == added.Count ? $"Đã mở {added.Count} trang"
@@ -259,11 +269,30 @@ public sealed class MainViewModel : ObservableObject
         StartThumbnails();
     }
 
+    /// <summary>Số ảnh thu nhỏ đã vẽ / cần vẽ quanh chỗ đang xem; bằng nhau là xong.</summary>
+    public (int Done, int Total) Drawing { get; private set; }
+
+    private void ReportDrawing()
+    {
+        int total = 0, waiting = 0;
+        foreach (var item in Nearest())
+        {
+            if (item.State.IsBlank) continue;
+            total++;
+            if (NeedsThumbnail(item)) waiting++;
+        }
+        var drawing = (total - waiting, total);
+        if (drawing == Drawing) return;
+        Drawing = drawing;
+        Raise(nameof(Drawing));
+    }
+
     private void StartThumbnails()
     {
         // Trang đã cuộn khỏi tầm nhìn hoặc đã thu nhỏ lại thì bỏ ảnh nét, không giữ bộ nhớ
         for (var i = 0; i < Pages.Count; i++)
             if (Pages[i].Sharp is not null && (i < _visible.First || i > _visible.Last || SharpWidth(Pages[i].State) == 0)) Pages[i].Sharp = null;
+        ReportDrawing();
         if (!_rendering) _ = RenderThumbnailsAsync();
     }
 
@@ -326,6 +355,7 @@ public sealed class MainViewModel : ObservableObject
                     if (image is null)
                     {
                         _failed.Add(key);
+                        ReportDrawing();
                         continue;
                     }
                     _thumbs[key] = image;
@@ -333,6 +363,7 @@ public sealed class MainViewModel : ObservableObject
                 }
                 item.ThumbnailKey = key.Item3;
                 item.Thumbnail = image;
+                ReportDrawing();
             }
         }
         finally
@@ -499,7 +530,7 @@ public sealed class MainViewModel : ObservableObject
 
     // ---------- hoàn tác ----------
 
-    private Snapshot Take() => new(Pages.Select(p => p.State).ToArray(), _headerFooter, _version);
+    private Snapshot Take() => new(Pages.Select(p => p.State).ToArray(), _headerFooter, _version, _originals);
 
     private void Change(Action action)
     {
@@ -526,15 +557,33 @@ public sealed class MainViewModel : ObservableObject
         Notify("Đã làm lại");
     }
 
-    private void Restore(Snapshot snapshot)
+    /// <summary>Bỏ mọi thay đổi: đủ trang của các file như lúc mới chèn, không trang trắng, không Header / Footer. Hoàn tác được.</summary>
+    public void Reset()
+    {
+        if (!CanReset) return;
+        Change(() =>
+        {
+            Show(_originals);
+            _headerFooter = HeaderFooter.Default;
+        });
+        Notify("Đã đặt lại tài liệu — bấm Hoàn tác để lấy lại");
+    }
+
+    private void Show(PageState[] states)
     {
         Pages.Clear();
-        foreach (var state in snapshot.Pages)
+        foreach (var state in states)
         {
             var item = _items[state.Id];
             item.State = state;
             Pages.Add(item);
         }
+    }
+
+    private void Restore(Snapshot snapshot)
+    {
+        Show(snapshot.Pages);
+        _originals = snapshot.Originals;
         _headerFooter = snapshot.HeaderFooter;
         _version = snapshot.Version;
         Refresh();
@@ -570,6 +619,7 @@ public sealed class MainViewModel : ObservableObject
         Raise(nameof(HeaderFooter));
         Raise(nameof(CanUndo));
         Raise(nameof(CanRedo));
+        Raise(nameof(CanReset));
         Raise(nameof(IsDirty));
         Raise(nameof(Title));
         Raise(nameof(StatusText));

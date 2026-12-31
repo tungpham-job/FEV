@@ -372,6 +372,41 @@ public sealed class AdminSession
         }
     }
 
+    /// <summary>Lý do không dùng được tên này; null nếu chưa tool nào khác đặt.</summary>
+    public string? FindSameName(string? id, string name) =>
+        Tools.FirstOrDefault(t => t.Id != id && Duplicates.SameName(t.Name, name)) is { } other ? $"Đã có tool tên này ở {PlaceOf(other)}." : null;
+
+    /// <summary>Lý do không lưu được vì file hoặc thư mục đã có trong danh mục; null nếu chưa có.</summary>
+    /// <param name="import">File vừa chọn; null khi giữ nguyên file hoặc là thư mục.</param>
+    public string? FindSameFile(ToolDoc tool, ToolImport? import)
+    {
+        bool isFolder = import is null && tool.IsFolder == true;
+        string? path = import?.ToolPath ?? tool.Path;
+        if (string.IsNullOrEmpty(path)) return null;
+        // File chép từ ngoài vào được đặt thư mục mới, nên so nội dung. Chép cả thư mục thì file chính giống nhau chưa chắc là một tool
+        string? picked = import is { CopyFrom: not null, Files.Count: 1 } ? Path.Combine(import.CopyFrom, import.Files[0]) : null;
+        ToolDoc? other = Tools.FirstOrDefault(t => t.Id != tool.Id && (t.IsFolder == true) == isFolder && t.Path is not null
+            && (t.Path.Equals(path, StringComparison.OrdinalIgnoreCase) || picked is not null && SameContent(picked, t.Path)));
+        return other is null ? null : $"{(isFolder ? "Thư mục" : "File")} này đã có trong danh mục: \"{other.Name}\" ({PlaceOf(other)}).";
+    }
+
+    private bool SameContent(string picked, string relative)
+    {
+        if (!Duplicates.SameFileName(picked, relative)) return false;
+        string? current = new[] { StagedFolder, AppFolder, SourceFolder }.Select(root => Path.Combine(root, relative)).FirstOrDefault(File.Exists);
+        try
+        {
+            return current is not null && new FileInfo(current).Length == new FileInfo(picked).Length && File.ReadAllBytes(current).AsSpan().SequenceEqual(File.ReadAllBytes(picked));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private string PlaceOf(ToolDoc tool) => tool.TabId == Catalog.FavoritesTabId ? "nhóm Mặc định"
+        : $"tab {Tabs.FirstOrDefault(t => t.Id == tool.TabId)?.Name}";
+
     /// <summary>Thêm hoặc sửa tool, chép file mới vào bản nháp. Có thể lâu, không gọi trên luồng giao diện.</summary>
     /// <param name="import">Null khi giữ nguyên file, hoặc khi tool là thư mục.</param>
     /// <param name="newIcon">Nội dung file icon mới; null khi giữ nguyên.</param>
@@ -383,6 +418,8 @@ public sealed class AdminSession
         tool.Name = tool.Name is null ? null : Catalog.CleanName(tool.Name);
         if (string.IsNullOrEmpty(tool.Name)) throw new UserException("Hãy nhập tên hiển thị.");
         if (tool.TabId != Catalog.FavoritesTabId && Tabs.All(t => t.Id != tool.TabId)) throw new UserException("Hãy chọn tab.");
+        if (FindSameName(tool.Id, tool.Name) is { } sameName) throw new UserException(sameName);
+        if (FindSameFile(tool, import) is { } sameFile) throw new UserException(sameFile);
 
         if (import is not null)
         {

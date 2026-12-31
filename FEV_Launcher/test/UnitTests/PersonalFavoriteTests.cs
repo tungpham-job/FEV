@@ -68,7 +68,9 @@ internal static partial class Program
         Check("folder survives restart, files have no flag", UserSettings.Load(path).Favorites.Find(dir.Id) is { IsFolder: true } && File.ReadAllText(path).Split("isFolder").Length == 2
             && state.FindFavorite(dir) is { IsFolder: true });
         dialog = new FavoriteDialog(state, dir, second.Id);
-        dialog.SetFile(exe);
+        // File chưa tool nào dùng, và đổi tên để không trùng
+        dialog.SetFile(Path.Combine(Environment.SystemDirectory, "notepad.exe"));
+        Part<TextBox>(dialog, "NameBox").Text = "Sổ tay";
         Check("folder can become a file with the icon of the file", dialog.Save() && fav.Find(dir.Id) is { IsFolder: false, Icon: not null });
         settings.Save();
         dialog = new FavoriteDialog(state, fav.Find(dir.Id), second.Id);

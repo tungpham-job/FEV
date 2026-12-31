@@ -8,7 +8,7 @@ namespace FuruToolLauncher.UI;
 /// <summary>Phần giao diện do Windows vẽ: thanh tiêu đề và menu ở khay hệ thống.</summary>
 public static class WindowLook
 {
-    /// <summary>Cho cửa sổ theo chế độ sáng tối của Windows, kể cả thanh tiêu đề. Windows 10 không đổi được màu riêng của thanh tiêu đề, chỉ đổi sáng tối.</summary>
+    /// <summary>Cho cửa sổ theo màu nền của launcher, kể cả thanh tiêu đề. Windows 10 không đổi được màu riêng của thanh tiêu đề, chỉ đổi sáng tối.</summary>
     public static void Apply(Window window)
     {
         Theme.Attach(window, () => PaintCaption(window));

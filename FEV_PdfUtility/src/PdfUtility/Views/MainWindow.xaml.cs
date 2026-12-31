@@ -16,6 +16,8 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _model;
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(4) };
+    // Vẽ lâu hơn 1 giây mới hiện tiến độ, để file nhẹ không bị nhấp nháy
+    private readonly DispatcherTimer _drawingDelay = new() { Interval = TimeSpan.FromSeconds(1) };
     private int _previewRequest;
     private bool _closingConfirmed;
     private int _previewWidth;
@@ -42,6 +44,15 @@ public partial class MainWindow : Window
         {
             _toastTimer.Stop();
             Toast.Visibility = Visibility.Collapsed;
+        };
+        _drawingDelay.Tick += (_, _) =>
+        {
+            _drawingDelay.Stop();
+            Drawing.Visibility = Visibility.Visible;
+        };
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.Drawing)) ShowDrawing();
         };
         PreviewKeyDown += OnWindowKey;
         Drop += OnWindowDrop;
@@ -363,6 +374,21 @@ public partial class MainWindow : Window
         _toastTimer.Start();
     }
 
+    private void ShowDrawing()
+    {
+        var (done, total) = _model.Drawing;
+        if (done >= total)
+        {
+            _drawingDelay.Stop();
+            Drawing.Visibility = Visibility.Collapsed;
+            return;
+        }
+        DrawingText.Text = $"Đang vẽ ảnh {done}/{total}";
+        DrawingBar.Maximum = total;
+        DrawingBar.Value = done;
+        if (Drawing.Visibility != Visibility.Visible && !_drawingDelay.IsEnabled) _drawingDelay.Start();
+    }
+
     // ---------- hướng dẫn ----------
 
     /// <summary>File hướng dẫn đặt cùng chỗ với bản cài trên máy người dùng.</summary>
@@ -602,6 +628,18 @@ public partial class MainWindow : Window
         UpdateState();
     }
 
+    /// <summary>Hỏi trước khi đặt lại; bài thử thay bằng câu trả lời sẵn.</summary>
+    internal Func<bool> ConfirmReset { get; set; } = () => MessageWindow.Ask(
+        "Đặt lại tài liệu?\nMọi thay đổi (xoay, vùng in, khổ giấy, che, Header / Footer, thứ tự, trang đã xoá, trang trắng đã chèn) sẽ bị bỏ.\nBấm Hoàn tác để lấy lại.",
+        MessageKind.Warning, "Huỷ", "Đặt lại") == 1;
+
+    private void OnReset(object sender, RoutedEventArgs e)
+    {
+        if (!_model.CanReset || !ConfirmReset()) return;
+        _model.Reset();
+        AfterHistory();
+    }
+
     private void OnRemove(object sender, RoutedEventArgs e) => Remove();
 
     /// <summary>Hỏi trước khi xoá trang (nhận số trang sẽ xoá); bài thử thay bằng câu trả lời sẵn.</summary>
@@ -714,7 +752,7 @@ public partial class MainWindow : Window
         if (Selected.Count == 0) return;
         var page = _model.Current is { } current && Selected.Contains(current) ? current : Selected[0];
         var image = page.State.IsBlank ? null : await _model.Render.SourceAsync(page.State, 1800);
-        var dialog = new RegionWindow(page, image ?? page.Thumbnail, Selected, _model.Pages) { Owner = this };
+        var dialog = new RegionWindow(page, image ?? page.Thumbnail, Selected, _model.Pages, _model.Render) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Targets.Count == 0) return;
         _model.SetCrop(dialog.Targets, dialog.CropOf);
         ShowToast(dialog.Result is null
@@ -731,6 +769,34 @@ public partial class MainWindow : Window
         if (!result.Enabled && !_model.HeaderFooter.Enabled) return;
         _model.SetHeaderFooter(result);
         ShowToast(result.Enabled ? "Đã áp dụng Header / Footer cho cả tài liệu" : "Đã bỏ Header / Footer");
+    }
+
+    private async void OnSnapshot(object sender, RoutedEventArgs e)
+    {
+        if (await SnapshotAsync() is { } dialog) dialog.ShowDialog();
+    }
+
+    /// <summary>Cửa sổ Chụp vùng cho trang đang chọn; null khi chưa chọn trang hoặc không dựng được trang.</summary>
+    internal async Task<SnapshotWindow?> SnapshotAsync()
+    {
+        if (Selected.Count == 0) return null;
+        var page = _model.Current is { } current && Selected.Contains(current) ? current : Selected[0];
+        var size = PageLayout.Of(page.State).Final;
+        var (name, number) = (page.FileName, page.Number);
+        byte[] pdf;
+        Mouse.OverrideCursor = Cursors.Wait;
+        try
+        {
+            pdf = await PageCapture.BuildAsync(_model.Source, _model.ExportPages([page])[0]);
+        }
+        catch (Exception ex)
+        {
+            Mouse.OverrideCursor = null;
+            MessageWindow.Show($"Không chụp được trang {number}.\n\n{ex.Message}", MessageKind.Error);
+            return null;
+        }
+        Mouse.OverrideCursor = null;
+        return new SnapshotWindow(pdf, size, name, number, _model.IsSource) { Owner = this };
     }
 
     private void OnMask(object sender, RoutedEventArgs e)

@@ -57,7 +57,6 @@ public partial class App : Application
             args.Handled = true;
         };
 
-        Theme.FollowWindows();
         UserSettings settings = UserSettings.Load(GetPathArgument(args, "--user-file") ?? UserSettings.DefaultPath);
 
         _state = new LauncherState(settings,
@@ -65,10 +64,14 @@ public partial class App : Application
             GetPathArgument(args, "--source-folder") ?? settings.SourceFolder,
             dataFolder) { ExePath = exePath };
         ToolIcon.IconArrived += _state.NotifyChanged;
+        // Trước khi tạo các cửa sổ, để chúng có ngay màu theo nền launcher
+        Theme.Follow(_state);
         _window = new LauncherWindow(_state);
         _hotkey = new HotkeyService();
         _tray = new TrayIcon(_window, _state, () => ShowSettings(), Shutdown);
-        _window.SettingsRequested += () => ShowSettings();
+        _window.SettingsRequested += () => ShowSettings().OpenFromLauncher();
+        // Đợi khởi động xong rồi mới dựng sẵn, để icon khay và phím tắt có trước
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, _window.Warm);
         _window.EditRequested += id => ShowSettings().EditTool(id);
         _window.DeleteRequested += id => ShowSettings().DeleteTool(id);
         _hotkey.Pressed += () =>

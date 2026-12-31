@@ -91,6 +91,13 @@ internal static partial class Program
         File.WriteAllText(file, "exit");
         foreach (string? tab in new[] { null, "dev" })
         {
+            // Mỗi lần một file khác tên, khác nội dung, vì thêm trùng bị chặn
+            if (tab is not null)
+            {
+                file = Path.Combine(root, "in", "整理2", "整理2.ps1");
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, "exit 0");
+            }
             var dialog = new ToolDialog(state, null, star);
             Pump(() => dialog.SetFileAsync(file));
             ComboBox box = Part<ComboBox>(dialog, "TabBox");

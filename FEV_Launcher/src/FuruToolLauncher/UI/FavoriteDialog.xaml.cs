@@ -75,7 +75,70 @@ public partial class FavoriteDialog : Window
         if (usesFile && !_isFolder && ToolIcon.HasIcon(_path!)) SetExeImage(_path!);
         (usesFile ? FileMode : ExeMode).IsChecked = true;
         UpdateIcon();
+        CheckDuplicates();
         (existing is null ? (UIElement)PickButton : NameBox).Focus();
+    }
+
+    /// <summary>Đường dẫn bấm được dưới ô file: mở tool riêng đã có, hoặc ghim tool công ty thay vì thêm mới.</summary>
+    private Action? _fileAction;
+
+    private void OnFileLink(object sender, RoutedEventArgs e) => _fileAction?.Invoke();
+
+    private void OnNameChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) => CheckDuplicates();
+
+    /// <summary>File hoặc tên đã có thì báo ngay dưới ô và không cho lưu. Chỉ cùng tên file với tool mặc định thì nhắc.</summary>
+    private void CheckDuplicates()
+    {
+        // Lúc InitializeComponent các ô chưa đủ; tool công ty thì tên và file bị khóa
+        if (SaveButton is null || _existing is { IsOwn: false }) return;
+        Favorites favorites = _state.Settings.Favorites;
+        string id = _existing?.Id ?? "";
+        IReadOnlyList<CatalogTool> company = _state.Catalog?.Tools ?? [];
+        IReadOnlyList<CatalogTool> defaults = _state.Catalog?.DefaultTools ?? [];
+        string error = "", warning = "", link = "";
+        _fileAction = null;
+
+        if (_path is not null && favorites.Items.FirstOrDefault(i => i.IsOwn && i.Id != id && Duplicates.SamePath(i.Path, _path)) is { } own)
+        {
+            error = $"File này đã có ở nhóm {favorites.GroupOf(own.Id)!.Name} với tên \"{own.Name}\".";
+            (link, _fileAction) = ($"Mở tool \"{own.Name}\" để sửa", () => EditInstead(own));
+        }
+        else if (_path is not null && company.FirstOrDefault(t => Duplicates.SamePath(t.FullPath, _path)) is { } tool)
+        {
+            if (defaults.Contains(tool)) error = $"File này đã có ở Mặc định với tên \"{tool.Name}\", không cần thêm.";
+            else
+            {
+                error = $"Đây là tool công ty \"{tool.Name}\" ở tab {_state.Catalog!.Tabs.FirstOrDefault(t => t.Id == tool.TabId)?.Name}.";
+                if (favorites.Find(tool.Id) is null) (link, _fileAction) = ("Ghim tool công ty vào ★ thay vì thêm mới", () => PinInstead(tool.Id));
+            }
+        }
+        else if (_path is not null && !_isFolder && defaults.FirstOrDefault(t => !t.IsFolder && Duplicates.SameFileName(t.FullPath, _path)) is { } similar)
+            warning = $"Mặc định đã có tool \"{similar.Name}\" dùng file cùng tên {Path.GetFileName(_path)}.";
+
+        string name = Catalog.CleanName(NameBox.Text), nameError = "";
+        if (name.Length > 0 && favorites.Items.FirstOrDefault(i => i.IsOwn && i.Id != id && Duplicates.SameName(i.Name, name)) is { } named)
+            nameError = $"Đã có tool tên này (nhóm {favorites.GroupOf(named.Id)!.Name}). Hãy đặt tên khác.";
+        else if (name.Length > 0 && company.FirstOrDefault(t => Duplicates.SameName(t.Name, name)) is { } companyNamed)
+            nameError = $"Đã có tool công ty tên này{(defaults.Contains(companyNamed) ? " (Mặc định)" : "")}. Hãy đặt tên khác.";
+
+        FileCheck.Text = error.Length > 0 ? error : warning;
+        FileCheck.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, error.Length > 0 ? "Bad" : "Warn");
+        NameCheck.Text = nameError;
+        FileLinkText.Text = link;
+        FileLinkLine.Visibility = link.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SaveButton.IsEnabled = error.Length == 0 && nameError.Length == 0;
+    }
+
+    private void EditInstead(FavoriteItem item)
+    {
+        var next = new FavoriteDialog(_state, item, _state.Settings.Favorites.GroupOf(item.Id)!.Id) { Owner = this };
+        if (next.ShowDialog() == true) DialogResult = true;
+    }
+
+    private void PinInstead(string id)
+    {
+        _state.Settings.Favorites.Put(new FavoriteItem(id), (string)GroupBox.SelectedValue);
+        DialogResult = true;
     }
 
     private void OnPickFile(object sender, RoutedEventArgs e)
@@ -100,6 +163,7 @@ public partial class FavoriteDialog : Window
             return;
         }
         SetPath(path, isFolder: false, Path.GetFileNameWithoutExtension(path));
+        CheckDuplicates();
     }
 
     private void OnPickFolder(object sender, RoutedEventArgs e)
@@ -115,6 +179,7 @@ public partial class FavoriteDialog : Window
         ErrorText.Text = "";
         if (Catalog.CheckFolder(folder) is { } path) SetPath(path, isFolder: true, Catalog.FolderName(path));
         else ErrorText.Text = "Không dùng được thư mục này.";
+        CheckDuplicates();
     }
 
     private void SetPath(string path, bool isFolder, string name)
@@ -192,6 +257,9 @@ public partial class FavoriteDialog : Window
         }
         if (_path is null) return Fail("Hãy chọn file hoặc thư mục.");
         if (string.IsNullOrWhiteSpace(NameBox.Text)) return Fail("Hãy nhập tên hiển thị.");
+        CheckDuplicates();
+        // Lý do đã hiện dưới ô tương ứng
+        if (!SaveButton.IsEnabled) return false;
 
         string source = FileMode.IsChecked == true ? "file" : "exe";
         string? icon = _existing?.IconSource == source ? _existing.Icon : null;

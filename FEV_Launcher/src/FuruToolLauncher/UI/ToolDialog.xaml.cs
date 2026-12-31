@@ -83,7 +83,28 @@ public partial class ToolDialog : Window
         }).IsChecked = true;
         _loading = false;
         UpdateIcon();
+        CheckDuplicates();
         (existing is null ? (UIElement)PickButton : NameBox).Focus();
+    }
+
+    private bool _planning;
+
+    private void OnNameChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (!_loading) CheckDuplicates();
+    }
+
+    /// <summary>Tên hoặc file đã có ở tool khác thì báo ngay dưới ô và không cho lưu.</summary>
+    private void CheckDuplicates()
+    {
+        string name = Catalog.CleanName(NameBox.Text);
+        NameCheck.Text = name.Length == 0 ? "" : _session.FindSameName(_existing?.Id, name) ?? "";
+        ToolDoc tool = _existing?.Clone() ?? new ToolDoc { Id = "" };
+        if (_folder is not null) (tool.Path, tool.IsFolder) = (_folder, true);
+        else if (_picked is not null) tool.IsFolder = null;
+        // Đang kiểm tra file vừa chọn thì chưa biết nó sẽ nằm ở đâu
+        FileCheck.Text = _picked is not null && _import is null ? "" : _session.FindSameFile(tool, _import) ?? "";
+        SaveButton.IsEnabled = !_planning && NameCheck.Text.Length == 0 && FileCheck.Text.Length == 0;
     }
 
     private void ShowCurrent(ToolDoc existing, CatalogTool? current)
@@ -161,7 +182,7 @@ public partial class ToolDialog : Window
         FileBox.ToolTip = path;
         ErrorText.Text = "";
         ScopeForm.Visibility = Visibility.Collapsed;
-        SaveButton.IsEnabled = true;
+        _planning = false;
         ImportText.Text = FolderNote(path);
         if (string.IsNullOrWhiteSpace(NameBox.Text)) NameBox.Text = Catalog.FolderName(path);
         if ((_existing is null && !_iconTouched) || ExeMode.IsChecked == true)
@@ -172,6 +193,7 @@ public partial class ToolDialog : Window
             _loading = false;
         }
         UpdateIcon();
+        CheckDuplicates();
     }
 
     private static string FolderNote(string folder) =>
@@ -212,7 +234,9 @@ public partial class ToolDialog : Window
         string file = _picked!;
         bool wholeFolder = FolderScope.IsChecked == true;
         _import = null;
+        _planning = true;
         SaveButton.IsEnabled = false;
+        FileCheck.Text = "";
         ErrorText.Text = "";
         ImportText.Text = "Đang kiểm tra file…";
         try
@@ -235,7 +259,11 @@ public partial class ToolDialog : Window
         }
         finally
         {
-            if (version == _planVersion) SaveButton.IsEnabled = true;
+            if (version == _planVersion)
+            {
+                _planning = false;
+                CheckDuplicates();
+            }
         }
     }
 

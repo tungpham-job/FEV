@@ -363,6 +363,7 @@ internal static partial class Program
         window.List.SelectOnly([model.Pages[4], model.Pages[5], model.Pages[6]]);
         Pump(0.3);
         Snap(window, "0_main.png");
+        UiCapture(window, model);
 
         Fev.PdfUtility.Views.MaskWindow Open(int page)
         {
@@ -388,6 +389,17 @@ internal static partial class Program
         var dialog = Open(4);
         Check(dialog.RegionCount == 0 && !dialog.ClearButton.IsEnabled && dialog.PageLabel.Text == "Trang 5 / 9", "lúc mới mở: " + dialog.PageLabel.Text);
         Snap(dialog, "1_empty.png");
+        // Phóng to để xem: trang lớn lên, có ảnh nét cho phần đang thấy, rồi về vừa trang
+        var fitted = dialog.Board.TranslatePoint(new Point(dialog.Board.Width, 0), dialog).X - dialog.Board.TranslatePoint(new Point(), dialog).X;
+        dialog.ZoomTo(5, new Point(200, 200));
+        Pump(1.5);
+        var zoomed = dialog.Board.TranslatePoint(new Point(dialog.Board.Width, 0), dialog).X - dialog.Board.TranslatePoint(new Point(), dialog).X;
+        Check(dialog.Zoom == 5 && dialog.FitButton.IsEnabled && zoomed > fitted * 4, $"phóng ở cửa sổ Che: {fitted:0} → {zoomed:0}");
+        Check(dialog.Preview.Detail is not null && dialog.Scroller.HorizontalOffset > 0, "phóng to chưa có ảnh nét / chưa cuộn được");
+        Snap(dialog, "1z_zoom.png");
+        dialog.ZoomTo(1, default);
+        Pump(0.5);
+        Check(!dialog.FitButton.IsEnabled && dialog.Preview.Detail is null && dialog.Scroller.ScrollableWidth < 1, "Vừa trang chưa về như cũ");
         dialog.PointerDown(NumberArea.TopLeft);
         dialog.PointerMove(NumberArea.BottomRight);
         dialog.PointerUp();
@@ -466,6 +478,37 @@ internal static partial class Program
 
         Click(Method(MaskMethod.Color));
         Snap(dialog, "4_color.png");
+
+        // Màu phẳng: ống hút, Tuỳ chọn (bảng chọn màu), Trắng
+        System.Windows.Controls.Button Named(string name) => Find<System.Windows.Controls.Button>(dialog.Cards).Single(b => System.Windows.Automation.AutomationProperties.GetName(b) == name);
+        string Painted() => dialog.Build().Values.First().Single().Color;
+        Check(Named("Hút màu") is not null && !dialog.PickerOpen, "thiếu nút hút màu");
+        Click(Named("Tuỳ chọn màu"));
+        Pump(0.4);
+        var picker = dialog.Picker!;
+        Check(dialog.PickerOpen && picker.Color == "#FFFFFF", "bảng chọn màu chưa mở");
+        picker.PickShade(1, 0);
+        Check(Painted() == "#FF0000" && dialog.PickerOpen, "góc trên phải phải là đỏ: " + Painted());
+        picker.PickHue(1.0 / 3);
+        Check(Painted() == "#0000FF", "thanh sắc màu 1/3 là xanh dương: " + Painted());
+        picker.Boxes[0].Text = "253";
+        picker.Boxes[1].Text = "207";
+        picker.Boxes[2].Text = "140";
+        Check(Painted() == "#FDCF8C", "gõ R G B: " + Painted());
+        Pump(0.3);
+        SnapElement(picker, "4_color_picker.png");
+        picker.ToggleHex();
+        Check(picker.Boxes[0].Text == "#FDCF8C", "ô HEX: " + picker.Boxes[0].Text);
+        picker.Boxes[0].Text = "#336699";
+        Check(Painted() == "#336699", "gõ HEX: " + Painted());
+        picker.ToggleHex();
+        Check(picker.Boxes[2].Text == "153", "về RGB: " + picker.Boxes[2].Text);
+        Settle(dialog);
+        Snap(dialog, "4_color_custom.png");
+        Click(Named("Tuỳ chọn màu"));
+        Check(!dialog.PickerOpen, "bấm Tuỳ chọn lần nữa phải đóng bảng");
+        Click(Find<System.Windows.Controls.Button>(dialog.Cards).Single(b => b.Content as string == "Trắng"));
+        Check(Painted() == "#FFFFFF", "nút Trắng: " + Painted());
 
         // Phạm vi: tất cả trang (trừ trang trắng), chỉ trang này, gõ số trang sai
         Click(Radio("Tất cả trang"));

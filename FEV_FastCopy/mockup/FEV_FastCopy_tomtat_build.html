@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FEV_FastCopy - tóm tắt kế hoạch build</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px 14px;background:#f5f6fa;color:#1a1f2b;font:14px/1.55 "Segoe UI",sans-serif}
+main{max-width:880px;margin:0 auto;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+h1{margin:0;font-size:22px}h2{margin:0 0 10px;font-size:15px}
+.sub{color:#5d6678}
+section{background:#fff;border:1px solid #e3e6ee;border-radius:12px;padding:14px 18px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;vertical-align:top;padding:6px 10px;border-bottom:1px solid #e3e6ee}
+th{color:#5d6678}
+pre{margin:0;background:#f5f6fa;border-radius:8px;padding:10px 12px;font:12.5px/1.5 Consolas,monospace;overflow-x:auto}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.flow b{background:#eaf0ff;border:1px solid #c9d8ff;border-radius:8px;padding:6px 12px;font-weight:600}
+.flow i{color:#2458e6;font-style:normal}
+ol,ul{margin:0;padding-left:20px}li{margin:3px 0}
+.warn{border-color:#f0b44c;background:#fffaf0}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>FEV_FastCopy: tóm tắt kế hoạch build</h1>
+  <div class="sub">C# + WPF · Giao diện theo mockup bản 3 · Đây là kế hoạch, chưa có code ứng dụng</div>
+</header>
+
+<section>
+  <h2>1. Tổng quan</h2>
+  <table>
+    <tr><th>Mục đích</th><td>Copy nhiều file/thư mục song song bằng robocopy, chủ yếu trên ổ mạng/NAS</td></tr>
+    <tr><th>Người dùng</th><td>Nhân viên người Việt, giao diện tiếng Việt</td></tr>
+    <tr><th>Nền tảng</th><td>Windows, .NET Framework 4.x (C# 5), không cần cài thêm thư viện</td></tr>
+    <tr><th>Kết quả</th><td>Một file <code>FEV_FastCopy.exe</code></td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>2. Giao diện đã chốt (bản 3, bấm thử được)</h2>
+  <p class="sub">Dữ liệu trong khung là giả lập, không copy file thật.</p>
+  <iframe title="Giao diện FEV_FastCopy" style="width:100%;height:780px;border:1px solid #e3e6ee;border-radius:10px" srcdoc="<!DOCTYPE html>
+<html lang=&quot;vi&quot;>
+<head>
+<meta charset=&quot;utf-8&quot;>
+<meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;>
+<title>FEV_FastCopy - mockup bản 3</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;padding:18px;font:13px/1.45 &quot;Segoe UI Variable&quot;,&quot;Segoe UI&quot;,sans-serif;color:var(--fg);background:var(--desk);
+  --desk:#dfe4ee;--bg:#f5f6fa;--card:#fff;--fg:#1a1f2b;--mut:#5d6678;--line:#e3e6ee;--acc:#2458e6;--acc2:#1b46bd;--soft:#eaf0ff;--rad:10px}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-3px}
+button,input{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:0 14px;border:1px solid var(--line);border-radius:var(--rad);background:var(--card);cursor:pointer;font-weight:600;transition:background .15s,border-color .15s}
+button:hover:not(:disabled){border-color:var(--acc);background:var(--soft)}
+button:disabled{opacity:.45;cursor:default}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;min-width:130px}
+button.pri:hover:not(:disabled){background:var(--acc2)}
+button.ghost{border-color:transparent;background:transparent}
+button.icon{min-height:28px;width:28px;padding:0;border-color:transparent;background:transparent;color:var(--mut)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=text],input[type=number]{min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:var(--rad);background:var(--card)}
+
+.demo{max-width:880px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;color:#1a1f2b}
+
+.win{max-width:760px;margin:0 auto;background:var(--bg);border-radius:14px;overflow:hidden;box-shadow:0 18px 50px #0004;border:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+.logo{width:30px;height:30px;border-radius:8px;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center}
+.bar b{font-size:14px}.bar small{display:block;color:var(--mut);font-size:11.5px}
+.sp{flex:1}
+.main{padding:14px 16px;display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:calc(var(--rad) + 2px);padding:12px 14px;min-width:0}
+.head{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.head h3{margin:0;font-size:13.5px}
+.chip{background:var(--soft);border-radius:99px;padding:1px 10px;font-size:12px;font-variant-numeric:tabular-nums}
+.list{height:190px;overflow:auto;border:1px solid var(--line);border-radius:var(--rad)}
+.list.over{border:2px dashed var(--acc);background:var(--soft)}
+.item{display:flex;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid var(--line)}
+.item>svg{width:20px;height:20px;color:var(--acc)}
+.item .t{flex:1;min-width:0}
+.item .t b,.item .t span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .t span,.mut{color:var(--mut);font-size:12px}
+.item em{font-style:normal;color:var(--mut);font-size:12px;text-align:right;white-space:nowrap}
+.empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--mut);text-align:center;padding:10px}
+.empty svg{width:34px;height:34px;color:var(--acc)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row .grow{flex:1;min-width:160px}
+.recent{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.recent button{min-height:26px;padding:0 10px;border-radius:99px;font-weight:400;font-size:12px;max-width:100%}
+.pct{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.track{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 10px}
+.fill{height:100%;width:0;background:var(--acc);transition:width .1s linear}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tile{background:var(--bg);border-radius:var(--rad);padding:6px 10px}
+.tile span{display:block;color:var(--mut);font-size:11.5px}
+.tile b{font-variant-numeric:tabular-nums}
+.foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 16px;border-top:1px solid var(--line);background:var(--card)}
+.hint{color:var(--mut);font-size:12px}
+
+.tool{width:36px;padding:0}
+.tool svg{width:19px;height:19px}
+.shade{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:14px;z-index:9}
+.dlg{width:540px;max-width:100%;max-height:92vh;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px #0007}
+.dlg .body{padding:14px 16px;overflow:auto}
+.dlg .btns{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:12px 16px;background:var(--card);border-top:1px solid var(--line)}
+.body p{margin:0 0 10px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600}
+.warn{background:#f59e0b22;border:1px solid #f59e0b88;border-radius:var(--rad);padding:8px 10px;margin-top:10px}
+.err{background:#ef444422;border:1px solid #ef444488;border-radius:var(--rad);padding:8px 10px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;cursor:pointer}
+.opt input[type=checkbox]{appearance:none;width:38px;height:22px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;flex:none}
+.opt input[type=checkbox]::after{content:&quot;&quot;;position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:left .15s}
+.opt input[type=checkbox]:checked{background:var(--acc)}
+.opt input[type=checkbox]:checked::after{left:19px}
+.opt select{width:90px;min-height:34px;padding:0 8px;font:inherit;color:inherit;border:1px solid var(--line);border-radius:var(--rad);background:var(--card);cursor:pointer}
+code{font:12px Consolas,monospace;word-break:break-all}
+.pick{display:flex;gap:8px;align-items:center;padding:7px 0;cursor:pointer}
+</style>
+</head>
+<body>
+<div class=&quot;demo&quot;>
+  <label><input type=&quot;checkbox&quot; id=&quot;simDup&quot; checked> Giả lập file trùng</label>
+  <label><input type=&quot;checkbox&quot; id=&quot;simErr&quot; checked> Giả lập lỗi file</label>
+  <span>Mockup, không copy file thật.</span>
+</div>
+
+<div class=&quot;win&quot; id=&quot;app&quot;>
+  <div class=&quot;bar&quot;>
+    <div class=&quot;logo&quot; data-i=&quot;copy&quot;></div>
+    <div><b>FEV_FastCopy</b><small>Copy nhiều file song song</small></div>
+    <span class=&quot;sp&quot;></span>
+    <button class=&quot;icon&quot; id=&quot;btnX&quot; aria-label=&quot;Đóng&quot; data-i=&quot;x&quot;></button>
+  </div>
+  <div class=&quot;main&quot;>
+    <section class=&quot;card&quot; id=&quot;cSrc&quot;>
+      <div class=&quot;head&quot;><h3>1. Nguồn copy</h3><span class=&quot;chip&quot; id=&quot;srcSum&quot; hidden></span><span class=&quot;sp&quot;></span>
+        <button class=&quot;ghost&quot; id=&quot;clear&quot;>Xóa hết</button></div>
+      <div class=&quot;list&quot; id=&quot;drop&quot;></div>
+      <div class=&quot;row&quot; style=&quot;margin-top:10px&quot;>
+        <button id=&quot;addFile&quot;><i data-i=&quot;file&quot;></i>Thêm file</button>
+        <button id=&quot;addDir&quot;><i data-i=&quot;folder&quot;></i>Thêm thư mục</button>
+      </div>
+    </section>
+    <section class=&quot;card&quot; id=&quot;cDst&quot;>
+      <div class=&quot;head&quot;><h3>2. Thư mục đích</h3></div>
+      <div class=&quot;row&quot;>
+        <input type=&quot;text&quot; id=&quot;dest&quot; class=&quot;grow&quot; aria-label=&quot;Thư mục đích&quot; placeholder=&quot;Chọn hoặc nhập đường dẫn&quot;>
+        <button id=&quot;pickDest&quot;><i data-i=&quot;folder&quot;></i>Chọn</button>
+      </div>
+      <div class=&quot;recent&quot; id=&quot;recent&quot;></div>
+    </section>
+    <section class=&quot;card&quot; id=&quot;prog&quot; hidden>
+      <div class=&quot;head&quot;><span class=&quot;pct&quot; id=&quot;pct&quot;>0%</span><span id=&quot;pTitle&quot;></span></div>
+      <div class=&quot;track&quot; role=&quot;progressbar&quot;><div class=&quot;fill&quot; id=&quot;fill&quot;></div></div>
+      <div class=&quot;tiles&quot; id=&quot;tiles&quot;></div>
+      <div class=&quot;mut&quot; id=&quot;cur&quot; style=&quot;margin-top:8px&quot;></div>
+    </section>
+  </div>
+  <div class=&quot;foot&quot;>
+    <button class=&quot;ghost tool&quot; id=&quot;btnSet&quot; title=&quot;Cài đặt&quot; aria-label=&quot;Cài đặt&quot; data-i=&quot;gear&quot;></button>
+    <button class=&quot;ghost tool&quot; id=&quot;btnLog&quot; title=&quot;Xem log&quot; aria-label=&quot;Xem log&quot; data-i=&quot;list&quot;></button>
+    <span class=&quot;sp&quot;></span>
+    <span class=&quot;hint&quot; id=&quot;hint&quot;></span>
+    <button id=&quot;btnCancel&quot;>Hủy</button>
+    <button id=&quot;btnCopy&quot; class=&quot;pri&quot;></button>
+  </div>
+</div>
+<div id=&quot;closed&quot; hidden style=&quot;text-align:center;margin-top:80px;color:var(--mut)&quot;><p>Ứng dụng đã đóng.</p><button id=&quot;reopen&quot;>Mở lại</button></div>
+<div class=&quot;shade&quot; id=&quot;modal&quot; hidden><div class=&quot;dlg&quot; role=&quot;dialog&quot; aria-modal=&quot;true&quot;>
+  <div class=&quot;bar&quot;><b id=&quot;mTitle&quot;></b><span class=&quot;sp&quot;></span><button class=&quot;icon&quot; id=&quot;mX&quot; aria-label=&quot;Đóng&quot; data-i=&quot;x&quot;></button></div>
+  <div class=&quot;body&quot; id=&quot;mBody&quot;></div>
+  <div class=&quot;btns&quot; id=&quot;mBtns&quot;></div>
+</div></div>
+
+<script>
+var $=function(id){return document.getElementById(id)};
+var ICON={copy:'<rect x=&quot;9&quot; y=&quot;9&quot; width=&quot;11&quot; height=&quot;11&quot; rx=&quot;2&quot;/><path d=&quot;M5 15V6a2 2 0 0 1 2-2h9&quot;/>',
+  x:'<path d=&quot;M6 6l12 12M18 6L6 18&quot;/>',file:'<path d=&quot;M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z&quot;/><path d=&quot;M14 3v5h5&quot;/>',
+  folder:'<path d=&quot;M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z&quot;/>',
+  gear:'<path d=&quot;M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z&quot;/><circle cx=&quot;12&quot; cy=&quot;12&quot; r=&quot;3&quot;/>',
+  list:'<path d=&quot;M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01&quot;/>',play:'<path d=&quot;M7 4.5v15l12-7.5z&quot; fill=&quot;currentColor&quot;/>',drop:'<path d=&quot;M12 4v11M8 11l4 4 4-4M4 19h16&quot;/>'};
+function icon(n){return '<svg viewBox=&quot;0 0 24 24&quot; aria-hidden=&quot;true&quot;>'+ICON[n]+'</svg>'}
+[].forEach.call(document.querySelectorAll('[data-i]'),function(e){e.innerHTML=icon(e.getAttribute('data-i'))});
+
+var store={get:function(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+           set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+var DEF={open:false,recent:true,log:true,mt:8,r:2,w:5};
+var cfg=Object.assign({},DEF,store.get('ffc2_cfg',{}));
+cfg.mt=Math.min(cfg.mt,16);cfg.r=Math.min(cfg.r,5);cfg.w=Math.min(cfg.w,10);
+var recents=store.get('ffc2_recent',['\\\\FEV-NAS\\共有\\Backup','D:\\Backup']);
+var logs=store.get('ffc2_log',[]);
+var LOGDIR='%LOCALAPPDATA%\\FEV_FastCopy\\logs';
+var src=[],job=null,stopped=null;
+
+var SAMPLE_FILES=[
+ {path:'\\\\FEV-NAS\\共有\\見積\\見積書_A123.xlsx',dir:false,files:1,mb:2.4},
+ {path:'\\\\FEV-NAS\\共有\\見積\\仕様書.pdf',dir:false,files:1,mb:18},
+ {path:'\\\\FEV-NAS\\共有\\動画\\setup_guide.mp4',dir:false,files:1,mb:850}];
+var SAMPLE_DIRS=[
+ {path:'\\\\FEV-NAS\\共有\\設計\\Bản vẽ',dir:true,files:326,mb:1240},
+ {path:'\\\\FEV-NAS\\共有\\設計\\写真',dir:true,files:154,mb:680},
+ {path:'D:\\Công việc\\Báo cáo',dir:true,files:42,mb:96}];
+var DESTS=['\\\\FEV-NAS\\共有\\Backup','D:\\Đích','D:\\Backup','E:\\USB'];
+
+function esc(s){return String(s).replace(/&amp;/g,'&amp;amp;').replace(/</g,'&amp;lt;').replace(/&quot;/g,'&amp;quot;')}
+function base(p){return p.replace(/\\+$/,'').split('\\').pop()}
+function parent(p){return p.slice(0,p.lastIndexOf('\\'))}
+function size(mb){return mb>=1024?(mb/1024).toFixed(2)+' GB':mb.toFixed(1)+' MB'}
+function total(){var f=0,m=0;src.forEach(function(s){f+=s.files;m+=s.mb});return {f:f,mb:m}}
+
+/* ---------- hộp thoại ---------- */
+var onX=null;
+function modal(title,html,buttons,xAction){
+  $('mTitle').textContent=title;$('mBody').innerHTML=html;$('mBtns').innerHTML='';onX=xAction||null;
+  (buttons||[['Đóng']]).forEach(function(b){
+    var el=document.createElement('button');el.textContent=b[0];if(b[2])el.className='pri';
+    el.onclick=function(){$('modal').hidden=true;if(b[1])b[1]()};
+    $('mBtns').appendChild(el);
+  });
+  $('modal').hidden=false;
+  var p=$('mBtns').querySelector('.pri')||$('mBtns').firstChild;p.focus();
+}
+$('mX').onclick=function(){$('modal').hidden=true;if(onX)onX()};
+
+/* ---------- hiển thị ---------- */
+function render(){
+  var busy=!!job,t=total(),dest=$('dest').value.trim();
+  $('srcSum').hidden=!src.length;$('srcSum').textContent=src.length+' mục · '+t.f+' file · '+size(t.mb);
+  $('drop').innerHTML=src.length?src.map(function(s,i){return '<div class=&quot;item&quot;>'+icon(s.dir?'folder':'file')+
+      '<div class=&quot;t&quot; title=&quot;'+esc(s.path)+'&quot;><b>'+esc(base(s.path))+'</b><span>'+esc(parent(s.path))+'</span></div>'+
+      '<em>'+(s.dir?s.files+' file<br>':'')+size(s.mb)+'</em>'+
+      '<button class=&quot;icon&quot; data-n=&quot;'+i+'&quot; aria-label=&quot;Bỏ mục này&quot;'+(busy?' disabled':'')+'>'+icon('x')+'</button></div>'}).join('')
+    :'<div class=&quot;empty&quot;>'+icon('drop')+'<b>Kéo thả file hoặc thư mục vào đây</b><span>hoặc dùng hai nút bên dưới</span></div>';
+  ['addFile','addDir','clear','dest','pickDest','btnSet'].forEach(function(i){$(i).disabled=busy});
+  $('clear').hidden=!src.length;
+  var l=cfg.recent?recents.slice(0,3):[];
+  $('recent').innerHTML=l.length?'<span class=&quot;hint&quot;>Gần đây:</span>'+l.map(function(p){return '<button data-p=&quot;'+esc(p)+'&quot;'+(busy?' disabled':'')+'>'+esc(p)+'</button>'}).join(''):'';
+  var ready=src.length&amp;&amp;dest;
+  $('btnCopy').innerHTML=icon('play')+(busy?'Đang copy':stopped?'Copy tiếp':'Copy');
+  $('btnCopy').disabled=busy||!ready;
+  $('hint').textContent=busy||ready?'':!src.length?'Chưa chọn nguồn':'Chưa chọn thư mục đích';
+}
+function changed(){stopped=null;$('prog').hidden=true;render()}
+$('drop').onclick=function(e){var b=e.target.closest('[data-n]');if(b&amp;&amp;!job){src.splice(+b.getAttribute('data-n'),1);changed()}};
+function addSrc(items){items.forEach(function(it){if(!src.some(function(s){return s.path===it.path}))src.push(it)});changed()}
+function picker(title,list){
+  modal(title,'<p class=&quot;mut&quot;>Bản thật sẽ mở hộp thoại của Windows.</p>'+list.map(function(s,i){
+      return '<label class=&quot;pick&quot;><input type=&quot;checkbox&quot; name=&quot;pk&quot; value=&quot;'+i+'&quot;> '+icon(s.dir?'folder':'file')+' '+esc(s.path)+'</label>'}).join(''),
+    [['Đóng'],['Thêm',function(){addSrc([].map.call(document.querySelectorAll('[name=pk]:checked'),function(c){return Object.assign({},list[+c.value])}))},true]]);
+}
+$('addFile').onclick=function(){picker('Chọn file',SAMPLE_FILES)};
+$('addDir').onclick=function(){picker('Chọn thư mục',SAMPLE_DIRS)};
+$('clear').onclick=function(){src=[];changed()};
+$('drop').ondragover=function(e){e.preventDefault();this.classList.add('over')};
+$('drop').ondragleave=function(){this.classList.remove('over')};
+$('drop').ondrop=function(e){
+  e.preventDefault();this.classList.remove('over');if(job)return;
+  addSrc([].map.call(e.dataTransfer.files,function(f){return {path:'D:\\Kéo thả\\'+f.name,dir:false,files:1,mb:Math.max(f.size/1048576,0.1)}}));
+};
+$('dest').oninput=changed;
+$('recent').onclick=function(e){var b=e.target.closest('[data-p]');if(b){$('dest').value=b.getAttribute('data-p');changed()}};
+$('pickDest').onclick=function(){
+  modal('Chọn thư mục đích',DESTS.map(function(d,i){return '<label class=&quot;pick&quot;><input type=&quot;radio&quot; name=&quot;dt&quot; value=&quot;'+i+'&quot;'+(i?'':' checked')+'> '+icon('folder')+' '+esc(d)+'</label>'}).join(''),
+    [['Đóng'],['Chọn',function(){$('dest').value=DESTS[+document.querySelector('[name=dt]:checked').value];changed()},true]]);
+};
+
+/* ---------- copy: luôn kiểm tra trùng trước ---------- */
+function dupTable(){return '<table><tr><th>File</th><th>Nguồn</th><th>Đích</th></tr>'+
+  '<tr><td>仕様書.pdf</td><td>12/20 09:10</td><td>12/28 17:45 (mới hơn)</td></tr>'+
+  '<tr><td>layout_01.dwg</td><td>12/15 14:02</td><td>12/15 14:02 (giống)</td></tr>'+
+  '<tr><td>部品表.xlsx</td><td>12/22 11:05</td><td>12/01 08:30 (cũ hơn)</td></tr></table>'}
+$('btnCopy').onclick=function(){
+  if(stopped){var s=stopped;stopped=null;return run(s)}
+  var dest=$('dest').value.trim();
+  if(!$('simDup').checked)return start(dest,false,0);
+  modal('Có 3 file trùng ở đích',dupTable()+'<div class=&quot;warn&quot;><b>Ghi đè tất cả</b> thay cả file ở đích đang mới hơn và không khôi phục lại được.</div>',
+    [['Không copy'],['Ghi đè tất cả',function(){start(dest,true,0)}],['Bỏ qua tất cả',function(){start(dest,false,3)},true]]);
+};
+function start(dest,overwrite,skipped,retry){
+  if(cfg.recent){recents=[dest].concat(recents.filter(function(p){return p!==dest})).slice(0,8);store.set('ffc2_recent',recents)}
+  var t=total(),files=retry?1:t.f,mb=retry?12:t.mb;
+  run({dest:dest,overwrite:overwrite,skipped:Math.min(skipped,files),files:files,mb:mb,done:0,step:Math.max(mb/70,0.5),
+    fail:(!retry&amp;&amp;$('simErr').checked)?1:0,
+    names:retry?['図面_最新.dwg']:['layout_01.dwg','IMG_2041.jpg','図面_最新.dwg','report_12.docx']});
+}
+function run(j){
+  job=j;$('prog').hidden=false;render();draw();
+  job.timer=setInterval(tick,110);
+}
+function tick(){
+  job.speed=75+Math.random()*30;
+  job.done=Math.min(job.mb,job.done+job.step);
+  job.cur=job.names[Math.floor(Math.random()*job.names.length)];
+  draw();
+  if(job.done>=job.mb)finish();
+}
+function tile(k,v){return '<div class=&quot;tile&quot;><span>'+k+'</span><b>'+v+'</b></div>'}
+function draw(){
+  var p=job.done/job.mb;
+  $('fill').style.width=(p*100)+'%';$('pct').textContent=Math.round(p*100)+'%';$('pTitle').textContent='Đang copy';
+  $('tiles').innerHTML=tile('Số file',Math.round(job.files*p)+' / '+job.files)+tile('Dung lượng',size(job.done)+' / '+size(job.mb))+
+    tile('Tốc độ',job.speed?job.speed.toFixed(1)+' MB/s':'-')+tile('Còn lại',job.speed?Math.ceil((job.mb-job.done)/job.speed)+' giây':'-');
+  $('cur').textContent=job.cur?'Đang copy: '+job.cur:'';
+}
+function addLog(status,j){
+  if(!cfg.log)return;
+  logs.unshift({t:new Date().toLocaleString('vi-VN'),s:status,d:j.dest,f:Math.round(j.files*(j.done/j.mb)),k:j.skipped,e:status==='Đã dừng'?0:j.fail});
+  logs=logs.slice(0,20);store.set('ffc2_log',logs);
+}
+function finish(){
+  var j=job;clearInterval(j.timer);job=null;
+  addLog(j.fail?'Có lỗi':'Hoàn thành',j);
+  $('pTitle').textContent=j.fail?'Hoàn thành, có '+j.fail+' file lỗi':'Hoàn thành';$('cur').textContent='';
+  render();
+  var html='<div class=&quot;tiles&quot; style=&quot;grid-template-columns:repeat(3,1fr);margin-bottom:10px&quot;>'+
+    tile('Đã copy',Math.max(j.files-j.skipped-j.fail,0))+tile('Bỏ qua',j.skipped)+tile('Lỗi',j.fail)+'</div>';
+  if(j.skipped)html+='<details><summary>Xem file đã bỏ qua</summary>'+dupTable()+'</details>';
+  if(j.fail)html+='<div class=&quot;err&quot;>図面_最新.dwg: file đang được mở bởi chương trình khác (đã thử lại '+cfg.r+' lần)</div>';
+  if(cfg.open&amp;&amp;!j.fail)html+='<p>Đã tự mở: <code>'+esc(j.dest)+'</code></p>';
+  var btns=[['Đóng'],['Mở thư mục đích',function(){openDir('Mở thư mục đích',j.dest)}]];
+  if(j.fail)btns.push(['Thử lại file lỗi',function(){start(j.dest,j.overwrite,0,true)},true]);
+  modal('Kết quả copy',html,btns);
+}
+function openDir(title,path){modal(title,'<p>Bản thật sẽ mở Explorer tại:</p><code>'+esc(path)+'</code>')}
+
+/* ---------- hủy: xác nhận, dừng, ở lại ứng dụng ---------- */
+function closeApp(){$('app').hidden=true;$('closed').hidden=false}
+$('reopen').onclick=function(){$('app').hidden=false;$('closed').hidden=true;src=[];$('dest').value='';changed()};
+function cancel(){
+  if(!job)return closeApp();
+  clearInterval(job.timer);
+  var resume=function(){if(job)job.timer=setInterval(tick,110)};
+  modal('Dừng copy?','<p>Các file đã xong được giữ lại. File đang copy dở sẽ được copy lại khi bấm <b>Copy tiếp</b>.</p>',
+    [['Dừng copy',function(){
+        var j=job;job=null;stopped=j;addLog('Đã dừng',j);
+        $('pTitle').textContent='Đã dừng';$('cur').textContent='Bấm &quot;Copy tiếp&quot; để copy phần còn lại.';render();
+      }],['Tiếp tục copy',resume,true]],resume);
+}
+$('btnCancel').onclick=cancel;$('btnX').onclick=cancel;
+
+/* ---------- log ---------- */
+$('btnLog').onclick=function(){
+  modal('Lịch sử copy',logs.length?'<table><tr><th>Thời gian</th><th>Kết quả</th><th>Đích</th><th>File</th><th>Bỏ qua</th><th>Lỗi</th></tr>'+
+    logs.map(function(l){return '<tr><td>'+l.t+'</td><td>'+l.s+'</td><td><code>'+esc(l.d)+'</code></td><td>'+l.f+'</td><td>'+l.k+'</td><td>'+l.e+'</td></tr>'}).join('')+'</table>'
+    :'<p class=&quot;mut&quot;>Chưa có log.</p>');
+};
+
+/* ---------- cài đặt: chỉ Tiện ích và Robocopy ---------- */
+function toggle(k,t){return '<label class=&quot;opt&quot;>'+t+'<input type=&quot;checkbox&quot; id=&quot;c_'+k+'&quot;'+(cfg[k]?' checked':'')+'></label>'}
+function num(k,t,min,max){var o='';for(var i=min;i<=max;i++)o+='<option'+(cfg[k]===i?' selected':'')+'>'+i+'</option>';return '<label class=&quot;opt&quot;>'+t+'<select id=&quot;n_'+k+'&quot;>'+o+'</select></label>'}
+$('btnSet').onclick=function(){
+  modal('Cài đặt',
+    '<section class=&quot;card&quot; style=&quot;margin-bottom:12px&quot;><div class=&quot;head&quot;><h3>Tiện ích</h3></div>'+
+      toggle('open','Tự mở thư mục đích khi xong')+toggle('recent','Nhớ đường dẫn gần đây')+toggle('log','Lưu log')+
+      '<button id=&quot;openLog&quot; style=&quot;margin-top:6px&quot;>'+icon('folder')+'Mở thư mục log</button></section>'+
+    '<section class=&quot;card&quot;><div class=&quot;head&quot;><h3>Robocopy</h3></div>'+
+      num('mt','Số luồng copy song song (/MT)',1,16)+num('r','Số lần thử lại khi lỗi (/R)',0,5)+num('w','Thời gian chờ giữa hai lần thử, giây (/W)',0,10)+'</section>',
+    [['Mặc định',function(){cfg=Object.assign({},DEF);store.set('ffc2_cfg',cfg);render();$('btnSet').onclick()}],['Đóng'],
+     ['Lưu',function(){
+        ['open','recent','log'].forEach(function(k){cfg[k]=$('c_'+k).checked});
+        [['mt',1,16],['r',0,5],['w',0,10]].forEach(function(a){var v=parseInt($('n_'+a[0]).value,10);cfg[a[0]]=isNaN(v)?DEF[a[0]]:Math.min(a[2],Math.max(a[1],v))});
+        store.set('ffc2_cfg',cfg);render();
+      },true]]);
+  $('openLog').onclick=function(){openDir('Mở thư mục log',LOGDIR)};
+};
+
+render();
+if(true){addSrc([SAMPLE_DIRS[0],SAMPLE_DIRS[1],SAMPLE_FILES[1]]);$('dest').value=DESTS[1];changed();}
+</script>
+</body>
+</html>
+"></iframe>
+</section>
+
+<section>
+  <h2>3. Chức năng đã chốt</h2>
+  <table>
+    <tr><th>Phần</th><th>Hành vi</th></tr>
+    <tr><td>Nguồn copy</td><td>Danh sách nhiều file và thư mục, có kéo thả, bỏ từng mục</td></tr>
+    <tr><td>Thư mục đích</td><td>Chọn hoặc nhập, nhớ đường dẫn gần đây. Thư mục nguồn luôn được tạo cùng tên ở đích</td></tr>
+    <tr><td>File trùng</td><td>Luôn kiểm tra trước, hỏi: Bỏ qua tất cả / Ghi đè tất cả / Không copy</td></tr>
+    <tr><td>Tiến trình</td><td>Thanh %, số file, dung lượng, tốc độ, thời gian còn lại</td></tr>
+    <tr><td>Hủy</td><td>Đang copy: xác nhận, dừng, ở lại để Copy tiếp. Không copy: đóng ứng dụng</td></tr>
+    <tr><td>Kết quả</td><td>Số đã copy / bỏ qua / lỗi, thử lại file lỗi, mở thư mục đích</td></tr>
+    <tr><td>Cài đặt</td><td>Tiện ích (tự mở đích, nhớ đường dẫn, lưu log, mở thư mục log) và Robocopy chọn bằng combobox: /MT 1–16, /R 0–5, /W 0–10 giây</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>4. Luồng xử lý</h2>
+  <div class="flow"><b>Chọn nguồn + đích</b><i>→</i><b>Quét file (chạy nền)</b><i>→</i><b>Hỏi nếu trùng</b><i>→</i><b>Chạy robocopy</b><i>→</i><b>Đọc output, cập nhật %</b><i>→</i><b>Kết quả + log</b></div>
+</section>
+
+<section>
+  <h2>5. Lệnh robocopy</h2>
+<pre>Thư mục : robocopy "&lt;nguồn&gt;" "&lt;đích&gt;\&lt;tên thư mục&gt;" /E &lt;chung&gt; &lt;trùng&gt;
+File    : robocopy "&lt;thư mục chứa&gt;" "&lt;đích&gt;" "file1" "file2" &lt;chung&gt; &lt;trùng&gt;
+
+&lt;chung&gt; : /MT:8 /FFT /R:2 /W:5 /NDL /COPY:DAT
+          (thêm khi code để đọc tiến trình: /BYTES /NP /FP)
+&lt;trùng&gt; : Bỏ qua tất cả  ->  /XC /XN /XO
+          Ghi đè tất cả  ->  /IS /IT
+          Không có trùng ->  /XO</pre>
+  <p class="sub">Mã thoát từ 8 trở lên là có lỗi.</p>
+</section>
+
+<section>
+  <h2>6. Cấu trúc mã nguồn (đề xuất)</h2>
+<pre>FEV\FEV_FastCopy\
+├─ src\
+│  ├─ App.cs              khởi động ứng dụng
+│  ├─ MainWindow.xaml     giao diện chính
+│  ├─ MainWindow.cs       xử lý nút, danh sách, tiến trình
+│  ├─ Dialogs.xaml/.cs    file trùng, kết quả, cài đặt, log
+│  ├─ Scanner.cs          quét file, tính dung lượng, tìm trùng
+│  ├─ RobocopyRunner.cs   tạo lệnh, chạy, dừng, đọc output
+│  └─ Storage.cs          cài đặt (XML), đường dẫn gần đây, log
+├─ build.cmd              gọi csc.exe có sẵn trong Windows
+└─ mockup\</pre>
+  <p class="sub">Trình biên dịch và thư viện WPF đã có trên máy này. XAML được nhúng vào .exe và nạp lúc chạy. Cài đặt và log lưu tại <code>%LOCALAPPDATA%\FEV_FastCopy\</code>.</p>
+</section>
+
+<section>
+  <h2>7. Các giai đoạn</h2>
+  <table>
+    <tr><th>#</th><th>Việc làm</th><th>Xong khi</th></tr>
+    <tr><td>1</td><td>Dựng cửa sổ WPF và build.cmd</td><td>.exe mở lên giống mockup bản 3, chọn được nguồn và đích</td></tr>
+    <tr><td>2</td><td>Quét file và kiểm tra trùng</td><td>Số file, dung lượng, danh sách trùng đúng</td></tr>
+    <tr><td>3</td><td>Chạy robocopy, hiển thị tiến trình</td><td>Copy thật được trên ổ cục bộ, cửa sổ không bị treo</td></tr>
+    <tr><td>4</td><td>Dừng, Copy tiếp, thử lại file lỗi</td><td>Không còn file dở ở đích sau khi copy tiếp</td></tr>
+    <tr><td>5</td><td>Cài đặt, log, đường dẫn gần đây</td><td>Giữ được sau khi mở lại</td></tr>
+    <tr><td>6</td><td>Thử trên NAS và máy người dùng</td><td>Tên tiếng Nhật/Việt, mất mạng, file đang mở đều xử lý đúng</td></tr>
+  </table>
+</section>
+
+<section class="warn">
+  <h2>8. Rủi ro cần kiểm chứng khi làm</h2>
+  <ul>
+    <li><b>Thanh % với file lớn:</b> tiến trình tính theo file xong, nên có thể đứng lâu ở một file rất lớn.</li>
+    <li><b>File dở khi dừng:</b> phải nhận ra và xóa/copy lại, nếu không "Bỏ qua tất cả" sẽ bỏ sót.</li>
+    <li><b>Tên tiếng Nhật/Việt:</b> output robocopy có thể lỗi font, cần thử chế độ Unicode.</li>
+    <li><b>Đường dẫn kết thúc bằng "\"</b> (ví dụ <code>D:\</code>): dễ làm hỏng tham số dòng lệnh.</li>
+    <li><b>Đích nằm trong nguồn:</b> phải chặn để tránh copy lặp.</li>
+    <li><b>.exe chưa ký:</b> Windows hoặc phần mềm diệt virus có thể cảnh báo.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>9. Cần bạn quyết trước khi code</h2>
+  <ol>
+    <li>Mã nguồn đặt ở <code>FEV\FEV_FastCopy\</code> (ngoài thư mục .AllowedFolder) có được không?</li>
+    <li>Hai nguồn trùng tên (ví dụ hai thư mục "写真") thì gộp, đổi tên hay báo lỗi?</li>
+    <li>Phát hành bằng cách nào: chép .exe cho từng máy hay đặt trên NAS?</li>
+  </ol>
+</section>
+</main>
+</body>
+</html>

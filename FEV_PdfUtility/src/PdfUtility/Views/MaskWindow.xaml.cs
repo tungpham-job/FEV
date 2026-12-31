@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -90,6 +92,8 @@ public partial class MaskWindow : Window
     private int _imageRequest;
     private (int Index, string Key) _imageKey = (-1, "");
     private bool _original;
+    private PageZoom? _zoomer;
+    private (int Index, string Key) _detailKey = (-1, "");
 
     public MaskWindow(MainViewModel model, PageItem? start)
     {
@@ -103,6 +107,7 @@ public partial class MaskWindow : Window
         _preview = new PageItem(_pages[_index].State);
         Preview.Page = _preview;
         Loaded += (_, _) => _ = CheckAsync();
+        SetUpZoom();
         RefreshCards();
         RefreshPage();
     }
@@ -217,6 +222,12 @@ public partial class MaskWindow : Window
         var state = page.State with { Masks = _original ? null : MasksOn(_index) };
         _preview.Thumbnail = page.Thumbnail;
         _preview.State = state;
+        // Sang trang khác hoặc chữ đã xoá khác đi thì ảnh nét đang đặt không còn đúng
+        if (_detailKey != (_index, state.EraseKey))
+        {
+            _detailKey = (_index, state.EraseKey);
+            _zoomer?.Invalidate();
+        }
         DrawMarks();
 
         PreviousButton.IsEnabled = NextButton.IsEnabled = _pages.Count > 1;
@@ -292,7 +303,7 @@ public partial class MaskWindow : Window
     }
 
     /// <summary>Nét khung và chữ không phụ thuộc mức thu phóng của trang.</summary>
-    private double Unit => Math.Max(Board.Width, Board.Height) / 800;
+    private double Unit => Math.Max(Board.Width, Board.Height) / 800 / ZoomLevel;
 
     private void DrawMarks()
     {
@@ -356,6 +367,21 @@ public partial class MaskWindow : Window
     }
 
     private static Point[] Corners(Rect r) => [r.TopLeft, r.TopRight, r.BottomLeft, r.BottomRight];
+
+    // ---------- phóng to để xem ----------
+
+    private void SetUpZoom() => _zoomer = new PageZoom(Scroller, Zoomer, Preview, _model.Render, FitButton, Badge, BadgeText)
+    {
+        Busy = () => _drag is not null,
+        // Nét khung và chữ giữ nguyên cỡ trên màn hình
+        Changed = DrawMarks,
+    };
+
+    internal double Zoom => ZoomLevel;
+    private double ZoomLevel => _zoomer?.Zoom ?? 1;
+
+    /// <summary>Phóng to / thu nhỏ, giữ nguyên chỗ đang nằm dưới <paramref name="at"/> (trong khung xem).</summary>
+    internal void ZoomTo(double zoom, Point at) => _zoomer?.ZoomTo(zoom, at);
 
     // ---------- chuột trên trang ----------
 
@@ -468,10 +494,10 @@ public partial class MaskWindow : Window
                 break;
             default:
                 double left = from.Left, top = from.Top, right = from.Right, bottom = from.Bottom;
-                if (drag.West) left = Math.Min(right - MinSize, left + dx);
-                else right = Math.Max(left + MinSize, right + dx);
-                if (drag.North) top = Math.Min(bottom - MinSize, top + dy);
-                else bottom = Math.Max(top + MinSize, bottom + dy);
+                if (drag.West) left = Math.Min(right - MinSize / ZoomLevel, left + dx);
+                else right = Math.Max(left + MinSize / ZoomLevel, right + dx);
+                if (drag.North) top = Math.Min(bottom - MinSize / ZoomLevel, top + dy);
+                else bottom = Math.Max(top + MinSize / ZoomLevel, bottom + dy);
                 SetArea(drag.Region!, new Rect(new Point(left, top), new Point(right, bottom)));
                 break;
         }
@@ -490,7 +516,7 @@ public partial class MaskWindow : Window
         if (drag.Kind == DragKind.New)
         {
             if (drag.Region is null) _current = null;
-            else if (drag.Region.Area.Width < MinSize || drag.Region.Area.Height < MinSize)
+            else if (drag.Region.Area.Width < MinSize / ZoomLevel || drag.Region.Area.Height < MinSize / ZoomLevel)
             {
                 _regions.Remove(drag.Region);
                 _current = null;
@@ -687,22 +713,119 @@ public partial class MaskWindow : Window
             return row;
         }
         if (region.Method != MaskMethod.Color) return null;
+        // Ba thao tác tách rời: ống hút, bảng chọn màu, trắng. Màu đang dùng là trắng thì viền ở nút Trắng, không thì ở ô Tuỳ chọn
+        var white = string.Equals(region.Color, PageMask.White, StringComparison.OrdinalIgnoreCase);
         var (r, g, b) = PageMask.ParseColor(region.Color);
-        row.Children.Add(new Border { Width = 26, Height = 26, Background = new SolidColorBrush(Color.FromRgb(r, g, b)), BorderBrush = (Brush)FindResource("Edge"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 0, 6, 0) });
-        void Use(string color)
-        {
-            region.Color = color;
-            Changed(region);
-        }
-        var pick = SmallButton("Hút màu", () => ColorDropWindow.Start(color =>
-        {
-            if (color is not null && IsLoaded) Use(color);
-        }));
-        pick.ToolTip = "Bấm rồi bấm vào chỗ bất kỳ trên màn hình để lấy màu";
-        row.Children.Add(pick);
-        row.Children.Add(SmallButton("Trắng", () => Use(PageMask.White)));
-        row.Children.Add(Text(region.Color));
+        const double gap = 28;
+
+        var drop = new Button { Style = (Style)FindResource("IconChip") };
+        Glyph.SetData(drop, (Geometry)FindResource("IconDrop"));
+        drop.ToolTip = "Bấm rồi bấm vào chỗ bất kỳ trên màn hình để lấy màu";
+        AutomationProperties.SetName(drop, "Hút màu");
+        drop.Click += (_, _) => DropColor(region);
+        row.Children.Add(drop);
+
+        var custom = Text("Tuỳ chọn");
+        custom.Margin = new Thickness(gap, 0, 8, 0);
+        custom.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(custom);
+
+        var swatch = new Border { Width = 18, Height = 16, Background = new SolidColorBrush(Color.FromRgb(r, g, b)), BorderBrush = (Brush)FindResource("Edge"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(2) };
+        _customColor = new Button { Content = swatch, Style = (Style)FindResource("Chip"), Width = 32, Padding = new Thickness(0), Margin = new Thickness(0), ToolTip = "Chọn màu khác" };
+        AutomationProperties.SetName(_customColor, "Tuỳ chọn màu");
+        _customColor.Click += (_, _) => TogglePicker(region);
+        row.Children.Add(_customColor);
+
+        var plain = SmallButton("Trắng", () => Use(region, PageMask.White));
+        plain.Margin = new Thickness(gap, 0, 0, 0);
+        plain.Background = Brushes.White;
+        row.Children.Add(plain);
+
+        var picked = white ? plain : _customColor;
+        picked.BorderBrush = (Brush)FindResource("Pick");
+        picked.BorderThickness = new Thickness(2);
         return row;
+    }
+
+    // ---------- chọn màu ----------
+
+    private Button? _customColor;
+    private Popup? _colorPopup;
+    private ColorPicker? _picker;
+    private Region? _coloring;
+
+    internal ColorPicker? Picker => _picker;
+    internal bool PickerOpen => _colorPopup?.IsOpen == true;
+
+    private void Use(Region region, string color)
+    {
+        region.Color = color;
+        Changed(region);
+    }
+
+    private void DropColor(Region region)
+    {
+        ClosePicker();
+        ColorDropWindow.Start(color =>
+        {
+            if (color is not null && IsLoaded) Use(region, color);
+        });
+    }
+
+    /// <summary>
+    /// Bảng chọn màu nằm ngoài các thẻ vùng: mỗi lần đổi màu các thẻ được dựng lại, bảng phải còn nguyên để kéo tiếp.
+    /// </summary>
+    private void TogglePicker(Region region)
+    {
+        if (PickerOpen)
+        {
+            ClosePicker();
+            return;
+        }
+        if (_colorPopup is null)
+        {
+            _picker = new ColorPicker();
+            _picker.Picked += color =>
+            {
+                if (_coloring is { } target && _regions.Contains(target)) Use(target, color);
+            };
+            _picker.EyeDrop += () =>
+            {
+                if (_coloring is { } target) DropColor(target);
+            };
+            _colorPopup = new Popup { Child = _picker, AllowsTransparency = true, Placement = PlacementMode.Relative, StaysOpen = true };
+            // Bấm ra ngoài, nhấn Esc, chuyển sang cửa sổ khác hay dời cửa sổ thì đóng bảng
+            PreviewMouseDown += (_, e) =>
+            {
+                if (PickerOpen && !(e.OriginalSource is Visual source && _customColor is not null && (source == _customColor || _customColor.IsAncestorOf(source)))) ClosePicker();
+            };
+            PreviewKeyDown += OnPickerKey;
+            _picker.PreviewKeyDown += OnPickerKey;
+            Deactivated += (_, _) => ClosePicker();
+            LocationChanged += (_, _) => ClosePicker();
+            Closed += (_, _) => ClosePicker();
+        }
+        _coloring = region;
+        _picker!.Load(region.Color);
+        var button = _customColor!;
+        _colorPopup.PlacementTarget = this;
+        var at = button.TranslatePoint(new Point(0, button.ActualHeight + 4), this);
+        (_colorPopup.HorizontalOffset, _colorPopup.VerticalOffset) = (at.X, at.Y);
+        _colorPopup.IsOpen = true;
+        _picker.Focus();
+    }
+
+    private void ClosePicker()
+    {
+        if (_colorPopup is not null) _colorPopup.IsOpen = false;
+    }
+
+    private void OnPickerKey(object sender, KeyEventArgs e)
+    {
+        // Esc đóng bảng màu trước, chưa đóng cửa sổ Che
+        if (e.Key != Key.Escape || !PickerOpen) return;
+        ClosePicker();
+        e.Handled = true;
     }
 
     private void SetScope(Region region, MaskScope scope)
