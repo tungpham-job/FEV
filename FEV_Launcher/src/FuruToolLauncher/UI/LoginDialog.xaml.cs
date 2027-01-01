@@ -33,7 +33,7 @@ public partial class LoginDialog : Window
     {
         _setup = info?.NeedsSetup == true;
         bool canLogin = info is null || _setup || info.Password is not null;
-        Heading.Text = Title = _setup ? "Tạo mật khẩu admin" : "Đăng nhập Admin";
+        Heading.Text = Title = _setup ? "Tạo mật khẩu admin" : "Đăng nhập admin";
         StatusText.Text =
             info is null ? "Đang kết nối thư mục nguồn…"
             : _setup ? $"Thư mục nguồn chưa có danh mục. Hãy tạo mật khẩu admin dùng chung, ít nhất {AdminPassword.MinLength} ký tự. Mật khẩu có hiệu lực sau lần phát hành đầu tiên.\n\n{_state.SourceFolder}"

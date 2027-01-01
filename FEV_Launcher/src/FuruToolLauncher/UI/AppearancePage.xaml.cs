@@ -29,14 +29,10 @@ public partial class AppearancePage : UserControl, IRefreshable
         // Hiệu ứng không thuộc giao diện của công ty nên admin cũng chỉ bật tắt cho mình
         string scope = state.IsAdmin ? " (chỉ cho tài khoản của bạn)" : "";
         AnimationBox.Content = "Hiệu ứng chuyển động" + scope;
-        AcrylicBox.Content = "Hiệu ứng mờ nền Acrylic" + scope;
         // Admin: về giá trị gốc của ứng dụng; nhân viên: về giao diện mặc định của công ty
         foreach (Slider slider in new[] { WidthSlider, HeightSlider, FontSlider, IconSlider }) slider.PreviewMouseLeftButtonDown += (_, _) => _state.PreviewSizes();
         ResetButton.Content = "Khôi phục giao diện mặc định";
         Refresh();
-        // Phía sau launcher thay đổi thì màu chữ tự động và dòng báo dễ đọc đổi theo
-        Loaded += (_, _) => _state.ShownTextChanged += ShowText;
-        Unloaded += (_, _) => _state.ShownTextChanged -= ShowText;
     }
 
     private void AddTextEffects()
@@ -56,27 +52,17 @@ public partial class AppearancePage : UserControl, IRefreshable
     private void ShowText()
     {
         Appearance look = _state.Look;
-        TextLook shown = _state.ShownText ?? TextLook.Choose(look, null);
+        TextLook shown = TextLook.Choose(look);
         TextEditor.Show($"#{shown.Text.R:X2}{shown.Text.G:X2}{shown.Text.B:X2}", look.TextColor is null);
         string helper = look.TextEffect == TextEffectKind.Outline ? "viền" : "bóng";
         (string text, string color) = shown.Score switch
         {
             >= TextLook.Readable => ("Chữ dễ đọc.", "Good"),
-            null when look.TextColor is null => ("Chữ tự đổi trắng hoặc đen theo nền phía sau launcher.", "Muted"),
-            _ when look.TextEffect != TextEffectKind.None => ($"Có chỗ màu chữ gần giống nền; {helper} giúp chữ tách khỏi nền.", "Muted"),
-            null => ($"Nền quá nhạt: chữ sẽ khó đọc khi phía sau là cửa sổ {Hard(look, shown)}.", "Warn"),
+            _ when look.TextEffect != TextEffectKind.None => ($"Màu chữ gần giống nền; {helper} giúp chữ tách khỏi nền.", "Muted"),
             _ => ("Chữ khó đọc trên nền hiện tại.", "Warn"),
         };
         TextStatus.Text = text;
         TextStatus.SetResourceReference(TextBlock.ForegroundProperty, color);
-    }
-
-    private static string Hard(Appearance look, TextLook shown)
-    {
-        System.Windows.Media.Color background = ColorMath.Parse(look.BackgroundColor);
-        bool light = ColorMath.HardOn(background, look.BackgroundOpacity, shown.Text, System.Windows.Media.Colors.White);
-        bool dark = ColorMath.HardOn(background, look.BackgroundOpacity, shown.Text, System.Windows.Media.Colors.Black);
-        return light && dark ? "sáng hoặc tối" : light ? "sáng" : "tối";
     }
 
     private void AddChoices(StackPanel panel, IReadOnlyList<int> values, string unit, Func<int, Appearance> change)
@@ -139,13 +125,11 @@ public partial class AppearancePage : UserControl, IRefreshable
         HeightSlider.Value = look.TileHeight;
         FontSlider.Value = look.FontSize;
         IconSlider.Value = look.IconSize;
-        BackgroundSlider.Value = Math.Round(look.BackgroundOpacity * 100);
         if (BackgroundEditor.Color != look.BackgroundColor.ToUpperInvariant()) BackgroundEditor.Color = look.BackgroundColor;
         _loading = false;
         UpdateTexts();
         AnimationBox.IsChecked = _state.Settings.Animations;
-        AcrylicBox.IsChecked = _state.Settings.Acrylic;
-        ResetButton.IsEnabled = !_state.Settings.Animations || !_state.Settings.Acrylic
+        ResetButton.IsEnabled = !_state.Settings.Animations
             || (_state.IsAdmin ? look != Appearance.Default : _state.Settings.Appearance is not null);
     }
 
@@ -155,7 +139,6 @@ public partial class AppearancePage : UserControl, IRefreshable
         HeightSliderText.Text = $"{HeightSlider.Value:0} px";
         FontSliderText.Text = $"{FontSlider.Value:0} px";
         IconSliderText.Text = $"{IconSlider.Value:0} px";
-        BackgroundSliderText.Text = $"{BackgroundSlider.Value:0} %";
     }
 
     private void OnSlider(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -168,10 +151,9 @@ public partial class AppearancePage : UserControl, IRefreshable
             _ when sender == WidthSlider => look with { TileWidth = (int)WidthSlider.Value },
             _ when sender == HeightSlider => look.WithTileHeight((int)HeightSlider.Value),
             _ when sender == FontSlider => look with { FontSize = (int)FontSlider.Value },
-            _ when sender == IconSlider => look.WithIconSize((int)IconSlider.Value),
-            _ => look with { BackgroundOpacity = Math.Round(BackgroundSlider.Value) / 100 },
+            _ => look.WithIconSize((int)IconSlider.Value),
         });
-        if (sender != BackgroundSlider) _state.PreviewSizes();
+        _state.PreviewSizes();
     }
 
     private void OnBackgroundChanged(object? sender, EventArgs e) =>
@@ -182,7 +164,7 @@ public partial class AppearancePage : UserControl, IRefreshable
 
     private void OnEffects(object sender, RoutedEventArgs e)
     {
-        if (_state.SetEffects(AnimationBox.IsChecked == true, AcrylicBox.IsChecked == true)) return;
+        if (_state.SetEffects(AnimationBox.IsChecked == true)) return;
         ConfirmDialog.ShowMessage(Window.GetWindow(this), "Không lưu được", "Thay đổi chỉ có hiệu lực đến khi thoát launcher.");
     }
 

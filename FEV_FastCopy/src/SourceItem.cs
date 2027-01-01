@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Windows.Media;
@@ -59,9 +58,15 @@ namespace FevFastCopy
             }
             catch (Exception ex)
             {
-                error = path + ": " + ex.Message;
+                error = path + ": " + Fmt.Error(ex);
                 return null;
             }
+        }
+
+        // 保存した内容からの復元 (ファイルの有無は確認しない)
+        public static SourceItem Restore(string full, bool folder)
+        {
+            return new SourceItem { FullPath = full, Name = Path.GetFileName(full), Parent = Path.GetDirectoryName(full) ?? "", IsFolder = folder };
         }
 
         public void SetFolderTotal(int files, long bytes, bool incomplete)
@@ -69,16 +74,13 @@ namespace FevFastCopy
             IsCounting = false;
             Files = files;
             Bytes = bytes;
-            SizeText = files + " file · " + FormatSize(bytes) + (incomplete ? " (chưa đọc hết)" : "");
+            SizeText = Fmt.Count(files) + " file · " + FormatSize(bytes) + (incomplete ? " (chưa đọc hết)" : "");
             if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs("SizeText"));
         }
 
         public static string FormatSize(long bytes)
         {
-            double mb = bytes / 1048576.0;
-            return mb >= 1024
-                ? (mb / 1024).ToString("0.00", CultureInfo.InvariantCulture) + " GB"
-                : mb.ToString("0.0", CultureInfo.InvariantCulture) + " MB";
+            return Fmt.Size(bytes);
         }
     }
 }

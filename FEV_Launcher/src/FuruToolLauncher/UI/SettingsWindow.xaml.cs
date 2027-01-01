@@ -58,6 +58,13 @@ public partial class SettingsWindow : Window
         if (!ComponentDispatcher.IsThreadModal) Navigate(SettingsPage.About);
     }
 
+    /// <summary>Mở hộp thêm tool riêng ở trang Cá nhân.</summary>
+    public void AddOwnTool()
+    {
+        Navigate(SettingsPage.Personal);
+        (CurrentPage as PersonalPage)?.Add();
+    }
+
     public void EditTool(string id)
     {
         if (OpenOnPersonalPage(id) is { } personal)
@@ -125,7 +132,7 @@ public partial class SettingsWindow : Window
         Nav.ItemsSource = items;
         Nav.SelectedValue = selected;
         Footer.Visibility = _state.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
-        AccountButton.Content = _state.IsAdmin ? "Đăng xuất" : "Đăng nhập";
+        AccountButton.Content = _state.IsAdmin ? "Đăng xuất" : "Đăng nhập admin";
     }
 
     private void OnNavigate(object sender, SelectionChangedEventArgs e)

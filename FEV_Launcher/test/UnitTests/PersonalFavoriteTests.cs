@@ -107,10 +107,10 @@ internal static partial class Program
         string Shown() => string.Join(",", Part<ItemsControl>(page, "ToolList").Items.Cast<AdminRow>().Select(r => r.Id));
         Check("page hides pins that left the catalog", first.Items.Count == 3 && Shown() == "t1,t9");
         Save(window, Path.Combine(output, "personal.png"));
-        Click(page, b => (string?)b.Content == "↓" && b.DataContext is AdminRow { Id: "t1" });
+        page.MoveTo("t1", "t9");
         Check("moving skips the hidden pin", Shown() == "t9,t1" && fav.Find("gone") is not null);
-        Part<Button>(page, "GroupDownButton").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Check("group moves and stays selected", fav.Groups[1] == first && (string)Part<ListBox>(page, "GroupList").SelectedValue == first.Id && !Part<Button>(page, "GroupDownButton").IsEnabled);
+        page.MoveGroupTo(first.Id, second.Id);
+        Check("group moves and stays selected", fav.Groups[1] == first && (string)Part<ListBox>(page, "GroupList").SelectedValue == first.Id && Part<ListBox>(page, "GroupList").SelectedItem is TabRow { CanMove: true, CanEdit: true, CanDelete: true });
         page.SelectGroup(second.Id);
         Save(window, Path.Combine(output, "personal2.png"));
 

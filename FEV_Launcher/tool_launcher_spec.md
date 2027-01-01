@@ -20,7 +20,7 @@ Admin quản lý tool một lần, thay đổi được đưa đến máy của 
 | Đưa file về máy | Cơ chế đồng bộ sẵn có, tự chạy khi mở máy. Chép cả thư mục con mới; file đã xóa ở nguồn cũng bị xóa trên máy nhân viên |
 | Phát hành danh mục | File JSON nằm trong thư mục đồng bộ |
 | Báo có bản mới | Mỗi khi mở cửa sổ, launcher so với thư mục nguồn và nhắc cập nhật |
-| Thời điểm nhân viên nhận thay đổi | Khi bấm Check for Update hoặc Cập nhật ngay, hoặc lần mở máy sau |
+| Thời điểm nhân viên nhận thay đổi | Khi bấm Check for Update hoặc Cập nhật, hoặc lần mở máy sau |
 | Phạm vi quản lý của admin | Cả file tool và danh mục |
 | Đăng nhập admin | Một mật khẩu chung |
 | Quyền xem tab | Mọi người thấy tất cả các tab |
@@ -104,6 +104,7 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 ### 5.2.1 Phím tắt riêng của tool (từ 1.22.0)
 - Mỗi người tự đặt phím tắt cho tool **đang có trong tab ★** của mình (tool cá nhân, tool công ty đã ghim, tool của nhóm mặc định). Nhấn phím ở bất kỳ đâu là mở tool, không cần hiện launcher.
 - Phím luôn là `Ctrl+Alt` và một chữ cái hoặc chữ số (36 phím), chọn từ bảng phím. Phím đã dùng bị gạch ngang; bấm vào thì hiện lý do chữ đỏ: đang mở launcher, đang dùng cho tool khác, trùng chức năng quen thuộc (ví dụ `Ctrl+Alt+V` dán đặc biệt của Excel), hoặc Windows hay ứng dụng khác đang chạy đã đăng ký. Chọn được thì hiện chữ xanh lá.
+- Từ 1.32.0, trong cửa sổ Thêm và Sửa tool bảng phím thu thành một dòng: phím đang đặt (hoặc "Không đặt"), nút **Đặt phím…** / **Đổi phím…** và **Xóa phím**. Chọn được một phím thì bảng tự đóng; bấm phím đã dùng thì bảng giữ mở và hiện lý do. Popup đặt phím từ menu chuột phải vẫn hiện bảng ngay.
 - Đặt ở hai chỗ: cửa sổ **Thêm tool** / **Sửa tool** ở trang Cá nhân, hoặc bấm phải vào tool trong tab ★ chọn **Đặt phím tắt…** để mở popup đặt nhanh. Bấm phải ở các tab khác, trong kết quả tìm và trong danh sách gần đây không có mục này. Admin đang đăng nhập không đặt phím.
 - Tab ★ hiện phím dưới tên tool, chữ nhỏ trong khung viền mảnh (ô thấp hơn 42 px thì không có khung). Trang Cá nhân ghi phím ở đầu dòng phụ của tool.
 - Trang Cá nhân có nút **× Xóa phím tắt** (màu đen, trước **＋ Thêm tool**) để xóa phím của mọi tool, hỏi lại kèm danh sách trước khi xóa. Bỏ ghim hoặc xóa tool khỏi tab ★ thì phím của tool đó cũng bị bỏ.
@@ -123,8 +124,9 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 
 - **Tools gần đây** (từ 1.22.0): dòng chữ `< Gần đây` (từ 1.22.5; trước đó `< Tools gần đây`) ở góc dưới bên trái, chỉ có ở tab ★ (các tab khác vẫn giữ chỗ để cửa sổ cao bằng nhau). Bấm vào thì cửa sổ rộng thêm về bên trái để hiện 10 tool mở gần nhất, mới nhất ở trên, kèm thời điểm mở (ví dụ "10 phút trước"); chiều cao giữ nguyên, nhiều dòng thì cuộn. Dòng chữ đổi thành `> Gần đây` (từ 1.22.4; trước đó `> Tools gần đây`), bấm lần nữa để thu lại. Bấm vào tool để mở; bấm phải có **Mở** và **Ghim vào yêu thích** (tool đã có trong tab ★ thì mục này bị làm mờ). Tool bị xóa khỏi danh mục thì không hiện. Mỗi lần mở launcher, danh sách thu lại. Từ 1.27.2 cửa sổ luôn chừa sẵn chỗ trong suốt cho danh sách ở bên trái (bấm xuyên qua được), nên mở hoặc thu không làm cửa sổ đổi kích thước; trước đó phần bên phải bị hụt một khung hình khi thu.
 - **Tìm nhanh** (từ 1.22.0): bấm kính lúp, hoặc mở launcher rồi gõ luôn tên tool. Ô tìm thay chỗ hàng tab và tìm ở mọi tab, kết quả chia theo tab (tool cá nhân và tool chỉ có trong nhóm mặc định nằm ở nhóm ★ Yêu thích). Không phân biệt hoa thường, không cần gõ dấu tiếng Việt, kana nửa và đủ độ rộng như nhau; nhiều từ thì tên phải có đủ các từ. Phím mũi tên để chọn, Enter để mở, Esc để thoát ô tìm (Esc lần nữa để ẩn launcher). Từ 1.23.0: chữ khớp trong tên được tô cam, ô đang chọn có viền cam, hàng dưới cùng nhắc các phím; không có kết quả thì ghi "Không có tool nào khớp "…"" và "Thử gõ ít chữ hơn."
-- **Tên và nền ô** (từ 1.23.0): tên dài tự thu chữ còn 82 % (không dưới 12 px) và xuống 2 dòng, rê chuột thì hiện tên đầy đủ; ô quá thấp thì giữ một dòng. Ô tool không có nền, chỉ hiện nền khi rê chuột; icon có bóng. Tab đang chọn có chữ đậm và gạch chân cam (đổi sang màu chữ nếu nền do người dùng chọn làm màu cam khó thấy).
-- **Tab ★ trống** (từ 1.23.0): hình ngôi sao, "Chưa có tool yêu thích" và "Bấm phải vào một tool, rồi chọn Ghim vào yêu thích."
+- **Tên và nền ô** (từ 1.23.0): tên dài tự thu chữ còn 82 % (không dưới 12 px) và xuống 2 dòng, rê chuột thì hiện tên đầy đủ; ô quá thấp thì giữ một dòng. Ô tool không có nền, chỉ hiện nền khi rê chuột; icon có bóng. Các tab nằm trong một rãnh chung, tab đang chọn là nút nổi có chữ đậm (từ 1.33.0; trước đó là gạch chân cam); nhiều tab thì xuống dòng trong cùng rãnh.
+- **Tab ★ trống** (từ 1.23.0): hình ngôi sao, "Chưa có tool yêu thích" và "Mở một tab, bấm phải vào tool rồi chọn Ghim vào yêu thích." Từ 1.33.0 có thêm hai nút: **Xem tool ở …** mở tab đầu tiên có tool, **Thêm tool riêng…** mở hộp thêm tool ở trang Cá nhân.
+- **Máy chưa có danh mục** (từ 1.33.0): "Máy này chưa có danh sách tool" và nút **Cập nhật** chạy cập nhật ngay, tiến trình hiện trên dải cập nhật. Lúc này không hiện dải báo bản mới. Trước đó chỉ có lời hướng dẫn vào Giới thiệu và đường dẫn `catalog.json`.
 
 - Luôn hiện ở góc dưới bên phải của màn hình chính, kể cả khi máy có nhiều màn hình và đang làm việc ở màn hình khác.
 - Tự ẩn khi mở tool, bấm ra ngoài hoặc nhấn `Esc`. Không tự ẩn khi đang mở màn hình thiết lập. Từ 1.29.2, bấm bánh răng trên launcher thì cửa sổ Thiết lập mở ở trang **Giới thiệu**, kể cả khi đang mở sẵn ở trang khác (trước đó là trang Cá nhân). Sửa, xóa tool từ menu chuột phải và mục Thiết lập ở khay không đổi.
@@ -133,7 +135,7 @@ Khi chưa đăng nhập admin, Launcher không hiện nút hay menu thêm, sửa
 - Giao diện tiếng Việt. Tên tool và tên tab nhập được tiếng Việt và tiếng Nhật, kể cả trộn lẫn; chữ Latin và tiếng Việt dùng Arial, tiếng Nhật dùng BIZ UDPGothic (dự phòng Meiryo UI, Yu Gothic UI), thống nhất ở mọi cửa sổ và menu. Rê chuột vào tool không hiện chú thích.
 
 ### 5.4 Quản lý Giao diện
-Màn hình này mở được cho mọi người. Giá trị gốc của ứng dụng (từ 1.22.6): 2 cột, 5 hàng, ô 200 × 46 px, chữ 16 px, icon 36 px, nền `#1F2937`, độ đậm nền 85 %, bật hai hiệu ứng (trước đó: 3 cột, ô cao 48, chữ 14, icon 28). Giá trị gốc dùng khi catalog.json chưa có mục `appearance` hoặc thiếu một trường, và là giá trị nút **Khôi phục giao diện mặc định** đưa về khi đăng nhập admin. Catalog đã phát hành kèm `appearance` thì máy nhân viên dùng giá trị trong catalog. Các mục chỉnh:
+Màn hình này mở được cho mọi người. Giá trị gốc của ứng dụng (từ 1.22.6): 2 cột, 5 hàng, ô 200 × 46 px, chữ 16 px, icon 36 px, nền `#1F2937`, bật hiệu ứng chuyển động (trước đó: 3 cột, ô cao 48, chữ 14, icon 28). Giá trị gốc dùng khi catalog.json chưa có mục `appearance` hoặc thiếu một trường, và là giá trị nút **Khôi phục giao diện mặc định** đưa về khi đăng nhập admin. Catalog đã phát hành kèm `appearance` thì máy nhân viên dùng giá trị trong catalog. Các mục chỉnh:
 - Số cột: 1 đến 5 (trước 1.26.0: tối đa 4; launcher cũ nhận giao diện 5 cột thì hiện 4 cột). Màn hình không đủ rộng thì các ô thu hẹp lại, tên tool xuống dòng theo chiều rộng thật. Cửa sổ rộng tối thiểu 260 px để đủ chỗ cho tab và nút thiết lập **[Giả định]**.
 - Số hàng: 5, 10, 15 hoặc 20; mặc định 5. Ở tab ★, tiêu đề nhóm cũng tính vào chiều cao này. Màn hình không đủ chỗ thì launcher cao hết mức có thể, phần còn lại cuộn dọc, và trang Giao diện ghi: "Màn hình này chỉ đủ chỗ cho N hàng (thay đổi chiều cao ô để tăng giảm số hàng)".
 - Chiều rộng và chiều cao ô, tính bằng pixel; cửa sổ tự co giãn theo.
@@ -143,26 +145,25 @@ Màn hình này mở được cho mọi người. Giá trị gốc của ứng d
   - màu có sẵn trong danh sách;
   - màu tùy ý qua bảng chọn màu hoặc nhập mã `#RRGGBB`;
   - **Lấy màu trên màn hình**: nút chỉ có icon, tên nút hiện khi rê chuột. Bấm nút rồi bấm vào điểm bất kỳ trên màn hình, kể cả ngoài launcher và trên màn hình phụ; `Esc` để hủy.
-- Độ đậm của nền: thanh trượt, 20 đến 100 %. Từ 1.28.0, cảnh báo nền quá nhạt (có từ 1.23.0) chuyển thành dòng báo ở khung Màu chữ.
+- Nền launcher luôn đặc 100 % (từ 1.35.0). Thanh **Độ đậm của nền** (20 đến 100 %, mặc định 85 %) đã bỏ; giá trị `backgroundOpacity` còn trong `catalog.json` hoặc `user.json` cũ bị bỏ qua.
 - Kích thước chọn nhanh (từ 1.23.0): **Gọn** (ô 180 × 40, chữ 14, icon 28), **Vừa** (200 × 46, 16, 36, là giá trị gốc), **Lớn** (248 × 60, 18, 46). Không đổi số cột, số hàng và màu.
-- **Viền ô khi chỉnh kích thước** (từ 1.24.0): khi kéo một trong bốn thanh trượt kích thước hoặc bấm Gọn, Vừa, Lớn, launcher hiện viền nét đứt màu cam quanh ô có tool, viền mờ ở ô trống, và nhãn rộng × cao (theo thiết lập) ở ô đầu tiên. Giữ chuột thì viền còn hiện; thả ra khoảng 1 giây thì mất. Viền vẽ đè lên, không làm ô đổi kích thước. Không hiện khi chỉnh màu, độ đậm, số cột, số hàng, và không hiện khi dùng bình thường.
+- **Viền ô khi chỉnh kích thước** (từ 1.24.0): khi kéo một trong bốn thanh trượt kích thước hoặc bấm Gọn, Vừa, Lớn, launcher hiện viền nét đứt màu cam quanh ô có tool, viền mờ ở ô trống, và nhãn rộng × cao (theo thiết lập) ở ô đầu tiên. Giữ chuột thì viền còn hiện; thả ra khoảng 1 giây thì mất. Viền vẽ đè lên, không làm ô đổi kích thước. Không hiện khi chỉnh màu, số cột, số hàng, và không hiện khi dùng bình thường.
 - Trang chia thành năm khung: Bố cục, Kích thước, Màu nền, Màu chữ (từ 1.28.0), Hiệu ứng.
 - Độ đậm của nút: bỏ từ 1.25.0, cố định 100 %. Giá trị `buttonOpacity` còn trong `catalog.json` hoặc `user.json` cũ bị bỏ qua. Chữ và icon luôn đậm.
 - **Màu chữ** (từ 1.28.0): áp dụng cho tên tool, tab, tên nhóm, phím tắt, kính lúp, bánh răng và dòng "Gần đây".
-  - **Tự động** (mặc định): nền đủ đậm thì chọn trắng hoặc `#22282E` theo màu nền. Nền trong đến mức những gì ở phía sau ảnh hưởng đến chữ thì chọn theo màu thật phía sau launcher (đã phủ màu nền), và đổi theo khi phía sau thay đổi, cả khi tắt Acrylic. Màu kia phải dễ đọc hơn rõ rệt mới đổi, để chữ không nhấp nháy.
+  - **Tự động** (mặc định): chọn trắng hoặc `#22282E`, màu nào dễ đọc trên màu nền.
   - Màu có sẵn: `#FFFFFF`, `#FFE9A8`, `#BFE3FF`, `#22282E`, `#0B2A5B`; hoặc màu tùy ý, như Màu nền. Chọn một màu thì tắt Tự động.
-  - **Hiệu ứng chữ**: Không, Bóng (mặc định), Viền. Chữ sáng thì bóng, viền tối; chữ tối thì ngược lại. Phía sau lẫn lộn sáng tối và có hiệu ứng thì Tự động dùng chữ trắng.
-  - Dòng báo dưới cùng cho biết chữ có dễ đọc trên nền phía sau hay không. Chỉ báo, không chặn.
+  - **Hiệu ứng chữ**: Không, Bóng (mặc định), Viền. Chữ sáng thì bóng, viền tối; chữ tối thì ngược lại.
+  - Dòng báo dưới cùng cho biết chữ có dễ đọc trên màu nền hay không. Chỉ báo, không chặn.
   - Lưu ở `appearance`: `textColor` (`"auto"` hoặc `#RRGGBB`), `textEffect` (`"none"`, `"shadow"`, `"outline"`). Thiếu hoặc sai thì dùng mặc định của công ty, rồi đến Tự động và Bóng. Admin đặt được mặc định cho toàn công ty.
-- Màu tùy ý nằm cùng hàng với các màu có sẵn; thanh trượt Độ đậm của nền nằm ngay cạnh tên (từ 1.28.0).
+- Màu tùy ý nằm cùng hàng với các màu có sẵn (từ 1.28.0).
 - **Hiệu ứng chuyển động**: nút gạt bật tắt, mặc định bật (xem 5.4.0).
-- **Hiệu ứng mờ nền Acrylic**: nút gạt bật tắt, mặc định bật (xem 5.4.0).
 
 Phạm vi áp dụng:
 - Chưa đăng nhập admin: thay đổi chỉ áp dụng cho tài khoản Windows đang dùng, lưu ngay vào `user.json`.
 - Đã đăng nhập admin: đang sửa giao diện mặc định của công ty, xem trước ngay trên máy admin và có hiệu lực sau khi phát hành.
 - Người chưa tự chỉnh dùng giao diện mặc định. Người đã tự chỉnh giữ bản của mình khi admin đổi mặc định **[Giả định]**; nút **Khôi phục giao diện mặc định** xóa bản riêng. Từ 1.22.4 nút này nằm ở đáy trang Giao diện, ngoài vùng cuộn, cạnh dưới ngang nút Đăng nhập/Đăng xuất (trước đó tên là **Khôi phục mặc định** và nằm cuối nội dung trang).
-- Riêng hai nút gạt hiệu ứng luôn chỉ áp dụng cho tài khoản Windows đang dùng, kể cả khi đăng nhập admin; lưu ngay vào `user.json` và không nằm trong bản nháp. **Khôi phục giao diện mặc định** bật lại cả hai.
+- Riêng nút gạt hiệu ứng luôn chỉ áp dụng cho tài khoản Windows đang dùng, kể cả khi đăng nhập admin; lưu ngay vào `user.json` và không nằm trong bản nháp. **Khôi phục giao diện mặc định** bật lại hiệu ứng.
 
 ### 5.4.0 Hiệu ứng
 **Chuyển động**
@@ -180,23 +181,21 @@ Từ 1.31.1, khởi động xong thì launcher dựng sẵn cửa sổ (không h
 - Bấm tool thì tool mở ngay, không đợi launcher ẩn xong. Mở lại trong lúc đang ẩn thì launcher hiện lại ngay.
 - Chỉ theo nút gạt trong trang Giao diện, không phụ thuộc cài đặt hiệu ứng của Windows (Settings > Accessibility > Visual effects).
 
-**Mờ nền Acrylic**
-- Phần màn hình phía sau launcher được làm mờ, màu nền phủ lên trên. **Độ đậm của nền** càng thấp thì càng thấy rõ.
-- Launcher tự chụp và làm mờ phần màn hình phía sau, không dùng Acrylic có sẵn của Windows, vì loại đó thành màu đặc khi máy tắt Transparency effects hoặc bật tiết kiệm pin.
-- Từ 1.24.1, nền đổi theo phía sau trong suốt lúc launcher hiện (trước đó chỉ chụp khi mở, khi bật nút gạt và khi đóng Thiết lập). Cửa sổ phía sau được mở, đóng, di chuyển thì chụp lại ngay (chậm khoảng 0,1 đến 0,2 giây); nội dung đổi bên trong cửa sổ (video, trang web) thì cập nhật mỗi giây; ảnh không đổi thì không vẽ lại (từ 1.26.0). Lúc đang chụp (dưới 0,1 giây mỗi lần) launcher không có trong ảnh chụp màn hình; cần chụp màn hình có launcher mà bị thiếu thì chụp lại hoặc tắt nút gạt Acrylic. Ảnh thu nhỏ còn 130 dòng, chỉ giữ trong bộ nhớ và bỏ khi launcher ẩn.
-- Không chụp được thì nền chỉ trong suốt như khi tắt nút gạt.
+**Nền launcher** (từ 1.35.0): đặc 100 %, không làm mờ và không chụp màn hình. Trước đó launcher tự chụp, làm mờ phần màn hình phía sau (nút gạt **Hiệu ứng mờ nền Acrylic**) và chụp lại mỗi giây khi đang hiện; đã bỏ để nhẹ máy. Mục `acrylic` trong `user.json` cũ được xóa ở lần lưu sau.
+
+**Sửa tool khi ổ mạng chậm** (từ 1.35.1): cửa sổ Sửa tool đọc file hiện tại của tool ở luồng khác. Quá 0,2 giây thì cửa sổ hiện trước, ghi "Đang đọc file…"; quá 8 giây thì ghi "Ổ mạng không trả lời nên chưa đọc được file.". Hộp chọn file, thư mục chờ ổ mạng tối đa 1 giây.
 
 ### 5.4.0.1 Màu của Thiết lập theo màu nền Launcher (từ 1.31.0)
 
 - Cửa sổ Thiết lập, mọi hộp thoại, thông báo "Đang mở…", menu chuột phải, chú thích và menu ở khay lấy màu từ màu nền đang chọn cho Launcher, đổi ngay khi đổi màu. Đang đăng nhập admin thì theo màu trong bản nháp. Chế độ sáng tối của Windows không còn ảnh hưởng (1.27.0 đến 1.30.0 theo Windows).
-- Nền đậm 100 %; chữ tự chọn trắng hoặc `#22282E`, không bóng, không viền. Màu chữ, hiệu ứng chữ, độ đậm nền của Launcher không áp dụng.
+- Nền đậm 100 %; chữ tự chọn trắng hoặc `#22282E`, không bóng, không viền. Màu chữ và hiệu ứng chữ của Launcher không áp dụng.
 - Nút màu cam giữ một màu `#A94F1D`; nền gần màu đó thì nút, ô đang chọn, công tắc và thanh trượt có viền để không chìm.
 - Mọi dòng chữ đạt tương phản ít nhất 4,5 trên mọi màu nền; nền lưng chừng làm chữ khó đọc thì Thiết lập chỉnh nền đậm hoặc nhạt đi một chút. Màu báo đúng, nhắc, lỗi khó thấy trên nền đó thì dùng màu chữ.
 
 ### 5.4.1 Tab Giới thiệu
 - Luôn hiện trong cửa sổ thiết lập, là tab cuối cùng.
 - Bố cục từ 1.22.3: thông tin ứng dụng nằm giữa phần trống phía trên mục **Sao lưu thiết lập** (mục 5.6.0, ở cuối trang, không đặt trong khung), căn giữa theo chiều ngang: logo lớn, tên ứng dụng, `Version`, `Build`, rồi hai nút **Mở hướng dẫn sử dụng** và **Check for Update** cạnh nhau. Kết quả kiểm tra cập nhật hiện ngay dưới hai nút. (1.22.2: phiên bản ở đầu trang, đăng nhập ở giữa; trước đó: đăng nhập ở trên, phiên bản sát cạnh dưới.)
-- **Đăng nhập admin** (từ 1.22.3): nút **Đăng nhập** ở góc dưới bên trái cửa sổ Thiết lập, có ở mọi trang. Bấm vào thì hiện popup **Đăng nhập Admin** có ô mật khẩu và hai nút **Xác nhận**, **Hủy** (Enter là Xác nhận, Esc là Hủy). Sai mật khẩu thì báo chữ đỏ trong popup và giữ popup. Thư mục nguồn chưa có danh mục thì popup thành **Tạo mật khẩu admin**, có thêm ô nhập lại. Không kết nối được thư mục nguồn thì popup ghi rõ đường dẫn; máy chưa có danh mục thì không có ô mật khẩu. Đăng nhập xong, nút đổi thành **Đăng xuất** ở cùng chỗ, cạnh dưới ngang với nút **Xuất…**. Đây là nơi duy nhất để đăng nhập; menu icon khay không có mục đăng nhập. Từ 1.29.0, đăng nhập xong thì nút **Đăng xuất** không giữ focus, để Enter không đăng xuất nhầm.
+- **Đăng nhập admin** (từ 1.22.3): nút **Đăng nhập admin** (trước 1.33.0 là **Đăng nhập**) ở góc dưới bên trái cửa sổ Thiết lập, có ở mọi trang. Bấm vào thì hiện popup **Đăng nhập admin** có ô mật khẩu và hai nút **Xác nhận**, **Hủy** (Enter là Xác nhận, Esc là Hủy). Sai mật khẩu thì báo chữ đỏ trong popup và giữ popup. Thư mục nguồn chưa có danh mục thì popup thành **Tạo mật khẩu admin**, có thêm ô nhập lại. Không kết nối được thư mục nguồn thì popup ghi rõ đường dẫn; máy chưa có danh mục thì không có ô mật khẩu. Đăng nhập xong, nút đổi thành **Đăng xuất** ở cùng chỗ, cạnh dưới ngang với nút **Xuất…**. Đây là nơi duy nhất để đăng nhập; menu icon khay không có mục đăng nhập. Từ 1.29.0, đăng nhập xong thì nút **Đăng xuất** không giữ focus, để Enter không đăng xuất nhầm.
 - **Mở hướng dẫn sử dụng** mở `C:\tool\FURU_TOOLS\_SysApps\FuruToolLauncher\Manual.html` (thư mục ứng dụng của máy này) bằng trình duyệt mặc định. File nằm trong folder `setup`; `build_release.bat` chép nó lên `_SysApps\FuruToolLauncher` ở thư mục nguồn, rồi Check for Update hoặc FDIS-Update đưa về từng máy. Máy chưa có file thì báo "Chưa có hướng dẫn sử dụng" kèm đường dẫn và nhắc bấm Check for Update.
 - Nút **Check for Update**: so phiên bản launcher và danh sách tool với thư mục nguồn, không có gì mới thì hiện "Bạn đang dùng phiên bản mới nhất". Nút này so từng file, nên phát hiện cả file bị thiếu hoặc thừa trên máy. Có khác biệt thì hiện popup hỏi có cập nhật không, không liệt kê file: **Đồng ý** thì sao chép, xong rồi đóng và mở lại cửa sổ Thiết lập với thông báo "Bạn đã cập nhật lên phiên bản mới nhất"; **Hủy** thì đóng popup. Chạy xong mà máy vẫn chưa có bản mới thì báo rõ.
 - **Thanh tiến trình** (từ 1.28.2): trong lúc Check for Update chạy, dưới hai nút có thanh mỏng rộng bằng hai nút, thay cho dòng kết quả. Lúc so với thư mục nguồn chưa biết có bao nhiêu file nên một đoạn thanh chạy qua lại, kèm "Đã so N file". Lúc chép, thanh chạy theo phần trăm: "Đang cập nhật 12/48 file", số phần trăm và tên file vừa xử lý (file chép và file xóa đều tính). Khi chuẩn bị mở launcher mới thì thanh lại chạy qua lại. Xong hoặc lỗi thì thanh ẩn, hiện dòng kết quả như trước. Không có nút Hủy, vì dừng giữa chừng thì danh mục và file trên máy có thể không khớp. Nút **Cập nhật** trên dải thông báo của launcher không có thanh này.
@@ -218,13 +217,15 @@ Build 2026/12/25
 - Shortcut chạy đúng file đích, tham số (ví dụ `RealSync.exe -r`) và thư mục làm việc ghi trong shortcut. Launcher chỉ phát hành file shortcut, không chép file đích; máy nhân viên phải có file đích ở cùng đường dẫn. Thiếu file đích thì báo lỗi kèm đường dẫn.
 - Thư mục làm việc là thư mục chứa tool, để tool dùng đường dẫn tương đối vẫn chạy đúng.
 - Thư mục: bấm vào thì mở bằng Explorer. Thư mục có thể ở ổ `C:\`, ổ mạng (ví dụ `E:\`) hoặc `\\máy chủ`; launcher chỉ lưu đường dẫn, không chép nội dung. Ô không bị mờ khi thiếu thư mục, vì kiểm tra ổ mạng mất kết nối làm launcher hiện chậm; bấm vào mới báo lỗi.
-- Không tìm thấy file (chưa đồng bộ xong): icon bị mờ, tên vẫn rõ, dưới tên ghi "Chưa có file trên máy" (tool cá nhân: "Không tìm thấy file"); bấm vào thì hiện thông báo kèm nút **Cập nhật ngay**.
+- Không tìm thấy file (chưa đồng bộ xong): icon bị mờ, tên vẫn rõ, dưới tên ghi "Chưa có file trên máy" (tool cá nhân: "Không tìm thấy file"); bấm vào thì hiện hộp "Máy này chưa có (tên tool)" kèm nút **Cập nhật** (trước 1.34.0 là **Cập nhật ngay**). Từ 1.34.0 đường dẫn của file nằm trong **Chi tiết**, gập sẵn, có nút **Sao chép đường dẫn** để gửi cho người quản lý; hộp báo thiếu file của tool cá nhân cũng vậy.
 - **Báo đang mở** (từ 1.23.0): launcher ẩn ngay khi bấm, nên tool chưa hiện cửa sổ sau 0,3 giây thì góc dưới bên phải màn hình chính hiện ô "Đang mở <tên tool>…". Ô tự ẩn khi có cửa sổ mới hiện lên trước, hoặc sau 5 giây; không nhận chuột, không lấy focus. Có cả khi mở bằng phím tắt riêng; không có khi đang mở Thiết lập, vì lúc đó launcher không ẩn.
 - **Font và dấu tiếng Việt** (từ 1.28.1): mọi cửa sổ, kể cả ô "Đang mở…", dùng font chung Arial (chữ Nhật: BIZ UDPGothic, Meiryo UI, Yu Gothic UI). Tên tool, tab, nhóm và tool yêu thích được gộp chữ với dấu thành một ký tự (Unicode NFC) khi đọc và khi lưu, nên tên gõ bằng bộ gõ kiểu Unicode tổ hợp vẫn hiện đúng. (1.28.0: ô "Đang mở…" dùng font mặc định Yu Gothic UI, dấu rời trong "Tạo" hiện thành ô vuông.)
 
 ### 5.6 Tool yêu thích
 - Bấm phải vào ô để ghim hoặc bỏ ghim; tool đã ghim vào nhóm đầu tiên của tab ★.
-- Trang **Cá nhân** trong Thiết lập có phần **Giao diện yêu thích**, bố cục như trang Tools: cột trái là nhóm (thêm, sửa tên, xóa, đổi thứ tự), cột phải là tool của nhóm. Mọi nhân viên dùng được, lưu ngay.
+- Trang **Cá nhân** trong Thiết lập có phần **Tool yêu thích** (trước 1.33.0 là **Giao diện yêu thích**), bố cục như trang Tools: cột trái là nhóm (thêm, sửa tên, xóa, đổi thứ tự), cột phải là tool của nhóm. Mọi nhân viên dùng được, lưu ngay.
+- **Danh sách tool** (từ 1.32.0, ở trang Cá nhân và Tools): đổi thứ tự bằng kéo thả dòng (có tay kéo ở đầu dòng; dòng đích được gạch cam, kéo gần mép thì tự cuộn), thay cho nút ↑ ↓; không còn đổi thứ tự tool bằng bàn phím. **Sửa** và **Xóa** là nút biểu tượng, luôn hiện ở mọi dòng, rê chuột thì hiện chú thích. 
+- **Danh sách nhóm và tab** ở cột trái (từ 1.33.0): cũng kéo thả để đổi thứ tự, không còn nút ↑ ↓. Dòng đang chọn có icon **Sửa** và **Xóa**; tay kéo hiện khi rê chuột hoặc đang chọn. Chưa xóa được thì icon Xóa mờ và chú thích nói lý do.
 - **+ Thêm tool** thêm file có sẵn trong ổ `C:\` của máy (cùng các loại file ở 5.5), hoặc một thư mục ở ổ bất kỳ kể cả ổ mạng. Launcher mở tại chỗ, không chép và không phát hành.
 - Icon của tool cá nhân chọn theo hai cách: file `.ico` hoặc `.png` (tối đa 1 MB), hoặc lấy từ file exe hay shortcut. Chưa chọn thì dùng icon mặc định (thư mục dùng icon thư mục).
 - Tool công ty đã ghim chỉ đổi được nhóm và thứ tự; tên và icon do admin quản lý. Ô nhập không sửa được thì hiện nền xám, chữ xám.
@@ -249,7 +250,7 @@ Build 2026/12/25
 - Tool nhân viên đã ghim mà cũng có trong nhóm mặc định thì chỉ hiện ở nhóm mặc định. Admin gỡ ra thì tool hiện lại ở nhóm cá nhân.
 
 ### 5.7 Quản lý và phát hành
-- Trang **Tools** trong cửa sổ Thiết lập gồm hai cột: cột trái là danh sách tab kèm số tool, nút **+ Thêm tab** và các nút ↑ ↓ Sửa Xóa cho tab đang chọn; cột phải là các tool của tab đó. Nút **+ Thêm tool** ở góc trên chọn sẵn tab đang xem.
+- Trang **Tools** trong cửa sổ Thiết lập gồm hai cột: cột trái là danh sách tab kèm số tool, nút **+ Thêm tab** và icon Sửa, Xóa ở dòng đang chọn, kéo thả để đổi thứ tự (từ 1.33.0); cột phải là các tool của tab đó. Nút **+ Thêm tool** ở góc trên chọn sẵn tab đang xem.
 - Chỉ xóa được tab không còn tool. Tab ★ luôn có và không chỉnh ở đây.
 - Thêm: chọn file hoặc cả thư mục tool, nhập tên, chọn tab và icon.
 - **Sửa tool** (từ 1.29.0): trên mục File hoặc thư mục có khung **Đang dùng** gồm icon, tên, tab và đường dẫn đầy đủ của tool như đang lưu; khung giữ nguyên trong lúc sửa. File không có trên máy thì khung ghi rõ. Thêm tool không có khung này.
@@ -305,7 +306,7 @@ Lỗi trước khi ghi danh mục thì dừng, báo lỗi và giữ nháp để 
   - `FuruToolLauncher.exe`: so phiên bản với launcher đang chạy. Launcher chạy ở nơi khác, ví dụ từ thư mục build, thì chỉ so danh mục.
   - `catalog.json`: so `revision` với bản trong `C:\tool`. File trên máy bị mất hoặc hỏng thì cũng tính là có bản mới, dù launcher vẫn chạy được bằng bản dự phòng.
 - Có bản mới: hiện dải thông báo trong cửa sổ (phần tool vẫn đủ số hàng đã chọn, cửa sổ cao thêm), ghi "Có bản cập nhật mới.", nhắc "Đóng các phần mềm đang chạy từ Launcher." (từ 1.29.1; trước đó "Hãy đóng tool trước." dễ hiểu nhầm là đóng Launcher) và có nút **Cập nhật**. Từ 1.23.0 dải nằm gọn một dòng, cùng tông màu với launcher, có chấm cam. Từ 1.25.0 nút **Cập nhật** màu cam có viền theo màu chữ, để không chìm khi nền launcher cũng màu cam hoặc đỏ.
-- **Tiến trình trên dải** (từ 1.28.3): bấm **Cập nhật** (hoặc **Cập nhật ngay** ở hộp báo thiếu file) thì nút ẩn đi và dải thành hai dòng: dòng trên ghi việc đang làm, dòng dưới là thanh rộng hết dải. Lúc so với nguồn: "Đang kiểm tra thư mục nguồn…", thanh chạy qua lại, "Đóng các phần mềm đang chạy từ Launcher." và "Đã so N file". Lúc chép: "Đang cập nhật 12/48 file", thanh theo phần trăm, tên file và số phần trăm. Lúc chuẩn bị launcher mới: "Đang chuẩn bị mở launcher bản mới…". Dải cao thêm trong lúc chạy nên các ô tool bị đẩy xuống; phần tool vẫn đủ số hàng. Launcher ẩn đi thì việc cập nhật vẫn chạy, mở lại là thấy tiến trình hiện tại; cập nhật chạy từ trang Giới thiệu cũng hiện trên dải. Xong: dải ghi "Đã cập nhật xong." khoảng 3 giây rồi theo trạng thái mới. Lỗi: dải giữ câu đầu của lỗi bằng màu cảnh báo, nút thành **Thử lại**; hộp báo lỗi đầy đủ vẫn hiện như trước. Thanh dùng màu nhấn và màu chữ của launcher. Không có nút Hủy.
+- **Tiến trình trên dải** (từ 1.28.3): bấm **Cập nhật** (ở dải hoặc ở hộp báo thiếu file) thì nút ẩn đi và dải thành hai dòng: dòng trên ghi việc đang làm, dòng dưới là thanh rộng hết dải. Lúc so với nguồn: "Đang kiểm tra thư mục nguồn…", thanh chạy qua lại, "Đóng các phần mềm đang chạy từ Launcher." và "Đã so N file". Lúc chép: "Đang cập nhật 12/48 file", thanh theo phần trăm, tên file và số phần trăm. Lúc chuẩn bị launcher mới: "Đang chuẩn bị mở launcher bản mới…". Dải cao thêm trong lúc chạy nên các ô tool bị đẩy xuống; phần tool vẫn đủ số hàng. Launcher ẩn đi thì việc cập nhật vẫn chạy, mở lại là thấy tiến trình hiện tại; cập nhật chạy từ trang Giới thiệu cũng hiện trên dải. Xong: dải ghi "Đã cập nhật xong." khoảng 3 giây rồi theo trạng thái mới. Lỗi: dải giữ câu đầu của lỗi bằng màu cảnh báo, nút thành **Thử lại**; hộp báo lỗi đầy đủ vẫn hiện như trước. Thanh dùng màu nhấn và màu chữ của launcher. Không có nút Hủy.
 - Không bắt buộc cập nhật: người dùng vẫn mở tool được. Dải thông báo hiện lại ở mỗi lần mở cho đến khi cập nhật xong **[Giả định]**.
 - Không đọc được `E:\` trong 3 giây **[Giả định]**: bỏ qua, không báo lỗi, launcher vẫn dùng bình thường.
 - Icon nằm ở ổ mạng được đọc ngầm: tạm hiện icon mặc định, đọc xong mới thay, nên mất kết nối không làm cửa sổ hiện chậm.

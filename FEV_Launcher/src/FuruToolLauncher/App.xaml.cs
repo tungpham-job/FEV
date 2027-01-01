@@ -72,6 +72,7 @@ public partial class App : Application
         _window.SettingsRequested += () => ShowSettings().OpenFromLauncher();
         // Đợi khởi động xong rồi mới dựng sẵn, để icon khay và phím tắt có trước
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, _window.Warm);
+        _window.AddRequested += () => ShowSettings().AddOwnTool();
         _window.EditRequested += id => ShowSettings().EditTool(id);
         _window.DeleteRequested += id => ShowSettings().DeleteTool(id);
         _hotkey.Pressed += () =>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup - Đánh giá Launcher khi chạy nền</title>
+<style>
+:root{--page:#10161e;--card:#1c2530;--line:#414a56;--ink:#fff;--mut:#c6ccd4;--good:#7fd99a;--warn:#ffc46b;--idea:#ffa36b}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 Arial,"BIZ UDPGothic","Meiryo UI",sans-serif;background:var(--page);color:var(--ink)}
+main{max-width:1000px;margin:0 auto;padding:28px 24px 60px}
+h1{font-size:22px;margin:0 0 6px}
+h2{font-size:18px;margin:38px 0 10px;padding-left:10px;border-left:4px solid var(--c,var(--line))}
+p{margin:0 0 14px;color:var(--mut);max-width:78ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:18px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.stat b{display:block;font-size:26px;line-height:1.25}
+.stat span{color:var(--mut);font-size:13px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:400}
+td:first-child{font-weight:700;width:30%}
+.tag{white-space:nowrap;font-weight:700}
+.yes{color:var(--good)}.may{color:var(--warn)}.no{color:var(--mut)}
+.note{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin-top:16px}
+</style>
+</head>
+<body>
+<main>
+<h1>Launcher 1.34.0 khi chạy nền</h1>
+<p>Đo ngày 2027/01/02 trên một máy, danh mục 9 tool. Đánh giá chung: <b style="color:var(--good)">tốt</b>, không thấy gì làm treo hay lag máy trong các phép đo.</p>
+<div class="stats">
+<div class="stat"><b>≈ 0 %</b><span>CPU khi cửa sổ ẩn</span></div>
+<div class="stat"><b>51 ms</b><span>Mở cửa sổ (mức giữa của 80 lần; lần đầu 115 ms)</span></div>
+<div class="stat"><b>213 MB</b><span>RAM của launcher đang chạy (phần riêng 127 MB)</span></div>
+<div class="stat"><b>4,4 %</b><span>CPU một nhân khi đang mở và bật làm mờ nền (tắt: 0,2 %)</span></div>
+</div>
+
+<h2 style="--c:var(--good)">Những vấn đề thực hiện tốt</h2>
+<div class="scroll"><table>
+<tr><th>Việc</th><th>Thực tế</th></tr>
+<tr><td>Không tốn máy khi ẩn</td><td>31 ms CPU trong 60 giây, không đọc ghi đĩa. Chỉ xem file danh mục trên máy 5 giây một lần.</td></tr>
+<tr><td>Không làm chậm bàn phím</td><td>Phím tắt đăng ký theo cách chuẩn của Windows, không chặn phím.</td></tr>
+<tr><td>Mở nhanh</td><td>95 % số lần dưới 69 ms. Cửa sổ được dựng sẵn lúc khởi động.</td></tr>
+<tr><td>Không thấy rò RAM</td><td>Mở đóng 80 lần: RAM và handle đứng yên từ lần thứ 20 (khoảng 180 MB trong chương trình đo).</td></tr>
+<tr><td>Mạng chậm không làm đứng máy nhân viên</td><td>Kiểm tra bản mới chạy ngầm, chờ tối đa 3 giây.</td></tr>
+<tr><td>Ổn định</td><td>Nhật ký Windows 14 ngày qua không có lỗi của bản đã cài (chỉ có lỗi từ các lần chạy thử).</td></tr>
+</table></div>
+
+<h2 style="--c:var(--warn)">Điểm chưa tốt</h2>
+<div class="scroll"><table>
+<tr><th>Điểm</th><th>Ảnh hưởng</th><th>Mức</th></tr>
+<tr><td>Cửa sổ sửa tool đọc thẳng ổ E:</td><td>Chỉ admin. Mất mạng đúng lúc đó thì cửa sổ có thể đứng vài giây. Thấy qua đọc code, chưa thử ngắt mạng.</td><td class="tag may">Vừa</td></tr>
+<tr><td>Làm mờ nền chụp lại màn hình liên tục</td><td>Khoảng 1 lần mỗi giây khi cửa sổ đang mở. Máy yếu hoặc phía sau có video thì có thể thấy rõ hơn.</td><td class="tag no">Nhỏ</td></tr>
+<tr><td>RAM hơi nhiều</td><td>Mức thường gặp của ứng dụng WPF, nhưng lớn so với một launcher. Máy 8 GB trở lên không đáng lo.</td><td class="tag no">Nhỏ</td></tr>
+<tr><td>Chưa kiểm chứng đủ</td><td>Chưa chạy liên tục nhiều ngày, chưa thử trên máy yếu.</td><td class="tag may">Cần thử</td></tr>
+</table></div>
+
+<h2 style="--c:var(--idea)">Có thể cải thiện bằng cách</h2>
+<div class="scroll"><table>
+<tr><th>Cách làm</th><th>Được gì, mất gì</th><th>Nên làm?</th></tr>
+<tr><td>Đọc ổ E: ở luồng ngầm, có giới hạn chờ</td><td>Cửa sổ admin không còn đứng khi mất mạng. Sửa gọn trong cửa sổ sửa tool.</td><td class="tag yes">Nên</td></tr>
+<tr><td>Chạy thử vài ngày trên máy nhân viên (bước 6)</td><td>Biết RAM có tăng dần không và máy yếu có chậm không. Không phải sửa code.</td><td class="tag yes">Nên</td></tr>
+<tr><td>Chụp nền thưa hơn, ví dụ 3 giây một lần</td><td>Bớt CPU khi đang mở (chưa đo được bớt bao nhiêu). Nền mờ đổi theo phía sau chậm hơn.</td><td class="tag may">Khi có máy kêu chậm</td></tr>
+<tr><td>Ép trả RAM khi ẩn cửa sổ</td><td>Con số trong Task Manager giảm, nhưng lần mở sau dễ chậm hơn.</td><td class="tag no">Không nên</td></tr>
+</table></div>
+<div class="note">Máy nhân viên thấy chậm thì có thể tắt ngay “Hiệu ứng mờ nền Acrylic” ở trang Giao diện, không cần cập nhật.</div>
+</main>
+</body>
+</html>

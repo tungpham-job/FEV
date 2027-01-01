@@ -96,14 +96,6 @@
                 <StackPanel>
                     <TextBlock Text="Màu nền" Style="{StaticResource CardTitle}" Margin="0,0,0,6" />
                     <ui:ColorEditor x:Name="BackgroundEditor" OneRow="True" Label="Màu tùy ý" ColorChanged="OnBackgroundChanged" />
-                    <Grid Style="{StaticResource Row}" Margin="0,6,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <Label Content="Độ đậm của nền" Target="{Binding ElementName=BackgroundSlider}" Style="{StaticResource RowLabel}" Width="118" />
-                            <Slider x:Name="BackgroundSlider" Width="220" Minimum="20" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="5"
-                                    IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center" ValueChanged="OnSlider" />
-                            <TextBlock x:Name="BackgroundSliderText" Margin="8,0,0,0" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Grid>
                 </StackPanel>
             </Border>
 
@@ -124,8 +116,7 @@
             <Border Style="{StaticResource Card}" Margin="0,10,0,0">
                 <StackPanel>
                     <TextBlock Text="Hiệu ứng" Style="{StaticResource CardTitle}" />
-                    <CheckBox x:Name="AnimationBox" Style="{DynamicResource Switch}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnEffects" />
-                    <CheckBox x:Name="AcrylicBox" Style="{DynamicResource Switch}" HorizontalAlignment="Left" Margin="0,8,0,2" Click="OnEffects" />
+                    <CheckBox x:Name="AnimationBox" Style="{DynamicResource Switch}" HorizontalAlignment="Left" Margin="0,8,0,2" Click="OnEffects" />
                 </StackPanel>
             </Border>
         </StackPanel>

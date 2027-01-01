@@ -40,7 +40,7 @@ internal static partial class Program
         string own = Path.Combine(Environment.SystemDirectory, "charmap.exe");
         fav.Put(new FavoriteItem("own", "Bảng ký tự", own), fav.SaveGroup(null, "Của tôi").Id);
         // Tắt hiệu ứng để ảnh chụp không rơi vào lúc đang mờ dở
-        settings.Animations = settings.Acrylic = false;
+        settings.Animations = false;
         var state = new LauncherState(settings, app, source, data);
         var launcher = new LauncherWindow(state);
         LauncherView View() => (LauncherView)launcher.DataContext;
@@ -57,7 +57,7 @@ internal static partial class Program
         var page = (PersonalPage)window.CurrentPage!;
         string Rows() => string.Join(",", Part<ItemsControl>(page, "ToolList").Items.Cast<AdminRow>().Select(r => r.Id));
         Check("admin page has one fixed group", Part<ListBox>(page, "GroupList").Items.Cast<TabRow>().Single() is { Name: "Mặc định", Count: 0 }
-            && Part<Panel>(page, "GroupButtons").Visibility == Visibility.Collapsed && Part<TextBlock>(page, "EmptyText").Text.Length > 0);
+            && Part<Button>(page, "AddGroupButton").Visibility == Visibility.Collapsed && Part<TextBlock>(page, "EmptyText").Text.Length > 0);
 
         // Thêm bằng menu chuột phải trên launcher
         Click((FrameworkElement)launcher.Content, "design", launcher);
@@ -120,7 +120,7 @@ internal static partial class Program
             && Part<TextBlock>(new ToolDialog(state, session.FindTool("c")!), "TabHint").Visibility == Visibility.Collapsed);
 
         window.UpdateLayout();
-        Click(page, b => (string?)b.Content == "↑" && b.DataContext is AdminRow row && row.Id == only.Id);
+        page.MoveTo(only.Id!, "b");
         Check("order can be changed", Rows() == $"a,{only.Id},b,{both.Id}");
         Save(window, Path.Combine(output, "defaultgroup.png"));
         window.Show();
@@ -163,7 +163,7 @@ internal static partial class Program
         Check("staff cannot pin or edit default tools", View().Groups[0].Tools.All(t => t is { PinVisibility: Visibility.Collapsed, EditVisibility: Visibility.Collapsed })
             && View().Groups[1].Tools[0].PinText == "Bỏ ghim khỏi yêu thích");
         Check("staff page shows only personal groups", string.Join(",", Part<ListBox>(page, "GroupList").Items.Cast<TabRow>().Select(g => g.Name + g.Count)) == "Chung1,Của tôi1"
-            && Part<Panel>(page, "GroupButtons").Visibility == Visibility.Visible && Rows() == "b");
+            && Part<Button>(page, "AddGroupButton").Visibility == Visibility.Visible && Rows() == "b");
         Check("closed session cannot change the group", Throws<InvalidOperationException>(() => session.AddToDefaultGroup(["c"]))
             && Throws<InvalidOperationException>(() => session.RemoveFromDefaultGroup("a")) && Throws<InvalidOperationException>(() => session.MoveInDefaultGroup("a", 1)));
         Save(launcher, Path.Combine(output, "defaultstaff.png"));

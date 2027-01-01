@@ -30,35 +30,18 @@
                 <Button x:Name="AddToolButton" DockPanel.Dock="Right" Content="＋ Thêm tool" Style="{DynamicResource TextButton}" Click="OnAdd" />
                 <Button x:Name="ClearKeysButton" DockPanel.Dock="Right" Content="× Xóa phím tắt" Style="{DynamicResource TextButton}" Foreground="{DynamicResource Ink}"
                         Margin="0,0,4,0" Click="OnClearKeys" ToolTip="Xóa phím tắt riêng của mọi tool trong tab Yêu thích" ToolTipService.ShowOnDisabled="True" />
-                <TextBlock Text="Giao diện yêu thích" Style="{DynamicResource Title}" Margin="0" VerticalAlignment="Center" />
+                <TextBlock Text="Tool yêu thích" Style="{DynamicResource Title}" Margin="0" VerticalAlignment="Center" />
             </DockPanel>
         </Border>
 
-        <Border DockPanel.Dock="Left" Width="168" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="0,0,12,16">
+        <Border DockPanel.Dock="Left" Width="192" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="0,0,12,16">
             <DockPanel VerticalAlignment="Top">
                 <TextBlock x:Name="DefaultGroupHint" DockPanel.Dock="Bottom" Style="{DynamicResource Hint}" Margin="2,4,0,0" Visibility="Collapsed"
                            Text="Hiện ở đầu tab ★ của mọi nhân viên, không có tiêu đề. Có hiệu lực sau khi phát hành." />
-                <StackPanel x:Name="GroupButtons" DockPanel.Dock="Bottom">
-                    <Button x:Name="AddGroupButton" Content="＋ Thêm nhóm" Style="{DynamicResource TextButton}" HorizontalAlignment="Left" Margin="2,2,0,8" Click="OnAddGroup" />
-                    <StackPanel Orientation="Horizontal">
-                        <Button x:Name="GroupUpButton" Style="{DynamicResource Small}" Margin="0" Content="↑" Click="OnGroupUp" AutomationProperties.Name="Đưa nhóm đang chọn lên" />
-                        <Button x:Name="GroupDownButton" Style="{DynamicResource Small}" Margin="6,0,0,0" Content="↓" Click="OnGroupDown" AutomationProperties.Name="Đưa nhóm đang chọn xuống" />
-                        <Button x:Name="GroupEditButton" Style="{DynamicResource Small}" Margin="6,0,0,0" Content="Sửa" Click="OnGroupEdit" AutomationProperties.Name="Sửa tên nhóm đang chọn" />
-                        <Button x:Name="GroupDeleteButton" Style="{DynamicResource Small}" Margin="6,0,0,0" Content="Xóa" Click="OnGroupDelete" AutomationProperties.Name="Xóa nhóm đang chọn"
-                                ToolTip="Phải còn ít nhất một nhóm" ToolTipService.ShowOnDisabled="True" />
-                    </StackPanel>
-                </StackPanel>
+                <Button x:Name="AddGroupButton" DockPanel.Dock="Bottom" Content="＋ Thêm nhóm" Style="{DynamicResource TextButton}" HorizontalAlignment="Left" Margin="2,2,0,0" Click="OnAddGroup" />
                 <ListBox x:Name="GroupList" SelectedValuePath="Id" Style="{DynamicResource NavList}" SelectionChanged="OnGroupSelected"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Nhóm">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Foreground="{DynamicResource Muted}" FontWeight="Normal" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                            </DockPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Nhóm" ItemTemplate="{DynamicResource NavRow}"
+                         KeyboardNavigation.TabNavigation="Local" ButtonBase.Click="OnGroupButton" />
             </DockPanel>
         </Border>
 
@@ -67,12 +50,16 @@
                 <ItemsControl x:Name="ToolList" Focusable="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,7">
+                            <Border x:Name="Row" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,7" Background="Transparent">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="Xóa" Click="OnDelete" AutomationProperties.Name="{Binding DeleteLabel}" />
-                                    <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="Sửa" Click="OnEdit" AutomationProperties.Name="{Binding EditLabel}" />
-                                    <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="↓" IsEnabled="{Binding CanDown}" Click="OnDown" AutomationProperties.Name="{Binding DownLabel}" />
-                                    <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="↑" IsEnabled="{Binding CanUp}" Click="OnUp" AutomationProperties.Name="{Binding UpLabel}" />
+                                    <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Width="32" Height="30" Padding="0" Click="OnDelete" ToolTip="Xóa" AutomationProperties.Name="{Binding DeleteLabel}">
+                                        <TextBlock Text="&#xE74D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" />
+                                    </Button>
+                                    <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Width="32" Height="30" Padding="0" Click="OnEdit" ToolTip="Sửa" AutomationProperties.Name="{Binding EditLabel}">
+                                        <TextBlock Text="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" />
+                                    </Button>
+                                    <TextBlock x:Name="Grip" DockPanel.Dock="Left" Text="&#xE784;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource Muted}"
+                                               VerticalAlignment="Stretch" Padding="0,8,8,0" Cursor="SizeNS" Visibility="{Binding GripVisibility}" ToolTip="Kéo để đổi thứ tự" Background="Transparent" />
                                     <ContentPresenter Content="{Binding Icon}" VerticalAlignment="Center" Margin="0,0,9,0" />
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />

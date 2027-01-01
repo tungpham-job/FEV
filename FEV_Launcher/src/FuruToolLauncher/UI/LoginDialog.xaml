@@ -1,14 +1,14 @@
 <Window x:Class="FuruToolLauncher.UI.LoginDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Đăng nhập Admin" Width="440" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Title="Đăng nhập admin" Width="440" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource Back}" Foreground="{DynamicResource Ink}" FontFamily="{DynamicResource AppFont}" FontSize="14"
         UseLayoutRounding="True">
     <Window.Resources>
         <ResourceDictionary Source="pack://application:,,,/FuruToolLauncher;component/UI/Styles.xaml" />
     </Window.Resources>
     <StackPanel Margin="20">
-        <TextBlock x:Name="Heading" Text="Đăng nhập Admin" Style="{StaticResource Title}" />
+        <TextBlock x:Name="Heading" Text="Đăng nhập admin" Style="{StaticResource Title}" />
         <TextBlock x:Name="StatusText" TextWrapping="Wrap" Margin="0,0,0,12" />
         <StackPanel x:Name="PasswordForm">
             <Label x:Name="PasswordLabel" Content="Mật khẩu" Target="{Binding ElementName=Password}" Padding="0,0,0,5" FontWeight="SemiBold" />

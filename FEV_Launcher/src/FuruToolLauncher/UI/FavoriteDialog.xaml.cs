@@ -41,6 +41,12 @@ public partial class FavoriteDialog : Window
         GroupBox.SelectedValue = groupId;
         FileHint.Text = $"File trong ổ C:\\ ({Catalog.ToolTypes}), hoặc thư mục ở ổ C:\\ hay ổ mạng. Launcher mở tại chỗ, không chép đi.";
         KeyPicker.Setup(state, existing?.Id, existing is null ? null : state.Settings.ToolKeys.GetValueOrDefault(existing.Id));
+        KeyPicker.Chosen += () =>
+        {
+            KeyPicker.Visibility = Visibility.Collapsed;
+            ShowKey();
+        };
+        ShowKey();
 
         if (existing is { IsOwn: false })
         {
@@ -139,6 +145,26 @@ public partial class FavoriteDialog : Window
     {
         _state.Settings.Favorites.Put(new FavoriteItem(id), (string)GroupBox.SelectedValue);
         DialogResult = true;
+    }
+
+    private void ShowKey()
+    {
+        bool open = KeyPicker.Visibility == Visibility.Visible;
+        KeyNow.Text = KeyPicker.Value?.ToString() ?? "Không đặt";
+        KeyToggle.Content = open ? "Đóng bảng phím" : KeyPicker.Value is null ? "Đặt phím…" : "Đổi phím…";
+        KeyClear.Visibility = KeyPicker.Value is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnKeyToggle(object sender, RoutedEventArgs e)
+    {
+        KeyPicker.Visibility = KeyPicker.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        ShowKey();
+    }
+
+    private void OnKeyClear(object sender, RoutedEventArgs e)
+    {
+        KeyPicker.Clear();
+        ShowKey();
     }
 
     private void OnPickFile(object sender, RoutedEventArgs e)

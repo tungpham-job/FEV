@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup - Đánh giá lại Launcher 1.35.0 khi chạy nền</title>
+<style>
+:root{--page:#10161e;--card:#1c2530;--line:#414a56;--ink:#fff;--mut:#c6ccd4;--good:#7fd99a;--warn:#ffc46b;--idea:#ffa36b}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 Arial,"BIZ UDPGothic","Meiryo UI",sans-serif;background:var(--page);color:var(--ink)}
+main{max-width:1000px;margin:0 auto;padding:28px 24px 60px}
+h1{font-size:22px;margin:0 0 6px}
+h2{font-size:18px;margin:38px 0 10px;padding-left:10px;border-left:4px solid var(--c,var(--line))}
+p{margin:0 0 14px;color:var(--mut);max-width:78ch}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:400}
+td:first-child{font-weight:700;width:30%}
+.cmp td:nth-child(2){color:var(--mut)}
+.cmp td:nth-child(3){font-weight:700;font-size:16px}
+.tag{white-space:nowrap;font-weight:700}
+.yes{color:var(--good)}.may{color:var(--warn)}.no{color:var(--mut)}
+.note{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin-top:16px}
+</style>
+</head>
+<body>
+<main>
+<h1>Launcher 1.35.0 khi chạy nền, sau khi bỏ nền mờ</h1>
+<p>Đo ngày 2027/01/02 trên cùng một máy, danh mục 9 tool. Đánh giá chung: <b style="color:var(--good)">tốt hơn</b>. Điểm tốn CPU lúc mở đã hết.</p>
+
+<h2>So với 1.34.0</h2>
+<div class="scroll"><table class="cmp">
+<tr><th>Số đo</th><th>1.34.0</th><th>1.35.0</th><th>Nhận xét</th></tr>
+<tr><td>CPU khi đang mở, đứng yên</td><td>4,4 % một nhân</td><td>≈ 0 %</td><td class="tag yes">Tốt hơn rõ</td></tr>
+<tr><td>CPU khi cửa sổ ẩn</td><td>≈ 0 %</td><td>0 đến 0,9 %</td><td class="tag no">Như cũ (2 lần đo)</td></tr>
+<tr><td>Mở cửa sổ (mức giữa của 80 lần)</td><td>51 ms</td><td>40 ms</td><td class="tag yes">Nhanh hơn</td></tr>
+<tr><td>Dựng sẵn lúc khởi động</td><td>282 ms</td><td>167 ms</td><td class="tag yes">Nhanh hơn</td></tr>
+<tr><td>RAM riêng sau 80 lần mở</td><td>153 MB</td><td>133 MB</td><td class="tag yes">Bớt 20 MB</td></tr>
+<tr><td>RAM tổng sau 80 lần mở</td><td>178 MB</td><td>180 MB</td><td class="tag no">Không đổi</td></tr>
+</table></div>
+<p style="margin-top:10px">Các số trên đo bằng chương trình đo, bật hiệu ứng chuyển động. Bản đã cài trên máy này vẫn là 1.34.0 và đang không chạy, nên chưa đo được 1.35.0 khi chạy thật.</p>
+
+<h2 style="--c:var(--good)">Những vấn đề thực hiện tốt</h2>
+<div class="scroll"><table>
+<tr><th>Việc</th><th>Thực tế</th></tr>
+<tr><td>Không còn chụp màn hình</td><td>Hết CPU tốn cho nền mờ, và Launcher không còn bị thiếu trong ảnh chụp hay khi chia sẻ màn hình.</td></tr>
+<tr><td>Gần như không tốn CPU</td><td>Cả lúc ẩn lẫn lúc mở đứng yên. Chỉ xem file danh mục trên máy 5 giây một lần.</td></tr>
+<tr><td>Mở nhanh</td><td>95 % số lần dưới 66 ms, lần đầu 119 ms.</td></tr>
+<tr><td>Không thấy rò RAM</td><td>Mở đóng 80 lần: RAM và handle đứng yên từ lần thứ 20.</td></tr>
+<tr><td>Không làm chậm bàn phím, không đứng vì mạng</td><td>Giữ như cũ: phím tắt đăng ký theo cách chuẩn của Windows; kiểm tra bản mới chạy ngầm.</td></tr>
+</table></div>
+
+<h2 style="--c:var(--warn)">Điểm chưa tốt</h2>
+<div class="scroll"><table>
+<tr><th>Điểm</th><th>Ảnh hưởng</th><th>Mức</th></tr>
+<tr><td>Cửa sổ sửa tool đọc thẳng ổ E:</td><td>Chỉ admin. Mất mạng đúng lúc đó thì cửa sổ có thể đứng vài giây. Thấy qua đọc code, chưa thử ngắt mạng.</td><td class="tag may">Vừa</td></tr>
+<tr><td>RAM vẫn khoảng 180 MB</td><td>Phần lớn là nền WPF và .NET, bỏ nền mờ không làm giảm đáng kể.</td><td class="tag no">Nhỏ</td></tr>
+<tr><td>Chưa kiểm chứng đủ</td><td>Chưa chạy nhiều ngày, chưa thử trên máy yếu, chưa đo bản cài 1.35.0.</td><td class="tag may">Cần thử</td></tr>
+</table></div>
+
+<h2 style="--c:var(--idea)">Có thể cải thiện bằng cách</h2>
+<div class="scroll"><table>
+<tr><th>Cách làm</th><th>Được gì, mất gì</th><th>Nên làm?</th></tr>
+<tr><td>Đọc ổ E: ở luồng ngầm, có giới hạn chờ</td><td>Cửa sổ admin không đứng khi mất mạng. Sửa gọn trong cửa sổ sửa tool.</td><td class="tag yes">Nên</td></tr>
+<tr><td>Cài 1.35.0 và dùng thử vài ngày (bước 6)</td><td>Biết RAM có tăng dần không và máy yếu có chậm không. Không phải sửa code.</td><td class="tag yes">Nên</td></tr>
+<tr><td>Chỉnh cách .NET quản lý bộ nhớ</td><td>Có thể bớt ít RAM, chưa đo được bao nhiêu; có thể làm chậm việc khác.</td><td class="tag no">Chưa cần</td></tr>
+<tr><td>Ép trả RAM khi ẩn cửa sổ</td><td>Con số trong Task Manager giảm, nhưng lần mở sau dễ chậm hơn.</td><td class="tag no">Không nên</td></tr>
+</table></div>
+<div class="note">Về chạy nền, Launcher đã đủ để đưa đi chạy thử. Việc sửa code còn đáng làm chỉ là phần đọc ổ E: của admin.</div>
+</main>
+</body>
+</html>

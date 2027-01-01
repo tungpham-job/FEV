@@ -40,7 +40,13 @@
         </StackPanel>
 
         <Label Content="Phím tắt riêng" Style="{StaticResource Field}" />
-        <local:ToolKeyPicker x:Name="KeyPicker" />
+        <!-- Bảng 36 phím chỉ mở khi cần, để cửa sổ thấp hơn -->
+        <StackPanel Orientation="Horizontal">
+            <TextBlock x:Name="KeyNow" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <Button x:Name="KeyToggle" Style="{StaticResource Small}" Margin="0" Click="OnKeyToggle" />
+            <Button x:Name="KeyClear" Style="{StaticResource Small}" Content="Xóa phím" Click="OnKeyClear" />
+        </StackPanel>
+        <local:ToolKeyPicker x:Name="KeyPicker" Compact="True" Visibility="Collapsed" />
 
         <TextBlock x:Name="ErrorText" Style="{StaticResource Error}" Margin="0,12,0,0" AutomationProperties.LiveSetting="Assertive" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">

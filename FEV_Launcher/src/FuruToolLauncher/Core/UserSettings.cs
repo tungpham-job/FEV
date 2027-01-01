@@ -47,9 +47,6 @@ public sealed class UserSettings
     /// <summary>Hiệu ứng khi mở, ẩn, chuyển tab và rê chuột trên launcher. Cố ý không phụ thuộc cài đặt hiệu ứng của Windows.</summary>
     public bool Animations { get; set; } = true;
 
-    /// <summary>Làm mờ phần màn hình phía sau launcher. Cũng không phụ thuộc cài đặt của Windows.</summary>
-    public bool Acrylic { get; set; } = true;
-
     /// <summary>Phím tắt riêng của tool yêu thích, theo ID tool. Chỉ có hiệu lực khi tool còn trong tab ★.</summary>
     public Dictionary<string, Hotkey> ToolKeys { get; } = [];
 
@@ -85,7 +82,6 @@ public sealed class UserSettings
         public string? SourceFolder { get; set; }
         public AppearanceDoc? Appearance { get; set; }
         public bool? Animations { get; set; }
-        public bool? Acrylic { get; set; }
     }
 
     public static UserSettings Load(string path)
@@ -124,7 +120,6 @@ public sealed class UserSettings
         if (Path.IsPathFullyQualified(dto.SourceFolder ?? "")) SourceFolder = dto.SourceFolder!;
         Appearance = dto.Appearance;
         Animations = dto.Animations ?? true;
-        Acrylic = dto.Acrylic ?? true;
         if (dto.FavoriteGroups is not null) Favorites.Load(dto.FavoriteGroups);
         else foreach (string id in (dto.Favorites ?? []).OfType<string>().Distinct()) Favorites.Toggle(id);
         ReadToolKeys(dto.ToolHotkeys);
@@ -147,7 +142,7 @@ public sealed class UserSettings
     #region Xuất, nhập
 
     /// <summary>Các mục ở trang Cá nhân và Giao diện, dùng khi xuất ra file. Không có thư mục ứng dụng, thư mục nguồn và tool gần đây.</summary>
-    private static readonly string[] PortableNames = ["format", "hotkey", "defaultTabId", "favoriteGroups", "toolHotkeys", "appearance", "animations", "acrylic"];
+    private static readonly string[] PortableNames = ["format", "hotkey", "defaultTabId", "favoriteGroups", "toolHotkeys", "appearance", "animations"];
 
     /// <summary>Nội dung để xuất ra file; giống user.json nhưng chỉ có các mục ở trang Cá nhân và Giao diện.</summary>
     public JsonObject ToPortable()
@@ -178,7 +173,6 @@ public sealed class UserSettings
         foreach ((string id, Hotkey key) in other.ToolKeys) ToolKeys[id] = key;
         Appearance = other.Appearance;
         Animations = other.Animations;
-        Acrylic = other.Acrylic;
     }
 
     /// <summary>Đường dẫn đầy đủ của icon cá nhân; null nếu tên không hợp lệ.</summary>
@@ -248,7 +242,8 @@ public sealed class UserSettings
         SetOrRemove(raw, "appFolder", AppFolder, DefaultAppFolder);
         SetOrRemove(raw, "sourceFolder", SourceFolder, DefaultSourceFolder);
         SetOrRemove(raw, "animations", Animations, true);
-        SetOrRemove(raw, "acrylic", Acrylic, true);
+        // Bản trước 1.35.0 có tùy chọn mờ nền
+        raw.Remove("acrylic");
         if (ToolKeys.Count == 0) raw.Remove("toolHotkeys");
         else raw["toolHotkeys"] = new JsonObject(ToolKeys.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)JsonValue.Create(p.Value.ToString()))));
         if (Recent.Count == 0) raw.Remove("recent");

@@ -30,20 +30,6 @@ public sealed class LauncherState
     /// <summary>Số hàng launcher hiện được khi màn hình không đủ chỗ cho số hàng đã chọn; null nếu đủ chỗ.</summary>
     public int? FittingRows { get; set; }
 
-    /// <summary>Màu chữ launcher đang dùng, để trang Giao diện báo chữ có dễ đọc không; null khi chưa có launcher.</summary>
-    public TextLook? ShownText
-    {
-        get;
-        set
-        {
-            if (field == value) return;
-            field = value;
-            ShownTextChanged?.Invoke();
-        }
-    }
-
-    public event Action? ShownTextChanged;
-
     /// <summary>Lần lưu gần nhất của giao diện không thành công.</summary>
     public bool SaveFailed { get; private set; }
 
@@ -355,10 +341,9 @@ public sealed class LauncherState
 
     /// <summary>Luôn là thiết lập của người đang dùng, kể cả khi đăng nhập admin, nên không nằm trong bản nháp.
     /// Trả về false nếu không lưu được cho lần sau.</summary>
-    public bool SetEffects(bool animations, bool acrylic)
+    public bool SetEffects(bool animations)
     {
         Settings.Animations = animations;
-        Settings.Acrylic = acrylic;
         bool saved = Settings.Save();
         NotifyChanged();
         return saved;
@@ -367,7 +352,7 @@ public sealed class LauncherState
     /// <summary>Admin: về giá trị ban đầu. Người khác: xóa bản riêng để dùng mặc định của công ty. Hiệu ứng thì bật lại.</summary>
     public void ResetLook()
     {
-        if (!Settings.Animations || !Settings.Acrylic) SetEffects(true, true);
+        if (!Settings.Animations) SetEffects(true);
         if (Session is not null)
         {
             // Không tạo thay đổi trong bản nháp khi chỉ có hiệu ứng khác mặc định

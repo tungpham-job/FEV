@@ -23,6 +23,9 @@
                 <Setter TargetName="track" Property="Background" Value="#2458E6"/>
                 <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
               </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45"/>
+              </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="track" Property="BorderBrush" Value="#1A1F2B"/>
               </Trigger>
@@ -51,15 +54,15 @@
       <StackPanel>
         <TextBlock Text="Tiện ích" FontWeight="Bold" Margin="0,0,0,6"/>
         <CheckBox x:Name="ChkOpen" Style="{StaticResource Switch}" Content="Tự mở thư mục đích khi xong"/>
-        <CheckBox x:Name="ChkRecent" Style="{StaticResource Switch}" Content="Nhớ đường dẫn gần đây"/>
-        <CheckBox x:Name="ChkLog" Style="{StaticResource Switch}" Content="Lưu log"/>
+        <DockPanel Margin="0,4"><ComboBox x:Name="CboRecent" DockPanel.Dock="Right"/><TextBlock Text="Số thư mục đích gần đây sẽ lưu" VerticalAlignment="Center"/></DockPanel>
         <StackPanel x:Name="LogRow" Margin="0,6,0,0" HorizontalAlignment="Left"/>
       </StackPanel>
     </Border>
     <Border Style="{StaticResource Box}">
       <StackPanel>
         <TextBlock Text="Robocopy" FontWeight="Bold" Margin="0,0,0,6"/>
-        <DockPanel Margin="0,4"><ComboBox x:Name="CboThreads" DockPanel.Dock="Right"/><TextBlock Text="Số luồng copy song song (/MT)" VerticalAlignment="Center"/></DockPanel>
+        <DockPanel Margin="0,4"><ComboBox x:Name="CboThreads" DockPanel.Dock="Right" Width="110"/><TextBlock Text="Số file copy cùng lúc (/MT)" VerticalAlignment="Center"/></DockPanel>
+        <CheckBox x:Name="ChkCompress" Style="{StaticResource Switch}" Content="Nén khi truyền (/COMPRESS)"/>
         <DockPanel Margin="0,4"><ComboBox x:Name="CboRetries" DockPanel.Dock="Right"/><TextBlock Text="Số lần thử lại khi lỗi (/R)" VerticalAlignment="Center"/></DockPanel>
         <DockPanel Margin="0,4"><ComboBox x:Name="CboWait" DockPanel.Dock="Right"/><TextBlock Text="Thời gian chờ giữa hai lần thử, giây (/W)" VerticalAlignment="Center"/></DockPanel>
       </StackPanel>

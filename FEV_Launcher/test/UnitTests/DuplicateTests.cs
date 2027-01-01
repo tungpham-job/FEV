@@ -38,7 +38,7 @@ internal static partial class Program
 
         UserSettings settings = NewSettings(work);
         settings.DefaultTabId = Catalog.FavoritesTabId;
-        settings.Animations = settings.Acrylic = false;
+        settings.Animations = false;
         Favorites fav = settings.Favorites;
         string group = fav.Groups[0].Id;
         fav.Put(new FavoriteItem("own-file", "Của tôi A", sameFile), group);

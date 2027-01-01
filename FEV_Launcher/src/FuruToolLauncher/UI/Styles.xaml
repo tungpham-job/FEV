@@ -68,6 +68,12 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource AccentInk}" />
         <Setter Property="Padding" Value="7,5" />
+        <Style.Triggers>
+            <!-- Nhạt hơn nút thường một chút, để chữ cam trên nền sáng vẫn đủ tương phản khi rê chuột -->
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource FieldBack}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
     <!-- Ô màu: giữ nguyên màu khi rê chuột -->
     <Style x:Key="Swatch" TargetType="Button">
@@ -164,6 +170,10 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter Property="Background" Value="{DynamicResource Soft}" />
                         </Trigger>
+                        <!-- Phím Tab chỉ dừng ở dòng đang chọn, rồi đến các nút trong dòng đó; đổi dòng bằng phím mũi tên -->
+                        <Trigger Property="IsSelected" Value="False">
+                            <Setter Property="IsTabStop" Value="False" />
+                        </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
                             <Setter Property="Foreground" Value="{DynamicResource AccentInk}" />
@@ -174,6 +184,66 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!-- Nút biểu tượng nằm gọn trong một dòng của NavList; lề âm để dòng không cao lên -->
+    <Style x:Key="RowIcon" TargetType="Button" BasedOn="{StaticResource Small}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Margin" Value="2,-4,0,-4" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource FieldBack}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ButtonLine}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <!-- Một tab hoặc nhóm (TabRow): tay kéo khi rê chuột hoặc đang chọn, nút Sửa và Xóa ở dòng đang chọn -->
+    <DataTemplate x:Key="NavRow">
+        <Border x:Name="Row" Background="Transparent">
+            <DockPanel>
+                <TextBlock x:Name="Grip" DockPanel.Dock="Left" Text="&#xE784;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" FontWeight="Normal" Foreground="{DynamicResource Muted}"
+                           VerticalAlignment="Center" Margin="-8,0,3,0" Cursor="SizeNS" ToolTip="Kéo để đổi thứ tự" Visibility="Hidden" />
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Foreground="{DynamicResource Muted}" FontWeight="Normal" Margin="6,0,0,0" VerticalAlignment="Center" />
+                <Button x:Name="RowDelete" DockPanel.Dock="Right" Style="{DynamicResource RowIcon}" Tag="Delete" IsEnabled="{Binding CanDelete}" Visibility="Collapsed"
+                        ToolTip="{Binding DeleteTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding DeleteLabel}">
+                    <TextBlock Text="&#xE74D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" />
+                </Button>
+                <Button x:Name="RowEdit" DockPanel.Dock="Right" Style="{DynamicResource RowIcon}" Tag="Edit" Visibility="Collapsed"
+                        ToolTip="Sửa tên" AutomationProperties.Name="{Binding EditLabel}">
+                    <TextBlock Text="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" />
+                </Button>
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Name}" />
+            </DockPanel>
+        </Border>
+        <DataTemplate.Triggers>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding CanMove}" Value="True" />
+                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter TargetName="Grip" Property="Visibility" Value="Visible" />
+            </MultiDataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding CanMove}" Value="True" />
+                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter TargetName="Grip" Property="Visibility" Value="Visible" />
+            </MultiDataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding CanEdit}" Value="True" />
+                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter TargetName="RowEdit" Property="Visibility" Value="Visible" />
+                <Setter TargetName="RowDelete" Property="Visibility" Value="Visible" />
+            </MultiDataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
 
     <!-- Chữ -->
     <Style x:Key="Title" TargetType="TextBlock">

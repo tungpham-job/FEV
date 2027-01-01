@@ -12,14 +12,13 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Shell;
 using Microsoft.Win32;
 
 namespace FevFastCopy
 {
     public partial class MainController
     {
-        private const string AppTitle = "FEV_FastCopy";
-
         public Window Window { get; private set; }
 
         private readonly ObservableCollection<SourceItem> sources = new ObservableCollection<SourceItem>();
@@ -33,9 +32,11 @@ namespace FevFastCopy
         private bool closeAfterStop;
         private CopyJob stopped;   // 「Copy tiếp」で再開する内容
         private AppSettings settings;
-        private Border progressCard;
+        private Border progressCard, banner;
+        private System.Windows.Controls.Primitives.Popup recentPopup;
+        private bool recentWasOpen;
         private ProgressBar bar;
-        private TextBlock txtPercent, txtState, txtFiles, txtBytes, txtSpeed, txtLeft, txtCurrent;
+        private TextBlock txtPercent, txtState, txtLeft, txtCurrent;
 
         private bool Busy { get { return checking != null || copying != null; } }
 
@@ -59,11 +60,12 @@ namespace FevFastCopy
             bar = Find<ProgressBar>("Bar");
             txtPercent = Find<TextBlock>("TxtPercent");
             txtState = Find<TextBlock>("TxtState");
-            txtFiles = Find<TextBlock>("TxtFiles");
-            txtBytes = Find<TextBlock>("TxtBytes");
-            txtSpeed = Find<TextBlock>("TxtSpeed");
             txtLeft = Find<TextBlock>("TxtLeft");
             txtCurrent = Find<TextBlock>("TxtCurrent");
+            banner = Find<Border>("Banner");
+            Window.TaskbarItemInfo = new TaskbarItemInfo();
+            Find<Button>("BtnBanner").Click += delegate { OpenLog(); };
+            Find<Button>("BtnOpenDest").Click += delegate { if (finished != null) OpenFolder(finished.Dest); };
 
             ItemsControl list = Find<ItemsControl>("SourceList");
             list.ItemsSource = sources;
@@ -85,26 +87,17 @@ namespace FevFastCopy
                 sources.Clear();
                 Refresh();
             };
-            btnCopy.Click += delegate { if (stopped != null) Resume(); else CheckAndAsk(); };
+            btnCopy.Click += delegate { Primary(); };
             Find<Button>("BtnSettings").Click += delegate { ShowSettings(); };
-            Find<Button>("BtnLog").Click += delegate { new LogDialog(Window).Window.ShowDialog(); };
+            Find<Button>("BtnLog").Click += delegate { OpenLog(); };
             Window.MaxHeight = SystemParameters.WorkArea.Height;
-            // 確認中の「Hủy」は確認だけを中止する
-            Find<Button>("BtnCancel").Click += delegate
-            {
-                if (copying != null) { ConfirmStop(); return; }
-                if (checking == null) { Window.Close(); return; }
-                checking.Cancel();
-                txtHint.Text = "Đang dừng kiểm tra...";
-            };
-            // コピー中に閉じる場合は robocopy を停止してから閉じる
+            Find<Button>("BtnCancel").Click += delegate { Window.Close(); };
+            // コピー中に閉じる場合は確認し、robocopy を停止してから閉じる
             Window.Closing += delegate(object s, System.ComponentModel.CancelEventArgs e)
             {
-                if (copying == null) return;
+                if (copying == null || closeAfterStop) { e.Cancel = copying != null; return; }
                 e.Cancel = true;
-                if (ConfirmStop()) closeAfterStop = true;
-                if (copying == null && closeAfterStop)
-                    Window.Dispatcher.BeginInvoke(new Action(Window.Close));
+                Window.Dispatcher.BeginInvoke(new Action(ConfirmClose));
             };
             Window.Closed += delegate
             {
@@ -135,8 +128,85 @@ namespace FevFastCopy
 
             Window.SourceInitialized += delegate { RoundCorners(); };
             settings = Storage.LoadSettings();
-            ShowRecent();
+            recentPopup = Find<System.Windows.Controls.Primitives.Popup>("RecentPopup");
+            Button arrow = Find<Button>("BtnRecent");
+            arrow.PreviewMouseLeftButtonDown += delegate { recentWasOpen = recentPopup.IsOpen; };
+            arrow.Click += delegate
+            {
+                if (recentWasOpen) recentPopup.IsOpen = false;
+                else ShowRecent();
+                recentWasOpen = false;
+            };
+            try { Storage.PurgeOldLogs(); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            ShowBanner();
             Refresh();
+        }
+
+        private void Primary()
+        {
+            if (copying != null) ConfirmStop();
+            else if (checking != null)
+            {
+                checking.Cancel();
+                txtHint.Text = "Đang dừng kiểm tra...";
+            }
+            else if (stopped != null) RunJob(stopped, true);
+            else if (finished != null && finished.Remaining.Count > 0) RunJob(finished, true);
+            else CheckAndAsk();
+        }
+
+        private void ConfirmClose()
+        {
+            if (copying == null) { Window.Close(); return; }
+            int choice = AppDialog.Ask(Window, "Đang copy. Đóng chương trình?",
+                "Phiên copy được lưu. Mở lại bằng nút ☰ để copy tiếp.", 1, "Thu nhỏ, copy tiếp", "Dừng và đóng", "Không đóng");
+            if (choice == 0) Window.WindowState = WindowState.Minimized;
+            if (choice != 1) return;
+            if (copying == null) { Window.Close(); return; }
+            closeAfterStop = true;
+            if (!copying.IsCancellationRequested) Stop();
+        }
+
+        // 起動時に、途中で終了したコピーがあれば知らせる
+        private void ShowBanner()
+        {
+            List<LogRow> unfinished = Storage.LoadHistory().ConvertAll(LogRow.From)
+                .FindAll(delegate(LogRow r) { return r.Status == LogEntry.Unfinished && Session.Exists(r.Entry.Id); });
+            if (unfinished.Count == 0) return;
+            string text = "Lần trước còn " + unfinished.Count + " phiên chưa xong";
+            if (unfinished.Count == 1)
+                text += " (đã copy " + Fmt.Count(unfinished[0].Entry.Files) + " / " + Fmt.Count(unfinished[0].Entry.Total) + " file)";
+            Find<TextBlock>("TxtBanner").Text = text + ".";
+            banner.Visibility = Visibility.Visible;
+        }
+
+        private void OpenLog()
+        {
+            banner.Visibility = Visibility.Collapsed;
+            LogDialog dialog = new LogDialog(Window, Busy);
+            dialog.Window.ShowDialog();
+            if (Busy) return;
+            if (dialog.Action == LogAction.Resume) ResumeSession(dialog.Entry);
+            else if (dialog.Action == LogAction.Again)
+            {
+                List<string> errors = FillForm(dialog.Entry.Sources, dialog.Entry.Dest);
+                if (errors.Count > 0) Info(string.Join("\n", errors.ToArray()));
+                else CheckAndAsk();
+            }
+        }
+
+        // 画面のコピー元とコピー先を置き換える
+        private List<string> FillForm(List<string> paths, string dest)
+        {
+            foreach (SourceItem s in sources) s.Removed.Cancel();
+            sources.Clear();
+            List<string> errors = AddPaths(paths);
+            txtDest.Text = dest;
+            HideProgress();
+            Refresh();
+            return errors;
         }
 
         private T Find<T>(string name) where T : class
@@ -219,6 +289,7 @@ namespace FevFastCopy
         // コピー前の走査と同名ファイルの確認
         private async void CheckAndAsk()
         {
+            HideProgress();   // 前回の結果を消す
             List<SourceItem> items = new List<SourceItem>(sources);
             string typed = txtDest.Text;
             CheckResult result = null;
@@ -233,7 +304,7 @@ namespace FevFastCopy
                 Window.Dispatcher.BeginInvoke(new Action(delegate
                 {
                     if (checking != null && !token.IsCancellationRequested)
-                        txtHint.Text = "Đang kiểm tra file trùng... " + files + " file";
+                        txtHint.Text = "Đang kiểm tra file trùng... " + Fmt.Count(files) + " file";
                 }));
             };
 
@@ -247,7 +318,7 @@ namespace FevFastCopy
                 token.ThrowIfCancellationRequested();
             }
             catch (OperationCanceledException) { return; }
-            catch (Exception ex) { problem = "Không kiểm tra được: " + ex.Message; }
+            catch (Exception ex) { problem = "Không kiểm tra được: " + Fmt.Error(ex); }
             finally
             {
                 checking = null;
@@ -275,16 +346,15 @@ namespace FevFastCopy
         {
             const int shown = 8;
             string text = string.Join("\n", errors.GetRange(0, Math.Min(shown, errors.Count)).ToArray());
-            if (errors.Count > shown) text += "\n... và " + (errors.Count - shown) + " mục khác";
-            return MessageBox.Show(Window,
-                "Có " + errors.Count + " mục không kiểm tra được:\n\n" + text + "\n\nVẫn tiếp tục?",
-                AppTitle, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+            if (errors.Count > shown) text += "\n... và " + Fmt.Count(errors.Count - shown) + " mục khác";
+            return AppDialog.Ask(Window, "Có " + Fmt.Count(errors.Count) + " mục không kiểm tra được",
+                                 text + "\n\nVẫn tiếp tục?", 1, "Vẫn tiếp tục", "Không copy") == 0;
         }
 
         private void SetBusy(bool busy)
         {
-            Find<WrapPanel>("Recent").IsEnabled = !busy;
-            foreach (string name in new string[] { "BtnAddFile", "BtnAddFolder", "BtnDest", "BtnClear", "BtnSettings" })
+            recentPopup.IsOpen = false;
+            foreach (string name in new string[] { "BtnAddFile", "BtnAddFolder", "BtnDest", "BtnRecent", "BtnClear", "BtnSettings" })
                 Find<Button>(name).IsEnabled = !busy;
             sourceList.IsEnabled = !busy;
             txtDest.IsEnabled = !busy;
@@ -293,46 +363,53 @@ namespace FevFastCopy
 
         private void ShowSettings()
         {
+            // 別のウィンドウで保存された設定を表示する (読めなければ手元の値のまま)
+            try { settings = Storage.ReloadSettings(); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
             SettingsDialog dialog = new SettingsDialog(Window, settings);
             dialog.Window.ShowDialog();
-            if (!dialog.Saved) return;
-            SaveSettings();
-            ShowRecent();
+            if (dialog.Saved) SaveChange(delegate { Storage.SaveSettings(settings); });
         }
 
-        private void SaveSettings()
+        private void SaveChange(Action save)
         {
-            try { Storage.SaveSettings(settings); }
-            catch (IOException ex) { Info("Không lưu được cài đặt: " + ex.Message); }
-            catch (UnauthorizedAccessException ex) { Info("Không lưu được cài đặt: " + ex.Message); }
+            try { save(); }
+            catch (IOException ex) { Info("Không lưu được cài đặt: " + Fmt.Error(ex)); }
+            catch (UnauthorizedAccessException ex) { Info("Không lưu được cài đặt: " + Fmt.Error(ex)); }
         }
 
-        // 最近使ったコピー先 (新しい順に3件)
+        // 最近使ったコピー先の一覧を開く
         private void ShowRecent()
         {
-            WrapPanel panel = Find<WrapPanel>("Recent");
+            StackPanel panel = Find<StackPanel>("RecentList");
             panel.Children.Clear();
-            if (!settings.RememberRecent || settings.Recent.Count == 0) return;
-
-            panel.Children.Add(new TextBlock
+            panel.Width = Find<Grid>("DestBox").ActualWidth;
+            if (settings.Recent.Count == 0)
             {
-                Text = "Gần đây:", FontSize = 12, Margin = new Thickness(0, 8, 6, 0),
-                VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Window.FindResource("Muted")
-            });
-            for (int i = 0; i < Math.Min(3, settings.Recent.Count); i++)
-            {
-                string path = settings.Recent[i];
-                // TextBlock を使う (文字列のままだと _ がアクセスキー扱いになる)
-                Button chip = new Button
+                panel.Children.Add(new TextBlock
                 {
-                    // 長いパスは末尾を残す (先頭は似ていて区別できないため)
-                    Content = new TextBlock { Text = path.Length > 40 ? "..." + path.Substring(path.Length - 37) : path },
-                    ToolTip = path, FontWeight = FontWeights.Normal, FontSize = 12, MinHeight = 26,
-                    Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(0, 8, 6, 0)
-                };
-                chip.Click += delegate { txtDest.Text = path; };
-                panel.Children.Add(chip);
+                    Text = settings.RecentCount == 0 ? "Không lưu thư mục gần đây" : "Chưa có thư mục gần đây",
+                    Margin = new Thickness(12, 5, 12, 5), Foreground = (Brush)Window.FindResource("Muted")
+                });
             }
+            foreach (string item in settings.Recent)
+            {
+                string path = item;
+                // TextBlock を使う (文字列のままだと _ がアクセスキー扱いになる)
+                Button row = new Button
+                {
+                    Content = new TextBlock { Text = path, TextTrimming = TextTrimming.CharacterEllipsis },
+                    ToolTip = path, Style = (Style)Window.FindResource("Row")
+                };
+                row.Click += delegate
+                {
+                    txtDest.Text = path;
+                    recentPopup.IsOpen = false;
+                };
+                panel.Children.Add(row);
+            }
+            recentPopup.IsOpen = true;
         }
 
         private void Refresh()
@@ -350,14 +427,21 @@ namespace FevFastCopy
             bool hasDest = txtDest.Text.Trim().Length > 0;
 
             string summary = sources.Count + " mục · " +
-                (counting ? "đang đếm..." : files + " file · " + SourceItem.FormatSize(bytes));
+                (counting ? "đang đếm..." : Fmt.Count(files) + " file · " + Fmt.Size(bytes));
             txtSummary.Text = summary;
             chip.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
             btnClear.Visibility = any ? Visibility.Visible : Visibility.Hidden;
             emptyState.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
             txtDestHint.Visibility = txtDest.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            btnCopy.IsEnabled = any && hasDest && !Busy;
-            Find<TextBlock>("TxtCopy").Text = copying != null ? "Đang copy" : stopped != null ? "Copy tiếp" : "Copy";
+
+            // 主ボタンは状態に合わせて切り替える
+            CancellationTokenSource running = copying ?? checking;
+            btnCopy.IsEnabled = running != null ? !running.IsCancellationRequested : any && hasDest;
+            Find<System.Windows.Shapes.Path>("CopyIcon").Data = (Geometry)Window.FindResource(running != null ? "IcoStop" : "IcoPlay");
+            Find<TextBlock>("TxtCopy").Text = running != null ? "Dừng"
+                : stopped != null ? "Copy tiếp"
+                : finished != null && finished.Remaining.Count > 0 ? "Thử lại file lỗi" : "Copy";
+
             // 確認中はヒント欄に進捗を表示するので上書きしない
             if (copying != null) txtHint.Text = "";
             else if (checking == null)
@@ -372,7 +456,7 @@ namespace FevFastCopy
 
         private void Info(string message)
         {
-            MessageBox.Show(Window, message, AppTitle, MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialog.Info(Window, message);
         }
 
         [DllImport("dwmapi.dll")]

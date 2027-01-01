@@ -16,13 +16,13 @@ public enum TextEffectKind { None, Shadow, Outline }
 
 /// <param name="TextColor">Màu chữ trên launcher; null là tự chọn trắng hoặc đen theo nền.</param>
 public sealed record Appearance(
-    int Columns, int Rows, int TileWidth, int TileHeight, int FontSize, int IconSize, string BackgroundColor, double BackgroundOpacity,
+    int Columns, int Rows, int TileWidth, int TileHeight, int FontSize, int IconSize, string BackgroundColor,
     string? TextColor = null, TextEffectKind TextEffect = TextEffectKind.Shadow)
 {
     /// <summary>Ghi vào file khi màu chữ là tự động, để khác với "không có mục này".</summary>
     private const string AutoText = "auto";
 
-    public static readonly Appearance Default = new(2, 5, 200, 46, 16, 36, "#1F2937", 0.85);
+    public static readonly Appearance Default = new(2, 5, 200, 46, 16, 36, "#1F2937");
 
     /// <summary>Các số hàng chọn được; chiều cao launcher theo số hàng, không theo số tool.</summary>
     public static readonly IReadOnlyList<int> RowChoices = [5, 10, 15, 20];
@@ -45,7 +45,6 @@ public sealed record Appearance(
         Math.Clamp(doc.FontSize ?? fallback.FontSize, 11, 22),
         Math.Clamp(doc.IconSize ?? fallback.IconSize, 16, Math.Clamp(doc.TileHeight ?? fallback.TileHeight, 36, 88) - IconMargin),
         Catalog.IsColor(doc.BackgroundColor) ? doc.BackgroundColor! : fallback.BackgroundColor,
-        Math.Clamp(doc.BackgroundOpacity ?? fallback.BackgroundOpacity, 0.2, 1),
         doc.TextColor == AutoText ? null : Catalog.IsColor(doc.TextColor) ? doc.TextColor : fallback.TextColor,
         doc.TextEffect switch { "none" => TextEffectKind.None, "shadow" => TextEffectKind.Shadow, "outline" => TextEffectKind.Outline, _ => fallback.TextEffect });
 
@@ -58,7 +57,6 @@ public sealed record Appearance(
         FontSize = FontSize,
         IconSize = IconSize,
         BackgroundColor = BackgroundColor,
-        BackgroundOpacity = BackgroundOpacity,
         TextColor = TextColor ?? AutoText,
         TextEffect = TextEffect.ToString().ToLowerInvariant(),
     };

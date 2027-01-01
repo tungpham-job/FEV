@@ -17,8 +17,6 @@ internal static class NativeMethods
     public const int DWMWA_CLOAK = 13;
     public const int DWMWA_TEXT_COLOR = 36;
     public const int DWMWCP_ROUNDSMALL = 3;
-    public const uint WDA_NONE = 0;
-    public const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
     public const int HALFTONE = 4;
     public const uint SRCCOPY = 0x00CC0020;
     public const uint SWP_NOSIZE = 0x0001;
@@ -77,9 +75,6 @@ internal static class NativeMethods
     [DllImport("dwmapi.dll")]
     public static extern int DwmFlush();
 
-    [DllImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint affinity);
 
     [DllImport("user32.dll")]
     public static extern IntPtr GetDC(IntPtr hWnd);

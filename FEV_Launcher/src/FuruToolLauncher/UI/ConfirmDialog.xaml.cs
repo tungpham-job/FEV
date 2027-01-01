@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using FuruToolLauncher.Core;
 
@@ -32,6 +33,19 @@ public partial class ConfirmDialog : Window
         set => CancelButton.Content = value;
     }
 
+    /// <summary>Đường dẫn để trong phần Chi tiết, gập sẵn; null thì không có phần này.</summary>
+    public string? DetailPath
+    {
+        set
+        {
+            DetailText.Text = value;
+            DetailPart.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    /// <summary>Cách chép ra clipboard; test thay bằng cách khác để không đụng clipboard thật.</summary>
+    public Action<string> CopyText { get; set; } = Clipboard.SetText;
+
     /// <summary>Tiêu đề khi hỏi xóa một ô trên launcher.</summary>
     public static string DeleteTitle(bool isFolder) => isFolder ? "Xóa folder?" : "Xóa tool?";
 
@@ -49,9 +63,10 @@ public partial class ConfirmDialog : Window
         return dialog;
     }
 
-    public static void ShowMessage(Window owner, string title, string body)
+    public static void ShowMessage(Window owner, string title, string body, string? detailPath = null)
     {
         ConfirmDialog dialog = CreateMessage(title, body);
+        dialog.DetailPath = detailPath;
         dialog.Owner = owner;
         dialog.Topmost = owner.Topmost;
         // Launcher nằm sát góc màn hình, căn theo nó thì hộp thoại có thể tràn ra ngoài
@@ -78,6 +93,21 @@ public partial class ConfirmDialog : Window
         dialog.NameBox.SelectAll();
         dialog.NameBox.Focus();
         return dialog.ShowDialog() == true;
+    }
+
+    private void OnCopy(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            CopyText(DetailText.Text);
+            CopyButton.Content = "Đã sao chép";
+        }
+        catch (ExternalException ex)
+        {
+            // Ứng dụng khác đang giữ clipboard
+            Log.Write("Không sao chép được đường dẫn", ex);
+            CopyButton.Content = "Chưa sao chép được, bấm lại";
+        }
     }
 
     private void OnOk(object sender, RoutedEventArgs e)

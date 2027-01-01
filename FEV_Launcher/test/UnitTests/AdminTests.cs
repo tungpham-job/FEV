@@ -319,6 +319,15 @@ internal static class AdminTests
 
     private static T Find<T>(FrameworkElement root, string name) where T : class => (T)root.FindName(name);
 
+    /// <summary>Nút đang hiện trong dòng đang chọn của danh sách tab hoặc nhóm; null nếu không hiện.</summary>
+    internal static Button? RowButton(ListBox list, string tag)
+    {
+        list.UpdateLayout();
+        IEnumerable<DependencyObject> All(DependencyObject root) => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(root))
+            .Select(i => VisualTreeHelper.GetChild(root, i)).SelectMany(c => All(c).Prepend(c));
+        return All(list.ItemContainerGenerator.ContainerFromIndex(list.SelectedIndex)).OfType<Button>().FirstOrDefault(b => (string)b.Tag == tag && b.Visibility == Visibility.Visible);
+    }
+
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
     private static void UiTests(string output, string root, string app, string source, string data, string password)
@@ -354,14 +363,13 @@ internal static class AdminTests
         var effects = Find<StackPanel>(look, "TextEffectButtons").Children.OfType<RadioButton>().ToList();
         Check("solid background: automatic dark text is readable", status.Text == "Chữ dễ đọc." && textColor.IsAuto && textColor.Color == "#22282E");
         Check("text effect is a shadow by default", state.Look.TextEffect == TextEffectKind.Shadow && effects.Single(b => b.IsChecked == true).Tag is TextEffectKind.Shadow);
-        Find<Slider>(look, "BackgroundSlider").Value = 30;
-        Check("faint background: automatic text follows what is behind", status.Text.Contains("tự đổi") && status.IsVisible);
-        textColor.Choose("#22282E");
-        Check("own text colour turns automatic off", !textColor.IsAuto && state.Look.TextColor == "#22282E" && status.Text.Contains("bóng giúp"));
+        Check("no background opacity or blur setting", look.FindName("BackgroundSlider") is null && look.FindName("AcrylicBox") is null);
+        textColor.Choose("#C5CDD3");
+        Check("own text colour turns automatic off", !textColor.IsAuto && state.Look.TextColor == "#C5CDD3" && status.Text.Contains("bóng giúp"));
         effects[2].IsChecked = true;
         Check("outline is chosen", state.Look.TextEffect == TextEffectKind.Outline && status.Text.Contains("viền giúp"));
         effects[0].IsChecked = true;
-        Check("no effect on a faint background is warned about", state.Look.TextEffect == TextEffectKind.None && status.Text.Contains("cửa sổ tối"));
+        Check("no effect with a hard to read colour is warned about", state.Look.TextEffect == TextEffectKind.None && status.Text.Contains("khó đọc"));
         foreach (string editor in new[] { "BackgroundEditor", "TextEditor" })
         {
             var row = Find<ColorEditor>(look, editor);
@@ -443,14 +451,6 @@ internal static class AdminTests
         Click(Find<Button>(look, "ResetButton"));
         Check("reset turns animations on", settings.Animations && SavedAnimations() && animations.IsChecked == true && !Find<Button>(look, "ResetButton").IsEnabled);
 
-        var acrylic = Find<CheckBox>(look, "AcrylicBox");
-        Check("acrylic is on by default", acrylic.IsChecked == true && settings.Acrylic);
-        Toggle(acrylic);
-        UserSettings afterToggle = UserSettings.Load(Path.Combine(root, "user.json"));
-        Check("acrylic is switched on its own", !afterToggle.Acrylic && afterToggle.Animations && Find<Button>(look, "ResetButton").IsEnabled);
-        Click(Find<Button>(look, "ResetButton"));
-        Check("reset turns acrylic on", UserSettings.Load(Path.Combine(root, "user.json")).Acrylic && acrylic.IsChecked == true);
-
         // Đăng nhập
         window.Navigate(SettingsPage.About);
         Wait(async () => await Task.Delay(300));
@@ -493,6 +493,21 @@ internal static class AdminTests
         Check("after choosing, pickers start at the chosen file", editing.PickStart() == (Path.GetDirectoryName(exe)!, "charmap.exe")
             && Find<TextBlock>(editing, "CurrentName").Text == added.Name);
         Check("only the chosen file is copied by default", Find<RadioButton>(editing, "FileScope").IsChecked == true && Find<RadioButton>(editing, "FolderScope").IsChecked == false);
+
+        // Ổ mạng chậm: cửa sổ hiện ngay, thông tin điền vào sau
+        var context = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+        ToolDialog.FileExists = p => { Thread.Sleep(400); return File.Exists(p); };
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var slow = new ToolDialog(state, added);
+        long opened = clock.ElapsedMilliseconds;
+        string waiting = Find<TextBlock>(slow, "CurrentNote").Text;
+        Check($"slow drive: the dialog does not wait for it ({opened} ms)", opened < 1000 && !slow.Reading.IsCompleted && waiting == "Đang đọc file…");
+        Wait(() => slow.Reading);
+        ToolDialog.FileExists = File.Exists;
+        SynchronizationContext.SetSynchronizationContext(context);
+        Check("slow drive: the details arrive later", Find<TextBlock>(slow, "CurrentNote").Text != waiting && slow.PickStart().FileName == "charmap.exe"
+            && Find<ContentControl>(slow, "IconPreview").Content is Image);
 
         // Shortcut: giữ nguyên file .lnk, lấy icon của file đích
         dialog = new ToolDialog(state, null);
@@ -599,22 +614,22 @@ internal static class AdminTests
         int Rows() => Find<ItemsControl>(tools, "ToolList").Items.Count;
         AdminSession session = state.Session;
         Check("tools page starts with the first tab", tabList.SelectedIndex == 0 && Rows() == session.Tools.Count(t => t.TabId == session.Tabs[0].Id));
-        Check("tab with tools cannot be deleted here", !Find<Button>(tools, "TabDeleteButton").IsEnabled && !Find<Button>(tools, "TabUpButton").IsEnabled);
+        Check("tab with tools cannot be deleted here", !RowButton(tabList, "Delete")!.IsEnabled && RowButton(tabList, "Edit")!.IsEnabled);
         tabList.SelectedIndex = 1;
         string second = session.Tabs[1].Id!;
         Check("choosing a tab shows its tools", Rows() == session.Tools.Count(t => t.TabId == second) && ((TabRow)tabList.SelectedItem).Count == Rows());
-        Click(Find<Button>(tools, "TabUpButton"));
+        tools.MoveTabTo(second, session.Tabs[0].Id!);
         Check("moved tab stays selected", session.Tabs[0].Id == second && tabList.SelectedIndex == 0 && (string)tabList.SelectedValue == second);
-        Click(Find<Button>(tools, "TabDownButton"));
+        tools.MoveTabTo(second, session.Tabs[1].Id!);
         Check("and moves back", session.Tabs[1].Id == second && tabList.SelectedIndex == 1);
         session.SaveTab(null, "消すタブ");
         state.NotifyChanged();
         tools.SelectTab(session.Tabs[^1].Id!);
-        Check("new empty tab can be deleted", Rows() == 0 && Find<Button>(tools, "TabDeleteButton").IsEnabled && Find<TextBlock>(tools, "EmptyText").Text.Length > 0);
+        Check("new empty tab can be deleted", Rows() == 0 && RowButton(tabList, "Delete")!.IsEnabled && Find<TextBlock>(tools, "EmptyText").Text.Length > 0);
         Program.Save(window, Path.Combine(output, "tabs.png"));
         window.Show();
         int tabCount = session.Tabs.Count;
-        Click(Find<Button>(tools, "TabDeleteButton"));
+        Click(RowButton(tabList, "Delete")!);
         Check("delete selects the tab next to it", session.Tabs.Count == tabCount - 1 && tabList.SelectedIndex == tabCount - 2);
         ToolDoc inSecond = session.Tools.First(t => t.TabId == second);
         tools.SelectTab(session.Tabs[0].Id!);
@@ -627,7 +642,7 @@ internal static class AdminTests
         state.NotifyChanged();
         Check("tools without a tab stay reachable", (string)((TabRow)tabList.Items[^1]).Name == "Không thuộc tab nào");
         tools.ShowTool(inSecond.Id!);
-        Check("and can be selected", Rows() == 1 && !Find<Button>(tools, "TabEditButton").IsEnabled);
+        Check("and can be selected", Rows() == 1 && RowButton(tabList, "Edit") is null && !((TabRow)tabList.SelectedItem).CanMove);
         inSecond.TabId = home;
         state.NotifyChanged();
         Check("page returns to a real tab", tabList.SelectedIndex == 0 && Rows() > 0);
@@ -733,7 +748,7 @@ internal static class AdminTests
 
         window.Navigate(SettingsPage.About);
         Click(Find<Button>(window, "AccountButton"));
-        Check("logout turns the button back into Đăng nhập", window.CurrentPage is AboutPage && (string)Find<Button>(window, "AccountButton").Content == "Đăng nhập");
+        Check("logout turns the button back into Đăng nhập admin", window.CurrentPage is AboutPage && (string)Find<Button>(window, "AccountButton").Content == "Đăng nhập admin");
         Check("logout hides the admin pages", nav.Items.Count == 3 && !state.IsAdmin && state.Look.FontSize == 18);
         Check("folder without a catalog is refused", ErrorOf(() => state.ChangeAppFolder(root)) is not null && state.Store.AppFolder == app);
 

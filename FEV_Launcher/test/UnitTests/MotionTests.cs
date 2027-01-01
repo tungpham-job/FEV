@@ -1,4 +1,3 @@
-using System.Windows.Media.Imaging;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -115,94 +114,9 @@ internal static partial class Program
         Check("the launcher is no longer covered once it has opened", warmed.IsVisible && cloaked == 0);
         warmed.Close();
 
-        var backdrop = (Image)window.FindName("BackdropImage");
         window.ShowNearTray();
-        Check("no backdrop when acrylic is off", backdrop.Source is null);
-        state.SetEffects(true, true);
-        Check("backdrop appears when switched on while open", backdrop.Source is { Height: <= 130 });
-        Pump(500);
-        System.Drawing.Rectangle area = System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea;
-        Point corner = backdrop.PointToScreen(new Point(backdrop.ActualWidth, backdrop.ActualHeight));
-        Check("backdrop lines up with the screen", Math.Abs(corner.X - area.Right) < 2 && Math.Abs(corner.Y - area.Bottom) < 2);
-        // Cửa sổ màu phủ phía sau launcher: nền phải đổi theo khi nó hiện, đổi màu, và biến mất
-        window.Topmost = true;
-        Color Behind()
-        {
-            var image = (System.Windows.Media.Imaging.BitmapSource)backdrop.Source!;
-            var pixel = new byte[4];
-            image.CopyPixels(new Int32Rect(image.PixelWidth - 25, image.PixelHeight - 25, 1, 1), pixel, 4, 0);
-            return Color.FromRgb(pixel[2], pixel[1], pixel[0]);
-        }
-        var cover = new Window { WindowStyle = WindowStyle.None, ShowActivated = false, ShowInTaskbar = false, Topmost = true, Background = Brushes.Red };
-        double dpi = VisualTreeHelper.GetDpi(window).DpiScaleX;
-        (cover.Width, cover.Height) = (700, 600);
-        (cover.Left, cover.Top) = (area.Right / dpi - 700, area.Bottom / dpi - 600);
-        cover.Show();
-        window.Topmost = false;
-        window.Topmost = true;
-        Pump(600);
-        Color seen = Behind();
-        Check($"backdrop follows a window shown behind ({seen})", seen.R > 200 && seen.G < 60 && seen.B < 60);
-        cover.Background = Brushes.Blue;
-        Pump(1700);
-        seen = Behind();
-        Check($"backdrop follows content that changes in place ({seen})", seen.B > 200 && seen.R < 60);
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        for (int i = 0; i < 10; i++) Backdrop.Capture(area, new System.Windows.Interop.WindowInteropHelper(window).Handle);
-        Console.WriteLine($"INFO capture {clock.ElapsedMilliseconds / 10.0:0} ms, screen {area.Width}x{area.Height}");
-        clock.Restart();
-        for (int i = 0; i < 100; i++) Backdrop.WindowLayout(IntPtr.Zero);
-        Console.WriteLine($"INFO window layout {clock.Elapsed.TotalMilliseconds / 100:0.00} ms");
-        // Phía sau không đổi thì không thay ảnh, để launcher không phải vẽ lại mỗi giây
-        Pump(1500);
-        object still = backdrop.Source!;
-        var load = new List<string>();
-        for (int i = 0; i < 4; i++)
-        {
-            TimeSpan cpu = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
-            Pump(1000);
-            load.Add($"{(System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - cpu).TotalMilliseconds / 10:0}");
-        }
-        Console.WriteLine($"INFO cpu each second, % of one core: {string.Join(" ", load)}; same image: {ReferenceEquals(still, backdrop.Source)}");
-        BitmapSource shot = Backdrop.Capture(area, IntPtr.Zero)!;
-        Check("same pixels are recognised", Backdrop.SamePixels(shot, shot.Clone()) && !Backdrop.SamePixels(shot, null)
-            && !Backdrop.SamePixels(shot, new TransformedBitmap(shot, new ScaleTransform(-1, 1))));
-        // Nền trong: chữ tự đổi trắng hoặc đen theo cửa sổ phía sau, cả khi tắt nền mờ
-        Appearance normal = state.Look;
-        Color TextNow() => ((LauncherView)window.DataContext).TextBrush is SolidColorBrush { Color: var c } ? c : default;
-        state.SetLook(normal with { BackgroundOpacity = 0.2 });
-        foreach (bool blurred in new[] { true, false })
-        {
-            state.SetEffects(true, blurred);
-            foreach ((Brush brush, Color text, string name) in new[] { (Brushes.White, ColorMath.Dark, "white"), (Brushes.Black, Colors.White, "black") })
-            {
-                cover.Background = brush;
-                Pump(1900);
-                Check($"text colour follows a {name} window behind, acrylic {blurred} ({TextNow()})", TextNow() == text && state.ShownText is { Score: >= TextLook.Readable });
-            }
-            Check($"image is only shown with acrylic {blurred}", backdrop.Source is not null == blurred);
-        }
-        object view = window.DataContext;
-        cover.Background = Brushes.White;
-        Pump(1900);
-        Check("changing the text colour does not rebuild the tiles", ReferenceEquals(view, window.DataContext) && TextNow() == ColorMath.Dark);
-        state.SetLook(normal);
-        state.SetEffects(true, true);
-        cover.Close();
-        Pump(500);
-        seen = Behind();
-        Check($"backdrop follows when the window behind closes ({seen})", !(seen.B > 200 && seen.R < 60 && seen.G < 60));
-        window.Topmost = false;
-        state.SetEffects(true, false);
-        Pump(300);
-        Check("backdrop goes away when switched off", backdrop.Source is null);
-        settings.Acrylic = true;
+        Check("the launcher background is solid", ((LauncherView)window.DataContext).PanelBrush is SolidColorBrush { Color.A: 255 });
         window.Hide();
-        window.ShowNearTray();
-        Check("backdrop is there from the start", backdrop.Source is not null);
-        window.Hide();
-        Check("backdrop is released when hidden", backdrop.Source is null);
-        settings.Acrylic = false;
 
         settings.Animations = false;
         window.ShowNearTray();

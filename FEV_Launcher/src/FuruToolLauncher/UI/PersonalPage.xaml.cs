@@ -28,6 +28,8 @@ public partial class PersonalPage : UserControl, IRefreshable
         _registerHotkey = registerHotkey;
         _groupId = state.Settings.Favorites.Groups[0].Id;
         InitializeComponent();
+        RowDrag.Attach(ToolList, MoveTo);
+        RowDrag.Attach(GroupList, MoveGroupTo);
         HotkeyBox.Text = Settings.Hotkey.ToString();
         ShowHotkeyMessage(HotkeyHint, Normal);
         Refresh();
@@ -46,7 +48,7 @@ public partial class PersonalPage : UserControl, IRefreshable
         TabBox.SelectedValue = tabs.Any(t => t.Id == Settings.DefaultTabId) ? Settings.DefaultTabId : catalog?.Tabs[0].Id;
         TabBox.IsEnabled = catalog is not null;
 
-        GroupButtons.Visibility = ClearKeysButton.Visibility = _state.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
+        AddGroupButton.Visibility = ClearKeysButton.Visibility = _state.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
         ClearKeysButton.IsEnabled = Settings.ToolKeys.Keys.Any(id => _state.ToolKeyOf(id) is not null);
         DefaultGroupHint.Visibility = _state.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
         if (_state.Session is { } session)
@@ -58,7 +60,13 @@ public partial class PersonalPage : UserControl, IRefreshable
 
         IReadOnlyList<FavoriteGroup> groups = Favorites.Groups;
         if (groups.All(g => g.Id != _groupId)) _groupId = groups[0].Id;
-        GroupList.ItemsSource = groups.Select(g => new TabRow(g.Id, g.Name, Visible(g).Length)).ToArray();
+        GroupList.ItemsSource = groups.Select(g => new TabRow(g.Id, g.Name, Visible(g).Length)
+        {
+            CanMove = groups.Count > 1,
+            CanEdit = true,
+            CanDelete = groups.Count > 1,
+            DeleteTip = groups.Count > 1 ? "Xóa" : "Phải còn ít nhất một nhóm",
+        }).ToArray();
         GroupList.SelectedValue = _groupId;
         _loading = false;
         ShowGroup(groups);
@@ -76,12 +84,7 @@ public partial class PersonalPage : UserControl, IRefreshable
 
     private void ShowGroup(IReadOnlyList<FavoriteGroup> groups)
     {
-        int index = groups.ToList().FindIndex(g => g.Id == _groupId);
-        GroupUpButton.IsEnabled = index > 0;
-        GroupDownButton.IsEnabled = index < groups.Count - 1;
-        GroupDeleteButton.IsEnabled = groups.Count > 1;
-
-        CatalogTool[] tools = Visible(groups[index]);
+        CatalogTool[] tools = Visible(groups.First(g => g.Id == _groupId));
         IReadOnlyList<string> icons = _state.IconFolders;
         ToolList.ItemsSource = tools.Select((t, i) => new AdminRow(t.Id, t.Name, Describe(t), ToolIcon.Create(t, icons), i > 0, i < tools.Length - 1)).ToArray();
         EmptyText.Text = tools.Length == 0 ? "Nhóm này chưa có tool. Bấm ＋ Thêm tool, hoặc bấm phải vào một tool trên launcher để ghim." : "";
@@ -206,9 +209,16 @@ public partial class PersonalPage : UserControl, IRefreshable
     }
 
     private void OnAddGroup(object sender, RoutedEventArgs e) => EditGroup(null, "");
-    private void OnGroupEdit(object sender, RoutedEventArgs e) => EditGroup(_groupId, SelectedGroup.Name);
-    private void OnGroupUp(object sender, RoutedEventArgs e) => MoveGroup(-1);
-    private void OnGroupDown(object sender, RoutedEventArgs e) => MoveGroup(1);
+
+    /// <summary>Nút Sửa, Xóa trong dòng đang chọn.</summary>
+    private void OnGroupButton(object sender, RoutedEventArgs e)
+    {
+        switch ((e.OriginalSource as FrameworkElement)?.Tag)
+        {
+            case "Edit": EditGroup(_groupId, SelectedGroup.Name); break;
+            case "Delete": DeleteGroup(); break;
+        }
+    }
 
     private FavoriteGroup SelectedGroup => Favorites.Groups.First(g => g.Id == _groupId);
 
@@ -218,13 +228,18 @@ public partial class PersonalPage : UserControl, IRefreshable
             n => _groupId = Favorites.SaveGroup(id, n).Id)) SaveFavorites();
     }
 
-    private void MoveGroup(int delta)
+    /// <summary>Đưa nhóm đến chỗ của nhóm khác, khi kéo thả.</summary>
+    public void MoveGroupTo(string id, string targetId)
     {
-        Favorites.MoveGroup(_groupId, delta);
+        List<string> ids = [.. Favorites.Groups.Select(g => g.Id)];
+        int from = ids.IndexOf(id), to = ids.IndexOf(targetId);
+        if (from < 0 || to < 0 || from == to) return;
+        for (int i = from; i != to; i += Math.Sign(to - from)) Favorites.MoveGroup(id, Math.Sign(to - from));
+        _groupId = id;
         SaveFavorites();
     }
 
-    private void OnGroupDelete(object sender, RoutedEventArgs e)
+    private void DeleteGroup()
     {
         FavoriteGroup group = SelectedGroup;
         int count = Visible(group).Length;
@@ -243,7 +258,9 @@ public partial class PersonalPage : UserControl, IRefreshable
 
     private static string IdOf(object sender) => ((AdminRow)((FrameworkElement)sender).DataContext).Id;
 
-    private void OnAdd(object sender, RoutedEventArgs e)
+    private void OnAdd(object sender, RoutedEventArgs e) => Add();
+
+    public void Add()
     {
         if (_state.Session is { } session) AddToDefaultGroup(session);
         else ShowDialog(null);
@@ -251,8 +268,6 @@ public partial class PersonalPage : UserControl, IRefreshable
 
     private void OnEdit(object sender, RoutedEventArgs e) => Edit(IdOf(sender));
     private void OnDelete(object sender, RoutedEventArgs e) => Delete(IdOf(sender));
-    private void OnUp(object sender, RoutedEventArgs e) => Move(IdOf(sender), -1);
-    private void OnDown(object sender, RoutedEventArgs e) => Move(IdOf(sender), 1);
 
     /// <summary>Mở nhóm chứa tool, dùng khi bấm phải vào tool cá nhân trên launcher.</summary>
     public void ShowTool(string id)
@@ -279,18 +294,23 @@ public partial class PersonalPage : UserControl, IRefreshable
         SaveFavorites();
     }
 
-    private void Move(string id, int delta)
+    /// <summary>Đưa tool đến chỗ của tool khác trong cùng nhóm, khi kéo thả.</summary>
+    public void MoveTo(string id, string targetId)
     {
+        List<string> ids = [.. ToolList.Items.Cast<AdminRow>().Select(r => r.Id)];
+        int from = ids.IndexOf(id), to = ids.IndexOf(targetId);
+        if (from < 0 || to < 0 || from == to) return;
+        int step = Math.Sign(to - from);
         if (_state.Session is { } session)
         {
-            ApplyToDraft(() => session.MoveInDefaultGroup(id, delta));
+            ApplyToDraft(() =>
+            {
+                for (int i = from; i != to; i += step) session.MoveInDefaultGroup(id, step);
+            });
             return;
         }
-        // Đổi chỗ với tool đang thấy bên cạnh, bỏ qua tool đã bị admin xóa
-        CatalogTool[] tools = Visible(SelectedGroup);
-        int target = Array.FindIndex(tools, t => t.Id == id) + delta;
-        if (target < 0 || target >= tools.Length) return;
-        Favorites.Swap(id, tools[target].Id);
+        // Đổi chỗ lần lượt với các tool đang thấy, bỏ qua tool đã bị admin xóa
+        for (int i = from; i != to; i += step) Favorites.Swap(id, ids[i + step]);
         SaveFavorites();
     }
 

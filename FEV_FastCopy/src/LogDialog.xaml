@@ -1,23 +1,94 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="760" Height="420" MinWidth="520" MinHeight="280"
+        Width="940" Height="600" MinWidth="640" MinHeight="420"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="#F5F6FA" Foreground="#1A1F2B" FontFamily="Segoe UI" FontSize="13">
+  <Window.Resources>
+    <!-- 数値の列は右寄せ -->
+    <Style x:Key="Num" TargetType="TextBlock">
+      <Setter Property="TextAlignment" Value="Right"/>
+    </Style>
+  </Window.Resources>
+
   <DockPanel Margin="14">
-    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-      <Button x:Name="BtnClose" DockPanel.Dock="Right" Content="Đóng" IsCancel="True"/>
-      <Button x:Name="BtnFolder" Content="Mở thư mục log" HorizontalAlignment="Left"/>
-    </DockPanel>
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+      <Button x:Name="BtnClose" Content="Đóng" IsCancel="True" MinWidth="100"/>
+    </StackPanel>
+
+    <Border x:Name="Detail" DockPanel.Dock="Bottom" Background="White" BorderBrush="#E3E6EE" BorderThickness="1"
+            CornerRadius="12" Padding="14,10" Margin="0,10,0,0">
+      <StackPanel>
+        <DockPanel>
+          <Button x:Name="BtnOpenDest" DockPanel.Dock="Right" VerticalAlignment="Top" Content="Mở thư mục đích"/>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="Nguồn:" Foreground="#5D6678" Margin="0,0,8,0"/>
+            <ScrollViewer Grid.Column="1" MaxHeight="54" VerticalScrollBarVisibility="Auto">
+              <TextBlock x:Name="TxtSource" TextWrapping="Wrap"/>
+            </ScrollViewer>
+            <TextBlock Grid.Row="1" Text="Đích:" Foreground="#5D6678"/>
+            <TextBlock x:Name="TxtDest" Grid.Row="1" Grid.Column="1" TextWrapping="Wrap"/>
+            <TextBlock Grid.Row="2" Text="Dung lượng:" Foreground="#5D6678" Margin="0,0,8,0"/>
+            <TextBlock x:Name="TxtSize" Grid.Row="2" Grid.Column="1"/>
+          </Grid>
+        </DockPanel>
+        <StackPanel x:Name="Actions" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0"/>
+        <Border x:Name="NoteBox" CornerRadius="10" BorderThickness="1" BorderBrush="#EFD489" Background="#FDF8E8" Padding="10,6" Margin="0,8,0,0">
+          <TextBlock x:Name="TxtNote" FontSize="12" TextWrapping="Wrap"/>
+        </Border>
+        <Border x:Name="ErrorBox" CornerRadius="10" BorderThickness="1" BorderBrush="#F3C1BD" Background="#FDF3F2" Padding="10,6" Margin="0,8,0,0">
+          <ScrollViewer MaxHeight="80" VerticalScrollBarVisibility="Auto">
+            <TextBlock x:Name="TxtErrors" FontSize="12" TextWrapping="Wrap"/>
+          </ScrollViewer>
+        </Border>
+      </StackPanel>
+    </Border>
+
     <Grid>
-      <ListView x:Name="List" BorderBrush="#E3E6EE" Background="White">
+      <ListView x:Name="List" BorderBrush="#E3E6EE" Background="White" SelectionMode="Single">
+        <ListView.ItemContainerStyle>
+          <Style TargetType="ListViewItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+          </Style>
+        </ListView.ItemContainerStyle>
         <ListView.View>
           <GridView>
-            <GridViewColumn Header="Thời gian" Width="135" DisplayMemberBinding="{Binding Time}"/>
-            <GridViewColumn Header="Kết quả" Width="100" DisplayMemberBinding="{Binding Status}"/>
-            <GridViewColumn Header="Đích" Width="300" DisplayMemberBinding="{Binding Dest}"/>
-            <GridViewColumn Header="File" Width="55" DisplayMemberBinding="{Binding Files}"/>
-            <GridViewColumn Header="Bỏ qua" Width="60" DisplayMemberBinding="{Binding Skipped}"/>
-            <GridViewColumn Header="Lỗi" Width="45" DisplayMemberBinding="{Binding Failed}"/>
+            <GridViewColumn Header="Ngày giờ copy" Width="130" DisplayMemberBinding="{Binding Time}"/>
+            <GridViewColumn Header="Kết quả" Width="94">
+              <GridViewColumn.CellTemplate>
+                <DataTemplate><TextBlock Text="{Binding Status}" Foreground="{Binding Color}" FontWeight="Bold"/></DataTemplate>
+              </GridViewColumn.CellTemplate>
+            </GridViewColumn>
+            <GridViewColumn Header="Thư mục đích" Width="222">
+              <GridViewColumn.CellTemplate>
+                <DataTemplate><TextBlock Text="{Binding Dest}" ToolTip="{Binding Dest}" TextTrimming="CharacterEllipsis"/></DataTemplate>
+              </GridViewColumn.CellTemplate>
+            </GridViewColumn>
+            <GridViewColumn Header="File đã copy" Width="84">
+              <GridViewColumn.CellTemplate>
+                <DataTemplate><TextBlock Text="{Binding Files}" Style="{DynamicResource Num}"/></DataTemplate>
+              </GridViewColumn.CellTemplate>
+            </GridViewColumn>
+            <GridViewColumn Header="File bỏ qua" Width="80">
+              <GridViewColumn.CellTemplate>
+                <DataTemplate><TextBlock Text="{Binding Skipped}" Style="{DynamicResource Num}"/></DataTemplate>
+              </GridViewColumn.CellTemplate>
+            </GridViewColumn>
+            <GridViewColumn Header="File lỗi" Width="60">
+              <GridViewColumn.CellTemplate>
+                <DataTemplate><TextBlock Text="{Binding Failed}" Style="{DynamicResource Num}"/></DataTemplate>
+              </GridViewColumn.CellTemplate>
+            </GridViewColumn>
+            <GridViewColumn Header="Thời gian copy" Width="102" DisplayMemberBinding="{Binding Duration}"/>
+            <GridViewColumn Header="Tốc độ trung bình" Width="112" DisplayMemberBinding="{Binding Speed}"/>
           </GridView>
         </ListView.View>
       </ListView>

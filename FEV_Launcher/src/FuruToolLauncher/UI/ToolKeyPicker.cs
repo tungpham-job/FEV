@@ -18,6 +18,7 @@ public sealed class ToolKeyPicker : UserControl
     private const string Normal = "Muted", Error = "Bad", Success = "Good";
     private const string Hint = "Phím gạch ngang là phím đã được dùng. Để trống nếu không cần.";
 
+    private readonly DockPanel _row = new();
     private readonly Run _current = new("…") { FontWeight = FontWeights.SemiBold };
     private readonly Button _clear;
     private readonly UniformGrid _grid = new() { Columns = 12, Margin = new Thickness(0, 8, 0, 0) };
@@ -27,13 +28,9 @@ public sealed class ToolKeyPicker : UserControl
     public ToolKeyPicker()
     {
         _clear = new Button { Content = "Xóa phím", Margin = new Thickness(12, 0, 0, 0) };
-        _clear.Click += (_, _) =>
-        {
-            Value = null;
-            Show("Đã bỏ phím. Bấm Lưu để áp dụng.", Normal);
-        };
+        _clear.Click += (_, _) => Clear();
         AutomationProperties.SetLiveSetting(_message, AutomationLiveSetting.Polite);
-        var row = new DockPanel();
+        DockPanel row = _row;
         row.Children.Add(new TextBlock(new Run("Ctrl + Alt + ")) { VerticalAlignment = VerticalAlignment.Center });
         ((TextBlock)row.Children[0]).Inlines.Add(_current);
         row.Children.Add(_clear);
@@ -54,6 +51,21 @@ public sealed class ToolKeyPicker : UserControl
     }
 
     private Hotkey? _value;
+
+    /// <summary>Nơi dùng tự hiện phím đang chọn và nút xóa, nên ẩn dòng đầu của bảng.</summary>
+    public bool Compact
+    {
+        set => _row.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Vừa chọn được một phím dùng được.</summary>
+    public event Action? Chosen;
+
+    public void Clear()
+    {
+        Value = null;
+        Show("Đã bỏ phím. Bấm Lưu để áp dụng.", Normal);
+    }
 
     /// <param name="toolId">Tool đang đặt phím; null khi đang thêm tool mới.</param>
     public void Setup(LauncherState state, string? toolId, Hotkey? value)
@@ -84,6 +96,7 @@ public sealed class ToolKeyPicker : UserControl
         }
         Value = key;
         Show($"{key} dùng được. Bấm Lưu để áp dụng.", Success);
+        Chosen?.Invoke();
     }
 
     private void Paint()

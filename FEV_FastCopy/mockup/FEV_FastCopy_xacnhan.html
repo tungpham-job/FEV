@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FEV_FastCopy - mockup tổng hợp chờ xác nhận</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#dfe2ea;color:#1a1f2b;font:13px/1.45 "Segoe UI",sans-serif}
+main{max-width:800px;margin:0 auto}
+code{font-family:Consolas,monospace}
+.sw{display:inline-block;width:38px;height:22px;border-radius:11px;background:#d5d9e3;position:relative}
+.sw:after{content:"";position:absolute;width:14px;height:14px;border-radius:7px;background:#fff;top:4px;left:4px}
+.sw.on{background:#2458e6}.sw.on:after{left:20px}
+.cb{display:inline-block;width:80px;border:1px solid #c9cedb;border-radius:4px;background:#fff;padding:3px 8px}
+.dest{flex:1;position:relative;min-width:0}
+.dest .box{display:flex;align-items:center;border:1px solid #e3e6ee;border-radius:10px;padding:5px 6px 5px 12px;background:#fff}
+.dest .arr{cursor:pointer;padding:0 8px;border-left:1px solid #e3e6ee;color:#5d6678}
+.drop{display:none;position:absolute;left:0;right:0;top:100%;margin-top:3px;max-height:132px;overflow:auto;background:#fff;border:1px solid #c9cedb;border-radius:10px;box-shadow:0 8px 20px #0003;z-index:5}
+.drop div{padding:5px 12px;cursor:pointer}.drop div:hover{background:#eaf0ff}
+h2{font-size:15px;margin:22px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;background:#fff}
+th,td{border:1px solid #c9cedb;padding:4px 7px;text-align:left;vertical-align:top}
+th{background:#eef1f8}
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.tools b{width:88px}
+.btn{border:1px solid #c9cedb;background:#fff;border-radius:10px;padding:5px 12px;font:600 12.5px "Segoe UI",sans-serif;cursor:pointer;white-space:nowrap}
+.btn.on{background:#1a1f2b;border-color:#1a1f2b;color:#fff}
+.btn.pri{background:#2458e6;border-color:#2458e6;color:#fff}
+.btn.w{width:130px;text-align:center;padding:7px 0}
+.banner{background:#eaf0ff;border:1px solid #b9ccfa;border-radius:10px;padding:7px 12px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.win{background:#f5f6fa;border:1px solid #c3c8d6;box-shadow:0 8px 24px #0002}
+.hd,.ft{background:#fff;display:flex;align-items:center;gap:10px;padding:10px 16px}
+.hd{border-bottom:1px solid #e3e6ee}.ft{border-top:1px solid #e3e6ee}
+.logo{width:30px;height:30px;border-radius:8px;background:#2458e6}
+.sp{flex:1}
+.body{padding:12px 16px 2px}
+.card{background:#fff;border:1px solid #e3e6ee;border-radius:12px;padding:11px 14px;margin-bottom:10px}
+.mut{color:#5d6678}.sm{font-size:11.5px}
+.line{display:flex;align-items:center;gap:8px}
+.pct{font-size:26px;font-weight:700}
+.badge{border-radius:10px;padding:2px 10px;font-weight:600;white-space:nowrap}
+.bar{height:10px;border-radius:5px;background:#e3e6ee;margin:6px 0 10px;overflow:hidden}
+.bar i{display:block;height:100%}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grid b{display:block;font-size:13.5px}
+/* số đếm chỉ là chữ: không viền, không nền để không giống nút */
+.counts{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #e3e6ee;min-height:44px}
+.counts .n{margin-right:18px;color:#5d6678;cursor:default}
+.counts .n b{font-size:16px;margin-left:4px;color:#1a1f2b}
+.note{border:1px solid #efd489;background:#fdf8e8;border-radius:10px;padding:6px 10px;margin-top:8px;font-size:12px}
+.err{border:1px solid #f3c1bd;background:#fdf3f2;border-radius:10px;padding:6px 10px;margin-top:8px;font-size:12px}
+.dlg{max-width:420px;border:1px solid #c9cedb;border-radius:10px;background:#fff;overflow:hidden}
+.dlg div{padding:11px 16px}.dlg .f{background:#f5f6fa;display:flex;justify-content:flex-end;gap:8px}
+#log tbody tr{cursor:pointer}#log tbody tr.sel{background:#eaf0ff}
+</style>
+</head>
+<body>
+<main>
+
+<h2>Danh sách yêu cầu đến hiện tại</h2>
+<table>
+<tr><th>#</th><th>Yêu cầu</th><th>Tình trạng</th></tr>
+<tr><td>1</td><td>Kết quả hiện trong cửa sổ (phương án A), không popup; màu thanh theo trạng thái</td><td>Đã làm</td></tr>
+<tr><td>2</td><td>% và thời gian còn lại tính cả số file</td><td>Đã làm</td></tr>
+<tr><td>3</td><td>Bỏ dòng "Copy nhiều file song song"</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>4</td><td>Bỏ nút "Xem log" trong vùng Kết quả, giữ icon ☰</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>5</td><td>Nút "Mở thư mục đích" nằm cùng hàng Đã copy / Bỏ qua / Lỗi</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>6</td><td>Đã copy / Bỏ qua / Lỗi hiện dạng chữ, không giống nút</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>7</td><td>Số lượng file cách mỗi 3 chữ số bằng dấu chấm (1.321)</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>8</td><td>Cửa sổ log xem lịch sử copy của máy này</td><td><b>Sẽ làm thêm</b></td></tr>
+<tr><td>9</td><td>Thông báo lỗi và hộp hỏi bằng tiếng Việt</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>10</td><td>Đường dẫn tiếng Nhật copy được (sửa lỗi tên kết thúc bằng khoảng trắng toàn góc)</td><td><b>Sẽ sửa</b></td></tr>
+<tr><td>11</td><td>Nút Đóng và Copy rộng bằng nhau</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>12</td><td>Nút Dừng riêng</td><td><b>Đề xuất, chờ bạn chọn</b></td></tr>
+<tr><td>13</td><td>Phiên copy dở được lưu; copy tiếp từ cửa sổ log</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>14</td><td>Dung lượng ghi dấu phẩy thập phân (1,56 GB)</td><td><b>Đề xuất, chờ bạn chọn</b></td></tr>
+<tr><td>15</td><td>Nút chính theo tình trạng: Copy → Dừng → Copy tiếp / Thử lại file lỗi; Hoàn thành thì Copy vẫn bấm được</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>16</td><td>Cài đặt: bỏ tùy chọn "Lưu log", luôn lưu</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>17</td><td>Cửa sổ log: không có nút xóa và nút Mở thư mục log</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>18</td><td>File log theo tháng tự xóa sau 12 tháng</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>19</td><td>Cài đặt: "Số thư mục đích gần đây sẽ lưu" (0, 5, 10, 15)</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>20</td><td>Thư mục đích: chọn bằng nút "Chọn" hoặc danh sách thả xuống, không còn nút đường dẫn</td><td><b>Sẽ làm</b></td></tr>
+<tr><td>–</td><td>Màu tốc độ</td><td>Không triển khai</td></tr>
+</table>
+
+<h2>A. Cửa sổ chính</h2>
+<div class="tools" id="st"><b>Trạng thái</b></div>
+<div class="tools" id="bt"><b>Nút dưới</b></div>
+<div class="win">
+  <div class="hd"><div class="logo"></div><b style="font-size:14px">FEV_FastCopy</b><span class="sp"></span><span class="mut">—&nbsp;&nbsp;&nbsp;✕</span></div>
+  <div class="body">
+    <div class="banner" id="ban"><span>Lần trước còn <b>1 phiên chưa xong</b> (đã copy 1.115 / 3.006 file).</span><span class="sp"></span><span class="btn">Xem</span></div>
+    <div class="card"><b>1. Nguồn copy</b><div style="border:1px solid #e3e6ee;border-radius:10px;padding:5px 10px;margin:7px 0"><b>図面テスト</b><div class="sm mut">D:\Design\図面テスト · 3.006 file · 1,56 GB</div></div><span class="btn">Thêm file</span> <span class="btn">Thêm thư mục</span></div>
+    <div class="card"><b>2. Thư mục đích</b><div class="line" style="margin-top:7px"><div class="dest"><div class="box"><span id="dv">Z:\図面\2026</span><span class="sp"></span><span class="arr" id="arr" title="Thư mục gần đây">▾</span></div><div class="drop" id="drop"></div></div><span class="btn">Chọn</span></div></div>
+    <div class="card" id="res"></div>
+  </div>
+  <div class="ft"><span class="btn">⚙</span><span class="btn">☰</span><span class="sp"></span><span id="fb" class="line"></span></div>
+</div>
+
+<h2>B. Cửa sổ log (icon ☰)</h2>
+<div class="win" style="padding:14px">
+  <table id="log">
+    <thead><tr><th>Ngày giờ copy</th><th>Kết quả</th><th>Thư mục đích</th><th>File đã copy</th><th>File bỏ qua</th><th>File lỗi</th><th>Thời gian copy</th><th>Tốc độ trung bình</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="card" id="det" style="margin:10px 0"></div>
+  <div class="line"><span class="sp"></span><span class="btn">Đóng</span></div>
+</div>
+<table style="margin-top:8px">
+<tr><th>Kết quả của phiên</th><th>Nút</th><th>Làm gì</th></tr>
+<tr><td>Chưa xong, Đã dừng</td><td>▶ Copy tiếp</td><td>Chỉ copy các file còn lại</td></tr>
+<tr><td>Có lỗi</td><td>Thử lại file lỗi</td><td>Chỉ copy các file bị lỗi</td></tr>
+<tr><td>Mọi phiên</td><td>Copy lại từ đầu</td><td>Đưa nguồn và đích lên cửa sổ chính, kiểm tra file trùng như khi copy mới</td></tr>
+</table>
+<p class="mut">Phiên được ghi trước khi cập nhật app không có danh sách file nên không có các nút này. Nếu file nguồn đã bị xóa hoặc đổi tên, app báo rõ file nào không còn.</p>
+<p><b>Dữ liệu log lưu ở đâu</b> (trên từng máy): <code>%LOCALAPPDATA%\FEV_FastCopy\</code></p>
+<table>
+<tr><th>File</th><th>Chứa gì</th><th>Khi nào bị xóa</th></tr>
+<tr><td><code>logs\history.xml</code></td><td>Danh sách hiện trong cửa sổ log</td><td>Quá 500 dòng thì bỏ dòng cũ nhất</td></tr>
+<tr><td><code>sessions\</code> (mới)</td><td>Danh sách file còn lại của phiên chưa xong hoặc có lỗi</td><td>Copy xong hết, hoặc Bỏ phiên, hoặc dòng log bị loại vì quá 500</td></tr>
+<tr><td><code>logs\FEV_FastCopy_yyyyMM.txt</code></td><td>Ghi chép chi tiết theo tháng, để gửi người hỗ trợ</td><td>Tự xóa file cũ hơn 12 tháng</td></tr>
+<tr><td><code>settings.xml</code></td><td>Cài đặt, thư mục đích gần đây</td><td>Thư mục gần đây vượt quá số đã chọn thì bị xóa; phần cài đặt giữ nguyên</td></tr>
+</table>
+<p class="mut">Cửa sổ log không có nút xóa. Muốn xóa tay: <b>⚙ Cài đặt → Mở thư mục log</b>.</p>
+<p class="mut">Lịch sử lưu trên từng máy, theo tài khoản Windows đang đăng nhập. Đề xuất giữ 500 lần gần nhất (hiện là 50). Các lần copy cũ hiện "-" ở phần chưa được ghi.</p>
+
+<h2>Cửa sổ Cài đặt (icon ⚙)</h2>
+<div class="win" style="max-width:480px;padding:14px">
+  <div class="card"><b>Tiện ích</b>
+    <div class="line" style="margin-top:8px">Tự mở thư mục đích khi xong<span class="sp"></span><span class="sw"></span></div>
+    <div class="line" style="margin-top:8px">Số thư mục đích gần đây sẽ lưu<span class="sp"></span><select class="cb" id="keep"><option>0</option><option selected>5</option><option>10</option><option>15</option></select></div>
+    <div style="margin-top:10px"><span class="btn">Mở thư mục log</span></div>
+  </div>
+  <div class="card"><b>Robocopy</b>
+    <div class="line" style="margin-top:8px">Số luồng copy song song (/MT)<span class="sp"></span><span class="cb">8 ▾</span></div>
+    <div class="line" style="margin-top:8px">Số lần thử lại khi lỗi (/R)<span class="sp"></span><span class="cb">2 ▾</span></div>
+    <div class="line" style="margin-top:8px">Thời gian chờ giữa hai lần thử, giây (/W)<span class="sp"></span><span class="cb">5 ▾</span></div>
+  </div>
+  <div class="line" style="justify-content:flex-end"><span class="btn">Mặc định</span><span class="btn">Đóng</span><span class="btn pri">Lưu</span></div>
+</div>
+<p class="mut">Bỏ tùy chọn "Lưu log": app luôn ghi log, kể cả máy trước đó đã tắt.</p>
+
+<h2>C. Bấm −, bấm X và sự cố</h2>
+<table>
+<tr><th>Tình huống</th><th>Hiện tại</th><th>Đề xuất</th></tr>
+<tr><td>Bấm −</td><td>Thu xuống taskbar, vẫn copy</td><td>Giữ nguyên, thêm thanh tiến độ trên biểu tượng taskbar</td></tr>
+<tr><td>Bấm X khi đang copy</td><td>Hỏi "Dừng copy?"; đồng ý thì xóa file dở rồi đóng, <b>mất phiên</b></td><td>Hộp hỏi bên dưới; lưu phiên</td></tr>
+<tr><td>Bấm X khi đã dừng</td><td>Đóng ngay, <b>mất "Copy tiếp"</b></td><td>Đóng ngay, phiên còn trong log</td></tr>
+<tr><td>Mất mạng</td><td>Thử lại vài lần rồi báo lỗi</td><td>Báo lỗi, phiên còn trong log để copy tiếp khi có mạng</td></tr>
+<tr><td>Restart, mất điện, treo máy</td><td><b>Mất phiên, có thể còn file dở ở đích</b></td><td>Mở lại app thấy phiên "Chưa xong"; copy tiếp sẽ chép đè lại mọi file chưa xác nhận xong</td></tr>
+</table>
+<p>Hộp hỏi khi bấm X lúc đang copy:</p>
+<div class="dlg" style="max-width:520px"><div><b>Đang copy. Đóng chương trình?</b><br>Phiên copy được lưu. Mở lại bằng nút ☰ để copy tiếp.</div><div class="f"><span class="btn">Thu nhỏ, copy tiếp</span><span class="btn pri">Dừng và đóng</span><span class="btn">Không đóng</span></div></div>
+<p class="mut">App không tự copy tiếp khi mở lại hoặc khi có mạng; bạn bấm "Copy tiếp".</p>
+
+<h2>D. Thông báo tiếng Việt</h2>
+<table>
+<tr><th>Mã Windows</th><th>Thông báo hiển thị</th></tr>
+<tr><td>2, 3</td><td>Không tìm thấy file hoặc thư mục.</td></tr>
+<tr><td>5</td><td>Không có quyền truy cập. Kiểm tra quyền của thư mục.</td></tr>
+<tr><td>32, 33</td><td>File đang được chương trình khác mở. Đóng file rồi thử lại.</td></tr>
+<tr><td>53, 67</td><td>Không tìm thấy máy chủ hoặc thư mục mạng.</td></tr>
+<tr><td>59, 64, 121, 1231</td><td>Mất kết nối mạng hoặc mạng phản hồi quá chậm.</td></tr>
+<tr><td>112</td><td>Ổ đích không còn đủ dung lượng.</td></tr>
+<tr><td>206</td><td>Đường dẫn hoặc tên file quá dài.</td></tr>
+<tr><td>1326</td><td>Sai tên đăng nhập hoặc mật khẩu mạng.</td></tr>
+<tr><td>Mã khác</td><td>Lỗi Windows (mã N), kèm nguyên văn của Windows.</td></tr>
+</table>
+<p>Hộp hỏi của app thay cho hộp Windows (tránh nút はい / いいえ):</p>
+<div class="dlg"><div><b>Dừng copy?</b><br>Các file đã xong được giữ lại. File đang copy dở ở đích sẽ bị xóa, kể cả file cũ đang bị ghi đè dở.</div><div class="f"><span class="btn pri">Dừng copy</span><span class="btn">Copy tiếp</span></div></div>
+
+</main>
+<script>
+var st='run',bt='a';
+var ST={start:['','','','',0],run:['#2458e6','#eaf0ff','#1b46bd','Đang copy',64],stop:['#e8a800','#fdf3d6','#7a5800','Đã dừng',41],ok:['#1e9e55','#e6f6ec','#136b39','Hoàn thành',100],err:['#d93025','#fdeceb','#a8221a','Hoàn thành, có lỗi',99]};
+function cell(k,v){return '<div><span class="sm mut">'+k+'</span><b>'+v+'</b></div>'}
+function num(k,v,c){return '<span class="n">'+k+'<b'+(c?' style="color:'+c+'"':'')+'>'+v+'</b></span>'}
+function draw(){
+  var s=ST[st],run=st==='run';
+  var h='<div class="line"><span class="pct">'+s[4]+'%</span><span class="badge" style="background:'+s[1]+';color:'+s[2]+'">'+s[3]+'</span><span class="sp"></span><span class="mut">'+(run?'Còn khoảng 12 giây':'')+'</span></div><div class="bar"><i style="width:'+s[4]+'%;background:'+s[0]+'"></i></div><div class="grid">';
+  h+=run?cell('Số file','1.940 / 3.006')+cell('Dung lượng','1,00 / 1,56 GB')+cell('Tốc độ','71 MB/s')+cell('Đã chạy','14 giây')
+        :cell('Tổng thời gian','22 giây')+cell(st==='stop'?'Dừng lúc':'Hoàn thành lúc','16:31:17')+cell('Tốc độ trung bình','71 MB/s')+cell('Dung lượng','1,56 / 1,56 GB');
+  h+='</div>';
+  if(run)h+='<div class="sm mut" style="margin-top:8px">Đang copy: D:\\Design\\図面テスト\\small\\f1271.dat</div>';
+  else{
+    h+='<div class="counts">'+num('Đã copy',st==='stop'?'1.115':st==='err'?'3.005':'3.006','#136b39')+num('Bỏ qua','0')+num('Lỗi',st==='err'?'1':'0',st==='err'?'#a8221a':'')+'<span class="sp"></span>';
+
+    if(st!=='stop')h+='<span class="btn">Mở thư mục đích</span>';
+    h+='</div>';
+  }
+  if(st==='stop')h+='<div class="note">Các file đã xong được giữ lại. Bấm "Copy tiếp" để copy 1.891 file còn lại.</div>';
+  if(st==='err')h+='<div class="err"><b>図面テスト\\big_2.bin</b><br>File đang được chương trình khác mở. Đóng file rồi thử lại. (mã 32)</div>';
+  document.getElementById('res').innerHTML=h;
+  var main=st==='stop'?'▶ Copy tiếp':st==='err'?'▶ Thử lại file lỗi':'▶ Copy',f='<span class="btn w">Đóng</span>';
+  if(bt==='a')f+='<span class="btn pri w">'+(run?'■ Dừng':main)+'</span>';
+  else f+='<span class="btn w" style="opacity:'+(run?1:.4)+'">■ Dừng</span><span class="btn pri w" style="opacity:'+(run?.45:1)+'">'+(run?'▶ Đang copy':main)+'</span>';
+  document.getElementById('fb').innerHTML=f;
+  document.getElementById('ban').style.display=st==='start'?'flex':'none';
+  document.getElementById('res').style.display=st==='start'?'none':'';
+}
+[['a','A · Nút chính đổi thành Dừng (đề xuất)'],['b','B · Thêm nút Dừng riêng']].forEach(function(it){
+  var b=document.createElement('button');b.className='btn'+(it[0]===bt?' on':'');b.textContent=it[1];
+  b.onclick=function(){bt=it[0];document.querySelectorAll('#bt button').forEach(function(x){x.classList.toggle('on',x===b)});draw()};
+  document.getElementById('bt').appendChild(b);
+});
+[['start','Mở app'],['run','Đang copy'],['stop','Đã dừng'],['ok','Hoàn thành'],['err','Có lỗi']].forEach(function(it){
+  var b=document.createElement('button');b.className='btn'+(it[0]===st?' on':'');b.textContent=it[1];
+  b.onclick=function(){st=it[0];document.querySelectorAll('#st button').forEach(function(x){x.classList.toggle('on',x===b)});draw()};
+  document.getElementById('st').appendChild(b);
+});
+draw();
+
+// danh sách thư mục gần đây (dữ liệu minh họa), số dòng theo Cài đặt
+var RECENT=['Z:\\図面\\2026','\\\\server\\share\\出荷','E:\\backup','\\\\server\\share\\図面','D:\\出荷\\12月'];
+for(var k=6;k<=15;k++)RECENT.push('\\\\server\\share\\project_'+k);
+function fillRecent(){
+  var n=+document.getElementById('keep').value,d=document.getElementById('drop');
+  d.innerHTML='';
+  RECENT.slice(0,n).forEach(function(path){var row=document.createElement('div');row.textContent=path;
+    row.onclick=function(){document.getElementById('dv').textContent=path;d.style.display='none'};d.appendChild(row)});
+  if(!n)d.innerHTML='<div class="mut">Không lưu thư mục gần đây</div>';
+}
+document.getElementById('arr').onclick=function(){var d=document.getElementById('drop');d.style.display=d.style.display==='block'?'none':'block'};
+document.getElementById('keep').onchange=fillRecent;
+fillRecent();
+
+var LOG=[
+ ['12/31 17:20','Chưa xong','#1b46bd','\\\\server\\share\\図面','1.115 / 0 / 0','-','-','D:\\Design\\図面テスト','1,56 GB','','Bị ngắt giữa chừng (tắt máy). Còn 1.891 file.'],
+ ['12/31 16:31','Hoàn thành','#136b39','Z:\\図面\\2026','3.006 / 0 / 0','22 giây','71 MB/s','D:\\Design\\図面テスト','1,56 GB',''],
+ ['12/31 15:02','Có lỗi','#a8221a','\\\\server\\share\\出荷','1.321 / 3 / 1','1 phút 5 giây','12 MB/s','D:\\出荷\\12月','780 MB','図面テスト\\big_2.bin: File đang được chương trình khác mở. (mã 32)'],
+ ['12/30 17:45','Đã dừng','#7a5800','E:\\backup','120 / 0 / 0','40 giây','95 MB/s','D:\\Design','3,7 GB','','Bạn đã bấm Dừng. Còn 86 file.']
+];
+function logButtons(k){
+  var again='<span class="btn">Copy lại từ đầu</span>';
+  if(k==='Chưa xong'||k==='Đã dừng')return '<span class="btn">Bỏ phiên</span>'+again+'<span class="btn pri">▶ Copy tiếp</span>';
+  if(k==='Có lỗi')return again+'<span class="btn pri">▶ Thử lại file lỗi</span>';
+  return again;
+}
+function pick(i){
+  var r=LOG[i];
+  document.querySelectorAll('#log tbody tr').forEach(function(t,j){t.classList.toggle('sel',i===j)});
+  document.getElementById('det').innerHTML='<div class="line"><div><span class="mut">Nguồn:</span> '+r[7]+'<br><span class="mut">Đích:</span> '+r[3]+'<br><span class="mut">Dung lượng:</span> '+r[8]+'</div><span class="sp"></span><span class="btn">Mở thư mục đích</span></div><div class="line" style="margin-top:8px;justify-content:flex-end">'+logButtons(r[1])+'</div>'+(r[10]?'<div class="note">'+r[10]+'</div>':'')+(r[9]?'<div class="err">'+r[9]+'</div>':'');
+}
+LOG.forEach(function(r,i){
+  var t=document.createElement('tr');
+  t.innerHTML='<td>'+r[0]+'</td><td style="color:'+r[2]+'"><b>'+r[1]+'</b></td><td>'+r[3]+'</td>'+r[4].split(' / ').map(function(n){return '<td style="text-align:right">'+n+'</td>'}).join('')+'<td>'+r[5]+'</td><td>'+r[6]+'</td>';
+  t.onclick=function(){pick(i)};document.querySelector('#log tbody').appendChild(t);
+});
+pick(0);
+</script>
+</body>
+</html>

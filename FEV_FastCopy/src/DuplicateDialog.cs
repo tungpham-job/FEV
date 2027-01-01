@@ -25,14 +25,14 @@ namespace FevFastCopy
             Window.Resources.MergedDictionaries.Add(owner.Resources);
 
             ((TextBlock)Window.FindName("TxtHead")).Text =
-                "Có " + result.Duplicates.Count + " / " + result.Files + " file đã tồn tại ở đích";
+                "Có " + Fmt.Count(result.Duplicates.Count) + " / " + Fmt.Count(result.Files) + " file đã tồn tại ở đích";
             ((ListView)Window.FindName("List")).ItemsSource = result.Duplicates;
 
             int newer = 0;
             foreach (Duplicate d in result.Duplicates) if (d.DestNewer) newer++;
             ((TextBlock)Window.FindName("TxtWarning")).Text =
                 "\"Ghi đè tất cả\" thay các file ở đích và không khôi phục lại được." +
-                (newer > 0 ? " Trong đó có " + newer + " file ở đích mới hơn file nguồn." : "");
+                (newer > 0 ? " Trong đó có " + Fmt.Count(newer) + " file ở đích mới hơn file nguồn." : "");
 
             Button skip = (Button)Window.FindName("BtnSkip");
             skip.Style = (Style)owner.FindResource("Primary");

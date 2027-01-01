@@ -18,8 +18,25 @@ public partial class ToolDialog : Window
     private readonly AdminSession _session;
     private readonly ToolDoc? _existing;
     private readonly bool _toDefaultGroup;
-    private readonly string? _currentExe;
-    private readonly BitmapSource? _currentImage;
+    // Bốn mục dưới đọc từ đĩa, có thể là ổ mạng: xem ReadCurrentAsync
+    private string? _currentExe;
+    private BitmapSource? _currentExeImage;
+    private BitmapSource? _currentImage;
+    /// <summary>File hiện tại của tool ở chỗ tìm thấy đầu tiên, để hộp chọn file mở đúng thư mục.</summary>
+    private string? _found;
+    private bool _reading;
+    /// <summary>Lý do trùng của file vừa chọn; tính cùng lúc kiểm tra file vì có thể phải đọc ổ mạng.</summary>
+    private string? _sameFile;
+
+    /// <summary>Ổ trên máy đọc xong trong chừng này, nên cửa sổ hiện ra đã đủ thông tin.</summary>
+    private static readonly TimeSpan Instant = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan ReadLimit = TimeSpan.FromSeconds(8);
+
+    /// <summary>Kiểm tra file có hay không; tách ra để thử được trường hợp ổ mạng chậm.</summary>
+    public static Func<string, bool> FileExists { get; set; } = File.Exists;
+
+    /// <summary>Xong khi đã đọc xong các file của tool đang sửa, hoặc đã thôi chờ.</summary>
+    public Task Reading { get; private set; } = Task.CompletedTask;
 
     /// <summary>File của tool đang sửa mà danh mục trỏ tới; có thể nằm trong bản nháp.</summary>
     private readonly string? _currentFile;
@@ -63,12 +80,6 @@ public partial class ToolDialog : Window
         CatalogTool? current = existing is null ? null : state.Catalog!.Tools.FirstOrDefault(t => t.Id == existing.Id);
         _currentFile = current is { IsFolder: false } ? current.FullPath : null;
         if (existing is not null) ShowCurrent(existing, current);
-        string? path = current is { IsFolder: false } ? current.FullPath : null;
-        if (path is not null && !File.Exists(path)) path = Catalog.ResolveToolPath(_session.SourceFolder, existing!.Path);
-        _currentExe = path is not null && ToolIcon.HasIcon(path) && File.Exists(path) ? path : null;
-        if (current is { IconSource: not IconSource.Builtin })
-            _currentImage = state.IconFolders.Select(f => Path.Combine(f, Path.GetFileName(current.Icon ?? "") is { Length: > 0 } n ? n : "?"))
-                .Where(File.Exists).Select(ToolIcon.LoadFile).FirstOrDefault(i => i is not null);
         if (existing is not null && current?.IconSource == IconSource.Builtin)
         {
             _builtinId = IconLibrary.Get(existing.Icon).Id;
@@ -82,6 +93,7 @@ public partial class ToolDialog : Window
             _ => BuiltinMode,
         }).IsChecked = true;
         _loading = false;
+        if (existing is not null) Reading = ReadCurrentAsync(existing, current);
         UpdateIcon();
         CheckDuplicates();
         (existing is null ? (UIElement)PickButton : NameBox).Focus();
@@ -103,7 +115,7 @@ public partial class ToolDialog : Window
         if (_folder is not null) (tool.Path, tool.IsFolder) = (_folder, true);
         else if (_picked is not null) tool.IsFolder = null;
         // Đang kiểm tra file vừa chọn thì chưa biết nó sẽ nằm ở đâu
-        FileCheck.Text = _picked is not null && _import is null ? "" : _session.FindSameFile(tool, _import) ?? "";
+        FileCheck.Text = _picked is null ? _session.FindSameFile(tool, null) ?? "" : _import is null ? "" : _sameFile ?? "";
         SaveButton.IsEnabled = !_planning && NameCheck.Text.Length == 0 && FileCheck.Text.Length == 0;
     }
 
@@ -123,12 +135,54 @@ public partial class ToolDialog : Window
             CurrentNote.Text = ToolIcon.IsRemote(existing.Path!) || Directory.Exists(existing.Path) ? "" : "Không tìm thấy thư mục trên máy này.";
             return;
         }
-        string installed = Path.Combine(_session.AppFolder, existing.Path ?? "");
-        CurrentPath.Text = installed;
-        CurrentNote.Text = File.Exists(installed) ? ""
-            : File.Exists(_currentFile) && !_currentFile!.Equals(installed, StringComparison.OrdinalIgnoreCase) ? "Chưa có trên máy này; file đang ở bản nháp hoặc thư mục nguồn."
-            : "Không tìm thấy file trên máy này.";
+        CurrentPath.Text = Path.Combine(_session.AppFolder, existing.Path ?? "");
     }
+
+    private sealed record CurrentFiles(string? Note, string? Exe, BitmapSource? ExeImage, BitmapSource? Icon, string? Found);
+
+    /// <summary>Đọc file của tool đang sửa ở luồng khác, để mất ổ mạng không làm cửa sổ đứng.</summary>
+    private async Task ReadCurrentAsync(ToolDoc existing, CatalogTool? current)
+    {
+        bool isFolder = existing.IsFolder == true;
+        string installed = Path.Combine(_session.AppFolder, existing.Path ?? ""), source = _session.SourceFolder;
+        string[] icons = current is { IconSource: not IconSource.Builtin } && Path.GetFileName(current.Icon ?? "") is { Length: > 0 } name
+            ? [.. _state.IconFolders.Select(f => Path.Combine(f, name))] : [];
+        string? file = _currentFile;
+        Func<string, bool> exists = FileExists;
+
+        Task<CurrentFiles> read = Task.Run(() =>
+        {
+            BitmapSource? icon = icons.Where(exists).Select(ToolIcon.LoadFile).FirstOrDefault(i => i is not null);
+            if (isFolder) return new CurrentFiles(null, null, null, icon, null);
+            bool here = exists(installed), known = file is not null && exists(file);
+            string note = here ? ""
+                : known && !file!.Equals(installed, StringComparison.OrdinalIgnoreCase) ? "Chưa có trên máy này; file đang ở bản nháp hoặc thư mục nguồn."
+                : "Không tìm thấy file trên máy này.";
+            string? exe = known ? file : current is { IsFolder: false } ? Catalog.ResolveToolPath(source, existing.Path) : null;
+            if (exe is not null && (!ToolIcon.HasIcon(exe) || !exists(exe))) exe = null;
+            string? found = here ? installed : new[] { Path.Combine(source, existing.Path ?? ""), file }.OfType<string>().FirstOrDefault(exists);
+            return new CurrentFiles(note, exe, exe is null ? null : ToolIcon.ExtractFromExe(exe), icon, found);
+        });
+
+        _reading = true;
+        try
+        {
+            if (Task.WaitAny([read], Instant) < 0 && !isFolder) CurrentNote.Text = "Đang đọc file…";
+            CurrentFiles files = await read.WaitAsync(ReadLimit);
+            _reading = false;
+            if (files.Note is not null) CurrentNote.Text = files.Note;
+            (_currentExe, _currentExeImage, _currentImage, _found) = (files.Exe, files.ExeImage, files.Icon, files.Found);
+        }
+        catch (TimeoutException)
+        {
+            _reading = false;
+            if (!isFolder) CurrentNote.Text = "Ổ mạng không trả lời nên chưa đọc được file.";
+        }
+        UpdateIcon();
+    }
+
+    /// <summary>Icon của file hiện tại đã lấy sẵn; file vừa chọn thì lấy lúc này.</summary>
+    private BitmapSource? ExeImage(string exe) => exe == _currentExe ? _currentExeImage : ToolIcon.ExtractFromExe(exe);
 
     /// <summary>Thư mục mà hộp chọn file, thư mục mở ra, và file được chọn sẵn: theo lựa chọn mới nhất,
     /// chưa chọn gì thì theo tool đang sửa. Trống khi thêm tool mới.</summary>
@@ -138,8 +192,7 @@ public partial class ToolDialog : Window
         if (_folder is not null) return (_folder, "");
         if (_existing?.Path is not { Length: > 0 } path) return ("", "");
         if (_existing.IsFolder == true) return (path, "");
-        string installed = Path.Combine(_session.AppFolder, path);
-        string file = new[] { installed, Path.Combine(_session.SourceFolder, path), _currentFile }.FirstOrDefault(File.Exists) ?? installed;
+        string file = _found ?? Path.Combine(_session.AppFolder, path);
         return (Path.GetDirectoryName(file) ?? "", Path.GetFileName(file));
     }
 
@@ -156,15 +209,22 @@ public partial class ToolDialog : Window
             DereferenceLinks = false,
         };
         (string folder, string name) = PickStart();
-        if (folder.Length > 0 && Directory.Exists(folder)) (dialog.InitialDirectory, dialog.FileName) = (folder, name);
+        if (folder.Length > 0 && Reachable(folder)) (dialog.InitialDirectory, dialog.FileName) = (folder, name);
         if (dialog.ShowDialog(this) == true) _ = SetFileAsync(dialog.FileName);
     }
 
     private void OnPickFolder(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog { Title = "Chọn thư mục" };
-        if (PickStart().Folder is { Length: > 0 } current) dialog.InitialDirectory = current;
+        if (PickStart().Folder is { Length: > 0 } current && Reachable(current)) dialog.InitialDirectory = current;
         if (dialog.ShowDialog(this) == true) SetFolder(dialog.FolderName);
+    }
+
+    /// <summary>Không chờ lâu: ổ mạng mất thì hộp chọn mở ở chỗ mặc định của Windows.</summary>
+    private static bool Reachable(string folder)
+    {
+        Task<bool> check = Task.Run(() => Directory.Exists(folder));
+        return Task.WaitAny([check], TimeSpan.FromSeconds(1)) == 0 && check.Result;
     }
 
     /// <summary>Nhận thư mục ở ổ bất kỳ, kể cả ổ mạng.</summary>
@@ -241,9 +301,15 @@ public partial class ToolDialog : Window
         ImportText.Text = "Đang kiểm tra file…";
         try
         {
-            (ToolImport import, string note) = await Task.Run(() => (_session.PlanImport(file, wholeFolder, _existing), ShortcutNote(file)));
+            ToolDoc edited = _existing?.Clone() ?? new ToolDoc { Id = "" };
+            edited.IsFolder = null;
+            (ToolImport import, string? same, string note) = await Task.Run(() =>
+            {
+                ToolImport plan = _session.PlanImport(file, wholeFolder, _existing);
+                return (plan, _session.FindSameFile(edited, plan), ShortcutNote(file));
+            });
             if (version != _planVersion) return;
-            _import = import;
+            (_import, _sameFile) = (import, same);
             ScopeForm.Visibility = import.CopyFrom is null ? Visibility.Collapsed : Visibility.Visible;
             ImportText.Text = import.CopyFrom is null
                 ? $"File đã có ở thư mục nguồn ({import.ToolPath}), không cần chép."
@@ -307,9 +373,9 @@ public partial class ToolDialog : Window
         else
         {
             BitmapSource? image = _picked is null && KeepsIcon("exe") && _currentImage is not null ? _currentImage
-                : ExePath is { } exe ? ToolIcon.ExtractFromExe(exe) : null;
+                : ExePath is { } exe ? ExeImage(exe) : null;
             IconPreview.Content = image is null ? null : ToolIcon.CreateImage(image, PreviewSize);
-            IconHint.Text = image is null ? "File này không có icon." : "";
+            IconHint.Text = image is null && !_reading ? "File này không có icon." : "";
         }
     }
 
@@ -375,7 +441,7 @@ public partial class ToolDialog : Window
             {
                 if (_picked is not null || !KeepsIcon("exe"))
                 {
-                    if (ExePath is null || ToolIcon.ExtractFromExe(ExePath) is not { } image)
+                    if (ExePath is null || ExeImage(ExePath) is not { } image)
                         return Fail("Không lấy được icon từ file tool. Hãy chọn cách khác.");
                     newIcon = ToolIcon.ToPng(image);
                 }

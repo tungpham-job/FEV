@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FEV_FastCopy - mockup chọn nguồn</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#dfe2ea;color:#1a1f2b;font:13px/1.45 "Segoe UI",sans-serif}
+main{max-width:820px;margin:0 auto}
+h1{font-size:18px;margin:0 0 4px}
+.tabs{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.tabs button{border:1px solid #c9cedb;background:#fff;border-radius:10px;padding:7px 14px;font:600 13px "Segoe UI",sans-serif;cursor:pointer}
+.tabs button.on{background:#1a1f2b;border-color:#1a1f2b;color:#fff}
+.step{font-weight:700;margin:16px 0 6px}
+.mut{color:#5d6678}
+.card{background:#fff;border:1px solid #e3e6ee;border-radius:12px;padding:11px 14px}
+.btn{display:inline-block;border:1px solid #e3e6ee;background:#fff;border-radius:10px;padding:6px 14px;font-weight:600;cursor:pointer;position:relative}
+.btn:hover{background:#eaf0ff;border-color:#2458e6}
+.drop{border:1px solid #e3e6ee;border-radius:10px;margin:8px 0;min-height:74px;padding:2px 10px}
+.item{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid #eef0f5}
+.item .sz{margin-left:auto}
+.menu{position:absolute;top:100%;left:0;margin-top:4px;background:#fff;border:1px solid #c9cedb;border-radius:10px;box-shadow:0 8px 20px #0003;white-space:nowrap;z-index:3;font-weight:400}
+.menu div{padding:7px 18px}.menu div:hover{background:#eaf0ff}
+.dlg{background:#fff;border:1px solid #9aa0ac;border-radius:8px;box-shadow:0 10px 30px #0004;overflow:hidden;font-size:12.5px;font-family:"Yu Gothic UI","Meiryo UI","Segoe UI",sans-serif}
+.cap{display:flex;padding:7px 12px;background:#f3f3f3}
+.cap span:last-child{margin-left:auto}
+.addr{display:flex;gap:8px;padding:7px 10px;border-bottom:1px solid #e5e5e5;align-items:center}
+.box{border:1px solid #d0d0d0;border-radius:3px;padding:3px 8px;background:#fff;min-width:0;overflow:hidden;white-space:nowrap}
+.mid{display:flex;height:210px}
+.nav{width:150px;border-right:1px solid #e5e5e5;padding:6px 10px;line-height:2;white-space:nowrap}
+.list{flex:1;overflow:auto;user-select:none}
+.row{display:grid;grid-template-columns:28px 1fr 130px 110px 70px;padding:3px 6px;cursor:default;align-items:center}
+.row.head{color:#666;border-bottom:1px solid #eee}
+.row:not(.head):hover{background:#e8f3ff}
+.row.sel{background:#cde8ff!important}
+.row input{margin:0}
+.foot{background:#f0f0f0;padding:9px 12px}
+.foot .line{display:flex;gap:8px;align-items:center;margin-top:7px}
+.foot .line:first-child{margin-top:0}
+.w{border:1px solid #adadad;background:#fdfdfd;border-radius:4px;padding:3px 18px;cursor:pointer;white-space:nowrap}
+.w.def{border:2px solid #0067c0}
+.w.new{border:2px solid #e8590c;background:#fff4e6;font-weight:700;font-family:"Segoe UI",sans-serif}
+.w:disabled{opacity:.45;cursor:default}
+.own{background:#f5f6fa;border:1px solid #c3c8d6;border-radius:8px;box-shadow:0 10px 30px #0004;overflow:hidden}
+.own .list{background:#fff;border:1px solid #e3e6ee;border-radius:10px;height:230px}
+.pri{background:#2458e6;border-color:#2458e6;color:#fff}.pri:hover{background:#1b46bd}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:12.5px;margin-top:18px}
+th,td{border:1px solid #c9cedb;padding:5px 8px;text-align:left;vertical-align:top}th{background:#eef1f8}
+</style>
+</head>
+<body>
+<main>
+<h1>Chọn file và thư mục nguồn: 3 phương án</h1>
+<div class="mut">Bấm thử được. Bấm vào dòng để chọn hoặc bỏ chọn nhiều mục.</div>
+<div class="tabs" id="tabs"></div>
+
+<div class="step">1. Màn hình chính</div>
+<div class="card">
+  <b>1. Nguồn copy</b>
+  <div class="drop" id="drop"></div>
+  <div id="btns"></div>
+</div>
+
+<div class="step">2. Cửa sổ chọn</div>
+<div id="dialog"></div>
+<p class="mut" id="note"></p>
+
+<table>
+<tr><th></th><th>A. Hộp Windows + nút riêng</th><th>B. Cửa sổ của app</th><th>C. Nút "Thêm ▾"</th></tr>
+<tr><td>Chọn file và thư mục cùng lúc</td><td>Được</td><td>Được</td><td>Không</td></tr>
+<tr><td>Ngôn ngữ</td><td>Tiếng Nhật theo Windows, nút riêng tiếng Việt</td><td>Tiếng Việt</td><td>Tiếng Nhật theo Windows</td></tr>
+<tr><td>Quick access, tìm kiếm, ổ mạng</td><td>Đủ như Explorer</td><td>Chỉ duyệt thư mục và nhập đường dẫn</td><td>Đủ như Explorer</td></tr>
+<tr><td>Khối lượng làm</td><td>Vừa, cần làm thử trước</td><td>Nhiều</td><td>Ít</td></tr>
+</table>
+<p class="mut">Cả 3 phương án đều giữ kéo thả file và thư mục cùng lúc. Hình hộp Windows là hình minh họa: vị trí chính xác của nút riêng do Windows sắp xếp.</p>
+</main>
+<script>
+var ITEMS=[[1,'図面テスト','2026/12/31 16:20','ファイル フォルダー',''],[1,'出荷_12月','2026/12/28 09:05','ファイル フォルダー',''],[1,'backup','2026/11/02 18:40','ファイル フォルダー',''],
+ [0,'見積書.xlsx','2026/12/30 11:12','Excel ワークシート','48 KB'],[0,'layout_A1.dwg','2026/12/29 15:44','DWG ファイル','2,1 MB'],[0,'memo.txt','2026/12/15 08:30','テキスト ドキュメント','1 KB']];
+var tab='a',sel={},added=[],menu=false,open=false,kind='all';
+function h(s){return s}
+function icon(f){return f?'📁':'📄'}
+function picked(){return ITEMS.filter(function(x){return sel[x[1]]})}
+function rows(check){
+  var list=ITEMS.filter(function(x){return kind==='all'||(kind==='file'?true:x[0])});
+  var r='<div class="row head"><span>'+(check?'<input type="checkbox" id="all">':'')+'</span><span>名前</span><span>更新日時</span><span>種類</span><span>サイズ</span></div>';
+  if(check)r='<div class="row head"><span><input type="checkbox" id="all"></span><span>Tên</span><span>Ngày sửa</span><span>Loại</span><span>Dung lượng</span></div>';
+  list.forEach(function(x){
+    var type=check?(x[0]?'Thư mục':'File'):x[3];
+    r+='<div class="row'+(sel[x[1]]?' sel':'')+'" data-n="'+x[1]+'"><span>'+(check?'<input type="checkbox"'+(sel[x[1]]?' checked':'')+'>':icon(x[0]))+'</span><span>'+(check?icon(x[0])+' ':'')+x[1]+'</span><span>'+x[2]+'</span><span>'+type+'</span><span>'+x[4]+'</span></div>';
+  });
+  return r;
+}
+function windowsDialog(title,mode){
+  var p=picked(),names=p.map(function(x){return '"'+x[1]+'"'}).join(' ');
+  var foot='<div class="line"><span>'+(mode==='folder'?'フォルダー:':'ファイル名(N):')+'</span><span class="box" style="flex:1">'+(names||'&nbsp;')+'</span>'+(mode!=='folder'?'<span class="box">すべてのファイル (*.*) ▾</span>':'')+'</div>';
+  foot+='<div class="line">'+(mode==='a'?'<button class="w new" id="add"'+(p.length?'':' disabled')+'>➕ Thêm mục đã chọn'+(p.length?' ('+p.length+')':'')+'</button>':'')+'<span style="margin-left:auto"></span><button class="w def" id="ok">'+(mode==='folder'?'フォルダーの選択':'開く(O)')+'</button><button class="w" id="cancel">キャンセル</button></div>';
+  return '<div class="dlg"><div class="cap"><span>'+title+'</span><span>✕</span></div><div class="addr">← → ↑<span class="box" style="flex:1">PC › Data (D:) › Design</span><span class="box" style="width:190px">Design の検索</span></div><div class="mid"><div class="nav">★ クイック アクセス<br>🖥 デスクトップ<br>⬇ ダウンロード<br>💻 PC<br>&nbsp;&nbsp;💽 Data (D:)<br>🌐 ネットワーク</div><div class="list">'+rows(false)+'</div></div><div class="foot">'+foot+'</div></div>';
+}
+function ownDialog(){
+  var p=picked();
+  return '<div class="own"><div class="cap" style="background:#fff;border-bottom:1px solid #e3e6ee"><b>Chọn file / thư mục nguồn</b><span>✕</span></div><div style="padding:12px 14px"><div style="display:flex;gap:8px;margin-bottom:8px"><span class="btn">↑ Lên</span><span class="box" style="flex:1;border-radius:10px;padding:6px 10px">D:\\Design</span><span class="btn">Đi tới</span></div><div style="display:flex;gap:8px"><div class="card" style="width:150px;padding:8px 10px;line-height:2;white-space:nowrap">🖥 Desktop<br>⬇ Tải xuống<br>💽 C:<br>💽 D:<br>🌐 E: (mạng)</div><div class="list">'+rows(true)+'</div></div><div style="display:flex;gap:8px;align-items:center;margin-top:10px"><span class="mut">Đã chọn '+p.filter(function(x){return x[0]}).length+' thư mục, '+p.filter(function(x){return !x[0]}).length+' file</span><span style="margin-left:auto"></span><span class="btn" id="cancel" style="width:110px;text-align:center">Đóng</span><span class="btn pri" id="add" style="width:110px;text-align:center'+(p.length?'':';opacity:.45')+'">Thêm</span></div></div></div>';
+}
+function draw(){
+  var d='';added.forEach(function(x){d+='<div class="item"><span>'+icon(x[0])+'</span><span><b>'+x[1]+'</b><br><span class="mut">D:\\Design</span></span><span class="sz mut">'+(x[0]?'128 file':x[4])+'</span></div>'});
+  document.getElementById('drop').innerHTML=d||'<div class="mut" style="text-align:center;padding:24px 0">Kéo thả file hoặc thư mục vào đây</div>';
+  var b=tab==='c'?'<span class="btn" id="more">➕ Thêm ▾'+(menu?'<span class="menu"><div id="mfile">📄 Thêm file...</div><div id="mfolder">📁 Thêm thư mục...</div></span>':'')+'</span>':'<span class="btn" id="open">➕ Thêm file / thư mục</span>';
+  document.getElementById('btns').innerHTML=b;
+  var box=document.getElementById('dialog');
+  if(!open)box.innerHTML='<div class="card mut">Bấm nút thêm ở trên để mở cửa sổ chọn.</div>';
+  else if(tab==='a')box.innerHTML=windowsDialog('Chọn file hoặc thư mục nguồn','a');
+  else if(tab==='b')box.innerHTML=ownDialog();
+  else box.innerHTML=windowsDialog(kind==='folder'?'Chọn thư mục nguồn':'Chọn file nguồn',kind);
+  document.getElementById('note').textContent={
+    a:'A: bôi chọn cả file và thư mục (giữ Ctrl hoặc Shift trên Windows), rồi bấm nút màu cam "Thêm mục đã chọn". Màu cam chỉ để bạn dễ thấy trong mockup; thật sẽ là nút xám như các nút Windows.',
+    b:'B: đánh dấu ô vuông rồi bấm "Thêm". Toàn bộ tiếng Việt, cùng kiểu với app.',
+    c:'C: một nút, bấm ra menu. Mỗi lần mở chỉ chọn được một loại (hộp thư mục của Windows không hiện file).'}[tab];
+}
+function reset(){sel={};open=false;menu=false;kind='all'}
+document.addEventListener('click',function(e){
+  var t=e.target,row=t.closest('.row');
+  if(t.id==='open'){open=true;sel={}}
+  else if(t.id==='more'){menu=!menu}
+  else if(t.id==='mfile'){menu=false;open=true;sel={};kind='file'}
+  else if(t.id==='mfolder'){menu=false;open=true;sel={};kind='folder'}
+  else if(t.id==='all'){var on=t.checked;ITEMS.forEach(function(x){sel[x[1]]=on})}
+  else if(row&&row.dataset.n){var it=ITEMS.filter(function(x){return x[1]===row.dataset.n})[0];
+    if(!(tab==='c'&&((kind==='file'&&it[0])||(kind==='folder'&&!it[0]))))sel[it[1]]=!sel[it[1]]}
+  else if(t.id==='add'||t.id==='ok'){
+    // trong hộp Windows, "開く" với một thư mục đơn lẻ sẽ đi vào thư mục đó
+    var p=picked();if(!p.length)return;
+    if(t.id==='ok'&&tab==='a'&&p.some(function(x){return x[0]})){alert('Trên Windows thật, "開く" khi đang chọn thư mục sẽ đi vào thư mục đó. Dùng nút "Thêm mục đã chọn".');return}
+    p.forEach(function(x){if(added.indexOf(x)<0)added.push(x)});reset()}
+  else if(t.id==='cancel'){reset()}
+  else return;
+  draw();
+});
+[['a','A · Hộp Windows + nút riêng (đề xuất)'],['b','B · Cửa sổ của app'],['c','C · Nút "Thêm ▾"']].forEach(function(it){
+  var b=document.createElement('button');b.textContent=it[1];if(it[0]===tab)b.className='on';
+  b.onclick=function(e){e.stopPropagation();tab=it[0];reset();added=[];if(tab!=='c'){open=true}
+    document.querySelectorAll('#tabs button').forEach(function(x){x.className=x===b?'on':''});draw()};
+  document.getElementById('tabs').appendChild(b);
+});
+open=true;sel={'図面テスト':true,'見積書.xlsx':true};
+draw();
+</script>
+</body>
+</html>

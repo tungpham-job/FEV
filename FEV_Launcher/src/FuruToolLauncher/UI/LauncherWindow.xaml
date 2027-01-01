@@ -131,22 +131,18 @@
         </DataTemplate>
 
         <Style x:Key="TabButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
-            <Setter Property="Padding" Value="13,5" />
-            <Setter Property="Border.CornerRadius" Value="5" />
-            <Setter Property="Margin" Value="0,0,4,4" />
+            <!-- Rãnh quanh các tab cao thêm 6, nên lề trên dưới ở đây nhỏ hơn nút bánh răng 3 để hàng tab không cao lên -->
+            <Setter Property="Padding" Value="13,2" />
+            <Setter Property="Border.CornerRadius" Value="6" />
+            <Setter Property="Margin" Value="1" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border CornerRadius="{TemplateBinding Border.CornerRadius}" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                            <Grid>
-                                <ui:TextHalo Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <ContentPresenter x:Name="Label" Opacity="0.85" />
-                                </ui:TextHalo>
-                                <!-- Gạch chân của tab đang chọn -->
-                                <Border x:Name="Underline" Height="3" CornerRadius="1.5" Margin="12,0" VerticalAlignment="Bottom" Visibility="Hidden"
-                                        Background="{Binding DataContext.HighlightBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
-                            </Grid>
+                            <ui:TextHalo Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <ContentPresenter x:Name="Label" Opacity="0.85" />
+                            </ui:TextHalo>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -154,7 +150,6 @@
                             </Trigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                 <Setter TargetName="Label" Property="Opacity" Value="1" />
-                                <Setter TargetName="Underline" Property="Visibility" Value="Visible" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -163,7 +158,13 @@
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
                     <Setter Property="FontWeight" Value="SemiBold" />
+                    <Setter Property="Background" Value="{Binding DataContext.SegmentFaceBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.SegmentLineBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
                 </DataTrigger>
+                <!-- Đặt sau tab đang chọn để viền focus vẫn thấy ở tab đó -->
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.HighlightBrush, RelativeSource={RelativeSource AncestorType=Window}}" />
+                </Trigger>
             </Style.Triggers>
         </Style>
         </ResourceDictionary>
@@ -172,7 +173,7 @@
     <!-- Lề 16 để chừa chỗ cho bóng đổ; phải khớp với ShadowMargin trong code -->
     <!-- Neo sang phải: cửa sổ luôn chừa sẵn chỗ cho Tools gần đây ở bên trái, xem LimitSize -->
     <Grid x:Name="Root" Margin="16" HorizontalAlignment="Right" ui:TextHalo.Kind="{Binding TextEffect}" ui:TextHalo.IsLightText="{Binding IsLightText}">
-        <!-- Bóng đổ nằm riêng và bị khoét phần giữa, nếu không sẽ làm tối nền khi nền trong suốt -->
+        <!-- Bóng đổ nằm riêng và bị khoét phần giữa, để chỉ còn phần bóng bên ngoài khung -->
         <Grid x:Name="ShadowHost" IsHitTestVisible="False">
             <Border x:Name="Shadow" CornerRadius="8" Background="Black">
                 <Border.Effect>
@@ -180,10 +181,6 @@
                 </Border.Effect>
             </Border>
         </Grid>
-        <!-- Ảnh mờ của cả vùng làm việc, neo vào góc phải dưới; số -12 phải khớp với ScreenGap trong code -->
-        <Canvas x:Name="BackdropHost" IsHitTestVisible="False">
-            <Image x:Name="BackdropImage" Canvas.Right="-12" Canvas.Bottom="-12" Stretch="Fill" />
-        </Canvas>
         <Border CornerRadius="8" Background="{Binding PanelBrush}" Padding="10">
             <DockPanel>
             <!-- Tools gần đây: mở ra bên trái nên launcher rộng thêm về bên trái, chiều cao đặt trong code bằng phần bên phải -->
@@ -232,7 +229,20 @@
                     <TextBox x:Name="SearchBox" Visibility="Collapsed" MinHeight="0" Padding="7,0" Margin="0,0,4,4" VerticalAlignment="Top" VerticalContentAlignment="Center"
                              Tag="Tìm tool ở mọi tab" FontSize="{Binding FontSize}" AutomationProperties.Name="Tìm tool ở mọi tab"
                              TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown" />
-                    <ItemsControl x:Name="TabList" ItemsSource="{Binding Tabs}" Focusable="False">
+                    <ItemsControl x:Name="TabList" ItemsSource="{Binding Tabs}" Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,4,4">
+                        <!-- Rãnh chung của các tab; chưa có tab nào thì không hiện -->
+                        <ItemsControl.Template>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <Border x:Name="Groove" CornerRadius="8" Padding="2" Background="{Binding SegmentBrush}">
+                                    <ItemsPresenter />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="HasItems" Value="False">
+                                        <Setter TargetName="Groove" Property="Visibility" Value="Collapsed" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel />
@@ -296,14 +306,14 @@
                         </Button.ContentTemplate>
                     </Button>
                     <ui:TextHalo HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                        <TextBlock x:Name="SearchTip" Text="↑ ↓ chọn, Enter mở, Esc thoát" Visibility="{Binding SearchTipVisibility}" Foreground="{Binding TextBrush}"
+                        <TextBlock x:Name="SearchTip" Text="Phím mũi tên chọn, Enter mở, Esc thoát" Visibility="{Binding SearchTipVisibility}" Foreground="{Binding TextBrush}"
                                    FontSize="12" Opacity="0.85" TextTrimming="CharacterEllipsis" />
                     </ui:TextHalo>
                 </Grid>
 
                 <!-- Cao cố định theo số hàng, đặt trong code. Lề âm bù cho khoảng cách 4 quanh mỗi ô -->
                 <Grid x:Name="ToolArea" Margin="-4">
-                    <Grid x:Name="MessagePanel" VerticalAlignment="Center" Margin="12,4">
+                    <StackPanel x:Name="MessagePanel" VerticalAlignment="Center" Margin="12,4">
                         <ui:TextHalo>
                         <StackPanel>
                         <TextBlock Text="{Binding MessageGlyph}" Visibility="{Binding MessageGlyphVisibility}" Foreground="{Binding TextBrush}" Opacity="0.7"
@@ -313,7 +323,16 @@
                         <TextBlock x:Name="MessageText" Text="{Binding Message}" Foreground="{Binding TextBrush}" TextWrapping="Wrap" TextAlignment="Center" />
                         </StackPanel>
                         </ui:TextHalo>
-                    </Grid>
+                        <!-- Việc làm tiếp được ngay từ màn hình trống -->
+                        <WrapPanel HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="{Binding ActionVisibility}">
+                            <Button x:Name="MessageButton" Style="{StaticResource Primary}" BorderBrush="{Binding TextBrush}" Content="{Binding ActionText}"
+                                    Click="OnMessageAction" Margin="4" />
+                            <Button x:Name="MessageAddButton" Content="Thêm tool riêng…" Click="OnMessageAdd" Margin="4" Visibility="{Binding AddVisibility}" />
+                        </WrapPanel>
+                        <ui:TextHalo Visibility="{Binding MessageNoteVisibility}" Margin="0,8,0,0">
+                            <TextBlock Text="{Binding MessageNote}" Foreground="{Binding TextBrush}" FontSize="12" Opacity="0.85" TextWrapping="Wrap" TextAlignment="Center" />
+                        </ui:TextHalo>
+                    </StackPanel>
                     <ScrollViewer x:Name="ToolScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
                         <ItemsControl x:Name="ToolList" ItemsSource="{Binding Groups}" Focusable="False">
                             <ItemsControl.ItemTemplate>

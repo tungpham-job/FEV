@@ -93,7 +93,7 @@ internal static partial class Program
         Check($"menu, tip and list match {popups}", Match(popups));
 
         box.IsDropDownOpen = true;
-        state.SetLook(state.Look with { BackgroundColor = "#17413C", BackgroundOpacity = 0.4, TextColor = "#FFE9A8", TextEffect = TextEffectKind.Outline });
+        state.SetLook(state.Look with { BackgroundColor = "#17413C", TextColor = "#FFE9A8", TextEffect = TextEffectKind.Outline });
         Pump(200);
         Check($"open settings follow a new launcher colour at once, solid, with automatic text ({Back()}, {Theme.Get("Ink")})",
             Back() == ColorMath.Parse("#17413C") && Theme.Get("Ink") == Colors.White && Theme.IsDark);

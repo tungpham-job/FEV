@@ -32,12 +32,6 @@ public static class ColorMath
         return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
     }
 
-    /// <summary>Nền trong đến mức chữ khó đọc khi phía sau launcher là cửa sổ trắng hoặc đen.</summary>
-    public static bool IsTooFaint(Color background, double opacity, Color text) => HardOn(background, opacity, text, Colors.White) || HardOn(background, opacity, text, Colors.Black);
-
-    /// <summary>Chữ khó đọc khi phía sau launcher có màu <paramref name="behind"/>.</summary>
-    public static bool HardOn(Color background, double opacity, Color text, Color behind) => Contrast(text, Mix(behind, background, opacity)) < 4.5;
-
     /// <summary>Nền nổi lên một chút so với <paramref name="surface"/> mà chữ trên đó vẫn đọc được.</summary>
     public static Color Raise(Color surface, Color text, double amount)
     {

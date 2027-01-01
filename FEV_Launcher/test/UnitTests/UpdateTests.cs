@@ -222,7 +222,32 @@ internal static partial class Program
         Pump(400);
         Check("news: broken source is ignored", state.News is null && window.IsVisible);
         window.Hide();
-        Save(LauncherWindow.CreateMissingDialog(state.Catalog!.Tools[0]), Path.Combine(output, "missing.png"));
+        CatalogTool lost = state.Catalog!.Tools[0];
+        ConfirmDialog lostDialog = LauncherWindow.CreateMissingDialog(lost);
+        T Part<T>(string name) where T : class => (T)lostDialog.FindName(name);
+        string? copied = null;
+        lostDialog.CopyText = text => copied = text;
+        lostDialog.ShowActivated = false;
+        lostDialog.Show();
+        Pump(100);
+        double folded = lostDialog.ActualHeight;
+        var detail = Part<FrameworkElement>("DetailBody");
+        Check("missing: says what to do, path is folded away", Part<TextBlock>("Heading").Text == $"Máy này chưa có {lost.Name}" && !Part<TextBlock>("Body").Text.Contains(lost.FullPath)
+            && (string)Part<Button>("OkButton").Content == "Cập nhật" && Part<FrameworkElement>("DetailPart").IsVisible && !detail.IsVisible);
+        Part<System.Windows.Controls.Primitives.ToggleButton>("DetailToggle").IsChecked = true;
+        Pump(100);
+        Check("missing: details show the path and the box grows", detail.IsVisible && Part<TextBlock>("DetailText").Text == lost.FullPath && lostDialog.ActualHeight > folded);
+        var copy = Part<Button>("CopyButton");
+        lostDialog.CopyText = _ => throw new System.Runtime.InteropServices.COMException("busy");
+        copy.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Check("missing: a busy clipboard is explained", ((string)copy.Content).StartsWith("Chưa sao chép được"));
+        lostDialog.CopyText = text => copied = text;
+        copy.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Check("missing: path is copied", copied == lost.FullPath && (string)copy.Content == "Đã sao chép");
+        Save(lostDialog, Path.Combine(output, "missing-detail.png"));
+        Save(LauncherWindow.CreateMissingDialog(lost), Path.Combine(output, "missing.png"));
+        Check("missing: other boxes have no details", !((FrameworkElement)ConfirmDialog.CreateMessage("A", "B").FindName("DetailPart")).IsVisible
+            && ((FrameworkElement)ConfirmDialog.CreateMessage("A", "B").FindName("DetailPart")).Visibility == Visibility.Collapsed);
 
         bool Refused()
         {

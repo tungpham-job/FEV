@@ -12,8 +12,8 @@ namespace FevFastCopy
         public Window Window { get; private set; }
         public bool Saved { get; private set; }
 
-        private readonly CheckBox open, recent, log;
-        private readonly ComboBox threads, retries, wait;
+        private readonly CheckBox open, compress;
+        private readonly ComboBox recent, threads, retries, wait;
 
         public SettingsDialog(Window owner, AppSettings settings)
         {
@@ -26,9 +26,18 @@ namespace FevFastCopy
             Window.Resources.MergedDictionaries.Add(owner.Resources);
 
             open = (CheckBox)Window.FindName("ChkOpen");
-            recent = (CheckBox)Window.FindName("ChkRecent");
-            log = (CheckBox)Window.FindName("ChkLog");
-            threads = Fill("CboThreads", AppSettings.MinThreads, AppSettings.MaxThreads);
+            recent = (ComboBox)Window.FindName("CboRecent");
+            foreach (int count in AppSettings.RecentChoices) recent.Items.Add(count);
+            threads = (ComboBox)Window.FindName("CboThreads");
+            threads.Items.Add("Tự động");       // 位置 0 = 自動、それ以外は位置がスレッド数
+            Fill("CboThreads", 1, AppSettings.MaxThreads);
+            compress = (CheckBox)Window.FindName("ChkCompress");
+            if (!RobocopyRunner.CanCompress)
+            {
+                compress.IsEnabled = false;
+                compress.ToolTip = "Robocopy trên máy này không hỗ trợ nén (cần Windows 11).";
+                ToolTipService.SetShowOnDisabled(compress, true);
+            }
             retries = Fill("CboRetries", 0, AppSettings.MaxRetries);
             wait = Fill("CboWait", 0, AppSettings.MaxWaitSeconds);
             Show(settings);
@@ -45,9 +54,9 @@ namespace FevFastCopy
             save.Click += delegate
             {
                 settings.OpenWhenDone = open.IsChecked == true;
-                settings.RememberRecent = recent.IsChecked == true;
-                settings.SaveLog = log.IsChecked == true;
-                settings.Robocopy.Threads = (int)threads.SelectedItem;
+                settings.RecentCount = (int)recent.SelectedItem;
+                settings.Robocopy.Threads = threads.SelectedIndex;
+                settings.Robocopy.Compress = compress.IsChecked == true;
                 settings.Robocopy.Retries = (int)retries.SelectedItem;
                 settings.Robocopy.WaitSeconds = (int)wait.SelectedItem;
                 Saved = true;
@@ -65,9 +74,9 @@ namespace FevFastCopy
         private void Show(AppSettings s)
         {
             open.IsChecked = s.OpenWhenDone;
-            recent.IsChecked = s.RememberRecent;
-            log.IsChecked = s.SaveLog;
-            threads.SelectedItem = s.Robocopy.Threads;
+            recent.SelectedItem = s.RecentCount;
+            threads.SelectedIndex = s.Robocopy.Threads;
+            compress.IsChecked = s.Robocopy.Compress && RobocopyRunner.CanCompress;
             retries.SelectedItem = s.Robocopy.Retries;
             wait.SelectedItem = s.Robocopy.WaitSeconds;
         }

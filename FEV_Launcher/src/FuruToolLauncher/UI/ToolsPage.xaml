@@ -7,30 +7,13 @@
             <TextBlock Text="Tools" Style="{DynamicResource Title}" Margin="0" VerticalAlignment="Center" />
         </DockPanel>
 
-        <Border DockPanel.Dock="Left" Width="168" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="0,0,12,16">
+        <Border DockPanel.Dock="Left" Width="192" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="0,0,12,16">
             <!-- Nhiều tab thì chỉ danh sách tab cuộn, các nút vẫn luôn thấy -->
             <DockPanel VerticalAlignment="Top">
-                <StackPanel DockPanel.Dock="Bottom">
-                    <Button x:Name="AddTabButton" Content="＋ Thêm tab" Style="{DynamicResource TextButton}" HorizontalAlignment="Left" Margin="2,2,0,8" Click="OnAddTab" />
-                    <StackPanel x:Name="TabButtons" Orientation="Horizontal">
-                        <Button x:Name="TabUpButton" Style="{DynamicResource Small}" Margin="0" Content="↑" Click="OnTabUp" AutomationProperties.Name="Đưa tab đang chọn lên" />
-                        <Button x:Name="TabDownButton" Style="{DynamicResource Small}" Margin="6,0,0,0" Content="↓" Click="OnTabDown" AutomationProperties.Name="Đưa tab đang chọn xuống" />
-                        <Button x:Name="TabEditButton" Style="{DynamicResource Small}" Margin="6,0,0,0" Content="Sửa" Click="OnTabEdit" AutomationProperties.Name="Sửa tên tab đang chọn" />
-                        <Button x:Name="TabDeleteButton" Style="{DynamicResource Small}" Margin="6,0,0,0" Content="Xóa" Click="OnTabDelete" AutomationProperties.Name="Xóa tab đang chọn"
-                                ToolTip="Chỉ xóa được tab không còn tool" ToolTipService.ShowOnDisabled="True" />
-                    </StackPanel>
-                </StackPanel>
+                <Button x:Name="AddTabButton" DockPanel.Dock="Bottom" Content="＋ Thêm tab" Style="{DynamicResource TextButton}" HorizontalAlignment="Left" Margin="2,2,0,0" Click="OnAddTab" />
                 <ListBox x:Name="TabList" SelectedValuePath="Id" Style="{DynamicResource NavList}" SelectionChanged="OnTabSelected"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Tab">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Foreground="{DynamicResource Muted}" FontWeight="Normal" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                            </DockPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Tab" ItemTemplate="{DynamicResource NavRow}"
+                         KeyboardNavigation.TabNavigation="Local" ButtonBase.Click="OnTabButton" />
             </DockPanel>
         </Border>
 
@@ -39,12 +22,16 @@
                 <ItemsControl x:Name="ToolList" Focusable="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,7">
+                            <Border x:Name="Row" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,7" Background="Transparent">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="Xóa" Click="OnDelete" AutomationProperties.Name="{Binding DeleteLabel}" />
-                                    <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="Sửa" Click="OnEdit" AutomationProperties.Name="{Binding EditLabel}" />
-                                    <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="↓" IsEnabled="{Binding CanDown}" Click="OnDown" AutomationProperties.Name="{Binding DownLabel}" />
-                                    <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="↑" IsEnabled="{Binding CanUp}" Click="OnUp" AutomationProperties.Name="{Binding UpLabel}" />
+                                    <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Width="32" Height="30" Padding="0" Click="OnDelete" ToolTip="Xóa" AutomationProperties.Name="{Binding DeleteLabel}">
+                                        <TextBlock Text="&#xE74D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" />
+                                    </Button>
+                                    <Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Width="32" Height="30" Padding="0" Click="OnEdit" ToolTip="Sửa" AutomationProperties.Name="{Binding EditLabel}">
+                                        <TextBlock Text="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" />
+                                    </Button>
+                                    <TextBlock x:Name="Grip" DockPanel.Dock="Left" Text="&#xE784;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource Muted}"
+                                               VerticalAlignment="Stretch" Padding="0,8,8,0" Cursor="SizeNS" Visibility="{Binding GripVisibility}" ToolTip="Kéo để đổi thứ tự" Background="Transparent" />
                                     <ContentPresenter Content="{Binding Icon}" VerticalAlignment="Center" Margin="0,0,9,0" />
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />

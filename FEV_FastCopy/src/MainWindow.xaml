@@ -25,6 +25,7 @@
     <Geometry x:Key="IcoList">M8,6 H21 M8,12 H21 M8,18 H21 M3,6 H3.01 M3,12 H3.01 M3,18 H3.01</Geometry>
     <Geometry x:Key="IcoDrop">M12,4 V15 M8,11 L12,15 L16,11 M4,19 H20</Geometry>
     <Geometry x:Key="IcoPlay">M7,4.5 V19.5 L19,12 Z</Geometry>
+    <Geometry x:Key="IcoStop">M6,6 H18 V18 H6 Z</Geometry>
     <Geometry x:Key="IcoGear">M12.22,2 h-.44 a2,2 0 0 0 -2,2 v.18 a2,2 0 0 1 -1,1.73 l-.43,.25 a2,2 0 0 1 -2,0 l-.15,-.08 a2,2 0 0 0 -2.73,.73 l-.22,.38 a2,2 0 0 0 .73,2.73 l.15,.1 a2,2 0 0 1 1,1.72 v.51 a2,2 0 0 1 -1,1.74 l-.15,.09 a2,2 0 0 0 -.73,2.73 l.22,.38 a2,2 0 0 0 2.73,.73 l.15,-.08 a2,2 0 0 1 2,0 l.43,.25 a2,2 0 0 1 1,1.73 V20 a2,2 0 0 0 2,2 h.44 a2,2 0 0 0 2,-2 v-.18 a2,2 0 0 1 1,-1.73 l.43,-.25 a2,2 0 0 1 2,0 l.15,.08 a2,2 0 0 0 2.73,-.73 l.22,-.39 a2,2 0 0 0 -.73,-2.73 l-.15,-.08 a2,2 0 0 1 -1,-1.74 v-.5 a2,2 0 0 1 1,-1.74 l.15,-.09 a2,2 0 0 0 .73,-2.73 l-.22,-.38 a2,2 0 0 0 -2.73,-.73 l-.15,.08 a2,2 0 0 1 -2,0 l-.43,-.25 a2,2 0 0 1 -1,-1.73 V4 a2,2 0 0 0 -2,-2 z M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 z</Geometry>
 
     <!-- 線アイコン: Foreground はボタンに追従 -->
@@ -104,6 +105,25 @@
       </Setter>
     </Style>
 
+    <!-- 最近のコピー先の1行 (左寄せ) -->
+    <Style x:Key="Row" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="#1A1F2B"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="Transparent" Padding="12,5">
+              <ContentPresenter HorizontalAlignment="Left"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Soft}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Soft}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <Style x:Key="Card" TargetType="Border">
       <Setter Property="Background" Value="White"/>
       <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
@@ -119,11 +139,13 @@
       <!-- ヘッダー -->
       <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="16,10,12,10">
         <DockPanel>
-          <Border Width="30" Height="30" CornerRadius="8" Background="{StaticResource Accent}" Margin="0,0,10,0">
-            <Viewbox Width="17" Height="17">
-              <Canvas Width="24" Height="24"><Path Data="{StaticResource IcoCopy}" Style="{StaticResource Ico}" Stroke="White"/></Canvas>
-            </Viewbox>
-          </Border>
+          <!-- アプリアイコン (icon\make_icon.ps1 の 32px と同じ図形) -->
+          <Canvas Width="32" Height="32" Margin="0,0,10,0">
+            <Rectangle Width="32" Height="32" RadiusX="6" RadiusY="6" Fill="White" Stroke="#29142346" StrokeThickness="1"/>
+            <Path Data="M5.5,10.5 V23.5 A4,4 0 0 0 9.5,27.5 H20.5" Stroke="#015CE1" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            <Rectangle Canvas.Left="9" Canvas.Top="3" Width="19" Height="22" RadiusX="5.5" RadiusY="5.5" Stroke="#015CE1" StrokeThickness="3"/>
+            <Path Data="M14,13 H20 V15 H14 Z M19,9.2 L23.8,14 L19,18.8 Z" Fill="#015CE1"/>
+          </Canvas>
           <Button x:Name="BtnClose" DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Đóng" shell:WindowChrome.IsHitTestVisibleInChrome="True">
             <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="{StaticResource IcoClose}" Style="{StaticResource Ico}"/></Canvas></Viewbox>
           </Button>
@@ -132,7 +154,6 @@
           </Button>
           <StackPanel VerticalAlignment="Center">
             <TextBlock Text="FEV_FastCopy" FontSize="14" FontWeight="Bold"/>
-            <TextBlock Text="Copy nhiều file song song" FontSize="11.5" Foreground="{StaticResource Muted}"/>
           </StackPanel>
         </DockPanel>
       </Border>
@@ -146,19 +167,27 @@
           <Button x:Name="BtnLog" Style="{StaticResource IconButton}" Foreground="#1A1F2B" ToolTip="Xem log" Margin="8,0,0,0">
             <Viewbox Width="19" Height="19"><Canvas Width="24" Height="24"><Path Data="{StaticResource IcoList}" Style="{StaticResource Ico}"/></Canvas></Viewbox>
           </Button>
-          <Button x:Name="BtnCopy" DockPanel.Dock="Right" Style="{StaticResource Primary}" Margin="8,0,0,0">
+          <Button x:Name="BtnCopy" DockPanel.Dock="Right" Style="{StaticResource Primary}" Margin="8,0,0,0" Width="130" Padding="4,0">
             <StackPanel Orientation="Horizontal">
-              <Viewbox Width="14" Height="14" Margin="0,0,7,0"><Canvas Width="24" Height="24"><Path Data="{StaticResource IcoPlay}" Style="{StaticResource Ico}" Fill="White"/></Canvas></Viewbox>
+              <Viewbox Width="14" Height="14" Margin="0,0,7,0"><Canvas Width="24" Height="24"><Path x:Name="CopyIcon" Data="{StaticResource IcoPlay}" Style="{StaticResource Ico}" Fill="White"/></Canvas></Viewbox>
               <TextBlock x:Name="TxtCopy" Text="Copy"/>
             </StackPanel>
           </Button>
-          <Button x:Name="BtnCancel" DockPanel.Dock="Right" Content="Hủy"/>
+          <Button x:Name="BtnCancel" DockPanel.Dock="Right" Content="Đóng" Width="130"/>
           <TextBlock x:Name="TxtHint" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="12" Foreground="{StaticResource Muted}"/>
         </DockPanel>
       </Border>
 
       <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel Margin="16,14,16,2">
+        <!-- 前回の未完了 (起動時のみ) -->
+        <Border x:Name="Banner" Visibility="Collapsed" Background="{StaticResource Soft}" BorderBrush="#B9CCFA" BorderThickness="1" CornerRadius="10" Padding="12,6" Margin="0,0,0,12">
+          <DockPanel>
+            <Button x:Name="BtnBanner" DockPanel.Dock="Right" Content="Xem" MinHeight="28" Margin="8,0,0,0"/>
+            <TextBlock x:Name="TxtBanner" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </DockPanel>
+        </Border>
+
         <!-- 1. コピー元 -->
         <Border Style="{StaticResource Card}">
           <StackPanel>
@@ -231,40 +260,78 @@
                   <TextBlock Text="Chọn"/>
                 </StackPanel>
               </Button>
-              <Grid>
+              <Grid x:Name="DestBox">
                 <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Background="White"/>
-                <TextBlock x:Name="TxtDestHint" Text="Chọn hoặc nhập đường dẫn" Margin="13,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" IsHitTestVisible="False"/>
-                <TextBox x:Name="TxtDest" Background="Transparent" BorderThickness="0" Margin="8,0" VerticalContentAlignment="Center"/>
+                <DockPanel>
+                  <Button x:Name="BtnRecent" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="▾" ToolTip="Thư mục gần đây" MinHeight="30" Margin="0,2,2,2" Padding="10,0"/>
+                  <Grid>
+                    <TextBlock x:Name="TxtDestHint" Text="Chọn hoặc nhập đường dẫn" Margin="13,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" IsHitTestVisible="False"/>
+                    <TextBox x:Name="TxtDest" Background="Transparent" BorderThickness="0" Margin="8,0" VerticalContentAlignment="Center"/>
+                  </Grid>
+                </DockPanel>
+                <Popup x:Name="RecentPopup" PlacementTarget="{Binding ElementName=DestBox}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                  <Border Background="White" BorderBrush="#C9CEDB" BorderThickness="1" CornerRadius="10" Padding="0,4" Margin="0,3,0,0">
+                    <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                      <StackPanel x:Name="RecentList"/>
+                    </ScrollViewer>
+                  </Border>
+                </Popup>
               </Grid>
             </DockPanel>
-            <WrapPanel x:Name="Recent"/>
           </StackPanel>
         </Border>
 
-        <!-- 進捗 -->
+        <!-- 進捗と結果 (色はコードで状態ごとに切り替える) -->
         <Border x:Name="ProgressCard" Style="{StaticResource Card}" Visibility="Collapsed">
           <StackPanel>
-            <StackPanel Orientation="Horizontal">
+            <DockPanel>
+              <TextBlock x:Name="TxtLeft" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
               <TextBlock x:Name="TxtPercent" Text="0%" FontSize="26" FontWeight="Bold" Margin="0,0,10,0"/>
-              <TextBlock x:Name="TxtState" VerticalAlignment="Center"/>
-            </StackPanel>
-            <ProgressBar x:Name="Bar" Height="10" Maximum="100" Margin="0,6,0,10">
+              <Border x:Name="Badge" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <TextBlock x:Name="TxtState" FontWeight="SemiBold"/>
+              </Border>
+            </DockPanel>
+            <ProgressBar x:Name="Bar" Height="10" Maximum="100" Margin="0,6,0,10" Foreground="{StaticResource Accent}">
               <ProgressBar.Template>
                 <ControlTemplate TargetType="ProgressBar">
                   <Grid>
                     <Border x:Name="PART_Track" CornerRadius="5" Background="{StaticResource Line}"/>
-                    <Border x:Name="PART_Indicator" CornerRadius="5" Background="{StaticResource Accent}" HorizontalAlignment="Left"/>
+                    <Border x:Name="PART_Indicator" CornerRadius="5" Background="{TemplateBinding Foreground}" HorizontalAlignment="Left"/>
                   </Grid>
                 </ControlTemplate>
               </ProgressBar.Template>
             </ProgressBar>
             <UniformGrid Columns="4">
-              <StackPanel><TextBlock Text="Số file" FontSize="11.5" Foreground="{StaticResource Muted}"/><TextBlock x:Name="TxtFiles" FontWeight="Bold"/></StackPanel>
-              <StackPanel><TextBlock Text="Dung lượng" FontSize="11.5" Foreground="{StaticResource Muted}"/><TextBlock x:Name="TxtBytes" FontWeight="Bold"/></StackPanel>
-              <StackPanel><TextBlock Text="Tốc độ" FontSize="11.5" Foreground="{StaticResource Muted}"/><TextBlock x:Name="TxtSpeed" FontWeight="Bold"/></StackPanel>
-              <StackPanel><TextBlock Text="Còn lại" FontSize="11.5" Foreground="{StaticResource Muted}"/><TextBlock x:Name="TxtLeft" FontWeight="Bold"/></StackPanel>
+              <StackPanel><TextBlock x:Name="Key1" FontSize="11.5" Foreground="{StaticResource Muted}"/><TextBlock x:Name="Val1" FontWeight="Bold"/></StackPanel>
+              <StackPanel><TextBlock x:Name="Key2" FontSize="11.5" Foreground="{StaticResource Muted}"/><TextBlock x:Name="Val2" FontWeight="Bold"/></StackPanel>
+              <StackPanel><TextBlock x:Name="Key3" FontSize="11.5" Foreground="{StaticResource Muted}"/><TextBlock x:Name="Val3" FontWeight="Bold"/></StackPanel>
+              <StackPanel><TextBlock x:Name="Key4" FontSize="11.5" Foreground="{StaticResource Muted}"/><TextBlock x:Name="Val4" FontWeight="Bold"/></StackPanel>
             </UniformGrid>
             <TextBlock x:Name="TxtCurrent" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,8,0,0"/>
+
+            <Border x:Name="InfoBox" CornerRadius="8" BorderThickness="1" BorderBrush="#B9CCFF" Background="#EAF0FF" Padding="10,5" Margin="0,8,0,0" Visibility="Collapsed">
+              <TextBlock x:Name="TxtInfo" FontSize="12" Foreground="#173E9F"/>
+            </Border>
+
+            <!-- 件数は文字だけ (ボタンに見せない) -->
+            <Border x:Name="Counts" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,10,0,0" Padding="0,10,0,0" Visibility="Collapsed">
+              <DockPanel MinHeight="34">
+                <Button x:Name="BtnOpenDest" DockPanel.Dock="Right" Content="Mở thư mục đích"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Margin="0,0,22,0" VerticalAlignment="Center"><Run Foreground="#5D6678" Text="Đã copy "/><Run x:Name="TxtCopied" FontSize="16" FontWeight="Bold" Foreground="#136B39"/></TextBlock>
+                  <TextBlock Margin="0,0,22,0" VerticalAlignment="Center"><Run Foreground="#5D6678" Text="Bỏ qua "/><Run x:Name="TxtSkipped" FontSize="16" FontWeight="Bold"/></TextBlock>
+                  <TextBlock VerticalAlignment="Center"><Run Foreground="#5D6678" Text="Lỗi "/><Run x:Name="TxtFailed" FontSize="16" FontWeight="Bold"/></TextBlock>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border x:Name="NoteBox" CornerRadius="10" BorderThickness="1" BorderBrush="#EFD489" Background="#FDF8E8" Padding="10,6" Margin="0,10,0,0" Visibility="Collapsed">
+              <TextBlock x:Name="TxtNote" FontSize="12" TextWrapping="Wrap"/>
+            </Border>
+            <Border x:Name="ErrorBox" CornerRadius="10" BorderThickness="1" BorderBrush="#F3C1BD" Background="#FDF3F2" Padding="8,4" Margin="0,10,0,0" Visibility="Collapsed">
+              <ScrollViewer x:Name="ErrorScroll" MaxHeight="72" VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="TxtErrors" FontSize="12" TextWrapping="Wrap"/>
+              </ScrollViewer>
+            </Border>
           </StackPanel>
         </Border>
       </StackPanel>

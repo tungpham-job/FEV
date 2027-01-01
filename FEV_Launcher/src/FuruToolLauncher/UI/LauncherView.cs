@@ -75,6 +75,16 @@ public sealed class LauncherView : INotifyPropertyChanged
     public Visibility MessageGlyphVisibility => MessageGlyph is null ? Visibility.Collapsed : Visibility.Visible;
     public Visibility MessageTitleVisibility => MessageTitle is null ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>Nút làm tiếp ở màn hình trống: cập nhật khi máy chưa có danh mục, hoặc sang tab <see cref="ActionTabId"/>. Null thì không có.</summary>
+    public string? ActionText { get; private init; }
+    public string? ActionTabId { get; private init; }
+    public bool CanAddOwn { get; private init; }
+    public Visibility ActionVisibility => ActionText is null && !CanAddOwn ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility AddVisibility => CanAddOwn ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>Dòng chữ nhỏ dưới nút.</summary>
+    public string? MessageNote { get; private init; }
+    public Visibility MessageNoteVisibility => MessageNote is null ? Visibility.Collapsed : Visibility.Visible;
+
     /// <summary>Đang mở ô tìm: có dòng gợi ý phím ở dưới.</summary>
     public Visibility SearchTipVisibility { get; private init; } = Visibility.Collapsed;
     public Visibility PreviewNote { get; private init; }
@@ -97,18 +107,20 @@ public sealed class LauncherView : INotifyPropertyChanged
     public Brush OutlineBrush { get; private set; } = Brushes.White;
     /// <summary>Phần chưa chạy của thanh tiến trình.</summary>
     public Brush TrackBrush { get; private set; } = Brushes.Gray;
+    /// <summary>Rãnh quanh các tab, và nền, viền của tab đang chọn.</summary>
+    public Brush SegmentBrush { get; private set; } = Brushes.Transparent;
+    public Brush SegmentFaceBrush { get; private set; } = Brushes.Transparent;
+    public Brush SegmentLineBrush { get; private set; } = Brushes.Transparent;
     public Brush TextBrush { get; private set; } = Brushes.White;
     public TextEffectKind TextEffect { get; private init; }
     public bool IsLightText { get; private set; } = true;
-    public TextLook Colors { get; private set; } = new(System.Windows.Media.Colors.White, System.Windows.Media.Colors.Black, null);
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <summary>Đổi màu theo nền phía sau mà không dựng lại các ô, để không mất hiệu ứng rê chuột và chỗ đang cuộn.</summary>
-    public void Paint(TextLook colors)
+    /// <summary>Các màu đi theo màu chữ.</summary>
+    private void Paint(TextLook colors)
     {
         Color text = colors.Text, surface = colors.Surface;
-        Colors = colors;
         IsLightText = ColorMath.IsLight(text);
         TileBrush = ColorMath.Frozen(ColorMath.Raise(surface, text, 0.14));
         HoverBrush = ColorMath.Frozen(ColorMath.Raise(surface, text, 0.22));
@@ -116,8 +128,11 @@ public sealed class LauncherView : INotifyPropertyChanged
         WarningBrush = ColorMath.Frozen(Accent(colors, "#FFD27A", "#7A4B00", 4.5));
         OutlineBrush = ColorMath.Frozen(ColorMath.WithOpacity(text, 0.45));
         TrackBrush = ColorMath.Frozen(ColorMath.WithOpacity(text, 0.22));
+        SegmentBrush = ColorMath.Frozen(ColorMath.WithOpacity(System.Windows.Media.Colors.Black, IsLightText ? 0.28 : 0.08));
+        SegmentFaceBrush = ColorMath.Frozen(IsLightText ? ColorMath.Raise(surface, text, 0.22) : ColorMath.WithOpacity(System.Windows.Media.Colors.White, 0.85));
+        SegmentLineBrush = ColorMath.Frozen(ColorMath.WithOpacity(text, 0.25));
         TextBrush = ColorMath.Frozen(text);
-        foreach (string name in new[] { nameof(IsLightText), nameof(TileBrush), nameof(HoverBrush), nameof(HighlightBrush), nameof(WarningBrush), nameof(OutlineBrush), nameof(TrackBrush), nameof(TextBrush) })
+        foreach (string name in new[] { nameof(IsLightText), nameof(TileBrush), nameof(HoverBrush), nameof(HighlightBrush), nameof(WarningBrush), nameof(OutlineBrush), nameof(TrackBrush), nameof(SegmentBrush), nameof(SegmentFaceBrush), nameof(SegmentLineBrush), nameof(TextBrush) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
@@ -164,8 +179,7 @@ public sealed class LauncherView : INotifyPropertyChanged
     }
 
     /// <param name="query">Chữ đang tìm; null hoặc trống khi không tìm.</param>
-    /// <param name="colors">Màu chữ đã chọn theo nền phía sau; null thì chỉ theo màu nền.</param>
-    public static LauncherView Create(LauncherState state, string? selectedTabId, string? query = null, DateTime? now = null, double maxWidth = double.PositiveInfinity, TextLook? colors = null)
+    public static LauncherView Create(LauncherState state, string? selectedTabId, string? query = null, DateTime? now = null, double maxWidth = double.PositiveInfinity)
     {
         Catalog? catalog = state.Catalog;
         UserSettings settings = state.Settings;
@@ -181,7 +195,7 @@ public sealed class LauncherView : INotifyPropertyChanged
         // Màn hình hẹp hơn launcher thì các ô bị thu lại, tên phải xuống dòng theo chiều rộng thật
         double tileWidth = (Math.Min(contentWidth, maxWidth) - (look.Columns - 1) * Gap) / look.Columns;
         Color background = ColorMath.Parse(look.BackgroundColor);
-        colors ??= TextLook.Choose(look, null);
+        TextLook colors = TextLook.Choose(look);
         Brush highlight = ColorMath.Frozen(Accent(colors, "#FFA36B", "#A94F1D", 3));
 
         ToolItemView CreateItem(CatalogTool t) => FitName(CreateRaw(t), look, tileWidth);
@@ -256,6 +270,7 @@ public sealed class LauncherView : INotifyPropertyChanged
 
         bool emptyFavorites = catalog is not null && groups.Length == 0 && inFavoritesTab && !state.IsAdmin;
         bool nothingFound = catalog is not null && groups.Length == 0 && isSearch;
+        CatalogTab? firstTab = emptyFavorites ? catalog!.Tabs.FirstOrDefault(tab => catalog.Tools.Any(t => t.TabId == tab.Id)) : null;
         var view = new LauncherView
         {
             Tabs = catalog is null ? [] : [
@@ -263,14 +278,18 @@ public sealed class LauncherView : INotifyPropertyChanged
                 .. catalog.Tabs.Select(t => new TabItemView(t.Id, t.Name, t.Id == tabId))],
             Groups = groups,
             Message = catalog is null
-                ? $"Chưa có danh mục tool trên máy này.\nHãy vào Thiết lập, trang Giới thiệu, bấm Check for Update.\n\n{state.Store.CatalogPath}"
+                ? "Bấm Cập nhật để lấy về từ máy chủ công ty."
                 : groups.Length > 0 ? null
                 : isSearch ? "Thử gõ ít chữ hơn."
                 : isFavorites && state.IsAdmin ? "Nhóm mặc định chưa có tool. Bấm phải vào một tool để thêm,\nhoặc thêm ở Thiết lập, trang Cá nhân."
-                : isFavorites ? "Bấm phải vào một tool, rồi chọn Ghim vào yêu thích."
+                : isFavorites ? "Mở một tab, bấm phải vào tool rồi chọn Ghim vào yêu thích."
                 : "Tab này chưa có tool.",
             MessageGlyph = emptyFavorites ? "\uE734" : nothingFound ? "\uE721" : null,
-            MessageTitle = emptyFavorites ? "Chưa có tool yêu thích" : nothingFound ? $"Không có tool nào khớp \"{query!.Trim()}\"" : null,
+            MessageTitle = catalog is null ? "Máy này chưa có danh sách tool" : emptyFavorites ? "Chưa có tool yêu thích" : nothingFound ? $"Không có tool nào khớp \"{query!.Trim()}\"" : null,
+            ActionText = catalog is null ? "Cập nhật" : firstTab is not null ? $"Xem tool ở {firstTab.Name}" : null,
+            ActionTabId = firstTab?.Id,
+            CanAddOwn = emptyFavorites,
+            MessageNote = catalog is null ? "Vẫn lỗi? Hãy báo người quản lý tool." : null,
             SearchTipVisibility = query is null ? Visibility.Collapsed : Visibility.Visible,
             PreviewNote = state.IsAdmin ? Visibility.Visible : Visibility.Collapsed,
             NewsText = state.News is null ? null : "Có bản cập nhật mới.",
@@ -283,7 +302,7 @@ public sealed class LauncherView : INotifyPropertyChanged
             RecentItems = inFavoritesTab && catalog is not null ? [.. state.RecentTools().Select(RecentItem)] : [],
             // Một cột ô cùng chiều rộng với ô trên launcher, cộng lề và đường kẻ ngăn
             RecentWidth = RecentWidthOf(look),
-            PanelBrush = ColorMath.Frozen(ColorMath.WithOpacity(background, look.BackgroundOpacity)),
+            PanelBrush = ColorMath.Frozen(background),
             TextEffect = look.TextEffect,
         };
         view.Paint(colors);

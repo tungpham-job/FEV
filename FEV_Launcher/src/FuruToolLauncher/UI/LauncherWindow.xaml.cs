@@ -8,7 +8,6 @@ using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using FuruToolLauncher.Core;
 using Forms = System.Windows.Forms;
@@ -57,12 +56,7 @@ public partial class LauncherWindow : Window
         Deactivated += (_, _) => { if (!_dialogOpen && !KeepOpen) Dismiss(); };
         // Đợi Windows đổi xong kích thước cửa sổ rồi mới đặt lại vị trí
         SizeChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (IsVisible) MoveToCorner(); });
-        IsVisibleChanged += (_, _) =>
-        {
-            _backdropTimer.IsEnabled = IsVisible;
-            if (!IsVisible) OnHidden();
-        };
-        _backdropTimer.Tick += (_, _) => FollowBackdrop();
+        IsVisibleChanged += (_, _) => { if (!IsVisible) OnHidden(); };
         Shadow.SizeChanged += (_, _) => CutShadowCenter();
         PreviewKeyDown += (_, e) =>
         {
@@ -115,6 +109,8 @@ public partial class LauncherWindow : Window
     public bool KeepOpen { get; set; }
 
     public event Action? SettingsRequested;
+    /// <summary>Muốn thêm tool riêng, từ màn hình trống của tab ★.</summary>
+    public event Action? AddRequested;
     public event Action<string>? EditRequested;
     public event Action<string>? DeleteRequested;
 
@@ -154,7 +150,6 @@ public partial class LauncherWindow : Window
         StopClosing();
         _slide.BeginAnimation(TranslateTransform.YProperty, null);
         Root.BeginAnimation(OpacityProperty, null);
-        BackdropImage.Source = _behind = null;
         // Lần mở sau nhắc lại
         _duplicateLater = false;
         _duplicateNote = null;
@@ -177,16 +172,13 @@ public partial class LauncherWindow : Window
         UpdateView();
         bool activate = ShowActivated;
         ShowActivated = false;
-        // Gần như trong suốt chứ không phải 0, để WPF vẽ thật một khung: bóng đổ, ảnh mờ, chữ đều được chuẩn bị
+        // Gần như trong suốt chứ không phải 0, để WPF vẽ thật một khung: bóng đổ và chữ đều được chuẩn bị
         Opacity = 0.01;
         Cloak(true);
         Show();
         LimitSize();
-        FitBackdrop();
         UpdateLayout();
         MoveToCorner();
-        // Lần chụp màn hình đầu tiên cũng chậm hơn các lần sau
-        if (NeedsBehind) SetBehind(Backdrop.Capture(ScreenArea, _handle));
         // Chỉ xử lý việc vẽ, chưa nhận phím hay chuột trong lúc này
         Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
         Hide();
@@ -219,8 +211,6 @@ public partial class LauncherWindow : Window
             }
             else ShowInCorner();
         }
-        // Vừa đóng cửa sổ Thiết lập: phía sau có thể đã khác
-        else if (NeedsBehind) ShowBackdrop();
         Activate();
         NativeMethods.SetForegroundWindow(_handle);
         _ = _state.CheckNewsAsync();
@@ -230,9 +220,6 @@ public partial class LauncherWindow : Window
 
     private void ShowInCorner()
     {
-        // Chụp song song trong lúc cửa sổ còn vô hình, để mở không chậm đi và không chụp phải chính launcher
-        System.Drawing.Rectangle behind = ScreenArea;
-        Task<BitmapSource?>? capture = NeedsBehind ? Task.Run(() => Backdrop.Capture(behind, IntPtr.Zero)) : null;
         // Đặt vị trí khi còn vô hình để không thấy cửa sổ nhảy chỗ. Che ở mức Windows chứ không chỉ Opacity:
         // lúc vừa hiện, Windows còn vẽ lại hình của lần trước, và cửa sổ phải đi qua góc trên bên trái trước khi về đúng chỗ
         Cloak(true);
@@ -242,10 +229,8 @@ public partial class LauncherWindow : Window
         System.Drawing.Rectangle area = ScreenArea;
         NativeMethods.SetWindowPos(_handle, IntPtr.Zero, area.Left, area.Top, 0, 0, MoveOnly);
         LimitSize();
-        FitBackdrop();
         UpdateLayout();
         MoveToCorner();
-        SetBehind(capture?.Result);
         if (_state.Settings.Animations) PlayOpen(SlideDistance, 0);
         Opacity = 1;
         // Chỉ cho thấy sau khi đã vẽ xong khung đầu ở đúng chỗ
@@ -258,103 +243,6 @@ public partial class LauncherWindow : Window
     {
         int value = hidden ? 1 : 0;
         _ = NativeMethods.DwmSetWindowAttribute(new WindowInteropHelper(this).EnsureHandle(), NativeMethods.DWMWA_CLOAK, ref value, sizeof(int));
-    }
-
-    /// <summary>Chụp lại khi launcher đang hiện.</summary>
-    private void ShowBackdrop()
-    {
-        SetBehind(Backdrop.Capture(ScreenArea, _handle));
-        FitBackdrop();
-    }
-
-    /// <summary>Ảnh mờ của màn hình phía sau, dùng làm nền và để chọn màu chữ.</summary>
-    private BitmapSource? _behind;
-
-    /// <summary>Tắt nền mờ thì vẫn phải nhìn phía sau khi nền trong đến mức ảnh hưởng đến màu chữ.</summary>
-    private bool NeedsBehind
-    {
-        get
-        {
-            if (_state.Settings.Acrylic) return true;
-            Appearance look = _state.Look;
-            Color background = ColorMath.Parse(look.BackgroundColor), text = look.TextColor is { } own ? ColorMath.Parse(own) : ColorMath.TextOn(background);
-            // Màu chữ do người dùng chọn thì chỉ cần để trang Giao diện báo chữ có dễ đọc không
-            return (look.TextColor is null || KeepOpen) && ColorMath.IsTooFaint(background, look.BackgroundOpacity, text);
-        }
-    }
-
-    private void SetBehind(BitmapSource? image)
-    {
-        _behind = image;
-        BackdropImage.Source = _state.Settings.Acrylic ? image : null;
-        var view = (LauncherView)DataContext;
-        TextLook colors = ChooseText();
-        _state.ShownText = colors;
-        if (colors.LooksLike(view.Colors)) return;
-        // Chữ khớp với câu tìm mang màu riêng nên phải dựng lại
-        if (IsSearching && colors.Text != view.Colors.Text) UpdateView();
-        else view.Paint(colors);
-    }
-
-    private TextLook ChooseText() => TextLook.Choose(_state.Look, BehindPanel(), (DataContext as LauncherView)?.Colors.Text);
-
-    /// <summary>Các điểm màu nằm ngay phía sau launcher; null khi chưa chụp hoặc chưa biết kích thước.</summary>
-    private List<Color>? BehindPanel()
-    {
-        if (_behind is not { } image || Root.ActualWidth <= 0) return null;
-        // Ảnh phủ cả vùng làm việc, launcher nằm ở góc dưới bên phải
-        double scale = Scale * image.PixelHeight / ScreenArea.Height;
-        int right = image.PixelWidth - (int)(ScreenGap * scale), bottom = image.PixelHeight - (int)(ScreenGap * scale);
-        int left = Math.Max(0, right - (int)(Root.ActualWidth * scale)), top = Math.Max(0, bottom - (int)(Root.ActualHeight * scale));
-        if (right <= left || bottom <= top) return null;
-        int stride = (right - left) * 4;
-        var pixels = new byte[stride * (bottom - top)];
-        image.CopyPixels(new Int32Rect(left, top, right - left, bottom - top), pixels, stride, 0);
-        // Ảnh đã làm mờ nên các điểm sát nhau gần như giống nhau, chừng một nghìn điểm là đủ
-        int step = Math.Max(1, pixels.Length / 4 / 1000);
-        var result = new List<Color>();
-        for (int i = 0; i < pixels.Length; i += 4 * step) result.Add(Color.FromRgb(pixels[i + 2], pixels[i + 1], pixels[i]));
-        return result;
-    }
-
-    /// <summary>Nhịp xem các cửa sổ phía sau có thay đổi không.</summary>
-    private readonly DispatcherTimer _backdropTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(60) };
-    /// <summary>Nội dung bên trong một cửa sổ (video, trang web) đổi thì không có dấu hiệu nào, nên cứ chừng này lại chụp một lần.
-    /// Không chụp dày hơn, vì trong lúc chụp launcher không có trong ảnh chụp màn hình của người dùng.</summary>
-    private const int ContentInterval = 1000;
-    private int _layoutBehind;
-    private long _capturedAt;
-    private bool _capturing;
-
-    /// <summary>Nền đổi theo những gì đang ở phía sau. Chụp ở luồng khác để launcher và cửa sổ Thiết lập không bị khựng.</summary>
-    private async void FollowBackdrop()
-    {
-        if (_capturing || !IsOpen || !NeedsBehind) return;
-        int layout = Backdrop.WindowLayout(_handle);
-        if (_behind is not null && layout == _layoutBehind && Environment.TickCount64 - _capturedAt < ContentInterval) return;
-        _capturing = true;
-        try
-        {
-            System.Drawing.Rectangle area = ScreenArea;
-            BitmapSource? image = await Task.Run(() => Backdrop.Capture(area, _handle));
-            _layoutBehind = layout;
-            _capturedAt = Environment.TickCount64;
-            // Trong lúc chụp launcher có thể đã ẩn hoặc hiệu ứng đã bị tắt; chụp không được thì giữ ảnh cũ
-            if (image is null || !IsOpen || !NeedsBehind || Backdrop.SamePixels(image, _behind)) return;
-            SetBehind(image);
-            FitBackdrop();
-        }
-        finally
-        {
-            _capturing = false;
-        }
-    }
-
-    private void FitBackdrop()
-    {
-        System.Drawing.Rectangle area = ScreenArea;
-        BackdropImage.Width = area.Width / Scale;
-        BackdropImage.Height = area.Height / Scale;
     }
 
     private void PlayOpen(double? fromY, double? fromOpacity)
@@ -414,12 +302,9 @@ public partial class LauncherWindow : Window
 
     private void UpdateView()
     {
-        if (!NeedsBehind) _behind = null;
-        TextLook colors = ChooseText();
-        LauncherView view = LauncherView.Create(_state, _selectedTabId, IsSearching ? SearchBox.Text : null, maxWidth: AvailableWidth, colors: colors);
+        LauncherView view = LauncherView.Create(_state, _selectedTabId, IsSearching ? SearchBox.Text : null, maxWidth: AvailableWidth);
         _selectedTabId = view.Tabs.FirstOrDefault(t => t.IsSelected)?.Id ?? _selectedTabId;
         DataContext = view;
-        _state.ShownText = colors;
         MessagePanel.Visibility = view.Message is null ? Visibility.Collapsed : Visibility.Visible;
         ToolScroll.Visibility = view.Message is null ? Visibility.Visible : Visibility.Collapsed;
         if (!view.CanShowRecent) _recentOpen = false;
@@ -429,10 +314,6 @@ public partial class LauncherWindow : Window
         AutomationProperties.SetName(RecentButton, _recentOpen ? "Ẩn Tools gần đây" : "Hiện Tools gần đây");
         LimitSize();
         if (IsSearching) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, MarkSelection);
-        // Vừa bật hoặc tắt nút gạt trong lúc launcher đang hiện
-        if (!_state.Settings.Acrylic) BackdropImage.Source = null;
-        else if (IsOpen && BackdropImage.Source is null) ShowBackdrop();
-        if (!_state.Settings.Acrylic && IsOpen && _behind is null && NeedsBehind) ShowBackdrop();
         PaintNews();
         PaintDuplicates();
         DrawGuide();
@@ -524,7 +405,9 @@ public partial class LauncherWindow : Window
     private void PaintNews()
     {
         bool busy = _state.IsUpdating || _installing;
-        if (!busy && _updateNote is null && _state.News is null)
+        MessageButton.IsEnabled = !busy;
+        // Chưa có danh mục thì nút Cập nhật đã nằm giữa màn hình, không cần thêm dải báo bản mới
+        if (!busy && _updateNote is null && (_state.News is null || _state.Catalog is null))
         {
             NewsBar.Visibility = Visibility.Collapsed;
             return;
@@ -572,7 +455,6 @@ public partial class LauncherWindow : Window
         panel.Freeze();
         var geometry = new CombinedGeometry(GeometryCombineMode.Exclude, outer, panel);
         geometry.Freeze();
-        BackdropHost.Clip = panel;
         // Clip phải đặt ở phần tử cha, vì clip trên chính Border được áp dụng trước hiệu ứng bóng
         ShadowHost.Clip = geometry;
     }
@@ -782,9 +664,13 @@ public partial class LauncherWindow : Window
     private void OnTabClick(object sender, RoutedEventArgs e)
     {
         // Hàng tab vừa được dựng lại giữa lúc bấm: nút cũ không còn dữ liệu
-        if (((FrameworkElement)sender).DataContext is not TabItemView tab) return;
+        if (((FrameworkElement)sender).DataContext is TabItemView tab) SelectTab(tab.Id);
+    }
+
+    private void SelectTab(string id)
+    {
         int before = SelectedTabIndex;
-        _selectedTabId = tab.Id;
+        _selectedTabId = id;
         _recentOpen = false;
         UpdateView();
         ToolScroll.ScrollToTop();
@@ -792,6 +678,15 @@ public partial class LauncherWindow : Window
         int direction = Math.Sign(SelectedTabIndex - before);
         if (direction != 0 && _state.Settings.Animations) PlayTabChange(direction);
     }
+
+    /// <summary>Nút chính ở màn hình trống.</summary>
+    private async void OnMessageAction(object sender, RoutedEventArgs e)
+    {
+        if (((LauncherView)DataContext).ActionTabId is { } id) SelectTab(id);
+        else await RunUpdaterAsync();
+    }
+
+    private void OnMessageAdd(object sender, RoutedEventArgs e) => AddRequested?.Invoke();
 
     private int SelectedTabIndex => ((LauncherView)DataContext).Tabs.ToList().FindIndex(t => t.IsSelected);
 
@@ -909,7 +804,7 @@ public partial class LauncherWindow : Window
         {
             // Mở bằng phím tắt riêng thì launcher có thể đang ẩn
             if (!IsOpen) ShowNearTray();
-            if (isOwn) ShowError("Không tìm thấy file", $"{tool.Name} không còn ở đường dẫn này. Bấm phải vào tool, chọn Sửa để chọn lại file.\n\n{tool.FullPath}");
+            if (isOwn) ShowError("Không tìm thấy file", $"{tool.Name} không còn ở đường dẫn này. Bấm phải vào tool, chọn Sửa để chọn lại file.", tool.FullPath);
             else if (AskToUpdate(tool)) await RunUpdaterAsync();
             return;
         }
@@ -973,9 +868,9 @@ public partial class LauncherWindow : Window
     /// <summary>Ô báo "Đang mở…" ở góc màn hình.</summary>
     public OpeningNotice Notice => _notice;
 
-    public static ConfirmDialog CreateMissingDialog(CatalogTool tool) => new("Không tìm thấy file",
-        $"{tool.Name} chưa có trên máy này.\n\nHãy cập nhật để lấy file từ thư mục nguồn. Nếu vẫn lỗi, liên hệ người quản lý tool.\n\n{tool.FullPath}",
-        "Cập nhật ngay", danger: false);
+    public static ConfirmDialog CreateMissingDialog(CatalogTool tool) => new($"Máy này chưa có {tool.Name}",
+        "Bấm Cập nhật để lấy về từ máy chủ công ty. Nếu vẫn lỗi, hãy báo người quản lý tool.",
+        "Cập nhật", danger: false) { DetailPath = tool.FullPath };
 
     private async void OnUpdateClick(object sender, RoutedEventArgs e) => await RunUpdaterAsync();
 
@@ -1018,12 +913,12 @@ public partial class LauncherWindow : Window
         ShowError("Chưa cập nhật được", error);
     }
 
-    private void ShowError(string title, string message)
+    private void ShowError(string title, string message, string? detailPath = null)
     {
         _dialogOpen = true;
         try
         {
-            ConfirmDialog.ShowMessage(this, title, message);
+            ConfirmDialog.ShowMessage(this, title, message, detailPath);
         }
         finally
         {

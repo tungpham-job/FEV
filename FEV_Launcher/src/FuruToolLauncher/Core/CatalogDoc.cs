@@ -58,7 +58,6 @@ public sealed class AppearanceDoc
     public int? FontSize { get; set; }
     public int? IconSize { get; set; }
     public string? BackgroundColor { get; set; }
-    public double? BackgroundOpacity { get; set; }
     /// <summary>Mã #RRGGBB hoặc "auto".</summary>
     public string? TextColor { get; set; }
     /// <summary>"none", "shadow" hoặc "outline".</summary>

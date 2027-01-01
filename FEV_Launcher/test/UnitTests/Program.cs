@@ -100,7 +100,7 @@ internal static partial class Program
         Check("Vietnamese marks in names are joined", c.Tools[0].Name == "Tạo Report" && c.Tools[0].Name.Length == 10);
 
         Appearance l = Catalog.Parse(Json("", """{"columns":9,"tileWidth":1,"tileHeight":999,"fontSize":0,"backgroundColor":"red","backgroundOpacity":0,"buttonOpacity":5}"""), root).Appearance;
-        Check("appearance is clamped", l == new Appearance(5, 5, 120, 88, 11, 36, "#1F2937", 0.2));
+        Check("appearance is clamped", l == new Appearance(5, 5, 120, 88, 11, 36, "#1F2937"));
 
         string?[] bad = [null, "", @"..\x.exe", @"a\..\..\x.exe", @"C:\Windows\notepad.exe", @"\x.exe", @"\\srv\x.exe", "x.txt", "x.exe.txt", @"..\x.lnk", "x", @"..\_SysAppsEvil\x.exe"];
         Check("unsafe tool paths are rejected", bad.All(p => Catalog.ResolveToolPath(root, p) is null));
@@ -252,7 +252,10 @@ internal static partial class Program
             .Replace("\"columns\": 3", "\"columns\": 1").Replace("#1F2937", "#F4E8D3").Replace("\"fontSize\": 14", "\"fontSize\": 18"));
         Save(new LauncherWindow(NewState(work, app)), Path.Combine(output, "light.png"));
 
-        Save(new LauncherWindow(NewState(work, Path.Combine(work, "nothing"))), Path.Combine(output, "nocatalog.png"));
+        var bare = new LauncherWindow(NewState(work, Path.Combine(work, "nothing")));
+        Save(bare, Path.Combine(output, "nocatalog.png"));
+        Check("no catalog: an update button, no second strip", bare.DataContext is LauncherView { ActionText: "Cập nhật", ActionTabId: null, CanAddOwn: false, MessageNote: not null }
+            && ((Button)bare.FindName("MessageButton")).IsEnabled && ((Border)bare.FindName("NewsBar")).Visibility == Visibility.Collapsed);
     }
 
     private static LauncherState NewState(string work, string app, UserSettings? settings = null, string? source = null) =>
@@ -262,7 +265,7 @@ internal static partial class Program
     private static UserSettings NewSettings(string work)
     {
         UserSettings settings = UserSettings.Load(Path.Combine(work, Guid.NewGuid() + ".json"));
-        settings.Animations = settings.Acrylic = false;
+        settings.Animations = false;
         return settings;
     }
 
@@ -405,7 +408,7 @@ internal static partial class Program
         Check("star tab can be the default", ((LauncherView)new LauncherWindow(NewState(work, sample, settings)).DataContext).Tabs[0].IsSelected);
         UserSettings empty = NewSettings(work);
         empty.DefaultTabId = LauncherView.FavoritesTabId;
-        Check("empty star tab explains how to pin", ((LauncherView)new LauncherWindow(NewState(work, sample, empty)).DataContext).Message!.Contains("Bấm phải"));
+        Check("empty star tab explains how to pin", ((LauncherView)new LauncherWindow(NewState(work, sample, empty)).DataContext).Message!.Contains("bấm phải"));
     }
 
     private static void SettingsWindowTests(string output, string work)

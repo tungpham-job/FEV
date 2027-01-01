@@ -74,7 +74,6 @@ internal static partial class Program
         a.ToolKeys["t9"] = KeyD;
         a.Appearance = Appearance.Default.ToDoc();
         a.Appearance.Columns = 2;
-        a.Acrylic = false;
         a.AppFolder = @"D:\only-here";
         a.AddRecent("t9", DateTime.Now);
         Check("settings to export are saved", a.Save());
@@ -94,7 +93,7 @@ internal static partial class Program
         Check("import is read but not applied yet", imported.Settings.Hotkey.ToString() == "Ctrl+Alt+L" && b.Hotkey == Hotkey.Default && b.Favorites.Find("t1") is not null);
         (string backup, bool saved) = SettingsTransfer.Apply(b, imported, Path.Combine(folder, "b"));
         Check("import replaces the personal settings", saved && b.Hotkey.ToString() == "Ctrl+Alt+L" && b.DefaultTabId == "dev" && b.Favorites.Find("t1") is null
-            && b.Favorites.Find("t9") is not null && b.Favorites.Groups.Count == 2 && b.ToolKeys["t9"] == KeyD && b.Appearance?.Columns == 2 && !b.Acrylic);
+            && b.Favorites.Find("t9") is not null && b.Favorites.Groups.Count == 2 && b.ToolKeys["t9"] == KeyD && b.Appearance?.Columns == 2);
         Check("but keeps the folders of this machine", b.AppFolder == @"E:\keep");
         Check("own tool icons come along", !onC || (File.Exists(Path.Combine(b.IconFolder, icon)) && File.ReadAllBytes(Path.Combine(b.IconFolder, icon)).Length == 3));
         Check("old settings are kept in a backup that can be imported", File.Exists(backup) && SettingsTransfer.ReadFile(b, backup).Settings.Favorites.Find("t1") is not null);
@@ -234,25 +233,14 @@ internal static partial class Program
     private static void TextLookTests(Func<string, Color> hex)
     {
         Color white = Colors.White, dark = ColorMath.Dark;
-        Appearance thin = Appearance.Default with { BackgroundOpacity = 0.2 };
-        Check("solid background decides the text colour", TextLook.Choose(Appearance.Default, [white]).Text == white && TextLook.Choose(Appearance.Default with { BackgroundColor = "#E9EDF0" }, [Colors.Black]).Text == dark);
-        Check("thin background: text follows what is behind", TextLook.Choose(thin, [white]) is { Score: >= TextLook.Readable, Text: var a } && a == dark
-            && TextLook.Choose(thin, [Colors.Black]) is { Score: >= TextLook.Readable, Text: var b } && b == white);
-        Check("thin background, nothing known behind", TextLook.Choose(thin, null) is { Score: null, Text: var c } && c == white);
-        Check("mixed background with an effect: white", TextLook.Choose(thin, [white, white, Colors.Black, Colors.Black]) is { Score: < TextLook.Readable, Text: var d } && d == white);
-        Check("own colour is kept whatever is behind", TextLook.Choose(thin with { TextColor = "#FFE9A8" }, [white]) is { Score: < TextLook.Readable, Text: var e } && e == hex("#FFE9A8"));
-        // Tìm mức xám mà hai màu gần ngang nhau: màu đang dùng phải được giữ, không nhảy qua lại
-        Appearance glass = thin with { TextEffect = TextEffectKind.None };
-        int kept = Enumerable.Range(0, 256).Count(v =>
-        {
-            Color[] gray = [Color.FromRgb((byte)v, (byte)v, (byte)v)];
-            return TextLook.Choose(glass, gray, white).Text == white && TextLook.Choose(glass, gray, dark).Text == dark;
-        });
-        Check($"text colour does not flip back and forth near the limit ({kept} grays)", kept > 0);
+        Check("the background decides the text colour", TextLook.Choose(Appearance.Default) is { Score: >= TextLook.Readable, Text: var a } && a == white
+            && TextLook.Choose(Appearance.Default with { BackgroundColor = "#E9EDF0" }) is { Score: >= TextLook.Readable, Text: var b } && b == dark);
+        Check("own colour is kept", TextLook.Choose(Appearance.Default with { TextColor = "#FFE9A8" }).Text == hex("#FFE9A8"));
+        Check("own colour close to the background scores low", TextLook.Choose(Appearance.Default with { TextColor = "#2B3645" }) is { Score: < TextLook.Readable });
 
-        Appearance own = thin with { TextColor = "#FFE9A8", TextEffect = TextEffectKind.Outline };
+        Appearance own = Appearance.Default with { TextColor = "#FFE9A8", TextEffect = TextEffectKind.Outline };
         Check("text settings are written and read", Appearance.From(own.ToDoc(), Appearance.Default) == own);
-        Check("automatic wins over the company colour", Appearance.From(thin.ToDoc(), own).TextColor is null);
+        Check("automatic wins over the company colour", Appearance.From(Appearance.Default.ToDoc(), own).TextColor is null);
         Check("missing or bad text settings use the fallback", Appearance.From(new AppearanceDoc(), Appearance.Default) is { TextColor: null, TextEffect: TextEffectKind.Shadow }
             && Appearance.From(new AppearanceDoc { TextColor = "red", TextEffect = "glow" }, own) is { TextColor: "#FFE9A8", TextEffect: TextEffectKind.Outline });
     }
@@ -265,8 +253,6 @@ internal static partial class Program
         Check("matches: none or empty", Marked("ABC", "x") == "ABC" && Marked("ABC", " ") == "ABC" && Marked("", "a") == "");
 
         Color Hex(string h) => ColorMath.Parse(h);
-        bool Faint(string background, double opacity) => ColorMath.IsTooFaint(Hex(background), opacity, ColorMath.TextOn(Hex(background)));
-        Check("faint background is detected", !Faint("#1F2937", 0.85) && Faint("#1F2937", 0.4) && !Faint("#E9EDF0", 0.85) && Faint("#E9EDF0", 0.3));
         TextLookTests(Hex);
 
         // Danh mục riêng có tên dài và file bị thiếu
@@ -314,7 +300,7 @@ internal static partial class Program
         foreach (TextEffectKind effect in Enum.GetValues<TextEffectKind>())
             foreach (string color in new[] { "#FFFFFF", "#22282E" })
             {
-                state.SetLook(Appearance.Default with { BackgroundColor = "#808890", BackgroundOpacity = 1, TextColor = color, TextEffect = effect });
+                state.SetLook(Appearance.Default with { BackgroundColor = "#808890", TextColor = color, TextEffect = effect });
                 Save(window, Path.Combine(output, $"text-{effect}-{(color == "#FFFFFF" ? "light" : "dark")}.png"));
             }
         window.Close();
@@ -355,6 +341,16 @@ internal static partial class Program
         Check("empty star tab has a title and an icon", (LauncherView)empty.DataContext is { MessageTitle: "Chưa có tool yêu thích", MessageGlyph: not null });
         Save(empty, Path.Combine(output, "empty.png"));
         empty.Show();
+        var tabs = (ItemsControl)empty.FindName("TabList");
+        var find = (Button)empty.FindName("SearchButton");
+        Check($"tab groove is as tall as the icon buttons ({tabs.ActualHeight:0.#}, {find.ActualHeight:0.#})", Math.Abs(tabs.ActualHeight - find.ActualHeight) < 1);
+        bool asked = false;
+        empty.AddRequested += () => asked = true;
+        ((Button)empty.FindName("MessageAddButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        string? target = ((LauncherView)empty.DataContext).ActionTabId;
+        ((Button)empty.FindName("MessageButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Check("empty star tab: one button adds a tool, the other opens a tab with tools", asked && target is not null
+            && (LauncherView)empty.DataContext is { Message: null, ActionText: null, CanAddOwn: false } opened && opened.Tabs.Single(t => t.IsSelected).Id == target && opened.Tools.Count > 0);
         empty.OpenSearch("xyz");
         Save(empty, Path.Combine(output, "nomatch.png"));
         empty.Close();
@@ -393,8 +389,8 @@ internal static partial class Program
         T Part<T>(string name) => (T)page.FindName(name);
         window.ShowNearTray();
         Check("no tile outline in normal use", !guide.IsVisible);
-        Part<Slider>("BackgroundSlider").Value = 70;
-        Check("colour sliders show no outline", !guide.IsVisible);
+        Part<ColorEditor>("BackgroundEditor").Choose("#17413C");
+        Check("a colour change shows no outline", !guide.IsVisible);
         Part<Slider>("WidthSlider").Value = 240;
         Pump(100);
         int tools = ((LauncherView)window.DataContext).Tools.Count;
@@ -484,12 +480,12 @@ internal static partial class Program
         var export = (Button)about.FindName("ExportButton");
         Check("about page: info in the middle, backup at the bottom, login is a button",
             Top(info, about) < Top(export, about) && Texts(about).Contains("Xuất/Nhập toàn bộ thiết lập ở trang Cá nhân và Giao diện")
-            && Texts(about).Contains("Mở hướng dẫn sử dụng") && !Texts(about).Contains("Đăng nhập Admin")
-            && (string)((Button)window.FindName("AccountButton")).Content == "Đăng nhập");
+            && Texts(about).Contains("Mở hướng dẫn sử dụng") && !Texts(about).Contains("Xác nhận")
+            && (string)((Button)window.FindName("AccountButton")).Content == "Đăng nhập admin");
         Check("manual path is in the launcher folder", about.ManualPath == Path.Combine(state.Store.AppFolder, "FuruToolLauncher", "Manual.html"));
         var login = new LoginDialog(state) { Owner = window, ShowActivated = false, Opacity = 0 };
         Save(login, Path.Combine(output, "login.png"));
-        Check("login popup has the password box and Xác nhận, Hủy", Texts(login).Contains("Đăng nhập Admin") && Texts(login).Contains("Xác nhận") && Texts(login).Contains("Hủy"));
+        Check("login popup has the password box and Xác nhận, Hủy", Texts(login).Contains("Đăng nhập admin") && Texts(login).Contains("Xác nhận") && Texts(login).Contains("Hủy"));
         login.Close();
 
         string file = Path.Combine(work, "export", "mine.json");
@@ -511,8 +507,18 @@ internal static partial class Program
 
         var fav = new FavoriteDialog(state, settings.Favorites.Find("t1"), settings.Favorites.Groups[0].Id) { Owner = window };
         var picker = (ToolKeyPicker)fav.FindName("KeyPicker");
+        var toggle = (Button)fav.FindName("KeyToggle");
+        var now = (TextBlock)fav.FindName("KeyNow");
+        Check("the key table is folded, the current key is shown", picker.Visibility == Visibility.Collapsed && now.Text == KeyS.ToString() && (string)toggle.Content == "Đổi phím…"
+            && ((Button)fav.FindName("KeyClear")).Visibility == Visibility.Visible);
+        toggle.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Check("the button unfolds the table", picker.Visibility == Visibility.Visible && (string)toggle.Content == "Đóng bảng phím");
+        // Ctrl+Alt+V là phím dán đặc biệt của Excel nên không dùng được
+        picker.Press(new Hotkey(Hotkey.ToolModifiers, Key.V));
+        Check("a used key keeps the table open with the reason", picker.Visibility == Visibility.Visible && picker.Message.Length > 0 && now.Text == KeyS.ToString());
         Check("edit dialog shows the current key", picker.Value == KeyS);
         picker.Press(new Hotkey(Hotkey.ToolModifiers, Key.Q));
+        Check("choosing a free key folds the table again", picker.Visibility == Visibility.Collapsed && now.Text == "Ctrl+Alt+Q");
         Check("edit dialog saves the new key", fav.Save() && settings.ToolKeys["t1"].ToString() == "Ctrl+Alt+Q");
         Save(fav, Path.Combine(output, "favorite-key.png"));
         fav.Close();

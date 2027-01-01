@@ -6,15 +6,26 @@ using FuruToolLauncher.Core;
 namespace FuruToolLauncher.UI;
 
 /// <summary>Một dòng trong danh sách tool. Path là dòng phụ bên dưới tên.</summary>
-public sealed record AdminRow(string Id, string Name, string Path, FrameworkElement Icon, bool CanUp, bool CanDown)
+public sealed record AdminRow(string Id, string Name, string Path, FrameworkElement Icon, bool CanUp, bool CanDown) : IDragRow
 {
-    public string UpLabel => "Đưa lên: " + Name;
-    public string DownLabel => "Đưa xuống: " + Name;
+    public bool CanMove => CanUp || CanDown;
+    /// <summary>Chỉ một tool hoặc không đổi được thứ tự thì không có tay kéo, nhưng vẫn giữ chỗ cho thẳng hàng.</summary>
+    public Visibility GripVisibility => CanMove ? Visibility.Visible : Visibility.Hidden;
     public string EditLabel => "Sửa: " + Name;
     public string DeleteLabel => "Xóa: " + Name;
 }
 
-public sealed record TabRow(string Id, string Name, int Count);
+/// <summary>Một tab hoặc nhóm ở cột trái, xem mẫu NavRow trong Styles.xaml.</summary>
+public sealed record TabRow(string Id, string Name, int Count) : IDragRow
+{
+    public bool CanMove { get; init; }
+    public bool CanEdit { get; init; }
+    public bool CanDelete { get; init; }
+    /// <summary>Chú thích của nút Xóa: nói lý do khi chưa xóa được.</summary>
+    public string DeleteTip { get; init; } = "Xóa";
+    public string EditLabel => "Sửa tên: " + Name;
+    public string DeleteLabel => "Xóa: " + Name;
+}
 
 /// <summary>Trang quản lý tab (cột trái) và tool của tab đang chọn (cột phải). Mọi thay đổi chỉ nằm trong bản nháp.</summary>
 public partial class ToolsPage : UserControl, IRefreshable
@@ -31,6 +42,8 @@ public partial class ToolsPage : UserControl, IRefreshable
         _state = state;
         _tabId = state.Session!.Tabs[0].Id!;
         InitializeComponent();
+        RowDrag.Attach(ToolList, MoveTo);
+        RowDrag.Attach(TabList, MoveTabTo);
         Refresh();
     }
 
@@ -38,7 +51,13 @@ public partial class ToolsPage : UserControl, IRefreshable
     {
         if (_state.Session is not { } session) return;
         IReadOnlyList<TabDoc> tabs = session.Tabs;
-        List<TabRow> rows = [.. tabs.Select(t => new TabRow(t.Id!, t.Name ?? "", ToolsOf(session, t.Id!).Length))];
+        List<TabRow> rows = [.. tabs.Select(t => new TabRow(t.Id!, t.Name ?? "", ToolsOf(session, t.Id!).Length)
+        {
+            CanMove = tabs.Count > 1,
+            CanEdit = true,
+            CanDelete = session.CanDeleteTab(t.Id!),
+            DeleteTip = session.CanDeleteTab(t.Id!) ? "Xóa" : "Chỉ xóa được tab không còn tool",
+        })];
         if (ToolsOf(session, OrphanId) is { Length: > 0 } orphans) rows.Add(new TabRow(OrphanId, "Không thuộc tab nào", orphans.Length));
         if (rows.All(r => r.Id != _tabId)) _tabId = rows[0].Id;
 
@@ -55,11 +74,6 @@ public partial class ToolsPage : UserControl, IRefreshable
     private void ShowTab(AdminSession session)
     {
         int index = session.Tabs.ToList().FindIndex(t => t.Id == _tabId);
-        TabUpButton.IsEnabled = index > 0;
-        TabDownButton.IsEnabled = index >= 0 && index < session.Tabs.Count - 1;
-        TabEditButton.IsEnabled = index >= 0;
-        TabDeleteButton.IsEnabled = index >= 0 && session.CanDeleteTab(_tabId);
-
         ToolDoc[] tools = ToolsOf(session, _tabId);
         ToolList.ItemsSource = CreateRows(_state, tools, t => t.Path ?? "", canMove: index >= 0);
         EmptyText.Text = index < 0 ? "Nhân viên không thấy các tool này. Bấm Sửa để chọn tab cho tool." : tools.Length == 0 ? "Tab này chưa có tool." : "";
@@ -94,11 +108,27 @@ public partial class ToolsPage : UserControl, IRefreshable
         if (EditTabName(null, "") && _state.Session is { } session) SelectTab(session.Tabs[^1].Id!);
     }
 
-    private void OnTabEdit(object sender, RoutedEventArgs e) => EditTabName(_tabId, ((TabRow)TabList.SelectedItem).Name);
-    private void OnTabUp(object sender, RoutedEventArgs e) => ApplyToTab(s => s.MoveTab(_tabId, -1));
-    private void OnTabDown(object sender, RoutedEventArgs e) => ApplyToTab(s => s.MoveTab(_tabId, 1));
+    /// <summary>Nút Sửa, Xóa trong dòng đang chọn.</summary>
+    private void OnTabButton(object sender, RoutedEventArgs e)
+    {
+        switch ((e.OriginalSource as FrameworkElement)?.Tag)
+        {
+            case "Edit": EditTabName(_tabId, ((TabRow)TabList.SelectedItem).Name); break;
+            case "Delete": DeleteTab(); break;
+        }
+    }
 
-    private void OnTabDelete(object sender, RoutedEventArgs e) => ApplyToTab(s =>
+    /// <summary>Đưa tab đến chỗ của tab khác, khi kéo thả.</summary>
+    public void MoveTabTo(string id, string targetId) => ApplyToTab(s =>
+    {
+        List<string> ids = [.. s.Tabs.Select(t => t.Id!)];
+        int from = ids.IndexOf(id), to = ids.IndexOf(targetId);
+        if (from < 0 || to < 0) return;
+        for (int i = from; i != to; i += Math.Sign(to - from)) s.MoveTab(id, Math.Sign(to - from));
+        _tabId = id;
+    });
+
+    private void DeleteTab() => ApplyToTab(s =>
     {
         string deleted = _tabId;
         // Chọn tab liền kề để không nhảy về đầu danh sách
@@ -132,8 +162,6 @@ public partial class ToolsPage : UserControl, IRefreshable
     private void OnAdd(object sender, RoutedEventArgs e) => ShowDialog(null);
     private void OnEdit(object sender, RoutedEventArgs e) => Edit(IdOf(sender));
     private void OnDelete(object sender, RoutedEventArgs e) => Delete(IdOf(sender));
-    private void OnUp(object sender, RoutedEventArgs e) => Move(IdOf(sender), -1);
-    private void OnDown(object sender, RoutedEventArgs e) => Move(IdOf(sender), 1);
 
     /// <summary>Mở tab chứa tool, dùng khi admin bấm phải vào tool trên launcher.</summary>
     public void ShowTool(string id)
@@ -157,9 +185,16 @@ public partial class ToolsPage : UserControl, IRefreshable
         _state.NotifyChanged();
     }
 
-    private void Move(string id, int delta)
+    /// <summary>Đưa tool đến chỗ của tool khác trong cùng tab, khi kéo thả.</summary>
+    public void MoveTo(string id, string targetId)
     {
-        if (Dialogs.Run(this, () => _state.Session?.MoveTool(id, delta))) _state.NotifyChanged();
+        List<string> ids = [.. ToolList.Items.Cast<AdminRow>().Select(r => r.Id)];
+        int delta = ids.IndexOf(targetId) - ids.IndexOf(id);
+        if (delta == 0 || !ids.Contains(id) || !ids.Contains(targetId)) return;
+        if (Dialogs.Run(this, () =>
+        {
+            for (int i = 0; i < Math.Abs(delta); i++) _state.Session?.MoveTool(id, Math.Sign(delta));
+        })) _state.NotifyChanged();
     }
 
     public void Delete(string id) => Delete(this, _state, id);
