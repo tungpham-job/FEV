@@ -87,6 +87,8 @@ public sealed class LauncherView : INotifyPropertyChanged
 
     /// <summary>Đang mở ô tìm: có dòng gợi ý phím ở dưới.</summary>
     public Visibility SearchTipVisibility { get; private init; } = Visibility.Collapsed;
+    /// <summary>Nút thêm tool riêng ở góc dưới; admin không có tool riêng.</summary>
+    public Visibility AddToolVisibility { get; private init; } = Visibility.Collapsed;
     public Visibility PreviewNote { get; private init; }
 
     /// <summary>Dải báo bản mới; null thì không hiện.</summary>
@@ -213,7 +215,8 @@ public sealed class LauncherView : INotifyPropertyChanged
                 : favorite is not null ? "Bỏ ghim khỏi yêu thích" : "Ghim vào yêu thích";
             bool canSetKey = inFavoritesTab && !state.IsAdmin && state.IsFavorite(t.Id);
             // Không kiểm tra thư mục ở đây: ổ mạng mất kết nối sẽ làm cửa sổ hiện chậm. Khi bấm mới kiểm tra
-            bool isMissing = !t.IsFolder && !File.Exists(t.FullPath);
+            // File ngoài ổ C không kiểm tra ở đây: ổ mạng mất thì đứng giao diện, và lúc mở còn bản sao đã tải
+            bool isMissing = !t.IsFolder && !WorkCopy.IsOutside(t.FullPath) && !File.Exists(t.FullPath);
             string? key = canSetKey ? state.ToolKeyOf(t.Id)?.ToString() : null;
             bool isDuplicate = isOwn && duplicates.Contains(t.Id);
             return new ToolItemView(t, ToolIcon.Raise(ToolIcon.Create(t, iconFolders, look.IconSize)), isMissing, pinText, state.IsAdmin, isOwn)
@@ -291,6 +294,7 @@ public sealed class LauncherView : INotifyPropertyChanged
             CanAddOwn = emptyFavorites,
             MessageNote = catalog is null ? "Vẫn lỗi? Hãy báo người quản lý tool." : null,
             SearchTipVisibility = query is null ? Visibility.Collapsed : Visibility.Visible,
+            AddToolVisibility = query is null && !state.IsAdmin && catalog is not null ? Visibility.Visible : Visibility.Collapsed,
             PreviewNote = state.IsAdmin ? Visibility.Visible : Visibility.Collapsed,
             NewsText = state.News is null ? null : "Có bản cập nhật mới.",
                 Columns = look.Columns,

@@ -110,7 +110,7 @@ public sealed class LauncherState
     /// <summary>Thông tin để hiện và mở tool yêu thích; null nếu tool công ty không còn trong danh mục
     /// hoặc đã hiện trong nhóm mặc định.</summary>
     public CatalogTool? FindFavorite(FavoriteItem item) => item.IsOwn
-        ? new CatalogTool(item.Id, item.Name!, "", item.Path!, IconSource.File, item.Icon, null, item.IsFolder)
+        ? new CatalogTool(item.Id, item.Name!, "", item.Path!, IconSource.File, item.Icon, null, item.IsFolder, CopyFolder: false)
         : Catalog?.Tools.FirstOrDefault(t => t.Id == item.Id && !Catalog.DefaultTools.Contains(t));
 
     #region Tool riêng đã có trong nhóm mặc định

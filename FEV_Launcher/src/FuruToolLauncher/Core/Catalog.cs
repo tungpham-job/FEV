@@ -8,8 +8,10 @@ public enum IconSource { Builtin, File, Exe }
 public sealed record CatalogTab(string Id, string Name);
 
 /// <param name="IsFolder">Mục này là một thư mục, bấm vào thì mở bằng Explorer.</param>
+/// <param name="CopyFolder">Khi phải chép chương trình về máy thì chép cả thư mục; tool riêng chỉ chép một file.</param>
 public sealed record CatalogTool(
-    string Id, string Name, string TabId, string FullPath, IconSource IconSource, string? Icon, string? IconColor, bool IsFolder = false);
+    string Id, string Name, string TabId, string FullPath, IconSource IconSource, string? Icon, string? IconColor, bool IsFolder = false,
+    bool CopyFolder = true);
 
 /// <summary>Phần làm chữ trên launcher tách khỏi nền.</summary>
 public enum TextEffectKind { None, Shadow, Outline }
@@ -73,11 +75,15 @@ public sealed partial class Catalog
     /// <summary>ID của tab ★; ký tự $ để không trùng với ID tab trong danh mục. Tool thuộc tab này chỉ có trong nhóm mặc định.</summary>
     public const string FavoritesTabId = "$favorites";
 
+    private static readonly string[] DocumentExtensions =
+        [".xlsx", ".xlsm", ".xls", ".xlsb", ".docx", ".doc", ".pptx", ".ppt", ".pdf", ".csv", ".txt", ".dwg", ".dxf"];
+
     private static readonly string[] ToolExtensions =
-        [".exe", ".bat", ".cmd", ".com", ".ps1", ".msi", ".msc", ".scr", ".hta", ".html", ".htm", ".lnk", ".url"];
+        [".exe", ".bat", ".cmd", ".com", ".ps1", ".msi", ".msc", ".scr", ".hta", ".html", ".htm", ".lnk", ".url", .. DocumentExtensions];
 
     /// <summary>Các loại file dùng được, để hiện cho người dùng.</summary>
-    public const string ToolTypes = "exe, bat, cmd, com, ps1, msi, msc, scr, hta, html, lnk, url";
+    public const string ToolTypes = "exe, bat, cmd, com, ps1, msi, msc, scr, hta, html, lnk, url, "
+        + "xlsx, xlsm, xls, xlsb, docx, doc, pptx, ppt, pdf, csv, txt, dwg, dxf";
 
     /// <summary>Bộ lọc của hộp chọn file tool.</summary>
     public static readonly string ToolFilter = $"Tool ({ToolTypes})|{string.Join(";", ToolExtensions.Select(e => "*" + e))}";
@@ -119,13 +125,15 @@ public sealed partial class Catalog
                 warnings.Add($"Bỏ qua tool thiếu ID hoặc tên: {label}");
             else if (tool.TabId != FavoritesTabId && tabs.All(t => t.Id != tool.TabId))
                 warnings.Add($"Bỏ qua tool thuộc tab không tồn tại: {label}");
-            else if ((tool.IsFolder == true ? CheckFolder(tool.Path) : ResolveToolPath(appFolder, tool.Path)) is not { } fullPath)
+            else if ((tool.IsFolder == true ? CheckFolder(tool.Path)
+                : tool.Remote == true ? CheckFile(tool.Path) : ResolveToolPath(appFolder, tool.Path)) is not { } fullPath)
                 warnings.Add($"Bỏ qua tool có đường dẫn không hợp lệ: {label} ({tool.Path})");
             else if (!toolIds.Add(tool.Id))
                 warnings.Add($"Bỏ qua tool trùng ID: {label}");
             else
-                tools.Add(new CatalogTool(tool.Id, CleanName(tool.Name), tool.TabId!, tool.IsFolder == true ? fullPath : locate?.Invoke(tool.Path!) ?? fullPath,
-                    ParseSource(tool.IconSource), tool.Icon, tool.IconColor, tool.IsFolder == true));
+                tools.Add(new CatalogTool(tool.Id, CleanName(tool.Name), tool.TabId!,
+                    tool.IsFolder == true || tool.Remote == true ? fullPath : locate?.Invoke(tool.Path!) ?? fullPath,
+                    ParseSource(tool.IconSource), tool.Icon, tool.IconColor, tool.IsFolder == true, tool.CopyFolder ?? true));
         }
 
         return new Catalog
@@ -148,6 +156,12 @@ public sealed partial class Catalog
     }
 
     public static bool IsToolFile(string path) => ToolExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>File tài liệu, mở bằng phần mềm mặc định của máy.</summary>
+    public static bool IsDocument(string path) => DocumentExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Đường dẫn đầy đủ của file tool ở ổ bất kỳ; null nếu không dùng được. Không đọc đĩa.</summary>
+    public static string? CheckFile(string? path) => CheckFolder(path) is { } full && IsToolFile(full) ? full : null;
 
     /// <summary>
     /// Đường dẫn đầy đủ của thư mục ở ổ C, ổ mạng hoặc \\máy chủ; null nếu không dùng được.

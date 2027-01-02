@@ -67,6 +67,9 @@ public partial class App : Application
         // Trước khi tạo các cửa sổ, để chúng có ngay màu theo nền launcher
         Theme.Follow(_state);
         _window = new LauncherWindow(_state);
+        // Dọn các bản sao tải từ ổ mạng đã lâu không dùng
+        string temp = WorkCopy.TempRoot(_state.Store.AppFolder);
+        _ = Task.Run(() => WorkCopy.Cleanup(temp, DateTime.Now));
         _hotkey = new HotkeyService();
         _tray = new TrayIcon(_window, _state, () => ShowSettings(), Shutdown);
         _window.SettingsRequested += () => ShowSettings().OpenFromLauncher();

@@ -305,6 +305,17 @@
                             </DataTemplate>
                         </Button.ContentTemplate>
                     </Button>
+                    <!-- Thêm tool riêng ngay từ launcher; khi đang tìm thì chỗ này là dòng gợi ý phím -->
+                    <Button x:Name="AddToolButton" Style="{StaticResource LinkButton}" HorizontalAlignment="Right" Margin="0,0,-3,-4"
+                            Visibility="{Binding AddToolVisibility}" Click="OnAddToolClick" Content="＋ Thêm tool">
+                        <Button.ContentTemplate>
+                            <DataTemplate>
+                                <ui:TextHalo>
+                                    <TextBlock Text="{Binding}" />
+                                </ui:TextHalo>
+                            </DataTemplate>
+                        </Button.ContentTemplate>
+                    </Button>
                     <ui:TextHalo HorizontalAlignment="Right" VerticalAlignment="Bottom">
                         <TextBlock x:Name="SearchTip" Text="Phím mũi tên chọn, Enter mở, Esc thoát" Visibility="{Binding SearchTipVisibility}" Foreground="{Binding TextBrush}"
                                    FontSize="12" Opacity="0.85" TextTrimming="CharacterEllipsis" />

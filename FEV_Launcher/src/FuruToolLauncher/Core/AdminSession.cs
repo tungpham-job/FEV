@@ -386,7 +386,7 @@ public sealed class AdminSession
         // File chép từ ngoài vào được đặt thư mục mới, nên so nội dung. Chép cả thư mục thì file chính giống nhau chưa chắc là một tool
         string? picked = import is { CopyFrom: not null, Files.Count: 1 } ? Path.Combine(import.CopyFrom, import.Files[0]) : null;
         ToolDoc? other = Tools.FirstOrDefault(t => t.Id != tool.Id && (t.IsFolder == true) == isFolder && t.Path is not null
-            && (t.Path.Equals(path, StringComparison.OrdinalIgnoreCase) || picked is not null && SameContent(picked, t.Path)));
+            && (t.Path.Equals(path, StringComparison.OrdinalIgnoreCase) || picked is not null && t.Remote != true && SameContent(picked, t.Path)));
         return other is null ? null : $"{(isFolder ? "Thư mục" : "File")} này đã có trong danh mục: \"{other.Name}\" ({PlaceOf(other)}).";
     }
 
@@ -436,14 +436,24 @@ public sealed class AdminSession
             }
             tool.Path = import.ToolPath;
             tool.IsFolder = null;
+            tool.Remote = null;
+        }
+        else if (tool.Remote == true)
+        {
+            // File giữ ở ổ mạng, nên bỏ file đã chép vào bản nháp nếu trước đó là bản chép
+            Unstage(tool.Id!);
+            tool.Managed = null;
+            tool.IsFolder = null;
         }
         else if (tool.IsFolder == true)
         {
             // Thư mục được mở tại chỗ, nên bỏ file đã chép vào bản nháp nếu trước đó là file
             Unstage(tool.Id!);
             tool.Managed = null;
+            tool.Remote = null;
         }
-        if ((tool.IsFolder == true ? Catalog.CheckFolder(tool.Path) : Catalog.ResolveToolPath(AppFolder, tool.Path)) is null)
+        if ((tool.IsFolder == true ? Catalog.CheckFolder(tool.Path)
+            : tool.Remote == true ? Catalog.CheckFile(tool.Path) : Catalog.ResolveToolPath(AppFolder, tool.Path)) is null)
             throw new UserException("Hãy chọn file hoặc thư mục.");
 
         if (newIcon is not null)

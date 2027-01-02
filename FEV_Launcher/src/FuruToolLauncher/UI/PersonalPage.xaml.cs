@@ -96,7 +96,7 @@ public partial class PersonalPage : UserControl, IRefreshable
     /// <summary>Dòng phụ dưới tên: phím tắt riêng nếu có, rồi nguồn của tool.</summary>
     private string Describe(CatalogTool tool) => (_state.ToolKeyOf(tool.Id) is { } key ? $"{key}  ·  " : "") + (Favorites.Find(tool.Id) is { IsOwn: false }
         ? $"Tool công ty ({_state.Catalog?.Tabs.FirstOrDefault(t => t.Id == tool.TabId)?.Name})"
-        : tool.IsFolder || File.Exists(tool.FullPath) ? tool.FullPath : "Không tìm thấy: " + tool.FullPath);
+        : tool.IsFolder || WorkCopy.IsOutside(tool.FullPath) || File.Exists(tool.FullPath) ? tool.FullPath : "Không tìm thấy: " + tool.FullPath);
 
     public bool IsCapturing => HotkeyBox.IsKeyboardFocused;
 

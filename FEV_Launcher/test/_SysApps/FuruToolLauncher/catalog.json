@@ -26,6 +26,6 @@
     { "id": "t8", "name": "ログ表示", "tabId": "dev", "path": "SampleBat\\sample.bat", "iconSource": "builtin", "icon": "danh-sach", "iconColor": "#3B7A57", "order": 1 },
     { "id": "t9", "name": "Cơ sở dữ liệu", "tabId": "dev", "path": "SampleBat\\sample.bat", "iconSource": "builtin", "icon": "co-so-du-lieu", "iconColor": "#A03E4F", "order": 2 },
     { "id": "bad1", "name": "Không được hiện: trỏ ra ngoài", "tabId": "dev", "path": "..\\..\\outside.bat", "order": 3 },
-    { "id": "bad2", "name": "Không được hiện: sai loại file", "tabId": "dev", "path": "SampleBat\\data.txt", "order": 4 }
+    { "id": "bad2", "name": "Không được hiện: sai loại file", "tabId": "dev", "path": "SampleBat\\data.zip", "order": 4 }
   ]
 }

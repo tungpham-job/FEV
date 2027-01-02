@@ -1,0 +1,13 @@
+{
+  "type": "FuruToolLauncher.settings",
+  "version": 1,
+  "app": "1.28.1",
+  "settings": {
+    "format": 2,
+    "favoriteGroups": [ { "name": "Chung", "tools": [ { "id": "t1" }, { "id": "t9" } ] } ],
+    "toolHotkeys": { "t9": "Ctrl+Alt+5" },
+    "appearance": { "columns": 5, "rows": 20, "tileWidth": 248, "tileHeight": 60, "fontSize": 18, "iconSize": 46, "backgroundColor": "#E9EDF0", "backgroundOpacity": 0.2, "textColor": "#0B2A5B", "textEffect": "outline" },
+    "acrylic": false
+  },
+  "icons": {}
+}

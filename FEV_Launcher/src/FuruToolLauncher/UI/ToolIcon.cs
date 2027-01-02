@@ -54,9 +54,38 @@ public static class ToolIcon
             _ => null,
         };
         if (image is not null) return CreateImage(image, size);
-        return tool.IconSource == IconSource.Builtin
-            ? CreateBuiltin(IconLibrary.Get(tool.Icon), tool.IconColor, size)
-            : CreateDefault(tool.IsFolder, size);
+        if (tool.IconSource == IconSource.Builtin) return CreateBuiltin(IconLibrary.Get(tool.Icon), tool.IconColor, size);
+        return !tool.IsFolder && Catalog.IsDocument(tool.FullPath) ? CreateBadge(tool.FullPath, size) : CreateDefault(tool.IsFolder, size);
+    }
+
+    /// <summary>Icon mặc định của file tài liệu: ô màu theo loại, ghi phần mở rộng.</summary>
+    public static FrameworkElement CreateBadge(string path, double size = Size)
+    {
+        string type = Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
+        string color = type switch
+        {
+            "XLSX" or "XLSM" or "XLS" or "XLSB" or "CSV" => "#1F7A45",
+            "DOCX" or "DOC" => "#2B5FB3",
+            "PPTX" or "PPT" => "#B7521E",
+            "PDF" => "#B3362C",
+            _ => "#5D6775",
+        };
+        return new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(Math.Round(size * 0.2)),
+            Background = ColorMath.Frozen(ColorMath.Parse(color)),
+            Child = new TextBlock
+            {
+                Text = type.Length > 3 ? type[..3] : type,
+                Foreground = Brushes.White,
+                FontSize = size * 0.3,
+                FontWeight = FontWeights.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
     }
 
     /// <summary>Icon khi người dùng chưa chọn icon nào.</summary>

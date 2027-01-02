@@ -9,7 +9,7 @@ namespace FuruToolLauncher.Core;
 /// <param name="Target">File, thư mục hoặc địa chỉ web được mở; rỗng với shortcut đặc biệt của Windows.</param>
 /// <param name="IconFile">File chứa icon. Với .lnk mặc định là <paramref name="Target"/>; với .url rỗng nếu không ghi trong file.</param>
 /// <param name="IsWeb">Mở một địa chỉ, không phải file trên máy.</param>
-public sealed record Shortcut(string Target, string Arguments, string IconFile, int IconIndex, bool IsWeb = false)
+public sealed record Shortcut(string Target, string Arguments, string IconFile, int IconIndex, bool IsWeb = false, string WorkingDirectory = "")
 {
     private const int MaxText = 1024;
 
@@ -35,7 +35,9 @@ public sealed record Shortcut(string Target, string Arguments, string IconFile, 
             string arguments = text.ToString();
             info.GetIconLocation(text, text.Capacity, out int index);
             string icon = Environment.ExpandEnvironmentVariables(text.ToString());
-            return new Shortcut(target, arguments, icon.Length > 0 ? icon : target, index);
+            info.GetWorkingDirectory(text, text.Capacity);
+            string working = Environment.ExpandEnvironmentVariables(text.ToString());
+            return new Shortcut(target, arguments, icon.Length > 0 ? icon : target, index, WorkingDirectory: working);
         }
         catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or ArgumentException)
         {

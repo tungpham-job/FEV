@@ -63,7 +63,7 @@ public static class Publisher
                 CopyFile(Path.Combine(session.StagedIconFolder, icon), Path.Combine(AdminSession.IconFolder(source), icon));
 
             // Danh mục không được trỏ đến file không có ở nguồn
-            ToolDoc? missing = session.Tools.FirstOrDefault(t => t.IsFolder != true &&
+            ToolDoc? missing = session.Tools.FirstOrDefault(t => t.IsFolder != true && t.Remote != true &&
                 (Catalog.ResolveToolPath(source, t.Path) is not { } path || !File.Exists(path)));
             if (missing is not null)
                 return Fail($"File của tool \"{missing.Name}\" không có ở thư mục nguồn ({missing.Path}). Hãy thay file hoặc xóa tool này rồi phát hành lại.");

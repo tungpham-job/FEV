@@ -102,7 +102,7 @@ internal static partial class Program
         Appearance l = Catalog.Parse(Json("", """{"columns":9,"tileWidth":1,"tileHeight":999,"fontSize":0,"backgroundColor":"red","backgroundOpacity":0,"buttonOpacity":5}"""), root).Appearance;
         Check("appearance is clamped", l == new Appearance(5, 5, 120, 88, 11, 36, "#1F2937"));
 
-        string?[] bad = [null, "", @"..\x.exe", @"a\..\..\x.exe", @"C:\Windows\notepad.exe", @"\x.exe", @"\\srv\x.exe", "x.txt", "x.exe.txt", @"..\x.lnk", "x", @"..\_SysAppsEvil\x.exe"];
+        string?[] bad = [null, "", @"..\x.exe", @"a\..\..\x.exe", @"C:\Windows\notepad.exe", @"\x.exe", @"\\srv\x.exe", "x.zip", "x.exe.zip", @"..\x.lnk", "x", @"..\_SysAppsEvil\x.exe"];
         Check("unsafe tool paths are rejected", bad.All(p => Catalog.ResolveToolPath(root, p) is null));
         Check("path inside the folder is accepted", Catalog.ResolveToolPath(root + @"\", @"a\..\b.hta") == root + @"\b.hta");
 

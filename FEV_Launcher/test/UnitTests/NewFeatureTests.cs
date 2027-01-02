@@ -18,6 +18,8 @@ internal static partial class Program
         SearchTests();
         ToolKeySettingsTests(work);
         TransferTests(work);
+        OldSettingsTests(work);
+        WorkCopyTests(output, work);
         ToolKeyServiceTests();
         LauncherFeatureTests(output, work);
         LookTests(output, work);

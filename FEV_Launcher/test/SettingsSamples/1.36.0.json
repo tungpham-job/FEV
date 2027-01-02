@@ -1,0 +1,16 @@
+{
+  "type": "FuruToolLauncher.settings",
+  "version": 1,
+  "app": "1.36.0",
+  "settings": {
+    "format": 2,
+    "favoriteGroups": [
+      { "name": "Chung", "tools": [
+        { "id": "own1", "name": "部品一覧", "path": "E:\\設計\\部品一覧.xlsx", "iconSource": "exe" },
+        { "id": "own2", "name": "Công cụ máy chủ", "path": "\\\\server\\share\\tool.exe", "iconSource": "exe" }
+      ] }
+    ],
+    "toolHotkeys": { "own1": "Ctrl+Alt+E" }
+  },
+  "icons": {}
+}

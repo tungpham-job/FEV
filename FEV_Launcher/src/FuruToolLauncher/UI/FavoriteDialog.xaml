@@ -17,6 +17,8 @@
             <TextBox x:Name="FileBox" IsReadOnly="True" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="File hoặc thư mục" />
         </DockPanel>
         <TextBlock x:Name="FileHint" Style="{StaticResource Hint}" />
+        <TextBlock x:Name="CopyNote" Style="{StaticResource Hint}" Foreground="{DynamicResource Warn}" Visibility="Collapsed"
+                   Text="Sẽ tải về ổ C:\ và mở từ bản sao này (Không mở trực tiếp từ file nằm ngoài ổ C:\)&#x0a;Chương trình: chỉ chép 1 file" />
         <TextBlock x:Name="FileCheck" Style="{StaticResource Error}" AutomationProperties.LiveSetting="Polite" />
         <TextBlock x:Name="FileLinkLine" Margin="0,3,0,0" Visibility="Collapsed">
             <Hyperlink x:Name="FileLink" Click="OnFileLink" Foreground="{DynamicResource AccentInk}"><Run x:Name="FileLinkText" /></Hyperlink>

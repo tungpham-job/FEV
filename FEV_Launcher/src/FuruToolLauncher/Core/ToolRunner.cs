@@ -52,6 +52,24 @@ public static class ToolRunner
         return Run(CreateStartInfo(fullPath), fullPath);
     }
 
+    /// <summary>Chạy bản sao trong temp, giữ tham số của shortcut nếu có.</summary>
+    public static ProcessStartInfo CreateStartInfo(CopyPlan plan)
+    {
+        ProcessStartInfo info = CreateStartInfo(plan.Copy);
+        info.WorkingDirectory = plan.WorkingFolder;
+        if (plan.Arguments.Length > 0)
+        {
+            // Tham số trong shortcut là một chuỗi sẵn, nên ghép với tham số đã có thành chuỗi
+            string own = string.Join(" ", info.ArgumentList.Select(a => a.Contains(' ') ? $"\"{a}\"" : a));
+            info.ArgumentList.Clear();
+            info.Arguments = own.Length > 0 ? $"{own} {plan.Arguments}" : plan.Arguments;
+        }
+        return info;
+    }
+
+    /// <summary>Trả về null nếu mở được, hoặc nội dung lỗi để báo cho người dùng.</summary>
+    public static string? Start(CopyPlan plan) => Run(CreateStartInfo(plan), plan.Copy);
+
     private static string? Run(ProcessStartInfo info, string fullPath)
     {
         try

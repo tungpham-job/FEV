@@ -1,0 +1,19 @@
+{
+  "type": "FuruToolLauncher.settings",
+  "version": 1,
+  "app": "1.22.0",
+  "settings": {
+    "format": 2,
+    "hotkey": "Ctrl+Alt+L",
+    "defaultTabId": "dev",
+    "favoriteGroups": [
+      { "name": "Chung", "tools": [ { "id": "t1" }, { "id": "own1", "name": "Bảng tính", "path": "C:\\Sample\\bang-tinh.lnk", "iconSource": "file", "icon": "a1.png" } ] },
+      { "name": "図面", "tools": [ { "id": "own2", "name": "Thư mục bản vẽ", "path": "E:\\図面\\共有", "isFolder": true } ] }
+    ],
+    "toolHotkeys": { "t1": "Ctrl+Alt+D" },
+    "appearance": { "columns": 3, "rows": 10, "tileWidth": 180, "tileHeight": 40, "fontSize": 14, "iconSize": 28, "backgroundColor": "#17413C", "backgroundOpacity": 0.5, "buttonOpacity": 0.8 },
+    "animations": false,
+    "acrylic": false
+  },
+  "icons": { "a1.png": "AQID" }
+}

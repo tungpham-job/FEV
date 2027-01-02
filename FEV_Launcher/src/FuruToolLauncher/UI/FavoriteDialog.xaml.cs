@@ -39,7 +39,7 @@ public partial class FavoriteDialog : Window
         Heading.Text = Title = existing is null ? "Thêm tool" : "Sửa tool";
         GroupBox.ItemsSource = state.Settings.Favorites.Groups;
         GroupBox.SelectedValue = groupId;
-        FileHint.Text = $"File trong ổ C:\\ ({Catalog.ToolTypes}), hoặc thư mục ở ổ C:\\ hay ổ mạng. Launcher mở tại chỗ, không chép đi.";
+        FileHint.Text = $"File ({Catalog.ToolTypes}) hoặc thư mục, ở ổ C:\\ hay ổ mạng.";
         KeyPicker.Setup(state, existing?.Id, existing is null ? null : state.Settings.ToolKeys.GetValueOrDefault(existing.Id));
         KeyPicker.Chosen += () =>
         {
@@ -78,8 +78,9 @@ public partial class FavoriteDialog : Window
         if (usesFile) _fileImage = current;
         else _exeImage = current;
         // Đang dùng ảnh riêng mà đổi sang lấy từ exe thì có sẵn icon của chính tool
-        if (usesFile && !_isFolder && ToolIcon.HasIcon(_path!)) SetExeImage(_path!);
+        if (usesFile && !_isFolder && !WorkCopy.IsOutside(_path!) && ToolIcon.HasIcon(_path!)) SetExeImage(_path!);
         (usesFile ? FileMode : ExeMode).IsChecked = true;
+        ShowCopyNote();
         UpdateIcon();
         CheckDuplicates();
         (existing is null ? (UIElement)PickButton : NameBox).Focus();
@@ -173,7 +174,7 @@ public partial class FavoriteDialog : Window
         {
             Title = "Chọn file tool",
             Filter = Catalog.ToolFilter,
-            InitialDirectory = _path is null || _isFolder ? "C:\\" : Path.GetDirectoryName(_path),
+            InitialDirectory = _path is null || _isFolder || WorkCopy.IsOutside(_path) ? "C:\\" : Path.GetDirectoryName(_path),
             // Lấy chính file shortcut; nếu để Windows đổi sang file đích thì mất tham số như -r
             DereferenceLinks = false,
         };
@@ -185,7 +186,7 @@ public partial class FavoriteDialog : Window
         ErrorText.Text = "";
         if (Favorites.CheckPath(file) is not { } path)
         {
-            ErrorText.Text = Catalog.IsToolFile(file) ? "Chỉ thêm được file nằm trong ổ C:\\." : $"Chỉ dùng được các loại file: {Catalog.ToolTypes}.";
+            ErrorText.Text = $"Chỉ dùng được các loại file: {Catalog.ToolTypes}.";
             return;
         }
         SetPath(path, isFolder: false, Path.GetFileNameWithoutExtension(path));
@@ -219,8 +220,12 @@ public partial class FavoriteDialog : Window
             if (!isFolder && ToolIcon.HasIcon(path)) SetExeImage(path);
             else (_exeImage, _exeChanged) = (null, true);
         }
+        ShowCopyNote();
         UpdateIcon();
     }
+
+    private void ShowCopyNote() =>
+        CopyNote.Visibility = _path is not null && !_isFolder && WorkCopy.IsOutside(_path) ? Visibility.Visible : Visibility.Collapsed;
 
     private void SetExeImage(string file) => (_exeImage, _exeChanged) = (ToolIcon.ExtractFromExe(file), true);
 
@@ -234,7 +239,9 @@ public partial class FavoriteDialog : Window
     {
         bool usesFile = FileMode.IsChecked == true;
         BitmapSource? image = usesFile ? _fileImage : _exeImage;
-        IconPreview.Content = image is null ? ToolIcon.CreateDefault(_isFolder, PreviewSize) : ToolIcon.CreateImage(image, PreviewSize);
+        IconPreview.Content = image is not null ? ToolIcon.CreateImage(image, PreviewSize)
+            : _path is not null && !_isFolder && Catalog.IsDocument(_path) ? ToolIcon.CreateBadge(_path, PreviewSize)
+            : ToolIcon.CreateDefault(_isFolder, PreviewSize);
         IconButton.Content = usesFile ? "Chọn ảnh…" : "Chọn exe hoặc shortcut…";
         IconHint.Text = image is null ? "Đang dùng icon mặc định." : "";
     }

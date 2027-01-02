@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup - Tool là file tài liệu, mở từ ổ mạng</title>
+<style>
+:root{--page:#10161e;--card:#1c2530;--win:#222b36;--line:#414a56;--ink:#fff;--mut:#c6ccd4;--acc:#ff7a1a;--warn:#ffc46b;--good:#7fd99a}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 Arial,"BIZ UDPGothic","Meiryo UI",sans-serif;background:var(--page);color:var(--ink)}
+main{max-width:1060px;margin:0 auto;padding:28px 24px 60px}
+h1{font-size:22px;margin:0 0 6px}
+h2{font-size:18px;margin:40px 0 12px;padding-left:10px;border-left:4px solid var(--acc)}
+p{margin:0 0 12px;color:var(--mut);max-width:80ch}
+.row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.win{background:var(--win);border:1px solid var(--line);border-radius:10px;width:490px;max-width:100%}
+.bar{padding:10px 16px;border-bottom:1px solid var(--line);font-weight:700;display:flex;justify-content:space-between}
+.body{padding:14px 16px}
+label{display:block;color:var(--mut);margin:10px 0 4px}
+.box{background:#161d26;border:1px solid var(--line);border-radius:6px;padding:7px 10px;overflow-wrap:anywhere}
+.btn{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:6px 14px;background:#2d3744}
+.btn.main{background:var(--acc);border-color:var(--acc);font-weight:700;color:#1a1005}
+.end{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.info{margin-top:8px;border-left:3px solid var(--warn);padding:2px 0 2px 10px;color:var(--warn)}
+.cap{margin:8px 0 0;color:var(--mut);max-width:490px}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.tile{display:flex;gap:10px;align-items:center;background:#2d3744;border-radius:8px;padding:9px}
+.ic{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;font-size:10px;font-weight:700;flex:none}
+.xl{background:#1f7a45}.pdf{background:#b3362c}.doc{background:#2b5fb3}.exe{background:#6a7482}
+.prog{height:6px;background:#161d26;border-radius:3px;margin-top:8px;overflow:hidden}
+.prog i{display:block;height:100%;width:45%;background:var(--acc)}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.flow span{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.flow b{color:var(--acc)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:400}
+td:first-child{font-weight:700;width:24%}
+td:nth-child(3){color:var(--mut)}
+.chips span{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:3px 11px;margin:0 6px 6px 0}
+.note{background:var(--card);border:1px solid var(--warn);border-radius:8px;padding:12px 16px;margin-top:16px}
+.chips span.new{border-color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+<h1>Thêm file Excel, PDF, Word… và mở file ổ mạng qua thư mục temp</h1>
+<p>Bản 5: admin chọn chép 1 file hoặc cả thư mục. <b>Chưa sửa code.</b> Còn 1 điểm cần hỏi ở cuối trang.</p>
+
+<h2>1. Loại file dùng được (Tool riêng và tab 設計, 開発…)</h2>
+<div class="chips">
+<span>.exe</span><span>.bat</span><span>.cmd</span><span>.com</span><span>.ps1</span><span>.msi</span><span>.msc</span><span>.scr</span><span>.hta</span><span>.html</span><span>.htm</span><span>.lnk</span><span>.url</span>
+<br><span class="new">.xlsx</span><span class="new">.xlsm</span><span class="new">.xls</span><span class="new">.xlsb</span><span class="new">.docx</span><span class="new">.doc</span><span class="new">.pptx</span><span class="new">.ppt</span><span class="new">.pdf</span><span class="new">.csv</span><span class="new">.txt</span><span class="new">.dwg</span><span class="new">.dxf</span>
+</div>
+<p>Viền cam là loại mới, là file tài liệu. <b>Mọi loại</b>, kể cả .exe, .bat, đều được tải về temp khi nằm ngoài ổ C. Mở bằng phần mềm mặc định của máy.</p>
+
+<h2>2. Khi mở một file nằm ngoài ổ C</h2>
+<div class="flow">
+<span>Bấm tool</span>→<span><b>Tải bản mới nhất</b> về <br>C:\tool\FURU_TOOLS\temp</span>→<span>Mở bản trong temp</span>
+</div>
+<p style="margin-top:10px">File ở ổ C: mở tại chỗ như hiện nay. Thư mục: mở bằng Explorer như hiện nay. <b>Mọi file</b> ở ổ mạng, \\máy chủ, hoặc ổ khác ổ C: đi theo luồng trên, không mở thẳng.<br>Shortcut trỏ đến <b>thư mục</b>: mở thẳng. Shortcut trỏ đến <b>file bất kỳ</b> ở ngoài ổ C (kể cả .exe, .bat): chép về temp rồi chạy bản trong temp, giữ nguyên tham số của shortcut.<br>Bản trong temp <b>sửa được</b>, lần mở sau <b>ghi đè</b> bằng bản trên ổ mạng. File quá 7 ngày tự xóa khi Launcher khởi động.</p>
+
+<h2>3. Thêm tool riêng</h2>
+<div class="row">
+<div class="win"><div class="bar">Thêm tool <span>✕</span></div><div class="body">
+<label>File hoặc thư mục</label>
+<div class="box">E:\設計\一覧表\部品一覧.xlsx</div>
+<div style="margin-top:8px"><span class="btn">Chọn file…</span> <span class="btn">Chọn thư mục…</span></div>
+<div class="info">Sẽ tải về ổ C:\ và mở từ bản sao này (Không mở trực tiếp từ file nằm ngoài ổ C:\)<br>Chương trình: chỉ chép 1 file</div>
+<label>Tên</label><div class="box">部品一覧</div>
+<div class="end"><span class="btn">Hủy</span><span class="btn main">Lưu</span></div>
+</div></div>
+
+<div class="win"><div class="bar">Sửa tool (Admin, tab 設計) <span>✕</span></div><div class="body">
+<label>File đang dùng</label>
+<div class="box">E:\設計\基準\設計基準.pdf</div>
+<div style="margin-top:8px"><span class="btn">Chọn file…</span> <span class="btn">Chọn thư mục…</span></div>
+<label>Cách đưa đến máy nhân viên</label>
+<div class="box">◉ Giữ ở ổ mạng, mỗi lần mở tải bản mới nhất<br>○ Chép một bản vào bộ tool khi phát hành (như hiện nay)</div>
+<div class="info">Máy nhân viên phải đọc được đường dẫn này.</div>
+<div class="end"><span class="btn">Hủy</span><span class="btn main">Lưu</span></div>
+</div></div>
+</div>
+
+<div class="row" style="margin-top:18px">
+<div class="win"><div class="bar">Thêm tool (Admin, tab 開発) — chọn chương trình <span>✕</span></div><div class="body">
+<label>File đang dùng</label>
+<div class="box">E:\開発\DXF変換\dxf_convert.exe</div>
+<label>Cách đưa đến máy nhân viên</label>
+<div class="box">◉ Giữ ở ổ mạng, mỗi lần mở tải bản mới nhất<br>○ Chép một bản vào bộ tool khi phát hành</div>
+<label>Chép những gì</label>
+<div class="box" style="border-color:var(--acc)">○ Chỉ file này<br>◉ Cả thư mục chứa chương trình (gồm thư mục con)<br><span style="color:var(--mut)">E:\開発\DXF変換 · 24 file, 18 MB</span></div>
+<div class="end"><span class="btn">Hủy</span><span class="btn main">Lưu</span></div>
+</div></div>
+<p class="cap">Lựa chọn "Chép những gì" chỉ hiện với chương trình (.exe, .bat…), chọn sẵn "Cả thư mục". File tài liệu luôn chép 1 file. Thư mục quá 200 MB hoặc 2.000 file thì cảnh báo ngay tại đây.</p>
+</div>
+
+<h2>4. Khi bấm mở</h2>
+<div class="row">
+<div>
+<div class="win"><div class="bar">Thông báo đang mở</div><div class="body">
+<div style="display:flex;gap:10px;align-items:center"><span class="ic xl">XLS</span><div><b>部品一覧</b><br><span style="color:var(--mut)">Đang tải từ ổ mạng… 4,5 / 10 MB</span></div></div>
+<div class="prog"><i></i></div>
+<div class="end"><span class="btn">Hủy tải</span></div>
+</div></div>
+<p class="cap">File nhỏ thì thông báo chỉ lướt qua.</p>
+</div>
+<div>
+<div class="win"><div class="bar">Không kết nối được ổ mạng</div><div class="body">
+<p>Chưa tải được bản mới của <b>部品一覧.xlsx</b>.<br>Máy đang có bản tải lúc 2027/01/01 09:12.</p>
+<div class="end"><span class="btn">Đóng</span><span class="btn main">Mở bản cũ</span></div>
+</div></div>
+<p class="cap">Chưa tải lần nào thì chỉ báo lỗi.</p>
+</div>
+<div>
+<div class="win"><div class="bar">Bản tải trước đang mở</div><div class="body">
+<p><b>部品一覧.xlsx</b> đang mở nên chưa thay bằng bản mới được. Hãy đóng file rồi mở lại.</p>
+<div class="end"><span class="btn main">Đã hiểu</span></div>
+</div></div>
+</div>
+</div>
+
+<h2>5. Nút ＋ Thêm tool trên Launcher</h2>
+<div class="row">
+<div>
+<div class="win"><div class="bar">★ · 設計 · 開発 <span>🔍 ⚙</span></div><div class="body"><div class="tiles">
+<div class="tile"><span class="ic xl">XLS</span>部品一覧</div><div class="tile"><span class="ic pdf">PDF</span>設計基準</div>
+<div class="tile"><span class="ic doc">DOC</span>作業手順書</div><div class="tile"><span class="ic exe">EXE</span>DXF変換ツール</div>
+</div>
+<div style="display:flex;justify-content:space-between;margin-top:14px"><span>&lt; Gần đây</span><span style="border:1px solid var(--acc);border-radius:4px;padding:1px 8px">＋ Thêm tool</span></div>
+</div></div>
+<p class="cap">Viền cam chỉ để đánh dấu chỗ mới; nút thật cùng kiểu chữ với "&lt; Gần đây".</p>
+</div>
+<div class="scroll" style="flex:1;min-width:300px"><table>
+<tr><td>Bấm nút</td><td>Launcher đóng, mở ngay cửa sổ Thêm tool (mục 3).</td></tr>
+<tr><td>Thêm vào đâu</td><td>Tool riêng, hiện ở tab ★. Chỉ bạn nhìn thấy.</td></tr>
+<tr><td>Hiện ở đâu</td><td>Mọi tab. Khi đang tìm, chỗ này hiện dòng hướng dẫn phím như hiện nay.</td></tr>
+</table></div>
+</div>
+
+<h2>6. Đã chốt</h2>
+<div class="scroll"><table>
+<tr><th>Điểm</th><th colspan="2">Cách làm</th></tr>
+<tr><td>A. Bản trong temp</td><td colspan="2">Cho sửa, lần mở sau ghi đè.</td></tr>
+<tr><td>B. Dọn temp</td><td colspan="2">Khi Launcher khởi động, xóa file quá 7 ngày.</td></tr>
+<tr><td>C. Loại được tải về</td><td colspan="2">Mọi file ở ngoài ổ C, cả tài liệu lẫn chương trình.</td></tr>
+<tr><td>D. Tool công ty</td><td colspan="2">Admin chọn "Giữ ở ổ mạng" hoặc "Chép một bản".</td></tr>
+<tr><td>E. Shortcut</td><td colspan="2">Đến thư mục: mở thẳng. Đến file (kể cả .exe, .bat): tải về temp.</td></tr>
+<tr><td>Thư mục temp</td><td colspan="2">C:\tool\FURU_TOOLS\temp, nằm ngoài _SysApps nên Check for Update không đụng tới.</td></tr>
+</table></div>
+<div class="scroll" style="margin-top:16px"><table>
+<tr><th>Chương trình ở ngoài ổ C</th><th colspan="2">Chép gì về temp</th></tr>
+<tr><td>Tool riêng (người dùng cá nhân)</td><td colspan="2"><b>Chỉ đúng 1 file</b> được chọn, hoặc file mà shortcut trỏ đến. File đi kèm không được chép.</td></tr>
+<tr><td>Tool công ty ở 設計, 開発… (admin chọn "Giữ ở ổ mạng")</td><td colspan="2">Admin chọn: <b>chỉ 1 file</b>, hoặc <b>cả thư mục</b> chứa chương trình (xem mục 3).</td></tr>
+</table></div>
+
+<h2>7. Cần biết trước</h2>
+<div class="scroll"><table>
+<tr><th>Điểm</th><th colspan="2">Ảnh hưởng</th></tr>
+<tr><td>Bản Launcher cũ</td><td colspan="2">Không hiện tool loại mới. Nên cho mọi máy cập nhật trước khi admin phát hành tool tài liệu.</td></tr>
+<tr><td>File liên kết nhau</td><td colspan="2">Chỉ tải đúng file được chọn. Excel tham chiếu file bên cạnh, hoặc bản vẽ có xref, sẽ không tìm thấy file kia.</td></tr>
+<tr><td>Đường dẫn ghi sẵn bên trong</td><td colspan="2">Launcher chỉ bảo đảm chạy từ temp. Nếu .bat hoặc phần mềm tự gọi file bằng đường dẫn ổ mạng ghi bên trong nó, phần đó vẫn chạy từ ổ mạng.</td></tr>
+<tr><td>Tool đang dùng shortcut</td><td colspan="2">Shortcut đến chương trình ổ mạng đã có sẽ đổi sang chạy từ temp. Cần thử lại từng tool sau khi cập nhật.</td></tr>
+<tr><td>Dữ liệu sửa trong temp</td><td colspan="2">Mất khi mở lại tool, hoặc khi dọn file quá 7 ngày.</td></tr>
+</table></div>
+</main>
+</body>
+</html>

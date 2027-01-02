@@ -46,7 +46,6 @@ public sealed class Favorites
 {
     public const int MaxGroupName = 30;
     private const string DefaultGroup = "Chung";
-    private const string AllowedDrive = @"C:\";
 
     private readonly List<FavoriteGroup> _groups = [new(DefaultGroup)];
 
@@ -56,20 +55,8 @@ public sealed class Favorites
     public FavoriteItem? Find(string id) => Items.FirstOrDefault(i => i.Id == id);
     public FavoriteGroup? GroupOf(string id) => _groups.FirstOrDefault(g => g.Items.Any(i => i.Id == id));
 
-    /// <summary>Đường dẫn đầy đủ; null nếu không nằm trong ổ C hoặc không phải loại file dùng được.</summary>
-    public static string? CheckPath(string? path)
-    {
-        if (!System.IO.Path.IsPathFullyQualified(path ?? "")) return null;
-        try
-        {
-            string full = System.IO.Path.GetFullPath(path!);
-            return full.StartsWith(AllowedDrive, StringComparison.OrdinalIgnoreCase) && Catalog.IsToolFile(full) ? full : null;
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return null;
-        }
-    }
+    /// <summary>Đường dẫn đầy đủ; null nếu không phải loại file dùng được. File ngoài ổ C được chép về máy khi mở.</summary>
+    public static string? CheckPath(string? path) => Catalog.CheckFile(path);
 
     /// <summary>Đọc từ user.json. Mục sai lẻ bị bỏ qua và ghi vào log.</summary>
     internal void Load(IEnumerable<FavoriteGroupDoc?> docs)

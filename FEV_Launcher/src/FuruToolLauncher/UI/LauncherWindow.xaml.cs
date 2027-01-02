@@ -688,6 +688,12 @@ public partial class LauncherWindow : Window
 
     private void OnMessageAdd(object sender, RoutedEventArgs e) => AddRequested?.Invoke();
 
+    private void OnAddToolClick(object sender, RoutedEventArgs e)
+    {
+        if (!KeepOpen) Dismiss();
+        AddRequested?.Invoke();
+    }
+
     private int SelectedTabIndex => ((LauncherView)DataContext).Tabs.ToList().FindIndex(t => t.IsSelected);
 
     /// <summary>Nội dung tab mới trượt vào từ phía tab vừa bấm.</summary>
@@ -800,7 +806,9 @@ public partial class LauncherWindow : Window
 
     private async Task OpenAsync(CatalogTool tool, bool isOwn)
     {
-        if (!tool.IsFolder && !File.Exists(tool.FullPath))
+        // File ngoài ổ C kiểm tra ở luồng khác khi chép, để mất ổ mạng không làm đứng giao diện
+        bool outside = !tool.IsFolder && WorkCopy.IsOutside(tool.FullPath);
+        if (!tool.IsFolder && !outside && !File.Exists(tool.FullPath))
         {
             // Mở bằng phím tắt riêng thì launcher có thể đang ẩn
             if (!IsOpen) ShowNearTray();
@@ -809,15 +817,26 @@ public partial class LauncherWindow : Window
             return;
         }
 
-        // Cho phép tool vừa mở hiện lên trước các cửa sổ khác
-        NativeMethods.AllowSetForegroundWindow(NativeMethods.ASFW_ANY);
-        // Admin đang xem trước thì giữ launcher lại để thử tiếp
-        if (!KeepOpen)
+        string? error;
+        if (!tool.IsFolder && (outside || Shortcut.IsShortcut(tool.FullPath)))
         {
-            _notice.Start(tool.Name);
-            Dismiss();
+            // Bấm lần nữa trong lúc đang chép thì bỏ qua
+            if (!_copying.Add(tool.Id)) return;
+            try
+            {
+                (bool opened, error) = await OpenThroughCopyAsync(tool);
+                if (!opened) return;
+            }
+            finally
+            {
+                _copying.Remove(tool.Id);
+            }
         }
-        string? error = await Task.Run(() => ToolRunner.Start(tool));
+        else
+        {
+            AnnounceOpening(tool);
+            error = await Task.Run(() => ToolRunner.Start(tool));
+        }
         if (error is null)
         {
             _state.RecordRecent(tool.Id);
@@ -827,6 +846,79 @@ public partial class LauncherWindow : Window
 
         ShowNearTray();
         ShowError($"Không mở được {tool.Name}", $"{error}\n\n{tool.FullPath}");
+    }
+
+    private readonly HashSet<string> _copying = [];
+
+    private void AnnounceOpening(CatalogTool tool)
+    {
+        // Cho phép tool vừa mở hiện lên trước các cửa sổ khác
+        NativeMethods.AllowSetForegroundWindow(NativeMethods.ASFW_ANY);
+        // Admin đang xem trước thì giữ launcher lại để thử tiếp
+        if (!KeepOpen)
+        {
+            _notice.Start(tool.Name);
+            Dismiss();
+        }
+    }
+
+    /// <summary>Mở tool nằm ngoài ổ C, hoặc shortcut có thể trỏ ra ngoài: chép về temp rồi chạy bản sao.</summary>
+    /// <returns>Opened = false nếu đã thôi mở; Error là lỗi khi chạy.</returns>
+    private async Task<(bool Opened, string? Error)> OpenThroughCopyAsync(CatalogTool tool)
+    {
+        string temp = WorkCopy.TempRoot(_state.Store.AppFolder);
+        if (!KeepOpen) Dismiss();
+        CopyPlan? plan = null;
+        try
+        {
+            plan = await new DownloadNotice(tool.Name).RunAsync((progress, cancel) =>
+            {
+                plan = WorkCopy.Plan(tool.FullPath, tool.CopyFolder, temp);
+                if (plan is not null) WorkCopy.Copy(plan, progress, cancel);
+                return plan;
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            return (false, null);
+        }
+        catch (CopyException ex)
+        {
+            ShowNearTray();
+            if (ex.IsBusy) ShowError("Bản tải trước đang mở", ex.Message, tool.FullPath);
+            else if (plan is not null && WorkCopy.OldCopy(plan) is { } time && AskOpenOldCopy(tool, time))
+            {
+                AnnounceOpening(tool);
+                return (true, await Task.Run(() => ToolRunner.Start(plan)));
+            }
+            else if (plan is null || WorkCopy.OldCopy(plan) is null) ShowError($"Không mở được {tool.Name}", ex.Message, tool.FullPath);
+            return (false, null);
+        }
+        AnnounceOpening(tool);
+        CopyPlan? copy = plan;
+        return (true, await Task.Run(() => copy is null ? ToolRunner.Start(tool) : ToolRunner.Start(copy)));
+    }
+
+    private bool AskOpenOldCopy(CatalogTool tool, DateTime downloaded)
+    {
+        _dialogOpen = true;
+        try
+        {
+            var dialog = new ConfirmDialog("Không kết nối được ổ mạng",
+                $"Chưa tải được bản mới của {tool.Name}.\nMáy đang có bản tải lúc {downloaded:yyyy/MM/dd HH:mm}.", "Mở bản cũ", danger: false)
+            {
+                Owner = this,
+                Topmost = Topmost,
+                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                CloseLabel = "Đóng",
+                DetailPath = tool.FullPath,
+            };
+            return dialog.ShowDialog() == true;
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
     }
 
     private void OnSetKeyClick(object sender, RoutedEventArgs e)

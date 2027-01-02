@@ -19,7 +19,7 @@ internal static partial class Program
         Favorites fav = settings.Favorites;
         Check("old pins move into one group", fav.Groups.Count == 1 && string.Join(",", fav.Items.Select(i => i.Id)) == "t9,gone,t1");
 
-        Check("only tool files on drive C", new[] { null, "", @"D:\x.exe", @"\\srv\x.exe", @"C:\x.txt", "x.exe", "C:x.exe" }.All(p => Favorites.CheckPath(p) is null)
+        Check("only tool files with a full path", new[] { null, "", @"\\?\C:\x.exe", @"C:\x.zip", "x.exe", "C:x.exe" }.All(p => Favorites.CheckPath(p) is null)
             && Favorites.CheckPath(@"c:\a\..\x.LNK") == @"c:\x.LNK");
         FavoriteGroup first = fav.Groups[0], second = fav.SaveGroup(null, " 図面 ");
         Check("group names are trimmed, not empty, not repeated", second.Name == "図面" && Throws<UserException>(() => fav.SaveGroup(null, " "))
@@ -30,8 +30,8 @@ internal static partial class Program
         string exe = Path.Combine(Environment.SystemDirectory, "charmap.exe");
         var dialog = new FavoriteDialog(state, null, second.Id);
         Check("dialog asks for a file", !dialog.Save() && Part<TextBlock>(dialog, "ErrorText").Text.Contains("chọn file"));
-        dialog.SetFile(@"D:\tool.exe");
-        Check("file outside C is refused", Part<TextBlock>(dialog, "ErrorText").Text.Contains("ổ C") && Part<TextBox>(dialog, "FileBox").Text == "");
+        dialog.SetFile(@"D:\tool.zip");
+        Check("wrong file type is refused", Part<TextBlock>(dialog, "ErrorText").Text.Contains("loại file") && Part<TextBox>(dialog, "FileBox").Text == "");
         dialog.SetFile(exe);
         Check("name comes from the file, only two icon choices", Part<TextBox>(dialog, "NameBox").Text == "charmap" && Part<RadioButton>(dialog, "ExeMode").IsChecked == true
             && Part<Panel>(dialog, "IconForm").Children.OfType<RadioButton>().Count() == 2);
@@ -135,7 +135,7 @@ internal static partial class Program
         Check("last group cannot be deleted", fav.Groups.Count == 1);
 
         File.WriteAllText(path, """
-            {"favoriteGroups":[null,{"name":" ","tools":[null,{"id":"a"},{"id":"a"},{"id":"b","name":"x","path":"D:\\x.exe"},
+            {"favoriteGroups":[null,{"name":" ","tools":[null,{"id":"a"},{"id":"a"},{"id":"b","name":"x","path":"D:\\x.zip"},
             {"id":"c","name":"y","path":"C:\\y.exe","icon":"sub\\user.json"}]}]}
             """);
         fav = UserSettings.Load(path).Favorites;

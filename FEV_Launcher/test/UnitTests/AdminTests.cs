@@ -236,7 +236,7 @@ internal static class AdminTests
         Check("tool only on this PC is copied to the same place", plan.CopyFrom is not null && plan.ToolPath == @"LocalOnly\a.bat" && plan.Files.Count == 2);
         plan = s.PlanImport(NewFile(Path.Combine(root, "in3", "SampleBat", "other.bat")), true, null);
         Check("folder name clash gets a new name", plan.TargetFolder == "SampleBat_2");
-        Check("wrong type is refused", ErrorOf(() => s.PlanImport(NewFile(Path.Combine(root, "in3", "x.txt")), true, null)) is not null);
+        Check("wrong type is refused", ErrorOf(() => s.PlanImport(NewFile(Path.Combine(root, "in3", "x.zip")), true, null)) is not null);
         Check("launcher folder is refused", ErrorOf(() => s.PlanImport(NewFile(Path.Combine(app, Catalog.LauncherFolder, "x.bat")), true, null)) is not null);
 
         plan = s.PlanImport(NewFile(Path.Combine(root, "in6", "Manual", "使い方.html")), true, null);
@@ -271,7 +271,7 @@ internal static class AdminTests
     }
 
     /// <summary>Chạy hàm bất đồng bộ trên luồng giao diện cho đến khi xong.</summary>
-    private static void Wait(Func<Task> action)
+    internal static void Wait(Func<Task> action)
     {
         var frame = new DispatcherFrame();
         Task task = null!;
@@ -508,6 +508,42 @@ internal static class AdminTests
         SynchronizationContext.SetSynchronizationContext(context);
         Check("slow drive: the details arrive later", Find<TextBlock>(slow, "CurrentNote").Text != waiting && slow.PickStart().FileName == "charmap.exe"
             && Find<ContentControl>(slow, "IconPreview").Content is Image);
+
+        // File ở "ổ mạng": admin chọn giữ ở đó hay chép, và chép một file hay cả thư mục
+        string net = Path.Combine(root, "netdrive");
+        Directory.CreateDirectory(Path.Combine(net, "DXF"));
+        string program = Path.Combine(net, "DXF", "dxf_convert.exe");
+        File.Copy(exe, program);
+        File.WriteAllText(Path.Combine(net, "DXF", "setting.txt"), "x");
+        WorkCopy.IsOutside = p => p.StartsWith(net + @"\", StringComparison.OrdinalIgnoreCase);
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+        var far = new ToolDialog(state, null);
+        Wait(() => far.SetFileAsync(program));
+        Check("network file: kept there by default, whole folder for a program", Find<StackPanel>(far, "RemoteForm").Visibility == Visibility.Visible
+            && Find<RadioButton>(far, "RemoteKeep").IsChecked == true && Find<RadioButton>(far, "WhatFolder").IsChecked == true
+            && Find<TextBlock>(far, "WhatText").Text.Contains("2 file") && Find<StackPanel>(far, "ScopeForm").Visibility == Visibility.Collapsed);
+        var shot = new ToolDialog(state, null);
+        Wait(() => shot.SetFileAsync(program));
+        Program.Save(shot, Path.Combine(output, "tooldialog-network.png"));
+        Find<RadioButton>(far, "WhatFile").IsChecked = true;
+        Find<TextBox>(far, "NameBox").Text = "DXF network";
+        bool kept = false;
+        Wait(async () => kept = await far.SaveAsync());
+        ToolDoc remoteTool = state.Session!.Tools.Single(t => t.Name == "DXF network");
+        Check("network file is saved with its full path, nothing is copied", kept && remoteTool is { Remote: true, CopyFolder: false, Managed: null } && remoteTool.Path == program
+            && !state.Session.StagedFiles().Any(f => f.EndsWith("dxf_convert.exe")));
+        state.NotifyChanged();
+        var networkEdit = new ToolDialog(state, remoteTool);
+        Wait(() => networkEdit.Reading);
+        Check("editing it shows the same choices", Find<RadioButton>(networkEdit, "RemoteKeep").IsChecked == true && Find<RadioButton>(networkEdit, "WhatFile").IsChecked == true);
+        Find<RadioButton>(networkEdit, "RemoteCopy").IsChecked = true;
+        Wait(async () => await Task.Delay(500));
+        Check("it can be changed to a copy in the tool set", Find<StackPanel>(networkEdit, "ScopeForm").Visibility == Visibility.Visible
+            && Find<TextBlock>(networkEdit, "ImportText").Text.StartsWith("Sẽ chép"));
+        state.Session.DeleteTool(remoteTool.Id!, false);
+        state.NotifyChanged();
+        SynchronizationContext.SetSynchronizationContext(context);
+        WorkCopy.IsOutside = WorkCopy.DefaultIsOutside;
 
         // Shortcut: giữ nguyên file .lnk, lấy icon của file đích
         dialog = new ToolDialog(state, null);

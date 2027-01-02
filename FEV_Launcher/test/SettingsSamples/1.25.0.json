@@ -1,0 +1,12 @@
+{
+  "type": "FuruToolLauncher.settings",
+  "version": 1,
+  "app": "1.25.0",
+  "settings": {
+    "format": 2,
+    "defaultTabId": "design",
+    "favoriteGroups": [ { "name": "Chung", "tools": [ { "id": "t9" } ] } ],
+    "appearance": null
+  },
+  "icons": {}
+}

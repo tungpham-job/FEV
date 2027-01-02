@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -52,6 +52,8 @@ public partial class ToolDialog : Window
     private bool _iconTouched;
     private bool _loading = true;
     private bool _busy;
+    /// <summary>File vừa chọn nằm ngoài ổ C và được giữ ở đó.</summary>
+    private bool _keepRemote;
 
     /// <param name="tabId">Tab chọn sẵn khi thêm tool mới. Tab ★ nghĩa là thêm vào nhóm mặc định, chọn thêm tab khác được.</param>
     public ToolDialog(LauncherState state, ToolDoc? existing, string? tabId = null)
@@ -92,6 +94,12 @@ public partial class ToolDialog : Window
             IconSource.Exe => ExeMode,
             _ => BuiltinMode,
         }).IsChecked = true;
+        if (existing is { Remote: true })
+        {
+            RemoteForm.Visibility = Visibility.Visible;
+            RemoteKeep.IsChecked = true;
+            ImportText.Text = RemoteNote;
+        }
         _loading = false;
         if (existing is not null) Reading = ReadCurrentAsync(existing, current);
         UpdateIcon();
@@ -115,7 +123,7 @@ public partial class ToolDialog : Window
         if (_folder is not null) (tool.Path, tool.IsFolder) = (_folder, true);
         else if (_picked is not null) tool.IsFolder = null;
         // Đang kiểm tra file vừa chọn thì chưa biết nó sẽ nằm ở đâu
-        FileCheck.Text = _picked is null ? _session.FindSameFile(tool, null) ?? "" : _import is null ? "" : _sameFile ?? "";
+        FileCheck.Text = _picked is null ? _session.FindSameFile(tool, null) ?? "" : _import is null && !_keepRemote ? "" : _sameFile ?? "";
         SaveButton.IsEnabled = !_planning && NameCheck.Text.Length == 0 && FileCheck.Text.Length == 0;
     }
 
@@ -138,7 +146,68 @@ public partial class ToolDialog : Window
         CurrentPath.Text = Path.Combine(_session.AppFolder, existing.Path ?? "");
     }
 
-    private sealed record CurrentFiles(string? Note, string? Exe, BitmapSource? ExeImage, BitmapSource? Icon, string? Found);
+    private sealed record CurrentFiles(string? Note, string? Exe, BitmapSource? ExeImage, BitmapSource? Icon, string? Found, ProgramInfo? Program);
+
+    private const string RemoteNote = "Máy nhân viên phải đọc được đường dẫn này.";
+    private const int MaxFolderFiles = 2000;
+
+    /// <summary>Chương trình ở ngoài ổ C mà tool sẽ chạy, và cỡ thư mục chứa nó.</summary>
+    private sealed record ProgramInfo(bool CanCopyFolder, string Summary, bool TooBig);
+
+    /// <summary>Null nếu tool không chạy chương trình nào ở ngoài ổ C. Đọc đĩa, gọi ở luồng khác.</summary>
+    private static ProgramInfo? ReadProgram(string file)
+    {
+        string program = file;
+        if (Shortcut.IsShortcut(file))
+        {
+            if (Shortcut.Read(file) is not { IsWeb: false, Target.Length: > 0 } link || !Path.IsPathFullyQualified(link.Target)
+                || Directory.Exists(link.Target)) return null;
+            program = link.Target;
+        }
+        if (!WorkCopy.IsOutside(program) || Catalog.IsDocument(program) || Shortcut.IsShortcut(program)) return null;
+        if (!ToolImport.CanCopyFolder(program)) return new(false, "Không chép cả thư mục được ở vị trí này.", false);
+
+        string folder = Path.GetDirectoryName(Path.GetFullPath(program))!;
+        int count = 0;
+        long bytes = 0;
+        try
+        {
+            foreach (FileInfo info in new DirectoryInfo(folder).EnumerateFiles("*", ToolImport.AllFiles))
+            {
+                (count, bytes) = (count + 1, bytes + info.Length);
+                // Đủ để cảnh báo, không đếm tiếp
+                if (count > MaxFolderFiles || bytes > ManyBytes) break;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new(true, $"Chưa đọc được hết thư mục {folder}.", true);
+        }
+        return count > MaxFolderFiles || bytes > ManyBytes
+            ? new(true, $"{folder} lớn hơn 200 MB hoặc 2.000 file: lần mở đầu sẽ lâu.", true)
+            : new(true, $"{folder} · {count} file, {bytes / 1048576.0:0.#} MB", false);
+    }
+
+    private void ShowProgram(ProgramInfo? program, bool wholeFolder)
+    {
+        WhatForm.Visibility = program is null ? Visibility.Collapsed : Visibility.Visible;
+        if (program is null) return;
+        WhatFolder.IsEnabled = program.CanCopyFolder;
+        (wholeFolder && program.CanCopyFolder ? WhatFolder : WhatFile).IsChecked = true;
+        WhatText.Text = program.Summary;
+        WhatText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, program.TooBig ? "Warn" : "Muted");
+    }
+
+    private void OnRemoteChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        // Tool đang giữ ở ổ mạng chuyển sang chép một bản: kiểm tra chính file đó
+        if (_picked is null && _existing is { Remote: true, Path: { } path })
+        {
+            if (RemoteCopy.IsChecked == true) _ = SetFileAsync(path, keepRemote: false);
+        }
+        else if (_picked is not null) _ = PlanAsync();
+    }
 
     /// <summary>Đọc file của tool đang sửa ở luồng khác, để mất ổ mạng không làm cửa sổ đứng.</summary>
     private async Task ReadCurrentAsync(ToolDoc existing, CatalogTool? current)
@@ -149,11 +218,12 @@ public partial class ToolDialog : Window
             ? [.. _state.IconFolders.Select(f => Path.Combine(f, name))] : [];
         string? file = _currentFile;
         Func<string, bool> exists = FileExists;
+        bool readProgram = !isFolder && file is not null && (existing.Remote == true || Shortcut.IsShortcut(file));
 
         Task<CurrentFiles> read = Task.Run(() =>
         {
             BitmapSource? icon = icons.Where(exists).Select(ToolIcon.LoadFile).FirstOrDefault(i => i is not null);
-            if (isFolder) return new CurrentFiles(null, null, null, icon, null);
+            if (isFolder) return new CurrentFiles(null, null, null, icon, null, null);
             bool here = exists(installed), known = file is not null && exists(file);
             string note = here ? ""
                 : known && !file!.Equals(installed, StringComparison.OrdinalIgnoreCase) ? "Chưa có trên máy này; file đang ở bản nháp hoặc thư mục nguồn."
@@ -161,7 +231,8 @@ public partial class ToolDialog : Window
             string? exe = known ? file : current is { IsFolder: false } ? Catalog.ResolveToolPath(source, existing.Path) : null;
             if (exe is not null && (!ToolIcon.HasIcon(exe) || !exists(exe))) exe = null;
             string? found = here ? installed : new[] { Path.Combine(source, existing.Path ?? ""), file }.OfType<string>().FirstOrDefault(exists);
-            return new CurrentFiles(note, exe, exe is null ? null : ToolIcon.ExtractFromExe(exe), icon, found);
+            ProgramInfo? program = readProgram && known ? ReadProgram(file!) : null;
+            return new CurrentFiles(note, exe, exe is null ? null : ToolIcon.ExtractFromExe(exe), icon, found, program);
         });
 
         _reading = true;
@@ -172,6 +243,7 @@ public partial class ToolDialog : Window
             _reading = false;
             if (files.Note is not null) CurrentNote.Text = files.Note;
             (_currentExe, _currentExeImage, _currentImage, _found) = (files.Exe, files.ExeImage, files.Icon, files.Found);
+            if (_picked is null && _folder is null) ShowProgram(files.Program, existing.CopyFolder ?? true);
         }
         catch (TimeoutException)
         {
@@ -237,7 +309,8 @@ public partial class ToolDialog : Window
         }
         // Bỏ kết quả kiểm tra của file chọn trước đó, kể cả khi đang chạy
         _planVersion++;
-        (_folder, _picked, _import) = (path, null, null);
+        (_folder, _picked, _import, _keepRemote) = (path, null, null, false);
+        RemoteForm.Visibility = WhatForm.Visibility = Visibility.Collapsed;
         FileBox.Text = path;
         FileBox.ToolTip = path;
         ErrorText.Text = "";
@@ -261,7 +334,9 @@ public partial class ToolDialog : Window
         + (ToolImport.IsSameOrInside(folder, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))
             ? "\nThư mục này nằm trong tài khoản Windows của bạn, máy khác sẽ không mở được." : "");
 
-    public Task SetFileAsync(string file)
+    public Task SetFileAsync(string file) => SetFileAsync(file, keepRemote: true);
+
+    private Task SetFileAsync(string file, bool keepRemote)
     {
         (_picked, _folder) = (file, null);
         FileBox.Text = file;
@@ -275,6 +350,12 @@ public partial class ToolDialog : Window
         FolderScope.IsEnabled = canCopyFolder;
         // Mặc định chỉ chép file đã chọn; chép cả thư mục dễ kéo theo nhiều file không thuộc tool
         FileScope.IsChecked = true;
+        // File ngoài ổ C mà không nằm trong thư mục ứng dụng hay nguồn thì mặc định giữ ở đó
+        bool outside = WorkCopy.IsOutside(file) && !ToolImport.IsSameOrInside(file, Path.GetFullPath(_session.AppFolder))
+            && !ToolImport.IsSameOrInside(file, Path.GetFullPath(_session.SourceFolder));
+        RemoteForm.Visibility = outside ? Visibility.Visible : Visibility.Collapsed;
+        (keepRemote ? RemoteKeep : RemoteCopy).IsChecked = true;
+        WhatForm.Visibility = Visibility.Collapsed;
         // Tool mới: ưu tiên icon của exe, shortcut; đang dùng cách đó mà đổi sang loại file khác thì về danh sách có sẵn
         if (_existing is null && !_iconTouched) (ExePath is not null && ToolIcon.ExtractFromExe(ExePath) is not null ? ExeMode : BuiltinMode).IsChecked = true;
         else if (ExePath is null && ExeMode.IsChecked == true) BuiltinMode.IsChecked = true;
@@ -294,6 +375,9 @@ public partial class ToolDialog : Window
         string file = _picked!;
         bool wholeFolder = FolderScope.IsChecked == true;
         _import = null;
+        _keepRemote = false;
+        bool keep = RemoteForm.Visibility == Visibility.Visible && RemoteKeep.IsChecked == true;
+        if (keep) ScopeForm.Visibility = Visibility.Collapsed;
         _planning = true;
         SaveButton.IsEnabled = false;
         FileCheck.Text = "";
@@ -303,13 +387,29 @@ public partial class ToolDialog : Window
         {
             ToolDoc edited = _existing?.Clone() ?? new ToolDoc { Id = "" };
             edited.IsFolder = null;
-            (ToolImport import, string? same, string note) = await Task.Run(() =>
+            if (keep)
+            {
+                (bool found, string? duplicate, ProgramInfo? program) = await Task.Run(() =>
+                {
+                    edited.Path = file;
+                    return (File.Exists(file), _session.FindSameFile(edited, null), ReadProgram(file));
+                });
+                if (version != _planVersion) return;
+                if (!found || Catalog.CheckFile(file) is null) throw new UserException(found ? $"Chỉ dùng được các loại file: {Catalog.ToolTypes}." : "Không tìm thấy file đã chọn.");
+                (_keepRemote, _sameFile) = (true, duplicate);
+                ImportText.Text = RemoteNote;
+                ShowProgram(program, _existing?.CopyFolder ?? true);
+                return;
+            }
+            (ToolImport import, string? same, string note, ProgramInfo? target) = await Task.Run(() =>
             {
                 ToolImport plan = _session.PlanImport(file, wholeFolder, _existing);
-                return (plan, _session.FindSameFile(edited, plan), ShortcutNote(file));
+                // Chỉ chép shortcut vào bộ tool; chương trình nó trỏ đến ở ổ mạng thì máy nhân viên vẫn phải tải về
+                return (plan, _session.FindSameFile(edited, plan), ShortcutNote(file), Shortcut.IsShortcut(file) ? ReadProgram(file) : null);
             });
             if (version != _planVersion) return;
             (_import, _sameFile) = (import, same);
+            ShowProgram(target, _existing?.CopyFolder ?? true);
             ScopeForm.Visibility = import.CopyFrom is null ? Visibility.Collapsed : Visibility.Visible;
             ImportText.Text = import.CopyFrom is null
                 ? $"File đã có ở thư mục nguồn ({import.ToolPath}), không cần chép."
@@ -342,6 +442,7 @@ public partial class ToolDialog : Window
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         return $"\nShortcut chạy: {link.Target} {link.Arguments}".TrimEnd() + (ToolImport.IsSameOrInside(link.Target, profile)
             ? "\nĐường dẫn này nằm trong tài khoản Windows của bạn, máy khác sẽ không mở được."
+            : WorkCopy.IsOutside(link.Target) ? "\nKhi mở, máy nhân viên tải file đích về rồi chạy bản sao."
             : "\nChỉ chép shortcut. Máy nhân viên phải có sẵn file này ở đúng đường dẫn trên.");
     }
 
@@ -410,14 +511,18 @@ public partial class ToolDialog : Window
     {
         if (_busy || !SaveButton.IsEnabled) return false;
         ErrorText.Text = "";
-        if (_picked is not null && _import is null) return Fail("Hãy chọn lại file tool.");
+        if (_picked is not null && _import is null && !_keepRemote) return Fail("Hãy chọn lại file tool.");
         if (_picked is null && _folder is null && _existing is null) return Fail("Hãy chọn file hoặc thư mục.");
         if (string.IsNullOrWhiteSpace(NameBox.Text)) return Fail("Hãy nhập tên hiển thị.");
 
         ToolDoc tool = _existing?.Clone() ?? new ToolDoc { Id = AdminSession.NewId() };
         tool.Name = NameBox.Text;
         tool.TabId = TabBox.SelectedValue as string;
-        if (_folder is not null) (tool.Path, tool.IsFolder) = (_folder, true);
+        if (_folder is not null) (tool.Path, tool.IsFolder, tool.Remote) = (_folder, true, null);
+        else if (_keepRemote) (tool.Path, tool.IsFolder, tool.Remote) = (Path.GetFullPath(_picked!), null, true);
+        // Không có mục chọn thì giữ giá trị cũ, trừ khi vừa đổi file
+        if (WhatForm.Visibility == Visibility.Visible) tool.CopyFolder = WhatFolder.IsChecked == true;
+        else if (_picked is not null || _folder is not null) tool.CopyFolder = null;
 
         byte[]? newIcon = null;
         string extension = ".png";

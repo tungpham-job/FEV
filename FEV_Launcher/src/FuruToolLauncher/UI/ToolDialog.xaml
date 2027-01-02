@@ -28,6 +28,19 @@
             <Button x:Name="PickButton" DockPanel.Dock="Right" Content="Chọn file…" Margin="8,0,0,0" Click="OnPickFile" />
             <TextBox x:Name="FileBox" IsReadOnly="True" AutomationProperties.Name="File hoặc thư mục" />
         </DockPanel>
+        <!-- File ngoài ổ C: giữ ở ổ mạng, hoặc chép vào bộ tool như file thường -->
+        <StackPanel x:Name="RemoteForm" Margin="0,6,0,0" Visibility="Collapsed">
+            <TextBlock Text="Cách đưa đến máy nhân viên" Style="{StaticResource Hint}" Margin="0" />
+            <RadioButton x:Name="RemoteKeep" GroupName="Remote" Content="Giữ ở ổ mạng, mỗi lần mở tải bản mới nhất" Margin="0,3" Checked="OnRemoteChanged" />
+            <RadioButton x:Name="RemoteCopy" GroupName="Remote" Content="Chép một bản vào bộ tool khi phát hành" Margin="0,3" Checked="OnRemoteChanged" />
+        </StackPanel>
+        <!-- Chương trình ở ổ mạng: máy nhân viên tải về gì trước khi chạy -->
+        <StackPanel x:Name="WhatForm" Margin="0,6,0,0" Visibility="Collapsed">
+            <TextBlock Text="Chép những gì về máy khi mở" Style="{StaticResource Hint}" Margin="0" />
+            <RadioButton x:Name="WhatFile" GroupName="What" Content="Chỉ file này" Margin="0,3" />
+            <RadioButton x:Name="WhatFolder" GroupName="What" Content="Cả thư mục chứa chương trình (gồm thư mục con)" Margin="0,3" />
+            <TextBlock x:Name="WhatText" Style="{StaticResource Hint}" Margin="0" />
+        </StackPanel>
         <StackPanel x:Name="ScopeForm" Orientation="Horizontal" Margin="0,6,0,0" Visibility="Collapsed">
             <RadioButton x:Name="FolderScope" GroupName="Scope" Content="Chép cả thư mục chứa file" Margin="0,3,18,3" Checked="OnScopeChanged" />
             <RadioButton x:Name="FileScope" GroupName="Scope" Content="Chỉ file này" Checked="OnScopeChanged" />

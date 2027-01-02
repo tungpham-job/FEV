@@ -90,6 +90,12 @@ public sealed class ToolDoc
 
     /// <summary>true khi <see cref="Path"/> là đường dẫn đầy đủ của một thư mục; launcher chỉ mở, không chép.</summary>
     public bool? IsFolder { get; set; }
+
+    /// <summary>true khi <see cref="Path"/> là đường dẫn đầy đủ của file giữ ở ổ mạng; mỗi lần mở tải về máy.</summary>
+    public bool? Remote { get; set; }
+
+    /// <summary>Khi tải chương trình về thì chép cả thư mục chứa nó; không ghi là có.</summary>
+    public bool? CopyFolder { get; set; }
     public string? IconSource { get; set; }
     public string? Icon { get; set; }
     public string? IconColor { get; set; }
